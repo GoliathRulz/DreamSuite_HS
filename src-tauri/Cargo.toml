@@ -1,7 +1,7 @@
 [package]
 name = "dreamsuite-hs"
 version = "0.1.0"
-description = "DreamStreet Harness Studio: the Harness Kit as one secure desktop app"
+description = "DreamSuite Harness Studio: the Harness Kit as one secure desktop app"
 edition = "2021"
 rust-version = "1.92"
 publish = false
@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 hex = "0.4"
+tauri-plugin-opener = "2"
 
 [profile.release]
 codegen-units = 1

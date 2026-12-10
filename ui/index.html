@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DreamStreet Harness Studio</title>
+  <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
   <header class="top">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24 L16 6 L26 24 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="18" r="3" fill="currentColor"/></svg>
+      <img class="mark" src="mark.svg" alt="" width="52" height="52">
       <div>
-        <h1>DreamStreet Harness Studio</h1>
+        <h1>DreamSuite Harness Studio <span class="oss">Open Source</span></h1>
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
@@ -42,6 +43,14 @@
       <h3>Setup steps</h3>
       <ul class="steps" id="steps"></ul>
       <button type="button" id="recheck">Check again</button>
+    </section>
+
+    <section class="about" aria-labelledby="about-h">
+      <h2 id="about-h">About</h2>
+      <p>DreamSuite Harness Studio was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in this app was earned shipping that game, through the same line you see here.</p>
+      <p>See the results and try it for yourself.</p>
+      <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
+      <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
     </section>
   </main>
 </body>

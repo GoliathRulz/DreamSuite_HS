@@ -1,23 +1,47 @@
 :root {
-  --bg: #0b0f17; --panel: #121826; --edge: #233047; --ink: #e8eef9; --quiet: #93a3bd;
-  --accent: #5cc8ff; --good: #48d597; --warn: #f5c04e; --bad: #ff6b7a; --later: #8f7dff;
+  --bg: #0e0a2e; --panel: rgba(22, 16, 62, 0.82); --edge: rgba(217, 204, 255, 0.22); --ink: #f3efff; --quiet: #c9c2ea;
+  --accent: #8ff0e4; --good: #7be8b4; --warn: #ffd68a; --bad: #ff8fa3; --later: #b9a3ff;
+  --lav: #b9a3ff; --rose: #ff9ed8; --teal: #8ff0e4;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: radial-gradient(1200px 600px at 80% -10%, #16233d 0%, var(--bg) 60%);
-  color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
+  background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
+  position: relative; isolation: isolate; min-height: 100%;
 }
+/* The dreamy backdrop (Goliath, 2026-12-10): a slow aurora of lavender, rose and teal, drifting cloud glows and
+   twinkling stars. Panels sit on solid colour above it, so words keep their contrast; still under reduced motion. */
+.sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background: radial-gradient(60% 50% at 18% 18%, rgba(185, 163, 255, .38), transparent 70%),
+    radial-gradient(50% 45% at 85% 15%, rgba(255, 158, 216, .3), transparent 70%),
+    radial-gradient(70% 55% at 55% 100%, rgba(143, 240, 228, .2), transparent 70%),
+    linear-gradient(180deg, #1a1150 0%, #2a1a6a 45%, #24165c 75%, var(--bg) 100%); }
+.sky span { position: absolute; display: block; border-radius: 50%; filter: blur(52px); opacity: .5; }
+.sky__a { width: 46vw; height: 46vw; left: -10%; top: 10%; background: var(--lav); animation: drift-a 38s ease-in-out infinite alternate; }
+.sky__b { width: 36vw; height: 36vw; right: -8%; top: -12%; background: var(--rose); animation: drift-b 44s ease-in-out infinite alternate; }
+.sky__c { width: 52vw; height: 28vw; left: 26%; bottom: -14%; background: var(--teal); opacity: .28; animation: drift-c 50s ease-in-out infinite alternate; }
+.sky span.sky__stars { inset: 0; width: auto; height: auto; border-radius: 0; filter: none; opacity: .9;
+  background-image: radial-gradient(1.4px 1.4px at 12% 22%, #fff, transparent 60%), radial-gradient(1px 1px at 28% 64%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 44% 12%, #fff4d2, transparent 60%), radial-gradient(1px 1px at 61% 48%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 76% 30%, #fff, transparent 60%), radial-gradient(1.8px 1.8px at 88% 70%, #fff4d2, transparent 60%),
+    radial-gradient(1px 1px at 6% 84%, #fff, transparent 60%), radial-gradient(1.2px 1.2px at 52% 86%, #fff, transparent 60%);
+  animation: twinkle 6s ease-in-out infinite alternate; }
+@keyframes drift-a { to { transform: translate(14vw, 6vh) scale(1.12); } }
+@keyframes drift-b { to { transform: translate(-12vw, 10vh) scale(.92); } }
+@keyframes drift-c { to { transform: translate(-10vw, -6vh) scale(1.08); } }
+@keyframes twinkle { from { opacity: .45; } to { opacity: 1; } }
+@keyframes float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
 .brand { display: flex; gap: 14px; align-items: center; }
-.mark { width: 40px; height: 40px; color: var(--accent); filter: drop-shadow(0 0 8px rgba(92, 200, 255, .55)); }
+.mark { width: 52px; height: 52px; filter: drop-shadow(0 6px 18px rgba(185, 163, 255, .6)); animation: float 6s ease-in-out infinite alternate; }
+.oss { margin-left: 8px; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(143, 240, 228, .55); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--teal); vertical-align: 3px; font-weight: 600; }
 h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
 h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--quiet); }
 h3 { margin: 18px 0 8px; font-size: 13px; color: var(--quiet); }
 .sub { margin: 0; color: var(--quiet); font-size: 13px; }
 .phase { border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px; color: var(--quiet); font-size: 13px; }
-main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+main { display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: auto 1fr; gap: 20px; align-items: start; }
 section { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 20px; }
 .stations { list-style: none; margin: 8px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; position: relative; }
 .stations::before { content: ""; position: absolute; left: 4%; right: 4%; top: 17px; height: 2px; background: var(--edge); }
@@ -27,7 +51,7 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
   background: var(--bg); border: 2px solid var(--edge); transition: border-color .4s, box-shadow .4s, background .4s;
 }
 .stations li.lit { color: var(--ink); }
-.stations li.lit::before { border-color: var(--accent); background: #12324a; box-shadow: 0 0 12px rgba(92, 200, 255, .7); }
+.stations li.lit::before { border-color: var(--accent); background: linear-gradient(135deg, var(--rose), var(--lav)); box-shadow: 0 0 14px rgba(185, 163, 255, .8); }
 .hint { color: var(--quiet); font-size: 13px; margin: 0; }
 .engine-head { display: flex; justify-content: space-between; align-items: center; }
 .pill { border-radius: 999px; padding: 2px 12px; font-size: 13px; border: 1px solid currentColor; }
@@ -39,17 +63,27 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
 .facts dd { margin: 0; word-break: break-all; }
 .error { color: var(--bad); background: rgba(255, 107, 122, .08); border: 1px solid rgba(255, 107, 122, .4); border-radius: 8px; padding: 8px 12px; }
 .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.steps li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: #0f1522; opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
+.steps li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 10, 46, .7); opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
 .steps .state { font-size: 13px; font-weight: 600; text-transform: uppercase; }
 .steps .done { color: var(--good); } .steps .todo { color: var(--warn); } .steps .later { color: var(--later); }
 .steps .title { font-weight: 600; } .steps .detail { color: var(--quiet); font-size: 13px; }
 button { margin-top: 16px; background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; }
-button:hover { background: rgba(92, 200, 255, .1); }
+button:hover { background: rgba(143, 240, 228, .12); }
+.engine { grid-column: 2; grid-row: 1 / span 2; }
+.line { grid-column: 1; grid-row: 1; }
+/* About fills the left column under the line, so the tall engine panel never leaves a hole beside it (no dead space). */
+.about { grid-column: 1; grid-row: 2; }
+@media (max-width: 900px) { .engine, .line, .about { grid-column: auto; grid-row: auto; } }
+.about p { margin: 0 0 10px; max-width: 80ch; }
+.about .play { margin-top: 4px; border: 0; color: #1a1040; font-weight: 700; border-radius: 999px; padding: 10px 20px;
+  background: linear-gradient(90deg, #ffd9f1, #d9ccff 55%, #c2fff6); box-shadow: 0 8px 26px rgba(185, 163, 255, .35); }
+.about .play:hover { box-shadow: 0 10px 34px rgba(255, 158, 216, .5); background: linear-gradient(90deg, #ffd9f1, #d9ccff 55%, #c2fff6); }
+.about .fine { margin-top: 12px; color: var(--quiet); font-size: 13px; }
 button:disabled { opacity: .5; cursor: default; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes rise { to { opacity: 1; transform: none; } }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before { animation: none !important; transition: none !important; }
+  *, *::before, .sky span { animation: none !important; transition: none !important; }
   .steps li { opacity: 1; transform: none; }
 }

@@ -2,7 +2,7 @@
   "name": "dreamsuite-hs",
   "private": true,
   "version": "0.1.0",
-  "description": "DreamStreet Harness Studio: the Harness Kit as one secure desktop app",
+  "description": "DreamSuite Harness Studio: the Harness Kit as one secure desktop app",
   "type": "module",
   "scripts": {
     "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn",

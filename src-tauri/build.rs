@@ -3,7 +3,7 @@
 fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status"])),
+            .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game"])),
     )
     .expect("failed to run tauri-build");
 }

@@ -1,0 +1,19 @@
+<!-- DreamSuite Harness Studio mark (2026-12-10): a crescent moon over a bank of clouds inside a dream orb, ringed in gold. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><title>The DreamSuite mark: a crescent moon over a bank of clouds inside a soft dream orb, ringed in gold, with stars around it</title><defs>
+<radialGradient id="dsOrb" cx=".42" cy=".34" r=".75"><stop offset="0" stop-color="#FFE9FB"/><stop offset=".32" stop-color="#E3B8FF"/><stop offset=".62" stop-color="#8E7BF0"/><stop offset="1" stop-color="#2B2478"/></radialGradient>
+<linearGradient id="dsGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".5" stop-color="#F5C242"/><stop offset="1" stop-color="#C08A2E"/></linearGradient>
+<linearGradient id="dsMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE3A3"/></linearGradient>
+<linearGradient id="dsCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F6C9EC"/></linearGradient>
+<mask id="dsCut"><rect width="200" height="200" fill="#fff"/><circle cx="131" cy="70" r="31" fill="#000"/></mask>
+<clipPath id="dsIn"><circle cx="100" cy="100" r="84"/></clipPath></defs>
+<circle cx="100" cy="100" r="84" fill="url(#dsOrb)"/>
+<g clip-path="url(#dsIn)">
+<circle class="ds-glow" cx="112" cy="84" r="46" fill="#FFF1FB" opacity=".28"/>
+<circle cx="112" cy="84" r="34" fill="url(#dsMoon)" mask="url(#dsCut)"/>
+<g class="ds-cloud ds-cloud--back" fill="#C9B5FF" opacity=".75"><circle cx="40" cy="150" r="22"/><circle cx="70" cy="140" r="26"/><circle cx="104" cy="150" r="22"/><circle cx="150" cy="146" r="28"/><circle cx="182" cy="156" r="22"/><rect x="18" y="150" width="180" height="60"/></g>
+<g class="ds-cloud" fill="url(#dsCloud)"><circle cx="26" cy="166" r="20"/><circle cx="58" cy="156" r="24"/><circle cx="92" cy="164" r="20"/><circle cx="124" cy="152" r="26"/><circle cx="160" cy="166" r="20"/><rect x="6" y="166" width="190" height="50"/></g>
+</g>
+<circle cx="100" cy="100" r="84" fill="none" stroke="url(#dsGold)" stroke-width="2.6"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="url(#dsGold)" stroke-width=".8" opacity=".5"/>
+<g class="ds-spark" fill="#FFF4D2"><path d="M58 52 L60.5 60 L68 62 L60.5 64 L58 72 L55.5 64 L48 62 L55.5 60 Z"/><path d="M72 98 L73.4 102 L77 103 L73.4 104 L72 108 L70.6 104 L67 103 L70.6 102 Z"/><path d="M160 112 L161.6 117 L166 118 L161.6 119 L160 124 L158.4 119 L154 118 L158.4 117 Z"/><path d="M178 34 L180 40 L186 42 L180 44 L178 50 L176 44 L170 42 L176 40 Z"/></g>
+</svg>

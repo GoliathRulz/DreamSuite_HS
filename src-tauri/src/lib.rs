@@ -1,4 +1,4 @@
-//! DreamStreet Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
+//! DreamSuite Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
 //!
 //! The window can call exactly two commands (`app_info`, `engine_status`); neither takes an argument from the window,
 //! so nothing the page sends can choose a path, a program or a flag. See docs/THREAT-MODEL.md.
@@ -62,9 +62,22 @@ async fn engine_status(app: tauri::AppHandle) -> Result<engine::Status, String> 
     .map_err(|e| format!("the engine check stopped: {e}"))?
 }
 
+/// The game the harness was proven on (About). One fixed address, opened in the user's own browser: the window gets
+/// this command and no opener permission of its own, so its page can open nothing else.
+pub const GAME_URL: &str = "https://shadowsofthecorn.com/";
+
+#[tauri::command]
+fn open_game(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(GAME_URL, None::<&str>)
+        .map_err(|e| format!("could not open the browser: {e}"))
+}
+
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info, engine_status])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game])
         .run(tauri::generate_context!())
-        .expect("error while running DreamStreet Harness Studio");
+        .expect("error while running DreamSuite Harness Studio");
 }

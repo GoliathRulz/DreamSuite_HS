@@ -24,6 +24,16 @@ kit's nine setup steps; a single byte appended to the bundled `start.mjs` makes 
 Scan (2026-12-10, `cargo audit`, 1,640 advisories, 412 crates): no vulnerabilities; one warning, `chrono` 0.4.46 is
 unmaintained (RUSTSEC-2026-0543, no fixed version), pulled in by Tauri's own dependencies. Watched, not ours to swap.
 
+Rename and About (2026-12-10, Goliath: "Go with DreamSuite ... Make the name match the repository. And give me a cool
+logo and backdrop/background that looks dreamy"; and the suite was built using Shadows of the Corn as its foundation of
+validation, with a link or button to the game). The name is DreamSuite Harness Studio; the mark is `ui/mark.svg`
+(icons regenerated from it); the window has a dreamy backdrop (CSS only, still under reduced motion) and an About
+panel. Its "Play Shadows of the Corn" button calls one new command, `open_game`, with no argument: the address is a
+constant in Rust (`GAME_URL`), opened through `tauri-plugin-opener`, and the window holds no opener permission of its
+own, so its page can open nothing else. Scan after it (`cargo audit`, 449 crates): still no vulnerabilities; the
+opener brings `zbus` on Linux, whose `zvariant`, `zvariant_derive` and `zbus_names` are marked unmaintained
+(RUSTSEC-2026-0370, -0371, -0372, warnings, not vulnerabilities). Watched; Windows does not use them.
+
 ## Still owed for the gate
 
 - [ ] Windows build and run on the Tower (NSIS installer, per-user install).

@@ -1,4 +1,4 @@
-# DreamStreet Harness Studio (Open Source)
+# DreamSuite Harness Studio (Open Source)
 
 The Harness Kit as one secure desktop app: a guided setup, an encrypted key vault behind two-factor, one workspace
 folder it never leaves, one connection point for Claude Code, Codex or LM Studio, and an animated dashboard of the
@@ -7,6 +7,15 @@ whole delivery line.
 **Status: Phase 0 (private).** The window starts the bundled kit engine with the bundled Node, checks every kit file
 against its manifest first, and shows where setup stands. The approved plan is
 [docs/PLAN.md](docs/PLAN.md); what Phase 0 must prove is [docs/PHASE-0.md](docs/PHASE-0.md).
+
+## About
+
+DreamSuite Harness Studio was built using [Shadows of the Corn](https://shadowsofthecorn.com/) as the foundation that
+validated the harness and its process: every rule, check and lesson inside it was earned shipping that game, through
+the same delivery line this app shows. Go see the results and try it for yourself:
+**[Play Shadows of the Corn](https://shadowsofthecorn.com/)**. The app's About panel links to the same page.
+
+The rules follow Reactive Harness Engineering (RHE), founded by Michael Frenchik.
 
 ## Build it
 

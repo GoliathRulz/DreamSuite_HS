@@ -66,6 +66,8 @@
       $('workspace').textContent = info.workspace;
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
+    // About: the one outside page this window can open, a fixed address held in the app (open_game takes no argument).
+    $('play-game').addEventListener('click', () => { invoke('open_game').catch((err) => { $('error').textContent = String(err); $('error').hidden = false; }); });
     check();
   }
   start();
