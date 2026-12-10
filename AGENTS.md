@@ -9,4 +9,8 @@
 5. Text-to-image is never part of this app or any add-on.
 6. No secrets in the repository, logs or test fixtures.
 7. Never an em dash or an en dash in any file. Every claim is checked or marked as inferred.
-8. Run `npm test` before every commit.
+8. No dead space (Goliath, 2026-12-10): every panel fits what it holds as data fills in, empty or full; nothing
+   stretches to match a neighbour. Check each screen with no data, a little and a lot.
+9. Optional parts (Amazing3D design studio, Resend, the LM Studio lane, VR checks, the runner, AI roles and the rest)
+   install only when the user switches them on; the full dashboard and the core never depend on them.
+10. Run `npm test` before every commit.

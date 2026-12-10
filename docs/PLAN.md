@@ -7,8 +7,8 @@ project's shared files (`harness-studio/harness-studio-plan-2026-12-10.pdf`).
 In one paragraph: one signed desktop app that installs and runs the whole Harness Kit on the user's own machine.
 Guided setup; an encrypted key vault (Argon2id, AES-256-GCM) behind an authenticator code; one workspace folder it never
 leaves, with its own subfolders; one MCP server through which Claude Code, Codex and LM Studio connect; GitHub and
-Render built in, everything else (Resend, AI roles, LM Studio lane, Amazing3D desktop, VR checks, runner) as add-ons;
-an animated dashboard of the delivery line. Text-to-image is never part of it.
+Render built in, everything else (Resend, AI roles, LM Studio lane, the Amazing3D design studio, VR checks, runner) as optional installs the user switches on;
+a full animated dashboard of the delivery line, agents, vault, workspace, learning and quality, with no dead space as data fills in. Text-to-image is never part of it.
 
 | Phase | What | Gate |
 |---|---|---|
