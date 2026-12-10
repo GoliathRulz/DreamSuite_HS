@@ -21,6 +21,9 @@ Proved on Linux (Ubuntu 24.04, Xvfb): 9 Rust tests pass; the window shows kit 2.
 kit's nine setup steps; a single byte appended to the bundled `start.mjs` makes the engine refuse to start
 ("start.mjs does not match the kit's manifest").
 
+Scan (2026-12-10, `cargo audit`, 1,640 advisories, 412 crates): no vulnerabilities; one warning, `chrono` 0.4.46 is
+unmaintained (RUSTSEC-2026-0543, no fixed version), pulled in by Tauri's own dependencies. Watched, not ours to swap.
+
 ## Still owed for the gate
 
 - [ ] Windows build and run on the Tower (NSIS installer, per-user install).
