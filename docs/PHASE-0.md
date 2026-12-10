@@ -12,7 +12,7 @@ Gate: the window installs and runs signed on Windows, and the open facts below a
   (`tools/fetch-node.mjs`).
 - The engine runs `start.mjs --status` with a cleared environment (nine named variables kept, no keys), a 30 s limit,
   and no console window on Windows (`src-tauri/src/engine.rs`).
-- The workspace `Documents/HarnessStudio` (home folder where Linux has no Documents) with `projects`, `kit`,
+- The workspace `Documents/DreamSuite` (home folder where Linux has no Documents) with `projects`, `kit`,
   `amazing3d`, `runs`, `backups`, `quarantine`; paths that leave it or run through a link are refused
   (`src-tauri/src/workspace.rs`).
 - Strict content security policy, frozen prototypes, text drawn with `textContent` only, reduced motion respected.

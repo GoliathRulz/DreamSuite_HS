@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Harness Studio",
+  "productName": "DreamStreet Harness Studio",
   "version": "0.1.0",
-  "identifier": "dev.harnessstudio.app",
+  "identifier": "io.github.goliathrulz.dreamsuite",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Harness Studio",
+        "title": "DreamStreet Harness Studio",
         "width": 1180,
         "height": 760,
         "minWidth": 860,

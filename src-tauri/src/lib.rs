@@ -1,4 +1,4 @@
-//! Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
+//! DreamStreet Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
 //!
 //! The window can call exactly two commands (`app_info`, `engine_status`); neither takes an argument from the window,
 //! so nothing the page sends can choose a path, a program or a flag. See docs/THREAT-MODEL.md.
@@ -33,7 +33,7 @@ fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .document_dir()
         .or_else(|_| app.path().home_dir())
         .map_err(|e| format!("cannot find the Documents or home folder: {e}"))?;
-    Ok(docs.join("HarnessStudio"))
+    Ok(docs.join("DreamSuite"))
 }
 
 #[tauri::command]
@@ -66,5 +66,5 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![app_info, engine_status])
         .run(tauri::generate_context!())
-        .expect("error while running Harness Studio");
+        .expect("error while running DreamStreet Harness Studio");
 }

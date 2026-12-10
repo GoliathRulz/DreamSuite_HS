@@ -1,4 +1,4 @@
-# Harness Studio
+# DreamStreet Harness Studio (Open Source)
 
 The Harness Kit as one secure desktop app: a guided setup, an encrypted key vault behind two-factor, one workspace
 folder it never leaves, one connection point for Claude Code, Codex or LM Studio, and an animated dashboard of the
