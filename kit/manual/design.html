@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Harness Kit: design manual</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<div class="toolbar"><span>THE HARNESS KIT / DESIGN MANUAL</span><span><a href="install.html">Install guide</a> <span class="hint">&nbsp; Print: your browser's Print, Save as PDF, Background graphics on</span></span></div>
+
+<section class="sheet cover" id="cover">
+  <div class="cover-head">
+    <div>
+      <p class="kicker"><img class="emblem" src="art/emblem.webp" alt="" width="44" height="44">The Harness Kit</p>
+      <h1>How it works.<br><em>Why it holds.</em></h1>
+      <p class="lede">The design manual: every part of the line, what each one decides, what it refuses, and the rule that made it that way.</p>
+    </div>
+    <img class="ym" src="art/yardmaster-pass.webp" alt="The Yardmaster, the line's keeper, waving a green lantern" width="455" height="720">
+  </div>
+  <svg viewBox="0 0 760 190" role="img" aria-label="Four lights, one for each stage of a change, all green">
+    <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" fill="#B9C2CF" text-anchor="middle">
+      <rect x="20" y="20" width="160" height="120" rx="18" fill="#121826" stroke="#273042" stroke-width="2"/>
+      <circle cx="100" cy="68" r="38" fill="#3DDC84" opacity="0.16"/><circle cx="100" cy="68" r="26" fill="#3DDC84"/><circle cx="92" cy="60" r="7" fill="#FFFFFF" opacity="0.5"/><text x="100" y="122">OUR CHECKS</text>
+      <rect x="210" y="20" width="160" height="120" rx="18" fill="#121826" stroke="#273042" stroke-width="2"/>
+      <circle cx="290" cy="68" r="38" fill="#3DDC84" opacity="0.16"/><circle cx="290" cy="68" r="26" fill="#3DDC84"/><circle cx="282" cy="60" r="7" fill="#FFFFFF" opacity="0.5"/><text x="290" y="122">PULL REQUEST</text>
+      <rect x="400" y="20" width="160" height="120" rx="18" fill="#121826" stroke="#273042" stroke-width="2"/>
+      <circle cx="480" cy="68" r="38" fill="#3DDC84" opacity="0.16"/><circle cx="480" cy="68" r="26" fill="#3DDC84"/><circle cx="472" cy="60" r="7" fill="#FFFFFF" opacity="0.5"/><text x="480" y="122">DEFAULT BRANCH</text>
+      <rect x="590" y="20" width="150" height="120" rx="18" fill="#121826" stroke="#3DDC84" stroke-width="2"/>
+      <circle cx="665" cy="68" r="38" fill="#3DDC84" opacity="0.16"/><circle cx="665" cy="68" r="26" fill="#3DDC84"/><circle cx="657" cy="60" r="7" fill="#FFFFFF" opacity="0.5"/><text x="665" y="122" fill="#3DDC84">LIVE</text>
+    </g>
+    <text x="380" y="176" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" fill="#8C96A7">A CHANGE IS DONE WHEN ALL FOUR ARE GREEN</text>
+  </svg>
+  <div class="meta">
+    <span><b>For</b>owners, engineers, reviewers and auditors</span>
+    <span><b>Covers</b>the rules, the precheck, the gate, the console</span>
+    <span><b>Companion</b>the install and use guide</span>
+  </div>
+</section>
+
+<section class="sheet" id="contents">
+  <p class="eyebrow">Contents</p>
+  <h2>What this manual covers</h2>
+  <ol class="toc">
+    <li><span class="n">01</span><a href="#idea">The idea</a></li>
+    <li><span class="n">02</span><a href="#line">The line</a></li>
+    <li><span class="n">03</span><a href="#lights">The four lights</a></li>
+    <li><span class="n">04</span><a href="#keep">Keeping a pass</a></li>
+    <li><span class="n">05</span><a href="#precheck">The precheck</a></li>
+    <li><span class="n">06</span><a href="#gate">The gate</a></li>
+    <li><span class="n">07</span><a href="#console">The console</a></li>
+    <li><span class="n">08</span><a href="#records">What it records</a></li>
+    <li><span class="n">09</span><a href="#loop">The lessons loop</a></li>
+    <li><span class="n">10</span><a href="#places">Where work runs</a></li>
+    <li><span class="n">11</span><a href="#security">Security posture</a></li>
+    <li><span class="n">12</span><a href="#vr">The VR checks</a></li>
+    <li><span class="n">13</span><a href="#limits">Known limits</a></li>
+    <li><span class="n">14</span><a href="#words">Words used here</a></li>
+  </ol>
+  <div class="note"><b>How to read the rule ids</b>A tag like <code>P-4</code> names a rule in <code>harness/LESSONS.md</code>: W for how the work is done, P for the pipeline, T for the checks, S for security, D for the docs and the words, R for where work runs and what each place costs. Each rule says what it holds and why; most say which part of the kit holds it.</div>
+</section>
+
+<section class="sheet" id="idea">
+  <p class="eyebrow">01  The idea</p>
+  <h2>The model writes the code. The harness decides what ships.</h2>
+  <p class="lead">Everyone can rent the same model. What differs is the environment it works in: the rules it reads first, the checks between a change and your users, the record of every run, and the habit of turning each failure into a rule the next session reads.</p>
+  <p>Marco Rizzi's article <i>Harness engineering</i> (Red Hat Developer, 7 April 2026) names that environment the harness. The kit is one built in full: it was grown on a live production platform and every rule in it was paid for there once. What ships here is the part that holds for any project, whatever it makes.</p>
+  <div class="cards">
+    <div class="card"><span class="tag">RULES FIRST</span><h4>Every agent reads the rules before it builds</h4><p>One short <code>CLAUDE.md</code> points at <code>LESSONS.md</code>: numbered rules, each with its reason. A new session starts with what the last one learned.</p></div>
+    <div class="card"><span class="tag">PROVE IT HERE</span><h4>Our machine runs what the gate would</h4><p>The precheck picks the checks a change can reach, the way the gate does, and runs them for free before the push.</p></div>
+    <div class="card"><span class="tag">SPEND ONCE</span><h4>The hosted CI runs a change once, when it is ready</h4><p>A pull request runs only with the ready label, so a branch in progress bills nothing (P-5).</p></div>
+    <div class="card"><span class="tag">KEEP WHAT IS PROVEN</span><h4>A pass is reused only when nothing it read changed</h4><p>Every check is traced. Time is saved by not repeating proof, never by skipping a check (W-13).</p></div>
+    <div class="card"><span class="tag">LEARN EVERY TIME</span><h4>Every fail and every fix becomes a rule</h4><p>In the same pull request as the fix (W-12), so the lesson and the code it explains land together.</p></div>
+    <div class="card"><span class="tag">SEE IT ALL</span><h4>One console shows every change</h4><p>Four lights per change, the minutes and the money, and a short list of what needs a person.</p></div>
+  </div>
+</section>
+
+<section class="sheet" id="line">
+  <p class="eyebrow">02  The line</p>
+  <h2>Seven stations, one direction</h2>
+  <p>A change moves left to right and never skips a station. Each station has one owner and one question it answers.</p>
+  <figure class="strip"><img src="art/yard.jpg" alt="A rail yard at night between fields, each track under a gantry of green lamps, a signal tower at the end" width="1600" height="900"><figcaption>Every track has its lamps, and nothing leaves the yard on a red one.</figcaption></figure>
+  <figure>
+    <svg viewBox="0 0 800 250" role="img" aria-label="The line: plan, build, our checks, ready, the gate, merge, live, with the four lights above the stations that light them">
+      <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" text-anchor="middle">
+        <line x1="60" y1="120" x2="720" y2="120" stroke="#D9D3C6" stroke-width="6" stroke-linecap="round"/>
+        <g fill="#FFFFFF" stroke="#131720" stroke-width="2">
+          <circle cx="60" cy="120" r="16"/><circle cx="170" cy="120" r="16"/><circle cx="280" cy="120" r="16"/><circle cx="390" cy="120" r="16"/><circle cx="500" cy="120" r="16"/><circle cx="610" cy="120" r="16"/>
+        </g>
+        <circle cx="720" cy="120" r="19" fill="#0E7A43"/>
+        <g fill="#131720" font-weight="700">
+          <text x="60" y="164">PLAN</text><text x="170" y="164">BUILD</text><text x="280" y="164">OUR CHECKS</text><text x="390" y="164">READY</text><text x="500" y="164">THE GATE</text><text x="610" y="164">MERGE</text><text x="720" y="164">LIVE</text>
+        </g>
+        <g fill="#4F5663">
+          <text x="60" y="184">owner + agent</text><text x="170" y="184">agent</text><text x="280" y="184">harness:check</text><text x="390" y="184">the label</text><text x="500" y="184">hosted CI</text><text x="610" y="184">one at a time</text><text x="720" y="184">deploy step</text>
+          <text x="60" y="204">the ask</text><text x="170" y="204">rules first</text><text x="280" y="204">free, local</text><text x="390" y="204">starts the run</text><text x="500" y="204">billed</text><text x="610" y="204">default branch</text><text x="720" y="204">reports it</text>
+        </g>
+        <g stroke="#0E7A43" stroke-width="2" stroke-dasharray="3 5"><line x1="280" y1="66" x2="280" y2="100"/><line x1="500" y1="66" x2="500" y2="100"/><line x1="610" y1="66" x2="610" y2="100"/><line x1="720" y1="66" x2="720" y2="99"/></g>
+        <g fill="#3DDC84"><circle cx="280" cy="50" r="13"/><circle cx="500" cy="50" r="13"/><circle cx="610" cy="50" r="13"/><circle cx="720" cy="50" r="13"/></g>
+        <g fill="#0E7A43" font-weight="700"><text x="280" y="24">1 OURS</text><text x="500" y="24">2 PR</text><text x="610" y="24">3 MAIN</text><text x="720" y="24">4 LIVE</text></g>
+      </g>
+    </svg>
+    <figcaption>The four lights sit over the stations that light them. The merge light is the default branch's own gate run, because a merge is not a deploy (P-1).</figcaption>
+  </figure>
+  <table class="grid">
+    <tr><th>Station</th><th>Question it answers</th><th>What holds it</th></tr>
+    <tr><td>Plan</td><td>What exactly was asked, and what will this touch?</td><td>The pull request template: the ask, the impact map, the evidence (W-3)</td></tr>
+    <tr><td>Build</td><td>Does the work follow every rule the project has learned?</td><td><code>CLAUDE.md</code>, <code>harness/LESSONS.md</code>, <code>PROJECT-LESSONS.md</code></td></tr>
+    <tr><td>Our checks</td><td>Does every check this change can reach pass here?</td><td><code>npm run harness:check</code> (T-21)</td></tr>
+    <tr><td>Ready</td><td>Is it done, so a paid run is worth it?</td><td>The <code>ready-for-ci</code> label (P-5)</td></tr>
+    <tr><td>The gate</td><td>Does it pass on a clean machine, every check that could change?</td><td><code>.github/workflows/harness.yml</code> and the branch rule (P-15)</td></tr>
+    <tr><td>Merge</td><td>Is the default branch still green with it in?</td><td>One merge at a time, green on the final head (P-2)</td></tr>
+    <tr><td>Live</td><td>Is the code your users get the code that passed?</td><td>The deploy step reports its commit (P-1)</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="lights">
+  <p class="eyebrow">03  The four lights</p>
+  <h2>One glance tells you where a change is stuck</h2>
+  <p>The console files every run under the change it belongs to: a run naming its pull request, a default-branch run whose squash merge names one, our own run on a commit that a pull request's gate also ran, or the open pull request of the same branch at the time. A run that fits none of those stands under its own commit. Each stage shows its newest run.</p>
+  <table class="grid">
+    <tr><th>Light</th><th>Made by</th><th>Meaning</th></tr>
+    <tr><td>1 Our checks</td><td>A precheck run sent from a developer's or an agent's machine</td><td>The suites the change can reach passed before the push</td></tr>
+    <tr><td>2 Pull request</td><td>The gate on the labelled pull request</td><td>It passed on a clean hosted or own runner</td></tr>
+    <tr><td>3 Default branch</td><td>The gate's run on the default branch after the merge</td><td>The merged code is green where deploys come from</td></tr>
+    <tr><td>4 Live</td><td><code>node harness/bin/send-run.mjs --deploy &lt;commit&gt;</code> in the deploy step</td><td>The host reported that exact commit as deployed</td></tr>
+  </table>
+  <h3>Colours</h3>
+  <table class="grid">
+    <tr><th>Colour</th><th>When</th></tr>
+    <tr><td><span class="lamp green"></span>Green</td><td>Passed. For live: the deploy step reported this commit.</td></tr>
+    <tr><td><span class="lamp red"></span>Red</td><td>Failed. For live: the default branch passed more than 30 minutes ago and no deploy of it was reported.</td></tr>
+    <tr><td><span class="lamp yellow"></span>Yellow</td><td>Running. For live: passed, deploy not reported yet, under 30 minutes.</td></tr>
+    <tr><td><span class="lamp"></span>Grey</td><td>Not run, cancelled, or quiet (a run that started more than 3 hours ago and never said how it ended). For live: no deploy has ever been reported (<i>not told</i>).</td></tr>
+  </table>
+  <h3>What needs you</h3>
+  <p>Above the builds, the console lists only what a person must act on, most urgent first, each with its next step:</p>
+  <div class="cols">
+    <ul>
+      <li><span class="lamp red"></span>The default branch's gate failed on a change</li>
+      <li><span class="lamp red"></span>A change passed its gate and is not live after 30 minutes</li>
+      <li><span class="lamp yellow"></span>Runs that started and never said how they ended</li>
+      <li><span class="lamp yellow"></span>Flaky suites: failed and passed on the same code with the same tools (T-3, T-12)</li>
+    </ul>
+    <ul>
+      <li><span class="lamp yellow"></span>Changes that passed our checks and failed the gate: the precheck missed a suite</li>
+      <li><span class="lamp"></span>No runner key yet</li>
+      <li><span class="lamp"></span>No run in the last 7 days</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure class="go"><img src="art/yardmaster-pass.webp" alt="The Yardmaster holding a green lantern, thumb up" width="455" height="720"><figcaption><b>The line is clear</b>The console's keeper waves the green lantern while nothing red needs a person.</figcaption></figure>
+    <figure class="stop"><img src="art/yardmaster-stop.webp" alt="The Yardmaster holding a red lantern, palm out" width="498" height="720"><figcaption><b>Stop</b>A red item turns him to the red lantern, with the first red item named beside him.</figcaption></figure>
+  </div>
+</section>
+
+<section class="sheet" id="keep">
+  <p class="eyebrow">04  Keeping a pass</p>
+  <h2>Never run a check twice on the same inputs</h2>
+  <p>Most changes touch a few files, and most checks never read them. The kit traces every file each check reads, and on the next run keeps a check's pass when, and only when, it can prove the check would see exactly what it saw before. Everything else runs. This is the largest saving in the kit, and it gives up no coverage (P-4, W-13).</p>
+  <figure>
+    <svg viewBox="0 0 800 430" role="img" aria-label="The keep test: five questions in a row; any no means the check runs; five yeses keep the pass">
+      <g font-family="Inter, system-ui, sans-serif" font-size="14">
+        <g fill="#FFFFFF" stroke="#131720" stroke-width="2">
+          <rect x="40" y="16" width="470" height="56" rx="12"/><rect x="40" y="96" width="470" height="56" rx="12"/><rect x="40" y="176" width="470" height="56" rx="12"/><rect x="40" y="256" width="470" height="56" rx="12"/><rect x="40" y="336" width="470" height="56" rx="12"/>
+        </g>
+        <g fill="#131720">
+          <text x="62" y="40" font-weight="700">1  A record from this repository's own workflow?</text><text x="62" y="60" fill="#4F5663" font-size="12.5">The CI host confirms the run, its branch, its workflow file</text>
+          <text x="62" y="120" font-weight="700">2  The same tools?</text><text x="62" y="140" fill="#4F5663" font-size="12.5">Node, browser, fonts, system, workflow, tracer, chooser, settings, lockfile</text>
+          <text x="62" y="200" font-weight="700">3  Fresh?</text><text x="62" y="220" fill="#4F5663" font-size="12.5">It passed less than freshHours (24 by default) ago</text>
+          <text x="62" y="280" font-weight="700">4  Did the trace see everything?</text><text x="62" y="300" fill="#4F5663" font-size="12.5">No shell, no outside network, a node-only npm script</text>
+          <text x="62" y="360" font-weight="700">5  Is every input unchanged?</text><text x="62" y="380" fill="#4F5663" font-size="12.5">Same git blob for every file, same names in every folder it listed</text>
+        </g>
+        <g stroke="#0E7A43" stroke-width="2.5" fill="none"><line x1="275" y1="72" x2="275" y2="94"/><line x1="275" y1="152" x2="275" y2="174"/><line x1="275" y1="232" x2="275" y2="254"/><line x1="275" y1="312" x2="275" y2="334"/><line x1="275" y1="392" x2="275" y2="410"/></g>
+        <g stroke="#B4302A" stroke-width="2.5" fill="none"><line x1="510" y1="44" x2="610" y2="44"/><line x1="510" y1="124" x2="610" y2="124"/><line x1="510" y1="204" x2="610" y2="204"/><line x1="510" y1="284" x2="610" y2="284"/><line x1="510" y1="364" x2="610" y2="364"/><line x1="610" y1="44" x2="610" y2="364"/></g>
+        <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" fill="#B4302A"><text x="530" y="38">no</text><text x="530" y="118">no</text><text x="530" y="198">no</text><text x="530" y="278">no</text><text x="530" y="358">no</text></g>
+        <rect x="630" y="170" width="140" height="68" rx="14" fill="#FFF0EE" stroke="#B4302A" stroke-width="2"/>
+        <text x="700" y="200" text-anchor="middle" font-weight="800" fill="#B4302A">RUN IT</text><text x="700" y="220" text-anchor="middle" font-size="12" fill="#4F5663">in full, traced</text>
+        <line x1="610" y1="204" x2="628" y2="204" stroke="#B4302A" stroke-width="2.5"/>
+        <rect x="190" y="410" width="170" height="20" rx="10" fill="#3DDC84"/>
+        <text x="275" y="425" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#090C12">KEEP THE PASS</text>
+      </g>
+    </svg>
+    <figcaption>Any missing record, any error and any doubt end on the right: the check runs. A run started by hand runs every check.</figcaption>
+  </figure>
+  <h3>The parts</h3>
+  <table class="grid">
+    <tr><th>Part</th><th>What it does</th></tr>
+    <tr><td><code>trace-reads.cjs</code></td><td>Loaded into every check's Node process. Records each file read, folder listed, folder copied and <code>git ls-files</code> asked, and marks the trace incomplete when the check starts a shell or another program or reaches past its own loopback.</td></tr>
+    <tr><td><code>proven-suites.mjs record</code></td><td>After the checks, writes <code>harness-proof.json</code>: each check's result, its inputs with their git blobs, and the run's fingerprint. Uploaded as the artifact <code>harness-proof-&lt;image&gt;-&lt;version&gt;</code>.</td></tr>
+    <tr><td><code>proven-suites.mjs select</code></td><td>Before the checks, reads the newest records of this workflow on this repository (up to 8), applies the five questions to each check, and names the ones to keep. They reach the check loop in <code>HARNESS_KEPT</code>.</td></tr>
+    <tr><td>Linked checks</td><td>When one check reads a file another wrote outside the <code>resetPaths</code> folders, the two run together: keeping one alone could hide the other's change.</td></tr>
+    <tr><td><code>alwaysRun</code></td><td>Never kept, whatever the record says: put every sign-in, account, admin, money and security check here (P-4).</td></tr>
+  </table>
+  <h3>What counts as the tools</h3>
+  <p>A change to any of these runs every check, because a pass recorded with the old one proves nothing about the new: the workflow file, <code>trace-reads.cjs</code>, <code>proven-suites.mjs</code>, <code>config.mjs</code>, <code>harness.config.json</code>, <code>package.json</code> (its scripts aside, which are compared per check), <code>.npmrc</code> and the lockfiles. Settings that change no check's answer (the project name, the default branch, the label, the suite list, <code>alwaysRun</code>, <code>refuseOnEnv</code>) are left out of that key, so editing them keeps earlier passes.</p>
+</section>
+
+<section class="sheet" id="precheck">
+  <p class="eyebrow">05  The precheck</p>
+  <h2>The gate's choices, on your own machine, for free</h2>
+  <p><code>npm run harness:check</code> answers one question before a push: which checks could this change make fail? It answers it the way the gate will, by what each check read, not by matching file names to check names (T-21).</p>
+  <ol class="steps">
+    <li><b>Find the change</b>Every file that differs from where the branch left the default branch, plus unstaged, staged and new files. Nothing waits on a commit.</li>
+    <li><b>Find each check's read map</b>This machine's own trace from the check's last pass first, then the gate's newest map from the console, then this machine's last trace of any result.</li>
+    <li><b>Pick</b>A check runs when its map reaches a changed file, when it has no map, when its map is opaque (the trace could not see everything), or when it is in <code>alwaysRun</code>. <code>--all</code> runs every check.</li>
+    <li><b>Keep what is proven</b>A check this machine passed, on the same tools, under <code>freshHours</code> ago, whose inputs are unchanged, keeps its pass (<code>--no-keep</code> turns that off).</li>
+    <li><b>Run, clean</b>Each check starts with its <code>resetPaths</code> folders moved aside, so no check sees what another left. They are put back after, whatever happened.</li>
+    <li><b>Judge honestly</b>A check that printed <code>skip</code> for a part counts as NOT RUN IN FULL, never as a pass (T-24).</li>
+    <li><b>Log and send</b>Every run goes to <code>.harness/</code> (logs kept 14 days, the newest 500 runs) and, with <code>HARNESS_KEY</code> and <code>HARNESS_URL</code> set, to the console as the first light.</li>
+  </ol>
+  <div class="note stop"><b>It refuses the production host</b>When any variable named in <code>refuseOnEnv</code> is set, the precheck stops with exit code 2 before it moves a single folder. Checks empty folders; a production host keeps its data in them (P-8).</div>
+  <div class="note"><b>Why "no map" means "run"</b>A check the precheck has never traced might read anything. Running it costs minutes; skipping it could ship a red. The kit takes the minutes (W-13).</div>
+</section>
+
+<section class="sheet" id="gate">
+  <p class="eyebrow">06  The gate</p>
+  <h2>One workflow, one job, one answer</h2>
+  <p>The gate is <code>.github/workflows/harness.yml</code>, one job named <code>harness-gate</code>. Make that name a required status on the default branch, and nothing merges without it.</p>
+  <table class="grid">
+    <tr><th>When it runs</th><th>What it does</th></tr>
+    <tr><td>A pull request without the label</td><td>Nothing: the job is skipped and bills nothing.</td></tr>
+    <tr><td>The label goes on</td><td>One full gate run on the pull request's head.</td></tr>
+    <tr><td>A push after the label</td><td>Runs again, keeping proven passes; a newer push cancels the older run.</td></tr>
+    <tr><td>A push to the default branch</td><td>When its git tree is the same as a merged pull request's whose own run passed, it says so and ends in about a minute (P-7). Otherwise a gate run.</td></tr>
+    <tr><td>Started by hand</td><td>Every check, nothing kept.</td></tr>
+  </table>
+  <h3>The steps, in order</h3>
+  <ol class="steps">
+    <li><b>Already checked on its pull request?</b>Default-branch pushes only: compares trees with the merged pull request's passing run.</li>
+    <li><b>Check out, Node 24, install</b>Installs with <code>npm ci --ignore-scripts</code> when there is a lockfile, so a package's install script never runs in the gate.</li>
+    <li><b>Tell the console this run started</b>Yellow light. Continues on error: a log never fails the gate.</li>
+    <li><b>Keep the passes whose files are unchanged</b><code>proven-suites.mjs select</code>.</li>
+    <li><b>The suites</b>Each check in the order of <code>harness.config.json</code>, traced, with its <code>resetPaths</code> emptied first. A failure is annotated with the check's name (P-11).</li>
+    <li><b>Record what each suite read</b>Writes and uploads the proof, even when a check failed.</li>
+    <li><b>Tell the console how this run ended</b>Every check's result and time, a failed check's last lines, and the read map.</li>
+  </ol>
+  <h3>Where it runs</h3>
+  <p>By default on the hosted <code>ubuntu-24.04</code> machine. With the repository variable <code>HARNESS_RUNNER</code> set to <code>own</code>, on your own self-hosted runner (labels <code>self-hosted, linux, x64, harness</code>), which the CI host does not bill. Records from different machines never vouch for each other (P-6).</p>
+  <h3>How it is locked</h3>
+  <p>Every action pinned to a full commit; a read-only token (contents, pull requests and actions, read); no <code>pull_request_target</code>; the runner key goes only to the two steps that send; a 60 minute limit, raised before full runs come within 10 minutes of it, never met by skipping a check (S-12, P-9).</p>
+</section>
+
+<section class="sheet" id="console">
+  <p class="eyebrow">07  The console</p>
+  <h2>A log you can trust, with nothing to install</h2>
+  <p>The console is one Node process with no packages. It keeps the log of every run, ours and the hosted CI's, draws the four lights and the meters, lists what needs you, manages the runner keys and serves this manual. It never runs a check, so it can sit on the same host as your app (P-8).</p>
+  <figure>
+    <svg viewBox="0 0 800 300" role="img" aria-label="Runs flow from the precheck and the gate through send-run with a runner key to the console behind an https proxy; the owner signs in from a browser; the console writes one book file and one map file">
+      <g font-family="Inter, system-ui, sans-serif" font-size="13.5" text-anchor="middle">
+        <g fill="#FFFFFF" stroke="#131720" stroke-width="2">
+          <rect x="20" y="30" width="170" height="64" rx="12"/><rect x="20" y="130" width="170" height="64" rx="12"/><rect x="20" y="226" width="170" height="54" rx="12"/>
+          <rect x="250" y="80" width="150" height="64" rx="12"/>
+        </g>
+        <rect x="450" y="40" width="110" height="200" rx="12" fill="#ECE8DF" stroke="#4F5663" stroke-width="2" stroke-dasharray="6 5"/>
+        <rect x="600" y="70" width="180" height="140" rx="16" fill="#090C12"/>
+        <g fill="#FFFFFF" stroke="#4F5663" stroke-width="1.5"><rect x="615" y="232" width="75" height="48" rx="8"/><rect x="700" y="232" width="75" height="48" rx="8"/></g>
+        <g fill="#131720" font-weight="700"><text x="105" y="58">Precheck</text><text x="105" y="158">The gate</text><text x="105" y="250">Deploy step</text><text x="325" y="108">send-run.mjs</text><text x="505" y="132">https</text></g>
+        <g fill="#4F5663" font-size="12"><text x="105" y="78">your machines</text><text x="105" y="178">hosted or own runner</text><text x="105" y="268">--deploy &lt;commit&gt;</text><text x="325" y="128">runner key hk_</text><text x="505" y="152">your proxy</text></g>
+        <g fill="#EEF1F6"><text x="690" y="104" font-weight="800">Console</text></g>
+        <g fill="#B9C2CF" font-size="12"><text x="690" y="126">127.0.0.1:8787</text><text x="690" y="146">lights, meters, keys</text><text x="690" y="166">manual</text></g>
+        <g fill="#3DDC84"><circle cx="652" cy="190" r="6"/><circle cx="674" cy="190" r="6"/><circle cx="696" cy="190" r="6"/><circle cx="718" cy="190" r="6"/></g>
+        <g fill="#131720" font-size="11.5"><text x="652" y="252">console</text><text x="652" y="268">.json</text><text x="737" y="252">map</text><text x="737" y="268">.json</text></g>
+        <g stroke="#0E7A43" stroke-width="2" fill="none"><path d="M190 62 L250 100"/><path d="M190 162 L250 124"/><path d="M190 253 C 230 253, 240 150, 260 144"/><path d="M400 112 L450 112"/><path d="M560 140 L600 140"/><path d="M652 210 L652 232"/><path d="M737 210 L737 232"/></g>
+        <g fill="#131720" font-weight="700"><text x="505" y="14">Owner's browser</text></g>
+        <g fill="#4F5663" font-size="11.5"><text x="505" y="30">password + code + cookie</text></g>
+        <path d="M505 33 L505 40" stroke="#0E7A43" stroke-width="2"/>
+      </g>
+    </svg>
+    <figcaption>Two kinds of caller and two doors: runner keys may only add runs, deploys and the read map under <code>/api/harness/</code>; the owner's signed-in page uses <code>/api/</code>. The book is written to a temporary file and renamed, readable by its owner only.</figcaption>
+  </figure>
+  <h3>Routes</h3>
+  <table class="grid">
+    <tr><th>Route</th><th>Who</th><th>What</th></tr>
+    <tr><td><code>GET /healthz</code></td><td>anyone</td><td>Says <code>ok</code>; for your host's health check</td></tr>
+    <tr><td><code>/api/session</code>, <code>/api/setup/start</code>, <code>/api/setup/finish</code>, <code>/api/signin</code>, <code>/api/signout</code></td><td>the page</td><td>Owner setup with the one-time code, sign-in and sign-out</td></tr>
+    <tr><td><code>/api/board</code>, <code>/api/run?id=</code></td><td>signed-in owner</td><td>The lights, meters, what needs you, builds, runs; one run's detail</td></tr>
+    <tr><td><code>/api/keys</code>, <code>/api/keys/revoke</code></td><td>signed-in owner, with a fresh code</td><td>Make or cancel a runner key</td></tr>
+    <tr><td><code>POST /api/harness/runs</code></td><td>runner key</td><td>Add or finish a run</td></tr>
+    <tr><td><code>POST /api/harness/deploys</code></td><td>runner key</td><td>Report a deployed commit (the fourth light)</td></tr>
+    <tr><td><code>/api/harness/map</code></td><td>runner key</td><td>Send or fetch the gate's read map, for the precheck</td></tr>
+    <tr><td><code>/</code>, <code>/manual/...</code></td><td>anyone</td><td>The page itself and this manual; no data without a session</td></tr>
+  </table>
+  <h3>The meters</h3>
+  <p>Runs and pass rate this week; minutes on our machines and on the hosted CI, with what our minutes would have cost there (an estimate at $0.006 a minute, labelled as one); reds caught before the hosted CI; passes kept and the minutes they saved; the median run; the slowest and the flaky checks; and a 14 day chart.</p>
+</section>
+
+<section class="sheet" id="records">
+  <p class="eyebrow">08  What it records</p>
+  <h2>Small records, strict shapes, honest limits</h2>
+  <p>Every field is checked on the way in. A record with a wrong shape is refused whole and the answer names the field; nothing is trimmed to fit (S-14).</p>
+  <h3>A run</h3>
+<pre><span class="c">// POST /api/harness/runs, with Authorization: Bearer hk_...</span>
+{
+  <span class="k">"place"</span>:   "local | cloud | own-runner | hosted",
+  <span class="k">"kind"</span>:    "precheck | gate",
+  <span class="k">"result"</span>:  "pass | fail | cancelled | skipped | running",
+  <span class="k">"started"</span>: "2026-01-01T12:00:00.000Z",  <span class="k">"seconds"</span>: 412,
+  <span class="k">"why"</span>:     "picked 4 of 21: read maps reach the change",
+  <span class="k">"where"</span>:   { "machine", "os", "node", "chrome", "cores" },
+  <span class="k">"git"</span>:     { "branch", "commit" (40 hex), "tree", "subject", "pr", "dirty" },
+  <span class="k">"github"</span>:  { "run", "attempt", "repo", "event", "runner" },   <span class="c">// required for a gate run</span>
+  <span class="k">"suites"</span>:  [ { "s": "check:login", "r": "pass | fail | kept | skip", "sec": 31, "tail": [ "...last lines of a red" ] } ]
+}</pre>
+  <h3>Limits that refuse</h3>
+  <table class="grid">
+    <tr><th>Limit</th><th>Value</th></tr>
+    <tr><td>Checks in one run</td><td>400</td></tr>
+    <tr><td>A failed check's last lines</td><td>60 lines of 400 characters</td></tr>
+    <tr><td>One run's body</td><td>512 KB</td></tr>
+    <tr><td>The read map</td><td>2 MB packed, 32 MB opened, 200,000 entries</td></tr>
+    <tr><td>The whole book</td><td>96 MB: a write that would pass it is refused with <code>book-full</code> and undone</td></tr>
+    <tr><td>Runs per runner key</td><td>240 an hour</td></tr>
+  </table>
+  <h3>How long things are kept (W-14)</h3>
+  <table class="grid">
+    <tr><th>Record</th><th>Kept</th></tr>
+    <tr><td>Runs</td><td>400 days, 3,000 at most</td></tr>
+    <tr><td>Prechecks</td><td>90 days</td></tr>
+    <tr><td>A failed check's last lines</td><td>30 days</td></tr>
+    <tr><td>Deploys</td><td>the newest 400</td></tr>
+    <tr><td>Precheck logs on a machine</td><td>14 days, the newest 500 runs</td></tr>
+    <tr><td>Signed-in sessions</td><td>12 hours, 20 at most</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="loop">
+  <p class="eyebrow">09  The lessons loop</p>
+  <h2>A mistake is paid for once</h2>
+  <p>The kit ships 142 numbered rules in six areas, and a done list every change meets. Your project adds its own in <code>PROJECT-LESSONS.md</code>, which an upgrade never touches. The loop is the point: a failure that only gets fixed comes back with the next session; a failure that becomes a rule does not.</p>
+  <figure>
+    <svg viewBox="0 0 800 330" role="img" aria-label="The loop: something fails, fix it, write the rule in the same pull request, every agent reads it first, a check holds it where it can, and back">
+      <g font-family="Inter, system-ui, sans-serif" font-size="14" text-anchor="middle">
+        <circle cx="400" cy="165" r="118" fill="none" stroke="#D9D3C6" stroke-width="6"/>
+        <circle cx="400" cy="165" r="118" fill="none" stroke="#0E7A43" stroke-width="2" stroke-dasharray="3 9"/>
+        <g fill="#FFFFFF" stroke="#131720" stroke-width="2">
+          <rect x="320" y="18" width="160" height="58" rx="14"/>
+          <rect x="540" y="96" width="190" height="58" rx="14"/>
+          <rect x="500" y="244" width="190" height="58" rx="14"/>
+          <rect x="110" y="244" width="190" height="58" rx="14"/>
+          <rect x="70" y="96" width="190" height="58" rx="14"/>
+        </g>
+        <rect x="320" y="18" width="160" height="58" rx="14" fill="#FFF0EE" stroke="#B4302A" stroke-width="2"/>
+        <g fill="#131720" font-weight="700"><text x="400" y="44" fill="#B4302A">Something fails</text><text x="635" y="122">Fix it</text><text x="595" y="270">Write the rule</text><text x="205" y="270">Every agent reads it</text><text x="165" y="122">A check holds it</text></g>
+        <g fill="#4F5663" font-size="12"><text x="400" y="62">a red, a flake, a refusal</text><text x="635" y="140">and prove it with a run</text><text x="595" y="288">same pull request (W-12)</text><text x="205" y="288">before it builds</text><text x="165" y="140">where it can, or a done-list line</text></g>
+        <text x="400" y="160" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#0E7A43">PAID FOR</text>
+        <text x="400" y="180" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" font-weight="700" fill="#0E7A43">ONCE</text>
+      </g>
+    </svg>
+  </figure>
+  <table class="grid">
+    <tr><th>Area</th><th>Rules</th><th>Covers</th></tr>
+    <tr><td>W, the work</td><td>19</td><td>Checked claims and their rung on the evidence ladder, a decision trail, the public package versioned with every update, asking before going off the ask, ownership, tokens and minutes, keeping times</td></tr>
+    <tr><td>P, the pipeline</td><td>37</td><td>Merged is not live, the label, a green receipt before it, keeping a pass, one run per change and a head, the merge line and its pace, runners, no shared tallies by hand, what each run costs, the likely reds first, a second runner, a tripwire on loosened gates, figures with their spread and a quiet suite named, catching up only when it matters, suites side by side in lanes, testing what will land, a feature's slow suites only when it changes</td></tr>
+    <tr><td>T, the checks</td><td>38</td><td>No fixed waits, suites that clean up after themselves, flake is not a cause, honest skips, browser checks, backups that restore, a test machine that matches the gate, setup steps that stop when one fails, frames read back only when kept</td></tr>
+    <tr><td>S, security</td><td>20</td><td>The server decides, two-factor, secrets, no outward posts, pinned code, bounded books, refusals read back, production rights in tests, cut connections, sealed off-host backups</td></tr>
+    <tr><td>D, docs and words</td><td>12</td><td>Every release updates its docs, every copy of a figure, known limits, honest labels</td></tr>
+    <tr><td>R, where work runs</td><td>16</td><td>Own machines first, the always-on host never runs checks, rules before models, people for what cannot be undone, the weekly split, a way back for every major harness change, machines that clean up on their own</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="places">
+  <p class="eyebrow">10  Where work runs</p>
+  <h2>Every job in its cheapest safe place</h2>
+  <p>Seven places can do the work, each at its own cost. The R rules put each job in the cheapest place that is still safe, and name the number that shows it.</p>
+  <table class="grid">
+    <tr><th>Place</th><th>Does</th><th>Never does</th></tr>
+    <tr><td>Your own machines</td><td>Checks, builds, git work, heavy compute (R-1)</td><td>Hold a production secret it does not need (R-11)</td></tr>
+    <tr><td>The always-on host</td><td>Serves users; the console, timers, small endpoints (R-2)</td><td>Run a check or code under test (P-8)</td></tr>
+    <tr><td>The hosted CI</td><td>The gate, once per change, when ready (P-5)</td><td>Try a fix, or rerun a kept pass (P-4)</td></tr>
+    <tr><td>Rules in code</td><td>Every job with a right answer (R-4)</td><td>Guess</td></tr>
+    <tr><td>A small model</td><td>Advice where rules fall short, as a note (R-5)</td><td>Act on its own</td></tr>
+    <tr><td>The AI agent</td><td>Judgement: fixes, design, conflicts (R-6)</td><td>Decide what changes the goal or cannot be undone (R-7)</td></tr>
+    <tr><td>People</td><td>Goal changes and steps that cannot be undone, asked once (R-7)</td><td>Watch a run: a check-in does (P-12)</td></tr>
+  </table>
+  <figure class="diagram">
+  <svg viewBox="0 0 800 312" role="img" aria-label="Left, where the work runs: your own machines run checks and builds, free per minute; the hosted CI runs the gate once per change, billed; the always-on host serves users and never runs a check. Right, who decides, as a stair: rules in code first, then a small model as advice only, then the AI agent for judgement, then people for goal changes and steps that cannot be undone; each step is used only where the one below falls short.">
+  <rect x="1" y="1" width="798" height="310" rx="16" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="2"/>
+  <text x="24" y="34" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="2" fill="#4F5663">WHERE THE WORK RUNS</text>
+  <text x="424" y="34" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="2" fill="#4F5663">WHO DECIDES</text>
+  <rect x="24" y="52" width="364" height="72" rx="12" fill="#E3F7EC"/><rect x="24" y="52" width="6" height="72" rx="3" fill="#0E7A43"/>
+  <text x="44" y="78" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" font-weight="700" letter-spacing="1" fill="#131720">YOUR OWN MACHINES</text>
+  <text x="44" y="100" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">checks, builds, git work, heavy compute</text>
+  <text x="374" y="78" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#0E7A43">FREE PER MINUTE</text>
+  <text x="374" y="114" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" fill="#8A8F99">R-1</text>
+  <rect x="24" y="136" width="364" height="72" rx="12" fill="#FFF2DC"/><rect x="24" y="136" width="6" height="72" rx="3" fill="#8A5A00"/>
+  <text x="44" y="162" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" font-weight="700" letter-spacing="1" fill="#131720">THE HOSTED CI</text>
+  <text x="44" y="184" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">the gate, once per change, when ready</text>
+  <text x="374" y="162" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8A5A00">BILLED, ONCE</text>
+  <text x="374" y="198" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" fill="#8A8F99">P-5</text>
+  <rect x="24" y="220" width="364" height="72" rx="12" fill="#FDE7E5"/><rect x="24" y="220" width="6" height="72" rx="3" fill="#B4302A"/>
+  <text x="44" y="246" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" font-weight="700" letter-spacing="1" fill="#131720">THE ALWAYS-ON HOST</text>
+  <text x="44" y="268" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">serves users, the console, timers</text>
+  <text x="374" y="246" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#B4302A">NEVER A CHECK</text>
+  <text x="374" y="282" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" fill="#8A8F99">R-2</text>
+  <rect x="424" y="190" width="84" height="84" rx="10" fill="#E3F7EC"/>
+  <text x="432" y="210" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#131720">RULES IN CODE</text>
+  <text x="434" y="226" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#0E7A43">R-4</text>
+  <text x="434" y="246" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">exact, free,</text>
+  <text x="434" y="260" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">auditable</text>
+  <rect x="514" y="148" width="84" height="126" rx="10" fill="#C8EFD9"/>
+  <text x="522" y="168" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#131720">A SMALL MODEL</text>
+  <text x="524" y="184" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#0E7A43">R-5</text>
+  <text x="524" y="204" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">advice only,</text>
+  <text x="524" y="218" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">a note</text>
+  <rect x="604" y="106" width="84" height="168" rx="10" fill="#9BE0BA"/>
+  <text x="612" y="126" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#131720">THE AI AGENT</text>
+  <text x="614" y="142" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#0E7A43">R-6</text>
+  <text x="614" y="162" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">judgement:</text>
+  <text x="614" y="176" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#4F5663">fixes, design</text>
+  <rect x="694" y="64" width="84" height="210" rx="10" fill="#0E7A43"/>
+  <text x="702" y="84" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">PEOPLE</text>
+  <text x="704" y="100" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#C8EFD9">R-7</text>
+  <text x="704" y="120" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#FFFFFF">the goal, and</text>
+  <text x="704" y="134" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#FFFFFF">no undo</text>
+  <line x1="424" y1="280" x2="770" y2="280" stroke="#8A8F99" stroke-width="1.5"/><path d="M770 276 L778 280 L770 284 z" fill="#8A8F99"/>
+  <text x="424" y="298" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">each step up only where the one below falls short</text>
+  <figcaption><b>Two questions for every job:</b> where does it run, and who decides it. The cheapest safe answer wins.</figcaption>
+  </figure>
+  <h3>Measured every week</h3>
+  <p>The console's <b>Where the work ran</b> meter splits the week's check minutes by place (your machines, cloud sessions, your own runner, the hosted CI) and estimates the hosted cost. The host's bill, the AI's spend and people's time go beside it (R-14). A saving that causes a bug is a fail (R-13).</p>
+  <div class="note warn"><b>In build</b>Decision functions (where a job runs, whether a merge is ready, whose turn is next) are being proven on the line that built this kit. They join a later kit once they have run watch-only and agreed with people's calls (R-9).</div>
+</section>
+
+<section class="sheet" id="security">
+  <p class="eyebrow">11  Security posture</p>
+  <h2>Never traded for speed</h2>
+  <p>Every saving in the kit was weighed against security first. Where they met, security won (W-13).</p>
+  <figure class="diagram">
+  <svg viewBox="0 0 800 340" role="img" aria-label="Five layers, each inside the last. The line: pinned actions, a read-only token, no fork records, no check on a production host. The door: a one-time setup code and a wait after 10 failed sign-ins. The owner: a long password and an authenticator code. The page: a strict content policy, same-origin posts and a short session. At the centre, the book: runner keys that only add runs and deploys, kept hashed, and writes made whole.">
+  <rect x="2" y="2" width="796" height="336" rx="16" fill="#EEF7F1"/>
+  <text x="20" y="24" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2" fill="#0E7A43">THE LINE</text>
+  <text x="20" y="43" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">Pinned actions, a read-only token, no fork records, no check on a production host</text>
+  <rect x="26" y="56" width="748" height="274" rx="16" fill="#DDF1E5"/>
+  <text x="44" y="78" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2" fill="#0E7A43">THE DOOR</text>
+  <text x="44" y="97" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">A one-time setup code for 60 minutes; 10 failed sign-ins wait 15 minutes</text>
+  <rect x="50" y="110" width="700" height="212" rx="16" fill="#C6E8D3"/>
+  <text x="68" y="132" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2" fill="#0E7A43">THE OWNER</text>
+  <text x="68" y="151" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#2E3540">A password of 12 or more characters, kept with scrypt, and an authenticator code good once</text>
+  <rect x="74" y="164" width="652" height="150" rx="16" fill="#121826"/>
+  <text x="92" y="186" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2" fill="#3DDC84">THE PAGE</text>
+  <text x="92" y="205" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#B9C2CF">Strict CSP, no inline script; same-origin posts; an HttpOnly cookie for 12 hours</text>
+  <rect x="98" y="218" width="604" height="88" rx="12" fill="#090C12" stroke="#273042" stroke-width="1.5"/>
+  <text x="116" y="240" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2" fill="#3DDC84">THE BOOK</text>
+  <text x="116" y="259" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#EEF1F6">Runner keys add runs and deploys only, kept hashed; written whole, then renamed</text>
+  <figcaption><b>Layers, each inside the last.</b> A visitor meets the line's rules before the door, and the door before the owner's page; the book at the centre takes only what a key may add.</figcaption>
+  </figure>
+  <table class="grid flow">
+    <tr><th>Risk</th><th>What the kit does</th></tr>
+    <tr><td>Someone takes the console before the owner</td><td>Setup needs a one-time code that only the console's own log shows, for 60 minutes.</td></tr>
+    <tr><td>A stolen or guessed password</td><td>A password of 12 characters or more, kept with scrypt, plus an authenticator code (RFC 6238); each code is good once. 10 failed tries from one address, or 10 in a row on the account, wait 15 minutes.</td></tr>
+    <tr><td>A stolen session</td><td>A random cookie, HttpOnly, SameSite=Strict, Secure on https, kept as its SHA-256, gone after 12 hours.</td></tr>
+    <tr><td>Another site posting as the owner</td><td>Every page POST needs the console's own header and JSON, from the same origin.</td></tr>
+    <tr><td>Injected script</td><td>A strict Content-Security-Policy: no inline script, nothing from another origin; the page writes text, never markup (S-9).</td></tr>
+    <tr><td>A leaked runner key</td><td>It can only add runs, deploys and the read map, 240 runs an hour. Shown once, kept as a hash, cancelled with a fresh code.</td></tr>
+    <tr><td>A pass faked from a fork</td><td>Records are trusted only from this repository's own workflow, confirmed by the CI host, never from a fork's pull request (P-4).</td></tr>
+    <tr><td>A poisoned package</td><td><code>npm ci --ignore-scripts</code> in the gate; the lockfile is part of every pass's key.</td></tr>
+    <tr><td>A changed action</td><td>Every workflow action pinned to a full commit; a read-only token (S-12).</td></tr>
+    <tr><td>Checks wiping production data</td><td>The precheck refuses a host with a <code>refuseOnEnv</code> variable; the console never runs a check (P-8).</td></tr>
+    <tr><td>A half-written book</td><td>Writes go one change at a time; a failed write undoes only that change (S-13). The file is written whole and renamed.</td></tr>
+    <tr><td>A lost authenticator</td><td><code>--reset-owner</code> on the console's own machine forgets the sign-in only; runs and keys stay.</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="vr">
+  <p class="eyebrow">12  The VR checks</p>
+  <h2>A headset in a browser that has none</h2>
+  <p>A WebXR page breaks in ways a flat check never sees: Enter VR shown where no headset can take it, one eye drawn, a second loop drawing outside the headset's frames, hands left floating while the system menu is open, sound that never starts or never stops. <code>harness/vr/</code> catches these on any machine, in a headless browser with WebGL drawn in software.</p>
+  <table class="grid">
+    <tr><th>Choice</th><th>Why</th></tr>
+    <tr><td>A stand-in Quest 3 and a stand-in Vision Pro of the kit's own, put into the page before its scripts</td><td>No package to trust or keep current (S-5), and it can see what a ready-made emulator does not report: what each eye was drawn, when, and what was heard. Its facts come from the headset makers' own emulator, device pages and browser team (WebKit) and from the WebXR spec, read and cited, never copied; where those say nothing, the kit's reading is said as such.</td></tr>
+    <tr><td>Draws counted at WebGL itself</td><td>Each draw into the headset's layer is given to an eye by its viewport, and one outside the session's own frames is counted apart. That holds whatever library drew it.</td></tr>
+    <tr><td>Each eye read as a 32 by 32 grid every frame</td><td>Enough to tell a picture that follows the head from one fixed to the face, to count flashes (WCAG 2.3.1) and to see how much of the view lets passthrough show, at almost no cost a frame.</td></tr>
+    <tr><td>Every sound tapped on its way out</td><td>A level meter between the page's sound and the speakers says whether anything plays after the press, with the headset off and after leaving, and the listener's facing says whether sound turns with the head.</td></tr>
+    <tr><td>The browser holds sound until a press</td><td>A headless browser otherwise plays sound with no press at all, so a page that would sit silent on the headset passes (T-32).</td></tr>
+    <tr><td>Proved by breaking a sample on purpose</td><td>A sample page keeps every rule, then 39 faults are put in over nine runs (three on the Vision Pro), and each check must fail exactly when its own fault is in. A fault that slows the page runs apart from a check that counts frames a second (T-33).</td></tr>
+    <tr><td>Then played on real pages</td><td>A sample is kind; real pages are not. Played on four real VR pages before release, the checks cried wolf where a scene was lively and missed a hand left drawn, so every count is now taken until two agree, the system menu check puts the hands down while the menu is open and counts back to back while the scene holds still, both controllers and hands are tried, and each miss became a fault in the sample (T-34).</td></tr>
+    <tr><td>What the page still holds, after the browser frees what it can</td><td>Most pages never delete a WebGL object: they drop it and the browser frees it. So the kit counts only what is still alive after a garbage collection, on the headset's own context, after a second visit that switches to hands and back as the first did.</td></tr>
+    <tr><td>Real presses before Enter VR</td><td>A page that asks for a Play press or a level first gets those presses, each on a control a person could see and reach, so its sound starts as it would on the headset (the <code>before</code> steps).</td></tr>
+    <tr><td>The levels follow the rules' own</td><td>A must fails the run, a should warns. Meta's Quest requirements, written for its store, say what a Quest owner expects; where the kit is stricter or decides alone it says "the kit's".</td></tr>
+  </table>
+  <div class="note warn"><b>What it cannot say.</b>How it looks in the lenses, how fast the headset's own chip draws it, what its cameras see, and whether it is comfortable. The frame time measured here is the least the page must meet, never proof it holds on the headset. Every release still gets a try on the real headset, written down apart from the checks.</div>
+</section>
+
+<section class="sheet" id="limits">
+  <p class="eyebrow">13  Known limits</p>
+  <h2>Choices, written down</h2>
+  <p>Each of these is a choice the kit makes knowingly (D-3), with what to do about it.</p>
+  <table class="grid">
+    <tr><th>Limit</th><th>What to do</th></tr>
+    <tr><td>A check that depends on the date or on chance can keep a pass for up to <code>freshHours</code> after the day it would have failed.</td><td>Give such checks a fixed input (T-3, T-10).</td></tr>
+    <tr><td>What a browser fetches inside a page is not traced.</td><td>Keep page checks in <code>alwaysRun</code>, or have the check read the page's files from disk too.</td></tr>
+    <tr><td>Node older than 22.15 cannot report module loads.</td><td>Every check runs every time there; the gate uses Node 24.</td></tr>
+    <tr><td>A check whose npm script is not <code>node</code> only, or that starts a shell, is opaque.</td><td>It always runs. Rewrite it as a node script to let it keep passes.</td></tr>
+    <tr><td>Hosted CI cost is an estimate at a fixed rate.</td><td>The console labels it as one; the CI host's billing page is the real figure.</td></tr>
+    <tr><td>One owner per console.</td><td>By design: the console holds the keys to the log. More people read the gate on the CI host.</td></tr>
+    <tr><td>The live light knows only what the deploy step tells it.</td><td>Add the <code>--deploy</code> line to every deploy path, or the light stays grey.</td></tr>
+    <tr><td>The VR checks use a stand-in headset.</td><td>They prove the VR pieces are wired right; try every release on the real headset and record that apart (W-6).</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="words">
+  <p class="eyebrow">14  Glossary</p>
+  <h2>Words used here</h2>
+  <table class="grid">
+    <tr><th>Word</th><th>Meaning</th></tr>
+    <tr><td>Check, suite</td><td>One npm script named <code>check:...</code> that exits 0 for a pass.</td></tr>
+    <tr><td>The gate</td><td>The one workflow job, <code>harness-gate</code>, that stands before every merge and deploy.</td></tr>
+    <tr><td>The precheck</td><td><code>npm run harness:check</code>: the gate's choices on your own machine.</td></tr>
+    <tr><td>Read map</td><td>Every file, folder and git listing a check read, with what each held.</td></tr>
+    <tr><td>Kept pass</td><td>A pass from an earlier run reused because nothing the check read has changed.</td></tr>
+    <tr><td>Opaque</td><td>A check whose trace could not see everything it did, so it always runs.</td></tr>
+    <tr><td>Fingerprint</td><td>The machine a pass was made on, read whole (Node's binary, the runner image, the system, the browser's files, the fonts), and the tool files. Read in part, it keeps no pass.</td></tr>
+    <tr><td>Runner key</td><td>A secret starting <code>hk_</code> that lets one machine or CI secret send runs to the console.</td></tr>
+    <tr><td>The book</td><td>The console's one data file, <code>console.json</code>.</td></tr>
+    <tr><td>Rule id</td><td>A letter and a number, like <code>P-4</code>, naming one lesson.</td></tr>
+    <tr><td>Checkpoint</td><td>The handoff file and docs updated after a major step, riding the next code push (D-4).</td></tr>
+  </table>
+</section>
+
+<section class="sheet colophon" id="last">
+  <p class="eyebrow">The Harness Kit</p>
+  <h2>Same AI. Different results.</h2>
+  <p>The model is not the edge: everyone can rent the same one. The edge is the environment it works in. This kit is that environment, and every rule in it was paid for once on a real line.</p>
+  <div class="allgreen" aria-label="Four green lights"><i></i><i></i><i></i><i></i></div>
+  <div class="made"><img src="studio-mark.png" alt="Shadows of the Corn logo"><span><b>Built and proven at Shadows of the Corn</b><br>shadowsofthecorn.com</span></div>
+  <p class="credit">Reactive Harness Engineering and the Reactor (rule P-35): conceived by Michael Frenchik, 2026-11-24.</p>
+</section>
+</body>
+</html>

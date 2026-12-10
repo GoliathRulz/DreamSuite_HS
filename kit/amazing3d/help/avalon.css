@@ -1,0 +1,34 @@
+/* js/avalon/avalon.css - AVALON'S ASK BOX (js/avalon/avalon-ask.js). Generic: a project sets the --avl-* colours and
+   sizes to its own (docs/AVALON.md); the fallbacks below are readable on a dark panel. Text 16 px at the least and
+   44 px targets (the readability floor), nothing touching the panel's edge. */
+.avl { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--avl-line, rgba(245, 194, 66, 0.45)); background: var(--avl-panel, #1A1428); color: var(--avl-ink, #F4EAD5); font-size: var(--avl-text, 16px); }
+.avl__label { margin: 0 0 8px; font-size: var(--avl-text, 16px); font-weight: bold; letter-spacing: 0.04em; color: var(--avl-accent, #F5C242); }
+.avl__form { display: flex; gap: 8px; align-items: stretch; }
+.avl__q { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--avl-line, rgba(245, 194, 66, 0.55)); background: var(--avl-field, #120E1E); color: inherit; font: inherit; }
+.avl__go, .avl__chip, .avl__open, .avl__help-btn, .avl__explain-btn { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--avl-line, rgba(245, 194, 66, 0.55)); background: var(--avl-button, #2A2140); color: inherit; font: inherit; cursor: pointer; }
+.avl__go { font-weight: bold; color: var(--avl-accent, #F5C242); }
+.avl__q:focus-visible, .avl__go:focus-visible, .avl__chip:focus-visible, .avl__open:focus-visible, .avl__help-btn:focus-visible, .avl__explain-btn:focus-visible { outline: 3px solid var(--avl-focus, #FFE08A); outline-offset: 2px; }
+.avl__chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
+.avl__chips-label { color: var(--avl-soft, #CFC3A8); }
+.avl__status { margin: 8px 0 0; color: var(--avl-soft, #CFC3A8); }
+.avl__status:empty { display: none; }
+.avl__answers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.avl__answers:empty { display: none; }
+.avl__answer { padding: 10px 12px; border-radius: 10px; background: var(--avl-button, #2A2140); }
+.avl__title { margin: 0 0 4px; font-weight: bold; }
+.avl__snippet { margin: 0 0 8px; line-height: 1.4; }
+.avl__fact { margin: 2px 0 6px; line-height: 1.2; }
+.avl__fact-value { font-size: 24px; color: var(--avl-accent, #F5C242); }
+.avl__fact-unit { font-size: 16px; color: var(--avl-soft, #CFC3A8); }
+.avl__try { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--avl-accent, #F5C242); background: var(--avl-field, #120E1E); }
+.avl__try-label { margin: 0 0 4px; font-weight: bold; color: var(--avl-accent, #F5C242); }
+.avl__try-list { margin: 0; padding: 0 0 0 20px; line-height: 1.4; }
+/* "Powered by Avalon" (the owner, 2026-12-09): at the foot of every box, quiet but readable, the logo beside it */
+.avl__badge { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 12px 0 0; color: var(--avl-soft, #CFC3A8); }
+.avl__logo { width: 28px; height: 28px; flex: 0 0 auto; }
+.avl__name { color: var(--avl-accent, #F5C242); letter-spacing: 0.04em; }
+/* "Did this help?" under an answer, and the review list's buttons (Learner) */
+.avl__help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--avl-soft, #CFC3A8); }
+.avl__explain { margin: 8px 0 0; }
+.avl__explain-text { margin: 0; }
+.avl__explain-note { margin: 4px 0 0; color: var(--avl-soft, #CFC3A8); }

@@ -1,0 +1,45 @@
+/* harness/amazing3d/studio/author.css - GENERATED: the Author workspace's look.
+   Never edit by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md). */
+.a3d-author { padding: 14px 16px; color: var(--a3d-parch); }
+.a3d-author * { box-sizing: border-box; }
+.a3d-author .author-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 12px; }
+.a3d-author .author-header h2 { margin: 0; font: 700 20px/1.2 var(--a3d-title); color: var(--a3d-gold-hi); letter-spacing: .04em; }
+.a3d-author .author-header p { margin: 4px 0 0; font-size: 14px; color: var(--a3d-muted); }
+.a3d-author .author-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; min-height: 0; }
+.a3d-author .author-view { position: relative; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #202b4a; box-shadow: inset 0 0 0 1px rgba(245, 194, 66, .3); }
+.a3d-author #au-scene { display: block; width: 100%; height: calc(100vh - 330px); min-height: 360px; touch-action: none; }
+.a3d-author #au-empty { position: absolute; top: 40%; left: 10%; right: 10%; margin: 0; text-align: center; pointer-events: none; color: var(--a3d-muted); }
+.a3d-author .author-view-tools { flex: none; padding: 10px 12px; background: var(--a3d-ink); display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.a3d-author .action-select { flex: 1; min-width: 140px; max-width: 100%; }
+.a3d-author .author-toggle { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.a3d-author .author-toggle input { width: 20px; min-height: 20px; accent-color: var(--a3d-gold); }
+.a3d-author .author-timeline { flex-basis: 100%; }
+.a3d-author .author-timeline output { float: right; font-variant-numeric: tabular-nums; }
+.a3d-author .author-timeline input { display: block; width: 100%; accent-color: var(--a3d-gold); }
+.a3d-author .author-inspector { overflow: auto; max-height: calc(100vh - 250px); padding: 14px; border-radius: 10px; background: var(--a3d-night2); box-shadow: inset 0 0 0 1px rgba(245, 194, 66, .3); }
+.a3d-author fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.a3d-author legend { font: 700 17px var(--a3d-title); color: var(--a3d-gold-hi); padding: 0 0 10px; }
+.a3d-author h3 { font-size: 15px; margin: 18px 0 8px; color: var(--a3d-gold); }
+.a3d-author label { display: block; font-size: 14px; color: var(--a3d-muted); }
+.a3d-author input, .a3d-author select, .a3d-author button { font: 14px var(--a3d-font); color: var(--a3d-parch); }
+.a3d-author input, .a3d-author select { width: 100%; min-width: 0; min-height: 40px; border: 1px solid #4a5590; border-radius: 6px; padding: 6px; background: var(--a3d-ink); font-variant-numeric: tabular-nums; }
+.a3d-author button, .a3d-author .author-open { min-height: 40px; border: 1px solid rgba(245, 194, 66, .45); border-radius: 6px; background: rgba(245, 194, 66, .1); color: var(--a3d-gold-hi); padding: 8px 12px; cursor: pointer; }
+.a3d-author button:hover, .a3d-author .author-open:hover { background: rgba(245, 194, 66, .2); }
+.a3d-author button:disabled, .a3d-author fieldset:disabled { opacity: .55; cursor: default; }
+.a3d-author :focus-visible { outline: 3px solid var(--a3d-gold); outline-offset: 3px; }
+.a3d-author .author-open { display: block; }
+.a3d-author .author-open input { margin-top: 6px; font-size: 13px; }
+.a3d-author .author-inspector button { width: 100%; margin-top: 8px; }
+.a3d-author .author-history { display: flex; gap: 8px; }
+.a3d-author .author-header .author-history button, .a3d-author .author-header .author-open { width: auto; margin: 0; }
+.a3d-author .axis-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.a3d-author .axis-row > span { grid-column: 1 / -1; font-size: 14px; color: var(--a3d-muted); }
+.a3d-author .author-note { color: var(--a3d-muted); font-size: 13px; }
+.a3d-author #au-status { overflow-wrap: anywhere; margin-top: 0; }
+.a3d-author #au-status[data-error="true"] { color: #ffd0c4; }
+@media (max-width: 900px) {
+  .a3d-author .author-layout { display: block; }
+  .a3d-author #au-scene { height: 52vh; min-height: 300px; }
+  .a3d-author .author-inspector { max-height: none; overflow: visible; margin-top: 12px; }
+    .a3d-author .author-view-tools { padding-right: 80px; }
+}

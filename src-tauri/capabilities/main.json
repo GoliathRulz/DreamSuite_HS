@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "The main window may read the app's own facts and ask for the engine's status. Nothing else: no file system, no shell, no network plugin.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "core:window:default",
+    "allow-app-info",
+    "allow-engine-status"
+  ]
+}

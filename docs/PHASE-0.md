@@ -1,0 +1,46 @@
+# Phase 0: a signed window that runs the kit
+
+Gate: the window installs and runs signed on Windows, and the open facts below are written down with their sources.
+
+## Built (2026-12-10)
+
+- Tauri 2.13 app; the window may call exactly two commands, `app_info` and `engine_status`, neither taking an
+  argument (`src-tauri/build.rs`, `src-tauri/capabilities/main.json`). No file system, shell or network plugin.
+- The kit (2.0.0 from SOTC `5be4628cc`, 230 files) is bundled with `KIT-SOURCE.json`; every engine call first checks
+  every file's SHA-256, refuses unlisted files and links (`src-tauri/src/manifest.rs`).
+- Node v26.15.0 (LTS) bundled as the sidecar, checked against nodejs.org's published SHA-256 when fetched
+  (`tools/fetch-node.mjs`).
+- The engine runs `start.mjs --status` with a cleared environment (nine named variables kept, no keys), a 30 s limit,
+  and no console window on Windows (`src-tauri/src/engine.rs`).
+- The workspace `Documents/HarnessStudio` (home folder where Linux has no Documents) with `projects`, `kit`,
+  `amazing3d`, `runs`, `backups`, `quarantine`; paths that leave it or run through a link are refused
+  (`src-tauri/src/workspace.rs`).
+- Strict content security policy, frozen prototypes, text drawn with `textContent` only, reduced motion respected.
+
+Proved on Linux (Ubuntu 24.04, Xvfb): 9 Rust tests pass; the window shows kit 2.0.0 verified, Node v26.15.0 and the
+kit's nine setup steps; a single byte appended to the bundled `start.mjs` makes the engine refuse to start
+("start.mjs does not match the kit's manifest").
+
+## Still owed for the gate
+
+- [ ] Windows build and run on the Tower (NSIS installer, per-user install).
+- [ ] Self-signed code signing certificate for Goliath's machines (free; Windows trusts it only where it is installed).
+- [ ] Check `SHASUMS256.txt`'s own signature against the Node release keys in `tools/fetch-node.mjs`.
+- [ ] Updater signing key (Tauri's updater refuses unsigned updates); key kept offline, never in the repository.
+- [ ] Switch the kit pin to 2.1.0 once SOTC PR #1059 lands.
+
+## Facts checked (2026-12-10)
+
+| Question | Answer | Source |
+|---|---|---|
+| Do GitHub artifact attestations stop the Windows warning? | No. SmartScreen weighs the signing certificate and the file's own download history; Microsoft's page names no other provenance | [SmartScreen reputation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) |
+| Free signing for the public release | SignPath Foundation: OSI licence for every part, no proprietary parts, already released, automated CI build, a code signing policy page, MFA, author, reviewer and approver roles | [SignPath terms](https://signpath.org/terms) |
+| Can Codex be held to the workspace? | Partly. `workspace-write` limits writes to the workspace plus `writable_roots`, enforced by the OS (Seatbelt on macOS, bubblewrap on Linux, a native sandbox on Windows); reads are not described as limited | [Codex sandboxing](https://learn.chatgpt.com/docs/sandboxing.md) |
+| Can Claude Code be held to the workspace? | Partly. `Read` and `Edit` deny rules cover its file tools and recognised shell commands; its OS sandbox limits writes to the working folders but runs only on macOS, Linux and WSL2, not native Windows, and lets reads reach most of the computer | [Permissions](https://code.claude.com/docs/en/permissions.md), [Sandboxing](https://code.claude.com/docs/en/sandboxing.md) |
+| Windows Hello or Touch ID in the app window | Not yet proved. Windows has a native WebAuthn API the Rust side could call directly instead of the web page (inferred, to test on the Tower) | [WebAuthn APIs on Windows](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis) |
+
+What it means for the plan: an agent's own tools can read outside the workspace on every platform, and Claude Code's
+writes are not OS-limited on native Windows. So the vault never puts keys where an agent can read them (it never
+writes them to disk in the clear and never puts them in an agent's environment), and **Locked mode** (agents run as a
+separate OS user or under WSL2) moves up from Phase 5 to Phase 2 for anyone who wants the folder lock to hold against
+the agent too.

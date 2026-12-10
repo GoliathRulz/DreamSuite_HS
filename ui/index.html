@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harness Studio</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24 L16 6 L26 24 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="18" r="3" fill="currentColor"/></svg>
+      <div>
+        <h1>Harness Studio</h1>
+        <p class="sub" id="versions">Starting</p>
+      </div>
+    </div>
+    <span class="phase">Phase 0 preview</span>
+  </header>
+
+  <main>
+    <section class="line" aria-label="The delivery line">
+      <h2>The Line</h2>
+      <ol class="stations" id="stations">
+        <li>Ask</li><li>Contract</li><li>Build</li><li>Precheck</li><li>Gate</li><li>Merge</li><li>Deploy</li><li>Smoke</li>
+      </ol>
+      <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
+    </section>
+
+    <section class="engine" aria-live="polite">
+      <div class="engine-head">
+        <h2>Engine</h2>
+        <span class="pill" id="engine-state" data-state="busy">Checking</span>
+      </div>
+      <dl class="facts">
+        <dt>Kit</dt><dd id="kit">...</dd>
+        <dt>Node</dt><dd id="node">...</dd>
+        <dt>Workspace</dt><dd id="workspace">...</dd>
+      </dl>
+      <p class="error" id="error" hidden></p>
+      <h3>Setup steps</h3>
+      <ul class="steps" id="steps"></ul>
+      <button type="button" id="recheck">Check again</button>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Harness Kit: install and use</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<div class="toolbar"><span>THE HARNESS KIT / INSTALL AND USE</span><span><a href="design.html">Design manual</a> <span class="hint">&nbsp; Print: your browser's Print, Save as PDF, Background graphics on</span></span></div>
+
+<section class="sheet cover" id="cover">
+  <div class="cover-head">
+    <div>
+      <p class="kicker"><img class="emblem" src="art/emblem.webp" alt="" width="44" height="44">The Harness Kit</p>
+      <h1>Install it.<br><em>Ship with it.</em></h1>
+      <p class="lede">The install and use guide: from an empty repository to every change carrying four green lights, in one afternoon.</p>
+    </div>
+    <img class="ym" src="art/yardmaster-pass.webp" alt="The Yardmaster, the line's keeper, waving a green lantern" width="455" height="720">
+  </div>
+  <svg viewBox="0 0 760 170" role="img" aria-label="Seven stations of the line, from Plan to Live, joined by a rail">
+    <line x1="40" y1="70" x2="720" y2="70" stroke="#273042" stroke-width="6" stroke-linecap="round"/>
+    <line x1="40" y1="70" x2="720" y2="70" stroke="#3DDC84" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"/>
+    <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="13" fill="#B9C2CF" text-anchor="middle">
+      <circle cx="40" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="40" y="112">PLAN</text>
+      <circle cx="153" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="153" y="112">BUILD</text>
+      <circle cx="266" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="266" y="112">OUR CHECKS</text>
+      <circle cx="380" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="380" y="112">READY</text>
+      <circle cx="493" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="493" y="112">THE GATE</text>
+      <circle cx="606" cy="70" r="14" fill="#121826" stroke="#3DDC84" stroke-width="3"/><text x="606" y="112">MERGE</text>
+      <circle cx="720" cy="70" r="18" fill="#3DDC84"/><text x="720" y="112" fill="#3DDC84">LIVE</text>
+    </g>
+    <g fill="#3DDC84"><circle cx="290" cy="150" r="9"/><circle cx="350" cy="150" r="9"/><circle cx="410" cy="150" r="9"/><circle cx="470" cy="150" r="9"/></g>
+  </svg>
+  <div class="meta">
+    <span><b>For</b>owners, engineers and the AI agents that work for them</span>
+    <span><b>Needs</b>Node 20 or later, git, a GitHub repository</span>
+    <span><b>Time</b>about an afternoon, most of it reading</span>
+  </div>
+</section>
+
+<section class="sheet" id="contents">
+  <p class="eyebrow">Contents</p>
+  <h2>What this guide covers</h2>
+  <ol class="toc">
+    <li><span class="n">01</span><a href="#need">What you need</a></li>
+    <li><span class="n">02</span><a href="#install">Install, step by step</a></li>
+    <li><span class="n">03</span><a href="#day">A day on the line</a></li>
+    <li><span class="n">04</span><a href="#console">The console</a></li>
+    <li><span class="n">05</span><a href="#checks">Checks the harness can keep</a></li>
+    <li><span class="n">06</span><a href="#vr">VR pages: the Quest 3 and Vision Pro checks</a></li>
+    <li><span class="n">07</span><a href="#runner">Your own runner</a></li>
+    <li><span class="n">08</span><a href="#live">The fourth light: live</a></li>
+    <li><span class="n">09</span><a href="#trouble">When something goes wrong</a></li>
+    <li><span class="n">10</span><a href="#upgrade">Upgrading and removing</a></li>
+  </ol>
+  <div class="note"><b>The kit in one paragraph</b>Your AI agents read one rules file first. Before a push, a local precheck runs every check the change can reach, the way the gate will. A pull request runs on the hosted CI once, when it is ready, and a check keeps its pass only when nothing it read has changed. Only a green gate deploys. A console shows every change with four lights, counts the minutes and the money, and lists what needs you. Every failure becomes a numbered rule the next agent reads. RHE's Reactor and Amazing3D come in the same package; INSTALL.md walks a new server through every part.</div>
+</section>
+
+<section class="sheet" id="need">
+  <p class="eyebrow">01  Before you start</p>
+  <h2>What you need</h2>
+  <table class="grid">
+    <tr><th>Thing</th><th>Why</th></tr>
+    <tr><td>Node 20 or later</td><td>Every tool in the kit is plain Node with no packages. Node 22.15 or later lets the tracer see module loads, which is what lets a pass be kept; on older Node every check runs every time (safe, slower).</td></tr>
+    <tr><td>git</td><td>The harness reads git to know what changed and to fingerprint every file a check read.</td></tr>
+    <tr><td>A GitHub repository</td><td>The gate workflow is written for GitHub Actions. On another CI host, port its steps: they are plain shell and Node.</td></tr>
+    <tr><td>Your checks as npm scripts</td><td>Each check is an npm script named <code>check:something</code>. The installer finds them in your <code>package.json</code>.</td></tr>
+    <tr><td>A machine for the console</td><td>Any machine that runs Node and that you can put behind https: your app's server is fine, because the console never runs a check.</td></tr>
+    <tr><td>An authenticator app</td><td>The console's owner signs in with a password and a 6-digit code.</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="install">
+  <p class="eyebrow">02  Install</p>
+  <h2>Install, step by step</h2>
+  <ol class="steps">
+    <li><b>Unzip the kit beside your repository.</b> You get a folder named <code>harness-kit</code>. Read its <code>README-FIRST.md</code>.</li>
+    <li><b>Look before you write.</b>
+<pre><span class="c"># in a terminal, in the folder that holds both</span>
+node harness-kit/install.mjs --target ./my-app --dry</pre>
+    It lists every file it would add or change. Nothing is touched.</li>
+    <li><b>Install.</b>
+<pre>node harness-kit/install.mjs --target ./my-app --project "My App" --branch main</pre>
+    It adds <code>harness/</code> (the kit's own files), <code>harness.config.json</code>, the gate workflow, a pull request template, <code>CLAUDE.md</code> (or one section in yours), <code>PROJECT-LESSONS.md</code>, three npm scripts and two lines in <code>.gitignore</code>. It deletes nothing outside <code>harness/</code>.</li>
+    <li><b>Tune <code>harness.config.json</code>.</b> <code>suites</code>: your checks in the order the gate runs them. <code>alwaysRun</code>: every sign-in, account, admin, money and security check (the installer picks these by name; review its pick). <code>resetPaths</code>: the folders your checks write state into, emptied before each check. <code>refuseOnEnv</code>: a variable only your production host sets, so no check ever runs there.</li>
+    <li><b>Prove the kit on this machine.</b>
+<pre>cd my-app
+npm run harness:selftest</pre>
+    Its last line ends "0 failed", or it names what failed.</li>
+    <li><b>Your first local run.</b>
+<pre>npm run harness:check -- --dry --why   <span class="c"># which checks, and why each</span>
+npm run harness:check                  <span class="c"># run them</span></pre>
+    The first run runs every check (there is no read map yet) and records what each one read. The next run keeps every pass whose files are unchanged.</li>
+    <li><b>On GitHub: the label.</b> Issues, Labels, New label: name it <code>ready-for-ci</code> exactly.</li>
+    <li><b>On GitHub: protect the default branch.</b> Settings, Rules, Rulesets, New branch ruleset: target the default branch, turn on "Require status checks to pass" and add <code>harness-gate</code>. Turn on "Require a pull request before merging". (GitHub's screen names move now and then; these are the names at the time of writing.)</li>
+    <li><b>Commit and open a pull request</b> with the installed files. Run <code>npm run harness:check</code>, push, then put the <code>ready-for-ci</code> label on: the gate runs once.</li>
+    <li><b>Start the console and connect it</b> (section 04): make the owner, make a runner key, put it in the repository secret <code>HARNESS_KEY</code> and the console's address in the repository variable <code>HARNESS_URL</code> (Settings, Secrets and variables, Actions).</li>
+  </ol>
+  <figure class="diagram">
+  <svg viewBox="0 0 760 382" role="img" aria-label="What the installer writes into your repository: the harness folder is the kit's and is replaced on upgrade; your settings, workflow, template and lessons are yours and made once; CLAUDE.md, package.json and .gitignore get a part added; nothing else is touched">
+  <rect x="1" y="1" width="758" height="380" rx="16" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="2"/>
+  <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" fill="#4F5663" letter-spacing="1"><text x="28" y="30">YOUR REPOSITORY</text><text x="352" y="30">WHOSE</text><text x="466" y="30">WHAT THE INSTALLER DOES</text></g>
+  <line x1="36" y1="50" x2="36" y2="334" stroke="#D5D0C4" stroke-width="2"/>
+  <line x1="36" y1="62" x2="52" y2="62" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M58 54 h7 l3 3 h10 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-18 a2 2 0 0 1 -2 -2 v-13 a2 2 0 0 1 2 -2 z" fill="#E3F7EC" stroke="#0E7A43" stroke-width="1.6"/>
+  <text x="88" y="67" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="700" fill="#131720">harness/</text>
+  <rect x="346" y="51" width="104" height="22" rx="11" fill="#E3F7EC" stroke="#0E7A43" stroke-width="1.2"/>
+  <text x="398" y="66" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#0E7A43">THE KIT'S</text>
+  <text x="466" y="67" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">replaced on each upgrade; edit elsewhere</text>
+  <line x1="36" y1="96" x2="52" y2="96" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 87 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.6"/>
+  <text x="88" y="101" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">harness.config.json</text>
+  <rect x="346" y="85" width="104" height="22" rx="11" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.2"/>
+  <text x="398" y="100" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8A5A00">YOURS</text>
+  <text x="466" y="101" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">made once: your checks and settings</text>
+  <line x1="36" y1="130" x2="52" y2="130" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 121 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.6"/>
+  <text x="88" y="135" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">.github/workflows/harness.yml</text>
+  <rect x="346" y="119" width="104" height="22" rx="11" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.2"/>
+  <text x="398" y="134" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8A5A00">YOURS</text>
+  <text x="466" y="135" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">made if absent, then yours to edit</text>
+  <line x1="36" y1="164" x2="52" y2="164" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 155 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.6"/>
+  <text x="88" y="169" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">.github/pull_request_template.md</text>
+  <rect x="346" y="153" width="104" height="22" rx="11" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.2"/>
+  <text x="398" y="168" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8A5A00">YOURS</text>
+  <text x="466" y="169" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">the task contract, if you have none</text>
+  <line x1="36" y1="198" x2="52" y2="198" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 189 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.6"/>
+  <text x="88" y="203" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">CLAUDE.md</text>
+  <rect x="346" y="187" width="104" height="22" rx="11" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.2"/>
+  <text x="398" y="202" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#2F5DA8">ADDED TO</text>
+  <text x="466" y="203" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">made if absent, else a section added</text>
+  <line x1="36" y1="232" x2="52" y2="232" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 223 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.6"/>
+  <text x="88" y="237" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">PROJECT-LESSONS.md</text>
+  <rect x="346" y="221" width="104" height="22" rx="11" fill="#FFF1D9" stroke="#8A5A00" stroke-width="1.2"/>
+  <text x="398" y="236" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8A5A00">YOURS</text>
+  <text x="466" y="237" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">your project's own rules, made once</text>
+  <line x1="36" y1="266" x2="52" y2="266" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 257 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.6"/>
+  <text x="88" y="271" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">package.json</text>
+  <rect x="346" y="255" width="104" height="22" rx="11" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.2"/>
+  <text x="398" y="270" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#2F5DA8">ADDED TO</text>
+  <text x="466" y="271" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">three harness: scripts, if missing</text>
+  <line x1="36" y1="300" x2="52" y2="300" stroke="#D5D0C4" stroke-width="2"/>
+  <path d="M60 291 h10 l5 5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-13.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-16.5 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.6"/>
+  <text x="88" y="305" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">.gitignore</text>
+  <rect x="346" y="289" width="104" height="22" rx="11" fill="#E5EEFB" stroke="#2F5DA8" stroke-width="1.2"/>
+  <text x="398" y="304" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#2F5DA8">ADDED TO</text>
+  <text x="466" y="305" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">.harness/ and .harness-console/</text>
+  <line x1="36" y1="334" x2="52" y2="334" stroke="#D5D0C4" stroke-width="2"/>
+  <circle cx="66" cy="334" r="6" fill="none" stroke="#6B7280" stroke-width="1.6" stroke-dasharray="3 3"/>
+  <text x="88" y="339" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#131720">everything else</text>
+  <rect x="346" y="323" width="104" height="22" rx="11" fill="#EEF0F3" stroke="#6B7280" stroke-width="1.2"/>
+  <text x="398" y="338" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" font-weight="700" letter-spacing="1" fill="#6B7280">UNTOUCHED</text>
+  <text x="466" y="339" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#4F5663">nothing outside harness/ is ever deleted</text>
+  </svg>
+  <figcaption>What the installer writes. Green is the kit's own folder, replaced whole on an upgrade; amber is yours, made once and never overwritten; blue gets one part added; the rest of the repository is never touched.</figcaption>
+  </figure>
+  <div class="note warn"><b>Never paste a key in a chat.</b>A runner key goes from the console's screen straight into GitHub's secret box and into the environment of the machines that run the precheck. Not into a file, a chat or a ticket.</div>
+</section>
+
+<section class="sheet" id="day">
+  <p class="eyebrow">03  Every day</p>
+  <h2>A day on the line</h2>
+  <p class="lead">This is the loop every agent and every person follows, for every change. <code>CLAUDE.md</code> sends agents into it; <code>harness/HARNESS.md</code> is the full playbook.</p>
+  <div class="cards">
+    <div class="card"><span class="tag">01 READ</span><h4>The rules first</h4><p>The agent reads its area of <code>harness/LESSONS.md</code> and <code>PROJECT-LESSONS.md</code> before it builds.</p></div>
+    <div class="card"><span class="tag">02 BUILD</span><h4>One ask, one branch</h4><p>Inside the ask, nothing outside it. Open details get a sensible default, said out loud.</p></div>
+    <div class="card"><span class="tag">03 CHECK</span><h4>Our checks, free</h4><p><code>npm run harness:check</code> runs every check the change can reach, on our own machine.</p></div>
+    <div class="card"><span class="tag">04 READY</span><h4>Push, then label</h4><p>Push once it passes. The <code>ready-for-ci</code> label goes on last: the gate runs once.</p></div>
+    <div class="card"><span class="tag">05 GATE</span><h4>Set a check-in</h4><p>Read the run's state at the time it should be done. Never wait on a notice.</p></div>
+    <div class="card"><span class="tag">06 MERGE</span><h4>One at a time</h4><p>Merge the default branch in first, wait for green on the final head, merge.</p></div>
+    <div class="card"><span class="tag">07 LIVE</span><h4>Four green lights</h4><p>The deploy step tells the console. Done is four green lights, not "merged".</p></div>
+    <div class="card"><span class="tag">08 LEARN</span><h4>Write it down</h4><p>Every failure met and every fix made becomes a rule, in the same pull request.</p></div>
+  </div>
+  <figure class="diagram">
+  <svg viewBox="0 0 760 236" role="img" aria-label="The seven steps of a change and where each runs: build, check, push and label are free, on machines you already have; the gate and the default branch gate are billed hosted CI, once each; live is your host telling the console. Four of the steps light the four lights.">
+  <rect x="1" y="1" width="758" height="234" rx="16" fill="#090C12"/>
+  <line x1="58" y1="88" x2="700" y2="88" stroke="#273042" stroke-width="6" stroke-linecap="round"/>
+  <line x1="58" y1="88" x2="700" y2="88" stroke="#3DDC84" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"/>
+  <circle cx="58" cy="88" r="15" fill="#121826" stroke="#3DDC84" stroke-width="3"/>
+  <text x="58" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">1</text>
+  <text x="58" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">BUILD</text>
+  <text x="58" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">the agent and you</text>
+  <circle cx="165" cy="40" r="13" fill="#3DDC84" opacity="0.22"/><circle cx="165" cy="40" r="8" fill="#3DDC84"/><circle cx="162.5" cy="37.5" r="2.2" fill="#FFFFFF" opacity="0.55"/>
+  <text x="165" y="18" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" letter-spacing="1" fill="#3DDC84">OUR CHECKS</text>
+  <line x1="165" y1="53" x2="165" y2="74" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="2 3"/>
+  <circle cx="165" cy="88" r="15" fill="#121826" stroke="#3DDC84" stroke-width="3"/>
+  <text x="165" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">2</text>
+  <text x="165" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">CHECK</text>
+  <text x="165" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">your machine</text>
+  <circle cx="272" cy="88" r="15" fill="#121826" stroke="#3DDC84" stroke-width="3"/>
+  <text x="272" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">3</text>
+  <text x="272" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">PUSH</text>
+  <text x="272" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">git, no run</text>
+  <circle cx="379" cy="88" r="15" fill="#121826" stroke="#3DDC84" stroke-width="3"/>
+  <text x="379" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">4</text>
+  <text x="379" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">LABEL</text>
+  <text x="379" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">one click</text>
+  <circle cx="486" cy="40" r="13" fill="#3DDC84" opacity="0.22"/><circle cx="486" cy="40" r="8" fill="#3DDC84"/><circle cx="483.5" cy="37.5" r="2.2" fill="#FFFFFF" opacity="0.55"/>
+  <text x="486" y="18" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" letter-spacing="1" fill="#3DDC84">PR GATE</text>
+  <line x1="486" y1="53" x2="486" y2="74" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="2 3"/>
+  <circle cx="486" cy="88" r="15" fill="#121826" stroke="#FFB547" stroke-width="3"/>
+  <text x="486" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">5</text>
+  <text x="486" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">GATE</text>
+  <text x="486" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">hosted CI, once</text>
+  <circle cx="593" cy="40" r="13" fill="#3DDC84" opacity="0.22"/><circle cx="593" cy="40" r="8" fill="#3DDC84"/><circle cx="590.5" cy="37.5" r="2.2" fill="#FFFFFF" opacity="0.55"/>
+  <text x="593" y="18" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" letter-spacing="1" fill="#3DDC84">BRANCH GATE</text>
+  <line x1="593" y1="53" x2="593" y2="74" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="2 3"/>
+  <circle cx="593" cy="88" r="15" fill="#121826" stroke="#FFB547" stroke-width="3"/>
+  <text x="593" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">6</text>
+  <text x="593" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">MERGE</text>
+  <text x="593" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">default branch gate</text>
+  <circle cx="700" cy="40" r="13" fill="#3DDC84" opacity="0.22"/><circle cx="700" cy="40" r="8" fill="#3DDC84"/><circle cx="697.5" cy="37.5" r="2.2" fill="#FFFFFF" opacity="0.55"/>
+  <text x="700" y="18" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" letter-spacing="1" fill="#3DDC84">LIVE</text>
+  <line x1="700" y1="53" x2="700" y2="74" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="2 3"/>
+  <circle cx="700" cy="88" r="15" fill="#121826" stroke="#3DDC84" stroke-width="3"/>
+  <text x="700" y="93" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" fill="#EEF1F6">7</text>
+  <text x="700" y="128" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4F6FA">LIVE</text>
+  <text x="700" y="146" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#9AA4B4">your host says so</text>
+  <rect x="14" y="170" width="409" height="26" rx="13" fill="#0E3B24"/>
+  <text x="218.5" y="187" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#3DDC84">FREE: machines you already have, as often as you like</text>
+  <rect x="442" y="170" width="195" height="26" rx="13" fill="#3D2A05"/>
+  <text x="539.5" y="187" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#FFB547">BILLED: once each</text>
+  <rect x="656" y="170" width="88" height="26" rx="13" fill="#0E3B24"/>
+  <text x="700" y="187" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#3DDC84">FREE</text>
+  <text x="380" y="222" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#9AA4B4">Every check a change can reach runs at step 2, before anything is billed. Steps 5 and 6 spend hosted minutes, once.</text>
+  </svg>
+  <figcaption>Where each step runs and what it costs (LESSONS.md R-1, P-5). The four lights sit on steps 2, 5, 6 and 7.</figcaption>
+  </figure>
+  <h3>The commands</h3>
+  <table class="grid">
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>npm run harness:check</code></td><td>The checks the change can reach, plus <code>alwaysRun</code>; keeps passes whose files are unchanged.</td></tr>
+    <tr><td><code>npm run harness:check -- --dry --why</code></td><td>The list and the reason for each, without running.</td></tr>
+    <tr><td><code>npm run harness:check -- --all</code></td><td>Every check (after a tools change, or when in doubt).</td></tr>
+    <tr><td><code>npm run harness:check -- check:a check:b</code></td><td>Only these.</td></tr>
+    <tr><td><code>npm run harness:check -- --pr 12</code></td><td>Names the pull request in the console.</td></tr>
+    <tr><td><code>npm run harness:console</code></td><td>Starts the console on 127.0.0.1:8787.</td></tr>
+    <tr><td><code>npm run harness:selftest</code></td><td>Proves the kit on this machine.</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="console">
+  <p class="eyebrow">04  The console</p>
+  <h2>The console</h2>
+  <p class="lead">One Node process with no packages. It keeps the log, shows the lights and never runs a check, so it can live on your app's own server.</p>
+  <h3>Start it and make the owner</h3>
+  <ol class="steps">
+    <li><b>Start it.</b> <code>npm run harness:console</code>. Its first start prints a one-time setup code in its own log, good for 60 minutes.</li>
+    <li><b>Open it</b> at <code>http://127.0.0.1:8787/</code> (on a server: through your https address, below). Enter the setup code, an owner name and a password of 12 characters or more.</li>
+    <li><b>Add the authenticator.</b> The console shows a setup key: in your authenticator app, add an account by setup key (time based), then type the 6-digit code it shows.</li>
+    <li><b>Make a runner key.</b> Runner keys, a name (for example <code>github</code>), the current code, New runner key. The key shows once: put it in the repository secret <code>HARNESS_KEY</code> now. Make one per machine that runs the precheck, and set it there as the environment variable <code>HARNESS_KEY</code>, with <code>HARNESS_URL</code> set to the console's address.</li>
+  </ol>
+  <h3>Put it behind https</h3>
+  <p>Keep the console on 127.0.0.1 and let a proxy you already trust carry https to it. With Caddy, for example:</p>
+<pre>ci.example.com {
+    reverse_proxy 127.0.0.1:8787
+}</pre>
+  <p>Then start the console with <code>HARNESS_TRUST_PROXY=1</code>, so it reads the visitor's address and https from the proxy. Keep its data folder (<code>HARNESS_CONSOLE_DATA</code>, default <code>.harness-console/</code>) on a disk that is backed up.</p>
+  <h3>What you see</h3>
+  <figure class="diagram">
+  <svg viewBox="0 0 760 566" role="img" aria-label="A map of the console page with its nine panels numbered: 1 the line and the Yardmaster, 2 what needs you, 3 the meters, 4 where the work ran, 5 check minutes by day, 6 builds with four lights each, 7 slowest and flaky checks, 8 runs, 9 runner keys">
+<rect x="1" y="1" width="758" height="564" rx="16" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="2"/>
+<path d="M1 17 a16 16 0 0 1 16 -16 h726 a16 16 0 0 1 16 16 v19 h-758 z" fill="#F6F4EF"/>
+<line x1="1" y1="36" x2="759" y2="36" stroke="#ECE8DF" stroke-width="2"/>
+<circle cx="22" cy="18" r="5" fill="#FF6B5E"/>
+<circle cx="38" cy="18" r="5" fill="#FFB547"/>
+<circle cx="54" cy="18" r="5" fill="#3DDC84"/>
+<rect x="90" y="9" width="300" height="18" rx="9" fill="#FFFFFF" stroke="#ECE8DF"/>
+<text x="104" y="22" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.5" fill="#4F5663">https://ci.example.com/</text>
+<rect x="40" y="50" width="20" height="20" rx="5" fill="#090C12"/><circle cx="50" cy="60" r="4" fill="#3DDC84"/>
+<text x="68" y="65" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#131720">Harness Console</text>
+<text x="720" y="65" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#8A8F99">owner   Sign out</text>
+<rect x="40" y="80" width="680" height="96" rx="12" fill="#090C12"/>
+<circle cx="56" cy="96" r="10" fill="#3DDC84"/><text x="56" y="100" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#090C12">1</text>
+<text x="72" y="100" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F4F6FA">The line</text>
+<rect x="72" y="110" width="220" height="11" rx="4" fill="#F4F6FA" opacity="0.85"/><rect x="72" y="127" width="150" height="6" rx="3" fill="#8C96A7"/>
+<line x1="90" y1="152" x2="480" y2="152" stroke="#273042" stroke-width="5" stroke-linecap="round"/>
+<circle cx="90" cy="152" r="9" fill="#3DDC84" opacity="0.22"/><circle cx="90" cy="152" r="5.5" fill="#3DDC84"/>
+<text x="90" y="170" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#8C96A7" letter-spacing="1">OURS</text>
+<circle cx="220" cy="152" r="9" fill="#3DDC84" opacity="0.22"/><circle cx="220" cy="152" r="5.5" fill="#3DDC84"/>
+<text x="220" y="170" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#8C96A7" letter-spacing="1">PR GATE</text>
+<circle cx="350" cy="152" r="9" fill="#3DDC84" opacity="0.22"/><circle cx="350" cy="152" r="5.5" fill="#3DDC84"/>
+<text x="350" y="170" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#8C96A7" letter-spacing="1">BRANCH</text>
+<circle cx="480" cy="152" r="9" fill="#FFB547" opacity="0.22"/><circle cx="480" cy="152" r="5.5" fill="#FFB547"/>
+<text x="480" y="170" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#8C96A7" letter-spacing="1">LIVE</text>
+<circle cx="636" cy="108" r="10" fill="#273042"/><rect x="622" y="121" width="28" height="48" rx="9" fill="#273042"/>
+<line x1="646" y1="130" x2="668" y2="110" stroke="#273042" stroke-width="6" stroke-linecap="round"/>
+<circle cx="674" cy="104" r="17" fill="#3DDC84" opacity="0.18"/><circle cx="674" cy="104" r="7" fill="#3DDC84"/>
+<text x="612" y="170" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#8C96A7" letter-spacing="1">THE YARDMASTER</text>
+<rect x="40" y="186" width="680" height="62" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="56" cy="202" r="10" fill="#0E7A43"/><text x="56" y="206" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">2</text>
+<text x="72" y="206" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">What needs you</text>
+<circle cx="62" cy="214" r="4" fill="#FF6B5E"/><rect x="74" y="210" width="300" height="7" rx="3" fill="#ECE8DF"/>
+<rect x="560" y="210" width="120" height="7" rx="3" fill="#D5D0C4"/>
+<circle cx="62" cy="230" r="4" fill="#FFB547"/><rect x="74" y="226" width="230" height="7" rx="3" fill="#ECE8DF"/>
+<rect x="580" y="226" width="100" height="7" rx="3" fill="#D5D0C4"/>
+<rect x="40" y="258" width="128" height="50" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="66" cy="283" r="12" fill="none" stroke="#ECE8DF" stroke-width="5"/>
+<circle cx="66" cy="283" r="12" fill="none" stroke="#3DDC84" stroke-width="5" stroke-dasharray="69.4 75.4" transform="rotate(-90 66 283)"/>
+<rect x="88" y="273" width="56" height="10" rx="3" fill="#131720" opacity="0.8"/><rect x="88" y="288" width="66" height="6" rx="3" fill="#ECE8DF"/>
+<rect x="178" y="258" width="128" height="50" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="204" cy="283" r="12" fill="none" stroke="#ECE8DF" stroke-width="5"/>
+<circle cx="204" cy="283" r="12" fill="none" stroke="#3DDC84" stroke-width="5" stroke-dasharray="52.8 75.4" transform="rotate(-90 204 283)"/>
+<rect x="226" y="273" width="56" height="10" rx="3" fill="#131720" opacity="0.8"/><rect x="226" y="288" width="66" height="6" rx="3" fill="#ECE8DF"/>
+<rect x="316" y="258" width="128" height="50" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="342" cy="283" r="12" fill="none" stroke="#ECE8DF" stroke-width="5"/>
+<circle cx="342" cy="283" r="12" fill="none" stroke="#FF6B5E" stroke-width="5" stroke-dasharray="22.6 75.4" transform="rotate(-90 342 283)"/>
+<rect x="364" y="273" width="56" height="10" rx="3" fill="#131720" opacity="0.8"/><rect x="364" y="288" width="66" height="6" rx="3" fill="#ECE8DF"/>
+<rect x="454" y="258" width="128" height="50" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="480" cy="283" r="12" fill="none" stroke="#ECE8DF" stroke-width="5"/>
+<circle cx="480" cy="283" r="12" fill="none" stroke="#3DDC84" stroke-width="5" stroke-dasharray="41.5 75.4" transform="rotate(-90 480 283)"/>
+<rect x="502" y="273" width="56" height="10" rx="3" fill="#131720" opacity="0.8"/><rect x="502" y="288" width="66" height="6" rx="3" fill="#ECE8DF"/>
+<rect x="592" y="258" width="128" height="50" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="618" cy="283" r="12" fill="none" stroke="#ECE8DF" stroke-width="5"/>
+<circle cx="618" cy="283" r="12" fill="none" stroke="#3DDC84" stroke-width="5" stroke-dasharray="60.3 75.4" transform="rotate(-90 618 283)"/>
+<rect x="640" y="273" width="56" height="10" rx="3" fill="#131720" opacity="0.8"/><rect x="640" y="288" width="66" height="6" rx="3" fill="#ECE8DF"/>
+<circle cx="40" cy="258" r="10" fill="#0E7A43"/><text x="40" y="262" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">3</text>
+<rect x="40" y="318" width="335" height="64" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="56" cy="334" r="10" fill="#0E7A43"/><text x="56" y="338" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">4</text>
+<text x="72" y="338" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Where the work ran</text>
+<rect x="56" y="350" width="120" height="16" fill="#0E7A43"/>
+<rect x="176" y="350" width="70" height="16" fill="#3DDC84"/>
+<rect x="246" y="350" width="40" height="16" fill="#9BE7BD"/>
+<rect x="286" y="350" width="60" height="16" fill="#FFB547"/>
+<rect x="56" y="350" width="290" height="16" rx="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+<rect x="385" y="318" width="335" height="64" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="401" cy="334" r="10" fill="#0E7A43"/><text x="401" y="338" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">5</text>
+<text x="417" y="338" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Check minutes by day</text>
+<rect x="401" y="354" width="13" height="18" rx="2" fill="#0E7A43"/>
+<rect x="422" y="362" width="13" height="10" rx="2" fill="#3DDC84"/>
+<rect x="443" y="350" width="13" height="22" rx="2" fill="#3DDC84"/>
+<rect x="464" y="358" width="13" height="14" rx="2" fill="#3DDC84"/>
+<rect x="485" y="364" width="13" height="8" rx="2" fill="#0E7A43"/>
+<rect x="506" y="346" width="13" height="26" rx="2" fill="#3DDC84"/>
+<rect x="527" y="352" width="13" height="20" rx="2" fill="#3DDC84"/>
+<rect x="548" y="360" width="13" height="12" rx="2" fill="#3DDC84"/>
+<rect x="569" y="356" width="13" height="16" rx="2" fill="#0E7A43"/>
+<rect x="590" y="348" width="13" height="24" rx="2" fill="#3DDC84"/>
+<rect x="611" y="363" width="13" height="9" rx="2" fill="#3DDC84"/>
+<rect x="632" y="353" width="13" height="19" rx="2" fill="#3DDC84"/>
+<rect x="653" y="349" width="13" height="23" rx="2" fill="#0E7A43"/>
+<rect x="674" y="357" width="13" height="15" rx="2" fill="#3DDC84"/>
+<rect x="40" y="392" width="680" height="72" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="56" cy="408" r="10" fill="#0E7A43"/><text x="56" y="412" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">6</text>
+<text x="72" y="412" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Builds, four lights each</text>
+<rect x="58" y="416" width="230" height="7" rx="3" fill="#ECE8DF"/>
+<circle cx="440" cy="420" r="5" fill="#3DDC84"/>
+<circle cx="486" cy="420" r="5" fill="#3DDC84"/>
+<circle cx="532" cy="420" r="5" fill="#3DDC84"/>
+<circle cx="578" cy="420" r="5" fill="#3DDC84"/>
+<rect x="640" y="416" width="56" height="7" rx="3" fill="#ECE8DF"/>
+<rect x="58" y="432" width="200" height="7" rx="3" fill="#ECE8DF"/>
+<circle cx="440" cy="436" r="5" fill="#3DDC84"/>
+<circle cx="486" cy="436" r="5" fill="#3DDC84"/>
+<circle cx="532" cy="436" r="5" fill="#3DDC84"/>
+<circle cx="578" cy="436" r="5" fill="#FFB547"/>
+<rect x="640" y="432" width="56" height="7" rx="3" fill="#ECE8DF"/>
+<rect x="58" y="448" width="170" height="7" rx="3" fill="#ECE8DF"/>
+<circle cx="440" cy="452" r="5" fill="#3DDC84"/>
+<circle cx="486" cy="452" r="5" fill="#FF6B5E"/>
+<circle cx="532" cy="452" r="5" fill="#C9C4B8"/>
+<circle cx="578" cy="452" r="5" fill="#C9C4B8"/>
+<rect x="640" y="448" width="56" height="7" rx="3" fill="#ECE8DF"/>
+<rect x="40" y="474" width="335" height="40" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="56" cy="490" r="10" fill="#0E7A43"/><text x="56" y="494" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">7</text>
+<text x="72" y="494" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Slowest and flaky</text>
+<rect x="180" y="482" width="168" height="6" rx="2" fill="#0E7A43" opacity="1.0"/>
+<rect x="180" y="491" width="118" height="6" rx="2" fill="#3DDC84" opacity="0.75"/>
+<rect x="180" y="500" width="73" height="6" rx="2" fill="#3DDC84" opacity="0.5"/>
+<rect x="385" y="474" width="205" height="40" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="401" cy="490" r="10" fill="#0E7A43"/><text x="401" y="494" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">8</text>
+<text x="417" y="494" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Runs</text>
+<circle cx="474" cy="485" r="3" fill="#3DDC84"/><rect x="482" y="482" width="90" height="6" rx="2" fill="#ECE8DF"/>
+<circle cx="474" cy="494" r="3" fill="#3DDC84"/><rect x="482" y="491" width="78" height="6" rx="2" fill="#ECE8DF"/>
+<circle cx="474" cy="503" r="3" fill="#FF6B5E"/><rect x="482" y="500" width="66" height="6" rx="2" fill="#ECE8DF"/>
+<rect x="600" y="474" width="120" height="40" rx="10" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="1.5"/>
+<circle cx="616" cy="490" r="10" fill="#0E7A43"/><text x="616" y="494" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" fill="#FFFFFF">9</text>
+<text x="632" y="494" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#131720">Runner keys</text>
+<text x="40" y="542" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#8A8F99" letter-spacing="1">ONE PAGE, NO PACKAGES: THE CONSOLE NEVER RUNS A CHECK, IT KEEPS THE LOG</text>
+</svg>
+  <figcaption><b>The console, panel by panel.</b> The numbers match the table below.</figcaption>
+  </figure>
+  <table class="grid">
+    <tr><th>Panel</th><th>What it tells you</th></tr>
+    <tr><td><span class="num">1</span>The line</td><td>The newest change at each of the four lights on one rail, with how many of the last 20 changes are green at each. Beside it the Yardmaster, the line's keeper: a green lantern while nothing red needs you, a red one and the first red item's name when something does.</td></tr>
+    <tr><td><span class="num">2</span>What needs you</td><td>A red default branch, a change that passed and is not live, a run that went quiet, flaky checks, a change our checks passed and the gate failed, no key, no run in a week. Each line says what to do.</td></tr>
+    <tr><td><span class="num">3</span>Meters</td><td>Runs and pass rate this week; minutes on your machines and on the hosted CI, with what yours would have cost there (an estimate, labelled); reds caught before CI; passes kept and the minutes they saved; the median run.</td></tr>
+    <tr><td><span class="num">4</span>Where the work ran</td><td>This week's check minutes split by place: your machines, cloud sessions, your own runner and the hosted CI, with the hosted cost (an estimate). Add the host's bill, the AI's spend and people's time in the weekly measure (<code>harness/LESSONS.md</code> R-14).</td></tr>
+    <tr><td><span class="num">5</span>Check minutes by day</td><td>The last 14 days of check minutes, your machines and the hosted CI side by side, so a slow or costly week shows at a glance.</td></tr>
+    <tr><td><span class="num">6</span>Builds</td><td>Every change with its four lights: <span class="lamp green"></span>our checks, the pull request gate, the default branch gate, live. Click a light for its run.</td></tr>
+    <tr><td><span class="num">8</span>Runs</td><td>Every run, where it ran, its checks, its time. A failed check shows its last lines.</td></tr>
+    <tr><td><span class="num">7</span>Slowest and flaky</td><td>The checks that cost the most time, and the ones that failed and passed on the same code with the same tools.</td></tr>
+    <tr><td><span class="num">9</span>Runner keys</td><td>Who sends runs, when each key was last used, and Cancel.</td></tr>
+  </table>
+  <div class="pair">
+    <figure class="go"><img src="art/yardmaster-pass.webp" alt="The Yardmaster holding a green lantern, thumb up" width="455" height="720"><figcaption><b>The line is clear</b>Nothing red needs you. Every change that passed its gate is live or on its way.</figcaption></figure>
+    <figure class="stop"><img src="art/yardmaster-stop.webp" alt="The Yardmaster holding a red lantern, palm out" width="498" height="720"><figcaption><b>Stop</b>Something red needs you, and he names it: a failed default branch gate, or a change that passed its gate and is not live.</figcaption></figure>
+  </div>
+  <div class="note"><b>Lost the authenticator?</b>On the console's machine: stop it, run <code>node harness/console/server.mjs --reset-owner</code>, start it again. Runs and keys stay; a new setup code is printed.</div>
+</section>
+
+<section class="sheet" id="checks">
+  <p class="eyebrow">05  Writing checks</p>
+  <h2>Checks the harness can keep</h2>
+  <p class="lead">A check's pass is kept only when the tracer saw everything it did. Write checks this way and each one runs only when something it reads changes.</p>
+  <table class="grid">
+    <tr><th>Do</th><th>Because</th></tr>
+    <tr><td>Write the check in Node, with a browser through Node if it needs one</td><td>The tracer follows every Node process a check starts. A shell, Python or another program it cannot see into makes the check run every time.</td></tr>
+    <tr><td>Keep the npm script to <code>node</code> commands only</td><td><code>"check:x": "node test/x.mjs"</code> can be kept. <code>"bash test.sh"</code> cannot.</td></tr>
+    <tr><td>Talk only to your own servers on the loopback</td><td>An outside address can change without a commit, so a check that reads one always runs. Use a stand-in on the same machine (LESSONS.md S-4).</td></tr>
+    <tr><td>Write only into <code>resetPaths</code> or the system's temp folder</td><td>A write anywhere else in the repository counts as a change to every folder above it, and drags other checks along.</td></tr>
+    <tr><td>Give dates and chance a fixed input</td><td>A kept pass can stand for up to <code>freshHours</code>; a check that depends on today could pass yesterday and fail today (T-3, T-10).</td></tr>
+    <tr><td>Wait for a state, never a fixed time</td><td>The CI machine is slower than yours (T-1).</td></tr>
+    <tr><td>Print <code>skip  </code> (two spaces) for a part you could not run</td><td>The precheck then counts the check as not run in full, never as a pass (T-24).</td></tr>
+  </table>
+  <p>Add a new check to <code>suites</code> in the same pull request that adds it, never as a local-only check (P-15). A sign-in, account, admin or money check also goes in <code>alwaysRun</code>, and stays quick.</p>
+</section>
+
+<section class="sheet" id="vr">
+  <p class="eyebrow">06  For a WebXR page</p>
+  <h2>VR pages: the Quest 3 and Vision Pro checks</h2>
+  <p class="lead">A page with an Enter VR button gets 36 checks that run on any machine, with no headset and no graphics card. A stand-in Meta Quest 3 and a stand-in Apple Vision Pro go into the page before its own scripts, one at a time, and a headless browser uses each the way a person would: controllers and hands on the Quest, a look and a pinch on the Vision Pro.</p>
+  <ol class="steps">
+    <li><b>Prove them here:</b> <code>node harness/vr/selftest.mjs</code>. The sample VR page passes every check, then is broken on purpose in 51 ways (one run behind a Play button, three on the Vision Pro), and each check must catch its own fault and nothing else. About a minute; it needs Node 20 and a Chrome (or <code>CHROME_PATH</code>).</li>
+    <li><b>Name your pages:</b> <code>node harness/vr/run.mjs --init</code> writes <code>harness.vr.json</code>. Give each page its path and the selector of its Enter VR control; <code>harness/vr/README.md</code> explains every setting. If a person presses Play or picks a level before Enter VR shows, list those presses in <code>before</code>: <code>[{ "press": "#play" }, { "until": "window.game.ready" }]</code>. Each press waits until a person could see and reach the control.</li>
+    <li><b>Run them:</b> <code>node harness/vr/run.mjs</code>, or <code>--only trigger,pinch</code> for a few, or <code>--shots out/vr</code> to keep each eye's picture.</li>
+    <li><b>Make them a suite:</b> add <code>"check:vr": "node harness/vr/run.mjs"</code> to package.json and to <code>suites</code> (P-15). Its pass is kept while nothing it read changes.</li>
+  </ol>
+  <div class="cols">
+    <ul>
+      <li><b>Getting in and out:</b> Enter VR only where a headset can take it; a session only from a press, with features the headset has; a picture within 4 seconds; a refusal and leaving break nothing.</li>
+      <li><b>Comfort and speed:</b> both eyes every frame, inside the session's own frames; the picture follows the head; each frame's work fits the headset's rate; no more than three flashes a second; the system menu, the headset off and a recentre break nothing; nothing left behind.</li>
+    </ul>
+    <ul>
+      <li><b>Hands:</b> controllers and hands drawn and switched; trigger, grip and pinch from either hand; every buzz well formed.</li>
+      <li><b>Sound:</b> it starts after the press, stops with the headset off and turns with the head.</li>
+      <li><b>The room:</b> passthrough asked for only where the headset has it, with the room showing through.</li>
+    </ul>
+  </div>
+  <div class="note warn"><b>A stand-in, not the headset.</b>It proves the VR pieces are wired right. How it looks in the lenses, how fast the headset draws it and whether it is comfortable need a person in the headset: try every release there, and write that try down apart from the checks.</div>
+</section>
+
+<section class="sheet" id="runner">
+  <p class="eyebrow">07  Optional</p>
+  <h2>Your own runner</h2>
+  <p class="lead">A self-hosted runner costs nothing per minute. The gate sends its job there when the repository variable <code>HARNESS_RUNNER</code> is <code>own</code>, and to GitHub's machine for anything else.</p>
+  <ol class="steps">
+    <li><b>Add the runner</b> by GitHub's own steps (Settings, Actions, Runners, New self-hosted runner), on a Linux machine with Node 24 and Chrome. Copy only values from GitHub's page; run the commands this guide gives in the window it names.</li>
+    <li><b>Give it the label</b> <code>harness</code> (besides self-hosted, linux, x64).</li>
+    <li><b>Name its image:</b> set <code>ImageOS</code> in the runner's environment to its own name, so its pass records are filed apart from GitHub's (P-6).</li>
+    <li><b>Set the variable</b> <code>HARNESS_RUNNER=own</code> (Settings, Secrets and variables, Actions, Variables). Clear it to send the job back to GitHub.</li>
+  </ol>
+  <div class="note warn"><b>One runner takes one job at a time.</b>Before an urgent merge, look for a run already holding it (P-13).</div>
+</section>
+
+<section class="sheet" id="live">
+  <p class="eyebrow">08  The fourth light</p>
+  <h2>Telling the console what is live</h2>
+  <p class="lead">"Merged" is not "live" (P-1). The console lights the fourth light when your deploy step says which commit went live.</p>
+<pre><span class="c"># the last step of your deploy, on the host, with HARNESS_KEY and HARNESS_URL set there</span>
+node harness/bin/send-run.mjs --deploy "$COMMIT"</pre>
+  <p>Use the full 40-character commit your host deployed (most hosts give it in an environment variable). Until the first deploy is reported, the live light stays grey and says it was not told. After the first one, a change whose gate passed turns yellow for 30 minutes, then red if no deploy names it or a later commit.</p>
+  <figure class="diagram">
+  <svg viewBox="0 0 760 322" role="img" aria-label="The live light after the default branch gate passes: grey, not told, until the first deploy is ever reported; otherwise yellow, deploying, for up to 30 minutes; green, live, once a deploy names this commit or a later one; red, not live, when 30 minutes pass with no such deploy, and green again when one arrives">
+<defs><marker id="ll-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8A8F99"/></marker></defs>
+<rect x="1" y="1" width="758" height="320" rx="16" fill="#FFFFFF" stroke="#ECE8DF" stroke-width="2"/>
+<rect x="24" y="44" width="176" height="40" rx="20" fill="#090C12"/><text x="112" y="68" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="1" fill="#F4F6FA">BRANCH GATE PASSES</text>
+<circle cx="330" cy="64" r="26" fill="#FFB547" opacity="0.2"/><circle cx="330" cy="64" r="15" fill="#FFB547"/><circle cx="325" cy="59" r="4" fill="#FFFFFF" opacity="0.55"/>
+<text x="356" y="104" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="1" fill="#8A5A00">DEPLOYING</text>
+<text x="356" y="120" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">for up to 30 minutes</text>
+<circle cx="560" cy="64" r="26" fill="#3DDC84" opacity="0.2"/><circle cx="560" cy="64" r="15" fill="#3DDC84"/><circle cx="555" cy="59" r="4" fill="#FFFFFF" opacity="0.55"/>
+<text x="586" y="104" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="1" fill="#0E7A43">LIVE</text>
+<text x="586" y="120" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">a deploy named this</text>
+<text x="586" y="135" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">commit or a later one</text>
+<circle cx="112" cy="206" r="26" fill="#C9C4B8" opacity="0.2"/><circle cx="112" cy="206" r="15" fill="#C9C4B8"/><circle cx="107" cy="201" r="4" fill="#FFFFFF" opacity="0.55"/>
+<text x="138" y="246" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="1" fill="#4F5663">NOT TOLD</text>
+<text x="138" y="262" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">no deploy reported yet,</text>
+<text x="138" y="277" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">ever</text>
+<circle cx="330" cy="206" r="26" fill="#FF6B5E" opacity="0.2"/><circle cx="330" cy="206" r="15" fill="#FF6B5E"/><circle cx="325" cy="201" r="4" fill="#FFFFFF" opacity="0.55"/>
+<text x="356" y="246" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" font-weight="700" letter-spacing="1" fill="#B4302A">NOT LIVE</text>
+<text x="356" y="262" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">30 minutes and no</text>
+<text x="356" y="277" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#4F5663">deploy named it</text>
+<line x1="202" y1="64" x2="298" y2="64" stroke="#8A8F99" stroke-width="2" marker-end="url(#ll-ah)"/>
+<text x="250" y="54" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">deploys reported</text>
+<line x1="362" y1="64" x2="528" y2="64" stroke="#8A8F99" stroke-width="2" marker-end="url(#ll-ah)"/>
+<text x="445" y="54" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">a deploy names it</text>
+<line x1="112" y1="86" x2="112" y2="174" stroke="#8A8F99" stroke-width="2" marker-end="url(#ll-ah)"/>
+<text x="122" y="128" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">none reported yet</text>
+<line x1="330" y1="96" x2="330" y2="174" stroke="#8A8F99" stroke-width="2" marker-end="url(#ll-ah)"/>
+<text x="320" y="140" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">30 minutes pass</text>
+<line x1="352" y1="184" x2="540" y2="88" stroke="#8A8F99" stroke-width="2" marker-end="url(#ll-ah)"/>
+<text x="452" y="160" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-style="italic" fill="#4F5663">a later deploy names it</text>
+<text x="24" y="306" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" letter-spacing="0.5" fill="#8A8F99">BEFORE THE BRANCH GATE PASSES THE LIGHT WAITS, GREY; IF THAT GATE FAILS IT IS HELD, GREY</text>
+</svg>
+  <figcaption><b>The live light, state by state.</b> A red light turns green the moment a deploy names the commit or a later one.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet" id="trouble">
+  <p class="eyebrow">09  Troubleshooting</p>
+  <h2>When something goes wrong</h2>
+  <table class="grid">
+    <tr><th>You see</th><th>What it means, and what to do</th></tr>
+    <tr><td>harness.config.json needs fixing</td><td>A setting has the wrong shape; the message names each one. Nothing runs on a guess.</td></tr>
+    <tr><td>no HARNESS_KEY here, so ... was not sent</td><td>The run happened and is logged locally; only the console did not hear of it. Set <code>HARNESS_KEY</code> and <code>HARNESS_URL</code>.</td></tr>
+    <tr><td>... is set: this is a production host</td><td>The precheck found a <code>refuseOnEnv</code> variable. Checks never run there (P-8). Run them on a development machine.</td></tr>
+    <tr><td>Every check runs every time</td><td>Node older than 22.15, a check whose script is not <code>node</code> only, or a check that reads the network: the precheck's <code>--why</code> and the gate's log say which.</td></tr>
+    <tr><td>The gate's job dies in 2 to 3 seconds with no steps</td><td>The CI host's billing, not your code (P-10). Check the billing page; don't push again to retry.</td></tr>
+    <tr><td>A pull request push ran nothing</td><td>No <code>ready-for-ci</code> label yet (by design), or the branch conflicts with the default branch (merge it in, P-3).</td></tr>
+    <tr><td>NOT RUN IN FULL</td><td>A check printed that it skipped a part. Give the machine what the part needs (a browser, a file) and run it again (T-24).</td></tr>
+    <tr><td>The setup code ran out</td><td>Restart the console: it prints a new one.</td></tr>
+    <tr><td>Too many tries. Wait 15 minutes.</td><td>Ten failed sign-ins from one address, or ten in a row on the account. It lifts on its own.</td></tr>
+    <tr><td>A light stays grey: not told</td><td>No deploy has been reported yet (section 07).</td></tr>
+  </table>
+</section>
+
+<section class="sheet" id="upgrade">
+  <p class="eyebrow">10  Keeping current</p>
+  <h2>Upgrading and removing</h2>
+  <h3>Upgrade</h3>
+  <p>Download the new kit and run its installer on the repository again. It replaces <code>harness/</code> and nothing else: your settings, <code>CLAUDE.md</code>, <code>PROJECT-LESSONS.md</code> and workflow stay. Compare <code>harness/templates/harness.yml</code> with your workflow and take what changed. The first gate run after an upgrade runs every check once, because the tools changed.</p>
+  <h3>Send your lessons back</h3>
+  <p>When a rule in <code>PROJECT-LESSONS.md</code> would hold for any project, send it to whoever keeps your kit. That is how the next kit gets smarter.</p>
+  <h3>Remove</h3>
+  <p>Delete <code>harness/</code>, <code>harness.config.json</code> and <code>.github/workflows/harness.yml</code>, the three <code>harness:</code> scripts and the section in <code>CLAUDE.md</code>. Remove <code>harness-gate</code> from the branch rules first, or no pull request can merge.</p>
+</section>
+
+<section class="sheet colophon" id="last">
+  <p class="eyebrow">The Harness Kit</p>
+  <h2>Same AI. Different results.</h2>
+  <p>The model is not the edge: everyone can rent the same one. The edge is the environment it works in. This kit is that environment, and every rule in it was paid for once on a real line.</p>
+  <div class="allgreen" aria-label="Four green lights"><i></i><i></i><i></i><i></i></div>
+  <div class="made"><img src="studio-mark.png" alt="Shadows of the Corn logo"><span><b>Built and proven at Shadows of the Corn</b><br>shadowsofthecorn.com</span></div>
+  <p class="credit">Reactive Harness Engineering and the Reactor (rule P-35): conceived by Michael Frenchik, 2026-11-24.</p>
+</section>
+</body>
+</html>

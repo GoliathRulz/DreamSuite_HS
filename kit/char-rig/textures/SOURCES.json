@@ -1,0 +1,106 @@
+{
+ "beak-orange": {
+  "library": "painted by the project",
+  "asset": "orange goose bill",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "cotton-poplin": {
+  "library": "Poly Haven",
+  "asset": "stretch_poplin",
+  "page": "https://polyhaven.com/a/stretch_poplin",
+  "licence": "CC0",
+  "size_m": 0.291,
+  "files": {
+   "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/stretch_poplin/stretch_poplin_diff_2k.jpg",
+   "nor_gl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/stretch_poplin/stretch_poplin_nor_gl_2k.jpg"
+  },
+  "date": "2026-11-10"
+ },
+ "feather-black-gold": {
+  "library": "painted by the project",
+  "asset": "black swan feathers edged in gold",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "feather-white": {
+  "library": "painted by the project",
+  "asset": "soft white goose breast feathers",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "feather-wing-white": {
+  "library": "painted by the project",
+  "asset": "white goose wing coverts",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "leather-brown": {
+  "library": "Poly Haven",
+  "asset": "brown_leather",
+  "page": "https://polyhaven.com/a/brown_leather",
+  "licence": "CC0",
+  "size_m": 0.4,
+  "files": {
+   "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_albedo_2k.jpg",
+   "nor_gl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_nor_gl_2k.jpg"
+  },
+  "date": "2026-11-10"
+ },
+ "leather-tan": {
+  "library": "painted by the project",
+  "asset": "worn tan apron leather",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "satin-black": {
+  "library": "painted by the project",
+  "asset": "black satin",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "satin-crepe": {
+  "library": "Poly Haven",
+  "asset": "crepe_satin",
+  "page": "https://polyhaven.com/a/crepe_satin",
+  "licence": "CC0",
+  "size_m": 0.263,
+  "files": {
+   "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/crepe_satin/crepe_satin_diff_2k.jpg",
+   "nor_gl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/crepe_satin/crepe_satin_nor_gl_2k.jpg"
+  },
+  "date": "2026-11-10"
+ },
+ "ticking": {
+  "library": "painted by the project",
+  "asset": "blue and cream ticking stripe",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "velvet-plum": {
+  "library": "painted by the project",
+  "asset": "plum velvet",
+  "licence": "own work",
+  "note": "made with textures.py from a painted close-up; no CC0 scan of this exists in Poly Haven or ambientCG (searched 2026-11-10)",
+  "date": "2026-11-09"
+ },
+ "velvet-velour": {
+  "library": "Poly Haven",
+  "asset": "velour_velvet",
+  "page": "https://polyhaven.com/a/velour_velvet",
+  "licence": "CC0",
+  "size_m": 0.284,
+  "files": {
+   "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/velour_velvet/velour_velvet_diff_2k.jpg",
+   "nor_gl": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/velour_velvet/velour_velvet_nor_gl_2k.jpg"
+  },
+  "date": "2026-11-10"
+ }
+}

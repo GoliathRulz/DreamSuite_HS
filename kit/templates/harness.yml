@@ -1,0 +1,369 @@
+# .github/workflows/harness.yml - THE GATE BEFORE EVERY DEPLOY (the Harness Kit; HARNESS.md explains every step).
+#
+# WHAT RUNS: the suites in harness.config.json ("suites", in order), each traced (harness/bin/trace-reads.cjs). A suite
+# keeps its pass from a recent run only when every file it read is unchanged, the pass is under freshHours old and the
+# tools and runner are the same (harness/bin/proven-suites.mjs; LESSONS.md P-4). The "alwaysRun" suites run on every
+# push. A run started by hand runs every suite.
+#
+# WHEN: every push to the default branch, and a pull request once it carries the ready-for-ci label (LESSONS.md P-5).
+# The agent runs the checks on its own machine first (npm run harness:check), pushes, and puts the label on last. A
+# push before the label starts a run whose job is skipped and bills nothing. Every push after the label runs again.
+#
+# ONE RUN PER CHANGE (LESSONS.md P-7): when the default branch's new commit holds exactly the code of a merged pull
+# request whose own run passed (the same git tree), this run says so and stops in about a minute.
+#
+# WHERE: the repository variable HARNESS_RUNNER=own sends the job to your own self-hosted runner (labels self-hosted,
+# linux, x64, harness), which the CI host does not bill; anything else runs on the hosted ubuntu-24.04 machine. Set the
+# runner's ImageOS to its own name so its records are filed apart.
+#
+# THE LOG: with the secret HARNESS_KEY (a runner key from the Harness Console) and the variable HARNESS_URL (the
+# console's https address), each run tells the console when it started and how it ended, with every suite, and sends
+# the read map. Those steps continue on error: a log never fails the gate. The key goes only to the two steps that send.
+#
+# NEVER on the production host: the job empties the resetPaths folders before every suite (LESSONS.md P-8).
+# Every action is pinned to a full commit, the token is read-only, and there is no pull_request_target (LESSONS.md S-12).
+# REPLACE "main" below if your default branch has another name, and keep it the same as defaultBranch in
+# harness.config.json.
+name: harness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read   # the default branch's run finds the pull request it came from
+  actions: read         # whether that pull request's own run passed, and the recent runs' proof records
+
+jobs:
+  harness-gate:
+    # A pull request runs only with the ready-for-ci label, and a label other than that one starts nothing.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'ready-for-ci') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'ready-for-ci'))
+    # Set on the job, so a skipped run waits on nothing. Nothing cancels: a newer push to the default branch waits for
+    # the run in progress (the host keeps only the newest waiting), so the default branch deploys at every finish; a
+    # pull request's group is its head commit, and an older head's run stops itself between suites (LESSONS.md P-24).
+    concurrency:
+      group: harness-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.head.sha) || github.ref }}
+      cancel-in-progress: false
+    runs-on: ${{ vars.HARNESS_RUNNER == 'own' && fromJSON('["self-hosted","linux","x64","harness"]') || 'ubuntu-24.04' }}
+    # Raise it before full runs come within 10 minutes of it; never split or skip a suite to fit (LESSONS.md P-9).
+    timeout-minutes: 60
+    env:
+      HARNESS_ON: ${{ secrets.HARNESS_KEY != '' }}
+      HARNESS_URL: ${{ vars.HARNESS_URL }}
+    steps:
+      - name: Note when this run started
+        shell: bash
+        run: echo "HARNESS_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Already checked on its pull request?
+        id: same
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BASE: ${{ github.ref_name }}
+          WORKFLOW: harness.yml
+        run: |
+          skip=false
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "[.[] | select(.merged_at != null and .base.ref == \"$BASE\")] | first // empty | \"\(.number) \(.head.sha)\"" 2>/dev/null || true)
+          if [ -n "$pr" ]; then
+            num=${pr%% *}; head=${pr##* }
+            mine=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha 2>/dev/null || true)
+            theirs=$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha 2>/dev/null || true)
+            passed=0
+            for id in $(gh api "repos/$REPO/actions/workflows/$WORKFLOW/runs?head_sha=$head&event=pull_request&status=success&per_page=10" --jq '.workflow_runs[].id' 2>/dev/null); do
+              n=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "harness-gate" and .conclusion == "success")] | length' 2>/dev/null || echo 0)
+              passed=$((passed + ${n:-0}))
+            done
+            echo "pull request #$num, its last commit $head: tree ${theirs:-?}, this commit's ${mine:-?}; its passing runs: $passed"
+            if [ -n "$mine" ] && [ "$mine" = "$theirs" ] && [ "${passed:-0}" -gt 0 ]; then skip=true; fi
+          else
+            echo "no merged pull request for $SHA: a direct push"
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          if [ "$skip" = true ]; then
+            echo "Already checked: $SHA holds exactly pull request #$num's code, whose run passed. No second run." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check out the code
+        if: steps.same.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Node 24
+        if: steps.same.outputs.skip != 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install the project's packages (when it has a lockfile)
+        if: steps.same.outputs.skip != 'true'
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts; else echo "no package-lock.json: nothing to install"; fi
+
+      # TEST WHAT WILL LAND (LESSONS.md P-34): a pull request's run checks out the host's test merge as it stood when the
+      # event fired; labelled right after another merge, that test merge is still on the older default branch. This step
+      # waits up to 3 minutes for the rebuilt test merge on the branch's head and checks it out, never a newer head of
+      # the pull request; one that no longer merges stops at once; with no answer the run goes on as before.
+      # REPLACE "main" in harness/bin/fresh-merge.mjs's git/ref/heads/main if your default branch has another name.
+      - name: Test against the default branch as it is now
+        if: steps.same.outputs.skip != 'true' && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node harness/bin/fresh-merge.mjs
+
+      - name: Tell the console this run started
+        if: steps.same.outputs.skip != 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HARNESS_KEY: ${{ secrets.HARNESS_KEY }}
+        run: node harness/bin/send-run.mjs --github start
+
+      - name: Keep the passes whose files are unchanged
+        if: steps.same.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node harness/bin/proven-suites.mjs select
+
+      - name: The suites
+        if: steps.same.outputs.skip != 'true'
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}
+          # Each suite's wall limit (LESSONS.md P-9): a hung suite is stopped with everything it started,
+          # FAILS the job, and the next suite runs, well inside the job's own limit.
+          SUITE_LIMIT_MINUTES: 45
+          # One run a head (LESSONS.md P-24): the pull request and the commit this run checks. The token stays read
+          # only, and the step takes it out of what a suite inherits.
+          CI_PR: ${{ github.event.pull_request.number }}
+          CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          CI_HEAD_TOKEN: ${{ github.token }}
+          # Lanes (LESSONS.md P-33): how many suites run at once, 1 (the default) to 8.
+          HARNESS_LANES: ${{ vars.HARNESS_LANES }}
+        run: |
+          head_token="${CI_HEAD_TOKEN:-}"; unset CI_HEAD_TOKEN
+          fail=0
+          stop_red=""; stop_said=""   # LESSONS.md P-27
+          trace="$RUNNER_TEMP/harness-trace"
+          mkdir -p "$trace"
+          echo "| suite | result | seconds |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---:|" >> "$GITHUB_STEP_SUMMARY"
+          reset=$(node harness/bin/proven-suites.mjs reset-paths)
+          # WHAT EACH SUITE COSTS (LESSONS.md P-26): a watcher meters the suites' process trees (a marker file names the
+          # one running), says at once when a suite passes its estimate by a quarter, and the record step keeps each
+          # suite's cost for the next run's budgets. A heavy suite waits for a heavy slot.
+          costnow="$RUNNER_TEMP/suite-cost.now"; : > "$costnow"
+          # LANES (LESSONS.md P-33): with the repository variable HARNESS_LANES above 1 (at most 8), that many suites run
+          # at once, each in its own copy of the code: lane 0 is the workspace, lanes 1 and up are git worktrees of the
+          # same commit under RUNNER_TEMP (the sparse patterns copied), made in the background while lane 0 starts. A
+          # lane that cannot be made is left out. A needs-idle suite runs alone. 1, the default, is the loop as it was:
+          # the rollback is setting the variable back to 1.
+          LANES="${HARNESS_LANES:-1}"; [[ "$LANES" =~ ^[1-8]$ ]] || LANES=1
+          lane_root() { if [ "$1" = 0 ]; then echo "$GITHUB_WORKSPACE"; else echo "$RUNNER_TEMP/lanes/$1"; fi; }
+          declare -a lane_job=()
+          if [ "$LANES" -gt 1 ]; then
+            pats="$RUNNER_TEMP/lane-sparse.txt"; git sparse-checkout list > "$pats" 2>/dev/null || : > "$pats"
+            mkdir -p "$RUNNER_TEMP/lanes"
+            for ((i = 1; i < LANES; i++)); do
+              d=$(lane_root $i); rm -f "$d.ready" "$d.bad"; git worktree remove --force "$d" 2>/dev/null || true; rm -rf "$d"
+            done
+            git worktree prune || echo "::warning::git worktree prune failed; the lane folders themselves are removed (LESSONS.md P-33)"
+            for ((i = 1; i < LANES; i++)); do
+              d=$(lane_root $i)
+              ( if git worktree add -q --no-checkout --detach "$d" HEAD && { [ ! -s "$pats" ] || git -C "$d" sparse-checkout set --no-cone --stdin < "$pats"; } && git -C "$d" checkout -q --detach HEAD; then touch "$d.ready"
+                else echo "::error::lane $i could not be made, so this run goes on without it (LESSONS.md P-33)"; touch "$d.bad"; fi ) &
+              lane_job[$i]=$!
+            done
+            echo "Lanes: up to $LANES suites at once (LESSONS.md P-33)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$LANES" = 1 ]; then node harness/bin/suite-cost.mjs watch $$ "$costnow" "$RUNNER_TEMP/suite-cost.jsonl" & costw=$!; else costw=""; fi
+          # ONE SUITE in its copy of the code (root) and lane: its verdict goes to $trace/$s.done, which after_suite reads
+          # in the loop's own shell (a lane runs it in a subshell, which cannot set fail).
+          one_suite() {
+            local s="$1" root="$2" lane="$3" me=$BASHPID st t0 at heavy r code left kb marker="$costnow" cw=""
+            cd "$root" || { echo "FAIL 1 0 0 $(date +%s) -" > "$trace/$s.done"; return; }
+            [ "$LANES" -gt 1 ] && marker="$costnow.$lane"
+            if [ "$LANES" -gt 1 ]; then node "$GITHUB_WORKSPACE/harness/bin/suite-cost.mjs" watch "$me" "$marker" "$RUNNER_TEMP/suite-cost.jsonl" & cw=$!; fi
+            echo "::group::$s"
+            # Every suite starts with no resetPaths folders in its copy, so no suite sees what another left there.
+            for d in $reset; do rm -rf "${root:?}/$d"; done
+            # Each suite runs in a temp folder of its own; what it leaves is named and removed, and a suite that leaves
+            # anything FAILS (LESSONS.md T-32). Chrome's own scratch at the top ((.)org.chromium.Chromium.*, or
+            # (.)com.google.Chrome.* from Google Chrome) is not counted.
+            st="$RUNNER_TEMP/suite-tmp/${s//:/-}"; rm -rf "$st"; mkdir -p "$st"
+            t0=$(date +%s); at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            heavy=""
+            if [[ " ${HARNESS_IDLE_SUITES:-} " == *" $s "* ]]; then heavy=1; node harness/bin/suite-cost.mjs idle "$s" "$me"
+            elif [[ " ${HARNESS_HEAVY_SUITES:-} " == *" $s "* ]]; then heavy=1; node harness/bin/suite-cost.mjs take "$s" "$me"; fi
+            echo "$s" > "$marker"
+            if TMPDIR="$st" NODE_COMPILE_CACHE="$RUNNER_TEMP/node-compile-cache" CI_TRACE_FILE="$trace/$s.txt" CI_TRACE_ROOT="$root" NODE_OPTIONS="--require=$root/harness/bin/trace-reads.cjs" \
+               timeout --signal=TERM --kill-after=30s "${SUITE_LIMIT_MINUTES}m" npm run --silent "$s" 2>&1 | tee "$trace/$s.log"; then r=pass; code=0
+            else
+              code=${PIPESTATUS[0]}; r=FAIL
+              # every red ends its log with how it ended, so the console's tail is never empty (LESSONS.md T-12)
+              echo "[harness] $s failed: exit code ${code:-none} after $(( $(date +%s) - t0 )) s" >> "$trace/$s.log"
+              if [ "$code" = 124 ] || [ "$code" = 137 ]; then echo "::error::$s timed out after $SUITE_LIMIT_MINUTES minutes"; else echo "::error::$s failed"; fi
+            fi
+            : > "$marker"
+            if [ -n "$heavy" ]; then node harness/bin/suite-cost.mjs release "$s"; fi
+            left=$( (find "$st" -mindepth 1 -type f ! -path "$st/org.chromium.Chromium.*" ! -path "$st/.org.chromium.Chromium.*" ! -path "$st/com.google.Chrome.*" ! -path "$st/.com.google.Chrome.*" 2>/dev/null || true) | wc -l); kb=0
+            if [ "$left" -gt 0 ]; then
+              kb=$(du -sk "$st" | cut -f1)
+              (cd "$st" && find . -mindepth 1 -type f ! -path "./org.chromium.Chromium.*" ! -path "./.org.chromium.Chromium.*" ! -path "./com.google.Chrome.*" ! -path "./.com.google.Chrome.*" | head -5)
+              echo "::error::$s left $left files ($kb KB) in its temp folder; a suite removes what it makes (LESSONS.md T-32)"
+              r=FAIL
+            fi
+            rm -rf "$st"
+            if [ -n "$cw" ]; then kill -TERM "$cw" 2>/dev/null || true; wait "$cw" 2>/dev/null || true; fi
+            echo "::endgroup::"
+            echo "$r ${code:-0} ${left:-0} ${kb:-0} $t0 $at" > "$trace/$s.done"
+          }
+          after_suite() {
+            local s="$1" r code left kb t0 at
+            read -r r code left kb t0 at < "$trace/$s.done" || { r=FAIL; code=1; left=0; kb=0; t0=$(date +%s); at=-; }
+            if [ "$r" = FAIL ]; then fail=1; fi
+            if [ "$r" = FAIL ] && [ -z "$stop_red" ] && [[ " ${HARNESS_STOP_SUITES:-} " == *" $s "* ]]; then stop_red="$s"; fi
+            echo "$s $r $at" >> "$trace/results.txt"
+            echo "| $s | $r | $(( $(date +%s) - t0 )) |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$s ${r,,} $(( $(date +%s) - t0 )) $left $kb" >> "$RUNNER_TEMP/harness-suites.txt"
+          }
+          declare -a lane_pid=() lane_suite=()
+          # A lane's suite that has ended: its output, then its bookkeeping in this shell. With "all", wait for every one.
+          reap() {
+            local i p
+            for ((i = 0; i < LANES; i++)); do
+              p="${lane_pid[$i]:-}"; [ -n "$p" ] || continue
+              if [ "${1:-}" = all ] || ! kill -0 "$p" 2>/dev/null; then
+                wait "$p" 2>/dev/null || echo "[lanes] ${lane_suite[$i]}'s lane ended with code $?; its verdict is its .done file"
+                cat "$trace/${lane_suite[$i]}.out" 2>/dev/null || true; rm -f "$trace/${lane_suite[$i]}.out"
+                after_suite "${lane_suite[$i]}"; lane_pid[$i]=""
+              fi
+            done
+          }
+          free_lane() {
+            local i
+            while :; do
+              reap
+              for ((i = 0; i < LANES; i++)); do
+                [ -n "${lane_pid[$i]:-}" ] && continue
+                [ "$i" = 0 ] || [ -e "$(lane_root $i).ready" ] || continue
+                got=$i; return
+              done
+              sleep 1
+            done
+          }
+          # The likely reds first (LESSONS.md P-27): the order the select step chose, every suite, security first.
+          for s in $(node harness/bin/proven-suites.mjs order); do
+            if [[ " ${HARNESS_KEPT:-} " == *" $s "* ]]; then
+              read -r _ from at < <(grep -m1 "^$s " "$RUNNER_TEMP/harness-proven/reused.txt") || true
+              echo "$s: kept, every file it reads is unchanged since $from ($at)"
+              echo "| $s | pass, kept: its files are unchanged since $from ($at) | kept |" >> "$GITHUB_STEP_SUMMARY"
+              echo "$s kept" >> "$RUNNER_TEMP/harness-suites.txt"
+              continue
+            fi
+            # A red that ends the answer (LESSONS.md P-27): once a security suite, or a suite red on this pull request's
+            # last run, has failed, the run cannot go green, so after the early block (the security suites and the week's
+            # likely reds) the rest are not run here; what passed keeps its record. Pull request runs only (stopPlan).
+            if [ -n "$stop_red" ] && [[ " ${HARNESS_EARLY_SUITES:-} " != *" $s "* ]]; then
+              [ -n "$stop_said" ] || { stop_said=1; echo "::notice::Stopped after the early block: $stop_red failed, so this run cannot go green (LESSONS.md P-27)."; }
+              echo "| $s | not run: $stop_red failed first | stopped |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            # A pull request's run stops between suites once its commit is no longer the head (asked at most once a
+            # minute), so the new head's run gets the runner after at most the suites already going; what passed is kept.
+            if [ -n "${CI_PR:-}" ] && [ $(( $(date +%s) - ${head_at:-0} )) -ge 60 ]; then
+              head_at=$(date +%s)
+              now=$(curl -fsS --max-time 20 -H "Authorization: Bearer $head_token" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$CI_PR" 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{process.stdout.write(JSON.parse(d).head.sha||"")}catch(e){}})' || true)
+              if [ -n "$now" ] && [ "$now" != "$CI_PR_HEAD" ]; then
+                echo "Stopped before $s: #$CI_PR's head moved to $now (LESSONS.md P-24)." | tee -a "$GITHUB_STEP_SUMMARY"
+                fail=1
+                break
+              fi
+            fi
+            if [ "$LANES" = 1 ]; then
+              one_suite "$s" "$GITHUB_WORKSPACE" 0; after_suite "$s"
+            elif [[ " ${HARNESS_IDLE_SUITES:-} " == *" $s "* ]]; then
+              # it needs the machine to itself: the lanes drain first, and it runs before the next one starts
+              reap all
+              one_suite "$s" "$GITHUB_WORKSPACE" 0; cd "$GITHUB_WORKSPACE"; after_suite "$s"
+            else
+              free_lane
+              ( one_suite "$s" "$(lane_root $got)" "$got" ) > "$trace/$s.out" 2>&1 &
+              lane_pid[$got]=$!; lane_suite[$got]="$s"
+            fi
+          done
+          reap all
+          cd "$GITHUB_WORKSPACE"
+          if [ "$LANES" -gt 1 ]; then
+            for ((i = 1; i < LANES; i++)); do
+              wait "${lane_job[$i]:-}" 2>/dev/null || true; d=$(lane_root $i)
+              git worktree remove --force "$d" 2>/dev/null || rm -rf "$d"; rm -f "$d.ready" "$d.bad"
+            done
+            git worktree prune || echo "::warning::git worktree prune failed; the lane folders themselves are removed (LESSONS.md P-33)"
+          fi
+          if [ -n "$costw" ]; then kill -TERM "$costw" 2>/dev/null || true; wait "$costw" 2>/dev/null || true; fi
+          node harness/bin/suite-cost.mjs report "$RUNNER_TEMP/suite-cost.jsonl" "$RUNNER_TEMP/harness-proven/costs.jsonl" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          exit $fail
+
+      # Even after a failure or a cancel: the suites that passed keep their record for the next run.
+      - name: Record what each suite read
+        id: record
+        if: always() && steps.same.outputs.skip != 'true'
+        run: node harness/bin/proven-suites.mjs record
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        if: always() && steps.same.outputs.skip != 'true'
+        with:
+          name: ${{ steps.record.outputs.artifact || 'harness-proof' }}
+          path: ${{ runner.temp }}/harness-proof/harness-proof.json
+          retention-days: 2
+          if-no-files-found: ignore
+
+      # The sender alone, when the run stopped early as already checked (two files, and Node).
+      - name: Check out the sender (a run already checked on its pull request)
+        if: always() && steps.same.outputs.skip == 'true' && env.HARNESS_ON == 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /harness/bin/
+            /harness.config.json
+      - name: Node 24 for the sender (a run already checked on its pull request)
+        if: always() && steps.same.outputs.skip == 'true' && env.HARNESS_ON == 'true'
+        continue-on-error: true
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Tell the console how this run ended
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        env:
+          HARNESS_KEY: ${{ secrets.HARNESS_KEY }}
+          JOB_STATUS: ${{ job.status }}
+          HARNESS_SKIPPED: ${{ steps.same.outputs.skip }}
+        run: |
+          if [ ! -f harness/bin/send-run.mjs ]; then echo "[harness] the sender is not checked out here, so nothing was sent"; exit 0; fi
+          HARNESS_CHROME="$(google-chrome --version 2>/dev/null || true)" node harness/bin/send-run.mjs --github finish

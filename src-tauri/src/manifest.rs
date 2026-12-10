@@ -1,0 +1,147 @@
+//! The bundled kit is checked against `kit/KIT-SOURCE.json` before the engine runs: every listed file must exist with
+//! its recorded SHA-256, no other file may be present, and no file may be a link. A kit that fails is never run.
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const SOURCE_FILE: &str = "KIT-SOURCE.json";
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Source {
+    pub version: String,
+    #[serde(rename = "sotcCommit")]
+    pub sotc_commit: String,
+    pub files: BTreeMap<String, String>,
+}
+
+pub fn read_source(kit: &Path) -> Result<Source, String> {
+    let text = fs::read_to_string(kit.join(SOURCE_FILE))
+        .map_err(|e| format!("the kit has no {SOURCE_FILE}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("{SOURCE_FILE} is not valid: {e}"))
+}
+
+fn sha256_file(p: &Path) -> Result<String, String> {
+    let bytes = fs::read(p).map_err(|e| format!("cannot read {}: {e}", p.display()))?;
+    Ok(hex::encode(Sha256::digest(&bytes)))
+}
+
+/// Every regular file under `dir`, as forward-slash paths relative to `dir`. A link anywhere is an error.
+fn list_files(dir: &Path) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut stack: Vec<PathBuf> = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for entry in fs::read_dir(&d).map_err(|e| format!("cannot list {}: {e}", d.display()))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
+            if meta.file_type().is_symlink() {
+                return Err(format!("the kit holds a link, refused: {}", entry.path().display()));
+            }
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else if meta.is_file() {
+                let rel = entry
+                    .path()
+                    .strip_prefix(dir)
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push(rel);
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Checks the kit; returns its source record when every file matches.
+pub fn verify(kit: &Path) -> Result<Source, String> {
+    let source = read_source(kit)?;
+    if source.files.is_empty() {
+        return Err("the kit's manifest lists no files".into());
+    }
+    let present = list_files(kit)?;
+    for rel in &present {
+        if rel == SOURCE_FILE {
+            continue;
+        }
+        if !source.files.contains_key(rel) {
+            return Err(format!("the kit holds a file its manifest does not list: {rel}"));
+        }
+    }
+    for (rel, want) in &source.files {
+        if rel.contains("..") || rel.starts_with('/') {
+            return Err(format!("the manifest names a path outside the kit: {rel}"));
+        }
+        let got = sha256_file(&kit.join(rel)).map_err(|_| format!("the kit is missing {rel}"))?;
+        if !got.eq_ignore_ascii_case(want) {
+            return Err(format!("{rel} does not match the kit's manifest"));
+        }
+    }
+    Ok(source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hs-manifest-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn write_kit(d: &Path, body: &str, listed_hash: Option<&str>) {
+        fs::write(d.join("start.mjs"), body).unwrap();
+        let hash = listed_hash.map(String::from).unwrap_or_else(|| hex::encode(Sha256::digest(body.as_bytes())));
+        let src = format!(r#"{{"version":"2.0.0","sotcCommit":"abc","files":{{"start.mjs":"{hash}"}}}}"#);
+        fs::write(d.join(SOURCE_FILE), src).unwrap();
+    }
+
+    #[test]
+    fn a_matching_kit_passes() {
+        let d = temp("ok");
+        write_kit(&d, "console.log(1)", None);
+        assert_eq!(verify(&d).unwrap().version, "2.0.0");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_changed_file_is_refused() {
+        let d = temp("changed");
+        write_kit(&d, "console.log(1)", Some(&"0".repeat(64)));
+        assert!(verify(&d).unwrap_err().contains("does not match"));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_extra_file_is_refused() {
+        let d = temp("extra");
+        write_kit(&d, "console.log(1)", None);
+        fs::write(d.join("planted.mjs"), "evil()").unwrap();
+        assert!(verify(&d).unwrap_err().contains("does not list"));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_path_outside_the_kit_is_refused() {
+        let d = temp("outside");
+        fs::write(d.join("start.mjs"), "x").unwrap();
+        fs::write(d.join(SOURCE_FILE), r#"{"version":"2.0.0","sotcCommit":"abc","files":{"start.mjs":"x","../secret":"x"}}"#).unwrap();
+        assert!(verify(&d).is_err());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_refused() {
+        let d = temp("link");
+        write_kit(&d, "console.log(1)", None);
+        std::os::unix::fs::symlink("/etc/hostname", d.join("link")).unwrap();
+        assert!(verify(&d).unwrap_err().contains("link"));
+        fs::remove_dir_all(&d).unwrap();
+    }
+}

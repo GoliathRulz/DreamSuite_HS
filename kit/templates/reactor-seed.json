@@ -1,0 +1,21 @@
+{
+  "about": "A seed reactor: the first rows any line needs, and one driving statement. Grow it one row at a time, each row naming the rule it carries out. Format: REACTOR.md.",
+  "drive": [
+    { "id": "consistent-and-lean", "says": "Apply every mechanical rule the same way every time, and spend fewer tokens finding which rules apply.", "by": "the project owner", "measure": "rules missed per week, and rule docs read per change" }
+  ],
+  "start": ["before-push"],
+  "tables": {
+    "before-push": {
+      "hit": "collect",
+      "rows": [
+        { "id": "conflict-marker", "rule": "SEED-1", "when": { "added": "^(<<<<<<<|>>>>>>>)( |$)|^=======$" },
+          "then": { "kind": "REFUSE", "text": "A conflict marker is in an added line: finish the merge before it is committed." } },
+        { "id": "dirty-tree", "rule": "SEED-2", "when": { "not": { "fact": "clean" } },
+          "then": { "kind": "STEP", "text": "The working tree is not clean: a check run now proves no commit. Commit first, then run the checks." } },
+        { "id": "gate-change", "rule": "SEED-3", "when": { "changed": ".github/workflows/**" },
+          "then": { "kind": "ASK", "text": "The gate's own workflow changed: the owner approves it, with a second reviewer, and the pull request says how to roll it back." } }
+      ],
+      "otherwise": { "kind": "STEP", "text": "No row matched: read the project's rules for this change." }
+    }
+  }
+}

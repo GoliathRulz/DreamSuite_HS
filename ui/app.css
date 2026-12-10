@@ -1,0 +1,55 @@
+:root {
+  --bg: #0b0f17; --panel: #121826; --edge: #233047; --ink: #e8eef9; --quiet: #93a3bd;
+  --accent: #5cc8ff; --good: #48d597; --warn: #f5c04e; --bad: #ff6b7a; --later: #8f7dff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: radial-gradient(1200px 600px at 80% -10%, #16233d 0%, var(--bg) 60%);
+  color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
+}
+.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.brand { display: flex; gap: 14px; align-items: center; }
+.mark { width: 40px; height: 40px; color: var(--accent); filter: drop-shadow(0 0 8px rgba(92, 200, 255, .55)); }
+h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--quiet); }
+h3 { margin: 18px 0 8px; font-size: 13px; color: var(--quiet); }
+.sub { margin: 0; color: var(--quiet); font-size: 13px; }
+.phase { border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px; color: var(--quiet); font-size: 13px; }
+main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+section { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 20px; }
+.stations { list-style: none; margin: 8px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; position: relative; }
+.stations::before { content: ""; position: absolute; left: 4%; right: 4%; top: 17px; height: 2px; background: var(--edge); }
+.stations li { position: relative; text-align: center; padding-top: 40px; font-size: 13px; color: var(--quiet); }
+.stations li::before {
+  content: ""; position: absolute; top: 8px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: var(--bg); border: 2px solid var(--edge); transition: border-color .4s, box-shadow .4s, background .4s;
+}
+.stations li.lit { color: var(--ink); }
+.stations li.lit::before { border-color: var(--accent); background: #12324a; box-shadow: 0 0 12px rgba(92, 200, 255, .7); }
+.hint { color: var(--quiet); font-size: 13px; margin: 0; }
+.engine-head { display: flex; justify-content: space-between; align-items: center; }
+.pill { border-radius: 999px; padding: 2px 12px; font-size: 13px; border: 1px solid currentColor; }
+.pill[data-state="busy"] { color: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+.pill[data-state="ok"] { color: var(--good); }
+.pill[data-state="bad"] { color: var(--bad); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; }
+.facts dt { color: var(--quiet); }
+.facts dd { margin: 0; word-break: break-all; }
+.error { color: var(--bad); background: rgba(255, 107, 122, .08); border: 1px solid rgba(255, 107, 122, .4); border-radius: 8px; padding: 8px 12px; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.steps li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: #0f1522; opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
+.steps .state { font-size: 13px; font-weight: 600; text-transform: uppercase; }
+.steps .done { color: var(--good); } .steps .todo { color: var(--warn); } .steps .later { color: var(--later); }
+.steps .title { font-weight: 600; } .steps .detail { color: var(--quiet); font-size: 13px; }
+button { margin-top: 16px; background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; }
+button:hover { background: rgba(92, 200, 255, .1); }
+button:disabled { opacity: .5; cursor: default; }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes rise { to { opacity: 1; transform: none; } }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+  .steps li { opacity: 1; transform: none; }
+}

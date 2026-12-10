@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Harness Console</title>
+<link rel="stylesheet" href="/console.css">
+<script src="/console.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <img class="emblem" src="/manual/art/emblem.webp" alt="" width="40" height="40">
+    <span><b>Harness Console</b> <span id="project" class="muted"></span></span>
+  </div>
+  <nav class="links">
+    <a href="/">Admin home</a>
+    <a href="/manual/install.html">Install guide</a>
+    <a href="/manual/design.html">Design manual</a>
+    <span id="who" class="muted"></span>
+    <button id="signout" class="ghost" type="button" hidden>Sign out</button>
+  </nav>
+</header>
+
+<main id="main">
+  <p id="status" class="status" role="status" aria-live="polite">Loading...</p>
+
+  <section id="setup" class="card narrow" hidden>
+    <h1>Make the owner</h1>
+    <p>The console has no owner yet. The one-time setup code is in the console's own log (the terminal or host log where it started). It is good for 60 minutes.</p>
+    <form id="setup-a">
+      <label>Setup code <input name="setup" autocomplete="off" required maxlength="20" spellcheck="false"></label>
+      <label>Owner name <input name="name" autocomplete="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}"></label>
+      <label>Password, 12 characters or more <input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label>
+      <button type="submit">Next: the authenticator</button>
+    </form>
+    <form id="setup-b" hidden>
+      <p>Add this key to your authenticator app (enter a setup key, time based). Then type the 6-digit code it shows.</p>
+      <p class="mono secret" id="secret"></p>
+      <p class="mono small muted" id="uri"></p>
+      <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
+      <button type="submit">Make the owner</button>
+    </form>
+  </section>
+
+  <section id="signin" class="card narrow" hidden>
+    <h1>Sign in</h1>
+    <form id="signin-form">
+      <label>Owner name <input name="name" autocomplete="username" required maxlength="40"></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <label>Authenticator code <input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <div id="board" hidden>
+    <section class="hero">
+      <div class="hero-words">
+        <p class="eyebrow">The line, right now</p>
+        <h1 id="headline">Every change, four lights.</h1>
+        <p class="hero-sub" id="subline"></p>
+        <div id="line" class="line-chart"></div>
+      </div>
+      <figure class="yardmaster">
+        <img id="yardmaster" src="/manual/art/yardmaster-pass.webp" alt="The Yardmaster waving a green lantern: the line is clear" width="455" height="720">
+        <figcaption id="yardmaster-says">The line is clear.</figcaption>
+      </figure>
+    </section>
+
+    <section id="needs" class="card">
+      <h2>What needs you</h2>
+      <ul id="needs-list" class="needs"></ul>
+    </section>
+
+    <section class="meters" id="meters"></section>
+
+    <section class="card">
+      <h2>Where the work ran this week</h2>
+      <p class="muted small">Check minutes by place (LESSONS.md R-1, R-14). Hosted minutes are billed by the minute; the others ran on machines you already pay for. The AI's and people's time go in the weekly measure (HARNESS.md, section 3, step 7).</p>
+      <div id="places" class="chart"></div>
+      <ul id="place-list" class="places"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Check minutes, the last 14 days</h2>
+      <p class="muted small">Our own machines and the hosted CI, by UTC day. Counted from the runs the console holds; a day with no run is a zero.</p>
+      <div id="days" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <h2>Builds</h2>
+      <div class="table-wrap"><table id="builds" class="grid"><thead><tr><th>Change</th><th>Ours</th><th>PR</th><th>Branch</th><th>Live</th><th>When</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <h2>Slowest suites, 30 days</h2>
+        <p class="muted small">Median time a run, against the slowest. The ones to split or speed up first.</p>
+        <div id="slowest" class="chart"></div>
+      </section>
+      <section class="card">
+        <h2>Flaky suites, 30 days</h2>
+        <p class="muted small">Failed and passed on the same code with the same tools.</p>
+        <ol id="flaky" class="rank"></ol>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Runs</h2>
+      <div class="table-wrap"><table id="runs" class="grid"><thead><tr><th>Result</th><th>Kind</th><th>Where</th><th>Branch</th><th>Suites</th><th>Time</th><th>Started</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section id="detail" class="card" hidden>
+      <h2 id="detail-title">Run</h2>
+      <p id="detail-meta" class="muted small"></p>
+      <div id="detail-chart" class="chart"></div>
+      <div id="detail-suites"></div>
+      <button id="detail-close" type="button" class="ghost">Close</button>
+    </section>
+
+    <section class="card">
+      <h2>Runner keys</h2>
+      <div role="group" aria-label="Runner key lists"><button type="button" id="keys-active" aria-pressed="true">Active keys</button> <button type="button" id="keys-trash" aria-pressed="false">Key Trash Bin</button></div>
+      <p class="muted">Canceled keys stop working immediately. Their records expire after seven days; run history stays.</p>
+      <p class="muted small">A machine that sends runs holds one: the CI secret HARNESS_KEY, and HARNESS_KEY on each machine that runs the precheck. A key is shown once, and making or cancelling one takes a fresh authenticator code.</p>
+      <div class="table-wrap"><table id="keys" class="grid"><thead><tr><th>Name</th><th>Made</th><th>Last used</th><th>Runs</th><th></th></tr></thead><tbody></tbody></table></div>
+      <form id="key-form" class="inline">
+        <label>Name <input name="name" required maxlength="60" placeholder="ci, laptop, build box"></label>
+        <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
+        <button type="submit">New runner key</button>
+      </form>
+      <p id="new-key" class="mono secret" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Read map and deploys</h2>
+      <p id="mapline" class="muted"></p>
+      <ul id="deploys" class="plain"></ul>
+    </section>
+  </div>
+</main>
+<footer class="foot muted small">Harness Console. Every number on this page is counted from the runs it holds; the hosted-rate figure is an estimate and says so.</footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SHAAG setup</title>
+<link rel="stylesheet" href="/setup.css">
+<script src="/setup.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <b>SHAAG setup</b>
+  <span class="muted small">Standardized Harness AI Agnostic Generator</span>
+</header>
+<main>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="locked" class="card" hidden>
+    <h1>Type the setup code</h1>
+    <p>The terminal where you ran the setup printed an address with a one-time code after the #. Open that address, or type the code here.</p>
+    <form id="open-form"><label>Setup code <input name="code" autocomplete="off" spellcheck="false" required maxlength="40"></label><button type="submit">Open the setup</button></form>
+  </section>
+
+  <section id="walk" hidden>
+    <p class="muted">Setting up <span id="target" class="mono"></span>. Each step is checked against the repository itself, so you can stop and come back: run the setup again and it starts where you are.</p>
+    <ol id="steps" class="steps"></ol>
+  </section>
+</main>
+</body>
+</html>

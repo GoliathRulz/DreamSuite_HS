@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// bin/suite-cost.mjs - WHAT A SUITE COSTS THE MACHINE, AND NO RUN HOGS IT (rule P-26). The wall limits (P-9) only stop a
+// suite that is stuck; one that is slow but working passes every guard, and one browser drawing a 3D board without a
+// GPU kept 6.5 of 28 threads busy. So:
+//
+//   1. measure   every suite's CPU seconds and its peak threads, from its process tree (/proc on Linux; on Windows one
+//                PowerShell for the whole run reads the process table);
+//   2. budget    each suite's budget is 1.5 times its usual CPU (the median of its last ten); a suite over it is a tier 1
+//                speed fault named at the end of the run; one averaging more than AVG_THREADS_LIMIT threads gets a note
+//                (how wide a suite runs mostly says how many threads the machine had free, lesson CI-183);
+//   3. estimate  before a run, its minutes and CPU from the usual figures;
+//   4. alert     when a run passes its estimate by OVER_SHARE, it says so at once and names the suite running;
+//   5. cap       a heavy suite (one that averages HEAVY_THREADS or more) waits for one of the machine's few heavy slots,
+//                shared by every run on the machine, so six never draw at once.
+//
+// It measures and reports; it never fails a suite or cuts a check (a check cut to save time is a check lost).
+//
+//   node harness/bin/suite-cost.mjs watch <rootPid> <markerFile> <outFile>   the gate: sample the suites loop's tree (and say
+//                                                                       at once when SUITE_ESTIMATE_SEC is passed by a quarter)
+//   node harness/bin/suite-cost.mjs report <outFile> [historyFile]           the gate: the costs, the faults (::warning::)
+//   node harness/bin/suite-cost.mjs take <suite> <ownerPid> | release <suite> the gate: a heavy slot around one suite
+//   node harness/bin/suite-cost.mjs idle <suite> <ownerPid>               a needs-idle suite: a heavy slot, then idle cores
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+
+export const SAMPLE_MS = 2000;
+export const WATCH_MS = 200;     // how often the watcher reads which suite is running
+export const BUDGET_FACTOR = 1.5;
+export const BUDGET_FLOOR_SEC = 30;      // under this a suite's cost is noise, never a fault
+export const AVG_THREADS_LIMIT = 4;
+export const HEAVY_THREADS = 2;
+export const OVER_SHARE = 0.25;
+export const MAX_UNKNOWN_SHARE = 0.2;   // an estimate with more suites than this unknown is not one
+export const HISTORY = 10;
+// A suite whose whole process tree has used no CPU at all for this long is named as possibly stuck, once, long before its
+// wall limit (rule P-30, from pstack's "stuck by side effects, not by status"). It only says so; it never stops a suite.
+export const STALL_SEC = 300;
+const TICK = 100;                        // USER_HZ: /proc's clock ticks a second on Linux
+
+/** One /proc/<pid>/stat line: { pid, ppid, cpu, kids } in ticks: its own user and system time, and its reaped children's. */
+export function parseStat(text) {
+  const close = text.lastIndexOf(')');
+  if (close < 0) return null;
+  const f = text.slice(close + 2).split(' ');
+  return { pid: Number(text.slice(0, text.indexOf(' '))), ppid: Number(f[1]), cpu: Number(f[11]) + Number(f[12]), kids: (Number(f[13]) + Number(f[14])) || 0 };
+}
+function procTable(proc = '/proc') {
+  const out = new Map();
+  let names = [];
+  try { names = fs.readdirSync(proc); } catch (err) { return out; }
+  for (const n of names) {
+    if (!/^\d+$/.test(n)) continue;
+    try { const s = parseStat(fs.readFileSync(path.join(proc, n, 'stat'), 'utf8')); if (s) out.set(s.pid, s); } catch (err) { /* gone */ }
+  }
+  return out;
+}
+/**
+ * WINDOWS (rule P-26): Windows has no /proc, so one PowerShell, started for the first meter and
+ * stopped after the last, prints the process table (pid, parent, user plus kernel time in 100 ns units) every
+ * SAMPLE_MS, and the meters read the newest table. Windows does not add a finished child's time to its parent's, so a
+ * process that starts and ends between two samples is not counted: on Windows a suite's cost is a floor.
+ */
+export const WIN_UNIT = 1e7 / TICK;      // Win32_Process times are in 100 ns units; the meter counts in ticks
+/** The PowerShell table: lines "pid ppid time100ns", ended by "--". */
+export function parseWinTable(text) {
+  const out = new Map();
+  for (const l of String(text).split(/\r?\n/)) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/.exec(l);
+    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), cpu: Number(m[3]) / WIN_UNIT, kids: 0 });
+  }
+  return out;
+}
+export const WIN_SCRIPT = 'while ($true) { $t = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,UserModeTime,KernelModeTime | '
+  + 'ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([uint64]$_.UserModeTime + [uint64]$_.KernelModeTime)" }; '
+  + '[Console]::Out.WriteLine(($t -join "`n") + "`n--"); [Console]::Out.Flush(); Start-Sleep -Milliseconds ' + SAMPLE_MS + ' }';
+const win = { child: null, users: 0, table: null, buf: '' };
+function winStart(run = spawn) {
+  win.users++;
+  if (win.child) return;
+  try {
+    win.child = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_SCRIPT], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  } catch (err) { win.child = null; return; }
+  win.child.on('error', () => { win.child = null; });
+  win.child.on('exit', () => { win.child = null; });
+  win.child.stdout.setEncoding('utf8');
+  win.child.stdout.on('data', winFeed);
+  if (win.child.unref) win.child.unref();
+  if (win.child.stdout.unref) win.child.stdout.unref();
+}
+function winStop() {
+  win.users = Math.max(0, win.users - 1);
+  if (win.users || !win.child) return;
+  try { win.child.kill(); } catch (err) { /* gone */ }
+  win.child = null; win.table = null; win.buf = '';
+}
+/** PowerShell's output as it comes, in pieces of any size: each table is taken when its "--" line is in. */
+export function winFeed(d) {
+  win.buf += d;
+  let end;
+  while ((end = win.buf.search(/(^|\n)--\r?\n/)) >= 0) {
+    win.table = parseWinTable(win.buf.slice(0, end));
+    win.buf = win.buf.slice(win.buf.indexOf('\n', end + 2) + 1);
+  }
+}
+/** The newest Windows table, or null until the first one is in. */
+export const winTable = () => win.table;
+export const meterHere = (platform = process.platform) => platform === 'linux' || platform === 'win32';
+
+/** The pids under root (root among them) in one table. */
+export function treeOf(table, root) {
+  const kids = new Map();
+  for (const s of table.values()) { if (!kids.has(s.ppid)) kids.set(s.ppid, []); kids.get(s.ppid).push(s.pid); }
+  const seen = new Set(), todo = [root];
+  while (todo.length) { const p = todo.pop(); if (seen.has(p) || !table.has(p)) continue; seen.add(p); todo.push(...(kids.get(p) || [])); }
+  return seen;
+}
+
+/**
+ * A meter on one process tree. What the tree has used is every live member's own time plus what its reaped children
+ * used (the kernel adds a child's whole time to its parent's when the parent waits for it), so nothing that ends
+ * between samples is lost; only a process that leaves the tree (reparented to init) takes its time with it. The meter
+ * reads that total at its start and again at each sample: the cost is the difference, the peak the steepest step.
+ */
+export function meter(rootPid, { every = SAMPLE_MS, read, now = Date.now, self = process.pid, platform = process.platform } = {}) {
+  let onWin = !read && platform === 'win32';
+  if (onWin) { winStart(); read = winTable; }
+  read = read || procTable;
+  // null: no table yet (Windows' first one is about a second away), so this sample is not counted
+  const used = () => {
+    const table = read();
+    if (!table || !table.has(rootPid)) return null;
+    let n = 0;
+    for (const pid of treeOf(table, rootPid)) if (pid !== self) { const x = table.get(pid); n += x.cpu + (x.kids || 0); }
+    return n;
+  };
+  let t0 = now(), base = used();
+  let last = base, top = base, peak = 0, t = t0, timer = null, grew = t0;
+  const sample = () => {
+    const n = used(), at = now(), dt = (at - t) / 1000;
+    if (n === null) return;
+    if (base === null) { base = last = top = n; t0 = t = grew = at; return; }
+    if (n > top) { if (dt > 0) peak = Math.max(peak, (n - Math.max(last, base)) / TICK / dt); top = n; grew = at; }
+    last = n; t = at;
+  };
+  return {
+    sample,
+    /** Seconds since the tree last used any CPU (0 until the first table is in). */
+    quietSec() { return base === null ? 0 : Math.max(0, (now() - grew) / 1000); },
+    start() { timer = setInterval(sample, every); if (timer.unref) timer.unref(); return this; },
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      sample();
+      if (onWin) { winStop(); onWin = false; }
+      if (base === null) return null;   // no table ever came (no PowerShell there): no cost, never a cost of 0
+      const wallSec = Math.max(0.001, (t - t0) / 1000), cpuSec = Math.max(0, top - base) / TICK;
+      return { cpuSec: Math.round(cpuSec), wallSec: Math.round(wallSec), avg: Math.round((cpuSec / wallSec) * 10) / 10, peak: Math.round(peak * 10) / 10 };
+    },
+  };
+}
+
+const median = (xs) => { const s = xs.slice(-HISTORY).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const lowest = (xs) => (xs.length ? Math.min(...xs.slice(-HISTORY)) : null);
+const highest = (xs) => (xs.length ? Math.max(...xs.slice(-HISTORY)) : null);
+/** Usual figures from the past costs of each suite: Map suite -> { n, cpuSec, wallSec, avg, lo, hi } (medians of its last
+ * ten, and the lowest and highest CPU among them: the spread a new figure is read against, rule P-30). */
+export function usualCosts(rows) {
+  const per = new Map();
+  for (const r of rows || []) {
+    if (!r || !r.s || !r.cost || typeof r.cost.cpuSec !== 'number') continue;
+    if (!per.has(r.s)) per.set(r.s, []);
+    per.get(r.s).push(r.cost);
+  }
+  const out = new Map();
+  for (const [s, xs] of per) out.set(s, { n: xs.length, cpuSec: median(xs.map((x) => x.cpuSec)), wallSec: median(xs.map((x) => x.wallSec)), avg: median(xs.map((x) => x.avg)), lo: lowest(xs.map((x) => x.cpuSec)), hi: highest(xs.map((x) => x.cpuSec)) });
+  return out;
+}
+/** A suite's CPU budget in seconds: 1.5 times its usual, never under the floor; null until it has three runs. */
+export function budgetOf(usual) {
+  return usual && usual.n >= 3 ? Math.max(BUDGET_FLOOR_SEC, Math.round(usual.cpuSec * BUDGET_FACTOR)) : null;
+}
+/** The faults in one suite's cost: over its budget. Width alone is a note (notesOf), never a fault (CI-183). */
+export function faultsOf(suite, cost, usual) {
+  const out = [];
+  if (!cost) return out;
+  const b = budgetOf(usual);
+  // The spread goes with the figure (rule P-30): a fault inside the suite's own last ten is still a fault, but the reader
+  // is told it may be noise before chasing it; one above all ten is not noise.
+  const range = usual && typeof usual.lo === 'number' && typeof usual.hi === 'number' ? `; its last ${Math.min(usual.n, HISTORY)} used ${usual.lo} to ${usual.hi}` : '';
+  const inside = range && cost.cpuSec <= usual.hi ? ', inside that spread: check it is not noise before chasing it' : (range ? ', above all of them' : '');
+  if (b !== null && cost.cpuSec > b) out.push(`${suite} used ${cost.cpuSec} CPU s, over its budget of ${b} (1.5 times its usual ${usual.cpuSec}${range}${inside})`);
+  return out;
+}
+/** The notes on one suite's cost: above AVG_THREADS_LIMIT threads on average, worth a look but not a fault. */
+export function notesOf(suite, cost) {
+  return cost && cost.cpuSec >= BUDGET_FLOOR_SEC && cost.avg > AVG_THREADS_LIMIT ? [`${suite} kept ${cost.avg} threads busy on average (above ${AVG_THREADS_LIMIT}; peak ${cost.peak})`] : [];
+}
+export const isHeavy = (usual) => !!usual && usual.avg >= HEAVY_THREADS;
+
+/** A run's estimate from the usual seconds of the suites it will run: { minutes, cpuMinutes, unknown }. */
+export function estimate(suites, usualSec, costs) {
+  let sec = 0, cpu = 0, unknown = 0;
+  for (const s of suites) {
+    const u = usualSec.get(s);
+    if (typeof u === 'number') sec += u; else unknown++;
+    const c = costs.get(s);
+    if (c && typeof c.cpuSec === 'number') cpu += c.cpuSec;
+  }
+  // A figure for under four in five of the suites would undercount the run and cry wolf: it is said, and never alerts.
+  const whole = suites.length > 0 && unknown <= suites.length * MAX_UNKNOWN_SHARE;
+  return { minutes: Math.round(sec / 60), cpuMinutes: Math.round(cpu / 60), unknown, sec, whole };
+}
+/** True once a run's elapsed seconds pass its estimate by OVER_SHARE (an estimate under a minute never alerts). */
+export const overEstimate = (elapsedSec, est) => est.whole !== false && est.sec >= 60 && elapsedSec > est.sec * (1 + OVER_SHARE);
+
+// THE HEAVY SLOTS: one folder per slot under the machine's /tmp; a slot is taken by creating it (atomic) with
+// its owner's pid inside, and a slot whose owner is gone is free again. Every run on the machine shares them.
+export const slotsHere = (env = process.env, cpus = os.cpus().length) => {
+  const n = Number(env.SUITE_HEAVY_SLOTS);
+  return Number.isInteger(n) && n > 0 ? n : Math.max(1, Math.floor(cpus / 8));
+};
+// The machine's /tmp, never TMPDIR: each run (and each suite) gets its own TMPDIR, and the slots must be one set for all.
+export const SLOT_DIR = process.env.SUITE_SLOT_DIR || (process.platform === 'win32' ? path.join(os.tmpdir(), 'suite-heavy-slots') : '/tmp/suite-heavy-slots');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
+// WHO HOLDS A SLOT, ACROSS A RESTART (rule P-26): /tmp can outlive the machine's boot (a container restart,
+// a bare-metal reboot with a kept /tmp), and a pid is reused after one: the slot of check:holidays's pid 275 stayed
+// "held" by a kernel thread of the next boot, and every heavy suite waited on it for good. So an owner is the pid with
+// this boot's id and the pid's start time (/proc/<pid>/stat, field 22); a slot written in another boot, or whose pid
+// started at another time, is free. Without /proc (macOS, Windows) the pid alone decides, as before.
+const bootId = () => { try { return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch (err) { return ''; } };
+/** When this boot began (ms), from /proc/stat's btime, or 0 where /proc does not say. */
+export const bootAt = () => { try { return Number((/^btime (\d+)$/m.exec(fs.readFileSync('/proc/stat', 'utf8')) || [])[1] || 0) * 1000; } catch (err) { return 0; } };
+/** The pid's stamp, "<boot id>/<start time>", or '' where /proc does not say. */
+export const stampOf = (pid) => {
+  const boot = bootId();
+  if (!boot) return '';
+  try { const s = fs.readFileSync('/proc/' + pid + '/stat', 'utf8'); const start = s.slice(s.lastIndexOf(')') + 2).split(' ')[19]; return start ? boot + '/' + start : ''; } catch (err) { return ''; }
+};
+/** Try once for a slot: the slot's folder, or null when all are held by live owners. */
+export function trySlot(suite, owner, { dir = SLOT_DIR, slots = slotsHere(), live = alive, stamp = stampOf, booted = bootAt } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  try { fs.chmodSync(dir, 0o1777); } catch (err) { /* another user made it open already */ }
+  for (let i = 0; i < slots; i++) {
+    const p = path.join(dir, 'slot-' + i);
+    try { fs.mkdirSync(p); fs.writeFileSync(path.join(p, 'owner'), owner + ' ' + suite + ' ' + (stamp(owner) || '-') + '\n'); return p; } catch (err) { if (err.code !== 'EEXIST') throw err; }
+    let line = null, at = 0;
+    try { line = fs.readFileSync(path.join(p, 'owner'), 'utf8').trim().split(' '); at = fs.statSync(path.join(p, 'owner')).mtimeMs; } catch (err) { /* being written */ continue; }
+    if (line.length < 2) continue;
+    const held = Number(line[0]), was = line[2] || '', boot = booted();
+    // A stamped slot is held only by that same process (same boot, same start time); one with no stamp (written by an
+    // older kit, or where /proc says nothing) by its pid, unless it was written before this boot began.
+    const gone = !held || !live(held) || (was && was !== '-' ? stamp(held) !== was : (boot > 0 && at < boot));
+    if (gone) { fs.rmSync(p, { recursive: true, force: true }); i--; }
+  }
+  return null;
+}
+/** Wait for a slot (polling), saying once what it waits for. */
+export async function takeSlot(suite, owner, opts = {}) {
+  const say = opts.say || (() => {});
+  let told = false;
+  for (;;) {
+    const got = trySlot(suite, owner, opts);
+    if (got) return got;
+    if (!told) { say(`${suite} is heavy, so it waits for one of the machine's ${opts.slots || slotsHere()} heavy slot(s) (rule P-26)`); told = true; }
+    await new Promise((r) => setTimeout(r, opts.pollMs || 2000));
+  }
+}
+export function releaseSlot(p) { if (p) fs.rmSync(p, { recursive: true, force: true }); }
+// THE IDLE WAIT (rule T-37): a suite that times its own work (a VR suite's frame time, any frame-time check) measures
+// the machine when other work holds the cores, and fails for it. Such a suite is named in the needs-idle list; it
+// takes a heavy slot first (no other heavy suite on the machine starts beside it) and then waits until the machine has
+// idleNeed() cores idle (half the machine) over a short sample, at most IDLE_WAIT_MS, before it runs. Past that it runs anyway and says so,
+// and the suite itself judges whether it could prove anything (a VR suite fails "machine busy, frame time not proven").
+// Nothing is skipped or cut: the suite only starts later.
+export const IDLE_CORES = 2;
+// A share of the machine, not a fixed count (CI-378): 2 idle cores is always true on a 28-thread machine even at load 19,
+// so a fixed 2 never held anything back. Half the cores must be idle, at least IDLE_CORES, at most all but one.
+export const IDLE_SHARE = 0.5;
+export const idleNeed = (cores = os.cpus().length) => Math.max(1, Math.min(cores - 1, Math.max(IDLE_CORES, Math.ceil(cores * IDLE_SHARE))));
+export const IDLE_WAIT_MS = 15 * 60 * 1000;
+export const IDLE_SAMPLE_MS = 3000;
+const cpuTimes = () => os.cpus().reduce((t, c) => { const v = c.times; t.idle += v.idle; t.all += v.user + v.nice + v.sys + v.idle + v.irq; return t; }, { idle: 0, all: 0 });
+/** How many cores sat idle, on average, over `ms`. */
+export async function idleCores(ms = IDLE_SAMPLE_MS) {
+  const a = cpuTimes();
+  await new Promise((r) => setTimeout(r, ms));
+  const b = cpuTimes(), all = b.all - a.all;
+  return all > 0 ? (b.idle - a.idle) / all * os.cpus().length : os.cpus().length;
+}
+/** The suites in a needs-idle list ({ "suites": [...] }, or a plain array), or [] when there is none. */
+export function needsIdleOf(text) {
+  if (!text) return [];
+  try { const j = JSON.parse(text); const l = Array.isArray(j) ? j : (j && (j.suites || j.needsIdle)) || []; return l.filter((s) => typeof s === 'string'); } catch (err) { return []; }
+}
+/** Waits until `need` cores are idle (or `maxMs` passes): { idle, waitedMs, gaveUp }. `sample` is for the selftest. */
+const spanOf = (ms) => (ms >= 120000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s');
+export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now } = {}) {
+  const t0 = now();
+  let told = false, idle = 0;
+  for (;;) {
+    idle = await sample();
+    if (idle >= need) { if (told) say(`${suite} starts: ${idle.toFixed(1)} cores idle after ${Math.round((now() - t0) / 1000)} s`); return { idle, waitedMs: now() - t0, gaveUp: false }; }
+    if (now() - t0 >= maxMs) { say(`${suite} starts after ${spanOf(maxMs)} with only ${idle.toFixed(1)} of ${need} cores idle: what it times may read the machine (it says so if it does)`); return { idle, waitedMs: now() - t0, gaveUp: true }; }
+    if (!told) { say(`${suite} times its own work, so it waits for ${need} idle cores (${idle.toFixed(1)} now; at most ${spanOf(maxMs)})`); told = true; }
+  }
+}
+export function releaseSuite(suite, dir = SLOT_DIR) {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (err) { return; }
+  for (const n of names) {
+    const p = path.join(dir, n);
+    try { if (fs.readFileSync(path.join(p, 'owner'), 'utf8').trim().split(' ')[1] === suite) fs.rmSync(p, { recursive: true, force: true }); } catch (err) { /* free */ }
+  }
+}
+
+// THE GATE: a watcher beside the suites loop. The loop writes the suite it starts into the marker file; the watcher
+// meters the loop's process tree and writes one JSON line per suite when the marker moves on, and the last at the end.
+function watch(rootPid, marker, out, env = process.env) {
+  let suite = null, m = null, told = false, quietTold = false;
+  const t0 = Date.now(), est = { sec: Number(env.SUITE_ESTIMATE_SEC) || 0 }, stall = Number(env.SUITE_STALL_SEC) || STALL_SEC;
+  const flush = () => { const cost = suite && m ? m.stop() : null; if (cost) fs.appendFileSync(out, JSON.stringify({ s: suite, cost }) + '\n'); m = null; };
+  const tick = () => {
+    let now = null;
+    try { now = fs.readFileSync(marker, 'utf8').trim() || null; } catch (err) { /* not yet */ }
+    if (now !== suite) { flush(); suite = now; quietTold = false; if (suite) m = meter(rootPid).start(); }
+    if (m && suite && !quietTold && m.quietSec() >= stall) {
+      quietTold = true;
+      console.log(`::warning::QUIET: ${suite} has used no CPU for ${Math.round(m.quietSec())} s; it may be stuck (waiting on a lock, a port or a prompt). Look now, before its wall limit (rule P-30). Nothing is stopped.`);
+    }
+    const el = (Date.now() - t0) / 1000;
+    if (!told && overEstimate(el, est)) {
+      told = true;
+      console.log(`::warning::OVER ESTIMATE: the suites have run ${Math.round(el / 60)} min, past the ${Math.round(est.sec / 60)} min their records add up to; running now: ${suite || 'nothing'}. Find out why now, not at the end (rule P-26).`);
+    }
+    if (!alive(rootPid)) { flush(); process.exit(0); }
+  };
+  setInterval(tick, WATCH_MS);   // five times a second, so a suite under a second is metered too
+  process.on('SIGTERM', () => { flush(); process.exit(0); });
+  tick();
+}
+const readRows = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (err) { return []; } };
+function report(out, history) {
+  const rows = readRows(out), usual = usualCosts(readRows(history));
+  const faults = rows.flatMap((r) => faultsOf(r.s, r.cost, usual.get(r.s)));
+  const cpu = rows.reduce((a, r) => a + r.cost.cpuSec, 0);
+  console.log(`${rows.length} suites used ${Math.round(cpu / 60)} CPU minutes; ${faults.length ? faults.length + ' over budget (a tier 1 speed fault, rule P-26):' : 'none over budget.'}`);
+  for (const f of faults) console.log((process.env.GITHUB_ACTIONS ? '::warning::' : '  ') + f);
+  const notes = rows.flatMap((r) => notesOf(r.s, r.cost));
+  if (notes.length) console.log('Wide suites (a note, not a fault): ' + notes.slice(0, 10).join('; '));
+  const heavy = rows.filter((r) => r.cost.avg >= HEAVY_THREADS).sort((a, b) => b.cost.cpuSec - a.cost.cpuSec);
+  if (heavy.length) console.log('Heavy suites: ' + heavy.slice(0, 10).map((r) => `${r.s} ${r.cost.cpuSec} CPU s, ${r.cost.avg} threads`).join('; '));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [cmd, a, b, c] = process.argv.slice(2);
+  if (cmd === 'watch' && a && b && c) watch(Number(a), b, c);
+  else if (cmd === 'report' && a) report(a, b);
+  else if (cmd === 'take' && a && b) await takeSlot(a, Number(b), { say: (m) => console.log(m) });
+  else if (cmd === 'release' && a) releaseSuite(a);
+  else if (cmd === 'idle' && a && b) { const say = (m) => console.log(m); await takeSlot(a, Number(b), { say }); await waitIdle(a, { say }); }
+  else { console.error('usage: node harness/bin/suite-cost.mjs watch <rootPid> <marker> <out> | report <out> [history] | take <suite> <ownerPid> | idle <suite> <ownerPid> | release <suite>'); process.exit(2); }
+}

@@ -1,0 +1,35 @@
+/* SHAAG setup: the kit's ink, paper and green. Local fonts only, nothing from another origin. */
+:root { --ink: #090C12; --panel: #121826; --line: #273042; --text: #EEF1F6; --muted: #9AA4B4; --signal: #3DDC84; --amber: #FFB547; --red: #FF6B5E;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: light) { :root { --ink: #F6F4EF; --panel: #FFFFFF; --line: #DAD6CC; --text: #131720; --muted: #4F5663; --signal: #0E7A43; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ink); color: var(--text); font: 15px/1.55 var(--sans); }
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+main { max-width: 860px; margin: 0 auto; padding: 16px; }
+a { color: var(--signal); }
+.muted { color: var(--muted); } .small { font-size: 13px; } .mono { font-family: var(--mono); overflow-wrap: anywhere; }
+.status { padding: 10px 14px; border: 1px solid var(--amber); border-radius: 10px; color: var(--amber); }
+.status:empty { display: none; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 16px 0; }
+.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: 12px 0; counter-increment: step; }
+.step.current { border-color: var(--signal); }
+.step h2 { margin: 0; font-size: 18px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.step h2::before { content: counter(step); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); font-size: 14px; }
+.step.done h2::before { content: "\2713"; background: var(--signal); color: #06120B; border-color: var(--signal); }
+.state { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
+.state.done { border-color: var(--signal); color: var(--signal); } .state.later { color: var(--muted); }
+.step .detail { color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.step .how { margin-top: 12px; }
+.step .how ol, .step .how ul { padding-left: 22px; }
+pre { background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; font: 13px/1.5 var(--mono); white-space: pre-wrap; }
+label { display: block; margin: 10px 0; font-weight: 600; }
+input, select { width: 100%; font: inherit; background: var(--ink); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+input[type=checkbox], input[type=radio] { width: auto; min-height: 0; margin-right: 8px; }
+.choice { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+button { background: var(--signal); color: #06120B; border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; margin: 6px 8px 0 0; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 4px; margin: 0 0 12px; min-width: 0; }
+legend { font-weight: 600; padding: 0 4px; }
+select { max-width: 100%; }

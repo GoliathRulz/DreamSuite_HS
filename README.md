@@ -1,0 +1,38 @@
+# Harness Studio
+
+The Harness Kit as one secure desktop app: a guided setup, an encrypted key vault behind two-factor, one workspace
+folder it never leaves, one connection point for Claude Code, Codex or LM Studio, and an animated dashboard of the
+whole delivery line.
+
+**Status: Phase 0 (private).** The window starts the bundled kit engine with the bundled Node, checks every kit file
+against its manifest first, and shows where setup stands. The approved plan is
+[docs/PLAN.md](docs/PLAN.md); what Phase 0 must prove is [docs/PHASE-0.md](docs/PHASE-0.md).
+
+## Build it
+
+Needs Rust 1.92+, Node 20+ and, on Linux, the WebKitGTK 4.1 development packages
+([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)).
+
+```
+npm ci
+npm run kit:sync           # copy the kit from a Shadows_of_the_Corn checkout beside this one, with its manifest
+npm run node:fetch         # download the pinned Node for this machine, checked against nodejs.org's SHA-256
+npm test                   # the Rust tests
+npm run dev                # run the app
+npm run build              # the installer (unsigned until signing is set up, docs/PHASE-0.md)
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src-tauri/` | The app: Rust core, the window's only two commands, the capability file, the config |
+| `ui/` | The window's page (no framework, no remote code, strict content security policy) |
+| `kit/` | The Harness Kit as shipped, with `KIT-SOURCE.json` (version, SOTC commit, every file's SHA-256). Never edit it here: run `npm run kit:sync` |
+| `tools/` | `sync-kit.mjs`, `fetch-node.mjs` |
+| `docs/` | The plan, Phase 0, the threat model |
+
+## Licence
+
+To be confirmed with the owner before the public release (the plan suggests Apache 2.0, as the RHE repository uses).
+Every bundled part must carry an OSI-approved licence for free signing (docs/PLAN.md).

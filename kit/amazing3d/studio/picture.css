@@ -1,0 +1,43 @@
+/* harness/amazing3d/studio/picture.css - GENERATED: the From a picture workspace's look.
+   Never edit by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md). */
+.a3d-pic { margin-top: 16px; }
+.a3d-pic-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+.a3d-pic-form label { display: grid; gap: 4px; font-size: 13px; color: var(--a3d-muted); }
+.a3d-pic-form input, .a3d-pic-form select, .a3d-pic textarea { font: 15px var(--a3d-font); color: var(--a3d-parch); background: var(--a3d-night2);
+  border: 1px solid var(--a3d-gold-deep); border-radius: 6px; padding: 6px 8px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.a3d-pic button { font: 14px var(--a3d-font); color: var(--a3d-ink); background: var(--a3d-gold); border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; margin: 4px 6px 4px 0; }
+.a3d-pic button.a3d-danger { background: var(--a3d-red); }
+.a3d-pic button.a3d-item { display: block; width: 100%; text-align: left; background: var(--a3d-night2); color: var(--a3d-parch); }
+.a3d-pic button.a3d-item[aria-current="true"] { outline: 2px solid var(--a3d-gold); }
+.a3d-pic-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; margin-top: 12px; }
+@media (max-width: 760px) { .a3d-pic-grid { grid-template-columns: minmax(0, 1fr); } }
+.a3d-pic .a3d-note { font-size: 13px; color: var(--a3d-muted); }
+.a3d-pic .bad { color: var(--a3d-red); }
+.a3d-pic .ok { color: var(--a3d-teal); }
+.a3d-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--a3d-night2); }
+.a3d-match span { flex: 1 1 200px; font-size: 14px; }
+.a3d-cost { border: 1px solid var(--a3d-gold); border-radius: 8px; padding: 10px 12px; margin: 10px 0; background: var(--a3d-night); }
+.a3d-cost textarea { display: block; width: 100%; margin: 8px 0; }
+.a3d-tick { display: block; font-size: 14px; margin: 8px 0; }
+.a3d-checks, .a3d-stages { font-size: 13px; padding-left: 18px; }
+.a3d-pic-view { width: 100%; max-width: 520px; touch-action: none; }
+.a3d-pic-view canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+.a3d-qc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.a3d-qc img { width: 120px; height: auto; border-radius: 4px; background: var(--a3d-night2); }
+.a3d-key { word-break: break-all; }
+.a3d-pic-form .a3d-set { grid-column: 1 / -1; display: grid; gap: 12px; }
+.a3d-pic-form .a3d-set[hidden], .a3d-pic-form label[hidden] { display: none; }
+.a3d-set h3 { margin: 4px 0 0; font-size: 16px; color: var(--a3d-gold); }
+.a3d-set-steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 14px; color: var(--a3d-parch); }
+.a3d-set-key { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 14px; color: var(--a3d-muted); }
+.a3d-pic-form .a3d-set-key label { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--a3d-parch); }
+.a3d-sheet { margin: 0; padding: 12px 14px; border: 1px solid rgba(245, 194, 66, .35); border-radius: 10px; background: rgba(7, 11, 30, .45); display: grid; gap: 8px; }
+.a3d-sheet.optional { border-style: dashed; border-color: rgba(183, 179, 214, .35); }
+.a3d-sheet legend { padding: 0 6px; font-size: 15px; font-weight: 700; color: var(--a3d-gold-hi); }
+.a3d-sheet-order { display: flex; flex-wrap: wrap; gap: 6px; }
+.a3d-sheet-order span { padding: 3px 10px; border-radius: 99px; background: rgba(127, 224, 214, .14); color: var(--a3d-teal); font-size: 13px; }
+.a3d-sheet .a3d-prompt { margin: 0; max-height: 9em; overflow: auto; white-space: pre-wrap; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--a3d-parch); background: rgba(7, 11, 30, .7); padding: 8px 10px; border-radius: 8px; }
+.a3d-sheet-say { margin: 0; font-size: 14px; color: #7fe0a8; }
+.a3d-sheet-say.bad { color: var(--a3d-red); }
+.a3d-pic-form .a3d-sheet-keep { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.a3d-pic-form .a3d-sheet-keep[hidden] { display: none; }

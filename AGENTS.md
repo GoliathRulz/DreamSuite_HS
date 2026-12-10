@@ -1,0 +1,12 @@
+# Rules for AI agents working here
+
+1. Read [docs/PLAN.md](docs/PLAN.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) before changing anything.
+2. Security beats speed and convenience, every time. A change that widens what the window can call, what the engine
+   may run, or where the app may read and write needs a line in the threat model in the same change.
+3. The window gets no file system, shell or network plugin. New commands take no paths, programs or flags from the
+   page; the Rust side decides them.
+4. `kit/` is generated (`npm run kit:sync`). Never edit it by hand.
+5. Text-to-image is never part of this app or any add-on.
+6. No secrets in the repository, logs or test fixtures.
+7. Never an em dash or an en dash in any file. Every claim is checked or marked as inferred.
+8. Run `npm test` before every commit.

@@ -1,0 +1,347 @@
+<!doctype html>
+<!-- harness/amazing3d/studio/index.html - GENERATED: the studio page the kit Admin serves at /amazing3d/. Never edit
+     by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Amazing3D</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="/amazing3d/studio/amazing3d.css">
+<link rel="stylesheet" href="/amazing3d/studio/picture.css">
+<link rel="stylesheet" href="/amazing3d/studio/studio.css">
+<link rel="stylesheet" href="/amazing3d/studio/author.css">
+<link rel="stylesheet" href="/amazing3d/studio/appbar.css">
+<link rel="stylesheet" href="/amazing3d/help/avalon.css">
+</head>
+<body>
+
+<template id="a3d-files"><a data-file="library" href="/amazing3d/library.json">library</a><a data-file="shelf" href="/amazing3d/polyhaven.json">free shelf</a><a data-file="weather" href="/amazing3d/studio/weather.js">weather</a><a data-file="land" href="/amazing3d/studio/land.js">lands</a><a data-file="surfaces" href="/amazing3d/studio/surfaces.js">surfaces</a></template>
+
+<div class="a3d-boot" id="boot">Opening Amazing3D...</div>
+<div class="a3d-locked" id="locked" hidden>
+  <h1 id="locked-title">You do not have access to this page</h1>
+  <p id="locked-text"></p>
+</div>
+
+<section class="a3d-entry" id="entry" aria-labelledby="entry-title" hidden>
+  <div class="a3d-entry-head">
+    <img src="/amazing3d/studio/emblem.webp" alt="" width="512" height="512">
+    <div>
+      <h1 class="a3d-word" id="entry-title">AMAZING<span>3D</span></h1>
+      <p class="a3d-sub">Amazing 3D At Your Fingertips</p>
+    </div>
+  </div>
+  <div class="a3d-entry-show">
+    <div class="a3d-entry-stage" id="entry-stage"></div>
+    <p class="a3d-entry-caption" id="entry-caption" aria-live="polite"></p>
+    <div class="a3d-entry-dots" id="entry-dots" aria-hidden="true"></div>
+  </div>
+  <button type="button" class="a3d-entry-go" id="entry-go">Enter Amazing3D</button>
+  <nav class="a3d-doors" aria-label="Go straight to">
+    <button type="button" data-door="lands"><b>Landscapes</b><span>Lands from a seed or from words: hills, rivers, weather, walk them and stand in them in VR.</span><i id="door-n-lands"></i></button>
+    <button type="button" data-door="characters"><b>Characters</b><span>Rigged bodies with sliders, faces and moves; clothes checked in every move.</span><i id="door-n-characters"></i></button>
+    <button type="button" data-door="objects"><b>Objects</b><span>Props, buildings, rocks and plants: our own pieces and the free shelf.</span><i id="door-n-objects"></i></button>
+    <button type="button" data-door="machines"><b>Complex Machines</b><span>War machines, carts and contraptions with parts that turn and crews.</span><i id="door-n-machines"></i></button>
+  </nav>
+</section>
+
+
+<dialog class="a3d-guide" id="a3d-guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">Image set prompts</h2>
+  <p>Attach a picture of your character in your own AI image tool, paste a prompt and send. Amazing3D makes no pictures itself.</p>
+  <section id="guide-body" aria-label="Prompts"></section>
+  <p class="a3d-copied" id="guide-copied" role="status"></p>
+  <form method="dialog"><button type="submit" id="guide-close">Close</button></form>
+</dialog>
+
+<main class="a3d" id="a3d" hidden>
+  <section class="a3d-hero" aria-labelledby="a3d-title">
+    <div class="a3d-brand">
+      <img src="/amazing3d/studio/emblem.webp" alt="" width="512" height="512">
+      <div>
+        <h1 class="a3d-word" id="a3d-title">AMAZING<span>3D</span></h1>
+        <p class="a3d-sub">Amazing 3D At Your Fingertips</p>
+      </div>
+    </div>
+    <p class="a3d-total" id="count"></p>
+    <div class="a3d-hero-actions">
+      <a class="a3d-home" href="#author" id="btn-author">Author a working copy</a>
+      <button type="button" class="a3d-home" id="btn-queue">Request queue</button>
+      <button type="button" class="a3d-home" id="btn-guide">Guide</button>
+      <button type="button" class="a3d-home" id="btn-home">Home</button>
+    </div>
+  </section>
+
+  <div class="a3d-grid">
+    <section class="a3d-frame a3d-lib" aria-labelledby="lib-title">
+      <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+      <h2 id="lib-title">Library</h2>
+      <div class="a3d-shelves" role="group" aria-label="Shelf">
+        <button type="button" data-shelf="ours" aria-pressed="true">Ours <span class="a3d-count" id="n-ours"></span></button>
+        <button type="button" data-shelf="free" aria-pressed="false">Free shelf <span class="a3d-count" id="n-free"></span></button>
+        <button type="button" data-shelf="bin" aria-pressed="false" hidden>Bin <span class="a3d-count" id="n-bin"></span></button>
+        <button type="button" data-shelf="rules" aria-pressed="false">Kit rules <span class="a3d-count" id="n-rules"></span></button>
+        <button type="button" data-shelf="lands" aria-pressed="false">Lands <span class="a3d-count" id="n-lands">6</span></button>
+        <button type="button" data-shelf="surfaces" aria-pressed="false">Surfaces <span class="a3d-count" id="n-surfaces"></span></button>
+      </div>
+      <p class="a3d-credit" id="credit" hidden>Free models from <b>Poly Haven</b>, CC0. Kept ones are our own copies.</p>
+      <p class="a3d-credit" id="lands-credit" hidden>Real landscapes in metres, made on a seed: sculpt, paint, water, walk them and stand in them in VR. Ground from <b>Poly Haven</b> (CC0); shapes forked from THREE.Terrain and three.js (MIT).</p>
+      <p class="a3d-credit" id="surfaces-credit" hidden>Every walking surface, transition piece and patch piece, seen from standing height: real relief, a matte finish, things lying on it. Pictures from <b>Poly Haven</b> (CC0).</p>
+      <p class="a3d-credit" id="rules-credit" hidden>The new-character checklist and every lesson the Rig Kit viewer has paid for, from the kit's shared rules module. <span id="rules-src"></span></p>
+      <div class="a3d-rules-for" id="rules-for" hidden>
+        <label><span>Building</span><select id="rules-kind"></select></label>
+        <label><span>Part or system</span><select id="rules-topic"></select></label>
+      </div>
+      <label class="a3d-find"><span>Search names, tags and notes</span>
+        <input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="village, stone, arena...">
+      </label>
+      <div class="a3d-cats" id="cats" role="group" aria-label="Categories"></div>
+      <p class="a3d-found" id="found" aria-live="polite"></p>
+      <ul class="a3d-items" id="items"></ul>
+    </section>
+
+    <section class="a3d-frame a3d-view" aria-label="3D view">
+      <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+      <div class="q-review" id="q-review" aria-live="polite" hidden>
+        <div class="q-review-head"><h3 id="q-review-title"></h3><button type="button" id="q-review-close" aria-label="Close the review">Close</button></div>
+        <p class="q-review-meta" id="q-review-meta"></p>
+        <div class="q-review-lights" id="q-review-lights"></div>
+        <p class="q-review-model" id="q-review-model"></p>
+        <p class="q-review-note" id="q-review-note"></p>
+        <div class="q-review-asks" id="q-review-asks"></div>
+      </div>
+      <div class="a3d-tools" role="toolbar" aria-label="View">
+        <button type="button" id="btn-fit">Fit</button>
+        <button type="button" id="btn-grid" aria-pressed="true">Grid</button>
+        <button type="button" id="btn-wire" aria-pressed="false">Wireframe</button>
+        <button type="button" id="btn-spin" aria-pressed="false">Turntable</button>
+        <button type="button" id="btn-shadow" aria-pressed="true">Shadows</button>
+        <span class="a3d-sep" aria-hidden="true"></span>
+        <label class="a3d-wx a3d-light"><span>Light</span><select id="light-pick"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
+                <button type="button" class="a3d-mirrored" data-light="day" aria-pressed="true">Day</button>
+        <button type="button" class="a3d-mirrored" data-light="dusk" aria-pressed="false">Dusk</button>
+        <button type="button" class="a3d-mirrored" data-light="night" aria-pressed="false">Night</button>
+      </div>
+      <div class="a3d-tools a3d-weather" role="group" aria-label="Weather">
+        <label class="a3d-wx"><span>Weather</span><select id="wx-kind"></select></label>
+        <label class="a3d-wx"><span>Amount</span><input type="range" id="wx-amount" min="0" max="100" step="5" value="50"><output id="wx-amount-out">50%</output></label>
+        <label class="a3d-wx"><span>Wind</span><input type="range" id="wx-wind" min="0" max="100" step="5" value="0"><output id="wx-wind-out">0%</output></label>
+        <label class="a3d-wx"><span>Blows to</span><input type="range" id="wx-dir" min="0" max="345" step="15" value="90"><output id="wx-dir-out">90&deg;</output></label>
+      </div>
+      <div class="a3d-stage">
+        <canvas id="view-canvas" aria-label="The open piece in 3D. Drag to turn, right-drag to move, scroll or pinch to zoom."></canvas>
+        <p class="a3d-status" id="view-status" hidden></p>
+        <button type="button" class="a3d-full-btn" id="btn-full" aria-pressed="false" aria-label="Full screen view" title="Full screen view"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="on-out" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="on-in" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+        <div class="a3d-nav" id="nav" role="group" aria-label="Zoom and move the view"><button type="button" data-nav="in" aria-label="Zoom in">+</button><button type="button" data-nav="out" aria-label="Zoom out">&minus;</button><button type="button" data-nav="up" aria-label="Move the view up">&uarr;</button><button type="button" data-nav="left" aria-label="Move the view left">&larr;</button><button type="button" data-nav="right" aria-label="Move the view right">&rarr;</button><button type="button" data-nav="down" aria-label="Move the view down">&darr;</button><button type="button" data-nav="reset" aria-label="Reset the view">&#x27F2;</button></div>
+      </div>
+      <p class="a3d-hint">Drag to turn. Right-drag or two fingers to move. Scroll or pinch to zoom, or use the buttons on the view.</p>
+    </section>
+
+    <section class="a3d-frame a3d-insp" aria-labelledby="insp-name">
+      <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+      <p class="a3d-none" id="insp-empty">Pick a piece in the library.</p>
+      <div id="inspector" hidden>
+        <h2 id="insp-name"></h2>
+        <dl class="a3d-facts" id="insp-facts"></dl>
+                <div id="body-box" hidden>
+          <h3>Body</h3>
+          <div class="a3d-sliders" id="body-sliders"></div>
+          <h3>Face</h3>
+          <label class="a3d-find"><span>Swap the face</span><select id="body-face"></select></label>
+          <h3>Skin</h3>
+          <div class="a3d-tones" id="body-tones" role="group" aria-label="Skin tone"></div>
+          <div class="a3d-dl a3d-body-acts">
+            <button type="button" id="body-reset">Reset</button>
+            <button type="button" id="body-save">Save settings</button>
+          </div>
+        </div>
+        <div id="rules-box" hidden>
+          <h3>Rig Kit rules</h3>
+          <p class="a3d-bin-note" id="rules-ok">This pose keeps every rule.</p>
+          <ul class="a3d-rules" id="rules-list"></ul>
+          <div class="a3d-dl a3d-body-acts"><button type="button" id="rules-fix" hidden>Fix pose</button></div>
+          <p class="a3d-bin-note" id="rules-ver"></p>
+        </div>
+        <div id="land-box" hidden>
+          <h3>Land</h3>
+          <p class="a3d-bin-note"><span id="land-seed"></span></p>
+          <div class="a3d-dl a3d-body-acts">
+            <button type="button" id="land-new">New seed</button>
+            <button type="button" id="land-walk" aria-pressed="false">Walk</button>
+            <button type="button" id="land-vr" hidden>Enter VR</button>
+          </div>
+          <h3>Brush</h3>
+          <div class="a3d-land-tools" role="group" aria-label="Brush">
+            <button type="button" data-land-tool="look" aria-pressed="true">Look</button>
+            <button type="button" data-land-tool="raise" aria-pressed="false">Raise</button>
+            <button type="button" data-land-tool="lower" aria-pressed="false">Lower</button>
+            <button type="button" data-land-tool="smooth" aria-pressed="false">Smooth</button>
+            <button type="button" data-land-tool="flatten" aria-pressed="false">Flatten</button>
+            <button type="button" data-land-tool="paint" aria-pressed="false">Paint</button>
+          </div>
+          <div class="a3d-sliders">
+            <label class="a3d-slider"><span>Ground</span><select id="land-layer" disabled></select><output></output></label>
+            <label class="a3d-slider"><span>Size</span><input type="range" id="land-size" min="2" max="60" step="1" value="10"><output id="land-size-out"></output></label>
+            <label class="a3d-slider"><span>Strength</span><input type="range" id="land-strength" min="0.05" max="1" step="0.05" value="0.5"><output id="land-strength-out"></output></label>
+            <label class="a3d-slider"><span>Water</span><input type="checkbox" id="land-water"><output></output></label>
+            <label class="a3d-slider"><span>Water level</span><input type="range" id="land-level" min="-10" max="10" step="0.1" value="0"><output id="land-level-out"></output></label>
+            <label class="a3d-slider"><span>Grass</span><input type="checkbox" id="land-grass" checked><output></output></label>
+            <label class="a3d-slider"><span>Pieces</span><input type="checkbox" id="land-pieces" checked><output></output></label>
+          </div>
+          <p class="a3d-bin-note" id="land-note"></p>
+          <div class="a3d-dl a3d-body-acts">
+            <button type="button" id="land-repaint">Repaint ground</button>
+            <button type="button" id="land-replant">Replant</button>
+          </div>
+          <h3>Files</h3>
+          <div class="a3d-dl a3d-body-acts">
+            <button type="button" id="land-save">Save land file</button>
+            <label class="a3d-file">Open land file<input type="file" id="land-open" accept=".json,application/json"></label>
+            <button type="button" id="land-glb">Download GLB</button>
+          </div>
+          <p class="a3d-hint">Look: drag to turn. A brush: drag on the ground. Walk: W A S D or the arrows, drag to look, Esc to stop.</p>
+        </div>
+        <div id="phys-box" hidden>
+          <h3>Physics</h3>
+          <div class="a3d-sliders">
+            <label class="a3d-slider"><span>Mass (kg)</span><input type="number" id="phys-mass" min="0.01" step="any"><output></output></label>
+            <label class="a3d-slider"><span>Collider</span><select id="phys-shape"></select><output></output></label>
+            <label class="a3d-slider"><span>Bounce</span><input type="range" id="phys-bounce" min="0" max="1" step="0.01"><output id="phys-bounce-out"></output></label>
+            <label class="a3d-slider"><span>Friction</span><input type="range" id="phys-friction" min="0" max="1" step="0.01"><output id="phys-friction-out"></output></label>
+          </div>
+          <p class="a3d-bin-note" id="phys-note"></p>
+          <div class="a3d-dl a3d-body-acts">
+            <button type="button" id="phys-drop">Drop</button>
+            <button type="button" id="phys-show" aria-pressed="false">Show collider</button>
+            <button type="button" id="phys-reset">Reset</button>
+            <button type="button" id="phys-save">Save physics</button>
+          </div>
+        </div>
+        <section class="a3d-gate" id="insp-gate" aria-live="polite">
+          <h3>Library gate</h3>
+          <p id="gate-line"></p>
+          <ul class="a3d-gate-open" id="gate-open"></ul>
+          <button type="button" id="gate-rules">Rules for this build</button>
+        </section>
+        <h3>Tags</h3>
+        <div class="a3d-tags" id="insp-tags"></div>
+        <h3>Materials</h3>
+        <ul class="a3d-mats" id="insp-mats"></ul>
+        <p class="a3d-notes" id="insp-notes"></p>
+        <h3 id="insp-files-h">Files</h3>
+        <p class="a3d-files" id="insp-files"></p>
+        <div class="a3d-dl a3d-bin-acts" id="bin-acts" hidden>
+          <button type="button" id="btn-delete" class="a3d-danger" hidden>Delete</button>
+          <button type="button" id="btn-restore" hidden>Restore</button>
+          <span class="a3d-bin-note" id="bin-note"></span>
+        </div>
+        <div id="insp-dl-box" hidden>
+          <h3>Download</h3>
+          <div class="a3d-dl" id="insp-dl" role="group" aria-label="Download formats"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="a3d-frame a3d-moves" aria-labelledby="moves-title">
+    <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+    <h2 id="moves-title">Moves</h2>
+    <p id="moves-note">Open a character to play its moves. Buildings, rocks and plants have no bones.</p>
+    <div class="a3d-moves-list" id="moves-list" role="group" aria-label="Moves" hidden></div>
+    <div class="a3d-moves-ctl" id="moves-ctl" hidden>
+      <button type="button" class="a3d-btn" id="move-stop">Stop</button>
+      <label class="a3d-slider">Speed <input type="range" id="move-speed" min="0.25" max="2" step="0.05" value="1"><output id="move-speed-out">1.00</output></label>
+      <p class="a3d-move-check" id="move-check" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+    <section class="a3d-frame a3d-sfx" id="sfx" aria-labelledby="sfx-title">
+    <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+    <h2 id="sfx-title">Sound and FX</h2>
+  </section>
+        <section class="a3d-frame a3d-queue" id="queue" aria-labelledby="queue-title">
+    <h2 id="queue-title">Request queue</h2>
+    <p class="a3d-note">The request queue is not in this kit. Ask for a model on the Admin's Team board, and keep its sheets and its build in your own folders.</p>
+  </section>
+    <section class="a3d-frame a3d-pic" id="pic" aria-labelledby="pic-title">
+    <h2 id="pic-title">From a picture</h2>
+    <p class="a3d-note">Bring your character as an image set, made by your own AI from a picture you already have. Amazing3D checks each sheet here, in this browser, cuts it into its views for you to download, and gives you the command that fits your model to them. Nothing is uploaded and no picture is made from words.</p>
+    <div id="kp-root"></div>
+  </section>
+    <section class="a3d-frame a3d-author" id="author" aria-labelledby="au-title">
+    <i class="rv"></i><i class="rv"></i><i class="rv"></i><i class="rv"></i>
+    <div class="author-header"><div><h2 id="au-title">Author</h2><p>Shape a working copy. Your Original is never changed.</p></div>
+<div class="author-history"><button id="au-new-scene" type="button">New scene</button><label class="author-open">Import GLB<input id="au-original" type="file" accept=".glb,model/gltf-binary"></label></div></div>
+    <div class="author-layout">
+  <section class="author-view" aria-label="Working copy preview">
+    <canvas id="au-scene" aria-label="3D working copy: drag to orbit, right-drag to pan, scroll to zoom"></canvas>
+    <p id="au-empty">Drop a GLB here or use Import GLB.<br>Bring a character or object from your asset library or another editor.</p>
+    <div class="author-view-tools">
+      <button id="au-fit" disabled>Fit view</button><label class="action-select">Action<select id="au-clip" disabled><option value="">Rest pose</option></select></label><button id="au-play" disabled>Play</button><button id="au-rewind" disabled>Rewind</button>
+      <label>Speed<select id="au-speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select></label>
+      <label class="author-toggle"><input id="au-loop" type="checkbox" checked>Loop</label>
+      <label class="author-toggle"><input id="au-bones" type="checkbox" disabled>Show rig</label>
+      <label class="author-timeline">Action time <output id="au-time">0.00 / 0.00 s</output><input id="au-timeline" type="range" min="0" max="0" step="0.001" value="0" disabled></label>
+    </div>
+  </section>
+  <aside class="author-inspector" aria-label="Authoring controls">
+    <p id="au-status" role="status">Self-contained GLB files only. No upload or external AI.</p>
+    <p id="au-mesh-status" class="author-note"></p>
+    <fieldset id="au-editing" disabled><legend>Working copy</legend>
+      <label>Part or joint<select id="au-node"></select></label>
+      <p id="au-rig-status" class="author-note">Import a model to inspect its rig.</p>
+      <p id="au-joint-status" class="author-note"></p>
+      <div class="author-history"><button id="au-undo" type="button">Undo</button><button id="au-redo" type="button">Redo</button></div>
+      <label>Base geometry<select id="au-part-shape"><option value="box">Box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
+      <button id="au-add-box" type="button">Add part</button>
+      <form id="au-transform"><h3>Transform</h3>
+        <div class="axis-row"><span>Position</span><label>X<input id="au-px" type="number" step="any" required></label><label>Y<input id="au-py" type="number" step="any" required></label><label>Z<input id="au-pz" type="number" step="any" required></label></div>
+        <div class="axis-row"><span>Rotation °</span><label>X<input id="au-rx" type="number" step="any" required></label><label>Y<input id="au-ry" type="number" step="any" required></label><label>Z<input id="au-rz" type="number" step="any" required></label></div>
+        <div class="axis-row"><span>Scale</span><label>X<input id="au-sx" type="number" step="any" min="0.0001" required></label><label>Y<input id="au-sy" type="number" step="any" min="0.0001" required></label><label>Z<input id="au-sz" type="number" step="any" min="0.0001" required></label></div>
+        <button type="submit">Apply transform</button>
+      </form>
+      <form id="au-material"><h3>Part material</h3>
+        <label>Surface<select id="au-material-part"></select></label>
+        <label>Color tint<input id="au-material-color" type="color" value="#d1a85b"></label>
+        <label>Metalness<input id="au-material-metallic" type="number" min="0" max="1" step="any" value="0" required></label>
+        <label>Roughness<input id="au-material-roughness" type="number" min="0" max="1" step="any" value="0.7" required></label>
+        <button id="au-apply-material" type="submit">Apply to this surface</button>
+        <p class="author-note">Tint multiplies the existing texture. Other parts retain their materials. Undo restores the previous surface.</p>
+      </form>
+      <form id="au-motion"><h3>Create an action</h3>
+        <p class="author-note">For the selected part or joint, set the Transform fields and capture pose A. Change them and capture pose B. The action loops A to B to A.</p>
+        <div class="author-history"><button id="au-pose-a" type="button">Capture pose A</button><button id="au-pose-b" type="button">Capture pose B</button></div>
+        <p id="au-pose-status" role="status">Capture two poses on the same part.</p>
+        <label>Action name<input id="au-motion-name" maxlength="80" value="My action" required></label>
+        <label>Loop seconds<input id="au-motion-duration" type="number" min="0.1" max="60" step="any" value="2" required></label>
+        <button type="submit">Create looping action</button>
+      </form>
+      <form id="au-vertex"><h3>Mesh vertices</h3><label>Mesh primitive<select id="au-primitive"></select></label><label>Vertex index<input id="au-vertex-index" type="number" min="0" step="1" value="0" required></label>
+        <div class="axis-row"><span>Position</span><label>X<input id="au-vx" type="number" step="any" required></label><label>Y<input id="au-vy" type="number" step="any" required></label><label>Z<input id="au-vz" type="number" step="any" required></label></div>
+        <button type="submit" id="au-apply-vertex">Move vertex</button>
+        <p class="author-note">Vertex edits preserve topology, skin weights and textures. Recheck surface shading and deformation before release.</p>
+      </form>
+      <h3>Keep your work</h3><button id="au-save-original" type="button">Download Original GLB</button><button id="au-save" type="button">Save editable project</button><label class="author-open">Reopen project<input id="au-project" type="file" accept=".json"></label><button id="au-export" type="button">Export working GLB</button>
+      <p class="author-note">Projects reopen against the exact Original. Exports are drafts until art, rig, Original / PC / Phone and gameplay checks pass.</p>
+    </fieldset>
+  </aside>
+</div>
+  </section>
+</main>
+
+<script src="/amazing3d/glb-bitmaps.js"></script>
+<script src="/amazing3d/studio/viewset.js"></script>
+<script type="module" src="/amazing3d/studio/amazing3d.js"></script>
+<script type="module" src="/amazing3d/studio/sound.js"></script>
+<template id="author-files"><a href="/amazing3d/project.mjs">Project engine</a></template>
+<script type="module" src="/amazing3d/studio/author.js"></script>
+<script src="/amazing3d/studio/picture.js" defer></script>
+<script src="/amazing3d/studio/studio.js" defer></script>
+<script src="/amazing3d/studio/appbar.js" defer></script>
+<script src="/amazing3d/help/avalon.js" defer></script>
+<script src="/amazing3d/help/avalon-ask.js" defer></script>
+<script src="/amazing3d/studio/help-pack.js" defer></script>
+<script src="/amazing3d/studio/help.js" defer></script>
+</body>
+</html>

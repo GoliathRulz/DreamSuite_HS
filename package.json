@@ -1,0 +1,18 @@
+{
+  "name": "harness-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Harness Studio: the Harness Kit as one secure desktop app",
+  "type": "module",
+  "scripts": {
+    "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn",
+    "node:fetch": "node tools/fetch-node.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "icons": "tauri icon icon-source.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
