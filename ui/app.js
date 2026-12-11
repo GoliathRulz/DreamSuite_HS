@@ -207,8 +207,12 @@
     defs.append(g);
     svg.append(defs);
     const max = Math.max(1, ...weeks.map((w) => w.n));
-    const slot = 400 / WEEKS, bw = slot * 0.56, top = 18, h = 70;
-    svg.append(el('line', { class: 'base', x1: 0, x2: 400, y1: top + h, y2: top + h }));
+    // Drawn in the chart's real pixels (Goliath, 2026-12-11: full screen made the chart's text "crazy big", because a
+    // fixed 400-wide drawing was stretched). The width follows the panel; the height and the 13px text stay put.
+    const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 400), H = 132;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const slot = W / WEEKS, bw = Math.min(slot * 0.56, 56), top = 22, h = 76;
+    svg.append(el('line', { class: 'base', x1: 0, x2: W, y1: top + h, y2: top + h }));
     weeks.forEach((w, i) => {
       const bh = Math.round((w.n / max) * h);
       const x = i * slot + (slot - bw) / 2;
@@ -232,8 +236,15 @@
       ol.append(li);
     });
   }
+  let releases = null;
+  let relWidth = 0;
+  // Redraw when the panel's width changes (window resized, full screen), so the chart always fits it.
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const w = Math.round($('rel-chart').getBoundingClientRect().width);
+    if (releases && w && w !== relWidth) { relWidth = w; drawReleases(releases); }
+  }).observe($('rel-chart'));
   async function loadReleases() {
-    try { drawReleases(await invoke('kit_releases')); }
+    try { releases = await invoke('kit_releases'); drawReleases(releases); }
     catch (err) { $('rel-count').textContent = ''; $('rel-cap').textContent = 'The release log could not be read: ' + String(err); }
   }
 
