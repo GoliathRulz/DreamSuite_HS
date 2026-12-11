@@ -1,5 +1,8 @@
 /* The PDF's look: the app's dream palette on white paper, so it prints well. */
 @page { size: A4; margin: 20mm 18mm 22mm; @bottom-center { content: counter(page); font-size: 9pt; color: #6b5fa8; } @top-right { content: "DreamSuite Harness Studio"; font-size: 8pt; color: #9a8fd0; } }
+@page { background: url(img/page-wash-0.jpg) no-repeat; background-size: 210mm 297mm; background-position: -18mm -20mm; }
+@page user { background-image: url(img/page-wash-1.jpg); }
+@page course { background-image: url(img/page-wash-2.jpg); }
 @page :first { margin: 0; @bottom-center { content: none; } @top-right { content: none; } }
 body { margin: 0; }
 html { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.5; color: #231b4d; }
@@ -41,6 +44,9 @@ li { margin: 2pt 0; }
 .toc a::after { content: leader(".") target-counter(attr(href), page); color: #6b5fa8; }
 .toc-part { font-weight: bold; margin-top: 6pt; }
 .part { page-break-before: always; }
-.part-head { background: linear-gradient(90deg, #2d1f6e, #6a4fc9); color: #fff; padding: 8mm 10mm; border-radius: 6mm; margin-bottom: 8mm; }
+.part-head { background: linear-gradient(90deg, rgba(29, 21, 80, .92) 0%, rgba(45, 31, 110, .72) 55%, rgba(45, 31, 110, .15) 100%), url(img/part-1.jpg) center / cover; min-height: 34mm; color: #fff; padding: 8mm 10mm; border-radius: 6mm; margin-bottom: 8mm; }
 .part-head h1 { color: #fff; margin: 0; font-size: 22pt; }
 .part-num { margin: 0; text-transform: uppercase; letter-spacing: 2px; font-size: 9pt; color: #e8defe; }
+#part-1 { page: user; }
+#part-2 { page: course; }
+#part-2 .part-head { background: linear-gradient(90deg, rgba(29, 21, 80, .92) 0%, rgba(30, 60, 110, .7) 55%, rgba(30, 60, 110, .12) 100%), url(img/part-2.jpg) center / cover; }
