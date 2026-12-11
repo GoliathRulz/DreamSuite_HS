@@ -45,3 +45,8 @@ npm run build              # the installer (unsigned until signing is set up, do
 
 To be confirmed with the owner before the public release (the plan suggests Apache 2.0, as the RHE repository uses).
 Every bundled part must carry an OSI-approved licence for free signing (docs/PLAN.md).
+
+## Art
+
+The landscape banners in `ui/art-*.webp` were made for this app with Google's Gemini image model at the owner's
+request. Samantha and the dream orb mark are drawn by hand in SVG. The app itself makes no pictures.

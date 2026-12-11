@@ -7,25 +7,26 @@
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
 </head>
-<body>
+<body class="shell">
   <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
-  <header class="top">
+  <header class="toolbar">
     <div class="brand">
-      <img class="mark" src="mark.svg" alt="" width="52" height="52">
+      <img class="mark" src="mark.svg" alt="" width="34" height="34">
       <div>
         <h1>DreamSuite Harness Studio <span class="oss">Open Source</span></h1>
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
-    <!-- Drive storage (Goliath, 2026-12-11: "a status bar that shows the Drive Storage and is a % bar of storage left ...
-         for the drive that the harness is on"; under 10% free yellow, under 5% red). -->
+    <button type="button" class="tb__search" id="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search sections, rules, releases</span><kbd>Ctrl K</kbd></button>
     <div class="drivebar" id="drivebar" data-level="busy" hidden>
       <div class="drivebar__head"><span class="drivebar__t">Drive storage</span><span class="drivebar__m" id="drive-mount"></span><span class="drivebar__state" id="drive-state"></span></div>
       <div class="drivebar__track" role="meter" id="drive-meter" aria-label="Free space on the workspace's drive" aria-valuemin="0" aria-valuemax="100"><span id="drive-fill"></span></div>
       <div class="drivebar__n" id="drive-n"></div>
     </div>
-    <div class="top__right">
-      <span class="phase">Phase 1 preview</span>
+    <div class="tb__right">
+      <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
+      <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
       <span class="pill" id="engine-state" data-state="busy">Checking</span>
       <details class="menu" id="menu">
         <summary class="menu__btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</summary>
@@ -43,84 +44,126 @@
       </details>
     </div>
   </header>
-
-  <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite" hidden>
-    <ul class="updates__list" id="upd-list"></ul>
-  </div>
-
-  <div class="setup-view" id="setup-view">
-    <section class="setup-card engine" aria-labelledby="setup-h" aria-live="polite">
-      <div class="setup-head">
-        <img src="mark.svg" alt="" width="56" height="56">
-        <div>
-          <h2 id="setup-h">Set up your harness</h2>
-          <p class="sub" id="setup-progress">Checking the kit...</p>
+  <div class="frame">
+    <nav class="sidenav" id="sidenav" aria-label="Sections">
+      <div class="nav__top"><button type="button" class="nav__fold" id="nav-fold" aria-label="Narrow the menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-over" data-grp="over"><span>Overview</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-over">
+        <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
+        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs and the line</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-runs">
+        <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
+        <button type="button" class="nav__b" data-go="runs" data-tone="teal" title="Runs"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v14H4z"/><path d="M4 5h16v14H4zM8 9h8M8 12h8M8 15h5"/></svg></span><span class="nav__l">Runs</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="line" data-tone="teal" title="The line"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 18h18v2H3z"/><path d="M3 18h18M6 18V10l6-5 6 5v8M10 18v-4h4v4"/></svg></span><span class="nav__l">The line</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="suites" data-tone="teal" title="Suites"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="nav__l">Suites</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="speed" data-tone="teal" title="Speed"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 18a8 8 0 0 1 16 0z"/><path d="M4 18a8 8 0 0 1 16 0M12 18l4-5"/></svg></span><span class="nav__l">Speed</span><span class="nav__soon">soon</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-people" data-grp="people"><span>People</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-people">
+        <button type="button" class="nav__b" data-go="team" data-tone="rose" title="Team board"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 20c0-3 3-5 6-5s6 2 6 5z"/><path d="M11 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 20c0-3 3-5 6-5s6 2 6 5M17 6a3 3 0 0 1 0 6M19 15c2 1 3 3 3 5"/></svg></span><span class="nav__l">Team board</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="chan" data-tone="rose" title="Channels"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v11H8l-4 4z"/><path d="M4 5h16v11H8l-4 4zM8 9h8M8 12h5"/></svg></span><span class="nav__l">Channels</span><span class="nav__soon">soon</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-rules" data-grp="rules"><span>Rules</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-rules">
+        <button type="button" class="nav__b" data-go="rules" data-tone="lav" title="Rules"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h9l3 3v15H6z"/><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4"/></svg></span><span class="nav__l">Rules</span></button>
+        <button type="button" class="nav__b" data-go="reactor" data-tone="lav" title="Reactor"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg></span><span class="nav__l">Reactor</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="rel" data-tone="lav" title="Releases"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 8l8-4 8 4-8 4z"/><path d="M4 8l8-4 8 4-8 4zM4 13l8 4 8-4M4 18l8 4 8-4"/></svg></span><span class="nav__l">Releases</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-tools" data-grp="tools"><span>Tools</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-tools">
+        <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="a3d" data-tone="gold" title="Amazing3D"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2l9 5-9 5-9-5z"/><path d="M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span class="nav__l">Amazing3D</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="pc" data-tone="gold" title="This machine"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 5h18v11H3z"/><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span class="nav__l">This machine</span></button>
+        <button type="button" class="nav__b" data-go="keys" data-tone="gold" title="Keys and vault"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z"/></svg></span><span class="nav__l">Keys and vault</span></button>
+        <button type="button" class="nav__b" data-go="help" data-tone="gold" title="Help"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg></span><span class="nav__l">Help</span></button>
+      </div>
+    </nav>
+    <main class="stage" id="stage">
+      <div class="banner" id="banner" data-look="dusk">
+        <img class="banner__img" id="banner-img" src="art-dusk.webp" alt="">
+        <div class="banner__words">
+          <h2 id="view-title">Home</h2>
+          <p id="view-blurb"></p>
         </div>
       </div>
-      <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
-      <dl class="facts">
-        <dt>Kit</dt><dd id="kit">...</dd>
-        <dt>Node</dt><dd id="node">...</dd>
-        <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
-      </dl>
-      <p class="error" id="error" hidden></p>
-      <div class="setup-actions">
-        <button type="button" id="recheck">Check again</button>
-        <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
-        <button type="button" class="go" id="enter" disabled>Open the studio</button>
-        <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
-      </div>
-      <!-- "Set it up" (Phase 1; Goliath, 2026-12-11: the to-dos are done for the user). Four answers, then the app does
-           every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
-      <form class="auto" id="auto" hidden>
-        <h3>Let the app do it</h3>
-        <p class="auto__lead">Step 1: open your key vault. Step 2: answer four questions. Step 3: press Set it up. The app does six of the nine steps below for you.</p>
-        <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
-        <p class="hint">Answer these and press <strong>Set it up</strong>: the app makes the project folder, installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
-        <div class="auto__grid">
-          <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
-          <label>Main branch<input id="a-branch" maxlength="100" value="main" pattern="[A-Za-z0-9._/-]{1,100}" autocomplete="off" spellcheck="false" required></label>
-          <label>Production marker<input id="a-marker" maxlength="61" pattern="[A-Z][A-Z0-9_]{1,60}" placeholder="Optional, like RENDER" autocomplete="off" spellcheck="false"></label>
-          <label>Where the checks run<select id="a-runner">
-            <option value="hosted" selected>GitHub's machines (easiest)</option>
-            <option value="local">A computer of yours</option>
-            <option value="cloud">A second cloud server</option>
-          </select></label>
+      <div class="views">
+      <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
+        <h2 class="sr" id="home-h">Home</h2>
+        <div class="home__grid">
+          <div class="card">
+            <h3>What needs you</h3>
+            <ul class="needs" id="needs"></ul>
+          </div>
+          <div class="card">
+            <h3>Updates</h3>
+            <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
+              <ul class="updates__list" id="upd-list"></ul>
+              <p class="hint" id="upd-none">Everything is up to date.</p>
+            </div>
+          </div>
+          <div class="card card--wide">
+<section class="line" aria-labelledby="line-h">
+            <h2 id="line-h">The line</h2>
+            <ol class="stations" id="stations">
+              <li>Ask</li><li>Contract</li><li>Build</li><li>Precheck</li><li>Gate</li><li>Merge</li><li>Deploy</li><li>Smoke</li>
+            </ol>
+            <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
+          </section>
+          </div>
         </div>
-        <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, about 20 seconds)</label>
-        <div class="auto__go">
-          <label>Code from your authenticator app<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-          <button type="submit" class="go" id="a-run">Set it up</button>
+      </section>
+      <section class="view setup-card engine" id="setup-view" data-view="setup" aria-labelledby="setup-h" aria-live="polite">
+        <div class="setup-head">
+          <img src="mark.svg" alt="" width="56" height="56">
+          <div>
+            <h2 id="setup-h">Set up your harness</h2>
+            <p class="sub" id="setup-progress">Checking the kit...</p>
+          </div>
         </div>
-      </form>
-      <ol class="auto__did" id="a-did" aria-live="polite"></ol>
-      <h3 class="steps-h">The steps</h3>
-      <ul class="steps" id="steps"></ul>
-      <p class="hint" id="setup-note">This screen goes away by itself once every step is done.</p>
-    </section>
-  </div>
-
-  <main id="studio" hidden>
-    <section class="line" aria-label="The delivery line">
-      <h2>The Line</h2>
-      <ol class="stations" id="stations">
-        <li>Ask</li><li>Contract</li><li>Build</li><li>Precheck</li><li>Gate</li><li>Merge</li><li>Deploy</li><li>Smoke</li>
-      </ol>
-      <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
-    </section>
-
-
-    <!-- Gate health (Goliath, 2026-12-11: "a speed chart and a QC chart ... the KPIs for passing a gate and the
-         success / fail rate over time"). Counted from the project's own run book by the kit's own code. -->
-    <!-- Tabs under the Line (Goliath, 2026-12-11: "add some tabs under The Line and have Gate Health be the first and then
-         Kit Releases second"; releases "should have its own space"). -->
-    <div class="tabs" id="line-tabs">
-    <div class="tablist" role="tablist" aria-label="Line views">
-      <button type="button" role="tab" id="tab-gate" aria-controls="gate" aria-selected="true">Gate health</button>
-      <button type="button" role="tab" id="tab-rel" aria-controls="rel" aria-selected="false" tabindex="-1">Kit releases</button>
-      <button type="button" role="tab" id="tab-pc" aria-controls="pc" aria-selected="false" tabindex="-1">Local machine</button>
-    </div>
-    <section class="gate" id="gate" role="tabpanel" aria-labelledby="tab-gate" tabindex="0">
+        <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
+        <dl class="facts">
+          <dt>Kit</dt><dd id="kit">...</dd>
+          <dt>Node</dt><dd id="node">...</dd>
+          <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
+        </dl>
+        <p class="error" id="error" hidden></p>
+        <div class="setup-actions">
+          <button type="button" id="recheck">Check again</button>
+          <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
+          <button type="button" class="go" id="enter" disabled>Open the studio</button>
+          <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
+        </div>
+        <!-- "Set it up" (Phase 1; Goliath, 2026-12-11: the to-dos are done for the user). Four answers, then the app does
+             every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
+        <form class="auto" id="auto" hidden>
+          <h3>Let the app do it</h3>
+          <p class="auto__lead">Step 1: open your key vault. Step 2: answer four questions. Step 3: press Set it up. The app does six of the nine steps below for you.</p>
+          <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
+          <p class="hint">Answer these and press <strong>Set it up</strong>: the app makes the project folder, installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
+          <div class="auto__grid">
+            <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
+            <label>Main branch<input id="a-branch" maxlength="100" value="main" pattern="[A-Za-z0-9._/-]{1,100}" autocomplete="off" spellcheck="false" required></label>
+            <label>Production marker<input id="a-marker" maxlength="61" pattern="[A-Z][A-Z0-9_]{1,60}" placeholder="Optional, like RENDER" autocomplete="off" spellcheck="false"></label>
+            <label>Where the checks run<select id="a-runner">
+              <option value="hosted" selected>GitHub's machines (easiest)</option>
+              <option value="local">A computer of yours</option>
+              <option value="cloud">A second cloud server</option>
+            </select></label>
+          </div>
+          <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, about 20 seconds)</label>
+          <div class="auto__go">
+            <label>Code from your authenticator app<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+            <button type="submit" class="go" id="a-run">Set it up</button>
+          </div>
+        </form>
+        <ol class="auto__did" id="a-did" aria-live="polite"></ol>
+        <h3 class="steps-h">The steps</h3>
+        <ul class="steps" id="steps"></ul>
+        <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
+      </section>
+      <section class="view gate" id="gate" data-view="gate" aria-labelledby="gate-h" hidden>
       <div class="engine-head">
         <h2 id="gate-h" class="sr">Gate health</h2>
         <span class="sub" id="gate-sub"></span>
@@ -141,8 +184,7 @@
         <ol class="slow-list" id="slow-list"></ol>
       </div>
     </section>
-
-    <section class="releases" id="rel" role="tabpanel" aria-labelledby="tab-rel" tabindex="0" hidden>
+      <section class="view releases" id="rel" data-view="rel" aria-labelledby="rel-h" hidden>
       <div class="engine-head">
         <h2 id="rel-h" class="sr">Kit releases</h2>
         <span class="sub" id="rel-count"></span>
@@ -159,11 +201,9 @@
       <div class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
       <div class="rfoot"><span class="sub" id="rel-shown" role="status"></span><button type="button" class="linkish" id="rel-clear" hidden>Clear search and filters</button></div>
       <ol class="rel-list" id="rel-list"></ol>
+      <nav class="pager" id="rel-pager" aria-label="Pages of releases"></nav>
     </section>
-    <!-- Local machine health (Goliath, 2026-12-11: "all the stats about the machine ... CPU % used; Memory % used; Disk
-         Usage; etc." with "a slice of each of the charts showing the usage of the resources by the harness in comparison
-         to the rest of the machine"). Read only, every 2 s while this tab is open. -->
-    <section class="pc" id="pc" role="tabpanel" aria-labelledby="tab-pc" tabindex="0" hidden>
+      <section class="view pc" id="pc" data-view="pc" aria-labelledby="pc-h" hidden>
       <div class="engine-head">
         <h2 id="pc-h" class="sr">Local machine</h2>
         <span class="sub" id="pc-sub"></span>
@@ -194,9 +234,7 @@
       <p class="hint" id="pc-facts"></p>
       <p class="hint">"The harness" is this app and every program it started (its Node engine, git, your checks). Network traffic has no per-program counter, so it shows the whole machine only. Nothing here leaves your computer.</p>
     </section>
-    </div>
-
-    <section class="rules" aria-labelledby="rules-h">
+      <section class="view rules" id="rules" data-view="rules" aria-labelledby="rules-h" hidden>
       <div class="engine-head">
         <h2 id="rules-h">The rules</h2>
         <span class="sub" id="rules-count"></span>
@@ -209,14 +247,128 @@
       <div class="areas" id="areas" aria-label="Filter by area"></div>
       <div class="rfoot"><span class="sub" id="rule-shown" role="status"></span><button type="button" class="linkish" id="rule-clear" hidden>Clear search and filters</button></div>
       <ol class="rule-list" id="rule-list"></ol>
+      <nav class="pager" id="rule-pager" aria-label="Pages of rules"></nav>
       <h3>Before you call it done</h3>
       <ol class="done-list" id="done-list"></ol>
       <p class="hint">Coming in the rules studio: send feedback on a rule to your AI, or change a rule yourself as a reviewed change.</p>
     </section>
-
-
-  </main>
-
+      <section class="view coming" data-view="runs" aria-labelledby="h-runs" hidden>
+        <h2 class="sr" id="h-runs">Runs</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Console (it has this today); the app will start the kit's Admin on this computer and show it here.</p>
+          <ul><li>Every build and run, filtered by where it ran, how it ended and when</li><li>20 a page, with a detail drawer beside the list: suites, times, log, the lesson it left</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="line" aria-labelledby="h-line" hidden>
+        <h2 class="sr" id="h-line">The line</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Console (it has stations and the Yardmaster today).</p>
+          <ul><li>Each change and the station it is at, live</li><li>The Yardmaster: what the line takes next, and why a change is held</li><li>How the bits move, and the pipeline's rules, searchable</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="suites" aria-labelledby="h-suites" hidden>
+        <h2 class="sr" id="h-suites">Suites</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Slowest and flaky come from the kit's Console; "let through" is built into the kit first.</p>
+          <ul><li>Every suite, sorted and paged</li><li>The slowest and the flaky ones</li><li>Ones let through to GitHub (to be built into the kit first)</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="speed" aria-labelledby="h-speed" hidden>
+        <h2 class="sr" id="h-speed">Speed</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Not in the kit yet: built into the kit first, so every kit user gets it, then shown here.</p>
+          <ul><li>The merge line's pace</li><li>Speed and double green, and runs that were not double green</li><li>Past the allowance, and where the time went</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="team" aria-labelledby="h-team" hidden>
+        <h2 class="sr" id="h-team">Team board</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Admin (it has the board today).</p>
+          <ul><li>Items between you and your AI agents, your go-ahead in the middle</li><li>Asks, answered questions and feedback, searchable and paged</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="chan" aria-labelledby="h-chan" hidden>
+        <h2 class="sr" id="h-chan">Channels</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>The kit has the write-up (CHANNELS.md) but no screen yet: built into the kit first.</p>
+          <ul><li>Requirements channels: your words in, the AI drafts a contract, you approve or drop it</li><li>Open and closed lately, filtered and paged</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="reactor" aria-labelledby="h-reactor" hidden>
+        <h2 class="sr" id="h-reactor">Reactor</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Admin (it has a Reactor tile today).</p>
+          <ul><li>Decision tables with every row, checked for shape</li><li>Rows the harness learned, waiting for your OK</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="admin" aria-labelledby="h-admin" hidden>
+        <h2 class="sr" id="h-admin">Admin</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Admin (it has these tiles today).</p>
+          <ul><li>Security audit, server health, page errors</li><li>Accounts, access requests, invite codes</li><li>Contact, help desk and feedback inboxes, AI roles</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="a3d" aria-labelledby="h-a3d" hidden>
+        <h2 class="sr" id="h-a3d">Amazing3D</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Amazing3D part (in the kit today), kept current from the public Amazing3D repository.</p>
+          <ul><li>Every 3D rule, searchable by kind and area</li><li>The build checklist and the art audit</li><li>The studio, building models on this computer</li></ul>
+        </div>
+      </section>
+      <section class="view keys" data-view="keys" aria-labelledby="keys-h" hidden>
+        <h2 class="sr" id="keys-h">Keys and vault</h2>
+        <div class="home__grid">
+          <div class="card">
+            <h3>Key vault</h3>
+            <p class="hint">Your keys, encrypted on this computer and guarded by your authenticator app. Key values go in and never come back to this window.</p>
+            <p><span class="pill" id="keys-vault-state" data-state="busy">Checking</span></p>
+            <button type="button" class="go" id="keys-vault-open" aria-haspopup="dialog">Open the key vault</button>
+          </div>
+          <div class="card">
+            <h3>Runner keys</h3>
+            <p class="hint">The keys your check runners use to report, and which key goes where. Being built: they come from the kit's Console.</p>
+          </div>
+        </div>
+      </section>
+      <section class="view help" data-view="help" aria-labelledby="help-h" hidden>
+        <h2 class="sr" id="help-h">Help</h2>
+        <div class="home__grid">
+          <a class="card card--link" href="help.html"><h3>User's manual</h3><p class="hint">Searchable, with flow charts you can click.</p></a>
+          <a class="card card--link" href="help.html#samantha"><h3>Ask Samantha</h3><p class="hint">Your guide. Works offline, with no AI key.</p></a>
+          <a class="card card--link" href="help.html#he-what"><h3>Harness Engineering and RHE</h3><p class="hint">What the harness is and why it works.</p></a>
+          <a class="card card--link" href="help.html#h-road"><h3>What is coming next</h3><p class="hint">The plan, phase by phase.</p></a>
+        </div>
+      </section>
+      </div>
+      <aside class="guide" id="guide" aria-label="Samantha, your guide">
+        <p class="guide__say"><strong>Samantha</strong><span id="guide-tip"></span></p>
+        <img src="samantha.svg" alt="Samantha" width="56" height="56">
+        <button type="button" class="guide__x" id="guide-x" aria-label="Hide Samantha's tips">×</button>
+      </aside>
+    </main>
+  </div>
+  <footer class="statusbar" aria-label="Status">
+    <span id="sb-engine">Engine: checking</span>
+    <span id="sb-ws"></span>
+    <span id="sb-vault">Vault: checking</span>
+    <span class="statusbar__r" id="sb-versions"></span>
+  </footer>
+  <dialog class="find" id="find-dlg" aria-labelledby="find-h">
+    <h2 class="sr" id="find-h">Search</h2>
+    <div class="rsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="find-q" type="search" placeholder="Type to search sections, rules and releases" aria-label="Search" autocomplete="off" spellcheck="false" aria-controls="find-list"></div>
+    <ul class="find__list" id="find-list" role="listbox" aria-label="Results"></ul>
+    <p class="hint find__foot">Enter opens the highlighted result. Arrow keys move. Esc closes.</p>
+  </dialog>
   <dialog class="about" id="about-dlg" aria-labelledby="about-h">
     <div class="about__head">
       <img src="mark.svg" alt="" width="44" height="44">

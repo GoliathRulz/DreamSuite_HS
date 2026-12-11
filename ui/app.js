@@ -80,13 +80,145 @@
   // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
   let inStudio = false;
   let lastSteps = [];
-  function showStudio(on) {
-    inStudio = on;
-    $('setup-view').hidden = on;
-    $('studio').hidden = !on;
-    if (on) lightLine(true);
+  // THE STUDIO SHELL (Goliath, 2026-12-11, approved mockup): one section at a time, picked in the side menu, each with
+  // its dreamscape banner, a line under the title and a tip from Samantha. Setup is a section like the others and gets
+  // a tick once every step is done; the app opens on Setup until then, on Home after.
+  const VIEWS = {
+    home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
+    setup: ['Setup', 'The steps that make your harness, most of them done for you.', 'dawn', 'Press Do it for me on a step, or answer the four questions and let the app do them all.'],
+    gate: ['Gate health', 'How often a change passes the gate, and how long it takes.', 'sea', 'The slowest checks are listed under the charts. Speeding up the top one helps most.'],
+    runs: ['Runs', 'Every build and run, filtered and paged.', 'sea', 'This section is being built. It will read your run record from the kit.'],
+    line: ['The line', 'Each change and the station it is at, live.', 'sea', 'This section is being built. A held change will say why.'],
+    suites: ['Suites', 'Every suite with its speed and its record.', 'sea', 'This section is being built. Flaky suites waste the most time.'],
+    speed: ['Speed', 'The pace of the line, and where the time went.', 'aurora', 'This section is being built, into the kit first so every kit user gets it.'],
+    team: ['Team board', 'Items between you and your AI agents, your go-ahead in the middle.', 'dawn', 'This section is being built. Nothing moves until you say so.'],
+    chan: ['Channels', 'Your words in, the AI drafts, you decide.', 'dawn', 'This section is being built, into the kit first.'],
+    rules: ['Rules', 'Every rule in your harness, searchable and filtered by area.', 'night', 'Search any word, or pick areas. Open a rule to read all of it.'],
+    reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
+    rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
+    admin: ['Admin', 'Security, health, errors, accounts, codes, inboxes, AI roles.', 'aurora', 'This section is being built. It comes from the kit\'s own Admin.'],
+    a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
+    pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
+    keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
+    help: ['Help', 'The manual, Samantha, and how the harness works.', 'dawn', 'Ask me anything about the app. I work offline, with no AI key.'],
+  };
+  const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
+  let current = '';
+  function go(view, focus) {
+    if (!VIEWS[view]) view = 'home';
+    current = view;
+    document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== view; });
+    document.querySelectorAll('.nav__b').forEach((b) => { if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    const [title, blurb, look, tip] = VIEWS[view];
+    $('view-title').textContent = title; $('view-blurb').textContent = blurb;
+    $('banner').dataset.look = look; $('banner-img').src = 'art-' + look + '.webp';
+    $('guide-tip').textContent = tip;
+    $('stage').scrollTop = 0;
+    inStudio = view !== 'setup';
+    if (view === 'home') lightLine(true);
+    document.dispatchEvent(new CustomEvent('linetab', { detail: view }));
+    if (focus) $('view-title').focus();
   }
-  function showSetup() { showStudio(false); }
+  function showStudio(on) { if (on) go(current && current !== 'setup' ? current : 'home'); else go('setup'); }
+  function showSetup() { go('setup'); }
+  function wireShell() {
+    $('view-title').tabIndex = -1;
+    document.querySelectorAll('.nav__b').forEach((b) => b.addEventListener('click', () => go(b.dataset.go, true)));
+    // Groups fold and unfold; the choice is kept on this computer.
+    document.querySelectorAll('.nav__grp').forEach((g) => {
+      const box = $(g.getAttribute('aria-controls'));
+      const set = (open) => { g.setAttribute('aria-expanded', String(open)); box.hidden = !open; };
+      set(store.get('grp.' + g.dataset.grp) !== 'closed');
+      g.addEventListener('click', () => { const open = g.getAttribute('aria-expanded') !== 'true'; set(open); store.set('grp.' + g.dataset.grp, open ? 'open' : 'closed'); });
+    });
+    const fold = $('nav-fold');
+    const slim = (on) => { document.body.classList.toggle('nav-slim', on); fold.setAttribute('aria-pressed', String(on)); fold.setAttribute('aria-label', on ? 'Widen the menu' : 'Narrow the menu'); };
+    slim(store.get('slim') === '1');
+    fold.addEventListener('click', () => { const on = !document.body.classList.contains('nav-slim'); slim(on); store.set('slim', on ? '1' : '0'); });
+    // Samantha's tips can be hidden, and come back from Help.
+    const guide = $('guide');
+    guide.hidden = store.get('guide') === 'off';
+    $('guide-x').addEventListener('click', () => { guide.hidden = true; store.set('guide', 'off'); });
+    $('tb-updates').addEventListener('click', () => go('home', true));
+    $('tb-vault').addEventListener('click', () => $('vault-open').click());
+    $('keys-vault-open').addEventListener('click', () => $('vault-open').click());
+    wireFind();
+  }
+  // SEARCH (Ctrl K): sections, rules and releases in one list. Arrow keys move, Enter opens, Esc closes.
+  let findRules = []; let findRels = [];
+  function wireFind() {
+    const dlg = $('find-dlg'); const q = $('find-q'); const list = $('find-list');
+    let hits = []; let at = 0;
+    function draw() {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const all = Object.keys(VIEWS).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
+        .concat(findRules.map((r) => ({ k: 'Rule', t: r.id + ' ' + r.title, s: '', run: () => { go('rules'); $('rule-q').value = r.id; $('rule-q').dispatchEvent(new Event('input')); } })))
+        .concat(findRels.map((r) => ({ k: 'Release', t: r.version, s: r.summary, run: () => { go('rel'); $('rel-q').value = r.version; $('rel-q').dispatchEvent(new Event('input')); } })));
+      hits = (words.length ? all.filter((x) => words.every((w) => (x.t + ' ' + x.s).toLowerCase().includes(w))) : all.filter((x) => x.k === 'Section')).slice(0, 30);
+      at = Math.min(at, Math.max(0, hits.length - 1));
+      list.replaceChildren(...hits.map((h, i) => {
+        const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === at)); li.id = 'find-' + i;
+        const k = document.createElement('span'); k.className = 'find__k'; k.textContent = h.k;
+        const t = document.createElement('span'); t.textContent = h.t + (h.s ? ' · ' + h.s : '');
+        li.append(k, t); li.addEventListener('click', () => { dlg.close(); h.run(); });
+        return li;
+      }));
+      if (!hits.length) { const li = document.createElement('li'); li.textContent = 'Nothing matches that.'; list.append(li); }
+      q.setAttribute('aria-activedescendant', hits.length ? 'find-' + at : '');
+    }
+    const open = () => { q.value = ''; at = 0; draw(); dlg.showModal(); q.focus(); };
+    $('find-open').addEventListener('click', open);
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!dlg.open) open(); } });
+    q.addEventListener('input', () => { at = 0; draw(); });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(at + 1, hits.length - 1); draw(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(at - 1, 0); draw(); }
+      if (e.key === 'Enter' && hits[at]) { e.preventDefault(); dlg.close(); hits[at].run(); }
+    });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  // PAGES (Goliath, 2026-12-11: "Filters; pagination; etc. needs to be in it"): a long list shows one page at a time,
+  // with page buttons and a page size; a new search or filter goes back to page 1.
+  function pager(nav, total, state, redraw, noun) {
+    const pages = Math.max(1, Math.ceil(total / state.size));
+    state.page = Math.min(state.page, pages - 1);
+    const from = total ? state.page * state.size + 1 : 0; const to = Math.min(total, (state.page + 1) * state.size);
+    const n = document.createElement('span'); n.className = 'pager__n'; n.textContent = total && total > state.size ? 'Showing ' + from + ' to ' + to + ' of ' + total + ' ' + noun : '';
+    const btn = (label, page, aria, cur) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (aria) b.setAttribute('aria-label', aria); if (cur) b.setAttribute('aria-current', 'page'); b.disabled = page < 0 || page >= pages; b.addEventListener('click', () => { state.page = page; redraw(); nav.querySelector('[aria-current]') && nav.querySelector('[aria-current]').focus(); }); return b; };
+    const kids = [n];
+    if (pages > 1) {
+      kids.push(btn('‹', state.page - 1, 'Previous page'));
+      const show = new Set([0, pages - 1, state.page - 1, state.page, state.page + 1].filter((p) => p >= 0 && p < pages));
+      let last = -1;
+      [...show].sort((a, b) => a - b).forEach((p) => {
+        if (p - last > 1) { const gap = document.createElement('span'); gap.textContent = '…'; kids.push(gap); }
+        kids.push(btn(String(p + 1), p, 'Page ' + (p + 1), p === state.page)); last = p;
+      });
+      kids.push(btn('›', state.page + 1, 'Next page'));
+    }
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'How many a page');
+    [10, 20, 50].forEach((v) => { const o = document.createElement('option'); o.value = String(v); o.textContent = v + ' a page'; o.selected = v === state.size; sel.append(o); });
+    sel.addEventListener('change', () => { state.size = Number(sel.value); state.page = 0; redraw(); });
+    if (total > 10) kids.push(sel);
+    nav.replaceChildren(...kids);
+    return [state.page * state.size, to];
+  }
+  // HOME: what needs you, from the setup steps, the vault and the updates.
+  let homeUpdates = [];
+  async function drawNeeds() {
+    const ul = $('needs'); const items = [];
+    lastSteps.filter((x) => x.state === 'todo').slice(0, 4).forEach((x) => items.push({ t: 'Setup: ' + x.title, go: 'setup' }));
+    homeUpdates.forEach((u) => items.push({ t: u.name + ' ' + u.latest + ' is ready to install', go: 'home' }));
+    try { const v = await invoke('vault_status'); if (!v.exists) items.push({ t: 'Make your key vault', go: 'keys' }); } catch (e) { /* the vault shows its own error */ }
+    if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('Nothing needs you right now.')); ul.replaceChildren(li); return; }
+    ul.replaceChildren(...items.map((x) => {
+      const li = document.createElement('li'); const d = document.createElement('span'); d.className = 'dot';
+      const t = document.createElement('span'); t.textContent = x.t;
+      li.append(d, t);
+      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open'; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
+      return li;
+    }));
+  }
 
   async function check() {
     const btn = $('recheck');
@@ -98,7 +230,7 @@
       const s = await invoke('engine_status');
       $('kit').textContent = s.kit_version + ' (manifest verified)';
       $('node').textContent = s.node_version;
-      $('workspace').textContent = s.workspace;
+      $('workspace').textContent = s.workspace; $('sb-ws').textContent = 'Workspace: ' + s.workspace;
       drawSteps(s.steps);
       loadGate();
       setState('ok', 'Engine running');
@@ -116,12 +248,18 @@
       $('setup-note').textContent = all ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');
       lastSteps = s.steps;
-      if (all) showStudio(true); else if (inStudio) lightLine(true);
+      $('nav-setup').classList.toggle('nav__b--done', all);
+      if (!$('nav-setup').querySelector('.nav__done') && all) { const t = document.createElement('span'); t.className = 'nav__done'; t.textContent = '✓'; t.setAttribute('aria-label', 'done'); $('nav-setup').append(t); }
+      $('sb-engine').textContent = 'Engine running · kit ' + s.kit_version + ' verified'; $('sb-engine').className = 'ok';
+      $('sb-ws').textContent = 'Workspace ' + s.workspace;
+      if (!current) go(all ? 'home' : 'setup'); else if (current === 'home') lightLine(true);
+      drawNeeds();
     } catch (err) {
       $('error').textContent = String(err);
       $('error').hidden = false;
       setState('bad', 'Engine stopped');
-      showSetup();
+      $('sb-engine').textContent = 'Engine stopped'; $('sb-engine').className = 'bad';
+      if (!current) go('setup');
     } finally {
       btn.disabled = false;
     }
@@ -141,6 +279,8 @@
       hay: (x.id + ' ' + x.title + ' ' + x.text).toLowerCase() })));
     const max = Math.max(1, ...r.areas.map((a) => a.rules.length));
     const picked = new Set();
+    const pg = { page: 0, size: 20 };
+    findRules = all;
     const box = $('areas');
     box.replaceChildren();
     const buttons = r.areas.map((a) => {
@@ -154,7 +294,7 @@
       const fill = document.createElement('span'); fill.style.width = Math.round((a.rules.length / max) * 100) + '%';
       bar.append(fill);
       b.append(name, n, bar);
-      b.addEventListener('click', () => { if (picked.has(a.letter)) picked.delete(a.letter); else picked.add(a.letter); render(); });
+      b.addEventListener('click', () => { if (picked.has(a.letter)) picked.delete(a.letter); else picked.add(a.letter); pg.page = 0; render(); });
       box.append(b);
       return { b, n, a };
     });
@@ -188,11 +328,12 @@
       $('rule-clear').hidden = !words.length && !picked.size;
       const ol = $('rule-list');
       ol.replaceChildren();
+      const [a0, a1] = pager($('rule-pager'), shown.length, pg, render, 'rules');
       if (!shown.length) {
         const li = document.createElement('li'); li.className = 'rule-none'; li.textContent = 'No rule matches that. Try fewer or other words, or clear the area filter.'; ol.append(li);
         return;
       }
-      shown.forEach((x) => {
+      shown.slice(a0, a1).forEach((x) => {
         const li = document.createElement('li');
         const d = document.createElement('details');
         if (words.length && shown.length <= 3) d.open = true;
@@ -206,9 +347,9 @@
         ol.append(li);
       });
     }
-    $('rule-q').addEventListener('input', render);
-    $('rule-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rule-q').value = ''; render(); } });
-    $('rule-clear').addEventListener('click', () => { $('rule-q').value = ''; picked.clear(); render(); $('rule-q').focus(); });
+    $('rule-q').addEventListener('input', () => { pg.page = 0; render(); });
+    $('rule-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rule-q').value = ''; pg.page = 0; render(); } });
+    $('rule-clear').addEventListener('click', () => { $('rule-q').value = ''; picked.clear(); pg.page = 0; render(); $('rule-q').focus(); });
     render();
     const dl = $('done-list');
     dl.replaceChildren();
@@ -324,6 +465,8 @@
         test: (r, v) => (new Date(list[0].date + 'T00:00:00Z') - new Date(r.date + 'T00:00:00Z')) / 864e5 < Number(v) },
     ];
     const picked = {}; groups.forEach((g) => { picked[g.key] = new Set(); });
+    const pg = { page: 0, size: 10 };
+    findRels = list;
     const box = $('rel-filters'); box.replaceChildren();
     const chips = [];
     groups.forEach((g) => {
@@ -336,7 +479,7 @@
         b.addEventListener('click', () => {
           const set = picked[g.key];
           if (set.has(v)) set.delete(v); else { if (g.one) set.clear(); set.add(v); }
-          render();
+          pg.page = 0; render();
         });
         chips.push({ b, n, g, v });
         fs.append(b);
@@ -361,11 +504,12 @@
       $('rel-shown').textContent = any ? shown.length + ' of ' + list.length + ' releases' : 'All ' + list.length + ' releases, newest first';
       $('rel-clear').hidden = !any;
       const ol = $('rel-list'); ol.replaceChildren();
+      const [a0, a1] = pager($('rel-pager'), shown.length, pg, render, 'releases');
       if (!shown.length) {
         const li = document.createElement('li'); li.className = 'rule-none'; li.textContent = 'No release matches that. Try fewer or other words, or clear a filter.'; ol.append(li);
         return;
       }
-      shown.forEach((r, i) => {
+      shown.slice(a0, a1).forEach((r, i) => {
         const li = document.createElement('li'); li.className = 'rel';
         if (i < 8) li.style.animationDelay = reduced ? '0s' : (i * 50) + 'ms';
         const d = document.createElement('details');
@@ -400,32 +544,11 @@
       relWired = true;
       $('rel-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rel-q').value = ''; $('rel-q').dispatchEvent(new Event('input')); } });
     }
-    $('rel-q').oninput = render;
-    $('rel-clear').onclick = () => { $('rel-q').value = ''; groups.forEach((g) => picked[g.key].clear()); render(); $('rel-q').focus(); };
+    $('rel-q').oninput = () => { pg.page = 0; render(); };
+    $('rel-clear').onclick = () => { $('rel-q').value = ''; groups.forEach((g) => picked[g.key].clear()); pg.page = 0; render(); $('rel-q').focus(); };
     render();
   }
   // TABS under the Line: arrow keys move between them, as a tab list should.
-  (function wireTabs() {
-    const tabs = Array.from(document.querySelectorAll('#line-tabs [role="tab"]'));
-    function pick(t, focus) {
-      tabs.forEach((x) => {
-        const on = x === t;
-        x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
-        $(x.getAttribute('aria-controls')).hidden = !on;
-      });
-      if (focus) t.focus();
-      document.dispatchEvent(new CustomEvent('linetab', { detail: t.getAttribute('aria-controls') }));
-    }
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => pick(t, false));
-      t.addEventListener('keydown', (e) => {
-        const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-        if (k) { e.preventDefault(); pick(tabs[(i + k + tabs.length) % tabs.length], true); }
-        if (e.key === 'Home') { e.preventDefault(); pick(tabs[0], true); }
-        if (e.key === 'End') { e.preventDefault(); pick(tabs[tabs.length - 1], true); }
-      });
-    });
-  })();
   // GATE HEALTH (Goliath, 2026-12-11). Two charts and the KPIs from the project's own run book, counted by the kit's
   // own book.mjs (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
   let gate = null;
@@ -526,7 +649,10 @@
   function vPane(id) { panes.forEach((p) => { $(p).hidden = p !== id; }); }
   function vError(err) { const e = $('v-error'); e.textContent = err ? String(err) : ''; e.hidden = !err; }
   function vClear(...ids) { ids.forEach((id) => { $(id).value = ''; }); }
-  function vState(kind, words) { const p = $('vault-state'); p.dataset.state = kind; p.textContent = words; }
+  function vState(kind, words) {
+    [$('vault-state'), $('keys-vault-state')].forEach((p) => { p.dataset.state = kind; p.textContent = words; });
+    $('sb-vault').textContent = 'Vault: ' + words.toLowerCase();
+  }
   function drawQr(size, bits) {
     const svg = $('v-qr');
     const q = 2; // the quiet zone around the code, in modules
@@ -727,7 +853,7 @@
       $('p-code').value = '';
       try {
         const now = await invoke(cmd, { code });
-        $('workspace').textContent = now;
+        $('workspace').textContent = now; $('sb-ws').textContent = 'Workspace: ' + now;
         $('p-now').textContent = now;
         $('p-new').textContent = 'Moved. Checking the new place...';
         $('p-move').disabled = true;
@@ -845,10 +971,11 @@
     });
   }
   async function loadUpdates() {
-    const box = $('updates'); const list = $('upd-list');
+    const list = $('upd-list');
     let items;
-    try { items = await invoke('updates_check'); } catch (err) { box.hidden = true; return; }
+    try { items = await invoke('updates_check'); } catch (err) { $('upd-none').textContent = 'Updates could not be checked: ' + String(err); return; }
     const due = items.filter((i) => i.newer && !i.deferred && !i.error);
+    homeUpdates = due; drawNeeds();
     list.textContent = '';
     for (const i of due) {
       const li = document.createElement('li'); li.className = 'upd';
@@ -863,7 +990,7 @@
       const later = document.createElement('button'); later.type = 'button'; later.className = 'upd__later'; later.textContent = 'Later';
       later.title = 'Hide this until a newer version comes out';
       later.addEventListener('click', async () => {
-        try { await invoke('updates_later', { id: i.id }); li.remove(); if (!list.children.length) box.hidden = true; } catch (err) { /* keep it showing */ }
+        try { await invoke('updates_later', { id: i.id }); li.remove(); updCount(); } catch (err) { /* keep it showing */ }
       });
       const bar = document.createElement('div'); bar.className = 'upd__bar'; bar.hidden = true;
       const meter = document.createElement('div'); meter.className = 'upd__meter'; meter.setAttribute('role', 'progressbar');
@@ -880,7 +1007,7 @@
             const v = await invoke('updates_install', { id: i.id });
             state.textContent = 'Installed ' + i.name + ' ' + v + '.'; state.dataset.kind = 'good';
             go.hidden = true; later.textContent = 'Close'; later.disabled = false;
-            later.onclick = () => { li.remove(); if (!list.children.length) box.hidden = true; };
+            later.onclick = () => { li.remove(); updCount(); };
           } catch (err) {
             state.textContent = 'Not installed: ' + err; state.dataset.kind = 'bad';
             go.disabled = false; later.disabled = false; go.textContent = 'Try again';
@@ -892,7 +1019,14 @@
       acts.append(open, later);
       li.append(t, n, acts, bar); list.append(li);
     }
-    box.hidden = due.length === 0;
+    updCount();
+  }
+  // The toolbar badge and the "up to date" line follow the list, also when a row is closed.
+  function updCount() {
+    const n = $('upd-list').children.length;
+    const badge = $('upd-badge'); badge.hidden = !n; badge.textContent = String(n);
+    $('tb-updates').setAttribute('aria-label', n ? n + (n === 1 ? ' update ready' : ' updates ready') : 'Updates');
+    $('upd-none').hidden = n > 0; $('upd-none').textContent = 'Everything is up to date.';
   }
 
   // LOCAL MACHINE TAB. Reads every 2 s while the tab is open and the window is showing; keeps the last 60 readings
@@ -1020,7 +1154,10 @@
       chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
+    wireShell();
+    if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
+    invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });
     wireAuto();
     wirePlace();
     wireOptional();
