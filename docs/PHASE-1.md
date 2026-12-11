@@ -22,6 +22,16 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
   ready tiles (only if not chosen before), records where the checks run and runs the kit's selftest. The user gives
   four answers; the folder, program and script are fixed by the app.
 
+- **First run** asks where the workspace goes (any drive and folder through the system's folder dialog, or Documents)
+  and which optional parts the user wants, before anything is made on disk. Later: Change beside Workspace, and Menu,
+  Optional installs. Choices are kept in `settings.json` in the app's data folder.
+- **Gate health** (`gate_stats`, `src-tauri/engine/gate-stats.mjs`): KPI tiles (pass rate 7 days, gate pass rate and
+  first-try pass rate 30 days, median gate run, reds caught before the gate, flaky checks), passed and failed per day
+  and median gate minutes per day (14 days, one measure per chart), and the five slowest checks, all counted by the
+  kit's own `book.mjs` from the project's run book. Pass and fail colours checked with a palette validator.
+- **Windows fixes from the first test**: plain paths instead of `\\?\` (the kit printed no steps, "0 of 0"), and the
+  release chart drawn in real pixels (full screen no longer enlarges its text).
+
 ## Checked
 
 - `cargo test`: 22 pass, among them the RFC 6238 test vectors, a vault round trip, a wrong passphrase and a changed

@@ -23,6 +23,11 @@ pub struct AppInfo {
     kit_version: Option<String>,
     kit_commit: Option<String>,
     workspace: String,
+    /// False until the user has said where the workspace goes (first run): nothing is made on disk before that.
+    workspace_chosen: bool,
+    /// False until the user has been asked which optional parts they want (first run).
+    optional_asked: bool,
+    optional: Vec<String>,
 }
 
 fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -42,6 +47,11 @@ fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     default_workspace(app)
 }
 
+/// The workspace, only once the user has chosen it (first run asks). Every command that makes folders goes through this.
+fn chosen_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    place::read(&settings_file(app)?).workspace.ok_or_else(|| "Pick where your workspace goes first.".to_string())
+}
+
 fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     // Documents on Windows and macOS; a Linux desktop without XDG user folders falls back to the home folder.
     let docs = app
@@ -56,18 +66,22 @@ fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     let kit = kit_dir(&app)?;
     let source = manifest::read_source(&kit).ok();
+    let settings = place::read(&settings_file(&app)?);
     Ok(AppInfo {
         app_version: app.package_info().version.to_string(),
         kit_version: source.as_ref().map(|s| s.version.clone()),
         kit_commit: source.as_ref().map(|s| s.sotc_commit.clone()),
         workspace: workspace_root(&app)?.display().to_string(),
+        workspace_chosen: settings.workspace.is_some(),
+        optional_asked: settings.optional_asked,
+        optional: settings.optional,
     })
 }
 
 #[tauri::command]
 async fn engine_status(app: tauri::AppHandle) -> Result<engine::Status, String> {
     let kit = kit_dir(&app)?;
-    let root = workspace_root(&app)?;
+    let root = chosen_root(&app)?;
     let node = engine::node_path()?;
     // The engine runs off the UI thread: it starts a process and waits for it.
     tauri::async_runtime::spawn_blocking(move || {
@@ -163,7 +177,7 @@ async fn setup_run(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, job: 
     job.check()?;
     vault_job(v, move |v| v.step_up(&code)).await?;
     let kit = kit_dir(&app)?;
-    let root = workspace_root(&app)?;
+    let root = chosen_root(&app)?;
     let node = engine::node_path()?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&root)?;
@@ -223,15 +237,50 @@ async fn workspace_set(app: tauri::AppHandle, pending: tauri::State<'_, PendingP
     Ok(ws.display().to_string())
 }
 
-/// Back to the default place (Documents). Same guard as a move.
+/// The default place (Documents\\DreamSuite): the first run's "Use Documents", or back to it later. Same guard as a move.
 #[tauri::command]
 async fn workspace_reset(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
     vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
     let file = settings_file(&app)?;
+    let root = default_workspace(&app)?;
+    let r2 = root.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let ws = workspace::Workspace::open(&r2)?;
+        let mut s = place::read(&file);
+        s.workspace = Some(ws.root().to_path_buf());
+        place::write(&file, &s)
+    })
+    .await
+    .map_err(|e| format!("the move stopped: {e}"))??;
+    Ok(root.display().to_string())
+}
+
+/// Gate health for the dashboard: pass and fail per day, speed per day and the KPIs, from the project's own run book.
+/// No argument; read only.
+#[tauri::command]
+async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        engine::gate_stats(&node, &kit, &ws)
+    })
+    .await
+    .map_err(|e| format!("the gate count stopped: {e}"))?
+}
+
+/// Records which optional parts the user wants (first run, or later from Optional installs). Only known ids are kept;
+/// nothing is installed here: each part installs, behind its own guard, when its phase ships.
+#[tauri::command]
+fn optional_set(app: tauri::AppHandle, ids: Vec<String>) -> Result<Vec<String>, String> {
+    let ids = place::clean_optional(&ids)?;
+    let file = settings_file(&app)?;
     let mut s = place::read(&file);
-    s.workspace = None;
+    s.optional = ids.clone();
+    s.optional_asked = true;
     place::write(&file, &s)?;
-    Ok(default_workspace(&app)?.display().to_string())
+    Ok(ids)
 }
 
 #[tauri::command]
@@ -258,7 +307,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset
+            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

@@ -73,9 +73,9 @@ button:hover { background: rgba(143, 240, 228, .12); }
 .line { grid-column: 1; grid-row: 1; }
 /* About fills the left column under the line, so the tall engine panel never leaves a hole beside it (no dead space). */
 /* Optional installs fill the left column under the line, so the tall engine panel never leaves a hole beside it. */
-.releases { grid-column: 1; grid-row: 2; }
-.addons { grid-column: 1; grid-row: 3; }
-@media (max-width: 900px) { .rules, .line, .releases, .addons { grid-column: auto; grid-row: auto; } }
+.gate { grid-column: 1; grid-row: 2; }
+.releases { grid-column: 1; grid-row: 3; }
+@media (max-width: 900px) { .rules, .line, .gate, .releases { grid-column: auto; grid-row: auto; } }
 .chart { margin: 8px 0 12px; }
 .chart svg { width: 100%; height: 132px; display: block; }
 .chart .bar { fill: url(#rel-grad); }
@@ -91,13 +91,6 @@ button:hover { background: rgba(143, 240, 228, .12); }
 .rel__d { color: var(--quiet); font-size: 13px; }
 .rel__s { font-size: 13px; }
 @media (max-width: 560px) { .rel-list li { grid-template-columns: 64px 1fr; } .rel__s { grid-column: 1 / -1; } }
-.addon-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
-.addon-list li { display: grid; grid-template-columns: minmax(150px, max-content) 1fr auto; gap: 4px 14px; align-items: center;
-  padding: 9px 12px; border-radius: 8px; background: rgba(14, 10, 46, .7); }
-.addon__name { font-weight: 600; }
-.addon__what { color: var(--quiet); font-size: 13px; }
-.addon__state { font-size: 12px; color: var(--later); border: 1px solid rgba(185, 163, 255, .45); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
-@media (max-width: 560px) { .addon-list li { grid-template-columns: 1fr auto; } .addon__what { grid-column: 1 / -1; } }
 .top__right { display: flex; align-items: center; gap: 10px; }
 button.ghost { margin-top: 0; color: var(--ink); border-color: var(--edge); border-radius: 999px; padding: 4px 14px; font-size: 13px; }
 button.ghost:hover, .ghost-link:hover { border-color: var(--lav); background: rgba(185, 163, 255, .12); }
@@ -226,3 +219,30 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .ws-row span { word-break: break-all; }
 .place__facts dd { word-break: break-all; }
 #p-pick { justify-self: start; margin-top: 0; }
+
+/* Gate health. Pass and fail colours checked with the dataviz palette validator on the panel colour (dark): lightness,
+   chroma, colour-blind separation and contrast all pass. Text keeps the text colours; the legend names both. */
+.kpis { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpis li { padding: 10px 12px; border-radius: 10px; background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); }
+.kpi__v { display: block; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.kpi__l { display: block; font-size: 13px; color: var(--quiet); }
+.chart__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--ink); margin-bottom: 4px; }
+.legend { color: var(--quiet); display: inline-flex; align-items: center; gap: 6px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.key--pass, .gate .bar--pass { background: #2fa8c8; fill: #2fa8c8; }
+.key--fail, .gate .bar--fail { background: #e86a7e; fill: #e86a7e; }
+.gate .bar--speed { fill: #b9a3ff; }
+.gate .chart .bar:hover { fill: var(--teal); }
+.slow-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; }
+.slow-list code { color: var(--ink); }
+.slow-list span { color: var(--quiet); }
+
+/* The optional parts chooser and list. */
+.opt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.opt-list label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; background: rgba(8, 5, 30, .35); cursor: pointer; }
+.opt-list input { width: auto; margin-top: 3px; }
+.opt__t { display: grid; gap: 2px; }
+.opt__t strong { color: var(--ink); font-size: 14px; }
+.opt__t span { color: var(--quiet); font-size: 13px; }
+.vault .about__head .pill + .pill, #place-step, #opt-step { margin-left: auto; }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-gate-stats"
+description = "Enables the gate_stats command without any pre-configured scope."
+commands.allow = ["gate_stats"]
+
+[[permission]]
+identifier = "deny-gate-stats"
+description = "Denies the gate_stats command without any pre-configured scope."
+commands.deny = ["gate_stats"]

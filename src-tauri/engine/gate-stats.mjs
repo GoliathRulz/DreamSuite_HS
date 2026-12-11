@@ -1,0 +1,53 @@
+// gate-stats.mjs - DreamSuite's gate health (Goliath, 2026-12-11: "a speed chart and a QC chart ... that shows the
+// KPIs for passing a gate and the success / fail rate over time"). Read only: it reads the project's run book, which
+// the kit's console keeps (.harness-console/console.json), cleans every run with the kit's own cleanRun (a run of the
+// wrong shape is left out, never guessed at) and counts with the kit's own stats(). Compiled into the app; run with
+// the bundled Node after the kit passes its manifest check:
+//
+//   node --input-type=module -e <this file> <kit folder> <project folder>
+//
+// Prints one line of JSON. No run yet is an honest empty answer (every day a zero), never made-up numbers.
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [kit, target] = process.argv.slice(1);
+const { cleanRun, stats } = await import(pathToFileURL(path.join(kit, 'console', 'book.mjs')).href);
+const file = path.join(target, '.harness-console', 'console.json');
+let raw = [];
+let found = false;
+try {
+  const book = JSON.parse(fs.readFileSync(file, 'utf8'));
+  found = true;
+  raw = Array.isArray(book.runs) ? book.runs : [];
+} catch (err) { raw = []; }
+const runs = [];
+let dropped = 0;
+for (const r of raw) { const c = cleanRun(r); if (c.ok) runs.push(c.run); else dropped++; }
+const now = Date.now();
+const s = stats(runs, now);
+const median = (xs) => { if (!xs.length) return null; const a = xs.slice().sort((x, y) => x - y); const m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
+// Speed per day: the median seconds of the day's finished runs (passed or failed), split by kind.
+const days = s.days.map((d) => {
+  const fin = runs.filter((r) => r.started.slice(0, 10) === d.day && (r.result === 'pass' || r.result === 'fail'));
+  return { day: d.day, pass: d.pass, fail: d.fail, runs: d.runs,
+    gateMedian: median(fin.filter((r) => r.kind === 'gate').map((r) => r.seconds)),
+    precheckMedian: median(fin.filter((r) => r.kind === 'precheck').map((r) => r.seconds)) };
+});
+const month = runs.filter((r) => Date.parse(r.started) >= now - 30 * 86400000);
+const gates = month.filter((r) => r.kind === 'gate' && (r.result === 'pass' || r.result === 'fail'));
+const firstTry = gates.filter((r) => !r.github || r.github.attempt === 1);
+process.stdout.write(JSON.stringify({
+  found, runs: runs.length, dropped,
+  week: { runs: s.week.runs, passes: s.week.passes, fails: s.week.fails, passRate: s.week.passRate },
+  month: {
+    gates: gates.length,
+    gatePassRate: gates.length ? Math.round((gates.filter((r) => r.result === 'pass').length / gates.length) * 1000) / 10 : null,
+    firstTryRate: firstTry.length ? Math.round((firstTry.filter((r) => r.result === 'pass').length / firstTry.length) * 1000) / 10 : null,
+    gateMedian: median(gates.map((r) => r.seconds)),
+    caught: s.caught, flaky: s.flaky.length, keptMinutes: s.kept.minutes,
+  },
+  median: s.median,
+  days,
+  slowest: s.slowest.slice(0, 5),
+}) + '\n');

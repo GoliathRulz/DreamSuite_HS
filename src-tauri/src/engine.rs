@@ -191,6 +191,18 @@ pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob) -> Result<
     serde_json::from_str(line).map_err(|e| format!("the setup's answer could not be read: {e}"))
 }
 
+/// Gate health (dashboard): the project's run book counted by the kit's own book.mjs. Read only.
+const GATE_STATS: &str = include_str!("../engine/gate-stats.mjs");
+
+pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), GATE_STATS.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the gate count gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,6 +246,23 @@ mod tests {
                 assert_eq!(r.steps.iter().find(|s| s.id == id).map(|s| s.state.as_str()), Some("done"), "{id}");
             }
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The gate count on a project with no run book yet: found false, fourteen days of zeros, nothing invented.
+    #[test]
+    fn gate_stats_with_no_runs_is_all_zeros() {
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let v = gate_stats(&node, &kit, &ws).unwrap();
+        assert_eq!(v["found"], serde_json::json!(false));
+        assert_eq!(v["runs"], serde_json::json!(0));
+        let days = v["days"].as_array().unwrap();
+        assert_eq!(days.len(), 14);
+        assert!(days.iter().all(|d| d["runs"] == serde_json::json!(0)));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

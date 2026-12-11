@@ -28,6 +28,7 @@
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
           <a role="menuitem" href="help.html#h-road">What is coming next</a>
           <button type="button" role="menuitem" id="vault-open" aria-haspopup="dialog">Key vault</button>
+          <button type="button" role="menuitem" id="opt-change" aria-haspopup="dialog">Optional installs</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
         </div>
@@ -94,6 +95,31 @@
       <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
     </section>
 
+
+    <!-- Gate health (Goliath, 2026-12-11: "a speed chart and a QC chart ... the KPIs for passing a gate and the
+         success / fail rate over time"). Counted from the project's own run book by the kit's own code. -->
+    <section class="gate" aria-labelledby="gate-h">
+      <div class="engine-head">
+        <h2 id="gate-h">Gate health</h2>
+        <span class="sub" id="gate-sub"></span>
+      </div>
+      <ul class="kpis" id="kpis"></ul>
+      <p class="hint" id="gate-empty" hidden>No runs yet. Once your harness reports its prechecks and gate runs, this shows the pass rate, the speed and the slowest checks, day by day.</p>
+      <div id="gate-charts" hidden>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Passed and failed, per day</strong>
+            <span class="legend"><span class="key key--pass"></span>Passed <span class="key key--fail"></span>Failed</span></figcaption>
+          <svg id="qc-chart" viewBox="0 0 400 132" role="img" aria-labelledby="qc-t"><title id="qc-t">Runs that passed and failed each day, last 14 days</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Speed: median minutes a gate run takes, per day</strong></figcaption>
+          <svg id="speed-chart" viewBox="0 0 400 132" role="img" aria-labelledby="speed-t"><title id="speed-t">Median minutes per gate run each day, last 14 days</title></svg>
+        </figure>
+        <h3>Slowest checks (median, 30 days)</h3>
+        <ol class="slow-list" id="slow-list"></ol>
+      </div>
+    </section>
+
     <section class="rules" aria-labelledby="rules-h">
       <div class="engine-head">
         <h2 id="rules-h">The rules</h2>
@@ -124,18 +150,6 @@
       <ol class="rel-list" id="rel-list"></ol>
     </section>
 
-    <section class="addons" aria-labelledby="addons-h">
-      <h2 id="addons-h">Optional installs</h2>
-      <p class="hint">Each stays out until you switch it on, so nothing runs that you did not choose. Switching on comes with the phase named.</p>
-      <ul class="addon-list">
-        <li><span class="addon__name">Amazing3D design studio</span><span class="addon__what">Pictures in, checked 3D models out</span><span class="addon__state">Phase 4</span></li>
-        <li><span class="addon__name">Email (Resend)</span><span class="addon__what">Sign-in and alert emails for your project</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">AI roles</span><span class="addon__what">Reviewer and helper roles for your agents</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">Local model lane</span><span class="addon__what">LM Studio on your own machine, no cloud key</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">VR checks</span><span class="addon__what">Headset tests for VR projects</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">Test runner</span><span class="addon__what">The gate's suites on a machine you pick</span><span class="addon__state">Phase 3</span></li>
-      </ul>
-    </section>
   </main>
 
   <dialog class="about" id="about-dlg" aria-labelledby="about-h">
@@ -213,12 +227,14 @@
     <div class="about__head">
       <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <h2 id="place-h">Where your workspace goes</h2>
+      <span class="pill" id="place-step" hidden>Step 1 of 2</span>
     </div>
     <p class="hint">Your projects, runs and backups live in one DreamSuite folder. Pick any drive and folder: the app makes a DreamSuite folder inside it (or uses the one you pick if it is already called DreamSuite). System folders are refused. What is in the old folder stays where it is; move it yourself if you want it in the new place.</p>
     <dl class="facts place__facts">
-      <dt>Now</dt><dd id="p-now">...</dd>
+      <dt id="p-now-l">Now</dt><dd id="p-now">...</dd>
       <dt>New</dt><dd id="p-new">Not picked yet</dd>
     </dl>
+    <p class="hint" id="p-onedrive" hidden>This place is inside OneDrive, which copies everything in it to the cloud and back. A folder outside OneDrive (another drive, like D:) is usually better for a workspace.</p>
     <form id="p-form" class="vault__pane">
       <button type="button" id="p-pick">Pick a folder...</button>
       <label id="p-code-row" hidden>Code from your authenticator app<input id="p-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
@@ -230,6 +246,24 @@
       </div>
     </form>
     <p class="error" id="p-error" role="alert" hidden></p>
+  </dialog>
+  <!-- Optional parts (Goliath, 2026-12-11: "on install it should ask you what optional packages you want installed").
+       Asked on the first run; changed later from Optional installs. Choosing records the wish; nothing installs here. -->
+  <dialog class="about vault" id="opt-dlg" aria-labelledby="opt-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="opt-h">Optional installs</h2>
+      <span class="pill" id="opt-step" hidden>Step 2 of 2</span>
+    </div>
+    <p class="hint">The core (rules, checks, gate, key vault, setup) is always in. These are extras: pick what your project needs. None of them is built yet, so each one installs when its phase arrives, and you can change your mind any time from Optional installs.</p>
+    <form id="opt-form" class="vault__pane">
+      <ul class="opt-list" id="opt-list"></ul>
+      <div class="about__actions">
+        <button type="submit" class="go" id="opt-save">Save my choices</button>
+        <button type="button" class="ghost" id="opt-close">Close</button>
+      </div>
+    </form>
+    <p class="error" id="opt-error" role="alert" hidden></p>
   </dialog>
 </body>
 </html>

@@ -11,6 +11,23 @@ pub const NAME: &str = "DreamSuite";
 pub struct Settings {
     #[serde(default)]
     pub workspace: Option<PathBuf>,
+    /// The optional parts the user wants (first run asks; Goliath, 2026-12-11). Each installs when its phase ships.
+    #[serde(default)]
+    pub optional: Vec<String>,
+    #[serde(default)]
+    pub optional_asked: bool,
+}
+
+/// The optional parts, by id. Only these ids are ever kept.
+pub const OPTIONAL: [&str; 6] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner"];
+
+pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        if !OPTIONAL.contains(&id.as_str()) { return Err(format!("not an optional part: {}", id.chars().take(40).collect::<String>())); }
+        if !out.contains(id) { out.push(id.clone()); }
+    }
+    Ok(out)
 }
 
 pub fn read(file: &Path) -> Settings {
@@ -78,10 +95,16 @@ mod tests {
     }
 
     #[test]
+    fn only_known_optional_parts_are_kept() {
+        assert_eq!(clean_optional(&["vr".into(), "vr".into(), "amazing3d".into()]).unwrap(), vec!["vr".to_string(), "amazing3d".to_string()]);
+        assert!(clean_optional(&["../x".into()]).is_err());
+    }
+
+    #[test]
     fn settings_round_trip() {
         let f = std::env::temp_dir().join(format!("ds-settings-{}", std::process::id())).join("settings.json");
         assert!(read(&f).workspace.is_none());
-        write(&f, &Settings { workspace: Some(PathBuf::from("/x/DreamSuite")) }).unwrap();
+        write(&f, &Settings { workspace: Some(PathBuf::from("/x/DreamSuite")), ..Default::default() }).unwrap();
         assert_eq!(read(&f).workspace, Some(PathBuf::from("/x/DreamSuite")));
         let _ = std::fs::remove_dir_all(f.parent().unwrap());
     }

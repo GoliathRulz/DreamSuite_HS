@@ -61,6 +61,7 @@
       $('node').textContent = s.node_version;
       $('workspace').textContent = s.workspace;
       drawSteps(s.steps);
+      loadGate();
       setState('ok', 'Engine running');
       const done = s.steps.filter((x) => x.state === 'done').length;
       const all = s.steps.length > 0 && done === s.steps.length;
@@ -236,6 +237,86 @@
       ol.append(li);
     });
   }
+  // GATE HEALTH (Goliath, 2026-12-11). Two charts and the KPIs from the project's own run book, counted by the kit's
+  // own book.mjs (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
+  let gate = null;
+  const shortDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const minsOf = (sec) => sec == null ? null : Math.round(sec / 6) / 10;
+  function bars(svg, days, layers, fmt) {
+    while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
+    const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 400), H = 132, top = 18, h = 82;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const n = days.length, slot = W / n, bw = Math.min(slot * 0.6, 28);
+    const total = (d) => layers.reduce((t, l) => t + (l.value(d) || 0), 0);
+    const max = Math.max(1, ...days.map(total));
+    svg.append(el('line', { class: 'base', x1: 0, x2: W, y1: top + h, y2: top + h }));
+    let maxI = -1, maxV = -1;
+    days.forEach((d, i) => { const t = total(d); if (t > maxV) { maxV = t; maxI = i; } });
+    days.forEach((d, i) => {
+      const x = i * slot + (slot - bw) / 2;
+      let y = top + h;
+      layers.forEach((l) => {
+        const v = l.value(d) || 0;
+        if (!v) return;
+        const bh = Math.max(2, Math.round((v / max) * h));
+        y -= bh;
+        // 2px gap between stacked parts, rounded ends.
+        const r = el('rect', { class: 'bar ' + l.cls, x: x.toFixed(1), y: y + 1, width: bw.toFixed(1), height: Math.max(1, bh - 2), rx: 3 });
+        r.append(el('title', {}, shortDay(d.day) + ': ' + fmt(d)));
+        svg.append(r);
+      });
+      const t = total(d);
+      // Selective labels: the latest day and the highest day only.
+      if (t && (i === n - 1 || i === maxI)) svg.append(el('text', { class: 'val', x: (x + bw / 2).toFixed(1), y: y - 5, 'text-anchor': 'middle' }, layers.length > 1 ? String(t) : String(layers[0].value(d))));
+      if (i % 2 === (n - 1) % 2) svg.append(el('text', { class: 'axis', x: (x + bw / 2).toFixed(1), y: top + h + 20, 'text-anchor': 'middle' }, shortDay(d.day)));
+    });
+  }
+  function drawGate(g) {
+    gate = g;
+    const pct = (v) => v == null ? 'none yet' : v + '%';
+    const tiles = [
+      [pct(g.week.passRate), 'passed, last 7 days (' + g.week.runs + ' runs)'],
+      [pct(g.month.gatePassRate), 'gate runs passed, 30 days'],
+      [pct(g.month.firstTryRate), 'gate passed on the first try'],
+      [g.month.gateMedian == null ? 'none yet' : minsOf(g.month.gateMedian) + ' min', 'median gate run'],
+      [String(g.month.caught), 'reds caught before the gate, 30 days'],
+      [String(g.month.flaky), g.month.flaky === 1 ? 'flaky check' : 'flaky checks'],
+    ];
+    const ul = $('kpis');
+    ul.replaceChildren();
+    tiles.forEach(([v, l]) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span'); a.className = 'kpi__v'; a.textContent = v;
+      const b = document.createElement('span'); b.className = 'kpi__l'; b.textContent = l;
+      li.append(a, b); ul.append(li);
+    });
+    $('gate-sub').textContent = g.runs ? g.runs + ' runs in the book' + (g.dropped ? ', ' + g.dropped + ' left out (wrong shape)' : '') : '';
+    $('gate-empty').hidden = g.runs > 0;
+    $('gate-charts').hidden = !g.runs;
+    if (!g.runs) return;
+    bars($('qc-chart'), g.days, [{ cls: 'bar--pass', value: (d) => d.pass }, { cls: 'bar--fail', value: (d) => d.fail }],
+      (d) => d.pass + ' passed, ' + d.fail + ' failed' + (d.pass + d.fail ? ' (' + Math.round((d.pass / (d.pass + d.fail)) * 100) + '% passed)' : ''));
+    bars($('speed-chart'), g.days, [{ cls: 'bar--speed', value: (d) => minsOf(d.gateMedian) }],
+      (d) => d.gateMedian == null ? 'no gate run' : minsOf(d.gateMedian) + ' min median gate run' + (d.precheckMedian != null ? ', ' + minsOf(d.precheckMedian) + ' min precheck' : ''));
+    const ol = $('slow-list');
+    ol.replaceChildren();
+    g.slowest.forEach((s) => {
+      const li = document.createElement('li');
+      const c = document.createElement('code'); c.textContent = s.s;
+      const t = document.createElement('span'); t.textContent = ' ' + minsOf(s.median) + ' min, ' + s.runs + ' runs';
+      li.append(c, t); ol.append(li);
+    });
+  }
+  let gateW = 0;
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const w = Math.round($('qc-chart').getBoundingClientRect().width);
+    if (gate && gate.runs && w && w !== gateW) { gateW = w; drawGate(gate); }
+  }).observe($('gate-charts'));
+  async function loadGate() {
+    try { drawGate(await invoke('gate_stats')); }
+    catch (err) { $('gate-sub').textContent = ''; $('gate-empty').hidden = false; $('gate-empty').textContent = 'Gate health could not be read: ' + String(err); }
+  }
+
   let releases = null;
   let relWidth = 0;
   // Redraw when the panel's width changes (window resized, full screen), so the chart always fits it.
@@ -392,6 +473,8 @@
 
   // WHERE THE WORKSPACE GOES (Goliath, 2026-12-11: "change the drive and folder location for the workspace"). The app
   // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
+  let placeOpen = null;
+  let afterPlace = null;
   function wirePlace() {
     const dlg = $('place-dlg');
     let needsCode = false;
@@ -402,22 +485,34 @@
       $('p-vault-note').hidden = st.open;
       return !st.open;
     }
-    $('ws-change').addEventListener('click', async () => {
+    $('ws-change').addEventListener('click', () => openPlace(false));
+    async function openPlace(firstRun) {
       err('');
+      $('place-step').hidden = !firstRun;
+      $('p-close').hidden = firstRun;
+      $('place-h').textContent = firstRun ? 'Where should your workspace go?' : 'Where your workspace goes';
+      $('p-reset').textContent = firstRun ? 'Use Documents' : 'Back to Documents';
+      $('p-move').textContent = firstRun ? 'Use this folder' : 'Move the workspace';
+      $('p-now-l').textContent = firstRun ? 'Default' : 'Now';
+      dlg.dataset.first = firstRun ? '1' : '';
       $('p-now').textContent = $('workspace').textContent;
       $('p-new').textContent = 'Not picked yet';
       $('p-move').disabled = true;
       $('p-code-row').hidden = true;
       $('p-vault-note').hidden = true;
       try { needsCode = (await invoke('vault_status')).exists; } catch (e) { needsCode = true; }
+      $('p-onedrive').hidden = !/onedrive/i.test($('p-now').textContent);
       dlg.showModal();
-    });
+    }
+    placeOpen = openPlace;
+    dlg.addEventListener('cancel', (e) => { if (dlg.dataset.first) e.preventDefault(); });
     $('p-pick').addEventListener('click', async () => {
       err('');
       try {
         const r = await invoke('workspace_pick');
         if (!r) return; // the dialog was closed without a pick
         $('p-new').textContent = r.picked;
+        $('p-onedrive').hidden = !/onedrive/i.test(r.picked);
         needsCode = r.needs_code;
         $('p-code-row').hidden = !needsCode;
         $('p-move').disabled = false;
@@ -436,28 +531,82 @@
         $('p-now').textContent = now;
         $('p-new').textContent = 'Moved. Checking the new place...';
         $('p-move').disabled = true;
+        const first = !!dlg.dataset.first;
+        dlg.dataset.first = '';
         dlg.close();
-        check();
+        if (first && afterPlace) { const f = afterPlace; afterPlace = null; f(); } else check();
       } catch (e) { err(e); }
     }
     $('p-form').addEventListener('submit', (e) => { e.preventDefault(); guarded('workspace_set'); });
     $('p-reset').addEventListener('click', () => { $('p-code-row').hidden = !needsCode; guarded('workspace_reset'); });
     $('p-close').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg && !dlg.dataset.first) dlg.close(); });
     dlg.addEventListener('close', () => { $('p-code').value = ''; });
+  }
+
+  // OPTIONAL PARTS. One list, drawn in Optional installs and in the chooser.
+  const PARTS = [
+    { id: 'amazing3d', name: 'Amazing3D design studio', what: 'Pictures in, checked 3D models out', phase: 'Phase 4' },
+    { id: 'resend', name: 'Email (Resend)', what: 'Sign-in and alert emails for your project', phase: 'Phase 3' },
+    { id: 'ai-roles', name: 'AI roles', what: 'Reviewer and helper roles for your agents', phase: 'Phase 3' },
+    { id: 'local-lane', name: 'Local model lane', what: 'LM Studio on your own machine, no cloud key', phase: 'Phase 3' },
+    { id: 'vr', name: 'VR checks', what: 'Headset tests for VR projects', phase: 'Phase 3' },
+    { id: 'runner', name: 'Test runner', what: 'The gate\'s suites on a machine you pick', phase: 'Phase 3' },
+  ];
+  let chosen = [];
+  let afterOpt = null;
+  function openOptional(firstRun) {
+    const ul = $('opt-list');
+    ul.replaceChildren();
+    PARTS.forEach((p) => {
+      const li = document.createElement('li');
+      const lab = document.createElement('label');
+      const box = document.createElement('input'); box.type = 'checkbox'; box.value = p.id; box.checked = chosen.includes(p.id);
+      const t = document.createElement('span'); t.className = 'opt__t';
+      const n = document.createElement('strong'); n.textContent = p.name;
+      const w = document.createElement('span'); w.textContent = p.what + '. ' + (chosen.includes(p.id) ? 'Chosen: installs in ' + p.phase + '.' : 'Arrives in ' + p.phase + '.');
+      t.append(n, w); lab.append(box, t); li.append(lab); ul.append(li);
+    });
+    $('opt-step').hidden = !firstRun;
+    $('menu').open = false;
+    $('opt-h').textContent = firstRun ? 'Which optional parts do you want?' : 'Optional installs';
+    $('opt-close').hidden = firstRun;
+    $('opt-save').textContent = firstRun ? 'Save and continue' : 'Save my choices';
+    $('opt-error').hidden = true;
+    $('opt-dlg').dataset.first = firstRun ? '1' : '';
+    $('opt-dlg').showModal();
+  }
+  function wireOptional() {
+    const dlg = $('opt-dlg');
+    $('opt-change').addEventListener('click', () => openOptional(false));
+    $('opt-close').addEventListener('click', () => dlg.close());
+    // The first run's steps cannot be skipped with Escape: the app needs the answer before it makes anything.
+    dlg.addEventListener('cancel', (e) => { if (dlg.dataset.first) e.preventDefault(); });
+    $('opt-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ids = Array.from(document.querySelectorAll('#opt-list input:checked')).map((x) => x.value);
+      try {
+        chosen = await invoke('optional_set', { ids });
+        dlg.close();
+        if (afterOpt) { const f = afterOpt; afterOpt = null; f(); }
+      } catch (err) { $('opt-error').textContent = String(err); $('opt-error').hidden = false; }
+    });
   }
 
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
+    let info = null;
     try {
-      const info = await invoke('app_info');
+      info = await invoke('app_info');
       $('versions').textContent = 'App ' + info.app_version + ' · Kit ' + (info.kit_version || 'missing');
       $('workspace').textContent = info.workspace;
+      chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
     wireVault();
     wireAuto();
     wirePlace();
+    wireOptional();
     loadReleases();
     loadRules();
     $('enter').addEventListener('click', () => showStudio(true));
@@ -476,7 +625,15 @@
     menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
     $('about-close').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    check();
+    // FIRST RUN (Goliath, 2026-12-11): ask where the workspace goes, then which optional parts, before the app makes
+    // anything on disk. Each answer is kept; a later start skips what was already answered.
+    const askOptional = () => { if (info && !info.optional_asked) { afterOpt = check; openOptional(true); } else check(); };
+    if (info && !info.workspace_chosen) {
+      setState('busy', 'Welcome');
+      $('setup-progress').textContent = 'First, two questions.';
+      afterPlace = askOptional;
+      placeOpen(true);
+    } else askOptional();
   }
   start();
 })();
