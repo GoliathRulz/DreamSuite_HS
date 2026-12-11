@@ -35,6 +35,18 @@
     });
   }
 
+  // SETUP FIRST (Goliath, 2026-12-11: "Setup should be a screen before you get into the live app and goes away once all
+  // steps are done"). The setup screen shows until every kit step says done; then the studio opens by itself. While
+  // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
+  let inStudio = false;
+  function showStudio(on) {
+    inStudio = on;
+    $('setup-view').hidden = on;
+    $('studio').hidden = !on;
+    if (on) lightLine(true);
+  }
+  function showSetup() { showStudio(false); }
+
   async function check() {
     const btn = $('recheck');
     btn.disabled = true;
@@ -47,15 +59,70 @@
       $('node').textContent = s.node_version;
       $('workspace').textContent = s.workspace;
       drawSteps(s.steps);
-      setState('ok', 'Running');
-      lightLine(true);
+      setState('ok', 'Engine running');
+      const done = s.steps.filter((x) => x.state === 'done').length;
+      const all = s.steps.length > 0 && done === s.steps.length;
+      $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
+      $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
+      $('enter').disabled = !all;
+      $('enter-preview').hidden = all;
+      $('setup-note').textContent = all ? 'Every step is done.'
+        : 'This screen goes away by itself once every step is done. In this preview the app cannot do the steps for you yet; the guided setup does them in Phase 1.';
+      if (all) showStudio(true); else if (inStudio) lightLine(true);
     } catch (err) {
       $('error').textContent = String(err);
       $('error').hidden = false;
-      setState('bad', 'Stopped');
+      setState('bad', 'Engine stopped');
+      showSetup();
     } finally {
       btn.disabled = false;
     }
+  }
+
+  // THE RULES (2026-12-11, the right side's purpose): every rule in the kit by area, and its "Before you call it done"
+  // list, read from the kit's own rules file once it passes its check. Read only here; the rules studio (Phase 2) edits.
+  function drawRules(r) {
+    const total = r.areas.reduce((n, a) => n + a.rules.length, 0);
+    $('rules-count').textContent = total + ' rules in ' + r.areas.length + ' areas';
+    const max = Math.max(1, ...r.areas.map((a) => a.rules.length));
+    const box = $('areas');
+    box.replaceChildren();
+    let current = null;
+    function pick(i) {
+      current = i;
+      Array.from(box.children).forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
+      const ol = $('rule-list');
+      ol.replaceChildren();
+      r.areas[i].rules.forEach((x) => {
+        const li = document.createElement('li');
+        const id = document.createElement('span'); id.className = 'rule__id'; id.textContent = x.id;
+        const t = document.createElement('span'); t.className = 'rule__t'; t.textContent = x.title;
+        li.append(id, t);
+        ol.append(li);
+      });
+    }
+    r.areas.forEach((a, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'area';
+      b.setAttribute('role', 'tab');
+      const name = document.createElement('span'); name.className = 'area__name'; name.textContent = a.letter + '. ' + a.title;
+      const n = document.createElement('span'); n.className = 'area__n'; n.textContent = String(a.rules.length);
+      const bar = document.createElement('span'); bar.className = 'area__bar';
+      const fill = document.createElement('span'); fill.style.width = Math.round((a.rules.length / max) * 100) + '%';
+      bar.append(fill);
+      b.append(name, n, bar);
+      b.addEventListener('click', () => pick(i));
+      box.append(b);
+    });
+    if (r.areas.length) pick(0);
+    const dl = $('done-list');
+    dl.replaceChildren();
+    r.done_checklist.forEach((x) => { const li = document.createElement('li'); li.textContent = x; dl.append(li); });
+  }
+  async function loadRules() {
+    try { drawRules(await invoke('kit_rules')); }
+    catch (err) { $('rules-count').textContent = 'The rules could not be read: ' + String(err); }
   }
 
   // KIT RELEASES (2026-12-11): the chart and the newest five, from the kit's own change log (the app checks the kit
@@ -126,6 +193,9 @@
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
     loadReleases();
+    loadRules();
+    $('enter').addEventListener('click', () => showStudio(true));
+    $('enter-preview').addEventListener('click', () => showStudio(true));
     // About: the one outside page this window can open, a fixed address held in the app (open_game takes no argument).
     $('play-game').addEventListener('click', () => { invoke('open_game').catch((err) => { $('error').textContent = String(err); $('error').hidden = false; }); });
     // About is a popup from the header button (Goliath, 2026-12-10: the front spot is for work, not a note). A native
@@ -133,7 +203,7 @@
     const dlg = $('about-dlg');
     const menu = $('menu');
     $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
-    $('menu-recheck').addEventListener('click', () => { menu.open = false; check(); });
+    $('menu-setup').addEventListener('click', () => { menu.open = false; showSetup(); });
     $('menu-play').addEventListener('click', () => { menu.open = false; $('play-game').click(); });
     // The menu closes on Escape and on a click outside it, as a menu should.
     document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });

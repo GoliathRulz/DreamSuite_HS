@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-kit-rules"
+description = "Enables the kit_rules command without any pre-configured scope."
+commands.allow = ["kit_rules"]
+
+[[permission]]
+identifier = "deny-kit-rules"
+description = "Denies the kit_rules command without any pre-configured scope."
+commands.deny = ["kit_rules"]

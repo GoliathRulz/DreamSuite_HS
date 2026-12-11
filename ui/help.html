@@ -41,7 +41,7 @@
         <li><a href="#m-start">Getting started</a></li>
         <li><a href="#m-install">Installing on Windows</a></li>
         <li><a href="#m-dashboard">The dashboard</a></li>
-        <li><a href="#m-engine">The engine and setup steps</a></li>
+        <li><a href="#m-engine">The setup screen</a></li>
         <li><a href="#m-workspace">Your workspace folder</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
         <li><a href="#m-logs">Logs and run history</a></li>
@@ -73,7 +73,7 @@
       <section id="m-start" data-words="start begin first open launch welcome overview">
         <h2>Getting started</h2>
         <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it creates your workspace folder, checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
-        <p>This is the Phase 0 preview. It shows the kit and its setup steps, the kit's release history and the optional parts to come; it does not ask for any account or key yet. The guided setup, the key vault and the agents arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
+        <p>This is the Phase 0 preview. It opens on the setup screen, then shows the delivery line, the kit's release history, every rule in your harness and the optional parts to come; it does not ask for any account or key yet. The guided setup, the key vault and the agents arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
       </section>
 
       <section id="m-install" data-words="install installer setup windows smartscreen unsigned run anyway download exe nsis">
@@ -86,22 +86,22 @@
         <p class="note">macOS and Linux builds are Proposed for Phase 5.</p>
       </section>
 
-      <section id="m-dashboard" data-words="dashboard home screen line stations releases chart installs add-ons about panels">
+      <section id="m-dashboard" data-words="dashboard home screen studio line stations releases chart installs add-ons about panels rules areas menu">
         <h2>The dashboard</h2>
-        <p>The home screen has four parts.</p>
+        <p>Until every setup step is done, the app opens on the <strong>setup screen</strong> (below); it goes away by itself once they all are. The studio then has four parts.</p>
         <dl class="defs">
           <dt>The Line</dt><dd>The delivery line every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke. In this preview its stations light up once the engine answers. From Phase 2 each change will move along it as a card.</dd>
           <dt>Kit releases</dt><dd>A chart of how many kit versions came out each week for the last eight weeks, and the newest five with what each one changed. It is read from the kit's own change log, after the kit passes its check.</dd>
           <dt>Optional installs</dt><dd>The parts you may add, such as the Amazing3D design studio, email through Resend or a local model in LM Studio. Each stays off until you switch it on, and each names the phase that brings it.</dd>
-          <dt>Engine</dt><dd>The kit's version, the bundled Node version, your workspace folder and the kit's setup steps (below).</dd>
+          <dt>The rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs), with how many each area holds. Pick an area to read its rules by id and title; under them is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
         </dl>
-        <p>The <strong>About</strong> button at the top right opens a short note on where this app comes from, with a button that opens the game it was proven on in your browser. <strong>Help</strong> opens this page.</p>
+        <p>The pill at the top right says whether the engine is running. The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), this Help, the Harness Engineering and RHE write-up, what is coming next, the setup screen again, and Play Shadows of the Corn.</p>
       </section>
 
-      <section id="m-engine" data-words="engine status steps todo done later check again running stopped node kit version">
-        <h2>The engine and setup steps</h2>
-        <p>The engine is the kit's own program, run by the copy of Node the app carries. The app asks it for its status and shows each setup step with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step). <strong>Check again</strong> asks it once more.</p>
-        <p>The pill beside Engine says <strong>Running</strong> when the engine answered, <strong>Checking</strong> while it works and <strong>Stopped</strong> when it could not start; the reason is shown under the facts in red.</p>
+      <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress">
+        <h2>The setup screen</h2>
+        <p>The setup screen shows the kit's version (checked), the bundled Node version, your workspace folder and each of the kit's setup steps with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step), with a bar for how many are done. <strong>Check again</strong> asks the engine once more. When every step is done the studio opens by itself; reopen setup any time from the Menu.</p>
+        <p>In this preview the app cannot do the steps for you yet (the guided setup does them in Phase 1), so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
       </section>
 
       <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved">

@@ -19,6 +19,7 @@
     </div>
     <div class="top__right">
       <span class="phase">Phase 0 preview</span>
+      <span class="pill" id="engine-state" data-state="busy">Checking</span>
       <details class="menu" id="menu">
         <summary class="menu__btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</summary>
         <div class="menu__list" role="menu">
@@ -26,14 +27,40 @@
           <a role="menuitem" href="help.html">Help and user's manual</a>
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
           <a role="menuitem" href="help.html#h-road">What is coming next</a>
-          <button type="button" role="menuitem" id="menu-recheck">Check the engine again</button>
+          <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
         </div>
       </details>
     </div>
   </header>
 
-  <main>
+  <div class="setup-view" id="setup-view">
+    <section class="setup-card engine" aria-labelledby="setup-h" aria-live="polite">
+      <div class="setup-head">
+        <img src="mark.svg" alt="" width="56" height="56">
+        <div>
+          <h2 id="setup-h">Set up your harness</h2>
+          <p class="sub" id="setup-progress">Checking the kit...</p>
+        </div>
+      </div>
+      <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
+      <dl class="facts">
+        <dt>Kit</dt><dd id="kit">...</dd>
+        <dt>Node</dt><dd id="node">...</dd>
+        <dt>Workspace</dt><dd id="workspace">...</dd>
+      </dl>
+      <p class="error" id="error" hidden></p>
+      <ul class="steps" id="steps"></ul>
+      <div class="setup-actions">
+        <button type="button" id="recheck">Check again</button>
+        <button type="button" class="go" id="enter" disabled>Open the studio</button>
+        <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
+      </div>
+      <p class="hint" id="setup-note">This screen goes away by itself once every step is done.</p>
+    </section>
+  </div>
+
+  <main id="studio" hidden>
     <section class="line" aria-label="The delivery line">
       <h2>The Line</h2>
       <ol class="stations" id="stations">
@@ -42,20 +69,17 @@
       <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
     </section>
 
-    <section class="engine" aria-live="polite">
+    <section class="rules" aria-labelledby="rules-h">
       <div class="engine-head">
-        <h2>Engine</h2>
-        <span class="pill" id="engine-state" data-state="busy">Checking</span>
+        <h2 id="rules-h">The rules</h2>
+        <span class="sub" id="rules-count"></span>
       </div>
-      <dl class="facts">
-        <dt>Kit</dt><dd id="kit">...</dd>
-        <dt>Node</dt><dd id="node">...</dd>
-        <dt>Workspace</dt><dd id="workspace">...</dd>
-      </dl>
-      <p class="error" id="error" hidden></p>
-      <h3>Setup steps</h3>
-      <ul class="steps" id="steps"></ul>
-      <button type="button" id="recheck">Check again</button>
+      <p class="hint">Every rule in your harness, by area, from the kit's own rules file. Each one was paid for once on a real line. Pick an area to read its rules.</p>
+      <div class="areas" id="areas" role="tablist" aria-label="Rule areas"></div>
+      <ol class="rule-list" id="rule-list" aria-live="polite"></ol>
+      <h3>Before you call it done</h3>
+      <ol class="done-list" id="done-list"></ol>
+      <p class="hint">Coming in the rules studio: send feedback on a rule to your AI, or change a rule yourself as a reviewed change.</p>
     </section>
 
     <section class="releases" aria-labelledby="rel-h">

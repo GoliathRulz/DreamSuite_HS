@@ -69,13 +69,13 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
 .steps .title { font-weight: 600; } .steps .detail { color: var(--quiet); font-size: 13px; }
 button { margin-top: 16px; background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; }
 button:hover { background: rgba(143, 240, 228, .12); }
-.engine { grid-column: 2; grid-row: 1 / span 3; }
+.rules { grid-column: 2; grid-row: 1 / span 3; }
 .line { grid-column: 1; grid-row: 1; }
 /* About fills the left column under the line, so the tall engine panel never leaves a hole beside it (no dead space). */
 /* Optional installs fill the left column under the line, so the tall engine panel never leaves a hole beside it. */
 .releases { grid-column: 1; grid-row: 2; }
 .addons { grid-column: 1; grid-row: 3; }
-@media (max-width: 900px) { .engine, .line, .releases, .addons { grid-column: auto; grid-row: auto; } }
+@media (max-width: 900px) { .rules, .line, .releases, .addons { grid-column: auto; grid-row: auto; } }
 .chart { margin: 8px 0 12px; }
 .chart svg { width: 100%; height: auto; display: block; }
 .chart .bar { fill: url(#rel-grad); }
@@ -134,3 +134,33 @@ button:disabled { opacity: .5; cursor: default; }
   border: 1px solid var(--edge); background: #1b1450; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); animation: rise .18s ease; }
 .menu__list a, .menu__list button { display: block; width: 100%; margin: 0; text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .menu__list a:hover, .menu__list button:hover, .menu__list a:focus-visible, .menu__list button:focus-visible { background: rgba(185, 163, 255, .16); outline: none; }
+
+/* The setup screen (2026-12-11): one card in the middle, before the studio. */
+[hidden] { display: none !important; }
+.setup-view { display: grid; place-items: start center; padding-top: 8px; }
+.setup-card { width: min(760px, 100%); }
+.setup-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.setup-head h2 { margin: 0 0 2px; color: var(--ink); font-size: 20px; text-transform: none; letter-spacing: .2px; }
+.progress { height: 8px; border-radius: 999px; background: rgba(14, 10, 46, .8); overflow: hidden; margin-bottom: 14px; }
+.progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--rose), var(--lav), var(--teal)); transition: width .6s ease; }
+.setup-card .steps { margin-top: 14px; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.setup-actions button { margin-top: 0; }
+.setup-actions .go { border: 0; color: #1a1040; font-weight: 700; border-radius: 999px; padding: 9px 20px; background: linear-gradient(90deg, #ffd9f1, #d9ccff 55%, #c2fff6); }
+.setup-actions .go:disabled { opacity: .45; }
+.setup-actions .ghost { padding: 8px 16px; }
+#setup-note { margin-top: 12px; }
+/* The rules (the right side's purpose). */
+.areas { display: grid; gap: 6px; margin: 12px 0; }
+.area { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 0; padding: 8px 12px; text-align: left; border-radius: 10px;
+  border: 1px solid transparent; background: rgba(14, 10, 46, .7); color: var(--ink); }
+.area:hover { background: rgba(185, 163, 255, .12); }
+.area[aria-selected="true"] { border-color: var(--teal); background: rgba(143, 240, 228, .08); }
+.area__name { font-size: 14px; }
+.area__n { font-weight: 700; color: var(--teal); }
+.area__bar { grid-column: 1 / -1; height: 5px; border-radius: 999px; background: rgba(217, 204, 255, .12); overflow: hidden; }
+.area__bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--rose), var(--lav)); }
+.rule-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; max-height: 340px; overflow: auto; }
+.rule-list li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(14, 10, 46, .55); font-size: 13px; }
+.rule__id { color: var(--teal); font-weight: 700; }
+.done-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--quiet); }

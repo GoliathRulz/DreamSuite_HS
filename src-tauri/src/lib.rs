@@ -6,6 +6,7 @@
 pub mod engine;
 pub mod manifest;
 mod releases;
+mod rules;
 pub mod workspace;
 
 use serde::Serialize;
@@ -76,6 +77,15 @@ async fn kit_releases(app: tauri::AppHandle) -> Result<Vec<releases::Release>, S
         .map_err(|e| format!("the release log stopped: {e}"))?
 }
 
+/// The bundled kit's rules by area and its "Before you call it done" list (dashboard), after the manifest check.
+#[tauri::command]
+async fn kit_rules(app: tauri::AppHandle) -> Result<rules::Rules, String> {
+    let kit = kit_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || rules::read(&kit))
+        .await
+        .map_err(|e| format!("the rules could not be read: {e}"))?
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -87,7 +97,7 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game, kit_releases])
+        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game, kit_releases, kit_rules])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");
 }

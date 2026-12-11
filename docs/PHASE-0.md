@@ -39,6 +39,12 @@ Help (2026-12-11, Goliath: a full user's manual and help guide off the main scre
 Harness Engineering and RHE and how they are in the package, sources credited at the end including Michael Frenchik's
 work, with flow charts and graphics): `ui/help.html` from the header's Help link, 19 sections, four diagrams (people
 shown in every one), APA references; search is the kit's pinned Avalon copied to `ui/avalon/` by `tools/sync-kit.mjs`.
+Setup first (2026-12-11, Goliath: "Setup should be a screen before you get into the live app and goes away once all
+steps are done correct? Then the right side ... give it some purpose"): the setup screen shows until every kit step is
+done, then the studio opens by itself (a preview button lets you in meanwhile, since Phase 0 cannot do the steps);
+the right side is The rules: the kit's 142 rules in 6 areas and its "Before you call it done" list, read by the
+no-argument command `kit_rules` after the manifest check (`src-tauri/src/rules.rs`, 2 tests). A Menu drop-down
+holds About, Help, HE/RHE, what is next, Setup and Play.
 Its "Play Shadows of the Corn" button calls one new command, `open_game`, with no argument: the address is a
 constant in Rust (`GAME_URL`), opened through `tauri-plugin-opener`, and the window holds no opener permission of its
 own, so its page can open nothing else. Scan after it (`cargo audit`, 449 crates): still no vulnerabilities; the
