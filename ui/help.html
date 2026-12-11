@@ -49,6 +49,7 @@
         <li><a href="#m-find">Search, filters and pages</a></li>
         <li><a href="#m-sections">The sections</a></li>
         <li><a href="#m-lock">The screen lock</a></li>
+        <li><a href="#m-speech">Samantha's speech engine</a></li>
         <li><a href="#m-engine">The setup screen</a></li>
         <li><a href="#m-workspace">Your workspace folder</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -133,7 +134,7 @@
           <dt>This machine</dt><dd>What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk reads and writes, network, programs running and the workspace drive. Each bar has a pink slice for the harness (this app and every program it started) and a lavender slice for the rest. Charts of the last 2 minutes, a bar per processor core, every drive (yellow under 10% free, red under 5%) and the busiest programs. Network has no per-program counter, so it shows the whole machine. Nothing here leaves your computer.</dd>
           <dt>Admin</dt><dd>Your project's ActionHub: the kit's own Admin in a window of its own, with the Console (four lights, runs, runner keys), the Team board, Security, Server health, Page errors, Accounts, Invite codes, the inboxes, AI roles, the Reactor and Amazing3D. Press <strong>Open the Admin</strong> (after Setup). The first time, this page shows a one-time setup code (60 minutes): make the Admin's owner with it, a password and your authenticator. <strong>Stop it</strong> stops the Admin, and it stops when the app closes. It runs only when your project's kit matches this app's kit file for file, listens on this computer only, and its window cannot call the app or go anywhere else.</dd>
           <dt>Keys and vault</dt><dd>Whether your key vault is made and open, and a button to open it. See <a href="#h-keys">Where do my keys go?</a></dd>
-          <dt>Settings</dt><dd>The screen lock (see <a href="#m-lock">The screen lock</a>). 3D charts and VR mode switches are being built here.</dd>
+          <dt>Settings</dt><dd>The screen lock (see <a href="#m-lock">The screen lock</a>) and Samantha's speech engine (see <a href="#m-speech">Samantha's speech engine</a>). 3D charts and VR mode switches are being built here.</dd>
         </dl>
         <p>The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), Help and the user's manual, Samantha, the Harness Engineering and RHE write-up, what is coming next, the Key vault, <strong>Optional installs</strong> (extras such as the Amazing3D design studio, email through Resend or a local model in LM Studio: tick what you want, and each installs when its phase is built), Setup, and Play Shadows of the Corn.</p>
       </section>
@@ -152,6 +153,17 @@
         <p><strong>Wrong tries:</strong> after 3, each try waits longer, doubling up to 5 minutes. Restarting the app does not reset the wait.</p>
         <p><strong>Changing or turning it off:</strong> in Settings, type your current PIN or passcode (and an authenticator code if you have a vault), then <strong>Change it</strong> or <strong>Turn it off</strong>.</p>
         <p>The app keeps only a scrambled form of your PIN (an Argon2id hash), never the PIN itself.</p>
+      </section>
+
+      <section id="m-speech" data-words="speech engine voice speak talk read aloud kokoro tts text to speech install download offline model samantha hear her remove">
+        <h2>Samantha's speech engine</h2>
+        <p>Optional, and off until you turn it on in <strong>Settings</strong>. With it, Samantha can say anything, not only the lines recorded for this manual, in the same voice. It runs on your computer with no network and no key once it is installed.</p>
+        <ol>
+          <li>Open <strong>Settings</strong> in the side menu.</li>
+          <li>Press <strong>Turn on and install</strong>. The app downloads about 470 megabytes from fixed places and shows a progress bar with each step. Every file is checked against the fingerprint built into the app before it is used.</li>
+          <li>Press <strong>Hear her</strong> to try it.</li>
+        </ol>
+        <p>It takes about 420 megabytes on disk and about 800 megabytes of memory while she talks, and gives the memory back after 10 minutes of quiet. <strong>Turn off and remove</strong> deletes it. On Windows it needs the Microsoft Visual C++ runtime, which most computers already have.</p>
       </section>
 
       <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress">
@@ -230,7 +242,7 @@
 
       <section id="h-samantha" data-words="samantha chat chatbot assistant guide ask question talk help bot">
         <h2>Who is Samantha?</h2>
-        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page (or Menu, Ask Samantha) and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere. She also reads her answers aloud. Every sentence she can say was recorded once, offline, in the app's one voice, and ships inside the app, so nothing is spoken by a service. The speaker button at the top of her chat mutes her or brings her voice back.</p>
+        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page (or Menu, Ask Samantha) and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere. She also reads her answers aloud. Every sentence she can say was recorded once, offline, in the app's one voice, and ships inside the app, so nothing is spoken by a service. With the optional speech engine on, she can say anything else too, in the same voice and still offline. The speaker button at the top of her chat mutes her or brings her voice back.</p>
       </section>
 
       <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">

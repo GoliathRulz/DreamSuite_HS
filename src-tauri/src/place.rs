@@ -22,7 +22,7 @@ pub struct Settings {
 }
 
 /// The optional parts, by id. Only these ids are ever kept.
-pub const OPTIONAL: [&str; 6] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner"];
+pub const OPTIONAL: [&str; 7] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner", "speech"];
 
 pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();

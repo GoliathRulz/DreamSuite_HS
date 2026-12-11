@@ -11,6 +11,7 @@ mod machine;
 mod place;
 mod releases;
 mod rules;
+mod speech;
 mod totp;
 mod updates;
 mod install;
@@ -607,6 +608,126 @@ async fn admin_stop(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> R
     Ok(AdminInfo { running: false, ready: true, reason: None, kit: None, setup_code: None })
 }
 
+// SAMANTHA'S SPEECH ENGINE (optional part "speech", Goliath 2026-12-11: "let's go full"). See speech.rs.
+struct Speech { engine: Option<speech::Engine>, checked: bool }
+type SpeechState = std::sync::Arc<std::sync::Mutex<Speech>>;
+type SpeechBusy = std::sync::Arc<std::sync::atomic::AtomicBool>;
+
+fn speech_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("speech")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+fn speech_chosen(app: &tauri::AppHandle) -> Result<bool, String> {
+    Ok(place::read(&settings_file(app)?).optional.iter().any(|o| o == "speech"))
+}
+
+#[derive(Serialize)]
+struct SpeechInfo { offered: bool, chosen: bool, installed: bool, running: bool, installing: bool, download_mb: u64, version: String }
+
+/// Is the speech engine chosen, installed, running? Takes nothing.
+#[tauri::command]
+fn speech_status(app: tauri::AppHandle, st: tauri::State<'_, SpeechState>, busy: tauri::State<'_, SpeechBusy>) -> Result<SpeechInfo, String> {
+    let p = speech::pins();
+    let running = st.lock().map(|g| g.engine.is_some()).unwrap_or(false);
+    Ok(SpeechInfo {
+        offered: speech::platform().is_some(),
+        chosen: speech_chosen(&app)?,
+        installed: speech::installed(&speech_root(&app)?),
+        running,
+        installing: busy.load(std::sync::atomic::Ordering::SeqCst),
+        download_mb: speech::download_size(&p) / 1_000_000,
+        version: p.version,
+    })
+}
+
+/// Downloads and installs the pinned speech engine (only once the person has turned the part on). Takes nothing:
+/// every address, size and hash is compiled in. Progress goes to the window as `speech-progress`.
+#[tauri::command]
+async fn speech_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, busy: tauri::State<'_, SpeechBusy>) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    use tauri::Emitter;
+    unlocked(&lk)?;
+    if !speech_chosen(&app)? { return Err("Turn on Samantha's speech engine in Optional installs first.".into()); }
+    let p = speech::pins();
+    let want = speech::files(&p)?.clone();
+    if busy.swap(true, Ordering::SeqCst) { return Err("The speech engine is already installing.".into()); }
+    let say = |step: &str, pct: Option<u8>, done: bool, error: Option<String>| {
+        let _ = app.emit("speech-progress", install::Progress { id: "speech".into(), step: step.into(), pct, done, error });
+    };
+    let root = speech_root(&app)?;
+    let part = root.join(format!("{}.part", p.version));
+    let result = async {
+        let _ = std::fs::remove_dir_all(&part);
+        std::fs::create_dir_all(part.join("_dl")).map_err(|e| format!("cannot make the speech folder: {e}"))?;
+        let client = speech::client()?;
+        let total = speech::download_size(&p).max(1);
+        let mut got = 0u64;
+        let mut last_pct = 255u8;
+        for src in &p.sources {
+            let dl = part.join("_dl").join(&src.id);
+            speech::fetch(&client, src, &dl, |n| {
+                got += n;
+                let pct = ((got * 100) / total).min(99) as u8;
+                if pct != last_pct { last_pct = pct; say(&format!("Downloading {} of {} MB", got / 1_000_000, total / 1_000_000), Some(pct), false, None); }
+            }).await?;
+            say(&format!("Checked {}", src.id), Some(last_pct), false, None);
+            let (s2, d2, w2, part2) = (src.id.clone(), dl.clone(), want.clone(), part.clone());
+            let pins2 = speech::pins();
+            tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+                let src = pins2.sources.iter().find(|x| x.id == s2).ok_or("lost a source")?;
+                speech::extract(src, &d2, &part2, &w2)?;
+                let _ = std::fs::remove_file(&d2);
+                Ok(())
+            }).await.map_err(|e| format!("the install stopped: {e}"))??;
+        }
+        say("Checking every file", Some(99), false, None);
+        let (r2, part2) = (root.clone(), part.clone());
+        tauri::async_runtime::spawn_blocking(move || speech::finish(&r2, &part2, &speech::pins()))
+            .await.map_err(|e| format!("the install stopped: {e}"))??;
+        Ok::<(), String>(())
+    }.await;
+    busy.store(false, Ordering::SeqCst);
+    match result {
+        Ok(()) => { say("Installed", Some(100), true, None); Ok(()) }
+        Err(e) => { let _ = std::fs::remove_dir_all(&part); say("Not installed", None, true, Some(e.clone())); Err(e) }
+    }
+}
+
+/// Stops the engine and deletes the installed speech folder. Takes nothing.
+#[tauri::command]
+fn speech_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: tauri::State<'_, SpeechState>, busy: tauri::State<'_, SpeechBusy>) -> Result<(), String> {
+    unlocked(&lk)?;
+    if busy.load(std::sync::atomic::Ordering::SeqCst) { return Err("Wait for the install to finish.".into()); }
+    if let Ok(mut g) = st.lock() { g.engine = None; g.checked = false; }
+    let root = speech_root(&app)?;
+    if root.exists() { std::fs::remove_dir_all(&root).map_err(|e| format!("cannot remove the speech engine: {e}"))?; }
+    Ok(())
+}
+
+/// Samantha says one text (up to 600 characters) and the window gets a WAV back. The engine starts on first use
+/// (after every installed file is checked once in this run) and stops after 10 minutes with nothing said.
+#[tauri::command]
+async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: tauri::State<'_, SpeechState>, text: String) -> Result<tauri::ipc::Response, String> {
+    unlocked(&lk)?;
+    let text = speech::clean_text(&text)?;
+    if !speech_chosen(&app)? { return Err("Samantha's speech engine is off.".into()); }
+    let root = speech_root(&app)?;
+    if !speech::installed(&root) { return Err("Samantha's speech engine is not installed.".into()); }
+    let node = engine::node_path()?;
+    let st = st.inner().clone();
+    let pcm = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let mut g = st.lock().map_err(|_| "speech state is broken")?;
+        let p = speech::pins();
+        let dir = speech::version_dir(&root, &p);
+        if !g.checked { speech::verify(&dir, speech::files(&p)?)?; g.checked = true; }
+        if g.engine.is_none() { g.engine = Some(speech::Engine::start(&node, &dir)?); }
+        let r = g.engine.as_mut().ok_or("the speech engine did not start")?.say(&text);
+        if r.is_err() { g.engine = None; }
+        r
+    }).await.map_err(|e| format!("the speech engine stopped: {e}"))??;
+    Ok(tauri::ipc::Response::new(speech::wav(&pcm)))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -628,6 +749,17 @@ pub fn run() {
             app.manage(lk);
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
+            let sp: SpeechState = std::sync::Arc::new(std::sync::Mutex::new(Speech { engine: None, checked: false }));
+            app.manage(sp.clone());
+            let sb: SpeechBusy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            app.manage(sb);
+            // The speech engine gives its memory back after 10 minutes with nothing said.
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                if let Ok(mut g) = sp.lock() {
+                    if g.engine.as_ref().map(|e| e.last.elapsed() > speech::IDLE).unwrap_or(false) { g.engine = None; }
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -636,13 +768,15 @@ pub fn run() {
             workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_stop
+            admin_status, admin_open, admin_stop,
+            speech_status, speech_install, speech_remove, speech_say
         ])
         .build(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio")
         .run(|app, event| {
             // The Admin stops with the app.
             if let tauri::RunEvent::Exit = event {
+                if let Some(s) = app.try_state::<SpeechState>() { if let Ok(mut g) = s.lock() { g.engine = None; } }
                 if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
             }
         });

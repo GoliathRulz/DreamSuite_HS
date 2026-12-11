@@ -55,4 +55,17 @@ request, and so were Samantha's portrait (`ui/samantha.webp`), her poses (`docs/
 Samantha's voice is Kokoro 82M v1.0 (open weights, Apache 2.0), voice `af_heart` at speed 0.94, run offline with
 `kokoro-onnx` 0.6.1. Every line she can say in the chat was recorded ahead of time by `tools/samantha-voice.mjs` into
 `ui/voice/` (Opus clips, -16 LUFS); the app only plays them, and `npm test` fails when the help changes and the clips are
-behind. The app ships no speech model.
+behind. The installer ships no speech model.
+
+**Samantha's speech engine (optional).** Turned on in Settings, the app downloads the full Kokoro 82M v1.0 model and
+runs it on the computer, offline, so she can say anything in the same voice; lines without a clip go to it. What it
+downloads, and the licence of each part (see [docs/SPEECH.md](docs/SPEECH.md)):
+
+| Part | Licence | From |
+|---|---|---|
+| Kokoro 82M v1.0 model (`kokoro-v1.0.onnx`, full precision) and the `af_heart` voice | Apache 2.0 | kokoro-onnx (MIT) GitHub release `model-files-v1.0` |
+| ONNX Runtime 1.31.1 for Node, CPU only | MIT | npm `onnxruntime-node`, `onnxruntime-common` |
+| phonemizer 1.2.1 (words to sounds) | Apache 2.0, carrying eSpeak NG (GPL-3.0-or-later) | npm `phonemizer` |
+
+Every address, size and hash is pinned in `src-tauri/speech-pins.json` (written by `tools/speech-pins.mjs`). The Windows
+check is the hand-started `speech` workflow.

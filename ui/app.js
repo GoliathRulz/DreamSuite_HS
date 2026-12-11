@@ -880,6 +880,7 @@
     { id: 'local-lane', name: 'Local model lane', what: 'LM Studio on your own machine, no cloud key', phase: 'Phase 3' },
     { id: 'vr', name: 'VR checks', what: 'Headset tests for VR projects', phase: 'Phase 3' },
     { id: 'runner', name: 'Test runner', what: 'The gate\'s suites on a machine you pick', phase: 'Phase 3' },
+    { id: 'speech', name: 'Samantha\'s speech engine', what: 'She can say anything, offline, in the same voice (about 470 MB)', phase: 'Settings' },
   ];
   let chosen = [];
   let afterOpt = null;
@@ -892,7 +893,7 @@
       const box = document.createElement('input'); box.type = 'checkbox'; box.value = p.id; box.checked = chosen.includes(p.id);
       const t = document.createElement('span'); t.className = 'opt__t';
       const n = document.createElement('strong'); n.textContent = p.name;
-      const w = document.createElement('span'); w.textContent = p.what + '. ' + (chosen.includes(p.id) ? 'Chosen: installs in ' + p.phase + '.' : 'Arrives in ' + p.phase + '.');
+      const w = document.createElement('span'); w.textContent = p.what + '. ' + (p.id === 'speech' ? 'Install it from Settings, with a progress bar.' : chosen.includes(p.id) ? 'Chosen: installs in ' + p.phase + '.' : 'Arrives in ' + p.phase + '.');
       t.append(n, w); lab.append(box, t); li.append(lab); ul.append(li);
     });
     $('opt-step').hidden = !firstRun;
@@ -916,6 +917,7 @@
       try {
         chosen = await invoke('optional_set', { ids });
         dlg.close();
+        spLoad();
         if (afterOpt) { const f = afterOpt; afterOpt = null; f(); }
       } catch (err) { $('opt-error').textContent = String(err); $('opt-error').hidden = false; }
     });
@@ -1221,6 +1223,71 @@
     invoke('lock_status').then(lkDraw).catch(() => { $('lk-state').textContent = 'Could not be read'; });
   }
 
+
+  // SAMANTHA'S SPEECH ENGINE (Settings; Goliath, 2026-12-11: "let's go full"). Install turns the part on, then the app
+  // downloads the pinned files itself (nothing comes from the page) and reports each step as `speech-progress`.
+  let spInfo = null;
+  function spDraw(s, busy) {
+    spInfo = s;
+    const st = $('sp-state');
+    $('sp-mb').textContent = String(s.download_mb);
+    const installing = busy || s.installing;
+    if (!s.offered) { st.dataset.state = 'bad'; st.textContent = 'Not offered on this computer yet'; }
+    else if (installing) { st.dataset.state = 'busy'; st.textContent = 'Installing'; }
+    else if (s.chosen && s.installed) { st.dataset.state = 'ok'; st.textContent = 'On'; }
+    else if (s.installed) { st.dataset.state = 'busy'; st.textContent = 'Installed, turned off'; }
+    else { st.dataset.state = 'busy'; st.textContent = 'Off'; }
+    $('sp-install').hidden = !s.offered || installing || (s.chosen && s.installed);
+    $('sp-install').textContent = s.installed ? 'Turn on' : 'Turn on and install';
+    $('sp-try').hidden = !(s.chosen && s.installed) || installing;
+    $('sp-remove').hidden = !(s.chosen || s.installed) || installing;
+    $('sp-prog').hidden = !installing;
+  }
+  function spErr(x) { $('sp-err').textContent = x ? String(x) : ''; $('sp-err').hidden = !x; }
+  async function spLoad() { try { spDraw(await invoke('speech_status')); } catch (x) { $('sp-state').textContent = 'Could not be read'; } }
+  function wireSpeech() {
+    if (!$('sp-card')) return;
+    if (listen) listen('speech-progress', (e) => {
+      const p = e.payload;
+      $('sp-prog').hidden = false;
+      $('sp-step').textContent = p.error ? p.step + ': ' + p.error : p.step;
+      if (p.pct == null) $('sp-bar').removeAttribute('value'); else $('sp-bar').value = p.pct;
+      if (p.done) spLoad();
+    });
+    $('sp-install').addEventListener('click', async () => {
+      spErr('');
+      try {
+        if (!chosen.includes('speech')) chosen = await invoke('optional_set', { ids: chosen.concat(['speech']) });
+        if (spInfo && spInfo.installed) { spLoad(); return; }
+        spDraw(Object.assign({}, spInfo || {}, { chosen: true }), true);
+        $('sp-step').textContent = 'Starting the download'; $('sp-bar').value = 0;
+        await invoke('speech_install');
+      } catch (x) { spErr(x); }
+      spLoad();
+    });
+    $('sp-remove').addEventListener('click', async () => {
+      spErr('');
+      try {
+        chosen = await invoke('optional_set', { ids: chosen.filter((c) => c !== 'speech') });
+        await invoke('speech_remove');
+      } catch (x) { spErr(x); }
+      spLoad();
+    });
+    $('sp-try').addEventListener('click', async () => {
+      spErr('');
+      $('sp-try').disabled = true;
+      try {
+        const b = await invoke('speech_say', { text: 'Hi, I am Samantha. This is my voice, made right here on your computer, with no network at all.' });
+        const ctx = new AudioContext();
+        const buf = await ctx.decodeAudioData(b instanceof ArrayBuffer ? b : new Uint8Array(b).buffer);
+        const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+        src.onended = () => { $('sp-try').disabled = false; ctx.close(); };
+        src.start();
+      } catch (x) { spErr(x); $('sp-try').disabled = false; }
+    });
+    spLoad();
+  }
+
   // THE ADMIN (Studio 2, step 1): the kit's own Admin for the workspace's project, in a window of its own.
   function admDraw(st) {
     const p = $('adm-state');
@@ -1256,6 +1323,7 @@
     $('recheck').addEventListener('click', check);
     wireShell();
     wireLock();
+    wireSpeech();
     wireAdmin();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();

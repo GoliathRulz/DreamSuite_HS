@@ -160,9 +160,11 @@ mod tests {
     /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
     #[test]
     fn samantha_voice_matches_the_help_page() {
-        let help = include_bytes!("../../ui/help.html");
+        // Hashed with LF line ends, as tools/samantha-voice.mjs does: a Windows checkout turns them into CRLF (build
+        // run 23, 2026-12-11, failed only on that).
+        let help = String::from_utf8_lossy(include_bytes!("../../ui/help.html")).replace("\r\n", "\n");
         let lines = include_str!("../../ui/voice/lines.js");
-        let want = sha256_hex(help);
+        let want = sha256_hex(help.as_bytes());
         assert!(
             lines.contains(&format!("\"help_sha256\":\"{want}\"")),
             "ui/help.html changed after Samantha's voice was recorded: run node tools/samantha-voice.mjs --models <folder>"

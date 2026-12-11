@@ -12,7 +12,8 @@ fn main() {
                 "workspace_pick", "workspace_set", "workspace_reset", "gate_stats", "optional_set", "drive_space", "machine_health",
                 "updates_check", "updates_later", "updates_open", "updates_install",
                 "lock_status", "lock_now", "lock_open", "lock_set", "lock_off",
-                "admin_status", "admin_open", "admin_stop"])),
+                "admin_status", "admin_open", "admin_stop",
+                "speech_status", "speech_install", "speech_remove", "speech_say"])),
     )
     .expect("failed to run tauri-build");
 }

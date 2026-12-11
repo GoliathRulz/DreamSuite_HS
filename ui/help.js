@@ -103,37 +103,70 @@
   const q = document.getElementById('sam-q');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!sam || !launch || !log || !q || typeof A.build !== 'function' || typeof A.ask !== 'function') return;
-  // HER VOICE (Goliath, 2026-12-11: "use this voice for the Chatbot ... I want it completely offline"). She only ever
-  // says sentences from this page and a few fixed phrases, so each was spoken once ahead of time in the standard voice
-  // (tools/samantha-voice.mjs) and ships as a clip in ui/voice/. Here they are only played, in order; no speech engine,
-  // no network. The speaker button mutes her; nothing is kept after the page closes.
-  const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines ? window.SAMANTHA_VOICE.lines : null;
-  const vKeys = V ? Object.keys(V) : [];
+  // HER VOICE (Goliath, 2026-12-11: "use this voice for the Chatbot ... I want it completely offline"). The sentences of
+  // this page and a few fixed phrases were spoken once ahead of time in the standard voice (tools/samantha-voice.mjs)
+  // and ship as clips in ui/voice/. When the optional speech engine is installed and on (Settings, Goliath 2026-12-11:
+  // "let's go full"), anything without a clip is spoken by the engine inside the app (offline, same voice); the next
+  // sentence is made while the one before plays. The speaker button mutes her; nothing is kept after the page closes.
+  const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines ? window.SAMANTHA_VOICE.lines : {};
+  const vKeys = Object.keys(V);
   const vBtn = document.getElementById('sam-voice');
-  let speak = !!V; let queue = []; let player = null;
+  const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+  let engine = false;
+  let speak = true; let queue = []; let player = null; let src = null; let ctx = null; let gen = 0;
   const cut = (t) => (String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)]).map((s) => s.trim()).filter(Boolean);
+  const bare = (t) => String(t).trim().replace(/^\.\.\./, '').replace(/\.\.\.$/, '').trim();
   function clipFor(t) {
-    const s = String(t).trim().replace(/^\.\.\./, '').replace(/\.\.\.$/, '').trim();
+    const s = bare(t);
     if (!s) return null;
     if (V[s]) return V[s];
     const k = vKeys.find((x) => x.startsWith(s));
     return k ? V[k] : null;
   }
-  function hush() { queue = []; if (player) { player.onended = null; player.pause(); player = null; } }
+  function hush() {
+    gen++; queue = [];
+    if (player) { player.onended = null; player.pause(); player = null; }
+    if (src) { src.onended = null; try { src.stop(); } catch (e) { /* already stopped */ } src = null; }
+  }
+  function made(item) {
+    if (!item.p) {
+      ctx = ctx || new AudioContext();
+      item.p = invoke('speech_say', { text: item.text }).then((b) => ctx.decodeAudioData(b instanceof ArrayBuffer ? b : new Uint8Array(b).buffer));
+      item.p.catch(() => {});
+    }
+    return item.p;
+  }
   function next() {
-    const f = queue.shift();
-    if (!f) { player = null; return; }
-    player = new Audio('voice/' + f);
-    player.onended = next;
-    player.play().catch(() => { player = null; queue = []; });
+    const my = gen;
+    const item = queue.shift();
+    if (!item) { player = null; return; }
+    if (item.text) made(item);
+    if (queue[0] && queue[0].text) made(queue[0]);
+    if (item.clip) {
+      player = new Audio('voice/' + item.clip);
+      player.onended = next;
+      player.play().catch(() => { player = null; queue = []; });
+      return;
+    }
+    made(item).then((buf) => {
+      if (my !== gen) return;
+      src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+      src.onended = () => { src = null; if (my === gen) next(); };
+      src.start();
+    }).catch(() => { if (my === gen) next(); });
   }
   function say(texts) {
     hush();
-    if (!speak || !V) return;
-    queue = texts.flatMap((t) => { const whole = clipFor(t); return whole ? [whole] : cut(t).map(clipFor).filter(Boolean); });
+    if (!speak) return;
+    queue = texts.flatMap((t) => {
+      const whole = clipFor(t);
+      if (whole) return [{ clip: whole }];
+      return cut(t).map((s) => { const c = clipFor(s); return c ? { clip: c } : (engine && bare(s) ? { text: bare(s) } : null); }).filter(Boolean);
+    });
     next();
   }
-  if (vBtn && V) {
+  function showButton() {
+    if (!vBtn || !vBtn.hidden) return;
     vBtn.hidden = false;
     vBtn.addEventListener('click', () => {
       speak = !speak;
@@ -142,6 +175,8 @@
       if (!speak) hush();
     });
   }
+  if (vKeys.length) showButton();
+  if (invoke) invoke('speech_status').then((s) => { engine = !!(s && s.chosen && s.installed); if (engine) showButton(); }).catch(() => {});
   function bubble(who, parts) {
     const li = document.createElement('li');
     li.className = 'sam__msg sam__msg--' + who;

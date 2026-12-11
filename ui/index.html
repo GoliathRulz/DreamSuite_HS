@@ -386,6 +386,21 @@
             </form>
             <p class="hint">Also opens with your vault's authenticator code while the vault is open, or with the vault's passphrase and a code if you forget the PIN.</p>
           </div>
+          <div class="card form" id="sp-card">
+            <h3>Samantha's speech engine</h3>
+            <p class="hint">Optional. With it, Samantha can say anything, not just the lines recorded for the manual, in the same voice: Kokoro, full quality, run on this computer with no network and no key. It is a <span id="sp-mb">470</span> MB download, checked file by file before it is used.</p>
+            <p><span class="pill" id="sp-state" data-state="busy">Checking</span></p>
+            <div class="sp-prog" id="sp-prog" hidden>
+              <progress id="sp-bar" max="100"></progress>
+              <span class="hint" id="sp-step" aria-live="polite"></span>
+            </div>
+            <div class="lk-acts">
+              <button type="button" class="go" id="sp-install">Turn on and install</button>
+              <button type="button" class="ghost" id="sp-try" hidden>Hear her</button>
+              <button type="button" class="ghost" id="sp-remove" hidden>Turn off and remove</button>
+            </div>
+            <p class="error" id="sp-err" role="alert" hidden></p>
+          </div>
           <div class="card">
             <h3>3D and VR</h3>
             <p class="hint">Being built: switches for 3D charts and for VR mode, which turns on by itself when a Meta Quest is connected through Mixed Reality Link.</p>

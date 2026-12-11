@@ -59,7 +59,8 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 **Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. To chat with
 her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key. She reads
 her answers aloud in the app's one voice: each sentence was recorded once, offline, and ships inside the app. The speaker
-button at the top of her chat mutes her.
+button at the top of her chat mutes her. With the optional speech engine on (section 8b), she can say anything, in the
+same voice, still offline.
 
 ![The slim menu](manual/img/slim.jpg)
 
@@ -195,6 +196,20 @@ The app keeps only an Argon2id hash of the PIN, never the PIN itself.
 
 ![The lock screen](manual/img/lock.jpg)
 
+## 8b. Samantha's speech engine
+
+Optional, and off until you turn it on. It lets Samantha say anything, not only the lines recorded for this manual, in
+the same voice. It runs on your computer with no network and no key once it is installed.
+
+1. Open **Settings**.
+2. Press **Turn on and install**. The app downloads about 470 MB from fixed addresses (GitHub and the npm registry) and
+    shows a progress bar and each step. Every file is checked against the hash built into the app before it is used.
+3. Press **Hear her** to try it.
+
+It takes about 420 MB on disk and about 800 MB of memory while she talks; it gives the memory back after 10 minutes
+with nothing said. **Turn off and remove** deletes it. On Windows it needs the Microsoft Visual C++ runtime, which most
+computers already have.
+
 ## 9. Updates
 
 The app checks GitHub when it starts and every 6 hours for:
@@ -255,6 +270,7 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 | Setup lists "0 of 0 steps" | Update to the newest build; older builds had a Windows path bug |
 | Install now says the release is not signed | Expected until the owner's signing key is set up |
 | The lock screen will not take my PIN | Use **Vault passphrase** with a code. After 3 wrong tries each waits longer |
+| The speech engine "did not start" | On Windows, install the Microsoft Visual C++ Redistributable (x64) from Microsoft, then press Hear her again |
 | Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
 
 ## 14. Coming next
@@ -268,5 +284,6 @@ automatic review of every interface on every device at set points on the line; a
 ## Credits
 
 Built on the Harness Kit and Reactive Harness Engineering (Apache 2.0). RHE was founded by Michael Frenchik. Amazing3D
-(Apache 2.0) from github.com/GoliathRulz/Amazing3D. The landscape banners and Samantha's look, poses and portrait were made for
+(Apache 2.0) from github.com/GoliathRulz/Amazing3D. Samantha's voice: Kokoro 82M (Apache 2.0); the optional speech engine
+also uses ONNX Runtime (MIT) and eSpeak NG (GPL-3.0-or-later) through phonemizer (Apache 2.0). The landscape banners and Samantha's look, poses and portrait were made for
 this app with Google's Gemini image model at the owner's request; the app itself makes no pictures.

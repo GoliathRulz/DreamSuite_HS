@@ -90,7 +90,8 @@ try {
       '-af', 'afade=t=in:d=0.03,areverse,afade=t=in:d=0.06,areverse', '-c:a', 'libopus', '-b:a', '24k', '-ac', '1', path.join(outDir, name)]);
     lines[shown[i]] = name;
   });
-  const helpSha = crypto.createHash('sha256').update(fs.readFileSync(helpFile)).digest('hex');
+  // LF line ends, so a Windows checkout (CRLF) gives the same hash (src-tauri/src/manifest.rs does the same).
+const helpSha = crypto.createHash('sha256').update(fs.readFileSync(helpFile, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
   fs.writeFileSync(path.join(outDir, 'lines.js'), '// Written by tools/samantha-voice.mjs: never edit by hand. Each line Samantha can say -> its clip in this folder.\n' +
     `window.SAMANTHA_VOICE = ${JSON.stringify({ help_sha256: helpSha, voice: VOICE, speed: SPEED, engine: 'Kokoro 82M v1.0 (kokoro-onnx 0.6.1), offline', lines }, null, 0)};\n`);
   const bytes = fs.readdirSync(outDir).reduce((a, f) => a + fs.statSync(path.join(outDir, f)).size, 0);
