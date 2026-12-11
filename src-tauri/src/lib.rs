@@ -4,6 +4,7 @@
 //! a flag. The vault commands (Phase 1) take only a passphrase, a six-digit code, a key's name and its value; the vault
 //! file's place is fixed by the app. See docs/THREAT-MODEL.md.
 
+mod admin;
 pub mod engine;
 pub mod manifest;
 mod machine;
@@ -542,6 +543,70 @@ async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, curre
     vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await
 }
 
+// THE ADMIN (admin.rs): the kit's generic ActionHub, for the workspace's project, in a window of its own.
+type AdminState = std::sync::Arc<std::sync::Mutex<Option<admin::Running>>>;
+
+#[derive(Serialize)]
+struct AdminInfo { running: bool, ready: bool, reason: Option<String>, kit: Option<String>, setup_code: Option<String> }
+
+fn admin_lock(a: &AdminState) -> Result<std::sync::MutexGuard<'_, Option<admin::Running>>, String> {
+    a.lock().map_err(|_| "the Admin state stopped after an error; restart the app".to_string())
+}
+
+/// Whether the project's Admin is running, and whether it could start (the project's harness matches this app's kit).
+#[tauri::command]
+async fn admin_status(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    let (running, setup_code) = { let mut g = admin_lock(a.inner())?; let up = g.as_mut().map(|r| r.alive()).unwrap_or(false); if !up { *g = None; } (up, g.as_ref().and_then(|r| r.setup_code())) };
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let check = root.and_then(|r| { let ws = workspace::Workspace::open(&r)?; let p = ws.resolve("projects")?; admin::verify_install(&kit, &p.join("harness")) });
+        Ok(match check { Ok(v) => AdminInfo { running, ready: true, reason: None, kit: Some(v), setup_code }, Err(e) => AdminInfo { running, ready: false, reason: Some(e), kit: None, setup_code } })
+    }).await.map_err(|e| format!("the Admin check stopped: {e}"))?
+}
+
+/// Starts the project's Admin if needed and shows it in its own window. The window is a plain page on 127.0.0.1:
+/// it may not call any app command, and it may not leave the Admin's own address.
+#[tauri::command]
+async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    unlocked(&lk)?;
+    let alive = { let mut g = admin_lock(a.inner())?; let up = g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }); if up.is_none() { *g = None; } up };
+    let port = match alive {
+        Some(p) => p,
+        None => {
+            let kit = kit_dir(&app)?;
+            let root = chosen_root(&app)?;
+            let node = engine::node_path()?;
+            let run = tauri::async_runtime::spawn_blocking(move || {
+                let ws = workspace::Workspace::open(&root)?;
+                let p = ws.resolve("projects")?;
+                admin::start(&node, &kit, &p)
+            }).await.map_err(|e| format!("the Admin start stopped: {e}"))??;
+            let port = run.port;
+            *admin_lock(a.inner())? = Some(run);
+            port
+        }
+    };
+    let url = format!("http://127.0.0.1:{port}/");
+    if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    let target: tauri::Url = url.parse().map_err(|e| format!("bad Admin address: {e}"))?;
+    tauri::WebviewWindowBuilder::new(&app, "admin", tauri::WebviewUrl::External(target))
+        .title("DreamSuite Admin")
+        .inner_size(1280.0, 860.0)
+        .on_navigation(move |u| u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port() == Some(port))
+        .build()
+        .map_err(|e| format!("could not open the Admin window: {e}"))?;
+    Ok(AdminInfo { running: true, ready: true, reason: None, kit: None, setup_code: None })
+}
+
+/// Stops the project's Admin and closes its window.
+#[tauri::command]
+async fn admin_stop(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    if let Some(mut r) = admin_lock(a.inner())?.take() { r.stop(); }
+    Ok(AdminInfo { running: false, ready: true, reason: None, kit: None, setup_code: None })
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -561,6 +626,8 @@ pub fn run() {
             app.manage(busy);
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
+            let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(adm);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -568,8 +635,15 @@ pub fn run() {
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
-            lock_status, lock_now, lock_open, lock_set, lock_off
+            lock_status, lock_now, lock_open, lock_set, lock_off,
+            admin_status, admin_open, admin_stop
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running DreamSuite Harness Studio");
+        .build(tauri::generate_context!())
+        .expect("error while running DreamSuite Harness Studio")
+        .run(|app, event| {
+            // The Admin stops with the app.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
+            }
+        });
 }

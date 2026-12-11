@@ -73,7 +73,7 @@
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-tools" data-grp="tools"><span>Tools</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-tools">
-        <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
         <button type="button" class="nav__b" data-go="a3d" data-tone="gold" title="Amazing3D"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2l9 5-9 5-9-5z"/><path d="M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span class="nav__l">Amazing3D</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="pc" data-tone="gold" title="This machine"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 5h18v11H3z"/><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span class="nav__l">This machine</span></button>
         <button type="button" class="nav__b" data-go="keys" data-tone="gold" title="Keys and vault"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z"/></svg></span><span class="nav__l">Keys and vault</span></button>
@@ -309,12 +309,33 @@
           <ul><li>Decision tables with every row, checked for shape</li><li>Rows the harness learned, waiting for your OK</li></ul>
         </div>
       </section>
-      <section class="view coming" data-view="admin" aria-labelledby="h-admin" hidden>
+      <section class="view admin" data-view="admin" aria-labelledby="h-admin" hidden>
         <h2 class="sr" id="h-admin">Admin</h2>
-        <div class="coming__card">
-          <p class="coming__tag">Being built</p>
-          <p>Comes from the kit's Admin (it has these tiles today).</p>
-          <ul><li>Security audit, server health, page errors</li><li>Accounts, access requests, invite codes</li><li>Contact, help desk and feedback inboxes, AI roles</li></ul>
+        <div class="home__grid">
+          <div class="card">
+            <h3>Your project's Admin</h3>
+            <p class="hint">The kit's own Admin, the ActionHub of your project, opens in a window of its own. It holds the Console (the four lights, the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors, Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.</p>
+            <p><span class="pill" id="adm-state" data-state="busy">Checking</span></p>
+            <div class="adm-code" id="adm-code-box" hidden>
+              <p>No owner yet. In the Admin window, make the owner with this one-time setup code (good for 60 minutes):</p>
+              <p class="adm-code__v" id="adm-code"></p>
+            </div>
+            <p class="error" id="adm-err" role="alert" hidden></p>
+            <div class="lk-acts">
+              <button type="button" class="go" id="adm-open">Open the Admin</button>
+              <button type="button" class="ghost" id="adm-stop" hidden>Stop it</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>How it is kept safe</h3>
+            <ul class="hint plain">
+              <li>It runs your project's own copy of the kit, and only when every file there matches the kit this app carries.</li>
+              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it.</li>
+              <li>Its window can only show the Admin: it cannot call the app, and it cannot go to any other address.</li>
+              <li>It has its own owner sign-in, a password and your authenticator, made the first time you open it.</li>
+              <li>It stops when you press Stop it, or when the app closes.</li>
+            </ul>
+          </div>
         </div>
       </section>
       <section class="view coming" data-view="a3d" aria-labelledby="h-a3d" hidden>

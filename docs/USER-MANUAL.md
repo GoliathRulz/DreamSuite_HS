@@ -52,7 +52,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
-| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. A section marked **soon** is an ActionHub part still being brought in |
+| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. A section marked **soon** is an ActionHub part still being brought in; until then the **Admin** section opens the kit's own Admin, which has most of them |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -125,6 +125,22 @@ the workspace drive. Pink is the harness (this app and every program it started)
 per-program counter, so it shows the whole machine. Nothing here leaves your computer.
 
 ![This machine](manual/img/pc.jpg)
+
+### Admin
+
+Your project's ActionHub: the kit's own Admin, opened in a window of its own. It holds the Console (the four lights,
+the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors,
+Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.
+
+1. Open **Admin** and press **Open the Admin**. Your project must be set up first (Setup).
+2. The first time, the page shows a **one-time setup code** (good for 60 minutes). In the Admin window, make the owner
+   with it: a name, a password and your authenticator app.
+3. Sign in to the Admin with that password and a code whenever you open it.
+4. **Stop it** stops the Admin; it also stops when the app closes.
+
+It runs only when your project's copy of the kit matches the kit this app carries, file for file, listens on this
+computer only, and its window cannot call the app or go to any other address. If your project has another kit
+version, the page says so: upgrade the project's kit first.
 
 ### Keys and vault
 

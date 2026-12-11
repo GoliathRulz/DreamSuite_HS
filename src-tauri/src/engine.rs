@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 const LIMIT: Duration = Duration::from_secs(30);
 /// The only variables the engine inherits. Keys never ride the environment wholesale.
-const KEEP_ENV: [&str; 9] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOME", "USERPROFILE", "TEMP", "TMP", "LANG", "ComSpec"];
+pub(crate) const KEEP_ENV: [&str; 9] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOME", "USERPROFILE", "TEMP", "TMP", "LANG", "ComSpec"];
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Step {

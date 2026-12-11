@@ -32,6 +32,8 @@ pub fn read_source(kit: &Path) -> Result<Source, String> {
     serde_json::from_str(&text).map_err(|e| format!("{SOURCE_FILE} is not valid: {e}"))
 }
 
+pub fn sha256_hex(bytes: &[u8]) -> String { hex::encode(Sha256::digest(bytes)) }
+
 fn sha256_file(p: &Path) -> Result<String, String> {
     let bytes = fs::read(p).map_err(|e| format!("cannot read {}: {e}", p.display()))?;
     Ok(hex::encode(Sha256::digest(&bytes)))

@@ -96,7 +96,7 @@
     rules: ['Rules', 'Every rule in your harness, searchable and filtered by area.', 'night', 'Search any word, or pick areas. Open a rule to read all of it.'],
     reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
     rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
-    admin: ['Admin', 'Security, health, errors, accounts, codes, inboxes, AI roles.', 'aurora', 'This section is being built. It comes from the kit\'s own Admin.'],
+    admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
     keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
@@ -1221,6 +1221,29 @@
     invoke('lock_status').then(lkDraw).catch(() => { $('lk-state').textContent = 'Could not be read'; });
   }
 
+  // THE ADMIN (Studio 2, step 1): the kit's own Admin for the workspace's project, in a window of its own.
+  function admDraw(st) {
+    const p = $('adm-state');
+    p.style.animation = 'none';
+    if (st.running) { p.dataset.state = 'ok'; p.textContent = 'Running'; }
+    else if (st.ready) { p.dataset.state = 'busy'; p.textContent = 'Ready to open' + (st.kit ? ', kit ' + st.kit : ''); }
+    else { p.dataset.state = 'bad'; p.textContent = 'Cannot open yet'; }
+    $('adm-err').textContent = st.reason || ''; $('adm-err').hidden = !st.reason;
+    $('adm-open').disabled = !st.ready; $('adm-open').textContent = st.running ? 'Show the Admin' : 'Open the Admin';
+    $('adm-stop').hidden = !st.running;
+    $('adm-code-box').hidden = !st.setup_code; $('adm-code').textContent = st.setup_code || '';
+  }
+  async function admRead() { try { admDraw(await invoke('admin_status')); } catch (err) { admDraw({ running: false, ready: false, reason: String(err) }); } }
+  function wireAdmin() {
+    $('adm-open').addEventListener('click', async () => {
+      $('adm-open').disabled = true; const p = $('adm-state'); p.dataset.state = 'busy'; p.textContent = 'Starting';
+      try { await invoke('admin_open'); } catch (err) { $('adm-err').textContent = String(err); $('adm-err').hidden = false; }
+      admRead(); setTimeout(admRead, 1500);
+    });
+    $('adm-stop').addEventListener('click', async () => { try { admDraw(await invoke('admin_stop')); } catch (err) { $('adm-err').textContent = String(err); $('adm-err').hidden = false; } admRead(); });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'admin') admRead(); });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -1233,6 +1256,7 @@
     $('recheck').addEventListener('click', check);
     wireShell();
     wireLock();
+    wireAdmin();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });
