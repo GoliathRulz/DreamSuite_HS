@@ -13,12 +13,14 @@ a { color: #3f6fb5; text-decoration: none; }
 code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.8pt; background: #f3effd; padding: 0 3px; border-radius: 3px; }
 pre { background: #1d1550; color: #efeaff; padding: 8pt 10pt; border-radius: 6pt; font-size: 8.6pt; white-space: pre-wrap; page-break-inside: avoid; }
 pre code { background: none; color: inherit; padding: 0; }
-table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9pt; page-break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9pt; }
+tr { page-break-inside: avoid; }
 th { background: #efe8ff; color: #2d1f6e; text-align: left; }
 th, td { border: 1px solid #dcd2f7; padding: 4pt 6pt; vertical-align: top; }
 figure { margin: 8pt 0 12pt; page-break-inside: avoid; }
-figure img { width: 100%; border-radius: 6pt; border: 1px solid #d8cdf5; }
-figcaption { font-size: 8.5pt; color: #6b5fa8; margin-top: 3pt; }
+figure { text-align: center; }
+figure img { max-width: 100%; max-height: 80mm; border-radius: 6pt; border: 1px solid #d8cdf5; }
+figcaption { text-align: left; font-size: 8.5pt; color: #6b5fa8; margin-top: 3pt; }
 li { margin: 2pt 0; }
 .cover { page: first; position: relative; height: 297mm; width: 210mm; overflow: hidden; background: #140d3d; page-break-after: always; color: #fff; }
 .cover-art { position: absolute; top: 0; left: -70mm; height: 228mm; width: auto; }

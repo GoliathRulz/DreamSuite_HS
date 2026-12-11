@@ -45,7 +45,13 @@ def says(html):
             continue
         aside = (f'<aside class="sam-says"><span class="sam-box"><span class="sam-bubble"><b>Samantha</b>{spot["line"]}</span>'
                  f'<img src="img/samantha-{spot["pose"]}.png" alt=""></span></aside>')
-        html = html[:tag.end()] + aside + html[tag.end():]
+        # She stands beside text, never beside a screenshot or table: a full-width figure cannot sit next to her and
+        # would be pushed down, leaving a gap. So she goes in front of the section's first plain paragraph or list.
+        nxt = re.search(r'<h[12] ', html[tag.end():])
+        end = tag.end() + (nxt.start() if nxt else len(html) - tag.end())
+        spot_at = re.search(r'<(p|ol|ul)>', html[tag.end():end])
+        at = tag.end() + spot_at.start() if spot_at else tag.end()
+        html = html[:at] + aside + html[at:]
     return html
 
 
