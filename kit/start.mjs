@@ -54,13 +54,15 @@ export function interfaceOf(target) {
 }
 const DEVICES_SUITE = 'check:devices';
 const DEVICES_SCRIPT = 'node harness/adaptive/adaptive-run.mjs --config adaptive.config.mjs';
-/** Device review as the repository has it: the config, the script and the suite. */
+const PLAY_SCRIPT = 'playtest';
+const PLAY_RUN = 'node harness/playtest/play.mjs --config adaptive.config.mjs';
+/** Device review as the repository has it: the config, the script and the suite, and the play tester's script. */
 export function devicesOf(target) {
   let scripts = {};
   try { scripts = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')).scripts || {}; } catch (err) { scripts = {}; }
   const cfg = readJson(path.join(target, 'harness.config.json')) || {};
   const inSuites = cfg.suites === 'package.json' ? !!scripts[DEVICES_SUITE] : Array.isArray(cfg.suites) && cfg.suites.includes(DEVICES_SUITE);
-  return { config: fs.existsSync(path.join(target, 'adaptive.config.mjs')), script: !!scripts[DEVICES_SUITE], suite: inSuites };
+  return { config: fs.existsSync(path.join(target, 'adaptive.config.mjs')), script: !!scripts[DEVICES_SUITE], suite: inSuites, play: !!scripts[PLAY_SCRIPT] || !fs.existsSync(path.join(target, 'harness', 'playtest')) };
 }
 /** The device walk's starting config for a folder of static pages: every value a plain string, nothing run from it. */
 export function devicesConfig(name, ui) {
@@ -113,8 +115,9 @@ export function steps(target) {
   add('github', 'GitHub\'s settings', choices.github ? 'done' : 'todo', gh ? gh.owner + '/' + gh.repo : 'no GitHub remote named origin yet', { gh });
   const ui = interfaceOf(target);
   const dv = devicesOf(target);
-  add('devices', 'Device review', !ui || (dv.config && dv.script && dv.suite) ? 'done' : 'todo',
-    !ui ? 'no pages found (no index.html in ' + PAGE_FOLDERS.join(', ') + '): nothing to review' : dv.config && dv.script && dv.suite ? 'pages in ' + ui.folder + ': phones, tablets, laptops and desktops at every precheck and gate (' + DEVICES_SUITE + ')' : 'pages in ' + ui.folder + ', not reviewed on devices yet',
+  const dvDone = dv.config && dv.script && dv.suite && dv.play;
+  add('devices', 'Device review', !ui || dvDone ? 'done' : 'todo',
+    !ui ? 'no pages found (no index.html in ' + PAGE_FOLDERS.join(', ') + '): nothing to review' : dvDone ? 'pages in ' + ui.folder + ': phones, tablets, laptops and desktops at every precheck and gate (' + DEVICES_SUITE + '), and the play tester (npm run ' + PLAY_SCRIPT + ')' : 'pages in ' + ui.folder + ', not reviewed on devices yet',
     { ui, devices: dv });
   const report = fs.existsSync(path.join(target, 'harness', 'SETUP-REPORT.md'));
   add('proof', 'The proof', report && choices.proof ? 'done' : 'todo', report && choices.proof ? 'the selftest passed ' + choices.proof : 'not run yet');
@@ -269,10 +272,13 @@ export function createSetup(opts) {
       if (!fs.existsSync(conf)) { fs.writeFileSync(conf, devicesConfig(cfg.project || path.basename(target), ui)); done.push('adaptive.config.mjs'); }
       pkg.scripts = pkg.scripts || {};
       if (!pkg.scripts[DEVICES_SUITE]) { pkg.scripts[DEVICES_SUITE] = DEVICES_SCRIPT; writeJson(pkgFile, pkg); done.push('package.json ' + DEVICES_SUITE); }
+      if (fs.existsSync(path.join(target, 'harness', 'playtest', 'play.mjs')) && !pkg.scripts[PLAY_SCRIPT]) { pkg.scripts[PLAY_SCRIPT] = PLAY_RUN; writeJson(pkgFile, pkg); done.push('package.json ' + PLAY_SCRIPT); }
       if (Array.isArray(cfg.suites) && !cfg.suites.includes(DEVICES_SUITE)) { cfg.suites.push(DEVICES_SUITE); writeJson(cfgFile, cfg); done.push('harness.config.json suites'); }
       const ign = path.join(target, '.gitignore');
-      const ignText = fs.existsSync(ign) ? fs.readFileSync(ign, 'utf8') : '';
-      if (!/^\/?adaptive-report\/?$/m.test(ignText)) { fs.writeFileSync(ign, ignText + (ignText && !ignText.endsWith('\n') ? '\n' : '') + 'adaptive-report/\n'); done.push('.gitignore adaptive-report/'); }
+      for (const folder of ['adaptive-report', 'playtest-report']) {
+        const ignText = fs.existsSync(ign) ? fs.readFileSync(ign, 'utf8') : '';
+        if (!new RegExp('^\\/?' + folder + '\\/?$', 'm').test(ignText)) { fs.writeFileSync(ign, ignText + (ignText && !ignText.endsWith('\n') ? '\n' : '') + folder + '/\n'); done.push('.gitignore ' + folder + '/'); }
+      }
       return json(res, 200, { ok: true, done, needs: 'npm i -D playwright && npx playwright install chromium' });
     }
     if (p === '/api/proof') {

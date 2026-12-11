@@ -10,7 +10,8 @@
 // map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too many
 // tries, a run of the wrong shape); the installer (and that a second install changes nothing it should not); and the
 // precheck end to end in a real repository (a first run, a kept pass, a change that reruns it, a skipped part that is
-// not a pass, and the refusal on a production host); and the Admin, the Team board and the setup page (selftest/admin.mjs).
+// not a pass, and the refusal on a production host); the Admin, the Team board and the setup page (selftest/admin.mjs);
+// and the play tester's picker, runtime and report on a made-up game (selftest/playtest.mjs).
 // Exit 1 on any failure.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,6 +39,7 @@ import { partsSelftest } from './parts.mjs';
 import { checkoutBytesSelftest } from './checkout-bytes.mjs';
 import { headlessEnvironmentSelftest } from './headless-environment.mjs';
 import { greenReceiptSelftest } from './green-receipt.mjs';
+import { playtestSelftest } from './playtest.mjs';
 import { scopeSkipSelftest } from './scope-skip.mjs';
 import { harnessAskSelftest } from './harness-ask.mjs';
 import { speechSelftest } from './speech.mjs';
@@ -60,6 +62,7 @@ try {
   harnessAskSelftest(check);
   await speechSelftest(check);
   await speedSelftest(check);
+  await playtestSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
     JSON.stringify(addedLiterals(['/old'], ['/old', '/new/a.jpg', '!/new/', '/new/*.png', '/dir/'])) === '["new/a.jpg"]');

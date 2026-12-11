@@ -41,6 +41,7 @@ and the board stay; the next start prints a new setup code.
 | Requirements channels | `channels:read` | yes | One place per goal: your seed, the contract an AI drafts, your approval, its pull requests, merges and deploys (`harness/CHANNELS.md`) |
 | Releases | `releases:read` | yes | The major releases, read from your release notes: what changed for users, what a returning user sees, why each is major |
 | Device review | `devices:read` | yes | Your pages as phones, tablets, laptops and desktops (and headsets when VR is on): the last check's pictures and what it found |
+| Play tests | `playtest:read` | yes | The play tester's runs: screens, what went wrong and your game's numbers over time, live while it plays |
 | Security | `security:read` | yes | The monthly security audit of the Admin, the repository and the live site, what to fix, the running log |
 | Server health | `server:read` | yes | Uptime and outages over 30 days, the smoke test after each deploy, this machine's memory, CPU and disk (backups: a later version) |
 | Page errors | `errors:read` | yes | What broke in your users' browsers, grouped |
@@ -188,6 +189,15 @@ review step adds for a project with pages): each device and screen with its pict
 filters by kind of device and screen. It reads only `adaptive-report/results.json` and the pictures beside it, and the
 headset stand-ins' pictures in `vr-report/` when the VR checks keep them (`node harness/vr/run.mjs --shots vr-report`).
 A picture is served by its number in that list, never by a name from the page, and only from inside those two folders.
+
+## Play tests
+
+`/playtest.html` shows the play tester's runs (`harness/playtest/`, `npm run playtest`), newest first, with filters by
+game and result and 15 to a page. Pick one for its numbers over time (screens found, moves made, moves that changed
+something, and each number the project's harness reads, one small chart each), what it found, its moves and its
+pictures. A run that is playing is read again every 2 seconds. It reads only `playtest-report/` (`latest.json`, and
+each run's `report.json` or `live.json`), only when that folder is inside the project; a picture is served by its
+number in the run's list, JPEG only, never by a name from the page.
 
 ## Your live site
 

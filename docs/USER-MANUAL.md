@@ -129,6 +129,20 @@ per-program counter, so it shows the whole machine. Nothing here leaves your com
 
 ![This machine](manual/img/pc.jpg)
 
+### Play tester
+
+Your game played on this computer by the kit's play tester: it opens your pages in a real browser at phone and
+computer sizes, presses every control it can reach, picks every move here with no AI and no key, and keeps what went
+wrong and your game's own numbers (coins, health, a score: whatever your project's play script reads). A project with
+pages gets it from **Let the app do it**; run it in the project with `npm run playtest` (Playwright's Chromium once).
+Runs show here while they play.
+
+The list shows every run, newest first, 12 at a time, with **Game** and **Result** filters; a green dot is a run
+playing now, and its screen is read again every 2 seconds. Pick a run for its counts, its numbers over time, what it
+found, every move it made and the screens it found. **3D view** shows each number as a glowing wall in its own lane
+(drag to turn it, scroll to zoom; each lane is scaled to its own range, to show its shape); **Flat view** gives one
+small chart per number with exact values. The app only reads the play tester's reports; it starts no run itself.
+
 ### Device review
 
 How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
@@ -291,10 +305,9 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 ## 14. Coming next
 
 Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
-Reactor, Admin, the play tester and the VR test yard); a play tester screen with live balancing numbers and 3D charts;
-3D views on charts; a live map of a run's suites and how they connect; windows you can pull out onto any monitor;
-and optional VR with a Meta Quest 3
-(the PC's screens in the headset through Mixed Reality Link, later room-scale through Meta Horizon Link).
+Reactor and the VR test yard); 3D views on the other charts; a live map of a run's suites and how they connect;
+windows you can pull out onto any monitor; and optional VR with a Meta Quest 3 (the PC's screens in the headset
+through Mixed Reality Link, later room-scale through Meta Horizon Link).
 
 ## Credits
 

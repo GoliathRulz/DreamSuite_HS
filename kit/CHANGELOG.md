@@ -7,6 +7,33 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.5.0, 2026-12-11
+
+Files: sha256 3d4e876b8c32ab9de7b957cb51482e7ef54e4b49538fdebd3c48cef53b634afb
+
+What changed:
+- The play tester, `playtest/`: plays a project's pages in a real Chromium at the size walk's devices
+  (`adaptive/devices.json`), on a copy of the site on this machine, and picks every move with plain arithmetic over
+  what earlier runs learned (no model, no tokens, nothing sent anywhere; any other host is refused in the browser).
+  Four kinds of run: explore (every screen, every control), test (also the size walk's rules on each new screen),
+  verify and goal (a project's own harness settles a claim or reaches something). It keeps what went wrong (script
+  errors, failed files, requests to other sites, broken pictures, browser dialogs, presses that landed on something
+  else, controls that never did anything) and, once a second, the run's own counts and the project's numbers from its
+  harness's new `metrics(obs)` (score, coins, health: up to 12, for balancing), into `report.json`, `report.md` and a
+  live `live.json`. Ported from the proving ground's own play tester, with the browser moved to Playwright and the
+  site read from `adaptive.config.mjs`. `node harness/playtest/play.mjs selftest` proves it on a planted page.
+- The Admin's Play tests tile, `/playtest.html` (`admin/playtest.mjs`, `playtest:read`): every run newest first with
+  filters and pages, one run's numbers over time as small charts (one per number, one axis each), its findings, moves
+  and pictures, followed live every 2 seconds while it plays. It reads only `playtest-report/`, pictures by number.
+- The setup page's Device review step also adds the script `playtest` and `playtest-report/` to `.gitignore`.
+- `selftest/playtest.mjs`: the picker, the runtime and the report on a made-up game, with no browser.
+
+By hand:
+- For a project with pages: take the setup page's Device review step again (`npm run harness:setup`), or add the
+  script `"playtest": "node harness/playtest/play.mjs --config adaptive.config.mjs"` and `playtest-report/` to
+  `.gitignore`. Playwright's Chromium is needed, as for the size walk. The Play tests tile is on unless listed in
+  `admin.tiles.json` `off`.
+
 ## 2.4.0, 2026-12-11
 
 Files: sha256 45090ec8127924298b953b02fda558a1b425431e0ea09ee3c67e2ebea6e543ef

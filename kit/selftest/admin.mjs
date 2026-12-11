@@ -201,6 +201,29 @@ export async function adminSelftest(check, temp) {
     const vpic = await c.call('GET', '/api/devices/shot?kind=vr&i=0');
     check('  a picture by its number; a shot path that climbs out, a number past the list or another kind is not served', wpic.status === 200 && vpic.status === 200 && (await c.call('GET', '/api/devices/shot?kind=walk&i=1')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=walk&i=9')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=../secret&i=0')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=walk&i=-1')).status === 404);
     check('  a stranger reads none of it', (await anon.call('GET', '/api/devices')).status === 401 && (await anon.call('GET', '/api/devices/shot?kind=walk&i=0')).status === 401);
+    r = await c.call('GET', '/api/playtest');
+    check('play tests: none yet says so', r.status === 200 && r.json.found === false && r.json.runs.length === 0);
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('picture')]);
+    const prun = path.join(root, 'playtest-report', 'acme', 'runs', '20260101-000000-abc123');
+    const plive = path.join(root, 'playtest-report', 'acme', 'runs', '20260101-000100-def456');
+    fs.mkdirSync(path.join(prun, 'shots'), { recursive: true });
+    fs.mkdirSync(plive, { recursive: true });
+    fs.writeFileSync(path.join(prun, 'shots', '01-start.jpg'), JPG);
+    fs.writeFileSync(path.join(prun, 'shots', '02-shop.jpg'), PNG);
+    fs.writeFileSync(path.join(prun, 'report.json'), JSON.stringify({ v: 1, tool: 'playtest', runId: '20260101-000000-abc123', game: 'acme', kind: 'test', size: { id: 'iphone-14-up', label: 'An iPhone' }, side: 'guest', started: '2026-01-01T00:00:00Z', seconds: 40, end: 'done', verdict: 'explored', exit: 0, note: 'explored',
+      coverage: { screens: 2, newScreens: 2, moves: 30, worked: 20, controls: 6 }, counts: { problem: 1, layout: 2 }, findings: [{ kind: 'problem', what: '<script>x</script>', where: '', detail: null }],
+      moves: [{ name: 'press_start', tried: 3, worked: 3, failed: 0, ms: 300 }], plan: { done: [], at: null },
+      stats: { metrics: ['coins'], series: [{ t: 1, own: { screens: 1, moves: 1, worked: 1 }, m: { coins: 0 } }, { t: 2, own: { screens: 2, moves: 4, worked: 3 }, m: { coins: 2, '<b>': 5, big: 'x' } }] } }));
+    fs.writeFileSync(path.join(plive, 'live.json'), JSON.stringify({ game: 'acme', runId: '20260101-000100-def456', device: 'laptop-1366x768', kind: 'explore', started: '2026-01-01T00:01:00Z', problems: 0, plan: { done: [], at: null }, series: [{ t: 3, own: { screens: 1, moves: 2, worked: 1 }, m: {} }] }));
+    fs.writeFileSync(path.join(root, 'playtest-report', 'latest.json'), JSON.stringify({ game: 'acme', runId: '20260101-000100-def456', state: 'playing' }));
+    r = await c.call('GET', '/api/playtest');
+    check('  the runs, newest first, one playing now', r.status === 200 && r.json.found && r.json.runs.length === 2 && r.json.runs[0].state === 'playing' && r.json.runs[1].verdict === 'explored' && r.json.latest.state === 'playing');
+    r = await c.call('GET', '/api/playtest/run?game=acme&run=20260101-000000-abc123');
+    check('  a run: its numbers over time (only names and numbers kept), findings as words, pictures counted', r.status === 200 && r.json.run.series.length === 2 && r.json.run.metrics.join() === 'coins' && r.json.run.findings[0].what === '<script>x</script>' && r.json.run.shots === 2 && r.json.run.moveList[0].ms === 300 && r.json.run.moves === 30);
+    r = await c.call('GET', '/api/playtest/run?game=acme&run=20260101-000100-def456');
+    check('  a run still playing reads its live file', r.status === 200 && r.json.run.state === 'playing' && r.json.run.series[0].own.moves === 2);
+    check('  a picture by number, JPEG only; a bad game, run or number is not served', (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 200 && (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=1')).status === 404 && (await c.call('GET', '/api/playtest/shot?game=..&run=20260101-000000-abc123&i=0')).status === 404 && (await c.call('GET', '/api/playtest/run?game=acme&run=../../x')).status === 404);
+    check('  a stranger reads none of it', (await anon.call('GET', '/api/playtest')).status === 401 && (await anon.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 401);
     await app.flush();
     const audit = fs.readdirSync(path.join(dir, 'audit')).map((f) => fs.readFileSync(path.join(dir, 'audit', f), 'utf8')).join('');
     check('every change is in the audit log, and no key or code ever is', /agent\.key\.made/.test(audit) && /team\.post/.test(audit) && /team\.reply/.test(audit) && /team\.red/.test(audit) && /channel\.approve/.test(audit) && !audit.includes(alphaKey) && !audit.includes(betaKey) && !audit.includes(runKey) && !audit.includes(secret));
@@ -265,6 +288,7 @@ export async function adminSelftest(check, temp) {
     const dpkg = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
     const dcfg = JSON.parse(fs.readFileSync(path.join(target, 'harness.config.json'), 'utf8'));
     check('  then writes the script, the suite and the ignore line, never over a config of yours', r.status === 200 && dpkg.scripts['check:devices'] === 'node harness/adaptive/adaptive-run.mjs --config adaptive.config.mjs' && (dcfg.suites === 'package.json' || dcfg.suites.includes('check:devices')) && /adaptive-report\//.test(fs.readFileSync(path.join(target, '.gitignore'), 'utf8')) && fs.readFileSync(path.join(target, 'adaptive.config.mjs'), 'utf8') === '// mine\n');
+    check('  and the play tester\'s script, its reports kept out of git', dpkg.scripts.playtest === 'node harness/playtest/play.mjs --config adaptive.config.mjs' && /^playtest-report\/$/m.test(fs.readFileSync(path.join(target, '.gitignore'), 'utf8')));
     fs.rmSync(path.join(target, 'adaptive.config.mjs'));
     r = await scall('/api/devices', {});
     const dconf = fs.readFileSync(path.join(target, 'adaptive.config.mjs'), 'utf8');

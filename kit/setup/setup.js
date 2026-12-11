@@ -23,7 +23,7 @@
     devices: function (s, box) {
       box.appendChild(para('A project with pages is looked at the way people hold it: every precheck and gate opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them against the Adaptive Framework\'s rules and keeps a picture of each (harness/adaptive/README.md). The pictures show on the Admin\'s Device review tile.'));
       if (s.state === 'done') return;
-      box.appendChild(para('This writes adaptive.config.mjs (your pages in ' + ((s.ui && s.ui.folder) || '?') + '; never over one you have), the ' + 'check:devices script and suite, and adaptive-report/ in .gitignore.'));
+      box.appendChild(para('This writes adaptive.config.mjs (your pages in ' + ((s.ui && s.ui.folder) || '?') + '; never over one you have), the ' + 'check:devices script and suite, the playtest script (the play tester), and adaptive-report/ and playtest-report/ in .gitignore.'));
       box.appendChild(button('Set up device review', function () { post('/api/devices', {}).then(function (j) { if (j.ok && j.needs) status('Done. It needs Playwright\'s Chromium once: ' + j.needs); else after(j); if (j.ok) load(); }); }));
     },
     machine: function (s, box) {

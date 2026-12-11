@@ -44,7 +44,7 @@ Then follow the six steps the installer prints. The full guide, with every scree
 
 | Path | What | On an upgrade |
 |---|---|---|
-| `harness/` | The kit's own files: `adaptive/`, `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `speech/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
+| `harness/` | The kit's own files: `adaptive/`, `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `playtest/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `speech/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
 | `harness.config.json` | Your settings: the checks in order, the always-run ones, the folders to empty, the production marker | Never overwritten |
 | `.github/workflows/harness.yml` | The gate | Never overwritten: compare with `harness/templates/harness.yml` |
 | `.github/pull_request_template.md` | The task contract, when the repository has none | Never overwritten |

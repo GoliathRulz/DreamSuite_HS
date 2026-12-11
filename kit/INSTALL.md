@@ -16,6 +16,7 @@ switches each one on or off for your project. `README-FIRST.md` is the short ver
 | Amazing3D | `harness/amazing3d/`, the Amazing3D tile | Every 3D rule as a searchable desk, the art audit, the self-run loop that fits a model to its art by itself, sound and effects, and the amazing3d.js engine | `harness/amazing3d/README.md` |
 | The character rig | `harness/char-rig/` | Characters from a spec, built in Blender by script, checked and exported for the browser | `harness/char-rig/README.md` |
 | AI roles | `harness/ai/` | Which AI does art, code and QC; keys only in environment variables | `harness/ai/README.md` |
+| The play tester | `harness/playtest/` | Plays your pages on this machine with no model: every screen and control, what went wrong, your game's numbers live | `harness/playtest/README.md` |
 | VR checks | `harness/vr/` | A stand-in Meta Quest 3 and Apple Vision Pro in a headless browser, 36 checks | `harness/vr/README.md` |
 | Speech | `harness/speech/` | Offline text to speech for your apps and walkthroughs: one open source voice (Kokoro), every download pinned and checked, nothing downloaded until you install it | `harness/speech/README.md` |
 | A runner of your own | `harness/runner/` | A self-hosted CI runner on a spare Ubuntu machine | `harness/runner/RUNNER.md` |

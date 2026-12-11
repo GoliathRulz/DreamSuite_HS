@@ -156,6 +156,20 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
+    /// The 3D charts' three.js (ui/vendor/three/) is the npm release byte for byte: every file's sha256 as VENDOR.json
+    /// records it, and nothing else in the folder. A changed or added file fails until it is checked and recorded.
+    #[test]
+    fn vendored_three_is_the_recorded_release() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("ui").join("vendor").join("three");
+        let rec: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
+        let want = rec["sha256"].as_object().unwrap();
+        for (name, sha) in want { assert_eq!(sha256_file(&dir.join(name)).unwrap(), sha.as_str().unwrap(), "{name} is not the recorded three.js file"); }
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let n = e.unwrap().file_name().to_string_lossy().to_string();
+            assert!(n == "VENDOR.json" || want.contains_key(&n), "{n} is in ui/vendor/three but not recorded");
+        }
+    }
+
     /// Samantha's recorded voice (ui/voice/, tools/samantha-voice.mjs) is made from the help page's sentences. When
     /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
     #[test]

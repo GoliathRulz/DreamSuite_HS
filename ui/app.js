@@ -97,6 +97,7 @@
     reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
     rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
     admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
+    play: ['Play tester', 'Your game played on this computer: every screen, what went wrong, your numbers live.', 'aurora', 'A green dot means a run is playing now: its numbers move as it plays. Drag the 3D view to turn it.'],
     devices: ['Device review', 'Your pages as phones, tablets, laptops and desktops, from the last check.', 'dawn', 'Red means something blocks people on that device. Press a picture to see it full size.'],
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
@@ -1373,6 +1374,143 @@
     document.addEventListener('linetab', (e) => { if (e.detail === 'devices') dvRead(); });
   }
 
+  // THE PLAY TESTER (Studio 2 step 4): the kit's play tester's runs, read through the kit; a playing run is read every
+  // 2 s. Numbers over time as 3D walls (chart3d.js) or flat small charts, one per number. Pictures by number.
+  const PT_PAGE = 12;
+  // the categorical palette, dark steps, in fixed order (validated against this surface: every check passes)
+  const PT_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+  let pt = null, ptAt = 0, ptOpen = null, ptTimer = 0, ptChart = null, ptFlat = store.get('pt.flat') === '1';
+  const ptWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+  function ptRows() {
+    const g = $('pt-game').value, v = $('pt-verdict').value;
+    return pt.runs.filter((r) => (!g || r.game === g) && (!v || r.verdict === v));
+  }
+  function ptList() {
+    const rows = ptRows(), pages = Math.max(1, Math.ceil(rows.length / PT_PAGE));
+    ptAt = Math.min(ptAt, pages - 1);
+    const body = $('pt-rows'); body.replaceChildren();
+    rows.slice(ptAt * PT_PAGE, ptAt * PT_PAGE + PT_PAGE).forEach((r) => {
+      const tr = document.createElement('tr'); tr.className = 'pick' + (ptOpen && ptOpen.runId === r.runId ? ' on' : ''); tr.tabIndex = 0;
+      const res = document.createElement('td');
+      if (r.state === 'playing') { const d = document.createElement('span'); d.className = 'live-dot'; res.append(d, 'playing'); } else res.textContent = r.verdict;
+      [ptWhen(r.started), r.game, r.deviceName || r.device, r.kind].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); });
+      tr.appendChild(res);
+      [r.screens, r.moves, (r.counts && r.counts.problem) || 0].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); });
+      tr.addEventListener('click', () => ptShow(r.game, r.runId));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') ptShow(r.game, r.runId); });
+      body.appendChild(tr);
+    });
+    if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 8; td.className = 'hint'; td.textContent = 'Nothing matches.'; tr.appendChild(td); body.appendChild(tr); }
+    $('pt-page').textContent = 'Page ' + (ptAt + 1) + ' of ' + pages;
+    $('pt-prev').disabled = ptAt === 0; $('pt-next').disabled = ptAt >= pages - 1;
+  }
+  // the numbers as series: the run's own counts first, then the project's, at most 8 (one hue each, never cycled)
+  function ptSeries(r) {
+    const own = [['Screens found', 'screens'], ['Moves made', 'moves'], ['Moves that changed something', 'worked']]
+      .map(([name, k]) => ({ name, points: r.series.map((p) => ({ t: p.t, v: p.own[k] })) }));
+    const mine = r.metrics.map((m) => ({ name: m, points: r.series.filter((p) => m in p.m).map((p) => ({ t: p.t, v: p.m[m] })) }));
+    return own.concat(mine).slice(0, PT_COLORS.length).map((x, i) => Object.assign(x, { color: PT_COLORS[i] }));
+  }
+  function ptSmall(sr) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
+    const fig = document.createElement('figure'); fig.className = 'pt-chart';
+    const pts = sr.points, last = pts.length ? pts[pts.length - 1].v : 0;
+    const cap = document.createElement('figcaption'); cap.textContent = sr.name + ': ' + last; fig.appendChild(cap);
+    const Wd = 300, Ht = 120, L = 36, B = 18, T = 8, R = 10;
+    const svg = el('svg', { viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': sr.name + ' over the run, last ' + last });
+    const t1 = pts.length ? Math.max(1, pts[pts.length - 1].t) : 1;
+    let lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(1, ...pts.map((p) => p.v)); if (hi === lo) hi = lo + 1;
+    const x = (t) => L + (Wd - L - R) * t / t1, y = (v) => T + (Ht - T - B) * (1 - (v - lo) / (hi - lo));
+    [lo, hi].forEach((v) => { svg.appendChild(el('line', { x1: L, x2: Wd - R, y1: y(v), y2: y(v), class: 'grid' })); const tx = el('text', { x: L - 4, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }); tx.textContent = String(Math.round(v * 100) / 100); svg.appendChild(tx); });
+    const tx = el('text', { x: Wd - R, y: Ht - 4, 'text-anchor': 'end', class: 'axis' }); tx.textContent = Math.round(t1) + ' s'; svg.appendChild(tx);
+    if (pts.length > 1) svg.appendChild(el('polyline', { points: pts.map((p) => x(p.t).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' '), class: 'line', stroke: sr.color }));
+    if (pts.length) svg.appendChild(el('circle', { cx: x(pts[pts.length - 1].t), cy: y(last), r: 4, class: 'dot', fill: sr.color }));
+    fig.appendChild(svg);
+    return fig;
+  }
+  async function ptCharts(r) {
+    const sr = ptSeries(r);
+    $('pt-3d').setAttribute('aria-pressed', String(!ptFlat)); $('pt-flat').setAttribute('aria-pressed', String(ptFlat));
+    $('pt-3d-box').hidden = ptFlat; $('pt-flat-box').hidden = !ptFlat;
+    const flat = $('pt-flat-box'); flat.replaceChildren(); sr.forEach((x) => flat.appendChild(ptSmall(x)));
+    const lg = $('pt-legend'); lg.replaceChildren();
+    sr.forEach((x) => { const li = document.createElement('li'); const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = x.color; const last = x.points.length ? x.points[x.points.length - 1].v : 0; li.append(sw, x.name + ': ' + last); lg.appendChild(li); });
+    if (ptFlat) return;
+    try {
+      if (!ptChart) {
+        const m = await import('./chart3d.js');
+        ptChart = await m.walls($('pt-canvas'), { series: sr, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+      } else ptChart.update(sr);
+    } catch (err) {
+      ptFlat = true; $('pt-3d').disabled = true; $('pt-3d').title = '3D needs WebGL, which this computer did not give: ' + String((err && err.message) || err);
+      $('pt-3d-box').hidden = true; $('pt-flat-box').hidden = false;
+    }
+  }
+  function ptDraw(r) {
+    $('pt-run').hidden = false;
+    const t = $('pt-title'); t.replaceChildren();
+    if (r.state === 'playing') { const d = document.createElement('span'); d.className = 'live-dot'; t.appendChild(d); }
+    t.append(r.game + ' on ' + (r.deviceName || r.device) + (r.state === 'playing' ? ', playing now' : ': ' + r.verdict));
+    $('pt-sub').textContent = (r.kind ? r.kind + ' run' : '') + (r.side ? ' as ' + r.side : '') + ', started ' + ptWhen(r.started) + (r.note ? '. ' + r.note : '');
+    const k = $('pt-kpis'); k.replaceChildren();
+    const c = r.counts || {};
+    [['Seconds', Math.round(r.seconds)], ['Screens', r.screens], ['Moves', r.moves], ['Changed something', r.worked], ['Problems', c.problem || 0], ['Leads', (c.layout || 0) + (c.covered || 0) + (c.dead || 0)]]
+      .forEach(([a, b]) => { const li = document.createElement('li'); const v = document.createElement('span'); v.className = 'kpi__v'; v.textContent = String(b); const l = document.createElement('span'); l.className = 'kpi__l'; l.textContent = a; li.append(v, l); k.appendChild(li); });
+    ptCharts(r);
+    const f = $('pt-finds'); f.replaceChildren();
+    $('pt-find-h').hidden = r.state === 'playing';
+    r.findings.forEach((x) => { const li = document.createElement('li'); li.textContent = x.kind + ': ' + x.what + (x.where ? ' (on ' + x.where + ')' : '') + (x.detail ? ': ' + x.detail : ''); f.appendChild(li); });
+    if (!r.findings.length && r.state !== 'playing') { const li = document.createElement('li'); li.textContent = 'Nothing went wrong that the play tester can see.'; f.appendChild(li); }
+    const mv = $('pt-moves'); mv.replaceChildren();
+    r.moveList.forEach((x) => { const tr = document.createElement('tr'); [x.name.replace(/_/g, ' '), x.tried, x.worked, x.failed, x.ms].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); }); mv.appendChild(tr); });
+  }
+  async function ptPictures(r) {
+    const box = $('pt-shots'); box.replaceChildren();
+    $('pt-shots-h').hidden = !r.shots;
+    for (let i = 0; i < r.shots; i++) {
+      const card = document.createElement('article'); card.className = 'dv-card'; box.appendChild(card);
+      try {
+        const b = await invoke('playtest_shot', { game: r.game, run: r.runId, i });
+        if (!b) continue;
+        const img = document.createElement('img'); img.className = 'dv-shot'; img.alt = 'Screen ' + (i + 1); img.src = 'data:image/jpeg;base64,' + b;
+        img.addEventListener('click', () => img.classList.toggle('big'));
+        card.appendChild(img);
+      } catch (err) { /* the card stays empty */ }
+    }
+  }
+  async function ptShow(game, runId, quiet) {
+    clearTimeout(ptTimer);
+    let r = null;
+    try { r = await invoke('playtest_run', { game, run: runId }); } catch (err) { $('pt-err').textContent = String(err); $('pt-err').hidden = false; return; }
+    if (!r) return;
+    const changed = !ptOpen || ptOpen.runId !== r.runId || ptOpen.state !== r.state;
+    ptOpen = r; ptDraw(r); ptList();
+    if (changed || !quiet) ptPictures(r);
+    if (r.state === 'playing' && current === 'play') ptTimer = setTimeout(() => ptRead(true), 2000);
+  }
+  async function ptRead(quiet) {
+    $('pt-err').hidden = true;
+    try { pt = await invoke('playtest_view'); } catch (err) { $('pt-err').textContent = String(err); $('pt-err').hidden = false; return; }
+    $('pt-empty').hidden = pt.found; $('pt-list').hidden = !pt.found;
+    if (!pt.found) { $('pt-run').hidden = true; if (current === 'play') ptTimer = setTimeout(() => ptRead(true), 5000); return; }
+    for (const [id, key, all] of [['pt-game', 'game', 'Every game'], ['pt-verdict', 'verdict', 'Every result']]) {
+      const sel = $(id); const was = sel.value; sel.replaceChildren(new Option(all, ''));
+      [...new Set(pt.runs.map((r) => r[key]))].forEach((v) => sel.appendChild(new Option(v, v))); sel.value = was;
+    }
+    ptList();
+    const pick = ptOpen && quiet ? ptOpen : (pt.latest || pt.runs[0]);
+    if (pick) ptShow(pick.game, pick.runId, quiet);
+  }
+  function wirePlay() {
+    ['pt-game', 'pt-verdict'].forEach((id) => $(id).addEventListener('change', () => { ptAt = 0; ptList(); }));
+    $('pt-prev').addEventListener('click', () => { ptAt = Math.max(0, ptAt - 1); ptList(); });
+    $('pt-next').addEventListener('click', () => { ptAt += 1; ptList(); });
+    $('pt-3d').addEventListener('click', () => { ptFlat = false; store.set('pt.flat', '0'); if (ptOpen) ptCharts(ptOpen); });
+    $('pt-flat').addEventListener('click', () => { ptFlat = true; store.set('pt.flat', '1'); if (ptOpen) ptCharts(ptOpen); });
+    document.addEventListener('linetab', (e) => { clearTimeout(ptTimer); if (e.detail === 'play') ptRead(false); });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -1388,6 +1526,7 @@
     wireSpeech();
     wireAdmin();
     wireDevices();
+    wirePlay();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });

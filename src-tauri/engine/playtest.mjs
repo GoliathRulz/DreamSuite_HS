@@ -1,0 +1,24 @@
+// playtest.mjs - DreamSuite's Play tester screen (Studio 2 step 4; Goliath, 2026-12-11: a live output screen of the
+// play tester's balancing and play test numbers, with 3D charts). Read only: the kit's own reader (admin/playtest.mjs)
+// reads the project's playtest-report/ (the runs, one run's numbers over time and findings, its pictures by number).
+// Compiled into the app; run with the bundled Node after the kit passes its manifest check:
+//
+//   node --input-type=module -e <this file> <kit folder> <project folder> view
+//   node --input-type=module -e <this file> <kit folder> <project folder> run <game> <run id>
+//   node --input-type=module -e <this file> <kit folder> <project folder> shot <game> <run id> <number>
+//
+// Prints one line of JSON: the view, { run } (null when there is no such run) or { jpg: <base64> } (or null).
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [kit, target, what, game, run, n] = process.argv.slice(1);
+const P = await import(pathToFileURL(path.join(kit, 'admin', 'playtest.mjs')).href);
+const GAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const RUN = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
+const ok = GAME.test(String(game)) && RUN.test(String(run));
+if (what === 'view') process.stdout.write(JSON.stringify(P.playtestView(target)) + '\n');
+else if (what === 'run' && ok) process.stdout.write(JSON.stringify({ run: P.playtestRun(target, game, run) }) + '\n');
+else if (what === 'shot' && ok && /^\d{1,2}$/.test(String(n))) {
+  const b = P.playtestShot(target, game, run, Number(n));
+  process.stdout.write(JSON.stringify({ jpg: b ? b.toString('base64') : null }) + '\n');
+} else { process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n'); process.exitCode = 2; }

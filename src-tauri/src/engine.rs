@@ -229,6 +229,47 @@ pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32)
     Ok(v.get("png").and_then(|p| p.as_str()).map(|s| s.to_string()))
 }
 
+const PLAYTEST: &str = include_str!("../engine/playtest.mjs");
+
+/// A game id and a run id as the play tester writes them: letters, digits and dashes; and YYYYMMDD-HHMMSS-hex6.
+pub fn play_ids_ok(game: &str, run: &str) -> bool {
+    let g = !game.is_empty() && game.len() <= 40 && game.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') && !game.starts_with('-');
+    let r = run.len() == 22 && run.bytes().enumerate().all(|(i, b)| match i { 8 | 15 => b == b'-', 16..=21 => b.is_ascii_digit() || (b'a'..=b'f').contains(&b), _ => b.is_ascii_digit() });
+    g && r
+}
+
+fn playtest_line(node: &Path, kit: &Path, ws: &Workspace, args: &[&str], what: &str) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let mut all: Vec<&std::ffi::OsStr> = vec!["--input-type=module".as_ref(), "-e".as_ref(), PLAYTEST.as_ref(), kit.as_os_str(), target.as_os_str()];
+    for a in args { all.push(a.as_ref()); }
+    let out = run(node, &all, ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or(format!("the {what} gave no answer"))?;
+    serde_json::from_str(line).map_err(|e| format!("the {what} could not be read: {e}"))
+}
+
+/// The play tester's runs, newest first, and the one playing now, as the kit's own reader gives them.
+pub fn playtest_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
+    playtest_line(node, kit, ws, &["view"], "play tests list")
+}
+
+/// One run: its numbers over time, findings, moves and how many pictures; None when there is no such run.
+pub fn playtest_run(node: &Path, kit: &Path, ws: &Workspace, game: &str, run_id: &str) -> Result<Option<serde_json::Value>, String> {
+    if !play_ids_ok(game, run_id) { return Err("not a play test run".into()); }
+    let v = playtest_line(node, kit, ws, &["run", game, run_id], "play test")?;
+    Ok(v.get("run").filter(|r| !r.is_null()).cloned())
+}
+
+/// One picture of a run by its number: base64 JPEG, or None.
+pub fn playtest_shot(node: &Path, kit: &Path, ws: &Workspace, game: &str, run_id: &str, i: u32) -> Result<Option<String>, String> {
+    if !play_ids_ok(game, run_id) { return Err("not a play test run".into()); }
+    if i > 39 { return Err("no such picture".into()); }
+    let n = i.to_string();
+    let v = playtest_line(node, kit, ws, &["shot", game, run_id, &n], "picture")?;
+    Ok(v.get("jpg").and_then(|p| p.as_str()).map(|s| s.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,6 +363,35 @@ mod tests {
         assert!(devices_shot(&node, &kit, &ws, "walk", 0).unwrap().is_some());
         assert!(devices_shot(&node, &kit, &ws, "walk", 1).unwrap().is_none());
         assert!(devices_shot(&node, &kit, &ws, "../x", 0).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The play tester screen reads runs (done and playing), one run's numbers, and JPEG pictures by number only.
+    #[test]
+    fn play_tests_read_runs_numbers_and_numbered_pictures_only() {
+        assert!(play_ids_ok("acme", "20260101-000000-abc123"));
+        assert!(!play_ids_ok("../x", "20260101-000000-abc123") && !play_ids_ok("acme", "20260101-000000-abc12g") && !play_ids_ok("Acme", "20260101-000000-abc123") && !play_ids_ok("acme", "../../20260101-0000"));
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-play-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.resolve("projects").unwrap();
+        std::fs::create_dir_all(&target).unwrap();
+        let v = playtest_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["found"], serde_json::json!(false));
+        let run = target.join("playtest-report").join("acme").join("runs").join("20260101-000000-abc123");
+        std::fs::create_dir_all(run.join("shots")).unwrap();
+        std::fs::write(run.join("shots").join("01-start.jpg"), [0xff, 0xd8, 0xff, 0xe0, 1, 2]).unwrap();
+        std::fs::write(run.join("report.json"), r#"{"runId":"20260101-000000-abc123","game":"acme","kind":"explore","size":{"id":"p","label":"A phone"},"side":"guest","started":"2026-01-01T00:00:00Z","seconds":30,"verdict":"explored","exit":0,"coverage":{"screens":2,"moves":9,"worked":5},"counts":{},"findings":[],"moves":[],"stats":{"series":[{"t":1,"own":{"screens":1,"moves":1,"worked":1},"m":{"coins":3}}]}}"#).unwrap();
+        let v = playtest_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["runs"].as_array().map(|a| a.len()), Some(1));
+        let r = playtest_run(&node, &kit, &ws, "acme", "20260101-000000-abc123").unwrap().unwrap();
+        assert_eq!(r["metrics"], serde_json::json!(["coins"]));
+        assert!(playtest_run(&node, &kit, &ws, "acme", "20260101-000000-abc999").unwrap().is_none());
+        assert!(playtest_shot(&node, &kit, &ws, "acme", "20260101-000000-abc123", 0).unwrap().is_some());
+        assert!(playtest_shot(&node, &kit, &ws, "acme", "20260101-000000-abc123", 1).unwrap().is_none());
+        assert!(playtest_shot(&node, &kit, &ws, "..", "20260101-000000-abc123", 0).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

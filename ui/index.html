@@ -60,6 +60,7 @@
         <button type="button" class="nav__b" data-go="suites" data-tone="teal" title="Suites"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="nav__l">Suites</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="speed" data-tone="teal" title="Speed"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 18a8 8 0 0 1 16 0z"/><path d="M4 18a8 8 0 0 1 16 0M12 18l4-5"/></svg></span><span class="nav__l">Speed</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="devices" data-tone="teal" title="Device review"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 6h12v10H3zM17 9h4v10h-4z"/><path d="M3 6h12v10H3zM7 20h4M9 16v4M17 9h4v10h-4zM19 16h.01"/></svg></span><span class="nav__l">Device review</span></button>
+        <button type="button" class="nav__b" data-go="play" data-tone="teal" title="Play tester"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3z"/><path d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3zM8 10v3M6.5 11.5h3M15.5 11h.01M17.5 12.5h.01"/></svg></span><span class="nav__l">Play tester</span></button>
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-people" data-grp="people"><span>People</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-people">
@@ -302,6 +303,43 @@
           <div class="dv-pager"><button type="button" class="ghost" id="dv-prev">Back</button><span id="dv-page"></span><button type="button" class="ghost" id="dv-next">Next</button></div>
           <h3 id="dv-vr-h" hidden>Headsets (VR checks)</h3>
           <div class="dv-grid" id="dv-vr"></div>
+        </div>
+      </section>
+      <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
+        <h2 class="sr" id="h-play">Play tester</h2>
+        <p class="hint" id="pt-empty" hidden>No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set it up; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
+        <p class="error" id="pt-err" role="alert" hidden></p>
+        <div id="pt-list" hidden>
+          <div class="dv-filters">
+            <label>Game <select id="pt-game"><option value="">Every game</option></select></label>
+            <label>Result <select id="pt-verdict"><option value="">Every result</option></select></label>
+          </div>
+          <div class="table-wrap"><table class="pt-runs">
+            <thead><tr><th scope="col">Started</th><th scope="col">Game</th><th scope="col">Device</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col">Screens</th><th scope="col">Moves</th><th scope="col">Problems</th></tr></thead>
+            <tbody id="pt-rows"></tbody>
+          </table></div>
+          <div class="dv-pager"><button type="button" class="ghost" id="pt-prev">Newer</button><span id="pt-page"></span><button type="button" class="ghost" id="pt-next">Older</button></div>
+        </div>
+        <div id="pt-run" hidden>
+          <h3 id="pt-title"></h3>
+          <p class="sub" id="pt-sub"></p>
+          <ul class="kpis" id="pt-kpis"></ul>
+          <div class="pt-head">
+            <h3>Over time</h3>
+            <div class="pt-toggle" role="group" aria-label="Chart view"><button type="button" class="ghost" id="pt-3d" aria-pressed="true">3D view</button><button type="button" class="ghost" id="pt-flat" aria-pressed="false">Flat view</button></div>
+          </div>
+          <div class="pt-3d" id="pt-3d-box">
+            <canvas id="pt-canvas" aria-label="Each number over the run as a glowing wall, one lane each. Drag to turn it, scroll to zoom. The flat view gives exact values."></canvas>
+            <ul class="pt-legend" id="pt-legend"></ul>
+            <p class="hint">Each lane is scaled to its own range, to show its shape. Drag to turn, scroll to zoom; the flat view gives exact values.</p>
+          </div>
+          <div class="pt-charts" id="pt-flat-box" hidden></div>
+          <h3 id="pt-find-h">What it found</h3>
+          <ul class="hint plain" id="pt-finds"></ul>
+          <h3>Moves</h3>
+          <div class="table-wrap"><table class="pt-runs"><thead><tr><th scope="col">Move</th><th scope="col">Tried</th><th scope="col">Worked</th><th scope="col">Did nothing</th><th scope="col">Time each (ms)</th></tr></thead><tbody id="pt-moves"></tbody></table></div>
+          <h3 id="pt-shots-h">Screens it found</h3>
+          <div class="dv-grid" id="pt-shots"></div>
         </div>
       </section>
       <section class="view coming" data-view="team" aria-labelledby="h-team" hidden>

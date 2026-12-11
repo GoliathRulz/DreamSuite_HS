@@ -64,3 +64,22 @@ select.small { width: auto; min-height: 36px; padding: 4px 8px; margin-right: 6p
 .pill.red { border-color: var(--red); color: var(--red); }
 .filters input[type=checkbox] { width: auto; height: auto; margin-right: 6px; }
 .item.device .pill { display: inline-block; }
+/* Play tests (playtest.html): the runs, one run's numbers over time as small charts, its moves and pictures */
+table.runs { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.runs th, table.runs td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+table.runs tbody tr.pick { cursor: pointer; }
+table.runs tbody tr.pick:hover, table.runs tbody tr.on { background: #ffffff10; }
+.pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 12px 0; }
+.kpis { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.kpis li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kpis b { display: block; font-size: 22px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.chart { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.chart svg { display: block; width: 100%; height: 120px; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .line { fill: none; stroke: #338ced; stroke-width: 2; stroke-linejoin: round; }
+.chart .dot { fill: #338ced; stroke: var(--panel); stroke-width: 2; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #0aac23; margin-right: 6px; animation: livepulse 1.4s ease-in-out infinite; }
+@keyframes livepulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

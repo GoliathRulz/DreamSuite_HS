@@ -1,3 +1,4 @@
 # The kit is checked byte for byte against KIT-SOURCE.json, so git must never change its line endings
 # (a Windows checkout with core.autocrlf would, and the manifest check then refuses every file).
 kit/** -text
+ui/vendor/** -text

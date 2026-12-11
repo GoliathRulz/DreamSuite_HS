@@ -50,6 +50,7 @@ import { studioRoute } from './amazing3d-studio.mjs';
 import * as CH from './channels.mjs';
 import { createReleases } from './releases.mjs';
 import { devicesView, devicesShot } from './devices.mjs';
+import { playtestView, playtestRun, playtestShot } from './playtest.mjs';
 import { lint as reactorLint } from '../bin/reactor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -72,7 +73,7 @@ const PAGES = {
   '/reactor.html': ['reactor.html', TYPES.html], '/amazing3d.html': ['amazing3d.html', TYPES.html],
   '/accounts.html': ['accounts.html', TYPES.html], '/codes.html': ['codes.html', TYPES.html], '/access.html': ['access.html', TYPES.html],
   '/contact.html': ['contact.html', TYPES.html], '/helpdesk.html': ['helpdesk.html', TYPES.html], '/feedback.html': ['feedback.html', TYPES.html],
-  '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js],
+  '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js], '/playtest.html': ['playtest.html', TYPES.html], '/playtest.js': ['playtest.js', TYPES.js],
   '/people.js': ['people.js', TYPES.js], '/join.html': ['join.html', TYPES.html], '/signin.html': ['signin.html', TYPES.html], '/staff.js': ['staff.js', TYPES.js],
 };
 const STAFF_COOKIE = 'hs_staff';
@@ -665,6 +666,21 @@ export function createAdmin(opts) {
     res.writeHead(200, con.headers(req, { 'Content-Type': 'image/png', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }));
     return res.end(b);
   }
+  // play tests: the play tester's runs, one run's numbers and findings, and its pictures by number (playtest.mjs)
+  function playRoute(req, res, p, search) {
+    if (req.method !== 'GET') return fail(req, res, 405, 'method');
+    if (!staff(req, res, 'playtest:read')) return;
+    if (p === '/api/playtest') return json(req, res, 200, Object.assign({ ok: true }, playtestView(o.root)));
+    const q = new URLSearchParams(search || '');
+    if (p === '/api/playtest/run') {
+      const run = playtestRun(o.root, q.get('game'), q.get('run'));
+      return run ? json(req, res, 200, { ok: true, run }) : fail(req, res, 404, 'not-found');
+    }
+    const b = playtestShot(o.root, q.get('game'), q.get('run'), q.get('i'));
+    if (!b) return fail(req, res, 404, 'not-found');
+    res.writeHead(200, con.headers(req, { 'Content-Type': 'image/jpeg', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }));
+    return res.end(b);
+  }
   function releaseRoute(req, res) {
     if (req.method !== 'GET') return fail(req, res, 405, 'method');
     if (!staff(req, res, 'releases:read')) return;
@@ -728,6 +744,7 @@ export function createAdmin(opts) {
     if (p === '/api/channels' || p.startsWith('/api/channels/')) return channelRoute(req, res, p);
     if (p === '/api/releases') return releaseRoute(req, res);
     if (p === '/api/devices' || p === '/api/devices/shot') return deviceRoute(req, res, p, url.search);
+    if (p === '/api/playtest' || p === '/api/playtest/run' || p === '/api/playtest/shot') return playRoute(req, res, p, url.search);
     if (p.startsWith('/api/tiles/')) return tileRoute(req, res, p);
     if (await studioRoute(req, res, p, { root: o.root, headers: con.headers, allowed: studioAllowed })) return;
     if (PAGES[p] && (req.method === 'GET' || req.method === 'HEAD')) return sendFile(req, res, path.join(PUBLIC, PAGES[p][0]), PAGES[p][1]);

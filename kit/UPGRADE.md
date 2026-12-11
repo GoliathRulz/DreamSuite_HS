@@ -4,6 +4,15 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.5.0: the play tester
+
+Replace `harness/` as usual: it now has `harness/playtest/` and `harness/admin/playtest.mjs`, and the Admin has a new
+tile, Play tests (turn it off in `admin.tiles.json` `off`). For a project with pages, take the setup page's Device
+review step again (`npm run harness:setup`): it adds the script `"playtest": "node harness/playtest/play.mjs --config
+adaptive.config.mjs"` and `playtest-report/` to `.gitignore`, or add both by hand. It needs Playwright's Chromium, as
+the size walk does. Prove it with `node harness/playtest/play.mjs selftest` and `npm run harness:selftest`. To roll
+back, restore the previous `harness/`, drop the script and delete `playtest-report/` (it is only this machine's runs).
+
 ## Version 2.4.0: speed, double green, let through; channels and releases in the Admin; the device size walk
 
 Replace `harness/` as usual: it now has `harness/console/speed.mjs`, `harness/admin/channels.mjs` and
