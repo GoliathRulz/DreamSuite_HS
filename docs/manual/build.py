@@ -53,13 +53,27 @@ def main():
     )
     doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DreamSuite Harness Studio: User and Training Manual</title><style>{css}</style></head><body>
 <section class="cover">
-  <img class="cover-art" src="../../ui/art-night.webp" alt="">
-  <div class="cover-words">
+  <img class="cover-art" src="img/cover-aurora.jpg" alt="">
+  <div class="cover-veil"></div>
+  <div class="cover-stars"></div>
+  <div class="cover-top">
     <img class="cover-mark" src="../../ui/mark.svg" alt="">
-    <h1>DreamSuite Harness Studio</h1>
-    <p class="cover-sub">User's Manual and Training Course, with sample projects</p>
-    <p class="cover-meta">Version {ver} (Phase 1 preview) &middot; {today} &middot; Open source, Apache 2.0</p>
+    <p class="cover-kicker">Open source &middot; Apache 2.0</p>
   </div>
+  <div class="cover-words">
+    <h1>DreamSuite<br><span>Harness Studio</span></h1>
+    <p class="cover-sub">User's Manual and Training Course</p>
+    <ul class="cover-parts">
+      <li><b>Part 1</b> User's Manual</li>
+      <li><b>Part 2</b> Training Course</li>
+      <li><b>Samples</b> hello-harness &middot; notes-api</li>
+    </ul>
+  </div>
+  <div class="cover-strip">
+    <img src="img/cover-dusk.jpg" alt=""><img src="img/cover-dawn.jpg" alt=""><img src="img/cover-sea.jpg" alt=""><img src="img/cover-night.jpg" alt="">
+  </div>
+  <img class="cover-guide" src="img/samantha.png" alt="">
+  <p class="cover-meta">Version {ver} (Phase 1 preview) &middot; {today}</p>
 </section>
 <section class="contents"><h2>Contents</h2>{contents(html_parts)}</section>
 {sections}
