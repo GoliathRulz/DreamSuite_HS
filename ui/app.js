@@ -131,7 +131,13 @@
     // About is a popup from the header button (Goliath, 2026-12-10: the front spot is for work, not a note). A native
     // <dialog>: Escape closes it, focus returns to the button, and a click on the dimmed backdrop closes it too.
     const dlg = $('about-dlg');
-    $('about-open').addEventListener('click', () => dlg.showModal());
+    const menu = $('menu');
+    $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
+    $('menu-recheck').addEventListener('click', () => { menu.open = false; check(); });
+    $('menu-play').addEventListener('click', () => { menu.open = false; $('play-game').click(); });
+    // The menu closes on Escape and on a click outside it, as a menu should.
+    document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
     $('about-close').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     check();

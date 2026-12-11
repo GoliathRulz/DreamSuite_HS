@@ -19,8 +19,17 @@
     </div>
     <div class="top__right">
       <span class="phase">Phase 0 preview</span>
-      <a class="ghost-link" href="help.html">Help</a>
-      <button type="button" class="ghost" id="about-open" aria-haspopup="dialog">About</button>
+      <details class="menu" id="menu">
+        <summary class="menu__btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</summary>
+        <div class="menu__list" role="menu">
+          <button type="button" role="menuitem" id="about-open" aria-haspopup="dialog">About DreamSuite Harness Studio</button>
+          <a role="menuitem" href="help.html">Help and user's manual</a>
+          <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
+          <a role="menuitem" href="help.html#h-road">What is coming next</a>
+          <button type="button" role="menuitem" id="menu-recheck">Check the engine again</button>
+          <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -80,8 +89,9 @@
       <img src="mark.svg" alt="" width="44" height="44">
       <h2 id="about-h">About DreamSuite Harness Studio</h2>
     </div>
-    <p>DreamSuite Harness Studio was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in this app was earned shipping that game, through the same line you see here.</p>
-    <p>See the results and try it for yourself.</p>
+    <p><strong>What it is.</strong> DreamSuite Harness Studio is the whole Harness Kit as one desktop app on your own computer: the rules your AI coding agents follow, the checks every change must pass, the gate before users see it and the lessons learned from every failure. Free and open source.</p>
+    <p><strong>What it does.</strong> It checks every kit file before it runs, keeps all its work in one workspace folder, and shows your delivery line, the kit's releases and its setup steps. Coming next: a guided setup, an encrypted key vault with two-factor, Claude Code, Codex and LM Studio connected through one guarded doorway, a live view of each run with the rules being checked, a rules studio and project context from your own material.</p>
+    <p><strong>Where it comes from.</strong> It was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in it was earned shipping that game. See the results and try it for yourself.</p>
     <div class="about__actions">
       <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
       <button type="button" class="ghost" id="about-close">Close</button>
