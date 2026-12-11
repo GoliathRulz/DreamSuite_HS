@@ -21,6 +21,8 @@ use tauri::Manager;
 #[derive(Serialize)]
 pub struct AppInfo {
     app_version: String,
+    /// The commit the app was built from (the build machine's GITHUB_SHA, cut to 7), or "local".
+    app_commit: String,
     kit_version: Option<String>,
     kit_commit: Option<String>,
     workspace: String,
@@ -70,6 +72,7 @@ fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     let settings = place::read(&settings_file(&app)?);
     Ok(AppInfo {
         app_version: app.package_info().version.to_string(),
+        app_commit: env!("DREAMSUITE_COMMIT").to_string(),
         kit_version: source.as_ref().map(|s| s.version.clone()),
         kit_commit: source.as_ref().map(|s| s.sotc_commit.clone()),
         workspace: workspace_root(&app)?.display().to_string(),

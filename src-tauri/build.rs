@@ -1,6 +1,10 @@
 // Only the commands listed here can be called from the window, and only when a capability file allows them
 // (Tauri 2 app manifest: https://v2.tauri.app/security/capabilities/).
 fn main() {
+    // Which commit this app was built from, shown beside its version so a person can tell builds apart.
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    let sha = std::env::var("GITHUB_SHA").ok().filter(|s| s.len() >= 7 && s.chars().all(|c| c.is_ascii_hexdigit()));
+    println!("cargo:rustc-env=DREAMSUITE_COMMIT={}", sha.map(|s| s[..7].to_string()).unwrap_or_else(|| "local".into()));
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules",

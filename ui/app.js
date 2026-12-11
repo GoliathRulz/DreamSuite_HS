@@ -891,7 +891,7 @@
     let info = null;
     try {
       info = await invoke('app_info');
-      $('versions').textContent = 'App ' + info.app_version + ' · Kit ' + (info.kit_version || 'missing');
+      $('versions').textContent = 'App ' + info.app_version + (info.app_commit ? ' (build ' + info.app_commit + ')' : '') + ' · Kit ' + (info.kit_version || 'missing');
       $('workspace').textContent = info.workspace;
       chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }

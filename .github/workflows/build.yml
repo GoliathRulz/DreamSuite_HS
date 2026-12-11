@@ -23,6 +23,11 @@ jobs:
       - run: npm ci
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Every build gets its own version, 0.1.<run number>, so the installer replaces an older install instead of
+      # stopping at "already installed" (Goliath, 2026-12-11: a same-version reinstall left the old app in place).
+      - name: Number this build
+        shell: bash
+        run: node -e "const f='src-tauri/tauri.conf.json';const c=JSON.parse(require('fs').readFileSync(f,'utf8'));const [a,b]=c.version.split('.');c.version=a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\\n');console.log(c.version)"
       - run: npx tauri build --bundles nsis
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (node24)
         with:
@@ -32,7 +37,7 @@ jobs:
 
   # Publishes the installer as a prerelease so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
   # old links after it has been replaced by 2 releases"). Only this job can write, and only releases: it keeps the
-  # newest three of its own (tags v<version>-build.<run>) and deletes older ones with their tags. Nothing else is
+  # newest three of its own (prereleases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
   # touched.
   release:
     needs: windows
@@ -57,10 +62,11 @@ jobs:
       - name: Publish the prerelease
         run: |
           set -euo pipefail
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+          base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
+          version="${base}.${GITHUB_RUN_NUMBER}"
+          tag="v${version}"
           exe=$(ls out/*.exe | head -n 1)
-          asset="out/DreamSuite-Harness-Studio_${version}-build.${GITHUB_RUN_NUMBER}_x64-setup.exe"
+          asset="out/DreamSuite-Harness-Studio_${version}_x64-setup.exe"
           mv "$exe" "$asset"
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
@@ -76,10 +82,11 @@ jobs:
             echo "Only the newest three test builds are kept."
           } > notes.md
           gh release create "$tag" "$asset" --prerelease --target "$GITHUB_SHA" \
-            --title "DreamSuite Harness Studio ${version} (test build ${GITHUB_RUN_NUMBER})" --notes-file notes.md
+            --title "DreamSuite Harness Studio ${version} (test build)" --notes-file notes.md
       - name: Keep the newest three test builds
         run: |
           set -euo pipefail
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
-            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-build\.[0-9]+$' || true; } | tail -n +4 \
+          gh release list --limit 100 --json tagName,createdAt,isPrerelease \
+            --jq '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[].tagName' \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +4 \
             | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
