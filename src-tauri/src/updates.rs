@@ -190,7 +190,6 @@ async fn published(client: &reqwest::Client, src: &Source) -> Result<Vec<String>
 }
 
 pub fn client() -> Result<reqwest::Client, String> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .user_agent("DreamSuite-Harness-Studio")
         .https_only(true)

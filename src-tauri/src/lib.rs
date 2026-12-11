@@ -12,6 +12,7 @@ mod releases;
 mod rules;
 mod totp;
 mod updates;
+mod install;
 mod vault;
 pub mod workspace;
 
@@ -34,11 +35,36 @@ pub struct AppInfo {
     optional: Vec<String>,
 }
 
-fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn bundled_kit(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
         .resource_dir()
         .map(|d| d.join("kit"))
         .map_err(|e| format!("cannot find the app's resources: {e}"))
+}
+
+/// The live kit (bundled kit with a newer, signed Amazing3D), once it has passed its full check in this run.
+/// `None` = not checked yet; `Some(None)` = checked, use the bundled kit.
+static LIVE_KIT: std::sync::Mutex<Option<Option<PathBuf>>> = std::sync::Mutex::new(None);
+
+fn content_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("content")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+fn live_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("live-kit")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// The kit the engine runs: the live kit when one is installed and passes its full check (signature, every
+/// Amazing3D file against the signed list, every other file against the bundled manifest), else the bundled kit.
+fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let bundled = bundled_kit(app)?;
+    let mut cache = LIVE_KIT.lock().map_err(|_| "kit state is broken")?;
+    if cache.is_none() {
+        let live = live_dir(app).ok().filter(|d| d.join("CURRENT").exists())
+            .and_then(|d| install::check_live(&bundled, &d, updates::UPDATE_PUBKEY).ok());
+        *cache = Some(live);
+    }
+    Ok(cache.clone().flatten().unwrap_or(bundled))
 }
 
 fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -325,9 +351,7 @@ fn installed_versions(app: &tauri::AppHandle) -> std::collections::BTreeMap<&'st
     m.insert("app", updates::Version::parse(&app.package_info().version.to_string()));
     let a3d = kit_dir(app).ok().and_then(|k| manifest::read_source(&k).ok()).and_then(|s| s.amazing3d).and_then(|p| updates::Version::parse(&p.version));
     m.insert("amazing3d", a3d);
-    let rules = app.path().app_data_dir().ok()
-        .and_then(|d| std::fs::read_to_string(d.join("rules").join("VERSION")).ok())
-        .and_then(|t| t.lines().next().and_then(updates::Version::parse));
+    let rules = content_dir(app).ok().and_then(|d| install::current(&d, "rules")).and_then(|v| updates::Version::parse(&v));
     m.insert("rules", rules);
     m
 }
@@ -349,6 +373,60 @@ fn seen(last: &UpdatesState, id: &str) -> Result<(&'static updates::Source, Stri
     let latest = items.iter().find(|i| i.id == id).and_then(|i| if i.newer { i.latest.clone() } else { None })
         .ok_or("check for updates first")?;
     Ok((src, latest))
+}
+
+/// One install at a time.
+type InstallBusy = std::sync::Arc<std::sync::Mutex<bool>>;
+
+/// Install now, for Amazing3D or the rules package: downloads the version the user saw from its fixed repository,
+/// checks the signature and every file, keeps the copy before it. Progress goes to the window as `update-progress`.
+#[tauri::command]
+async fn updates_install(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+    use tauri::Emitter;
+    if id == "app" { return Err("The app installs through its own installer for now: use Get it.".into()); }
+    let (src, version) = seen(last.inner(), &id)?;
+    if updates::UPDATE_PUBKEY.is_empty() {
+        return Err("Updates install only when signed, and the signing key is not set up yet.".into());
+    }
+    {
+        let mut b = busy.lock().map_err(|_| "install state is broken")?;
+        if *b { return Err("Another install is running.".into()); }
+        *b = true;
+    }
+    let say = |step: &str, pct: Option<u8>, done: bool, error: Option<String>| {
+        let _ = app.emit("update-progress", install::Progress { id: id.clone(), step: step.into(), pct, done, error });
+    };
+    let result = async {
+        let client = install::client()?;
+        let (sums_url, sig_url, arc_url) = install::urls(src, &version);
+        say("Downloading the signed file list", None, false, None);
+        let sums = install::download(&client, &sums_url, install::MAX_LIST, |_| {}).await?;
+        let sig = install::download(&client, &sig_url, 64 << 10, |_| {}).await?;
+        let sig = String::from_utf8(sig).map_err(|_| "the signature is not text")?;
+        say("Downloading", Some(0), false, None);
+        let archive = install::download(&client, &arc_url, install::MAX_ARCHIVE, |p| say("Downloading", p, false, None)).await?;
+        let store = content_dir(&app)?;
+        let (app2, id2, v2) = (app.clone(), id.clone(), version.clone());
+        tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+            let mut step = |s: &str| { let _ = app2.emit("update-progress", install::Progress { id: id2.clone(), step: s.into(), pct: None, done: false, error: None }); };
+            let placed = install::place(&store, &id2, &v2, &sums, &sig, &archive, updates::UPDATE_PUBKEY, &mut step)?;
+            if id2 == "amazing3d" {
+                step("Building the kit with the new Amazing3D");
+                let sums_dir = store.join("amazing3d").join(format!("{v2}.sums"));
+                install::build_live(&bundled_kit(&app2)?, &placed, &sums_dir, &live_dir(&app2)?, &v2)?;
+                step("Checking the kit");
+                install::check_live(&bundled_kit(&app2)?, &live_dir(&app2)?, updates::UPDATE_PUBKEY)?;
+                if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+            }
+            Ok(())
+        }).await.map_err(|e| format!("the install stopped: {e}"))??;
+        Ok::<(), String>(())
+    }.await;
+    if let Ok(mut b) = busy.lock() { *b = false; }
+    match result {
+        Ok(()) => { say("Installed", Some(100), true, None); Ok(version) }
+        Err(e) => { say("Not installed", None, true, Some(e.clone())); Err(e) }
+    }
 }
 
 /// Later: remembers the version the user put off; the banner asks again only when a newer one is out.
@@ -393,13 +471,15 @@ pub fn run() {
             app.manage(mon);
             let upd: UpdatesState = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
             app.manage(upd);
+            let busy: InstallBusy = std::sync::Arc::new(std::sync::Mutex::new(false));
+            app.manage(busy);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
-            updates_check, updates_later, updates_open
+            updates_check, updates_later, updates_open, updates_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

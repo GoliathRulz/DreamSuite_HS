@@ -827,9 +827,23 @@
   const UPD_EVERY = 6 * 60 * 60 * 1000;
   const UPD_NOTE = {
     app: 'Open its page, download the installer and run it. In-app install comes once updates are signed.',
-    amazing3d: 'Install from inside the app comes in the next build; the version is checked file by file first.',
-    rules: 'Install from inside the app comes in the next build; each improvement is then offered to apply, skip or keep for later.',
+    amazing3d: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
+    rules: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
   };
+  const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+  const updRows = {};
+  if (listen) {
+    listen('update-progress', (e) => {
+      const p = e.payload || {}; const row = updRows[p.id]; if (!row) return;
+      row.bar.hidden = false;
+      row.state.textContent = p.error ? 'Not installed: ' + p.error : p.step + (p.pct != null && !p.done ? ' ' + p.pct + '%' : '');
+      row.state.dataset.kind = p.error ? 'bad' : (p.done ? 'good' : 'busy');
+      const m = row.meter;
+      if (p.pct != null) { m.removeAttribute('data-unknown'); m.firstChild.style.width = p.pct + '%'; m.setAttribute('aria-valuenow', String(p.pct)); }
+      else if (!p.done) { m.setAttribute('data-unknown', ''); m.removeAttribute('aria-valuenow'); }
+      if (p.done) { m.removeAttribute('data-unknown'); if (!p.error) m.firstChild.style.width = '100%'; }
+    });
+  }
   async function loadUpdates() {
     const box = $('updates'); const list = $('upd-list');
     let items;
@@ -851,8 +865,32 @@
       later.addEventListener('click', async () => {
         try { await invoke('updates_later', { id: i.id }); li.remove(); if (!list.children.length) box.hidden = true; } catch (err) { /* keep it showing */ }
       });
+      const bar = document.createElement('div'); bar.className = 'upd__bar'; bar.hidden = true;
+      const meter = document.createElement('div'); meter.className = 'upd__meter'; meter.setAttribute('role', 'progressbar');
+      meter.setAttribute('aria-valuemin', '0'); meter.setAttribute('aria-valuemax', '100'); meter.setAttribute('aria-label', 'Installing ' + i.name);
+      meter.append(document.createElement('span'));
+      const state = document.createElement('p'); state.className = 'upd__state'; state.setAttribute('aria-live', 'polite');
+      bar.append(meter, state);
+      if (i.id !== 'app') {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'upd__go'; go.textContent = 'Install now';
+        go.addEventListener('click', async () => {
+          go.disabled = true; later.disabled = true; bar.hidden = false;
+          state.textContent = 'Starting'; state.dataset.kind = 'busy';
+          try {
+            const v = await invoke('updates_install', { id: i.id });
+            state.textContent = 'Installed ' + i.name + ' ' + v + '.'; state.dataset.kind = 'good';
+            go.hidden = true; later.textContent = 'Close'; later.disabled = false;
+            later.onclick = () => { li.remove(); if (!list.children.length) box.hidden = true; };
+          } catch (err) {
+            state.textContent = 'Not installed: ' + err; state.dataset.kind = 'bad';
+            go.disabled = false; later.disabled = false; go.textContent = 'Try again';
+          }
+        });
+        acts.append(go);
+      }
+      updRows[i.id] = { bar, meter, state };
       acts.append(open, later);
-      li.append(t, n, acts); list.append(li);
+      li.append(t, n, acts, bar); list.append(li);
     }
     box.hidden = due.length === 0;
   }

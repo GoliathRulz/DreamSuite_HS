@@ -364,3 +364,13 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .upd__acts button { margin-top: 0; }
 .upd__later { color: var(--quiet); border-color: var(--edge); }
 @media (max-width: 640px) { .upd { grid-template-columns: 1fr; } .upd__acts { grid-column: 1; grid-row: auto; } }
+.upd__bar { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 6px; }
+.upd__meter { height: 8px; border-radius: 999px; background: rgba(217, 204, 255, .16); overflow: hidden; }
+.upd__meter span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
+.upd__meter[data-unknown] span { width: 35%; animation: updslide 1.2s ease-in-out infinite; }
+@keyframes updslide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .upd__meter[data-unknown] span { animation: none; width: 100%; opacity: .5; } }
+.upd__state { margin: 0; font-size: 13px; color: var(--quiet); }
+.upd__state[data-kind="good"] { color: var(--good); } .upd__state[data-kind="bad"] { color: var(--bad); }
+.upd__go, .upd__go:hover { color: #1c1450; background: var(--accent); font-weight: 600; }
+.upd__go:hover:not(:disabled) { background: #b5f7ef; }
