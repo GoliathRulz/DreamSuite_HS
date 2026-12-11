@@ -7,10 +7,19 @@ on:
         description: Publish the installer as a GitHub prerelease (keeps the newest three)
         type: boolean
         default: true
+      build:
+        description: Build and test the installer
+        type: boolean
+        default: true
+      speech:
+        description: Check Samantha's optional speech engine end to end on Windows (downloads about 470 MB)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   windows:
+    if: ${{ inputs.build }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -90,3 +99,38 @@ jobs:
             --jq '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[].tagName' \
             | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +4 \
             | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
+
+  # Samantha's optional speech engine, end to end on Windows: downloads the pinned files (src-tauri/speech-pins.json),
+  # checks each SHA-256, installs, checks every kept file, starts the engine with the bundled Node and its permission
+  # model, and has her say one line, which must come out the same length as the recorded clip. The line is kept 3 days.
+  speech:
+    if: ${{ inputs.speech }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
+        with:
+          node-version: 22
+      - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
+      - name: Download the pinned speech files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/speech-src"
+          node -e "for (const s of require('./src-tauri/speech-pins.json').sources) console.log(s.url)" | while read -r url; do
+            curl -sSfL --retry 3 -o "$RUNNER_TEMP/speech-src/${url##*/}" "$url"
+          done
+          ls -l "$RUNNER_TEMP/speech-src"
+      - name: Install, check and speak
+        shell: bash
+        run: |
+          SPEECH_SRC="$RUNNER_TEMP/speech-src" SPEECH_WAV="$RUNNER_TEMP/samantha-windows.wav" \
+            cargo test --manifest-path src-tauri/Cargo.toml real_engine -- --ignored --nocapture
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (node24)
+        with:
+          name: samantha-windows-line
+          path: ${{ runner.temp }}/samantha-windows.wav
+          retention-days: 3

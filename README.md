@@ -68,4 +68,4 @@ downloads, and the licence of each part (see [docs/SPEECH.md](docs/SPEECH.md)):
 | phonemizer 1.2.1 (words to sounds) | Apache 2.0, carrying eSpeak NG (GPL-3.0-or-later) | npm `phonemizer` |
 
 Every address, size and hash is pinned in `src-tauri/speech-pins.json` (written by `tools/speech-pins.mjs`). The Windows
-check is the hand-started `speech` workflow.
+check is the `build` workflow started by hand with `speech` ticked.

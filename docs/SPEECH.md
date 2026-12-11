@@ -11,7 +11,7 @@ person turns it on in Settings.
   `model-files-v1.0` (kokoro-onnx is MIT). Only `af_heart.npy` is kept from the voices file.
 - **Runtime:** ONNX Runtime 1.31.1 for Node (`onnxruntime-node`, `onnxruntime-common`), MIT, CPU only. `DirectML.dll`
   and `dxcompiler.dll` are left out: they are under Microsoft licences, not open source, and `onnxruntime.dll` does not
-  import DirectML at load (checked with `objdump -p`; the Windows run of the `speech` workflow confirms it).
+  import DirectML at load (checked with `objdump -p`; the Windows run of the `build` workflow with `speech` ticked confirms it).
 - **Words to sounds:** phonemizer 1.2.1 (Apache 2.0), which carries eSpeak NG built to WebAssembly. eSpeak NG is
   GPL-3.0-or-later; its source is at https://github.com/espeak-ng/espeak-ng and the build's at
   https://github.com/xenova/phonemizer.js. It runs as part of a separate Node process; it is not linked into the app.
@@ -39,4 +39,4 @@ Node's permission model (read only its folder); every file checked again before 
 
 ## Moving a pin
 
-Change `SOURCES` in `tools/speech-pins.mjs`, run it, run `npm test`, then run the `speech` workflow on Windows.
+Change `SOURCES` in `tools/speech-pins.mjs`, run it, run `npm test`, then run the `build` workflow with `speech` ticked.
