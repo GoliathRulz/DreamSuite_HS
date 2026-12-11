@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Publish the installer as a GitHub prerelease (keeps the newest three)
+        description: Publish the installer as a GitHub prerelease (keeps the newest two)
         type: boolean
         default: true
       build:
@@ -46,7 +46,7 @@ jobs:
 
   # Publishes the installer as a prerelease so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
   # old links after it has been replaced by 2 releases"). Only this job can write, and only releases: it keeps the
-  # newest three of its own (prereleases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
+  # newest two of its own (prereleases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
   # touched.
   release:
     needs: windows
@@ -88,16 +88,16 @@ jobs:
             echo
             echo "Windows SmartScreen may warn because test builds are not signed yet: choose More info, check the name, then Run anyway."
             echo
-            echo "Only the newest three test builds are kept."
+            echo "Only the newest two test builds are kept."
           } > notes.md
           gh release create "$tag" "$asset" --prerelease --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (test build)" --notes-file notes.md
-      - name: Keep the newest three test builds
+      - name: Keep the newest two test builds
         run: |
           set -euo pipefail
           gh release list --limit 100 --json tagName,createdAt,isPrerelease \
             --jq '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[].tagName' \
-            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +4 \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +3 \
             | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
 
   # Samantha's optional speech engine, end to end on Windows: downloads the pinned files (src-tauri/speech-pins.json),
