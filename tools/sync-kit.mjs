@@ -53,3 +53,13 @@ for (const rel of walk(src).sort()) {
 const record = { version: m[1], sotcCommit: commit, copied: new Date().toISOString().slice(0, 10), files };
 fs.writeFileSync(path.join(DEST, 'KIT-SOURCE.json'), JSON.stringify(record, null, 2) + '\n');
 console.log('kit ' + m[1] + ' from SOTC ' + commit.slice(0, 9) + ': ' + Object.keys(files).length + ' files');
+
+// THE HELP PAGE'S SEARCH (2026-12-11): ui/help.html runs Avalon, the kit's own pinned copy (amazing3d/help/), so the
+// window carries the same engine the kit ships, never a second edit of it. Copied as shipped, never edited here.
+const UI_AVALON = path.join(ROOT, 'ui', 'avalon');
+fs.rmSync(UI_AVALON, { recursive: true, force: true });
+fs.mkdirSync(UI_AVALON, { recursive: true });
+for (const f of ['avalon.js', 'avalon-ask.js', 'avalon.css', 'LICENSE-avalon.txt', 'VERSION.json']) {
+  fs.copyFileSync(path.join(DEST, 'amazing3d', 'help', f), path.join(UI_AVALON, f));
+}
+console.log('help search: Avalon ' + JSON.parse(fs.readFileSync(path.join(UI_AVALON, 'VERSION.json'), 'utf8')).version + ' copied to ui/avalon/');

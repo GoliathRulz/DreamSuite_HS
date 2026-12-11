@@ -1,0 +1,55 @@
+/* The help page (2026-12-11, help.html). Shares app.css's colours and backdrop; words sit on solid panels. */
+.help-body { padding-bottom: 48px; }
+.back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+.back svg { width: 16px; height: 16px; }
+.back:hover { border-color: var(--lav); background: rgba(185, 163, 255, .12); }
+.help { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+.toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; }
+.toc h2 { margin: 16px 0 6px; font-size: 13px; }
+.toc h2:first-child { margin-top: 0; }
+.toc ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.toc a { color: var(--ink); text-decoration: none; font-size: 14px; }
+.toc a:hover, .toc a:focus-visible { color: var(--teal); text-decoration: underline; }
+#ask { --avl-line: var(--edge); --avl-accent: var(--teal); --avl-soft: var(--quiet); }
+#ask .avl { margin: 0; background: var(--panel); }
+.doc { display: block; min-width: 0; }   /* app.css lays out the dashboard's main as a grid; the help page reads top to bottom */
+#ask { margin-bottom: 16px; }
+.doc section { margin-bottom: 16px; scroll-margin-top: 16px; }
+.doc section.hit { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 30px rgba(143, 240, 228, .2); }
+.doc h2 { color: var(--ink); text-transform: none; letter-spacing: .2px; font-size: 20px; }
+.doc h3 { color: var(--ink); font-size: 15px; }
+.doc p, .doc dd, .doc li { font-size: 15px; line-height: 1.6; }
+.doc p { margin: 0 0 10px; max-width: 78ch; }
+.doc a { color: var(--teal); }
+.doc code { background: rgba(185, 163, 255, .14); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+.eyebrow { margin: 22px 0 10px; color: var(--teal); font-size: 13px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+.eyebrow:first-child { margin-top: 0; }
+.note { color: var(--quiet); font-size: 14px; }
+.defs { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 8px 0 0; }
+.defs dt { font-weight: 700; }
+.defs dd { margin: 0; }
+.steps-list { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 6px; }
+blockquote { margin: 12px 0; padding: 12px 16px; border-left: 3px solid var(--rose); background: rgba(255, 158, 216, .08); border-radius: 0 10px 10px 0; font-size: 15px; line-height: 1.6; }
+blockquote cite { display: block; margin-top: 6px; color: var(--quiet); font-style: normal; font-size: 13px; }
+.refs { padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.refs li { padding-left: 28px; text-indent: -28px; word-break: break-word; }
+/* The diagrams: people in rose, good paths in teal, stops in red; every label 13 px or more at the page's width. */
+.fig { margin: 14px 0 6px; padding: 14px; border-radius: 12px; background: rgba(14, 10, 46, .6); border: 1px solid var(--edge); }
+.fig svg { width: 100%; height: auto; display: block; }
+.fig figcaption { margin-top: 8px; color: var(--quiet); font-size: 13px; }
+.fig .node rect { fill: #221a5e; stroke: rgba(217, 204, 255, .45); stroke-width: 1.5; }
+.fig .node.person rect { fill: #4a2350; stroke: #ffb38a; }
+.fig .node.good rect { fill: #173a4a; stroke: var(--teal); }
+.fig .node.bad rect { fill: #4a1a2e; stroke: var(--bad); }
+.fig text { fill: var(--ink); font-size: 16px; text-anchor: middle; font-family: "Segoe UI", system-ui, sans-serif; }
+.fig text.small { font-size: 15px; fill: var(--quiet); }
+.fig .lbl { fill: var(--quiet); font-size: 15px; text-anchor: start; }
+.fig .edge { fill: none; stroke: #c9c2ea; stroke-width: 1.8; }
+.fig .frame { fill: rgba(185, 163, 255, .06); stroke: rgba(185, 163, 255, .5); stroke-dasharray: 6 5; }
+.fig .frame-t { fill: var(--lav); font-size: 15px; font-weight: 700; }
+.fig .ph circle { fill: #221a5e; stroke: var(--lav); stroke-width: 2; }
+.fig .ph.now circle { fill: var(--teal); stroke: var(--teal); }
+.fig .ph text { font-weight: 700; font-size: 16px; }
+.fig .ph.now text { fill: #1a1040; }
+.fig .cap { font-size: 15px; fill: var(--quiet); }
+@media (max-width: 900px) { .help { grid-template-columns: 1fr; } .toc { position: static; max-height: none; } .defs { grid-template-columns: 1fr; } .defs dd { margin-bottom: 6px; } }

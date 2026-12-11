@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help: DreamSuite Harness Studio</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="avalon/avalon.css">
+  <link rel="stylesheet" href="help.css">
+  <script src="avalon/avalon.js" defer></script>
+  <script src="avalon/avalon-ask.js" defer></script>
+  <script src="help.js" defer></script>
+  <!--
+    THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
+    screen with an Avalon search capability. Additionally, I would like included a full writeup about what Harness
+    Engineering is and what RHE is and how it is included in this package and credit the sources at the end to include
+    my work, Michael Frenchik", and "Include flow charts and graphics like we do with other pieces."
+
+    Every section below is one Avalon entry (help.js reads them from this page: its id, its heading, its words and its
+    data-words), so a new section is searchable the moment it is written. What is not built yet says Proposed. Every
+    diagram shows where a person decides (an RHE rule). Text is 13 px or more inside the drawings.
+  -->
+</head>
+<body class="help-body">
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
+  <header class="top">
+    <div class="brand">
+      <img class="mark" src="mark.svg" alt="" width="52" height="52">
+      <div>
+        <h1>Help</h1>
+        <p class="sub">DreamSuite Harness Studio: manual, guide and the ideas behind it</p>
+      </div>
+    </div>
+    <a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to the dashboard</a>
+  </header>
+
+  <div class="help">
+    <nav class="toc" aria-label="Help contents">
+      <h2>User's manual</h2>
+      <ol>
+        <li><a href="#m-start">Getting started</a></li>
+        <li><a href="#m-install">Installing on Windows</a></li>
+        <li><a href="#m-dashboard">The dashboard</a></li>
+        <li><a href="#m-engine">The engine and setup steps</a></li>
+        <li><a href="#m-workspace">Your workspace folder</a></li>
+        <li><a href="#m-safety">How the app keeps you safe</a></li>
+        <li><a href="#m-logs">Logs and run history</a></li>
+        <li><a href="#m-update">Updating and uninstalling</a></li>
+        <li><a href="#m-trouble">Troubleshooting</a></li>
+      </ol>
+      <h2>Help guide</h2>
+      <ol>
+        <li><a href="#h-what">What is this app?</a></li>
+        <li><a href="#h-agents">Which AI agents can I use?</a></li>
+        <li><a href="#h-keys">Where do my keys go?</a></li>
+        <li><a href="#h-free">Is it free?</a></li>
+        <li><a href="#h-road">What is coming next?</a></li>
+      </ol>
+      <h2>Harness Engineering and RHE</h2>
+      <ol>
+        <li><a href="#he-what">What harness engineering is</a></li>
+        <li><a href="#rhe-what">Reactive Harness Engineering</a></li>
+        <li><a href="#rhe-parts">The parts of RHE</a></li>
+        <li><a href="#rhe-here">How they are in this package</a></li>
+        <li><a href="#credits">Credits and sources</a></li>
+      </ol>
+    </nav>
+
+    <main class="doc">
+      <div id="ask"></div>
+      <p class="eyebrow">User's manual</p>
+
+      <section id="m-start" data-words="start begin first open launch welcome overview">
+        <h2>Getting started</h2>
+        <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it creates your workspace folder, checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
+        <p>This is the Phase 0 preview. It shows the kit and its setup steps, the kit's release history and the optional parts to come; it does not ask for any account or key yet. The guided setup, the key vault and the agents arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
+      </section>
+
+      <section id="m-install" data-words="install installer setup windows smartscreen unsigned run anyway download exe nsis">
+        <h2>Installing on Windows</h2>
+        <ol class="steps-list">
+          <li>Run the installer (<code>DreamSuite Harness Studio_0.1.0_x64-setup.exe</code>). It installs for your Windows account only, so it needs no administrator rights.</li>
+          <li>Test builds are not yet signed, so Windows SmartScreen may say it protected your PC. Choose <strong>More info</strong>, check the name, then <strong>Run anyway</strong>. Signed builds come before the public release.</li>
+          <li>Open <strong>DreamSuite Harness Studio</strong> from the Start menu. The first start takes a few seconds while the kit is checked.</li>
+        </ol>
+        <p class="note">macOS and Linux builds are Proposed for Phase 5.</p>
+      </section>
+
+      <section id="m-dashboard" data-words="dashboard home screen line stations releases chart installs add-ons about panels">
+        <h2>The dashboard</h2>
+        <p>The home screen has four parts.</p>
+        <dl class="defs">
+          <dt>The Line</dt><dd>The delivery line every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke. In this preview its stations light up once the engine answers. From Phase 2 each change will move along it as a card.</dd>
+          <dt>Kit releases</dt><dd>A chart of how many kit versions came out each week for the last eight weeks, and the newest five with what each one changed. It is read from the kit's own change log, after the kit passes its check.</dd>
+          <dt>Optional installs</dt><dd>The parts you may add, such as the Amazing3D design studio, email through Resend or a local model in LM Studio. Each stays off until you switch it on, and each names the phase that brings it.</dd>
+          <dt>Engine</dt><dd>The kit's version, the bundled Node version, your workspace folder and the kit's setup steps (below).</dd>
+        </dl>
+        <p>The <strong>About</strong> button at the top right opens a short note on where this app comes from, with a button that opens the game it was proven on in your browser. <strong>Help</strong> opens this page.</p>
+      </section>
+
+      <section id="m-engine" data-words="engine status steps todo done later check again running stopped node kit version">
+        <h2>The engine and setup steps</h2>
+        <p>The engine is the kit's own program, run by the copy of Node the app carries. The app asks it for its status and shows each setup step with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step). <strong>Check again</strong> asks it once more.</p>
+        <p>The pill beside Engine says <strong>Running</strong> when the engine answered, <strong>Checking</strong> while it works and <strong>Stopped</strong> when it could not start; the reason is shown under the facts in red.</p>
+      </section>
+
+      <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved">
+        <h2>Your workspace folder</h2>
+        <p>Everything the app makes lives in one folder: <code>Documents\DreamSuite</code> on Windows (your home folder when a computer has no Documents folder). It never writes outside it, and it refuses any path that tries to leave it, including through a link.</p>
+        <dl class="defs">
+          <dt>projects</dt><dd>The projects you build with the harness.</dd>
+          <dt>kit</dt><dd>The kit as installed into a project.</dd>
+          <dt>amazing3d</dt><dd>The Amazing3D studio's models, once you switch it on.</dd>
+          <dt>runs</dt><dd>Each run's record and log.</dd>
+          <dt>backups</dt><dd>Copies the app keeps before it changes anything that matters.</dd>
+          <dt>quarantine</dt><dd>Anything that failed a check, kept aside, never run.</dd>
+        </dl>
+      </section>
+
+      <section id="m-safety" data-words="safe safety security fingerprint hash manifest tamper verify check stopped csp commands">
+        <h2>How the app keeps you safe</h2>
+        <p>Before the kit runs, the app checks every one of its files against the fingerprint list made when the kit was packed. One changed, added or linked file and the kit does not start. The Node it runs is checked the same way when the app is built. The window itself may load nothing from outside and may call only four commands, none of which takes a file path or a command line from the page.</p>
+        <figure class="fig">
+          <svg viewBox="0 0 760 250" role="img" aria-labelledby="f1t"><title id="f1t">How the app starts the kit: you open the app, the core checks every kit file, a mismatch stops it with nothing run, a match starts the engine, and the dashboard shows the steps</title>
+            <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
+            <g class="node person"><rect x="10" y="30" width="130" height="64" rx="14"/><text x="75" y="58">You open</text><text x="75" y="78">the app</text></g>
+            <g class="node"><rect x="180" y="30" width="150" height="64" rx="14"/><text x="255" y="58">Check every</text><text x="255" y="78">kit file</text></g>
+            <g class="node good"><rect x="370" y="30" width="170" height="64" rx="14"/><text x="455" y="58">Start the engine</text><text x="455" y="78">(bundled Node)</text></g>
+            <g class="node"><rect x="580" y="30" width="170" height="64" rx="14"/><text x="665" y="58">Dashboard shows</text><text x="665" y="78">the setup steps</text></g>
+            <g class="node bad"><rect x="180" y="160" width="150" height="64" rx="14"/><text x="255" y="188">Stopped:</text><text x="255" y="208">nothing runs</text></g>
+            <g class="node person"><rect x="370" y="160" width="170" height="64" rx="14"/><text x="455" y="188">You reinstall</text><text x="455" y="208">from a good copy</text></g>
+            <path class="edge" d="M140 62H178" marker-end="url(#ar)"/><path class="edge" d="M330 62H368" marker-end="url(#ar)"/><path class="edge" d="M540 62H578" marker-end="url(#ar)"/>
+            <path class="edge" d="M255 94V158" marker-end="url(#ar)"/><path class="edge" d="M330 192H368" marker-end="url(#ar)"/>
+            <text class="lbl" x="344" y="52">match</text><text class="lbl" x="276" y="130">one file differs</text>
+          </svg>
+          <figcaption>Built in Phase 0. The orange boxes are where a person acts.</figcaption>
+        </figure>
+      </section>
+
+      <section id="m-logs" data-words="logs log history runs where data saved records report run history page">
+        <h2>Logs and run history</h2>
+        <p>In this preview the app keeps no logs: it asks the engine for its status and shows the answer. From Phase 2, every run (a precheck, a gate, a deploy) writes its record and its log into the workspace's <code>runs</code> folder, and a Runs page in the app lists them with their charts, so you can open any run and read exactly what happened. That page is Proposed.</p>
+      </section>
+
+      <section id="m-update" data-words="update upgrade new version uninstall remove delete settings apps">
+        <h2>Updating and uninstalling</h2>
+        <p><strong>Updating:</strong> this preview has no automatic updates; install the newer build over it. Signed automatic updates are Proposed for the public release, and the app will only take an update that carries its publisher's signature.</p>
+        <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove <code>Documents\DreamSuite</code> yourself if you want it gone.</p>
+      </section>
+
+      <section id="m-trouble" data-words="trouble problem error fix stopped does not match manifest cannot find folder missing node blank">
+        <h2>Troubleshooting</h2>
+        <dl class="defs">
+          <dt>"... does not match the kit's manifest"</dt><dd>A kit file was changed after the app was installed. Nothing ran. Reinstall the app from the installer you trust.</dd>
+          <dt>"cannot find the app's resources" or the Node path is missing</dt><dd>The install is incomplete. Reinstall.</dd>
+          <dt>The engine shows Stopped with no other words</dt><dd>Choose Check again. If it stays stopped, note the red message and reinstall.</dd>
+          <dt>Windows SmartScreen blocks the installer</dt><dd>See <a href="#m-install">Installing on Windows</a>: test builds are not signed yet.</dd>
+        </dl>
+      </section>
+
+      <p class="eyebrow">Help guide</p>
+
+      <section id="h-what" data-words="what is this app about purpose harness kit studio">
+        <h2>What is this app?</h2>
+        <p>A desktop app that installs and runs a complete delivery harness for software built with AI coding agents: the rules an agent reads, the checks a change must pass, the gate before users see it, and the lessons learned from every failure. It was built using Shadows of the Corn as the foundation that validated the harness and its process.</p>
+      </section>
+
+      <section id="h-agents" data-words="agents claude code codex lm studio local model mcp connect ai">
+        <h2>Which AI agents can I use?</h2>
+        <p>Claude Code, Codex and a local model in LM Studio, all through one connection point the app guards (the Model Context Protocol, which all three support). The agent asks; the app decides what is allowed and holds the rules. This is Proposed for Phase 2.</p>
+      </section>
+
+      <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">
+        <h2>Where do my keys go?</h2>
+        <p>Nowhere yet: this preview asks for none. From Phase 1, keys go into an encrypted vault on your computer, sealed with AES-256 under a key made from your passphrase with Argon2id, and opened with an authenticator code. No agent ever sees a key; the app uses it on the agent's behalf. Proposed for Phase 1.</p>
+      </section>
+
+      <section id="h-free" data-words="free cost price open source licence license pay">
+        <h2>Is it free?</h2>
+        <p>Yes. The app and every part it carries will be released as open source, free to use and to read. The licence is still to be picked.</p>
+      </section>
+
+      <section id="h-road" data-words="roadmap phases coming next future plan when">
+        <h2>What is coming next?</h2>
+        <figure class="fig">
+          <svg viewBox="0 0 760 120" role="img" aria-labelledby="f2t"><title id="f2t">The seven phases: 0 first window, 1 vault and setup, 2 agents and dashboard, 3 hosts and add-ons, 4 Amazing3D studio, 5 hardening and release, 6 our own line moves in</title>
+            <path class="edge" d="M40 40H720"/>
+            <g class="ph now"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
+            <text class="cap" x="40" y="86">First</text><text class="cap" x="40" y="104">window</text>
+            <text class="cap" x="153" y="86">Vault,</text><text class="cap" x="153" y="104">setup</text>
+            <text class="cap" x="266" y="86">Agents,</text><text class="cap" x="266" y="104">dashboard</text>
+            <text class="cap" x="379" y="86">Hosts,</text><text class="cap" x="379" y="104">add-ons</text>
+            <text class="cap" x="492" y="86">Amazing3D</text><text class="cap" x="492" y="104">studio</text>
+            <text class="cap" x="605" y="86">Hardening,</text><text class="cap" x="605" y="104">release</text>
+            <text class="cap" x="712" y="86">Own line</text><text class="cap" x="712" y="104">moves in</text>
+          </svg>
+          <figcaption>Phase 0 is built and runs. Each later phase is finished only when its own test passes.</figcaption>
+        </figure>
+      </section>
+
+      <p class="eyebrow">Harness Engineering and RHE</p>
+
+      <section id="he-what" data-words="harness engineering what is definition rizzi agents environment rules checks gate lessons">
+        <h2>What harness engineering is</h2>
+        <p><strong>Harness engineering</strong> is the practice of building the environment AI agents work in: the rules they read, the checks that stand between a change and its users, and the habit of fixing the harness rather than only the output (Rizzi, 2026). An agent writes fast but forgets; the harness remembers. When something goes wrong, the fix is not only to repair that change but to add a rule and a check so the same mistake cannot reach users again.</p>
+        <figure class="fig">
+          <svg viewBox="0 0 760 270" role="img" aria-labelledby="f3t"><title id="f3t">The harness around an agent: a person asks, the agent works inside the rules, the change passes the checks and the gate before users see it; a failure becomes a lesson, the lesson a rule and a check, and a person approves each one</title>
+            <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
+            <rect class="frame" x="160" y="14" width="440" height="140" rx="20"/><text class="frame-t" x="380" y="36">The harness</text>
+            <g class="node person"><rect x="10" y="56" width="120" height="64" rx="14"/><text x="70" y="84">A person</text><text x="70" y="104">asks</text></g>
+            <g class="node"><rect x="180" y="56" width="120" height="64" rx="14"/><text x="240" y="84">Agent</text><text x="240" y="104">reads rules</text></g>
+            <g class="node"><rect x="320" y="56" width="120" height="64" rx="14"/><text x="380" y="84">Checks</text><text x="380" y="104">and gate</text></g>
+            <g class="node good"><rect x="460" y="56" width="120" height="64" rx="14"/><text x="520" y="84">Person</text><text x="520" y="104">approves</text></g>
+            <g class="node"><rect x="630" y="56" width="120" height="64" rx="14"/><text x="690" y="84">Users</text><text x="690" y="104">get it</text></g>
+            <g class="node bad"><rect x="320" y="190" width="120" height="64" rx="14"/><text x="380" y="218">A failure</text><text x="380" y="238">is caught</text></g>
+            <g class="node person"><rect x="140" y="190" width="150" height="64" rx="14"/><text x="215" y="218">Lesson, rule</text><text x="215" y="238">and check</text></g>
+            <path class="edge" d="M130 88H178" marker-end="url(#ar3)"/><path class="edge" d="M300 88H318" marker-end="url(#ar3)"/><path class="edge" d="M440 88H458" marker-end="url(#ar3)"/><path class="edge" d="M580 88H628" marker-end="url(#ar3)"/>
+            <path class="edge" d="M380 120V188" marker-end="url(#ar3)"/><path class="edge" d="M320 222H292" marker-end="url(#ar3)"/><path class="edge" d="M215 190V122" marker-end="url(#ar3)"/>
+            <text class="lbl" x="396" y="160">red</text><text class="lbl" x="150" y="160">the harness grows</text>
+          </svg>
+          <figcaption>Orange boxes are people. Nothing reaches users without passing the checks and a person's approval.</figcaption>
+        </figure>
+      </section>
+
+      <section id="rhe-what" data-words="rhe reactive harness engineering reactor frenchik decision tables rules engine additive what is">
+        <h2>Reactive Harness Engineering (RHE)</h2>
+        <p><strong>Reactive Harness Engineering</strong> was founded by <strong>Michael Frenchik</strong>, who conceived it on 24 November 2026. A harness built the usual way has one weak point: most of its rules are held only by documents, so every agent must re-read and remember them for every change, and that is where rules get missed and where tokens go. RHE adds a reactive layer on top. The rules that have a right answer, readable from facts about a change, become small decision tables, and a rules engine, <strong>the Reactor</strong>, applies them the same way every time, in microseconds, and says why each one applies. People keep everything that needs judgement.</p>
+        <blockquote>"Reactive and essentially optimized for speed, optimized for efficiency, optimized for token usage ... self-regulating, self-learning, and self-improving. I want to call this reactive harness engineering." <cite>Michael Frenchik, 24 November 2026</cite></blockquote>
+        <p>RHE is <strong>additive</strong>: five rules make it safe beside any working harness. Rows only add requirements (a step, a document to read, a question for a person or a refusal), never skip a check. An ASK is answered only by a person. Driving statements come only from people. Learning proposes and people approve. And it starts by advising, not acting: each step moves to acting only on the owner's decision, after a shadow period.</p>
+        <figure class="fig">
+          <svg viewBox="0 0 760 300" role="img" aria-labelledby="f4t"><title id="f4t">The Reactor: facts about a change go into decision tables, which add steps, reads, asks or refusals with the reason; a person answers every ask; misses become proposed rows that a person approves before they count</title>
+            <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
+            <g class="node"><rect x="10" y="40" width="150" height="70" rx="14"/><text x="85" y="70">Facts about</text><text x="85" y="90">the change</text></g>
+            <g class="node good"><rect x="210" y="30" width="180" height="90" rx="14"/><text x="300" y="62">Reactor tables</text><text class="small" x="300" y="84">collect, first, unique</text><text class="small" x="300" y="104">one level of case</text></g>
+            <g class="node"><rect x="440" y="30" width="150" height="90" rx="14"/><text x="515" y="62">STEP, READ,</text><text x="515" y="84">ASK, REFUSE</text><text class="small" x="515" y="104">with the reason</text></g>
+            <g class="node person"><rect x="630" y="40" width="120" height="70" rx="14"/><text x="690" y="70">A person</text><text x="690" y="90">answers ASK</text></g>
+            <g class="node"><rect x="440" y="200" width="150" height="70" rx="14"/><text x="515" y="230">A miss is</text><text x="515" y="250">measured</text></g>
+            <g class="node person"><rect x="210" y="200" width="180" height="70" rx="14"/><text x="300" y="230">A person approves</text><text x="300" y="250">the proposed row</text></g>
+            <g class="node person"><rect x="10" y="200" width="150" height="70" rx="14"/><text x="85" y="230">Seed and driving</text><text x="85" y="250">statements</text></g>
+            <path class="edge" d="M160 75H208" marker-end="url(#ar4)"/><path class="edge" d="M390 75H438" marker-end="url(#ar4)"/><path class="edge" d="M590 75H628" marker-end="url(#ar4)"/>
+            <path class="edge" d="M515 120V198" marker-end="url(#ar4)"/><path class="edge" d="M440 235H392" marker-end="url(#ar4)"/><path class="edge" d="M300 200V122" marker-end="url(#ar4)"/><path class="edge" d="M160 235H208" marker-end="url(#ar4)"/>
+            <text class="lbl" x="526" y="164">weekly</text><text class="lbl" x="312" y="164">only then it counts</text>
+          </svg>
+          <figcaption>Orange boxes are people: they write the seed and driving statements, answer every ASK and approve every new row.</figcaption>
+        </figure>
+      </section>
+
+      <section id="rhe-parts" data-words="parts reactor facts table row hit policy collect first unique case seed driving statement requirements channel contract">
+        <h2>The parts of RHE</h2>
+        <dl class="defs">
+          <dt>Reactor</dt><dd>The engine: reads facts, evaluates tables and prints what applies, with a trace. It changes nothing itself.</dd>
+          <dt>Facts</dt><dd>What it reads, read only: the files a change touches, the lines it adds, the branch, plus facts the project adds.</dd>
+          <dt>Table and row</dt><dd>One small decision table per question, such as "before a push"; each row is one when/then rule that names the rule it carries out.</dd>
+          <dt>Hit policy</dt><dd><em>collect</em> (every match adds its output), <em>first</em> (the top match only) or <em>unique</em> (two matches are an error, never a guess), borrowed from DMN decision tables (Object Management Group, 2024).</dd>
+          <dt>Case</dt><dd>A row that hands over to another table, one level deep only, so every table stays small enough for a person to review.</dd>
+          <dt>Seed</dt><dd>The owner's idea for one goal, in one or two sentences, in their own words.</dd>
+          <dt>Driving statements</dt><dd>The owner's standing direction, which steers what the engine pushes toward. Only people write them, and they never loosen a row.</dd>
+          <dt>Requirements channel</dt><dd>One place per seed that holds its contract, every agent session and pull request on it, and the reports that come back. Work that starts outside a channel opens one.</dd>
+        </dl>
+      </section>
+
+      <section id="rhe-here" data-words="included package kit how where reactor channels rules lessons bundled p-35 rhe repository public">
+        <h2>How they are in this package</h2>
+        <p>The app carries the <strong>Harness Kit</strong>, the generic, project-agnostic harness distilled from shipping Shadows of the Corn. The kit holds the harness engineering half (its rules, its prechecks and gate, its lessons and the habit of writing a lesson for every failure) and the RHE half: the Reactor and its tables (the kit's <code>REACTOR.md</code>, rule P-35) and requirements channels (<code>CHANNELS.md</code>). The public rules package, Reactive Harness Engineering, carries the same generic rules for teams that only want the documents.</p>
+        <p>What the app adds is the place to run it all safely: the kit checked before every start, your keys in a vault no agent can read, one guarded connection for every agent, and the Line on the dashboard where each station is one of the harness's holds. Phase 0 bundles and checks the kit; the guided install of the kit into your project, and the agents and dashboard that make every hold visible, are Proposed for Phases 1 and 2.</p>
+      </section>
+
+      <section id="credits" data-words="credits sources references citation author founder michael frenchik apa rizzi dmn forgy nist owasp">
+        <h2>Credits and sources</h2>
+        <p><strong>Reactive Harness Engineering</strong> was founded by <strong>Michael Frenchik</strong>. RHE, the Reactor, seeds, driving statements and requirements channels are his concepts, added as a feature layered onto harness engineering. The Harness Kit, this app and the process they carry were built and proven on <strong>Shadows of the Corn</strong>. "Harness engineering" as a term is from Rizzi (2026); the hit policies are from DMN 1.5; the vault and two-factor designs follow the NIST and IETF sources below.</p>
+        <h3>References</h3>
+        <ul class="refs">
+          <li>Biryukov, A., Dinu, D., Khovratovich, D., &amp; Josefsson, S. (2021). <em>Argon2 memory-hard function for password hashing and proof-of-work applications</em> (RFC 9106). Internet Engineering Task Force. https://doi.org/10.17487/RFC9106</li>
+          <li>Dworkin, M. (2007). <em>Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC</em> (NIST Special Publication 800-38D). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-38D</li>
+          <li>Forgy, C. L. (1982). Rete: A fast algorithm for the many pattern/many object pattern match problem. <em>Artificial Intelligence, 19</em>(1), 17-37. https://doi.org/10.1016/0004-3702(82)90020-0</li>
+          <li>Frenchik, M. (2026). <em>Reactive harness engineering</em> [Unpublished concept and white paper]. Conceived November 24, 2026.</li>
+          <li>M'Raihi, D., Machani, S., Pei, M., &amp; Rydell, J. (2011). <em>TOTP: Time-based one-time password algorithm</em> (RFC 6238). Internet Engineering Task Force. https://doi.org/10.17487/RFC6238</li>
+          <li>Object Management Group. (2024). <em>Decision model and notation (DMN)</em> (Version 1.5). https://www.omg.org/spec/DMN/1.5</li>
+          <li>OWASP Foundation. (2025). <em>Application security verification standard</em> (Version 5.0.0). https://github.com/OWASP/ASVS</li>
+          <li>Rizzi, M. (2026, April 7). Harness engineering: Structured workflows for AI-assisted development. <em>Red Hat Developer</em>. https://developers.redhat.com/articles/2026/04/07/harness-engineering-structured-workflows-ai-assisted-development</li>
+          <li>Rose, S., Borchert, O., Mitchell, S., &amp; Connelly, S. (2020). <em>Zero trust architecture</em> (NIST Special Publication 800-207). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-207</li>
+        </ul>
+        <p class="note">Search on this page is Avalon, the offline help engine the kit ships (Apache 2.0, <code>avalon/LICENSE-avalon.txt</code>): no network, no key, nothing stored.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

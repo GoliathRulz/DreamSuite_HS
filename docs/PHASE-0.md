@@ -35,6 +35,10 @@ things going on"): a bar chart of releases per week over the last eight weeks an
 no-argument command `kit_releases` from the bundled kit's `CHANGELOG.md` only after the whole kit passes its manifest
 check (`src-tauri/src/releases.rs`, 3 tests). Logs: Phase 0 keeps none; the workspace's `runs/` folder is where each
 run's log will go, and a Runs page (history, each run's log, its charts) is Proposed for Phase 2 with the dashboard.
+Help (2026-12-11, Goliath: a full user's manual and help guide off the main screen with Avalon search, a write-up of
+Harness Engineering and RHE and how they are in the package, sources credited at the end including Michael Frenchik's
+work, with flow charts and graphics): `ui/help.html` from the header's Help link, 19 sections, four diagrams (people
+shown in every one), APA references; search is the kit's pinned Avalon copied to `ui/avalon/` by `tools/sync-kit.mjs`.
 Its "Play Shadows of the Corn" button calls one new command, `open_game`, with no argument: the address is a
 constant in Rust (`GAME_URL`), opened through `tauri-plugin-opener`, and the window holds no opener permission of its
 own, so its page can open nothing else. Scan after it (`cargo audit`, 449 crates): still no vulnerabilities; the
