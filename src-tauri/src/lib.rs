@@ -5,6 +5,7 @@
 
 pub mod engine;
 pub mod manifest;
+mod releases;
 pub mod workspace;
 
 use serde::Serialize;
@@ -66,6 +67,15 @@ async fn engine_status(app: tauri::AppHandle) -> Result<engine::Status, String> 
 /// this command and no opener permission of its own, so its page can open nothing else.
 pub const GAME_URL: &str = "https://shadowsofthecorn.com/";
 
+/// The bundled kit's release log (dashboard), after the kit passes its manifest check. No argument.
+#[tauri::command]
+async fn kit_releases(app: tauri::AppHandle) -> Result<Vec<releases::Release>, String> {
+    let kit = kit_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || releases::read(&kit))
+        .await
+        .map_err(|e| format!("the release log stopped: {e}"))?
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -77,7 +87,7 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game])
+        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game, kit_releases])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");
 }

@@ -28,7 +28,14 @@ Rename and About (2026-12-10, Goliath: "Go with DreamSuite ... Make the name mat
 logo and backdrop/background that looks dreamy"; and the suite was built using Shadows of the Corn as its foundation of
 validation, with a link or button to the game). The name is DreamSuite Harness Studio; the mark is `ui/mark.svg`
 (icons regenerated from it); the window has a dreamy backdrop (CSS only, still under reduced motion) and an About
-panel. Its "Play Shadows of the Corn" button calls one new command, `open_game`, with no argument: the address is a
+popup, opened from a button in the header (Goliath, 2026-12-11 00:22Z: "the about is way to blatant on the front ...
+Couldn't we do a button and a popup for that?"); the spot it held now lists the optional installs, each off, with the
+phase that brings it. Above them, Kit releases (2026-12-11, Goliath: "Maybe the log of releases? The charts of
+things going on"): a bar chart of releases per week over the last eight weeks and the newest five, read by the
+no-argument command `kit_releases` from the bundled kit's `CHANGELOG.md` only after the whole kit passes its manifest
+check (`src-tauri/src/releases.rs`, 3 tests). Logs: Phase 0 keeps none; the workspace's `runs/` folder is where each
+run's log will go, and a Runs page (history, each run's log, its charts) is Proposed for Phase 2 with the dashboard.
+Its "Play Shadows of the Corn" button calls one new command, `open_game`, with no argument: the address is a
 constant in Rust (`GAME_URL`), opened through `tauri-plugin-opener`, and the window holds no opener permission of its
 own, so its page can open nothing else. Scan after it (`cargo audit`, 449 crates): still no vulnerabilities; the
 opener brings `zbus` on Linux, whose `zvariant`, `zvariant_derive` and `zbus_names` are marked unmaintained

@@ -13,7 +13,7 @@ against its manifest first, and shows where setup stands. The approved plan is
 DreamSuite Harness Studio was built using [Shadows of the Corn](https://shadowsofthecorn.com/) as the foundation that
 validated the harness and its process: every rule, check and lesson inside it was earned shipping that game, through
 the same delivery line this app shows. Go see the results and try it for yourself:
-**[Play Shadows of the Corn](https://shadowsofthecorn.com/)**. The app's About panel links to the same page.
+**[Play Shadows of the Corn](https://shadowsofthecorn.com/)**. The app's About button, in its header, opens a popup with the same link.
 
 The rules follow Reactive Harness Engineering (RHE), founded by Michael Frenchik.
 

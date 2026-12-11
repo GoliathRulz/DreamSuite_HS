@@ -17,7 +17,10 @@
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
-    <span class="phase">Phase 0 preview</span>
+    <div class="top__right">
+      <span class="phase">Phase 0 preview</span>
+      <button type="button" class="ghost" id="about-open" aria-haspopup="dialog">About</button>
+    </div>
   </header>
 
   <main>
@@ -45,13 +48,44 @@
       <button type="button" id="recheck">Check again</button>
     </section>
 
-    <section class="about" aria-labelledby="about-h">
-      <h2 id="about-h">About</h2>
-      <p>DreamSuite Harness Studio was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in this app was earned shipping that game, through the same line you see here.</p>
-      <p>See the results and try it for yourself.</p>
-      <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
-      <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
+    <section class="releases" aria-labelledby="rel-h">
+      <div class="engine-head">
+        <h2 id="rel-h">Kit releases</h2>
+        <span class="sub" id="rel-count"></span>
+      </div>
+      <figure class="chart">
+        <svg id="rel-chart" viewBox="0 0 400 120" role="img" aria-labelledby="rel-chart-t"><title id="rel-chart-t">Kit releases per week</title></svg>
+        <figcaption class="hint" id="rel-cap">Releases per week, from the kit's own change log.</figcaption>
+      </figure>
+      <ol class="rel-list" id="rel-list"></ol>
+    </section>
+
+    <section class="addons" aria-labelledby="addons-h">
+      <h2 id="addons-h">Optional installs</h2>
+      <p class="hint">Each stays out until you switch it on, so nothing runs that you did not choose. Switching on comes with the phase named.</p>
+      <ul class="addon-list">
+        <li><span class="addon__name">Amazing3D design studio</span><span class="addon__what">Pictures in, checked 3D models out</span><span class="addon__state">Phase 4</span></li>
+        <li><span class="addon__name">Email (Resend)</span><span class="addon__what">Sign-in and alert emails for your project</span><span class="addon__state">Phase 3</span></li>
+        <li><span class="addon__name">AI roles</span><span class="addon__what">Reviewer and helper roles for your agents</span><span class="addon__state">Phase 3</span></li>
+        <li><span class="addon__name">Local model lane</span><span class="addon__what">LM Studio on your own machine, no cloud key</span><span class="addon__state">Phase 3</span></li>
+        <li><span class="addon__name">VR checks</span><span class="addon__what">Headset tests for VR projects</span><span class="addon__state">Phase 3</span></li>
+        <li><span class="addon__name">Test runner</span><span class="addon__what">The gate's suites on a machine you pick</span><span class="addon__state">Phase 3</span></li>
+      </ul>
     </section>
   </main>
+
+  <dialog class="about" id="about-dlg" aria-labelledby="about-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="44" height="44">
+      <h2 id="about-h">About DreamSuite Harness Studio</h2>
+    </div>
+    <p>DreamSuite Harness Studio was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in this app was earned shipping that game, through the same line you see here.</p>
+    <p>See the results and try it for yourself.</p>
+    <div class="about__actions">
+      <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
+      <button type="button" class="ghost" id="about-close">Close</button>
+    </div>
+    <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
+  </dialog>
 </body>
 </html>

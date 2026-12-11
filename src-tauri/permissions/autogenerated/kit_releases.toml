@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-kit-releases"
+description = "Enables the kit_releases command without any pre-configured scope."
+commands.allow = ["kit_releases"]
+
+[[permission]]
+identifier = "deny-kit-releases"
+description = "Denies the kit_releases command without any pre-configured scope."
+commands.deny = ["kit_releases"]

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "The main window may read the app's own facts, ask for the engine's status and open the one game page (About). Nothing else: no file system, no shell, no network plugin, no opener permission of its own.",
+  "description": "The main window may read the app's own facts, ask for the engine's status, read the kit's release log and open the one game page (About). Nothing else: no file system, no shell, no network plugin, no opener permission of its own.",
   "windows": [
     "main"
   ],
@@ -10,6 +10,7 @@
     "core:window:default",
     "allow-app-info",
     "allow-engine-status",
-    "allow-open-game"
+    "allow-open-game",
+    "allow-kit-releases"
   ]
 }
