@@ -822,6 +822,41 @@
     } catch (err) { box.hidden = true; }
   }
 
+  // UPDATES BANNER (Goliath, 2026-12-11: tell the person to install the update or defer it). The app asks GitHub
+  // itself (fixed public repositories); the page gets versions only. At start, then every 6 hours.
+  const UPD_EVERY = 6 * 60 * 60 * 1000;
+  const UPD_NOTE = {
+    app: 'Open its page, download the installer and run it. In-app install comes once updates are signed.',
+    amazing3d: 'Install from inside the app comes in the next build; the version is checked file by file first.',
+    rules: 'Install from inside the app comes in the next build; each improvement is then offered to apply, skip or keep for later.',
+  };
+  async function loadUpdates() {
+    const box = $('updates'); const list = $('upd-list');
+    let items;
+    try { items = await invoke('updates_check'); } catch (err) { box.hidden = true; return; }
+    const due = items.filter((i) => i.newer && !i.deferred && !i.error);
+    list.textContent = '';
+    for (const i of due) {
+      const li = document.createElement('li'); li.className = 'upd';
+      const t = document.createElement('p'); t.className = 'upd__t';
+      const b = document.createElement('strong'); b.textContent = i.name + ' ' + i.latest;
+      t.append(b, document.createTextNode(i.installed ? ' is out. You have ' + i.installed + '.' : ' is out. Not installed yet.'));
+      const n = document.createElement('p'); n.className = 'upd__n'; n.textContent = UPD_NOTE[i.id] || '';
+      const acts = document.createElement('div'); acts.className = 'upd__acts';
+      const open = document.createElement('button'); open.type = 'button';
+      open.textContent = i.id === 'app' ? 'Get it' : "What's new";
+      open.addEventListener('click', () => invoke('updates_open', { id: i.id }).catch(() => {}));
+      const later = document.createElement('button'); later.type = 'button'; later.className = 'upd__later'; later.textContent = 'Later';
+      later.title = 'Hide this until a newer version comes out';
+      later.addEventListener('click', async () => {
+        try { await invoke('updates_later', { id: i.id }); li.remove(); if (!list.children.length) box.hidden = true; } catch (err) { /* keep it showing */ }
+      });
+      acts.append(open, later);
+      li.append(t, n, acts); list.append(li);
+    }
+    box.hidden = due.length === 0;
+  }
+
   // LOCAL MACHINE TAB. Reads every 2 s while the tab is open and the window is showing; keeps the last 60 readings
   // (2 minutes) for the charts, in memory only.
   const HIST = 60;
@@ -954,6 +989,7 @@
     loadReleases();
     loadRules();
     loadDrive();
+    loadUpdates(); setInterval(loadUpdates, UPD_EVERY);
     setInterval(loadDrive, 30000);
     $('enter').addEventListener('click', () => showStudio(true));
     $('enter-preview').addEventListener('click', () => showStudio(true));

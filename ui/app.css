@@ -353,3 +353,14 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .auto__lead { margin: 0 0 8px; font-weight: 600; color: var(--teal); }
 .auto__vault { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 214, 138, .5); background: rgba(255, 214, 138, .08); }
 .auto__vault .go { margin: 0; }
+
+/* Updates banner: one row per newer version, under the header. */
+.updates { margin: -8px 0 20px; }
+.updates__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.upd { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); }
+.upd__t { margin: 0; } .upd__t strong { color: var(--accent); }
+.upd__n { margin: 0; grid-column: 1; font-size: 13px; color: var(--quiet); }
+.upd__acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.upd__acts button { margin-top: 0; }
+.upd__later { color: var(--quiet); border-color: var(--edge); }
+@media (max-width: 640px) { .upd { grid-template-columns: 1fr; } .upd__acts { grid-column: 1; grid-row: auto; } }

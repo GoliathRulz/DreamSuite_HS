@@ -34,6 +34,11 @@ base32 = "0.5"
 qrcode = { version = "0.15", default-features = false }
 dunce = "1"
 tauri-plugin-dialog = "2"
+# Update checks (src/updates.rs): GitHub over HTTPS only, ring as the TLS provider (no C toolchain beyond cc).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+minisign-verify = "0.3"
+base64 = "0.22"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 
 [profile.release]

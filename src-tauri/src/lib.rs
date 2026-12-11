@@ -11,6 +11,7 @@ mod place;
 mod releases;
 mod rules;
 mod totp;
+mod updates;
 mod vault;
 pub mod workspace;
 
@@ -316,6 +317,59 @@ fn optional_set(app: tauri::AppHandle, ids: Vec<String>) -> Result<Vec<String>, 
     Ok(ids)
 }
 
+/// The last update check, so Later and "What's new" act on what the user saw, never on a version the page sends.
+type UpdatesState = std::sync::Arc<std::sync::Mutex<Vec<updates::Item>>>;
+
+fn installed_versions(app: &tauri::AppHandle) -> std::collections::BTreeMap<&'static str, Option<updates::Version>> {
+    let mut m = std::collections::BTreeMap::new();
+    m.insert("app", updates::Version::parse(&app.package_info().version.to_string()));
+    let a3d = kit_dir(app).ok().and_then(|k| manifest::read_source(&k).ok()).and_then(|s| s.amazing3d).and_then(|p| updates::Version::parse(&p.version));
+    m.insert("amazing3d", a3d);
+    let rules = app.path().app_data_dir().ok()
+        .and_then(|d| std::fs::read_to_string(d.join("rules").join("VERSION")).ok())
+        .and_then(|t| t.lines().next().and_then(updates::Version::parse));
+    m.insert("rules", rules);
+    m
+}
+
+/// Is anything newer? Asks GitHub (fixed public repositories, HTTPS only) for the app, Amazing3D and the rules
+/// package. Takes nothing from the page.
+#[tauri::command]
+async fn updates_check(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>) -> Result<Vec<updates::Item>, String> {
+    let have = installed_versions(&app);
+    let deferred = place::read(&settings_file(&app)?).deferred;
+    let items = updates::check(&have, &deferred).await?;
+    *last.lock().map_err(|_| "update state is broken")? = items.clone();
+    Ok(items)
+}
+
+fn seen(last: &UpdatesState, id: &str) -> Result<(&'static updates::Source, String), String> {
+    let src = updates::source(id).ok_or("not an update source")?;
+    let items = last.lock().map_err(|_| "update state is broken")?;
+    let latest = items.iter().find(|i| i.id == id).and_then(|i| if i.newer { i.latest.clone() } else { None })
+        .ok_or("check for updates first")?;
+    Ok((src, latest))
+}
+
+/// Later: remembers the version the user put off; the banner asks again only when a newer one is out.
+#[tauri::command]
+fn updates_later(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+    let (src, latest) = seen(last.inner(), &id)?;
+    let file = settings_file(&app)?;
+    let mut s = place::read(&file);
+    s.deferred.insert(src.id.to_string(), latest);
+    place::write(&file, &s)
+}
+
+/// What's new: opens the version's page on GitHub in the browser. The address is built from the fixed repository.
+#[tauri::command]
+fn updates_open(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let (src, latest) = seen(last.inner(), &id)?;
+    let url = updates::page(src, &latest).ok_or("no page for that version")?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -337,12 +391,15 @@ pub fn run() {
             app.manage(pending);
             let mon: MonitorState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(mon);
+            let upd: UpdatesState = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            app.manage(upd);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health
+            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
+            updates_check, updates_later, updates_open
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

@@ -16,6 +16,9 @@ pub struct Settings {
     pub optional: Vec<String>,
     #[serde(default)]
     pub optional_asked: bool,
+    /// Updates the user chose Later for, by source id: the version they put off (asked again on a newer one).
+    #[serde(default)]
+    pub deferred: std::collections::BTreeMap<String, String>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

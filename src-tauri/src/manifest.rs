@@ -15,6 +15,15 @@ pub struct Source {
     #[serde(rename = "sotcCommit")]
     pub sotc_commit: String,
     pub files: BTreeMap<String, String>,
+    /// Where `amazing3d/` came from (public repository, tag, commit), when the sync took it from there.
+    #[serde(default)]
+    pub amazing3d: Option<Pin>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Pin {
+    pub version: String,
+    pub commit: String,
 }
 
 pub fn read_source(kit: &Path) -> Result<Source, String> {
