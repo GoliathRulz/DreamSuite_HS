@@ -37,6 +37,12 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
   box (27) opens a card with what the step does and "Read the full explanation", which goes to its own section under
   "Every step, explained" (searchable by Avalon and Samantha). Keyboard: Tab, Enter, Esc.
 - **Backdrop** reaches the whole window: two more glows drift in the lower half and the base gradient stays coloured.
+- **Drive storage** in the header (`drive_space`, every 30 s): the share of the workspace's drive that is free, teal,
+  yellow under 10% free, red under 5% (Goliath, 2026-12-11).
+- **Local machine tab** (`machine_health`, `src-tauri/src/machine.rs`, sysinfo 0.40, every 2 s while open): CPU,
+  memory, disk activity, network, programs and the workspace drive, each with the harness's slice (this app and every
+  process it started) against the rest of the machine; 2-minute charts for CPU, memory and disk; every core; every
+  drive with its level; the busiest programs. Harness and rest-of-machine colours passed the palette checks.
 - **Owed with the optional installs** (Goliath, 2026-12-11): ticking a part today only saves the choice; when each
   part's installer is built, its install shows a progress bar and a live status line.
 - **Windows fixes from the first test**: plain paths instead of `\\?\` (the kit printed no steps, "0 of 0"), and the

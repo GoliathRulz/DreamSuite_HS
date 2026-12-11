@@ -5,9 +5,11 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+/* The page itself carries the backdrop's colours to its very bottom, so a long page never turns solid below the sky. */
+html { margin: 0; min-height: 100%; background: linear-gradient(180deg, #1a1150 0%, #2a1a6a 40%, #2c1b70 70%, #21155e 100%); background-color: #21155e; }
+body { margin: 0; }
 body {
-  background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
+  background: transparent; color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
   position: relative; isolation: isolate; min-height: 100%;
 }
 /* The dreamy backdrop (Goliath, 2026-12-10): a slow aurora of lavender, rose and teal, drifting cloud glows and
@@ -38,7 +40,7 @@ body {
 @keyframes drift-c { to { transform: translate(-10vw, -6vh) scale(1.08); } }
 @keyframes twinkle { from { opacity: .45; } to { opacity: 1; } }
 @keyframes float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
-.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .brand { display: flex; gap: 14px; align-items: center; }
 .mark { width: 52px; height: 52px; filter: drop-shadow(0 6px 18px rgba(185, 163, 255, .6)); animation: float 6s ease-in-out infinite alternate; }
 .oss { margin-left: 8px; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(143, 240, 228, .55); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--teal); vertical-align: 3px; font-weight: 600; }
@@ -290,3 +292,53 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .rel__more li { display: list-item; padding: 0; background: none; opacity: 1; transform: none; animation: none; }
 .rel__rules { margin-top: 8px; }
 @media (max-width: 640px) { .rel-list summary { grid-template-columns: 64px 1fr; } .rel__s, .rel__tags { grid-column: 1 / -1; } .rel__more { padding-left: 14px; } }
+
+/* Drive storage, top middle (Goliath, 2026-12-11): the bar is the share left; yellow under 10% free, red under 5%. */
+.drivebar { flex: 0 1 340px; min-width: 200px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); }
+.drivebar__head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.drivebar__t { font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--quiet); }
+.drivebar__m { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.drivebar__state { margin-left: auto; white-space: nowrap; }
+.drivebar__track { margin: 6px 0 4px; height: 10px; border-radius: 999px; background: rgba(217, 204, 255, .14); overflow: hidden; }
+.drivebar__track span { display: block; height: 100%; border-radius: 999px; background: var(--good); transition: width .6s ease; }
+.drivebar__n { font-size: 12px; color: var(--quiet); }
+.drivebar[data-level="ok"] .drivebar__state { color: var(--good); }
+.drivebar[data-level="low"] .drivebar__track span { background: var(--warn); }
+.drivebar[data-level="low"] .drivebar__state { color: var(--warn); }
+.drivebar[data-level="low"] .drivebar__state::before { content: "\26A0  "; }
+.drivebar[data-level="critical"] { border-color: var(--bad); }
+.drivebar[data-level="critical"] .drivebar__track span { background: var(--bad); }
+.drivebar[data-level="critical"] .drivebar__state { color: var(--bad); font-weight: 700; }
+.drivebar[data-level="critical"] .drivebar__state::before { content: "\26D4  "; }
+@media (max-width: 900px) { .top { flex-wrap: wrap; } .drivebar { order: 3; flex-basis: 100%; } }
+/* Local machine tab. Harness #e8689f and rest of the machine #9a86f5 passed the palette checks on #1c1450. */
+.key--h, .sbar .h, .pc .bar--h { background: #e8689f; fill: #e8689f; }
+.key--o, .sbar .o, .pc .bar--o { background: #9a86f5; fill: #9a86f5; }
+.key--f { background: rgba(217, 204, 255, .14); }
+.pc .engine-head { flex-wrap: wrap; gap: 6px 14px; }
+.pc .legend { font-size: 12px; }
+.gauges { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1100px) { .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gauges li { padding: 10px 12px; border-radius: 10px; background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); min-width: 0; }
+.sbar { display: flex; gap: 2px; height: 10px; margin: 6px 0; border-radius: 999px; background: rgba(217, 204, 255, .14); overflow: hidden; }
+.sbar span { display: block; height: 100%; transition: width .5s ease; }
+.pc__charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 16px; }
+.pc .chart svg { height: 120px; }
+.pc .chart__head span { color: var(--quiet); }
+.cores { list-style: none; margin: 4px 0 12px; padding: 0; display: flex; gap: 4px; height: 44px; align-items: flex-end; }
+.cores li { flex: 1; min-width: 4px; max-width: 28px; height: 100%; display: flex; align-items: flex-end; border-radius: 4px; background: rgba(217, 204, 255, .1); overflow: hidden; }
+.cores span { display: block; width: 100%; background: #9a86f5; border-radius: 4px 4px 0 0; transition: height .5s ease; }
+.drives { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 6px; }
+.drives li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 12px; border-radius: 8px; background: rgba(14, 10, 46, .6); }
+.drives .sbar { grid-column: 1 / -1; margin: 4px 0; }
+.drives__n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drives__k, .drives__t { color: var(--quiet); font-size: 12px; }
+.drives__t { grid-column: 1 / -1; }
+.drives li[data-level="low"] .sbar .o { background: var(--warn); }
+.drives li[data-level="critical"] .sbar .o { background: var(--bad); }
+.procs { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+.procs th { text-align: left; color: var(--quiet); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--edge); }
+.procs td { padding: 5px 8px; border-bottom: 1px solid rgba(217, 204, 255, .08); }
+.procs td:first-child { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag--h { color: #1a1040; background: #e8689f; border-color: #e8689f; }
+@media (prefers-reduced-motion: reduce) { .sbar span, .cores span, .drivebar__track span { transition: none; } }

@@ -6,6 +6,7 @@
 
 pub mod engine;
 pub mod manifest;
+mod machine;
 mod place;
 mod releases;
 mod rules;
@@ -270,6 +271,35 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     .map_err(|e| format!("the gate count stopped: {e}"))?
 }
 
+type MonitorState = std::sync::Arc<std::sync::Mutex<Option<machine::Monitor>>>;
+
+fn with_monitor<T: Send + 'static>(m: MonitorState, f: impl FnOnce(&mut machine::Monitor) -> T + Send + 'static) -> Result<T, String> {
+    let mut g = m.lock().map_err(|_| "the machine reader is unavailable".to_string())?;
+    if g.is_none() { *g = Some(machine::Monitor::new()?); }
+    Ok(f(g.as_mut().expect("set above")))
+}
+
+/// The drive the workspace is on: size, free space and its level (top bar). Reads counters only; takes nothing.
+#[tauri::command]
+async fn drive_space(app: tauri::AppHandle, mon: tauri::State<'_, MonitorState>) -> Result<machine::DriveSpace, String> {
+    let ws = workspace_root(&app)?;
+    let m = mon.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || with_monitor(m, move |x| x.drive_space(&ws)))
+        .await
+        .map_err(|e| format!("the drive reading stopped: {e}"))?
+}
+
+/// This machine's CPU, memory, disk, network, drives and busiest processes, with the harness's share (Local machine
+/// tab). Reads counters only; takes nothing.
+#[tauri::command]
+async fn machine_health(app: tauri::AppHandle, mon: tauri::State<'_, MonitorState>) -> Result<machine::Health, String> {
+    let ws = workspace_root(&app)?;
+    let m = mon.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || with_monitor(m, move |x| x.health(&ws)))
+        .await
+        .map_err(|e| format!("the machine reading stopped: {e}"))?
+}
+
 /// Records which optional parts the user wants (first run, or later from Optional installs). Only known ids are kept;
 /// nothing is installed here: each part installs, behind its own guard, when its phase ships.
 #[tauri::command]
@@ -302,12 +332,14 @@ pub fn run() {
             app.manage(state);
             let pending: PendingPlace = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(pending);
+            let mon: MonitorState = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(mon);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set
+            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

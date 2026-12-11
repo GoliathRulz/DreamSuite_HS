@@ -17,6 +17,13 @@
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
+    <!-- Drive storage (Goliath, 2026-12-11: "a status bar that shows the Drive Storage and is a % bar of storage left ...
+         for the drive that the harness is on"; under 10% free yellow, under 5% red). -->
+    <div class="drivebar" id="drivebar" data-level="busy" hidden>
+      <div class="drivebar__head"><span class="drivebar__t">Drive storage</span><span class="drivebar__m" id="drive-mount"></span><span class="drivebar__state" id="drive-state"></span></div>
+      <div class="drivebar__track" role="meter" id="drive-meter" aria-label="Free space on the workspace's drive" aria-valuemin="0" aria-valuemax="100"><span id="drive-fill"></span></div>
+      <div class="drivebar__n" id="drive-n"></div>
+    </div>
     <div class="top__right">
       <span class="phase">Phase 1 preview</span>
       <span class="pill" id="engine-state" data-state="busy">Checking</span>
@@ -105,6 +112,7 @@
     <div class="tablist" role="tablist" aria-label="Line views">
       <button type="button" role="tab" id="tab-gate" aria-controls="gate" aria-selected="true">Gate health</button>
       <button type="button" role="tab" id="tab-rel" aria-controls="rel" aria-selected="false" tabindex="-1">Kit releases</button>
+      <button type="button" role="tab" id="tab-pc" aria-controls="pc" aria-selected="false" tabindex="-1">Local machine</button>
     </div>
     <section class="gate" id="gate" role="tabpanel" aria-labelledby="tab-gate" tabindex="0">
       <div class="engine-head">
@@ -145,6 +153,40 @@
       <div class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
       <div class="rfoot"><span class="sub" id="rel-shown" role="status"></span><button type="button" class="linkish" id="rel-clear" hidden>Clear search and filters</button></div>
       <ol class="rel-list" id="rel-list"></ol>
+    </section>
+    <!-- Local machine health (Goliath, 2026-12-11: "all the stats about the machine ... CPU % used; Memory % used; Disk
+         Usage; etc." with "a slice of each of the charts showing the usage of the resources by the harness in comparison
+         to the rest of the machine"). Read only, every 2 s while this tab is open. -->
+    <section class="pc" id="pc" role="tabpanel" aria-labelledby="tab-pc" tabindex="0" hidden>
+      <div class="engine-head">
+        <h2 id="pc-h" class="sr">Local machine</h2>
+        <span class="sub" id="pc-sub"></span>
+        <span class="legend"><span class="key key--h"></span>The harness <span class="key key--o"></span>Rest of the machine <span class="key key--f"></span>Free</span>
+      </div>
+      <p class="hint" id="pc-error" hidden></p>
+      <ul class="gauges" id="pc-gauges"></ul>
+      <div class="pc__charts">
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>CPU used, last 2 minutes</strong><span id="cpu-now"></span></figcaption>
+          <svg id="cpu-chart" viewBox="0 0 400 120" role="img" aria-labelledby="cpu-t"><title id="cpu-t">CPU used by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Memory used, last 2 minutes</strong><span id="mem-now"></span></figcaption>
+          <svg id="mem-chart" viewBox="0 0 400 120" role="img" aria-labelledby="mem-t"><title id="mem-t">Memory used by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Disk reads and writes, last 2 minutes</strong><span id="io-now"></span></figcaption>
+          <svg id="io-chart" viewBox="0 0 400 120" role="img" aria-labelledby="io-t"><title id="io-t">Disk reads and writes by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+      </div>
+      <h3>Each processor core</h3>
+      <ol class="cores" id="pc-cores"></ol>
+      <h3>Drives</h3>
+      <ol class="drives" id="pc-drives"></ol>
+      <h3>Busiest programs right now</h3>
+      <table class="procs"><thead><tr><th scope="col">Program</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col"><span class="sr">Part of</span></th></tr></thead><tbody id="pc-procs"></tbody></table>
+      <p class="hint" id="pc-facts"></p>
+      <p class="hint">"The harness" is this app and every program it started (its Node engine, git, your checks). Network traffic has no per-program counter, so it shows the whole machine only. Nothing here leaves your computer.</p>
     </section>
     </div>
 

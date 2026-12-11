@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "The main window may read the app's own facts, ask for the engine's status, read the kit's release log and rules and the project's gate health, open the one game page (About) and do the kit's setup steps for the user (with a fresh authenticator code) use the key vault and move the workspace (the folder comes from the system's folder dialog the app opens, never from the page) (create, unlock, close, add or remove a key with a fresh authenticator code; key values never come back to the window). Nothing else: no file system, no shell, no network plugin, no opener permission of its own.",
+  "description": "The main window may read the app's own facts, ask for the engine's status, read the kit's release log and rules and the project's gate health, read this machine's counters (CPU, memory, disk, network, drives, busiest processes; read only), open the one game page (About) and do the kit's setup steps for the user (with a fresh authenticator code) use the key vault and move the workspace (the folder comes from the system's folder dialog the app opens, never from the page) (create, unlock, close, add or remove a key with a fresh authenticator code; key values never come back to the window). Nothing else: no file system, no shell, no network plugin, no opener permission of its own.",
   "windows": [
     "main"
   ],
@@ -25,6 +25,8 @@
     "allow-workspace-set",
     "allow-workspace-reset",
     "allow-gate-stats",
-    "allow-optional-set"
+    "allow-optional-set",
+    "allow-drive-space",
+    "allow-machine-health"
   ]
 }

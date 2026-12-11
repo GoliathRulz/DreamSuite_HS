@@ -374,6 +374,7 @@
         $(x.getAttribute('aria-controls')).hidden = !on;
       });
       if (focus) t.focus();
+      document.dispatchEvent(new CustomEvent('linetab', { detail: t.getAttribute('aria-controls') }));
     }
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => pick(t, false));
@@ -741,6 +742,150 @@
     });
   }
 
+  // MACHINE (Goliath, 2026-12-11). Both commands take nothing and only read the operating system's counters.
+  const GB = 1024 ** 3;
+  function bytes(n) {
+    if (n == null) return '-';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; let v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + u[i];
+  }
+  const pct = (a, b) => (b > 0 ? (a / b) * 100 : 0);
+  const LEVEL = { ok: 'Plenty free', low: 'Under 10% free', critical: 'Under 5% free' };
+  // Drive storage in the header: the bar is the share LEFT, teal when fine, yellow under 10% free, red under 5%.
+  async function loadDrive() {
+    const box = $('drivebar');
+    try {
+      const d = await invoke('drive_space');
+      if (!d.drive) { box.hidden = true; return; }
+      const free = pct(d.drive.free, d.drive.total);
+      box.hidden = false; box.dataset.level = d.drive.level;
+      $('drive-mount').textContent = d.drive.mount;
+      $('drive-state').textContent = LEVEL[d.drive.level] || '';
+      $('drive-fill').style.width = Math.max(1, free).toFixed(1) + '%';
+      const m = $('drive-meter');
+      m.setAttribute('aria-valuenow', free.toFixed(0));
+      m.setAttribute('aria-valuetext', free.toFixed(0) + '% free, ' + bytes(d.drive.free) + ' of ' + bytes(d.drive.total));
+      $('drive-n').textContent = free.toFixed(0) + '% free · ' + bytes(d.drive.free) + ' of ' + bytes(d.drive.total);
+      box.title = 'The drive your workspace is on (' + d.workspace + '). Yellow under 10% free, red under 5%.';
+    } catch (err) { box.hidden = true; }
+  }
+
+  // LOCAL MACHINE TAB. Reads every 2 s while the tab is open and the window is showing; keeps the last 60 readings
+  // (2 minutes) for the charts, in memory only.
+  const HIST = 60;
+  const hist = [];
+  let pcTimer = null; let pcBusy = false;
+  function stackBar(parts) {
+    // parts: [{cls, share 0..100, label}], drawn left to right with 2px gaps; the rest of the track is free.
+    const bar = document.createElement('div'); bar.className = 'sbar';
+    parts.forEach((p) => {
+      if (p.share <= 0) return;
+      const s = document.createElement('span'); s.className = p.cls; s.style.width = Math.min(100, p.share).toFixed(2) + '%';
+      s.title = p.label; bar.append(s);
+    });
+    return bar;
+  }
+  function gauge(title, big, parts, lines) {
+    const li = document.createElement('li');
+    const h = document.createElement('span'); h.className = 'kpi__l'; h.textContent = title;
+    const v = document.createElement('span'); v.className = 'kpi__v'; v.textContent = big;
+    li.append(h, v, stackBar(parts));
+    lines.forEach((t) => { const x = document.createElement('span'); x.className = 'kpi__s'; x.textContent = t; li.append(x); });
+    return li;
+  }
+  function timeline(svg, series, maxOf, fmt) {
+    // series: [{h, o}] per reading; stacked bars, harness at the bottom, rest on top, 2px apart.
+    while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
+    const W = Math.max(240, Math.round(svg.getBoundingClientRect().width) || 400), H = 120, top = 8, h = 88;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const max = Math.max(maxOf, ...series.map((x) => x.h + x.o), 1e-9);
+    const slot = W / HIST, bw = Math.max(2, slot - 2);
+    svg.append(el('line', { class: 'base', x1: 0, x2: W, y1: top + h, y2: top + h }));
+    series.forEach((x, i) => {
+      const at = (HIST - series.length + i) * slot + 1;
+      const hh = (x.h / max) * h, oh = (x.o / max) * h;
+      const g = el('g', {});
+      g.append(el('title', {}, fmt(x)));
+      if (hh > 0) g.append(el('rect', { class: 'bar--h', x: at.toFixed(1), y: (top + h - hh).toFixed(1), width: bw.toFixed(1), height: Math.max(1, hh).toFixed(1) }));
+      if (oh > 0) g.append(el('rect', { class: 'bar--o', x: at.toFixed(1), y: (top + h - hh - oh - (hh > 0 ? 2 : 0)).toFixed(1), width: bw.toFixed(1), height: Math.max(1, oh).toFixed(1) }));
+      svg.append(g);
+    });
+    svg.append(el('text', { class: 'axis', x: 0, y: H - 4 }, '2 min ago'));
+    svg.append(el('text', { class: 'axis', x: W, y: H - 4, 'text-anchor': 'end' }, 'now'));
+    svg.append(el('text', { class: 'axis', x: 0, y: top + 10 }, 'top ' + fmt({ h: 0, o: max, top: true })));
+  }
+  function uptime(s) { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return (d ? d + ' d ' : '') + h + ' h ' + m + ' min'; }
+  function drawPc(m) {
+    const memPct = pct(m.mem_used, m.mem_total), memH = pct(m.mem_harness, m.mem_total);
+    const io = m.disk_read + m.disk_write, ioH = Math.min(io, m.disk_read_harness + m.disk_write_harness);
+    const ws = m.drives.find((d) => d.harness);
+    $('pc-sub').textContent = (m.cpu_brand || 'This machine') + ' · ' + m.cores_logical + ' threads' + (m.cores_physical ? ', ' + m.cores_physical + ' cores' : '') + ' · up ' + uptime(m.uptime_s);
+    const g = [
+      gauge('CPU used', m.cpu.toFixed(0) + '%', [{ cls: 'h', share: m.cpu_harness, label: 'The harness ' + m.cpu_harness.toFixed(1) + '%' }, { cls: 'o', share: Math.max(0, m.cpu - m.cpu_harness), label: 'Rest of the machine ' + Math.max(0, m.cpu - m.cpu_harness).toFixed(1) + '%' }],
+        ['The harness ' + m.cpu_harness.toFixed(1) + '% · rest ' + Math.max(0, m.cpu - m.cpu_harness).toFixed(1) + '%']),
+      gauge('Memory used', memPct.toFixed(0) + '%', [{ cls: 'h', share: memH, label: 'The harness ' + bytes(m.mem_harness) }, { cls: 'o', share: Math.max(0, memPct - memH), label: 'Rest of the machine ' + bytes(Math.max(0, m.mem_used - m.mem_harness)) }],
+        [bytes(m.mem_used) + ' of ' + bytes(m.mem_total) + ' · the harness ' + bytes(m.mem_harness)]),
+      gauge('Disk activity', bytes(io) + '/s', [{ cls: 'h', share: pct(ioH, Math.max(io, 1)), label: 'The harness ' + bytes(ioH) + '/s' }, { cls: 'o', share: pct(io - ioH, Math.max(io, 1)), label: 'Rest of the machine ' + bytes(io - ioH) + '/s' }],
+        ['Read ' + bytes(m.disk_read) + '/s · write ' + bytes(m.disk_write) + '/s', 'The harness ' + bytes(ioH) + '/s (' + pct(ioH, Math.max(io, 1)).toFixed(0) + '% of it)']),
+    ];
+    if (ws) {
+      const used = ws.total - ws.free, wsB = Math.min(m.workspace_bytes || 0, used);
+      g.push(gauge('Workspace drive ' + ws.mount, pct(ws.free, ws.total).toFixed(0) + '% free', [{ cls: 'h', share: pct(wsB, ws.total), label: 'Your workspace ' + bytes(wsB) }, { cls: 'o', share: pct(used - wsB, ws.total), label: 'Everything else ' + bytes(used - wsB) }],
+        [bytes(ws.free) + ' free of ' + bytes(ws.total), 'Your workspace ' + (m.workspace_bytes == null ? 'being counted' : (m.workspace_partial ? 'at least ' : '') + bytes(m.workspace_bytes))]));
+    }
+    g.push(gauge('Network', bytes(m.net_rx + m.net_tx) + '/s', [{ cls: 'o', share: 0, label: '' }], ['In ' + bytes(m.net_rx) + '/s · out ' + bytes(m.net_tx) + '/s', 'Whole machine (no per-program counter)']));
+    g.push(gauge('Programs running', String(m.processes), [{ cls: 'h', share: pct(m.processes_harness, m.processes), label: 'The harness ' + m.processes_harness }, { cls: 'o', share: pct(m.processes - m.processes_harness, m.processes), label: 'Rest ' + (m.processes - m.processes_harness) }],
+      ['The harness ' + m.processes_harness + ' · rest ' + (m.processes - m.processes_harness), m.swap_total ? 'Swap ' + bytes(m.swap_used) + ' of ' + bytes(m.swap_total) : 'No swap file']));
+    $('pc-gauges').replaceChildren(...g);
+    hist.push({ cpuH: m.cpu_harness, cpuO: Math.max(0, m.cpu - m.cpu_harness), memH: memH, memO: Math.max(0, memPct - memH), ioH: ioH, ioO: io - ioH });
+    while (hist.length > HIST) hist.shift();
+    drawPcCharts();
+    $('cpu-now').textContent = m.cpu.toFixed(0) + '% now';
+    $('mem-now').textContent = memPct.toFixed(0) + '% now';
+    $('io-now').textContent = bytes(io) + '/s now';
+    const cores = $('pc-cores'); cores.replaceChildren(...m.cpu_cores.map((c, i) => {
+      const li = document.createElement('li'); li.title = 'Thread ' + (i + 1) + ': ' + c.toFixed(0) + '%';
+      const b = document.createElement('span'); b.style.height = Math.max(2, c).toFixed(0) + '%'; li.append(b);
+      return li;
+    }));
+    $('pc-drives').replaceChildren(...m.drives.map((d) => {
+      const li = document.createElement('li'); li.dataset.level = d.level;
+      const n = document.createElement('span'); n.className = 'drives__n'; n.textContent = d.mount + (d.harness ? '  (your workspace)' : '');
+      const k = document.createElement('span'); k.className = 'drives__k'; k.textContent = [d.kind, d.file_system, d.removable ? 'removable' : ''].filter(Boolean).join(' · ');
+      const usedShare = pct(d.total - d.free, d.total);
+      const bar = stackBar([{ cls: 'o', share: usedShare, label: bytes(d.total - d.free) + ' used' }]);
+      const t = document.createElement('span'); t.className = 'drives__t'; t.textContent = pct(d.free, d.total).toFixed(0) + '% free · ' + bytes(d.free) + ' of ' + bytes(d.total) + (d.level !== 'ok' ? ' · ' + LEVEL[d.level] : '');
+      li.append(n, k, bar, t); return li;
+    }));
+    $('pc-procs').replaceChildren(...m.top.map((p) => {
+      const tr = document.createElement('tr');
+      const td = (t) => { const x = document.createElement('td'); x.textContent = t; return x; };
+      const last = document.createElement('td'); if (p.harness) { const tg = document.createElement('span'); tg.className = 'tag tag--h'; tg.textContent = 'The harness'; last.append(tg); }
+      tr.append(td(p.name), td(p.cpu.toFixed(1) + '%'), td(bytes(p.memory)), last);
+      return tr;
+    }));
+    $('pc-facts').textContent = [m.os, m.host ? 'computer name ' + m.host : '', 'readings every 2 s'].filter(Boolean).join(' · ');
+  }
+  function drawPcCharts() {
+    if ($('pc').hidden || !hist.length) return;
+    timeline($('cpu-chart'), hist.map((x) => ({ h: x.cpuH, o: x.cpuO })), 100, (x) => x.top ? '100%' : 'The harness ' + x.h.toFixed(1) + '%, rest ' + x.o.toFixed(1) + '%');
+    timeline($('mem-chart'), hist.map((x) => ({ h: x.memH, o: x.memO })), 100, (x) => x.top ? '100%' : 'The harness ' + x.h.toFixed(1) + '%, rest ' + x.o.toFixed(1) + '%');
+    timeline($('io-chart'), hist.map((x) => ({ h: x.ioH, o: x.ioO })), 0, (x) => x.top ? bytes(x.o) + '/s' : 'The harness ' + bytes(x.h) + '/s, rest ' + bytes(x.o) + '/s');
+  }
+  async function readPc() {
+    if (pcBusy || document.hidden || $('pc').hidden) return;
+    pcBusy = true;
+    try { drawPc(await invoke('machine_health')); $('pc-error').hidden = true; }
+    catch (err) { $('pc-error').textContent = 'This machine could not be read: ' + String(err); $('pc-error').hidden = false; }
+    finally { pcBusy = false; }
+  }
+  document.addEventListener('linetab', (e) => {
+    clearInterval(pcTimer); pcTimer = null;
+    if (e.detail === 'pc') { readPc(); pcTimer = setInterval(readPc, 2000); }
+  });
+  new ResizeObserver(() => drawPcCharts()).observe($('cpu-chart'));
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -757,6 +902,8 @@
     wireOptional();
     loadReleases();
     loadRules();
+    loadDrive();
+    setInterval(loadDrive, 30000);
     $('enter').addEventListener('click', () => showStudio(true));
     $('enter-preview').addEventListener('click', () => showStudio(true));
     // About: the one outside page this window can open, a fixed address held in the app (open_game takes no argument).
