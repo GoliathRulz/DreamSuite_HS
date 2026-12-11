@@ -635,18 +635,24 @@
       return !st.open;
     }
     $('ws-change').addEventListener('click', () => openPlace(false));
+    let picked = false;
     async function openPlace(firstRun) {
       err('');
       $('place-step').hidden = !firstRun;
       $('p-close').hidden = firstRun;
       $('place-h').textContent = firstRun ? 'Where should your workspace go?' : 'Where your workspace goes';
-      $('p-reset').textContent = firstRun ? 'Use Documents' : 'Back to Documents';
-      $('p-move').textContent = firstRun ? 'Use this folder' : 'Move the workspace';
+      $('p-reset').textContent = firstRun ? 'Use the default folder' : 'Back to Documents';
+      $('p-pick').textContent = 'Pick a folder...';
       $('p-now-l').textContent = firstRun ? 'Default' : 'Now';
       dlg.dataset.first = firstRun ? '1' : '';
       $('p-now').textContent = $('workspace').textContent;
       $('p-new').textContent = 'Not picked yet';
-      $('p-move').disabled = true;
+      // Goliath, 2026-12-11: "you can't just go with the default one". Before a pick, the main button takes the
+      // default (first run: "Use the default folder"); once a folder is picked it becomes "Use this folder".
+      picked = false;
+      $('p-move').disabled = !firstRun;
+      $('p-move').textContent = firstRun ? 'Use the default folder' : 'Move the workspace';
+      $('p-reset').hidden = firstRun;
       $('p-code-row').hidden = true;
       $('p-vault-note').hidden = true;
       try { needsCode = (await invoke('vault_status')).exists; } catch (e) { needsCode = true; }
@@ -664,7 +670,12 @@
         $('p-onedrive').hidden = !/onedrive/i.test(r.picked);
         needsCode = r.needs_code;
         $('p-code-row').hidden = !needsCode;
+        picked = true;
         $('p-move').disabled = false;
+        $('p-move').textContent = dlg.dataset.first ? 'Use this folder' : 'Move the workspace';
+        $('p-pick').textContent = 'Pick another folder...';
+        if (dlg.dataset.first) $('p-reset').hidden = false;
+        $('p-move').focus();
         await needVault();
       } catch (e) { err(e); }
     });
@@ -686,7 +697,7 @@
         if (first && afterPlace) { const f = afterPlace; afterPlace = null; f(); } else check();
       } catch (e) { err(e); }
     }
-    $('p-form').addEventListener('submit', (e) => { e.preventDefault(); guarded('workspace_set'); });
+    $('p-form').addEventListener('submit', (e) => { e.preventDefault(); guarded(picked ? 'workspace_set' : 'workspace_reset'); });
     $('p-reset').addEventListener('click', () => { $('p-code-row').hidden = !needsCode; guarded('workspace_reset'); });
     $('p-close').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg && !dlg.dataset.first) dlg.close(); });
