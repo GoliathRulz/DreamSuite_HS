@@ -13,6 +13,7 @@ mod rules;
 mod totp;
 mod updates;
 mod install;
+mod lock;
 mod vault;
 pub mod workspace;
 
@@ -147,6 +148,12 @@ async fn kit_rules(app: tauri::AppHandle) -> Result<rules::Rules, String> {
 
 /// The key vault (Phase 1). It lives in the app's own data folder, never in the workspace the agents can read.
 type VaultState = std::sync::Arc<std::sync::Mutex<vault::Vault>>;
+type LockState = std::sync::Arc<std::sync::Mutex<lock::Lock>>;
+
+/// Every command that changes something refuses while the screen lock is closed (lock.rs).
+fn unlocked(l: &LockState) -> Result<(), String> {
+    l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?.guard()
+}
 
 fn vault_lock(v: &VaultState) -> Result<std::sync::MutexGuard<'_, vault::Vault>, String> {
     v.lock().map_err(|_| "the vault stopped after an error; restart the app".to_string())
@@ -169,18 +176,21 @@ async fn vault_status(v: tauri::State<'_, VaultState>) -> Result<vault::Status, 
 }
 
 #[tauri::command]
-async fn vault_create(v: tauri::State<'_, VaultState>, pass: String) -> Result<vault::Enrol, String> {
+async fn vault_create(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String) -> Result<vault::Enrol, String> {
+    unlocked(&lk)?;
     let pass = zeroize::Zeroizing::new(pass);
     vault_job(v, move |v| v.create(&pass, "DreamSuite vault")).await
 }
 
 #[tauri::command]
-async fn vault_confirm(v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
+async fn vault_confirm(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
     vault_job(v, move |v| { v.confirm(&code)?; Ok(v.status()) }).await
 }
 
 #[tauri::command]
-async fn vault_unlock(v: tauri::State<'_, VaultState>, pass: String, code: String) -> Result<vault::Status, String> {
+async fn vault_unlock(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
     let pass = zeroize::Zeroizing::new(pass);
     vault_job(v, move |v| { v.unlock(&pass, &code)?; Ok(v.status()) }).await
 }
@@ -191,20 +201,23 @@ async fn vault_close(v: tauri::State<'_, VaultState>) -> Result<vault::Status, S
 }
 
 #[tauri::command]
-async fn vault_set(v: tauri::State<'_, VaultState>, name: String, value: String, code: String) -> Result<vault::Status, String> {
+async fn vault_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, value: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
     let value = zeroize::Zeroizing::new(value);
     vault_job(v, move |v| { v.set(&name, &value, &code)?; Ok(v.status()) }).await
 }
 
 #[tauri::command]
-async fn vault_remove(v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
+async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
     vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
 }
 
 /// "Set it up" (Phase 1): does the kit's setup steps for the user. It writes into their project, so it needs the vault
 /// open and a fresh authenticator code; the code is checked first, then the vault is let go while the steps run.
 #[tauri::command]
-async fn setup_run(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
+async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
+    unlocked(&lk)?;
     job.check()?;
     vault_job(v, move |v| v.step_up(&code)).await?;
     let kit = kit_dir(&app)?;
@@ -226,7 +239,8 @@ struct PlacePick { current: String, picked: String, needs_code: bool }
 
 /// Opens the system's folder dialog (no argument from the page). The pick is checked and held until confirmed.
 #[tauri::command]
-async fn workspace_pick(app: tauri::AppHandle, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>) -> Result<Option<PlacePick>, String> {
+async fn workspace_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>) -> Result<Option<PlacePick>, String> {
+    unlocked(&lk)?;
     use tauri_plugin_dialog::DialogExt;
     let current = workspace_root(&app)?;
     let start = current.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| current.clone());
@@ -250,7 +264,8 @@ async fn workspace_pick(app: tauri::AppHandle, pending: tauri::State<'_, Pending
 /// Moves the workspace to the folder just picked. Once a key vault exists this needs it open and a fresh code. The old
 /// folder and everything in it stay where they are.
 #[tauri::command]
-async fn workspace_set(app: tauri::AppHandle, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+async fn workspace_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
     // The pick stays held through a wrong code, so the user only types the code again.
     let ws = pending.lock().map_err(|_| "restart the app".to_string())?.clone().ok_or("Pick a folder first.")?;
     vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
@@ -270,7 +285,8 @@ async fn workspace_set(app: tauri::AppHandle, pending: tauri::State<'_, PendingP
 
 /// The default place (Documents\\DreamSuite): the first run's "Use Documents", or back to it later. Same guard as a move.
 #[tauri::command]
-async fn workspace_reset(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+async fn workspace_reset(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
     vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
     let file = settings_file(&app)?;
     let root = default_workspace(&app)?;
@@ -333,7 +349,8 @@ async fn machine_health(app: tauri::AppHandle, mon: tauri::State<'_, MonitorStat
 /// Records which optional parts the user wants (first run, or later from Optional installs). Only known ids are kept;
 /// nothing is installed here: each part installs, behind its own guard, when its phase ships.
 #[tauri::command]
-fn optional_set(app: tauri::AppHandle, ids: Vec<String>) -> Result<Vec<String>, String> {
+fn optional_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, ids: Vec<String>) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
     let ids = place::clean_optional(&ids)?;
     let file = settings_file(&app)?;
     let mut s = place::read(&file);
@@ -381,7 +398,8 @@ type InstallBusy = std::sync::Arc<std::sync::Mutex<bool>>;
 /// Install now, for Amazing3D or the rules package: downloads the version the user saw from its fixed repository,
 /// checks the signature and every file, keeps the copy before it. Progress goes to the window as `update-progress`.
 #[tauri::command]
-async fn updates_install(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+async fn updates_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, last: tauri::State<'_, UpdatesState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+    unlocked(&lk)?;
     use tauri::Emitter;
     if id == "app" { return Err("The app installs through its own installer for now: use Get it.".into()); }
     let (src, version) = seen(last.inner(), &id)?;
@@ -431,7 +449,8 @@ async fn updates_install(app: tauri::AppHandle, last: tauri::State<'_, UpdatesSt
 
 /// Later: remembers the version the user put off; the banner asks again only when a newer one is out.
 #[tauri::command]
-fn updates_later(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+fn updates_later(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+    unlocked(&lk)?;
     let (src, latest) = seen(last.inner(), &id)?;
     let file = settings_file(&app)?;
     let mut s = place::read(&file);
@@ -456,6 +475,73 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("could not open the browser: {e}"))
 }
 
+// THE SCREEN LOCK (lock.rs). The page asks to lock after 30 minutes with no input; the app checks every way in.
+
+async fn lock_job<T: Send + 'static>(l: &LockState, f: impl FnOnce(&mut lock::Lock) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    let l = l.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&mut *l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?))
+        .await
+        .map_err(|e| format!("the lock step stopped: {e}"))?
+}
+
+#[tauri::command]
+async fn lock_status(lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
+    lock_job(lk.inner(), |l| Ok(l.status())).await
+}
+
+#[tauri::command]
+async fn lock_now(lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
+    lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await
+}
+
+/// Ways in: "secret" (the PIN or passcode in `value`), "code" (an authenticator code in `value`, only while the vault
+/// is open), "vault" (the vault's passphrase in `value` and a code in `code`; it opens the vault too).
+#[tauri::command]
+async fn lock_open(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
+    let value = zeroize::Zeroizing::new(value);
+    match way.as_str() {
+        "secret" => lock_job(lk.inner(), move |l| { l.open_with_secret(&value)?; Ok(l.status()) }).await,
+        "code" | "vault" => {
+            lock_job(lk.inner(), |l| l.wait()).await?;
+            let by_vault = way == "vault";
+            let ok = vault_job(v, move |v| {
+                if by_vault { v.unlock(&value, &code) } else if !v.status().open { Err("The vault is shut, so use your PIN or passcode, or the vault's passphrase.".into()) } else { v.step_up(&value) }
+            }).await;
+            match ok {
+                Ok(()) => lock_job(lk.inner(), |l| { l.open_checked()?; Ok(l.status()) }).await,
+                Err(e) if e.starts_with("The vault is shut") => Err(e),
+                Err(_) => { let msg = lock_job(lk.inner(), |l| Ok(l.count_fail())).await?; Err(msg) }
+            }
+        }
+        _ => Err("Pick a way in.".into()),
+    }
+}
+
+/// Turns the lock on or changes its PIN or passcode. Needs the current PIN or passcode when one is set, and a fresh
+/// authenticator code when a vault exists (the vault must be open), so a passer-by cannot change or lock you out.
+#[tauri::command]
+async fn lock_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, kind: String, secret: String, current: String, code: String) -> Result<lock::Status, String> {
+    let secret = zeroize::Zeroizing::new(secret);
+    let current = zeroize::Zeroizing::new(current);
+    lock::valid(&kind, &secret)?;
+    lock_check_owner(lk.inner(), v, current, code).await?;
+    lock_job(lk.inner(), move |l| { l.set(&kind, &secret)?; Ok(l.status()) }).await
+}
+
+/// Turns the lock off, with the same checks as lock_set.
+#[tauri::command]
+async fn lock_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, current: String, code: String) -> Result<lock::Status, String> {
+    let current = zeroize::Zeroizing::new(current);
+    lock_check_owner(lk.inner(), v, current, code).await?;
+    lock_job(lk.inner(), |l| { l.remove()?; Ok(l.status()) }).await
+}
+
+async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, current: zeroize::Zeroizing<String>, code: String) -> Result<(), String> {
+    unlocked(lk)?;
+    lock_job(lk, move |l| if l.on() { l.open_with_secret(&current) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -473,13 +559,16 @@ pub fn run() {
             app.manage(upd);
             let busy: InstallBusy = std::sync::Arc::new(std::sync::Mutex::new(false));
             app.manage(busy);
+            let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
+            app.manage(lk);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
-            updates_check, updates_later, updates_open, updates_install
+            updates_check, updates_later, updates_open, updates_install,
+            lock_status, lock_now, lock_open, lock_set, lock_off
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

@@ -100,6 +100,7 @@
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
     keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
+    settings: ['Settings', 'The screen lock, and soon 3D and VR.', 'night', 'Turn on the screen lock if others can reach this computer. Your runs keep going while it is locked.'],
     help: ['Help', 'The manual, Samantha, and how the harness works.', 'dawn', 'Ask me anything about the app. I work offline, with no AI key.'],
   };
   const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
@@ -1144,6 +1145,81 @@
   });
   new ResizeObserver(() => drawPcCharts()).observe($('cpu-chart'));
 
+  // THE SCREEN LOCK (Goliath, 2026-12-11: optional, "30 min lock with no user input. It keeps running in the background
+  // though"). The app keeps the lock and checks every way in (lock.rs); this page only notices the quiet time, asks the
+  // app to lock, and shows the dreamy screen. Fields that held a secret are cleared as soon as a step ends.
+  let lockOn = false; let lockMin = 30; let lastInput = Date.now(); let lsWay = 'secret'; let lsClock = null;
+  function lsShow(on) {
+    const ls = $('lockscreen');
+    if (on === !ls.hidden) return;
+    ls.hidden = !on;
+    document.querySelector('.shell-root') && (document.querySelector('.shell-root').inert = on);
+    ['.toolbar', '.frame', '.statusbar'].forEach((q) => { const n = document.querySelector(q); if (n) n.inert = on; });
+    clearInterval(lsClock);
+    if (on) {
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      const tick = () => { $('ls-time').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+      tick(); lsClock = setInterval(tick, 15000);
+      $('ls-err').hidden = true; $('ls-value').value = ''; $('ls-code').value = '';
+      $('ls-value').focus();
+    }
+  }
+  function lsSetWay(way) {
+    lsWay = way;
+    document.querySelectorAll('.lockscreen__ways [role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.way === way)));
+    $('ls-label').textContent = way === 'secret' ? 'PIN or passcode' : way === 'code' ? 'Authenticator code' : 'Vault passphrase';
+    $('ls-value').inputMode = way === 'code' ? 'numeric' : 'text';
+    $('ls-code-row').hidden = way !== 'vault'; $('ls-code').required = way === 'vault';
+    $('ls-value').value = ''; $('ls-err').hidden = true; $('ls-value').focus();
+  }
+  function lkDraw(st) {
+    lockOn = st.on; lockMin = st.idle_min;
+    $('lk-min').textContent = String(st.idle_min);
+    const p = $('lk-state'); p.dataset.state = st.on ? 'ok' : 'busy'; p.style.animation = 'none';
+    p.textContent = st.on ? 'On, with a ' + (st.kind === 'pin' ? 'PIN' : 'passcode') : 'Off';
+    $('lk-cur-row').hidden = !st.on; $('lk-off').hidden = !st.on; $('lk-now').hidden = !st.on;
+    $('lk-save').textContent = st.on ? 'Change it' : 'Turn the lock on';
+    $('sb-lock') && ($('sb-lock').textContent = st.on ? 'Lock: on' : 'Lock: off');
+    lsShow(st.locked);
+  }
+  async function lkCodeRow() {
+    try { const v = await invoke('vault_status'); $('lk-code-row').hidden = !v.exists; } catch (e) { $('lk-code-row').hidden = false; }
+  }
+  function wireLock() {
+    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
+    setInterval(async () => {
+      if (!lockOn || !$('lockscreen').hidden) return;
+      if (Date.now() - lastInput >= lockMin * 60000) { try { lkDraw(await invoke('lock_now')); } catch (e) { /* the next check tries again */ } }
+    }, 20000);
+    document.querySelectorAll('.lockscreen__ways [role="tab"]').forEach((t) => t.addEventListener('click', () => lsSetWay(t.dataset.way)));
+    $('ls-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('ls-go').disabled = true; $('ls-err').hidden = true;
+      try { lkDraw(await invoke('lock_open', { way: lsWay, value: $('ls-value').value, code: $('ls-code').value.trim() })); lastInput = Date.now(); check(); }
+      catch (err) { $('ls-err').textContent = String(err); $('ls-err').hidden = false; }
+      finally { $('ls-value').value = ''; $('ls-code').value = ''; $('ls-go').disabled = false; if (!$('lockscreen').hidden) $('ls-value').focus(); }
+    });
+    const err = (m) => { $('lk-err').textContent = m ? String(m) : ''; $('lk-err').hidden = !m; };
+    const clear = () => ['lk-new', 'lk-new2', 'lk-cur', 'lk-code'].forEach((id) => { $(id).value = ''; });
+    $('lk-form').addEventListener('submit', async (e) => {
+      e.preventDefault(); err('');
+      if ($('lk-new').value !== $('lk-new2').value) { err('The two do not match.'); return; }
+      const kind = document.querySelector('input[name="lk-kind"]:checked').value;
+      try { lkDraw(await invoke('lock_set', { kind, secret: $('lk-new').value, current: $('lk-cur').value, code: $('lk-code').value.trim() })); }
+      catch (x) { err(x); }
+      finally { clear(); }
+    });
+    $('lk-off').addEventListener('click', async () => {
+      err('');
+      try { lkDraw(await invoke('lock_off', { current: $('lk-cur').value, code: $('lk-code').value.trim() })); }
+      catch (x) { err(x); }
+      finally { clear(); }
+    });
+    $('lk-now').addEventListener('click', async () => { try { lkDraw(await invoke('lock_now')); } catch (x) { err(x); } });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'settings') lkCodeRow(); });
+    invoke('lock_status').then(lkDraw).catch(() => { $('lk-state').textContent = 'Could not be read'; });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -1155,6 +1231,7 @@
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
     wireShell();
+    wireLock();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });
