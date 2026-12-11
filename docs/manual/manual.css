@@ -50,3 +50,8 @@ li { margin: 2pt 0; }
 #part-1 { page: user; }
 #part-2 { page: course; }
 #part-2 .part-head { background: linear-gradient(90deg, rgba(29, 21, 80, .92) 0%, rgba(30, 60, 110, .7) 55%, rgba(30, 60, 110, .12) 100%), url(img/part-2.jpg) center / cover; }
+.sam-says { float: right; width: 42mm; margin: 0 0 4mm 6mm; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.sam-says img { height: 48mm; }
+.sam-box { display: inline-block; width: 42mm; }
+.sam-bubble { display: block; position: relative; margin: 0 0 2mm; padding: 2.4mm 3mm; text-align: left; font-size: 8.4pt; line-height: 1.4; color: #2d1f6e; background: rgba(243, 237, 255, .94); border: .35mm solid #c9b8ff; border-radius: 3mm; box-shadow: 0 1mm 3mm rgba(91, 63, 181, .15); }
+.sam-bubble b { display: block; color: #b0428a; font-size: 7.6pt; letter-spacing: 1px; text-transform: uppercase; margin-bottom: .6mm; }

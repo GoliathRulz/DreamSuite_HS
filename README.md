@@ -50,4 +50,4 @@ Every bundled part must carry an OSI-approved licence for free signing (docs/PLA
 ## Art
 
 The landscape banners in `ui/art-*.webp` were made for this app with Google's Gemini image model at the owner's
-request. Samantha and the dream orb mark are drawn by hand in SVG. The app itself makes no pictures.
+request, and so were Samantha's portrait (`ui/samantha.webp`), her poses (`docs/manual/img/samantha-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.

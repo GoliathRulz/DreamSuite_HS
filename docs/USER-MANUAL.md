@@ -266,5 +266,5 @@ automatic review of every interface on every device at set points on the line; a
 ## Credits
 
 Built on the Harness Kit and Reactive Harness Engineering (Apache 2.0). RHE was founded by Michael Frenchik. Amazing3D
-(Apache 2.0) from github.com/GoliathRulz/Amazing3D. The landscape banners were made for this app with Google's Gemini
-image model at the owner's request; the app itself makes no pictures.
+(Apache 2.0) from github.com/GoliathRulz/Amazing3D. The landscape banners and Samantha's look, poses and portrait were made for
+this app with Google's Gemini image model at the owner's request; the app itself makes no pictures.

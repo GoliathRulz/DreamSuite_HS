@@ -7,6 +7,7 @@ contents page and page numbers. Needs Python 3 with `markdown`, `pymdown-extensi
 """
 import datetime
 import pathlib
+import json
 import re
 
 import markdown
@@ -28,6 +29,23 @@ def body(md_path, part_id):
     html = markdown.markdown(text, extensions=["tables", "pymdownx.superfences", "toc"], extension_configs={"toc": {"slugify": lambda v, s: part_id + "-" + re.sub(r"[^a-z0-9]+", "-", v.lower()).strip("-")}})
     # An image alone in a paragraph becomes a figure with its caption.
     html = re.sub(r'<p><img alt="([^"]*)" src="([^"]*)" ?/?></p>', r'<figure><img src="\2" alt="\1"><figcaption>\1</figcaption></figure>', html)
+    return says(html)
+
+
+SPOTS = json.loads((HERE / "samantha.json").read_text(encoding="utf-8"))["spots"]
+
+
+def says(html):
+    """Samantha presents beside the headings samantha.json names; a heading it names that is missing stops the build."""
+    for spot in SPOTS:
+        tag = re.search(r'<h2 id="%s">.*?</h2>' % re.escape(spot["after"]), html)
+        if not tag:
+            if spot["after"].startswith(("p1-", "p2-")) and f'id="{spot["after"][:2]}' in html:
+                raise SystemExit(f"samantha.json names a heading that is not there: {spot['after']}")
+            continue
+        aside = (f'<aside class="sam-says"><span class="sam-box"><span class="sam-bubble"><b>Samantha</b>{spot["line"]}</span>'
+                 f'<img src="img/samantha-{spot["pose"]}.png" alt=""></span></aside>')
+        html = html[:tag.end()] + aside + html[tag.end():]
     return html
 
 
