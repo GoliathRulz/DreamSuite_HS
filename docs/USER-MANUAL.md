@@ -57,7 +57,9 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
 **Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. To chat with
-her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key.
+her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key. She reads
+her answers aloud in the app's one voice: each sentence was recorded once, offline, and ships inside the app. The speaker
+button at the top of her chat mutes her.
 
 ![The slim menu](manual/img/slim.jpg)
 

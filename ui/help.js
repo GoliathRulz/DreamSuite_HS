@@ -103,6 +103,45 @@
   const q = document.getElementById('sam-q');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!sam || !launch || !log || !q || typeof A.build !== 'function' || typeof A.ask !== 'function') return;
+  // HER VOICE (Goliath, 2026-12-11: "use this voice for the Chatbot ... I want it completely offline"). She only ever
+  // says sentences from this page and a few fixed phrases, so each was spoken once ahead of time in the standard voice
+  // (tools/samantha-voice.mjs) and ships as a clip in ui/voice/. Here they are only played, in order; no speech engine,
+  // no network. The speaker button mutes her; nothing is kept after the page closes.
+  const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines ? window.SAMANTHA_VOICE.lines : null;
+  const vKeys = V ? Object.keys(V) : [];
+  const vBtn = document.getElementById('sam-voice');
+  let speak = !!V; let queue = []; let player = null;
+  const cut = (t) => (String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)]).map((s) => s.trim()).filter(Boolean);
+  function clipFor(t) {
+    const s = String(t).trim().replace(/^\.\.\./, '').replace(/\.\.\.$/, '').trim();
+    if (!s) return null;
+    if (V[s]) return V[s];
+    const k = vKeys.find((x) => x.startsWith(s));
+    return k ? V[k] : null;
+  }
+  function hush() { queue = []; if (player) { player.onended = null; player.pause(); player = null; } }
+  function next() {
+    const f = queue.shift();
+    if (!f) { player = null; return; }
+    player = new Audio('voice/' + f);
+    player.onended = next;
+    player.play().catch(() => { player = null; queue = []; });
+  }
+  function say(texts) {
+    hush();
+    if (!speak || !V) return;
+    queue = texts.flatMap((t) => { const whole = clipFor(t); return whole ? [whole] : cut(t).map(clipFor).filter(Boolean); });
+    next();
+  }
+  if (vBtn && V) {
+    vBtn.hidden = false;
+    vBtn.addEventListener('click', () => {
+      speak = !speak;
+      vBtn.setAttribute('aria-pressed', String(speak));
+      vBtn.title = speak ? 'Voice on: click to mute' : 'Voice off: click to hear her';
+      if (!speak) hush();
+    });
+  }
   function bubble(who, parts) {
     const li = document.createElement('li');
     li.className = 'sam__msg sam__msg--' + who;
@@ -122,10 +161,12 @@
   function answer(question) {
     const found = A.ask(pack, question, { limit: 3 });
     if (!found.length) {
+      say(['I could not find that in the manual. Try other words, or pick one of these:']);
       return [para('I could not find that in the manual. Try other words, or pick one of these:'),
         chips(['Where do my keys go?', 'Set it up', 'Gate health', 'Move my workspace'].map((t) => chip(t)))];
     }
     const top = found[0];
+    say(['Here is what the manual says in "' + top.entry.title + '":', top.snippet].concat(found.length > 1 ? ['You might also like:'] : []));
     const out = [para('Here is what the manual says in "' + top.entry.title + '":'), para(top.snippet)];
     const read = document.createElement('button');
     read.type = 'button'; read.className = 'sam__read'; read.textContent = 'Read the whole section';
@@ -147,10 +188,11 @@
     launch.hidden = on;
     launch.setAttribute('aria-expanded', String(on));
     if (on) {
+      if (!log.children.length) say(['Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.']);
       if (!log.children.length) bubble('her', [para('Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.'),
         chips(['How do I set it up?', 'Where do my keys go?', 'What is RHE?'].map((t) => chip(t)))]);
       q.focus();
-    } else launch.focus();
+    } else { hush(); launch.focus(); }
   }
   launch.addEventListener('click', () => show(true));
   document.getElementById('sam-close').addEventListener('click', () => show(false));

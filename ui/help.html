@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="samantha.css">
   <script src="avalon/avalon.js" defer></script>
   <script src="avalon/avalon-ask.js" defer></script>
+  <script src="voice/lines.js" defer></script>
   <script src="help.js" defer></script>
   <!--
     THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
@@ -229,7 +230,7 @@
 
       <section id="h-samantha" data-words="samantha chat chatbot assistant guide ask question talk help bot">
         <h2>Who is Samantha?</h2>
-        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page (or Menu, Ask Samantha) and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere.</p>
+        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page (or Menu, Ask Samantha) and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere. She also reads her answers aloud. Every sentence she can say was recorded once, offline, in the app's one voice, and ships inside the app, so nothing is spoken by a service. The speaker button at the top of her chat mutes her or brings her voice back.</p>
       </section>
 
       <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">
@@ -538,6 +539,9 @@
         <h2 id="sam-name">Samantha</h2>
         <p class="sam__role"><span class="sam__dot" aria-hidden="true"></span>Your DreamSuite guide</p>
       </div>
+      <button type="button" class="sam__x sam__voice" id="sam-voice" aria-pressed="true" aria-label="Samantha speaks her answers" title="Voice on: click to mute" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="sam__waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sam__mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
       <button type="button" class="sam__x" id="sam-close" aria-label="Close Samantha">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>

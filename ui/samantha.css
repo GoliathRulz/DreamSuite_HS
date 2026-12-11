@@ -17,6 +17,12 @@
 .sam__head h2 { margin: 0; font-size: 17px; letter-spacing: .4px; text-transform: none; color: #fff; }
 .sam__role { margin: 2px 0 0; font-size: 13px; color: var(--quiet); display: flex; align-items: center; gap: 6px; }
 .sam__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+.sam__voice { margin-left: auto; }
+.sam__voice + .sam__x { margin-left: 0; }
+.sam__voice .sam__mute { display: none; }
+.sam__voice[aria-pressed="false"] .sam__waves { display: none; }
+.sam__voice[aria-pressed="false"] .sam__mute { display: inline; }
+.sam__voice[aria-pressed="true"] { color: #8ff0e4; }
 .sam__x { margin: 0 0 0 auto; padding: 6px; border: 0; border-radius: 10px; color: var(--quiet); background: none; display: grid; place-items: center; }
 .sam__x svg { width: 20px; height: 20px; }
 .sam__x:hover { color: #fff; background: rgba(255, 255, 255, .08); }

@@ -51,3 +51,8 @@ Every bundled part must carry an OSI-approved licence for free signing (docs/PLA
 
 The landscape banners in `ui/art-*.webp` were made for this app with Google's Gemini image model at the owner's
 request, and so were Samantha's portrait (`ui/samantha.webp`), her poses (`docs/manual/img/samantha-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.
+
+Samantha's voice is Kokoro 82M v1.0 (open weights, Apache 2.0), voice `af_heart` at speed 0.94, run offline with
+`kokoro-onnx` 0.6.1. Every line she can say in the chat was recorded ahead of time by `tools/samantha-voice.mjs` into
+`ui/voice/` (Opus clips, -16 LUFS); the app only plays them, and `npm test` fails when the help changes and the clips are
+behind. The app ships no speech model.

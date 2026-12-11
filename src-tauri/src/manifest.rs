@@ -155,4 +155,22 @@ mod tests {
         assert!(verify(&d).unwrap_err().contains("link"));
         fs::remove_dir_all(&d).unwrap();
     }
+
+    /// Samantha's recorded voice (ui/voice/, tools/samantha-voice.mjs) is made from the help page's sentences. When
+    /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
+    #[test]
+    fn samantha_voice_matches_the_help_page() {
+        let help = include_bytes!("../../ui/help.html");
+        let lines = include_str!("../../ui/voice/lines.js");
+        let want = sha256_hex(help);
+        assert!(
+            lines.contains(&format!("\"help_sha256\":\"{want}\"")),
+            "ui/help.html changed after Samantha's voice was recorded: run node tools/samantha-voice.mjs --models <folder>"
+        );
+        // Every clip it names is in the folder.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/voice");
+        for name in lines.split('"').filter(|t| t.ends_with(".ogg")) {
+            assert!(dir.join(name).is_file(), "ui/voice/{name} is missing");
+        }
+    }
 }
