@@ -1,0 +1,72 @@
+"""Builds docs/DreamSuite-User-and-Training-Manual.pdf from docs/USER-MANUAL.md and docs/TRAINING.md.
+
+One source: the two Markdown files are the manual and the course; this script only lays them out, with a cover, a
+contents page and page numbers. Needs Python 3 with `markdown`, `pymdown-extensions` and `weasyprint` (pip install markdown pymdown-extensions weasyprint).
+
+    python docs/manual/build.py
+"""
+import datetime
+import pathlib
+import re
+
+import markdown
+from weasyprint import HTML
+
+HERE = pathlib.Path(__file__).resolve().parent
+DOCS = HERE.parent
+ROOT = DOCS.parent
+OUT = DOCS / "DreamSuite-User-and-Training-Manual.pdf"
+PARTS = [("Part 1", "User's Manual", DOCS / "USER-MANUAL.md"), ("Part 2", "Training Course", DOCS / "TRAINING.md")]
+
+
+def body(md_path, part_id):
+    text = md_path.read_text(encoding="utf-8")
+    text = re.sub(r"^# .*\n", "", text, count=1)  # the part title comes from the part page
+    text = text.replace("](manual/img/", "](img/")
+    # Links to the other Markdown file point inside this PDF instead.
+    text = text.replace("](USER-MANUAL.md)", "](#part-1)").replace("](TRAINING.md)", "](#part-2)")
+    html = markdown.markdown(text, extensions=["tables", "pymdownx.superfences", "toc"], extension_configs={"toc": {"slugify": lambda v, s: part_id + "-" + re.sub(r"[^a-z0-9]+", "-", v.lower()).strip("-")}})
+    # An image alone in a paragraph becomes a figure with its caption.
+    html = re.sub(r'<p><img alt="([^"]*)" src="([^"]*)" ?/?></p>', r'<figure><img src="\2" alt="\1"><figcaption>\1</figcaption></figure>', html)
+    return html
+
+
+def contents(html_parts):
+    rows = []
+    for (num, title, _), (pid, html) in zip(PARTS, html_parts):
+        rows.append(f'<li class="toc-part"><a href="#{pid}">{num}: {title}</a></li>')
+        for m in re.finditer(r'<h2 id="([^"]+)">(.*?)</h2>', html):
+            rows.append(f'<li><a href="#{m.group(1)}">{m.group(2)}</a></li>')
+    return "<ol class=\"toc\">" + "".join(rows) + "</ol>"
+
+
+def main():
+    version = (ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8")
+    m = re.search(r'"version"\s*:\s*"([^"]+)"', version)
+    ver = m.group(1) if m else "0.1"
+    html_parts = [(f"part-{i + 1}", body(p, f"p{i + 1}")) for i, (_, _, p) in enumerate(PARTS)]
+    css = (HERE / "manual.css").read_text(encoding="utf-8")
+    today = datetime.date.today().strftime("%B %Y")
+    sections = "".join(
+        f'<section class="part" id="{pid}"><div class="part-head"><p class="part-num">{num}</p><h1>{title}</h1></div>{html}</section>'
+        for (num, title, _), (pid, html) in zip(PARTS, html_parts)
+    )
+    doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DreamSuite Harness Studio: User and Training Manual</title><style>{css}</style></head><body>
+<section class="cover">
+  <img class="cover-art" src="../../ui/art-night.webp" alt="">
+  <div class="cover-words">
+    <img class="cover-mark" src="../../ui/mark.svg" alt="">
+    <h1>DreamSuite Harness Studio</h1>
+    <p class="cover-sub">User's Manual and Training Course, with sample projects</p>
+    <p class="cover-meta">Version {ver} (Phase 1 preview) &middot; {today} &middot; Open source, Apache 2.0</p>
+  </div>
+</section>
+<section class="contents"><h2>Contents</h2>{contents(html_parts)}</section>
+{sections}
+</body></html>"""
+    HTML(string=doc, base_url=str(HERE) + "/").write_pdf(OUT)
+    print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)")
+
+
+if __name__ == "__main__":
+    main()

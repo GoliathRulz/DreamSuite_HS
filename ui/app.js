@@ -175,6 +175,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(at + 1, hits.length - 1); draw(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(at - 1, 0); draw(); }
       if (e.key === 'Enter' && hits[at]) { e.preventDefault(); dlg.close(); hits[at].run(); }
+      if (e.key === 'Escape') { e.preventDefault(); dlg.close(); }
     });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }

@@ -1,0 +1,34 @@
+/* The PDF's look: the app's dream palette on white paper, so it prints well. */
+@page { size: A4; margin: 20mm 18mm 22mm; @bottom-center { content: counter(page); font-size: 9pt; color: #6b5fa8; } @top-right { content: "DreamSuite Harness Studio"; font-size: 8pt; color: #9a8fd0; } }
+@page :first { margin: 0; @bottom-center { content: none; } @top-right { content: none; } }
+html { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.5; color: #231b4d; }
+h1, h2, h3 { color: #2d1f6e; line-height: 1.25; }
+h2 { font-size: 15pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid #e6dcff; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; color: #5b3fb5; }
+a { color: #3f6fb5; text-decoration: none; }
+code { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.8pt; background: #f3effd; padding: 0 3px; border-radius: 3px; }
+pre { background: #1d1550; color: #efeaff; padding: 8pt 10pt; border-radius: 6pt; font-size: 8.6pt; white-space: pre-wrap; page-break-inside: avoid; }
+pre code { background: none; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9pt; page-break-inside: avoid; }
+th { background: #efe8ff; color: #2d1f6e; text-align: left; }
+th, td { border: 1px solid #dcd2f7; padding: 4pt 6pt; vertical-align: top; }
+figure { margin: 8pt 0 12pt; page-break-inside: avoid; }
+figure img { width: 100%; border-radius: 6pt; border: 1px solid #d8cdf5; }
+figcaption { font-size: 8.5pt; color: #6b5fa8; margin-top: 3pt; }
+li { margin: 2pt 0; }
+.cover { page: first; position: relative; height: 297mm; width: 210mm; overflow: hidden; background: #140d3d; page-break-after: always; }
+.cover-art { position: absolute; top: 0; left: -40mm; height: 297mm; width: auto; opacity: .92; }
+.cover-words { position: absolute; left: 18mm; right: 18mm; top: 70mm; padding: 14mm 12mm; background: rgba(22, 14, 70, .72); border-radius: 8mm; color: #fff; text-align: center; }
+.cover-mark { width: 26mm; height: 26mm; }
+.cover h1 { color: #fff; font-size: 26pt; margin: 6mm 0 3mm; }
+.cover-sub { font-size: 13pt; color: #e8defe; margin: 0 0 6mm; }
+.cover-meta { font-size: 9pt; color: #c9bdf2; margin: 0; }
+.contents { page-break-after: always; }
+.toc { list-style: none; padding: 0; columns: 2; column-gap: 10mm; font-size: 9.5pt; }
+.toc li { break-inside: avoid; }
+.toc a::after { content: leader(".") target-counter(attr(href), page); color: #6b5fa8; }
+.toc-part { font-weight: bold; margin-top: 6pt; }
+.part { page-break-before: always; }
+.part-head { background: linear-gradient(90deg, #2d1f6e, #6a4fc9); color: #fff; padding: 8mm 10mm; border-radius: 6mm; margin-bottom: 8mm; }
+.part-head h1 { color: #fff; margin: 0; font-size: 22pt; }
+.part-num { margin: 0; text-transform: uppercase; letter-spacing: 2px; font-size: 9pt; color: #e8defe; }

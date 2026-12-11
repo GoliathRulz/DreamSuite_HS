@@ -1,0 +1,254 @@
+# DreamSuite Harness Studio: User's Manual
+
+For version 0.1 (the Phase 1 preview), December 2026. The same text is in the app (Help) and in the PDF
+`docs/DreamSuite-User-and-Training-Manual.pdf`. The training course with sample projects is
+[TRAINING.md](TRAINING.md).
+
+DreamSuite Harness Studio is a desktop app that installs and runs a complete delivery harness for software built with
+AI coding agents: the rules an agent reads, the checks a change must pass, the gate before users see it, and the
+lessons learned from every failure. It wraps the open source Harness Kit and Reactive Harness Engineering (RHE). It was
+built using Shadows of the Corn (https://shadowsofthecorn.com/) as the foundation that validated the harness and its
+process.
+
+## 1. What you need
+
+- **Windows 10 or 11, 64-bit.** The preview is built for Windows first.
+- **Git**, for the project folder the app makes (https://git-scm.com/).
+- **An authenticator app** on your phone (Google Authenticator, Microsoft Authenticator, 1Password and the like) for
+  the key vault.
+
+Node is not needed: the app carries its own copy.
+
+## 2. Installing
+
+1. Open the build page you were given (a GitHub release page) and download the `.exe` installer from its Assets.
+2. Run it. Preview builds are not code signed yet, so Windows SmartScreen may say it "protected your PC": choose
+    **More info**, check the publisher and file name, then **Run anyway**. Only do this for a file from the official
+    release page.
+3. If Windows **Smart App Control** blocks the installer, it cannot be allowed for one file; it can only be turned off
+    in Windows Security (App & browser control). Turning it off cannot be undone without resetting Windows, so decide
+    that for yourself; signed public releases are planned so this is not needed.
+4. Open **DreamSuite Harness Studio** from the Start menu.
+
+## 3. First start
+
+Before the app makes anything on your computer it asks two questions:
+
+1. **Where your workspace goes.** Pick any drive and folder in Windows' own folder window (the app makes a `DreamSuite`
+    folder inside it; system folders such as Windows or Program Files are refused), or use the default,
+    `Documents\DreamSuite`. A folder outside OneDrive, such as one on D:, keeps OneDrive from copying every run to the
+    cloud.
+2. **Which optional parts you want**: the Amazing3D design studio, email through Resend, AI roles, a local model lane
+    (LM Studio), VR checks and a runner of your own. Nothing installs until you switch it on, and each installs only
+    when its phase is built. Change these later from **Menu, Optional installs**.
+
+Then it checks every file of the bundled kit against the list built into the app and starts the kit's engine. If any
+file is missing or changed, it stops and says which one; reinstall from the release page.
+
+## 4. The studio at a glance
+
+![The studio: toolbar, side menu, stage and status bar](manual/img/home.jpg)
+
+| Part | What it holds |
+|---|---|
+| **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
+| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. A section marked **soon** is an ActionHub part still being brought in |
+| **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
+| **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
+
+**Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. To chat with
+her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key.
+
+![The slim menu](manual/img/slim.jpg)
+
+## 5. Search, filters and pages
+
+- **Search everything:** press **Ctrl K** anywhere and type. It finds sections, rules (id, title or wording) and kit
+  releases (version or summary). Arrow keys move, Enter opens, Esc closes.
+- **Filters:** Rules and Releases have their own search box and filter buttons. Each button shows how many match; pick
+  several; **Clear search and filters** starts again.
+- **Pages:** long lists show one page at a time, with page buttons and 10, 20 or 50 a page. A new search or filter
+  goes back to page 1.
+
+![Search with Ctrl K](manual/img/find.jpg)
+
+## 6. The sections
+
+### Home
+
+**What needs you** lists setup steps still to do, updates ready to install and a vault still to make, each with Open.
+**Updates** lists what is ready (section 9). **The line** shows the stations every change travels: Ask, Contract,
+Build, Precheck, Gate, Merge, Deploy and Smoke.
+
+### Setup
+
+The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. **Let the
+app do it** asks for a project name, the main branch, an optional production marker (a variable set only on your live
+server, so the checks refuse to run there) and where the checks run, then a code from your authenticator app. It needs
+the key vault open. It makes the project folder (a new git repository in your workspace's projects folder), installs
+the kit, names the project, switches on the Admin's tiles, records where checks run and runs the kit's selftest. Each
+step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
+preview.
+
+![Setup](manual/img/setup.jpg)
+
+### Gate health
+
+How your checks are doing, from your project's own run book: runs passed in the last 7 days, the gate's pass rate and
+first-try pass rate over 30 days, the median gate time, reds your prechecks caught before the gate, and flaky checks
+(passed and failed on the same code). Charts of runs passed and failed per day and gate time per day (14 days), and the
+slowest checks. Until your harness has reported a run, it says so and shows no made-up numbers.
+
+![Gate health (sample data)](manual/img/gate.jpg)
+
+### Releases
+
+Every Harness Kit release, read from the kit's own change log after the kit passes its check: summary tiles, releases
+per week, and the list. Search reads every word; **Kind**, **Upgrade** and **When** narrow it. Each release says
+whether it is the kit in this app, its kind, its number of changes, whether an upgrade needs steps by hand and whether
+those say how to roll back.
+
+![Releases](manual/img/rel.jpg)
+
+### Rules
+
+Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work
+runs). Search reads every word and marks what it found; area buttons narrow the list; open a rule to read all of it.
+Under the list is the "Before you call it done" checklist.
+
+![Rules, searching for "secret"](manual/img/rules-search.jpg)
+
+### This machine
+
+What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk, network, programs and
+the workspace drive. Pink is the harness (this app and every program it started), lavender is the rest. Network has no
+per-program counter, so it shows the whole machine. Nothing here leaves your computer.
+
+![This machine](manual/img/pc.jpg)
+
+### Keys and vault
+
+Whether your key vault is made and open. See section 7.
+
+### Settings
+
+The screen lock (section 8). 3D chart and VR mode switches are being built here.
+
+### Help
+
+The searchable manual with clickable flow charts, Samantha, and the Harness Engineering and RHE write-up.
+
+## 7. The key vault
+
+Your keys (GitHub, Render, AI providers) are sealed in one file on your computer, `vault.json` in the app's data folder.
+
+- **Making it:** Menu (or the padlock), Key vault, **Make your vault**. Pick a passphrase of at least 12 characters, scan
+  the QR code with your authenticator app, and type its 6-digit code to confirm.
+- **Opening it:** the passphrase and a code. It shuts by itself after 15 minutes without use.
+- **Adding or removing a key:** a name in capitals, digits and `_` (such as `GITHUB_TOKEN`), the value, and a fresh
+  code. Values go in and never come back to the window.
+- **Wrong tries:** after 3, each try waits longer, up to 5 minutes.
+- **How it is sealed:** Argon2id (64 MiB, 3 passes, 4 lanes) turns the passphrase into a key; AES-256-GCM seals the
+  contents. Lose the passphrase and the keys cannot be recovered: keep it in your password manager.
+
+## 8. The screen lock
+
+Optional, and off until you turn it on.
+
+1. Open **Settings**.
+2. Pick a **PIN** (6 to 12 digits; all one digit or a run like 123456 is refused) or a **passcode** (8 or more
+    characters).
+3. Type it twice. If you have a key vault, it must be open, and you type an authenticator code too.
+4. Press **Turn the lock on**.
+
+![Settings](manual/img/settings.jpg)
+
+**When it locks:** after 30 minutes with no mouse, key or touch; when you press **Lock now**; and every time the app
+starts. Runs keep going while it is locked. Nothing can be changed until you open it.
+
+**Opening it:** your PIN or passcode; or **Authenticator code** while the key vault is open; or **Vault passphrase**
+with a code, which works any time and also opens the vault (use it if you forget the PIN).
+
+**Wrong tries:** after 3, each waits longer, up to 5 minutes, and a restart does not reset the wait.
+
+**Changing or turning it off:** in Settings, with your current PIN or passcode and, if you have a vault, a code.
+
+The app keeps only an Argon2id hash of the PIN, never the PIN itself.
+
+![The lock screen](manual/img/lock.jpg)
+
+## 9. Updates
+
+The app checks GitHub when it starts and every 6 hours for:
+
+| What | From |
+|---|---|
+| DreamSuite itself | github.com/GoliathRulz/DreamSuite_HS releases |
+| Amazing3D | github.com/GoliathRulz/Amazing3D tags |
+| The rules package | github.com/GoliathRulz/Reactive_Harness_Engineering tags |
+
+Each update offers **Install now** (Amazing3D and the rules package), **What's new** (its page) and **Later** (hides
+that version until a newer one). For the app itself, **Get it** opens the download page; run the new installer over the
+old one.
+
+**Install now** installs only when the release's file list carries the owner's signature and every file matches it.
+A progress bar shows each step, and the copy before is kept. Until the owner's signing key is set up, releases are
+unsigned and Install now refuses them, on purpose.
+
+## 10. Your workspace folder
+
+The workspace (default `Documents\DreamSuite`) holds your projects and the app's working folders. Change it from the
+setup screen (**Change**) or Menu: the folder comes from Windows' own folder dialog, system folders are refused, and
+once a vault exists the move needs a code. **Back to Documents** returns it to the default. What was in the old folder
+stays there: move it yourself if you want it.
+
+| Folder | Holds |
+|---|---|
+| `projects` | The projects you build with the harness |
+| `kit` | The kit as installed into a project |
+| `amazing3d` | The Amazing3D studio's models, once you switch it on |
+| `runs` | Each run's record and log |
+| `backups` | Copies the app keeps before it changes anything that matters |
+| `quarantine` | Anything that failed a check, kept aside, never run |
+
+The app works only inside the workspace: any path that leaves it, or passes through a link, is refused.
+
+## 11. How the app keeps you safe
+
+- The window can only call the commands listed in the app; it has no file, shell or network access of its own.
+- Commands take no paths, programs or flags from the window.
+- Every kit file is checked against a list built into the app before every run.
+- Keys stay in the vault; agents never read them.
+- Updates install only with the owner's signature.
+- The full list, with what each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
+
+## 12. Updating and uninstalling
+
+- **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.
+- **Uninstalling:** Windows Settings, Apps, Installed apps, DreamSuite Harness Studio, Uninstall. Your workspace stays;
+  delete it yourself if you want it gone.
+
+## 13. Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| SmartScreen blocks the installer | Section 2: More info, Run anyway, only for the official release file |
+| "A kit file failed its check" | Reinstall from the release page. If it fails again, something on the computer is changing that file (a security tool or sync program) |
+| Setup lists "0 of 0 steps" | Update to the newest build; older builds had a Windows path bug |
+| Install now says the release is not signed | Expected until the owner's signing key is set up |
+| The lock screen will not take my PIN | Use **Vault passphrase** with a code. After 3 wrong tries each waits longer |
+| Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
+
+## 14. Coming next
+
+Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
+Reactor, Admin, the play tester and the VR test yard); a play tester screen with live balancing numbers and 3D charts;
+3D views on charts; a live map of a run's suites and how they connect; windows you can pull out onto any monitor;
+automatic review of every interface on every device at set points on the line; and optional VR with a Meta Quest 3
+(the PC's screens in the headset through Mixed Reality Link, later room-scale through Meta Horizon Link).
+
+## Credits
+
+Built on the Harness Kit and Reactive Harness Engineering (Apache 2.0). RHE was founded by Michael Frenchik. Amazing3D
+(Apache 2.0) from github.com/GoliathRulz/Amazing3D. The landscape banners were made for this app with Google's Gemini
+image model at the owner's request; the app itself makes no pictures.
