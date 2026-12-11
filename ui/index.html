@@ -8,7 +8,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
   <header class="top">
     <div class="brand">
       <img class="mark" src="mark.svg" alt="" width="52" height="52">
@@ -99,9 +99,16 @@
 
     <!-- Gate health (Goliath, 2026-12-11: "a speed chart and a QC chart ... the KPIs for passing a gate and the
          success / fail rate over time"). Counted from the project's own run book by the kit's own code. -->
-    <section class="gate" aria-labelledby="gate-h">
+    <!-- Tabs under the Line (Goliath, 2026-12-11: "add some tabs under The Line and have Gate Health be the first and then
+         Kit Releases second"; releases "should have its own space"). -->
+    <div class="tabs" id="line-tabs">
+    <div class="tablist" role="tablist" aria-label="Line views">
+      <button type="button" role="tab" id="tab-gate" aria-controls="gate" aria-selected="true">Gate health</button>
+      <button type="button" role="tab" id="tab-rel" aria-controls="rel" aria-selected="false" tabindex="-1">Kit releases</button>
+    </div>
+    <section class="gate" id="gate" role="tabpanel" aria-labelledby="tab-gate" tabindex="0">
       <div class="engine-head">
-        <h2 id="gate-h">Gate health</h2>
+        <h2 id="gate-h" class="sr">Gate health</h2>
         <span class="sub" id="gate-sub"></span>
       </div>
       <ul class="kpis" id="kpis"></ul>
@@ -121,6 +128,26 @@
       </div>
     </section>
 
+    <section class="releases" id="rel" role="tabpanel" aria-labelledby="tab-rel" tabindex="0" hidden>
+      <div class="engine-head">
+        <h2 id="rel-h" class="sr">Kit releases</h2>
+        <span class="sub" id="rel-count"></span>
+      </div>
+      <ul class="kpis" id="rel-kpis"></ul>
+      <figure class="chart">
+        <svg id="rel-chart" viewBox="0 0 400 132" role="img" aria-labelledby="rel-chart-t"><title id="rel-chart-t">Kit releases per week</title></svg>
+        <figcaption class="hint" id="rel-cap">Releases per week, from the kit's own change log.</figcaption>
+      </figure>
+      <div class="rsearch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="rel-q" type="search" placeholder="Search the releases: a version, a word, a rule id" aria-label="Search the releases" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
+      <div class="rfoot"><span class="sub" id="rel-shown" role="status"></span><button type="button" class="linkish" id="rel-clear" hidden>Clear search and filters</button></div>
+      <ol class="rel-list" id="rel-list"></ol>
+    </section>
+    </div>
+
     <section class="rules" aria-labelledby="rules-h">
       <div class="engine-head">
         <h2 id="rules-h">The rules</h2>
@@ -139,17 +166,6 @@
       <p class="hint">Coming in the rules studio: send feedback on a rule to your AI, or change a rule yourself as a reviewed change.</p>
     </section>
 
-    <section class="releases" aria-labelledby="rel-h">
-      <div class="engine-head">
-        <h2 id="rel-h">Kit releases</h2>
-        <span class="sub" id="rel-count"></span>
-      </div>
-      <figure class="chart">
-        <svg id="rel-chart" viewBox="0 0 400 132" role="img" aria-labelledby="rel-chart-t"><title id="rel-chart-t">Kit releases per week</title></svg>
-        <figcaption class="hint" id="rel-cap">Releases per week, from the kit's own change log.</figcaption>
-      </figure>
-      <ol class="rel-list" id="rel-list"></ol>
-    </section>
 
   </main>
 

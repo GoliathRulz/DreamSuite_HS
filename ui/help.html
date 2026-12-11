@@ -23,7 +23,7 @@
   -->
 </head>
 <body class="help-body">
-  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
   <header class="top">
     <div class="brand">
       <img class="mark" src="mark.svg" alt="" width="52" height="52">
@@ -69,6 +69,13 @@
         <li><a href="#rhe-here">How they are in this package</a></li>
         <li><a href="#credits">Credits and sources</a></li>
       </ol>
+      <h2>Every step, explained</h2>
+      <ol>
+        <li><a href="#step-start-open">How the app starts</a></li>
+        <li><a href="#step-phase-0">The phases</a></li>
+        <li><a href="#step-he-ask">The harness</a></li>
+        <li><a href="#step-rx-facts">The Reactor</a></li>
+      </ol>
     </nav>
     </aside>
 
@@ -93,11 +100,11 @@
 
       <section id="m-dashboard" data-words="dashboard home screen studio line stations releases chart gate health kpi pass fail rate speed slowest flaky installs add-ons optional about panels rules areas menu search filter find first run">
         <h2>The dashboard</h2>
-        <p>The very first time it opens, the app asks two things before it makes anything on your computer: where your workspace goes (any drive and folder, or Documents), and which optional parts you want. Until every setup step is done, it then opens on the <strong>setup screen</strong> (below); that goes away by itself once they all are. The studio then has four parts.</p>
+        <p>The very first time it opens, the app asks two things before it makes anything on your computer: where your workspace goes (any drive and folder, or Documents), and which optional parts you want. Until every setup step is done, it then opens on the <strong>setup screen</strong> (below); that goes away by itself once they all are. The studio then has three parts, with Gate health and Kit releases as tabs under the Line.</p>
         <dl class="defs">
           <dt>The Line</dt><dd>The delivery line every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke. In this preview its stations light up once the engine answers. From Phase 2 each change will move along it as a card.</dd>
-          <dt>Kit releases</dt><dd>A chart of how many kit versions came out each week for the last eight weeks, and the newest five with what each one changed. It is read from the kit's own change log, after the kit passes its check.</dd>
-          <dt>Gate health</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and the flaky checks (ones that passed and failed on the same code). Under them, a chart of runs passed and failed each day and a chart of how long a gate run took each day (both the last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
+          <dt>Gate health and Kit releases</dt><dd>Two tabs under the Line. <strong>Kit releases</strong> has its own space: tiles for the kit in this app, releases in the last 30 and 7 days, major, minor and patch counts, how many upgrades need steps by hand and how many of those say how to roll back, and the rule ids the releases name; a chart of releases per week for the last eight weeks; and every release, newest first. Search reads every word of every release (its version, date, each change, its by-hand steps and its rule ids); the Kind, Upgrade and When buttons narrow the list and show how many match. Each release shows whether it is the kit in this app, its kind, how many changes it made, whether an upgrade needs steps by hand and whether those say how to roll back; open one to read every change and every by-hand step. It is all read from the kit's own change log, after the kit passes its check.</dd>
+          <dt>Gate health (first tab)</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and the flaky checks (ones that passed and failed on the same code). Under them, a chart of runs passed and failed each day and a chart of how long a gate run took each day (both the last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
           <dt>The rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs), with how many each area holds. The search box reads every word of every rule (its id, its title and its full wording) and marks what it found; the area buttons narrow the list (pick several, or none for all) and show how many in each area match; open any rule to read all of it; Clear search and filters starts again. Under them is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
         </dl>
         <p>The pill at the top right says whether the engine is running. The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), the Key vault, <strong>Optional installs</strong> (the extras you may add, such as the Amazing3D design studio, email through Resend or a local model in LM Studio: tick what you want, and each installs when its phase is built), this Help, the Harness Engineering and RHE write-up, what is coming next, the setup screen again, and Play Shadows of the Corn.</p>
@@ -128,12 +135,12 @@
         <figure class="fig">
           <svg viewBox="0 0 760 250" role="img" aria-labelledby="f1t"><title id="f1t">How the app starts the kit: you open the app, the core checks every kit file, a mismatch stops it with nothing run, a match starts the engine, and the dashboard shows the steps</title>
             <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
-            <g class="node person"><rect x="10" y="30" width="130" height="64" rx="14"/><text x="75" y="58">You open</text><text x="75" y="78">the app</text></g>
-            <g class="node"><rect x="180" y="30" width="150" height="64" rx="14"/><text x="255" y="58">Check every</text><text x="255" y="78">kit file</text></g>
-            <g class="node good"><rect x="370" y="30" width="170" height="64" rx="14"/><text x="455" y="58">Start the engine</text><text x="455" y="78">(bundled Node)</text></g>
-            <g class="node"><rect x="580" y="30" width="170" height="64" rx="14"/><text x="665" y="58">Dashboard shows</text><text x="665" y="78">the setup steps</text></g>
-            <g class="node bad"><rect x="180" y="160" width="150" height="64" rx="14"/><text x="255" y="188">Stopped:</text><text x="255" y="208">nothing runs</text></g>
-            <g class="node person"><rect x="370" y="160" width="170" height="64" rx="14"/><text x="455" y="188">You reinstall</text><text x="455" y="208">from a good copy</text></g>
+            <g class="node person" data-step="step-start-open"><rect x="10" y="30" width="130" height="64" rx="14"/><text x="75" y="58">You open</text><text x="75" y="78">the app</text></g>
+            <g class="node" data-step="step-start-check"><rect x="180" y="30" width="150" height="64" rx="14"/><text x="255" y="58">Check every</text><text x="255" y="78">kit file</text></g>
+            <g class="node good" data-step="step-start-engine"><rect x="370" y="30" width="170" height="64" rx="14"/><text x="455" y="58">Start the engine</text><text x="455" y="78">(bundled Node)</text></g>
+            <g class="node" data-step="step-start-dashboard"><rect x="580" y="30" width="170" height="64" rx="14"/><text x="665" y="58">Dashboard shows</text><text x="665" y="78">the setup steps</text></g>
+            <g class="node bad" data-step="step-start-stopped"><rect x="180" y="160" width="150" height="64" rx="14"/><text x="255" y="188">Stopped:</text><text x="255" y="208">nothing runs</text></g>
+            <g class="node person" data-step="step-start-reinstall"><rect x="370" y="160" width="170" height="64" rx="14"/><text x="455" y="188">You reinstall</text><text x="455" y="208">from a good copy</text></g>
             <path class="edge" d="M140 62H178" marker-end="url(#ar)"/><path class="edge" d="M330 62H368" marker-end="url(#ar)"/><path class="edge" d="M540 62H578" marker-end="url(#ar)"/>
             <path class="edge" d="M255 94V158" marker-end="url(#ar)"/><path class="edge" d="M330 192H368" marker-end="url(#ar)"/>
             <text class="lbl" x="344" y="52">match</text><text class="lbl" x="276" y="130">one file differs</text>
@@ -195,7 +202,7 @@
         <figure class="fig">
           <svg viewBox="0 0 760 120" role="img" aria-labelledby="f2t"><title id="f2t">The seven phases: 0 first window, 1 vault and setup, 2 agents and dashboard, 3 hosts and add-ons, 4 Amazing3D studio, 5 hardening and release, 6 our own line moves in</title>
             <path class="edge" d="M40 40H720"/>
-            <g class="ph now"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
+            <g class="ph" data-step="step-phase-0"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph now" data-step="step-phase-1"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph" data-step="step-phase-2"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph" data-step="step-phase-3"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph" data-step="step-phase-4"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph" data-step="step-phase-5"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph" data-step="step-phase-6"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
             <text class="cap" x="40" y="86">First</text><text class="cap" x="40" y="104">window</text>
             <text class="cap" x="153" y="86">Vault,</text><text class="cap" x="153" y="104">setup</text>
             <text class="cap" x="266" y="86">Agents,</text><text class="cap" x="266" y="104">dashboard</text>
@@ -204,7 +211,7 @@
             <text class="cap" x="605" y="86">Hardening,</text><text class="cap" x="605" y="104">release</text>
             <text class="cap" x="712" y="86">Own line</text><text class="cap" x="712" y="104">moves in</text>
           </svg>
-          <figcaption>Phase 0 is built and runs. Each later phase is finished only when its own test passes.</figcaption>
+          <figcaption>Phase 0 is built; Phase 1 is this preview. Each later phase is finished only when its own test passes.</figcaption>
         </figure>
       </section>
 
@@ -217,13 +224,13 @@
           <svg viewBox="0 0 760 270" role="img" aria-labelledby="f3t"><title id="f3t">The harness around an agent: a person asks, the agent works inside the rules, the change passes the checks and the gate before users see it; a failure becomes a lesson, the lesson a rule and a check, and a person approves each one</title>
             <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
             <rect class="frame" x="160" y="14" width="440" height="140" rx="20"/><text class="frame-t" x="380" y="36">The harness</text>
-            <g class="node person"><rect x="10" y="56" width="120" height="64" rx="14"/><text x="70" y="84">A person</text><text x="70" y="104">asks</text></g>
-            <g class="node"><rect x="180" y="56" width="120" height="64" rx="14"/><text x="240" y="84">Agent</text><text x="240" y="104">reads rules</text></g>
-            <g class="node"><rect x="320" y="56" width="120" height="64" rx="14"/><text x="380" y="84">Checks</text><text x="380" y="104">and gate</text></g>
-            <g class="node good"><rect x="460" y="56" width="120" height="64" rx="14"/><text x="520" y="84">Person</text><text x="520" y="104">approves</text></g>
-            <g class="node"><rect x="630" y="56" width="120" height="64" rx="14"/><text x="690" y="84">Users</text><text x="690" y="104">get it</text></g>
-            <g class="node bad"><rect x="320" y="190" width="120" height="64" rx="14"/><text x="380" y="218">A failure</text><text x="380" y="238">is caught</text></g>
-            <g class="node person"><rect x="140" y="190" width="150" height="64" rx="14"/><text x="215" y="218">Lesson, rule</text><text x="215" y="238">and check</text></g>
+            <g class="node person" data-step="step-he-ask"><rect x="10" y="56" width="120" height="64" rx="14"/><text x="70" y="84">A person</text><text x="70" y="104">asks</text></g>
+            <g class="node" data-step="step-he-agent"><rect x="180" y="56" width="120" height="64" rx="14"/><text x="240" y="84">Agent</text><text x="240" y="104">reads rules</text></g>
+            <g class="node" data-step="step-he-checks"><rect x="320" y="56" width="120" height="64" rx="14"/><text x="380" y="84">Checks</text><text x="380" y="104">and gate</text></g>
+            <g class="node good" data-step="step-he-approve"><rect x="460" y="56" width="120" height="64" rx="14"/><text x="520" y="84">Person</text><text x="520" y="104">approves</text></g>
+            <g class="node" data-step="step-he-users"><rect x="630" y="56" width="120" height="64" rx="14"/><text x="690" y="84">Users</text><text x="690" y="104">get it</text></g>
+            <g class="node bad" data-step="step-he-failure"><rect x="320" y="190" width="120" height="64" rx="14"/><text x="380" y="218">A failure</text><text x="380" y="238">is caught</text></g>
+            <g class="node person" data-step="step-he-lesson"><rect x="140" y="190" width="150" height="64" rx="14"/><text x="215" y="218">Lesson, rule</text><text x="215" y="238">and check</text></g>
             <path class="edge" d="M130 88H178" marker-end="url(#ar3)"/><path class="edge" d="M300 88H318" marker-end="url(#ar3)"/><path class="edge" d="M440 88H458" marker-end="url(#ar3)"/><path class="edge" d="M580 88H628" marker-end="url(#ar3)"/>
             <path class="edge" d="M380 120V188" marker-end="url(#ar3)"/><path class="edge" d="M320 222H292" marker-end="url(#ar3)"/><path class="edge" d="M215 190V122" marker-end="url(#ar3)"/>
             <text class="lbl" x="396" y="160">red</text><text class="lbl" x="150" y="160">the harness grows</text>
@@ -240,13 +247,13 @@
         <figure class="fig">
           <svg viewBox="0 0 760 300" role="img" aria-labelledby="f4t"><title id="f4t">The Reactor: facts about a change go into decision tables, which add steps, reads, asks or refusals with the reason; a person answers every ask; misses become proposed rows that a person approves before they count</title>
             <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
-            <g class="node"><rect x="10" y="40" width="150" height="70" rx="14"/><text x="85" y="70">Facts about</text><text x="85" y="90">the change</text></g>
-            <g class="node good"><rect x="210" y="30" width="180" height="90" rx="14"/><text x="300" y="62">Reactor tables</text><text class="small" x="300" y="84">collect, first, unique</text><text class="small" x="300" y="104">one level of case</text></g>
-            <g class="node"><rect x="440" y="30" width="150" height="90" rx="14"/><text x="515" y="62">STEP, READ,</text><text x="515" y="84">ASK, REFUSE</text><text class="small" x="515" y="104">with the reason</text></g>
-            <g class="node person"><rect x="630" y="40" width="120" height="70" rx="14"/><text x="690" y="70">A person</text><text x="690" y="90">answers ASK</text></g>
-            <g class="node"><rect x="440" y="200" width="150" height="70" rx="14"/><text x="515" y="230">A miss is</text><text x="515" y="250">measured</text></g>
-            <g class="node person"><rect x="210" y="200" width="180" height="70" rx="14"/><text x="300" y="230">A person approves</text><text x="300" y="250">the proposed row</text></g>
-            <g class="node person"><rect x="10" y="200" width="150" height="70" rx="14"/><text x="85" y="230">Seed and driving</text><text x="85" y="250">statements</text></g>
+            <g class="node" data-step="step-rx-facts"><rect x="10" y="40" width="150" height="70" rx="14"/><text x="85" y="70">Facts about</text><text x="85" y="90">the change</text></g>
+            <g class="node good" data-step="step-rx-tables"><rect x="210" y="30" width="180" height="90" rx="14"/><text x="300" y="62">Reactor tables</text><text class="small" x="300" y="84">collect, first, unique</text><text class="small" x="300" y="104">one level of case</text></g>
+            <g class="node" data-step="step-rx-outcome"><rect x="440" y="30" width="150" height="90" rx="14"/><text x="515" y="62">STEP, READ,</text><text x="515" y="84">ASK, REFUSE</text><text class="small" x="515" y="104">with the reason</text></g>
+            <g class="node person" data-step="step-rx-answer"><rect x="630" y="40" width="120" height="70" rx="14"/><text x="690" y="70">A person</text><text x="690" y="90">answers ASK</text></g>
+            <g class="node" data-step="step-rx-miss"><rect x="440" y="200" width="150" height="70" rx="14"/><text x="515" y="230">A miss is</text><text x="515" y="250">measured</text></g>
+            <g class="node person" data-step="step-rx-approve"><rect x="210" y="200" width="180" height="70" rx="14"/><text x="300" y="230">A person approves</text><text x="300" y="250">the proposed row</text></g>
+            <g class="node person" data-step="step-rx-seed"><rect x="10" y="200" width="150" height="70" rx="14"/><text x="85" y="230">Seed and driving</text><text x="85" y="250">statements</text></g>
             <path class="edge" d="M160 75H208" marker-end="url(#ar4)"/><path class="edge" d="M390 75H438" marker-end="url(#ar4)"/><path class="edge" d="M590 75H628" marker-end="url(#ar4)"/>
             <path class="edge" d="M515 120V198" marker-end="url(#ar4)"/><path class="edge" d="M440 235H392" marker-end="url(#ar4)"/><path class="edge" d="M300 200V122" marker-end="url(#ar4)"/><path class="edge" d="M160 235H208" marker-end="url(#ar4)"/>
             <text class="lbl" x="526" y="164">weekly</text><text class="lbl" x="312" y="164">only then it counts</text>
@@ -273,6 +280,176 @@
         <h2>How they are in this package</h2>
         <p>The app carries the <strong>Harness Kit</strong>, the generic, project-agnostic harness distilled from shipping Shadows of the Corn. The kit holds the harness engineering half (its rules, its prechecks and gate, its lessons and the habit of writing a lesson for every failure) and the RHE half: the Reactor and its tables (the kit's <code>REACTOR.md</code>, rule P-35) and requirements channels (<code>CHANNELS.md</code>). The public rules package, Reactive Harness Engineering, carries the same generic rules for teams that only want the documents.</p>
         <p>What the app adds is the place to run it all safely: the kit checked before every start, your keys in a vault no agent can read, one guarded connection for every agent, and the Line on the dashboard where each station is one of the harness's holds. Phase 0 bundles and checks the kit; the guided install of the kit into your project, and the agents and dashboard that make every hold visible, are Proposed for Phases 1 and 2.</p>
+      </section>
+
+      <p class="eyebrow" id="steps">Every step, explained</p>
+
+      <section id="step-start-open" data-words="open app start launch first window step flow how the app starts">
+        <h2>Start: you open the app</h2>
+        <p>You start DreamSuite Harness Studio from the Start menu like any other app. Nothing runs yet: the window opens first and asks the app's own core (the part written in Rust) what state it is in.</p>
+        <p>On the very first start the app asks where your workspace goes and which optional parts you want, before it makes anything on your computer. On every start after that it goes straight to checking the kit. The window itself can do very little on its own: it loads nothing from the internet and can only call the app's fixed list of commands, none of which takes a file path or a command line from the page. That is why opening the app is always safe, even if something in the kit has been changed.</p>
+      </section>
+
+      <section id="step-start-check" data-words="check every kit file fingerprint sha-256 manifest kit-source verify tamper integrity">
+        <h2>Start: check every kit file</h2>
+        <p>Before the kit is allowed to run, the app reads every file it carries and compares each one with the fingerprint list made when the kit was packed. One changed, added, missing or linked file, and the kit does not start.</p>
+        <p>The fingerprint is a SHA-256 hash: change one letter of a file and its hash changes completely, so a tampered or damaged file cannot pass as the real one. The list itself (<code>KIT-SOURCE.json</code>) is built into the app when it is made, so it cannot be swapped from the outside. This check runs again before every engine run, not only at the first start. Files that are links to somewhere else are refused too, because a link could point the kit at a file the list never saw. If the check passes, the next step is starting the engine; if it fails, the app stops (see <a href="#step-start-stopped">Stopped: nothing runs</a>).</p>
+      </section>
+
+      <section id="step-start-engine" data-words="start engine bundled node sidecar runtime script compiled in">
+        <h2>Start: start the engine (bundled Node)</h2>
+        <p>The kit's scripts are written for Node, so the app carries its own copy of Node and starts it to ask the kit where setup stands. You never install Node yourself.</p>
+        <p>That copy of Node is checked by its SHA-256 hash when the app is built, so the app only ships the exact file that was published. The app does not hand Node a script from disk: the few scripts it runs (reading the setup steps, doing the setup for you, reading your gate's run book) are built into the app itself, and the page cannot add arguments to them. Each run has a time limit, works inside your workspace folder only, and its answer is read back as plain data. If Node cannot start, the setup screen shows the reason in red.</p>
+      </section>
+
+      <section id="step-start-dashboard" data-words="dashboard shows setup steps todo done later status progress">
+        <h2>Start: the dashboard shows the setup steps</h2>
+        <p>The engine answers with the kit's setup steps and the state of each one: todo, done or later (waits for an earlier step). The setup screen shows them with a progress bar, and the studio opens by itself once every step is done.</p>
+        <p>The steps come from the kit's own setup page (<code>start.mjs</code>), so the app shows exactly what the kit checks and never its own guess. If the engine answered with no steps at all, the app treats that as an error and says so, rather than showing "0 of 0" as if all were fine. From here, <a href="#m-engine">Let the app do it</a> runs the steps for you. See <a href="#m-engine">The setup screen</a>.</p>
+      </section>
+
+      <section id="step-start-stopped" data-words="stopped nothing runs mismatch failed check one file differs red">
+        <h2>Start: stopped, nothing runs</h2>
+        <p>If even one kit file differs from its fingerprint, the app stops before any of the kit's code runs. The pill at the top says Stopped and the reason names the file.</p>
+        <p>Stopping is the safe outcome: a kit that has been changed, by damage, a bad copy or someone on purpose, could do anything the kit can do, so the app would rather do nothing. Your workspace, your projects and your key vault are not touched. Common causes are an incomplete install, a security tool that rewrote a file, or a copy of the app taken from somewhere other than the official build. The fix is the next step.</p>
+      </section>
+
+      <section id="step-start-reinstall" data-words="reinstall good copy installer fix stopped download again">
+        <h2>Start: you reinstall from a good copy</h2>
+        <p>This is a person's step. Download the installer again from the official build, install it over the old one, and open the app: the check runs again on the fresh files.</p>
+        <p>Your workspace folder and key vault stay where they are, because they live outside the app's own install folder, so reinstalling loses no work. If the same file fails again after a fresh install, something on the computer is changing it (for example a security tool or a sync program); note the file named in the red message and look there. See <a href="#m-update">Updating and uninstalling</a> and <a href="#m-trouble">Troubleshooting</a>.</p>
+      </section>
+
+      <section id="step-phase-0" data-words="phase 0 zero first window built kit check engine">
+        <h2>Phase 0: first window</h2>
+        <p>Built. The first working app: the window, the kit check, the bundled engine and the setup steps shown on screen, on Windows.</p>
+        <p>Phase 0 proved the base the rest stands on: that a Tauri app can carry the kit and Node, check every file before running, and keep the window locked down to a short list of commands. Its own test was the app starting, refusing a tampered kit and showing the real setup steps.</p>
+      </section>
+
+      <section id="step-phase-1" data-words="phase 1 one vault setup two factor authenticator workspace optional installs preview">
+        <h2>Phase 1: vault and setup</h2>
+        <p>In progress (this preview). The key vault, two-factor codes, choosing your workspace and optional parts, and the app doing setup for you.</p>
+        <p>Built so far: the vault (Argon2id and AES-256-GCM, opened with your passphrase and a code from your authenticator app), Let the app do it for the kit's setup steps, the workspace picker, Optional installs, Gate health and this help with Samantha. Still owed in Phase 1: the owner, AI roles and GitHub sign-in done for you, the vault handing keys to setup steps (never to agents), Windows Hello, a signed kit fingerprint list and an audit log of sensitive actions.</p>
+      </section>
+
+      <section id="step-phase-2" data-words="phase 2 two agents dashboard mcp claude codex lm studio live run view rules studio context uploads">
+        <h2>Phase 2: agents and dashboard</h2>
+        <p>Proposed. Your AI agents connect to the app, and the dashboard shows their work live.</p>
+        <p>Claude Code, Codex and a local model in LM Studio all connect through one guarded connection point (the Model Context Protocol). Planned with it: a live run view that streams each run with its rules checked on your machine, a rules studio (browse the rules, send feedback on one to your AI, or change it as a reviewed change; loosening a rule needs the owner's OK), project context uploads that your AI turns into documents you approve before agents use them, and a Runs page with every run's record and log.</p>
+      </section>
+
+      <section id="step-phase-3" data-words="phase 3 three hosts add-ons render resend github deploy hosting">
+        <h2>Phase 3: hosts and add-ons</h2>
+        <p>Proposed. Where your project goes live, and the optional services it can use.</p>
+        <p>Render comes set up ready to pick, with other hosts as options, and the optional parts you ticked under Optional installs (such as email through Resend) install here. Each one installs only when you switch it on, and its keys go into the vault.</p>
+      </section>
+
+      <section id="step-phase-4" data-words="phase 4 four amazing3d studio design models desktop">
+        <h2>Phase 4: Amazing3D studio</h2>
+        <p>Proposed, and optional. The Amazing3D design studio inside the app, for people who switch it on.</p>
+        <p>It is the same studio the kit carries, run on your own machine: models are built and checked locally, with no jobs server. Nothing about it installs unless you tick it.</p>
+      </section>
+
+      <section id="step-phase-5" data-words="phase 5 five hardening release signing signpath updates macos linux open source public">
+        <h2>Phase 5: hardening and release</h2>
+        <p>Proposed. The public, open source release: signed builds, signed automatic updates and a security review.</p>
+        <p>Builds are to be signed through the SignPath Foundation's free signing for open source projects, so Windows trusts the installer; until then test builds are unsigned. The app will only take an update that carries its publisher's signature. macOS and Linux builds are planned here too.</p>
+      </section>
+
+      <section id="step-phase-6" data-words="phase 6 six own line moves in migration tower side by side switch retire">
+        <h2>Phase 6: our own line moves in</h2>
+        <p>Proposed, and last. The line this app came from moves onto the app itself, carefully.</p>
+        <p>The plan: run the app's line beside the current one and watch it for 7 days, switch only on the owner's word, and retire the old setup 14 days after the switch. Nothing of the old line is removed until the new one has proved itself.</p>
+      </section>
+
+      <section id="step-he-ask" data-words="person asks request owner seed goal contract channel ask">
+        <h2>Harness: a person asks</h2>
+        <p>Every change starts with a person saying what they want. The harness writes that ask down so the agent, the checks and the reviewer all work from the same words.</p>
+        <p>In the kit, the ask lives in the task contract (the pull request template: the ask, what it touches, the evidence, the lessons, the docs) and, for bigger goals, in a requirements channel: the owner's seed in their own words, a contract an AI drafts and only the owner approves, then every piece of work on it until the owner closes it. Work that starts anywhere else joins a channel before it builds. People are the only ones who set goals; an agent never invents one.</p>
+      </section>
+
+      <section id="step-he-agent" data-words="agent reads rules claude.md lessons project-lessons agent roles before build">
+        <h2>Harness: the agent reads the rules</h2>
+        <p>Before it builds, the AI agent reads the rules of the line: <code>CLAUDE.md</code>, the kit's <code>LESSONS.md</code> and your project's own <code>PROJECT-LESSONS.md</code>.</p>
+        <p>Each rule has an id (such as W-3 or P-4), says what to do and why, and names what holds it. They are sorted into areas: working with AI agents and the owner, the pipeline and its spending, writing checks that hold, security, docs, and where work runs. <code>AGENT-ROLES.md</code> says what each role may do and where it must stop. An agent forgets between sessions; the rules are how the harness remembers for it. With RHE, the Reactor also tells the agent which rules apply to this exact change, so it reads less and misses less (see <a href="#step-rx-tables">Reactor tables</a>).</p>
+      </section>
+
+      <section id="step-he-checks" data-words="checks and gate precheck harness check green receipt gate ci suites ready label">
+        <h2>Harness: checks and gate</h2>
+        <p>The change must pass the checks before anyone is asked to approve it: first the precheck on your own machine, then the gate.</p>
+        <p>The precheck (<code>npm run harness:check</code>) runs the suites a change can reach, as the gate does, for free on your own machine. The green receipt says GREEN only for a finished, all-green run on this exact version of the change. Only then is the change marked ready and the gate (the hosted CI, which costs money) runs. A suite's earlier pass is kept only when nothing it read has changed. Every change gets four lights: our checks, the pull request gate, the main branch's gate, and live. A red at any point stops the change here (see <a href="#step-he-failure">A failure is caught</a>).</p>
+      </section>
+
+      <section id="step-he-approve" data-words="person approves review merge approval owner one at a time">
+        <h2>Harness: a person approves</h2>
+        <p>A person reviews the green change and approves it. Nothing reaches users on an agent's say-so alone.</p>
+        <p>Approved changes merge one at a time through the merge line, so two changes that each passed alone cannot break each other on the way in. Anything that would loosen a check (skip a suite, raise a limit, allow a failure) needs the owner's go-ahead and a second reviewer; the kit's tripwire names such changes before they are marked ready.</p>
+      </section>
+
+      <section id="step-he-users" data-words="users get it deploy live smoke test release">
+        <h2>Harness: users get it</h2>
+        <p>The merged change is deployed, and a smoke test checks the live service right after. Only then is the change done.</p>
+        <p>The deploy step tells the console the change is live, which lights the fourth light. A change counts as done only when all four lights are green: our checks, the pull request gate, the main branch's gate and live. A check that runs code is never run on the live server itself; the harness refuses to (the production marker you set during setup is how it knows).</p>
+      </section>
+
+      <section id="step-he-failure" data-words="failure caught red failed check stop fix">
+        <h2>Harness: a failure is caught</h2>
+        <p>When a check goes red, the change stops there and does not reach users. The red is the harness doing its job.</p>
+        <p>The run's log says what failed. The change is fixed and checked again, and only the suites the fix could affect are run again. A check that passed on one run and failed on another on the same code is marked flaky and fixed, never ignored. Gate health on the dashboard counts the reds your own prechecks caught before the gate, because a red caught on your machine costs nothing.</p>
+      </section>
+
+      <section id="step-he-lesson" data-words="lesson rule check learn failure grows harness approve">
+        <h2>Harness: lesson, rule and check</h2>
+        <p>Every failure becomes a lesson: a written rule with an id, and where possible a check that holds it, so the same mistake cannot reach users again. A person approves it.</p>
+        <p>This is the step that makes the harness grow. The fix is not only to repair that one change but to change the harness, so the next agent gets the rule without having to remember it. A lesson says what to do, why, and what holds it; a rule with a check is enforced, and a rule without one is on whoever reads it. A lesson that would hold for any project goes back into the kit, so every project using the kit learns it too.</p>
+      </section>
+
+      <section id="step-rx-facts" data-words="facts about the change files touched lines added branch read only reactor">
+        <h2>Reactor: facts about the change</h2>
+        <p>The Reactor starts from facts a script can read: which files the change touches, the lines it adds, the branch, whether the work tree is clean, and any facts your project adds.</p>
+        <p>Facts are read only: collecting them changes nothing. Something wakes the Reactor (a push, a label, a gate result, a red, a lesson added, a weekly tick) and it gathers the facts for that moment. A fact that is unknown or missing never makes a rule's condition true, so a gap in the facts can never switch a rule off by accident.</p>
+      </section>
+
+      <section id="step-rx-tables" data-words="reactor tables decision table row hit policy collect first unique case otherwise">
+        <h2>Reactor: the decision tables</h2>
+        <p>The facts go into small decision tables, one per question (such as "before a push"). Each row is one when/then rule that names the lesson or rule it carries out.</p>
+        <p>Each table has a hit policy: <em>collect</em> (every matching row adds its output), <em>first</em> (only the top match) or <em>unique</em> (two matches are an error, never a guess), borrowed from DMN decision tables. A row may hand over to another table, one level deep only (a <em>case</em>), so every table stays small enough for a person to review. Every table must say what happens when no row matches (<em>otherwise</em>); the careful default is to stop and read the rules. Rows only add requirements: none may skip a check.</p>
+      </section>
+
+      <section id="step-rx-outcome" data-words="step read ask refuse outcome output reason trace why">
+        <h2>Reactor: STEP, READ, ASK, REFUSE, with the reason</h2>
+        <p>Each matching row gives one of four outcomes, and always says why it applied.</p>
+        <dl class="defs">
+          <dt>STEP</dt><dd>Something to do. The agent does it.</dd>
+          <dt>READ</dt><dd>A document to read now, before going on. The agent reads it.</dd>
+          <dt>ASK</dt><dd>A decision only a person makes: a goal, a cost, or a step that cannot be undone. The work waits for a person.</dd>
+          <dt>REFUSE</dt><dd>Not allowed; stop. The agent stops until a person clears it or a fix does.</dd>
+        </dl>
+        <p>The trace (<code>--why</code>) says in plain words why each row fired or did not. The Reactor itself changes nothing: it advises, unless the owner has switched a step to acting after a shadow period.</p>
+      </section>
+
+      <section id="step-rx-answer" data-words="person answers ask human in the loop decision never agent">
+        <h2>Reactor: a person answers ASK</h2>
+        <p>An ASK is never answered by the Reactor or by another agent. It is a person's decision, every time.</p>
+        <p>ASK rows mark the places a person is required: changing the goal, spending money, or anything that cannot be undone. The agent stops and puts the question to a person, with the row's reason, and goes on only with their answer. This is one of the five rules that keep RHE safe beside any harness.</p>
+      </section>
+
+      <section id="step-rx-miss" data-words="miss measured weekly score reactor score fired overridden tokens shadow">
+        <h2>Reactor: a miss is measured</h2>
+        <p>Every row's use is measured (fired, overridden, time taken), and once a week the Reactor score sums it up for a person to read.</p>
+        <p>The score counts misses (a rule that should have applied and did not), overrides, the tokens spent finding rules, and how many rules are still held only by documents. While a step is in its shadow period, the Reactor runs beside the real process and logs what it would have held, so every disagreement can be looked at before anything depends on it. A row that never fires, or is mostly overridden, is flagged for retirement by a reviewed change.</p>
+      </section>
+
+      <section id="step-rx-approve" data-words="person approves proposed row proposal promotion review second reviewer">
+        <h2>Reactor: a person approves the proposed row</h2>
+        <p>From misses and new lessons the Reactor drafts new rows, but a draft counts for nothing until a person approves it.</p>
+        <p>Drafts are ranked by the driving statements. A person approves, changes or drops each one, with a second reviewer for anything near the gate. An approved row goes in as a normal small change of its own, so it can be rolled back alone, and then becomes the holder of its rule. Learning proposes; people approve.</p>
+      </section>
+
+      <section id="step-rx-seed" data-words="seed driving statements owner direction words goal steer">
+        <h2>Reactor: seed and driving statements</h2>
+        <p>People set the direction. The seed is the owner's idea for a goal in their own words, and driving statements are their standing direction that steers what the Reactor pushes toward.</p>
+        <p>Every Reactor report prints the driving statements first, so its outputs are read in their light, and they rank which new rows get drafted first. A driving statement never acts on its own, never loosens a row and never answers an ASK, and only a person writes one. A new project's reactor starts from the kit's seed file (<code>templates/reactor-seed.json</code>), which holds one driving statement for the owner to rewrite in their own words, and grows one row at a time.</p>
       </section>
 
       <section id="credits" data-words="credits sources references citation author founder michael frenchik apa rizzi dmn forgy nist owasp">

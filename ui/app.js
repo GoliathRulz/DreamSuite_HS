@@ -225,18 +225,166 @@
       svg.append(el('text', { class: 'axis', x: (x + bw / 2).toFixed(1), y: top + h + 20, 'text-anchor': 'middle' }, label));
     });
     $('rel-cap').textContent = 'Releases per week, last ' + WEEKS + ' weeks, from the kit\'s own change log.';
-    const ol = $('rel-list');
-    ol.replaceChildren();
-    list.slice(0, 5).forEach((r, i) => {
-      const li = document.createElement('li');
-      li.style.animationDelay = reduced ? '0s' : (i * 70) + 'ms';
-      const v = document.createElement('span'); v.className = 'rel__v'; v.textContent = r.version;
-      const d = document.createElement('span'); d.className = 'rel__d'; d.textContent = r.date;
-      const t = document.createElement('span'); t.className = 'rel__s'; t.textContent = r.summary;
-      li.append(v, d, t);
-      ol.append(li);
-    });
+    drawRelKpis(list);
+    wireRelFilters(list);
   }
+  // KIT RELEASES TAB (Goliath, 2026-12-11: "I also want the releases tab to be searchable; filterable; and have some added
+  // fields on the status and outcome"). Every field comes from the kit's own change log, read by the core after the kit
+  // passed its check: the kind (major, minor, patch, against the release before), whether it is the kit in this app,
+  // every change line, what an upgrade needs by hand, whether the by-hand part says how to roll back, and the rule ids
+  // it names. Text only, built with DOM calls.
+  const KIND = { major: 'Major', minor: 'Minor', patch: 'Patch', first: 'First release' };
+  function tile(n, label, sub) {
+    const li = document.createElement('li');
+    const v = document.createElement('span'); v.className = 'kpi__v'; v.textContent = n;
+    const l = document.createElement('span'); l.className = 'kpi__l'; l.textContent = label;
+    li.append(v, l);
+    if (sub) { const s2 = document.createElement('span'); s2.className = 'kpi__s'; s2.textContent = sub; li.append(s2); }
+    return li;
+  }
+  function drawRelKpis(list) {
+    const now = list.length ? new Date(list[0].date + 'T00:00:00Z') : new Date();
+    const since = (days) => list.filter((r) => (now - new Date(r.date + 'T00:00:00Z')) / 864e5 < days).length;
+    const hand = list.filter((r) => !r.nothing_by_hand).length;
+    const back = list.filter((r) => !r.nothing_by_hand && r.rollback).length;
+    const ul = $('rel-kpis'); ul.replaceChildren(
+      tile(list.length ? list[0].version : '-', 'Kit in this app', list.length ? 'released ' + list[0].date : ''),
+      tile(String(since(30)), 'Releases, last 30 days', since(7) + ' in the last 7'),
+      tile(String(list.filter((r) => r.kind === 'major').length) + ' / ' + list.filter((r) => r.kind === 'minor').length + ' / ' + list.filter((r) => r.kind === 'patch').length, 'Major / minor / patch', ''),
+      tile(String(hand), 'Need steps by hand', (list.length - hand) + ' need nothing extra'),
+      tile(hand ? Math.round((back / hand) * 100) + '%' : '-', 'Hand steps with a way back', back + ' of ' + hand + ' say how to roll back'),
+      tile(String(new Set(list.flatMap((r) => r.rules)).size), 'Rules named', 'across every release'));
+  }
+  function tag(text, cls, title) {
+    const t = document.createElement('span'); t.className = 'tag ' + cls; t.textContent = text;
+    if (title) t.title = title;
+    return t;
+  }
+  function withMarks(text, words) {
+    const frag = document.createDocumentFragment();
+    if (!words.length) { frag.append(text); return frag; }
+    const low = text.toLowerCase(); let i = 0;
+    while (i < text.length) {
+      let best = -1, len = 0;
+      for (const w of words) { const at = low.indexOf(w, i); if (at !== -1 && (best === -1 || at < best)) { best = at; len = w.length; } }
+      if (best === -1) { frag.append(text.slice(i)); break; }
+      if (best > i) frag.append(text.slice(i, best));
+      const m = document.createElement('mark'); m.textContent = text.slice(best, best + len); frag.append(m);
+      i = best + len;
+    }
+    return frag;
+  }
+  let relWired = false;
+  function wireRelFilters(list) {
+    const groups = [
+      { name: 'Kind', key: 'kind', opts: [['major', 'Major'], ['minor', 'Minor'], ['patch', 'Patch']], test: (r, v) => r.kind === v },
+      { name: 'Upgrade', key: 'hand', opts: [['hand', 'Steps by hand'], ['none', 'Nothing by hand'], ['back', 'Says how to roll back']],
+        test: (r, v) => v === 'hand' ? !r.nothing_by_hand : v === 'none' ? r.nothing_by_hand : (!r.nothing_by_hand && r.rollback) },
+      { name: 'When', key: 'when', one: true, opts: [['7', 'Last 7 days'], ['30', 'Last 30 days']],
+        test: (r, v) => (new Date(list[0].date + 'T00:00:00Z') - new Date(r.date + 'T00:00:00Z')) / 864e5 < Number(v) },
+    ];
+    const picked = {}; groups.forEach((g) => { picked[g.key] = new Set(); });
+    const box = $('rel-filters'); box.replaceChildren();
+    const chips = [];
+    groups.forEach((g) => {
+      const fs = document.createElement('fieldset');
+      const lg = document.createElement('legend'); lg.textContent = g.name; fs.append(lg);
+      g.opts.forEach(([v, label]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.setAttribute('aria-pressed', 'false');
+        const n = document.createElement('span');
+        b.append(label, n);
+        b.addEventListener('click', () => {
+          const set = picked[g.key];
+          if (set.has(v)) set.delete(v); else { if (g.one) set.clear(); set.add(v); }
+          render();
+        });
+        chips.push({ b, n, g, v });
+        fs.append(b);
+      });
+      box.append(fs);
+    });
+    const hay = list.map((r) => [r.version, r.date, KIND[r.kind] || '', r.current ? 'in this app current bundled' : '',
+      r.changes.join(' '), r.by_hand.join(' '), r.rules.join(' '), r.nothing_by_hand ? 'nothing by hand' : 'steps by hand',
+      r.rollback ? 'roll back rollback restore' : ''].join(' ').toLowerCase());
+    function passes(r, except) {
+      return groups.every((g) => g.key === except || !picked[g.key].size || [...picked[g.key]].some((v) => g.test(r, v)));
+    }
+    function render() {
+      const words = $('rel-q').value.toLowerCase().split(/\s+/).filter(Boolean);
+      const byWords = list.filter((r, i) => words.every((w) => hay[i].includes(w)));
+      chips.forEach(({ b, n, g, v }) => {
+        b.setAttribute('aria-pressed', String(picked[g.key].has(v)));
+        n.textContent = String(byWords.filter((r) => passes(r, g.key) && g.test(r, v)).length);
+      });
+      const shown = byWords.filter((r) => passes(r));
+      const any = words.length || groups.some((g) => picked[g.key].size);
+      $('rel-shown').textContent = any ? shown.length + ' of ' + list.length + ' releases' : 'All ' + list.length + ' releases, newest first';
+      $('rel-clear').hidden = !any;
+      const ol = $('rel-list'); ol.replaceChildren();
+      if (!shown.length) {
+        const li = document.createElement('li'); li.className = 'rule-none'; li.textContent = 'No release matches that. Try fewer or other words, or clear a filter.'; ol.append(li);
+        return;
+      }
+      shown.forEach((r, i) => {
+        const li = document.createElement('li'); li.className = 'rel';
+        if (i < 8) li.style.animationDelay = reduced ? '0s' : (i * 50) + 'ms';
+        const d = document.createElement('details');
+        const sm = document.createElement('summary');
+        const v = document.createElement('span'); v.className = 'rel__v'; v.append(withMarks(r.version, words));
+        const dt = document.createElement('span'); dt.className = 'rel__d'; dt.append(withMarks(r.date, words));
+        const t = document.createElement('span'); t.className = 'rel__s'; t.append(withMarks(r.summary, words));
+        const tags = document.createElement('span'); tags.className = 'rel__tags';
+        if (r.current) tags.append(tag('In this app', 'tag--now', 'The kit this app carries and checks before every run'));
+        tags.append(tag(KIND[r.kind] || r.kind, 'tag--' + r.kind));
+        tags.append(tag(r.changes.length + (r.changes.length === 1 ? ' change' : ' changes'), ''));
+        tags.append(r.nothing_by_hand ? tag('Nothing by hand', 'tag--ok', 'An upgrade needs nothing beyond replacing the kit')
+          : tag('Steps by hand', 'tag--hand', 'An upgrade to this version needs a person to do something; open it to see what'));
+        if (!r.nothing_by_hand) tags.append(r.rollback ? tag('Way back written', 'tag--back', 'The by-hand part says how to roll back')
+          : tag('No way back written', '', 'The by-hand part does not name a roll back or a restore'));
+        sm.append(v, dt, t, tags);
+        const more = document.createElement('div'); more.className = 'rel__more';
+        const h1 = document.createElement('h4'); h1.textContent = 'What changed';
+        const u1 = document.createElement('ul'); r.changes.forEach((c) => { const x = document.createElement('li'); x.append(withMarks(c, words)); u1.append(x); });
+        more.append(h1, u1);
+        if (r.by_hand.length) {
+          const h2 = document.createElement('h4'); h2.textContent = 'By hand, to upgrade';
+          const u2 = document.createElement('ul'); r.by_hand.forEach((c) => { const x = document.createElement('li'); x.append(withMarks(c, words)); u2.append(x); });
+          more.append(h2, u2);
+        }
+        if (r.rules.length) { const p2 = document.createElement('p'); p2.className = 'rel__rules'; p2.append('Rules named: ', withMarks(r.rules.join(', '), words)); more.append(p2); }
+        d.append(sm, more);
+        li.append(d); ol.append(li);
+      });
+    }
+    if (!relWired) {
+      relWired = true;
+      $('rel-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rel-q').value = ''; $('rel-q').dispatchEvent(new Event('input')); } });
+    }
+    $('rel-q').oninput = render;
+    $('rel-clear').onclick = () => { $('rel-q').value = ''; groups.forEach((g) => picked[g.key].clear()); render(); $('rel-q').focus(); };
+    render();
+  }
+  // TABS under the Line: arrow keys move between them, as a tab list should.
+  (function wireTabs() {
+    const tabs = Array.from(document.querySelectorAll('#line-tabs [role="tab"]'));
+    function pick(t, focus) {
+      tabs.forEach((x) => {
+        const on = x === t;
+        x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
+        $(x.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) t.focus();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => pick(t, false));
+      t.addEventListener('keydown', (e) => {
+        const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (k) { e.preventDefault(); pick(tabs[(i + k + tabs.length) % tabs.length], true); }
+        if (e.key === 'Home') { e.preventDefault(); pick(tabs[0], true); }
+        if (e.key === 'End') { e.preventDefault(); pick(tabs[tabs.length - 1], true); }
+      });
+    });
+  })();
   // GATE HEALTH (Goliath, 2026-12-11). Two charts and the KPIs from the project's own run book, counted by the kit's
   // own book.mjs (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
   let gate = null;

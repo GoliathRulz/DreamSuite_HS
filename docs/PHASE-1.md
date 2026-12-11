@@ -29,6 +29,16 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
   first-try pass rate 30 days, median gate run, reds caught before the gate, flaky checks), passed and failed per day
   and median gate minutes per day (14 days, one measure per chart), and the five slowest checks, all counted by the
   kit's own `book.mjs` from the project's run book. Pass and fail colours checked with a palette validator.
+- **Tabs under the Line** (2026-12-11): Gate health first, Kit releases second. `kit_releases` now gives each release
+  its kind (major, minor, patch against the one before), every change line, its by-hand steps, whether those need
+  nothing extra, whether they say how to roll back, the rule ids it names, and which release is the kit in this app;
+  the tab has KPI tiles, the weekly chart, a search over every word and Kind / Upgrade / When filters with counts.
+- **Help diagrams** (2026-12-11): drawn no wider than 780 px, so full screen keeps their words at reading size. Every
+  box (27) opens a card with what the step does and "Read the full explanation", which goes to its own section under
+  "Every step, explained" (searchable by Avalon and Samantha). Keyboard: Tab, Enter, Esc.
+- **Backdrop** reaches the whole window: two more glows drift in the lower half and the base gradient stays coloured.
+- **Owed with the optional installs** (Goliath, 2026-12-11): ticking a part today only saves the choice; when each
+  part's installer is built, its install shows a progress bar and a live status line.
 - **Windows fixes from the first test**: plain paths instead of `\\?\` (the kit printed no steps, "0 of 0"), and the
   release chart drawn in real pixels (full screen no longer enlarges its text).
 

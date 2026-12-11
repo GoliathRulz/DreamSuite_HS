@@ -32,6 +32,67 @@
     onOpen: (entry) => open(entry),
   });
 
+  // DIAGRAM BOXES (Goliath, 2026-12-11: "each box clickable and says what is does and has the option to go to a section
+  // in help and explains in deep detail what that step does"). Each box names its section in data-step; clicking it (or
+  // Enter or Space on it) opens a small card with the section's title and first paragraph and a button to read all of
+  // it. Built with DOM calls and textContent only.
+  let pop = null; let popFrom = null;
+  function closePop(back) {
+    if (!pop) return;
+    pop.remove(); pop = null;
+    document.querySelectorAll('.fig [data-step].on').forEach((n) => n.classList.remove('on'));
+    if (back && popFrom) popFrom.focus();
+    popFrom = null;
+  }
+  function openPop(node) {
+    const sec = document.getElementById(node.dataset.step);
+    if (!sec) return;
+    closePop(false);
+    const h = sec.querySelector('h2');
+    const first = sec.querySelector('p');
+    pop = document.createElement('div');
+    pop.className = 'step-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', h ? h.textContent : 'Step');
+    const t = document.createElement('h3'); t.textContent = h ? h.textContent : '';
+    const p = document.createElement('p'); p.textContent = first ? first.textContent : '';
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'step-pop__go'; go.textContent = 'Read the full explanation';
+    go.addEventListener('click', () => { closePop(false); open({ id: sec.id }); });
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'step-pop__x'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7';
+    x.addEventListener('click', () => closePop(true));
+    pop.append(x, t, p, go);
+    document.body.append(pop);
+    node.classList.add('on'); popFrom = node;
+    place();
+    go.focus({ preventScroll: true });
+  }
+  // The card follows its box as the page scrolls, and closes once the box is out of sight.
+  function place() {
+    if (!pop || !popFrom) return;
+    const r = popFrom.getBoundingClientRect(); const w = pop.offsetWidth; const ph = pop.offsetHeight;
+    if (r.bottom < 0 || r.top > window.innerHeight) { closePop(false); return; }
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), window.innerWidth - w - 12);
+    let top = r.bottom + 10;
+    if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 10);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+  document.querySelectorAll('.fig [data-step]').forEach((node) => {
+    const sec = document.getElementById(node.dataset.step);
+    if (!sec) return;
+    const h = sec.querySelector('h2');
+    node.setAttribute('tabindex', '0'); node.setAttribute('role', 'button');
+    node.setAttribute('aria-label', (h ? h.textContent : 'Step') + ': what it does');
+    node.addEventListener('click', (e) => { e.stopPropagation(); openPop(node); });
+    node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(node); } });
+  });
+  document.querySelectorAll('.fig').forEach((f) => {
+    if (!f.querySelector('[data-step]')) return;
+    const tip = document.createElement('p'); tip.className = 'tap'; tip.textContent = 'Click any box to see what it does.';
+    f.append(tip);
+  });
+  document.addEventListener('click', (e) => { if (pop && !pop.contains(e.target)) closePop(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) closePop(true); });
+  window.addEventListener('resize', place);
+  document.addEventListener('scroll', place, { passive: true, capture: true });
+
   // SAMANTHA (Goliath, 2026-12-11): a chat over the same entries and the same engine. Each answer is the best matching
   // section's most fitting sentences, with a button to read all of it and up to two more to look at. Text only, built
   // with DOM calls; nothing leaves the page and nothing is kept after it closes.
