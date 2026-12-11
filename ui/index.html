@@ -60,11 +60,18 @@
         <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
       </dl>
       <p class="error" id="error" hidden></p>
-      <ul class="steps" id="steps"></ul>
+      <div class="setup-actions">
+        <button type="button" id="recheck">Check again</button>
+        <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
+        <button type="button" class="go" id="enter" disabled>Open the studio</button>
+        <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
+      </div>
       <!-- "Set it up" (Phase 1; Goliath, 2026-12-11: the to-dos are done for the user). Four answers, then the app does
            every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
       <form class="auto" id="auto" hidden>
         <h3>Let the app do it</h3>
+        <p class="auto__lead">Step 1: open your key vault. Step 2: answer four questions. Step 3: press Set it up. The app does six of the nine steps below for you.</p>
+        <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
         <p class="hint">Answer these and press <strong>Set it up</strong>: the app makes the project folder, installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
         <div class="auto__grid">
           <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
@@ -81,15 +88,10 @@
           <label>Code from your authenticator app<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
           <button type="submit" class="go" id="a-run">Set it up</button>
         </div>
-        <p class="hint" id="a-vault-note" hidden>Make or open your key vault first: it holds the two-factor that guards this step. <button type="button" class="linkish" id="a-vault">Open the key vault</button></p>
       </form>
       <ol class="auto__did" id="a-did" aria-live="polite"></ol>
-      <div class="setup-actions">
-        <button type="button" id="recheck">Check again</button>
-        <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
-        <button type="button" class="go" id="enter" disabled>Open the studio</button>
-        <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
-      </div>
+      <h3 class="steps-h">The steps</h3>
+      <ul class="steps" id="steps"></ul>
       <p class="hint" id="setup-note">This screen goes away by itself once every step is done.</p>
     </section>
   </div>

@@ -18,6 +18,25 @@
 
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
 
+  const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'proof'];
+  // The kit's own instructions for the steps the app cannot do yet (kit setup/setup.js, version 2.0.0), shortened.
+  const HOWTO = {
+    owner: ['The owner is the one account that runs the Admin. You make it on the Admin itself, so your password never passes through the app.',
+      'Open a terminal in your project folder (inside the workspace\'s projects folder) and run: npm run harness:admin. Leave it running.',
+      'It prints a one-time setup code, good for 60 minutes. Open http://127.0.0.1:8787/console/ in your browser.',
+      'Type the code, an owner name and a password of 12 characters or more.',
+      'Add the key it shows to your authenticator app and type the 6-digit code back.'],
+    ai: ['Pick which AI does each job (one for everything, or one per job). The choice lives in ai.roles.json in your project.',
+      'Run the kit\'s setup page from your project folder (npm run harness:setup) and fill in the AI roles step: the model name from your provider\'s docs and the name of the environment variable that holds its key.',
+      'Your API keys never go in a page or a file: each one goes in an environment variable on the machines that use it.',
+      'Then, in a terminal where those variables are set, run: npm run harness:ai -- check --live'],
+    github: ['Push the project to a GitHub repository first (git remote add origin ..., then git push).',
+      'Labels: make a label named ready-for-ci. A pull request runs the gate only once it has it.',
+      'Branches: protect your main branch and make the check named harness-gate required.',
+      'Secrets: on the Console, make a runner key (it needs a fresh authenticator code), then add it as the Actions secret HARNESS_KEY. Never paste it in a chat.',
+      'Variables: add HARNESS_URL, the https address where your Admin answers.',
+      'Then mark it done on the kit\'s setup page (npm run harness:setup, GitHub\'s settings, I set all four).'],
+  };
   function drawSteps(steps) {
     const ul = $('steps');
     ul.replaceChildren();
@@ -31,6 +50,26 @@
       const t = document.createElement('div'); t.className = 'title'; t.textContent = s.title;
       const d = document.createElement('div'); d.className = 'detail'; d.textContent = s.detail;
       body.append(t, d);
+      // Goliath, 2026-12-11: "Shouldn't I have a button that allows me to complete the tasks for each step". A step the
+      // app can do points at Let the app do it; one it cannot do yet opens the kit's own how-to for it.
+      if (s.state === 'todo') {
+        if (AUTO_IDS.includes(s.id)) {
+          const go = document.createElement('button'); go.type = 'button'; go.className = 'step-go'; go.textContent = 'Do it for me';
+          go.addEventListener('click', () => {
+            const f = $('auto'); f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+            const v = $('a-vault-note'); (v && !v.hidden ? $('a-vault') : $('a-project')).focus({ preventScroll: true });
+          });
+          body.append(go);
+        } else if (HOWTO[s.id]) {
+          const how = document.createElement('details'); how.className = 'step-how';
+          const sm = document.createElement('summary'); sm.textContent = 'Show me how';
+          const ol = document.createElement('ol');
+          HOWTO[s.id].forEach((x) => { const li2 = document.createElement('li'); li2.textContent = x; ol.append(li2); });
+          const note = document.createElement('p'); note.className = 'hint'; note.textContent = 'The app takes this step on later in Phase 1. Press Check again when you have done it.';
+          how.append(sm, ol, note);
+          body.append(how);
+        }
+      }
       li.append(state, body);
       ul.append(li);
     });
@@ -69,9 +108,10 @@
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
       $('enter').disabled = !all;
       $('enter-preview').hidden = all;
-      const autoIds = ['machine', 'install', 'project', 'tiles', 'runner', 'proof'];
+      const autoIds = AUTO_IDS;
       const autoLeft = s.steps.some((x) => autoIds.includes(x.id) && x.state === 'todo');
       $('auto').hidden = !autoLeft;
+      if (autoLeft) vaultOpen().then((o) => { $('a-vault-note').hidden = o; });
       const left = s.steps.filter((x) => x.state === 'todo' && !autoIds.includes(x.id)).map((x) => x.title);
       $('setup-note').textContent = all ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');

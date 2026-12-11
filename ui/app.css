@@ -71,7 +71,7 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
 .facts dd { margin: 0; word-break: break-all; }
 .error { color: var(--bad); background: rgba(255, 107, 122, .08); border: 1px solid rgba(255, 107, 122, .4); border-radius: 8px; padding: 8px 12px; }
 .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.steps li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 10, 46, .7); opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
+.steps > li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 10, 46, .7); opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
 .steps .state { font-size: 13px; font-weight: 600; text-transform: uppercase; }
 .steps .done { color: var(--good); } .steps .todo { color: var(--warn); } .steps .later { color: var(--later); }
 .steps .title { font-weight: 600; } .steps .detail { color: var(--quiet); font-size: 13px; }
@@ -121,7 +121,7 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, .sky span { animation: none !important; transition: none !important; }
-  .steps li, .rel-list li { opacity: 1; transform: none; }
+  .steps > li, .rel-list li { opacity: 1; transform: none; }
 }
 
 /* The app menu (Goliath, 2026-12-11: "a drop-down menu ... that has options like About"). */
@@ -342,3 +342,14 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .procs td:first-child { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag--h { color: #1a1040; background: #e8689f; border-color: #e8689f; }
 @media (prefers-reduced-motion: reduce) { .sbar span, .cores span, .drivebar__track span { transition: none; } }
+
+/* Per-step buttons on the setup screen (Goliath, 2026-12-11). */
+.step-go { margin: 8px 0 0; padding: 5px 14px; border-radius: 999px; border: 0; background: linear-gradient(90deg, #ffd9f1, #d9ccff 55%, #c2fff6); color: #1a1040; font-weight: 700; font-size: 13px; cursor: pointer; }
+.step-how { margin-top: 6px; font-size: 13px; }
+.step-how summary { cursor: pointer; color: var(--teal); text-decoration: underline; width: max-content; }
+.step-how ol { margin: 6px 0 4px; padding-left: 20px; display: grid; gap: 4px; color: var(--ink); }
+.step-how .hint { margin: 4px 0 0; }
+.steps-h { margin: 18px 0 8px; font-size: 14px; }
+.auto__lead { margin: 0 0 8px; font-weight: 600; color: var(--teal); }
+.auto__vault { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 214, 138, .5); background: rgba(255, 214, 138, .08); }
+.auto__vault .go { margin: 0; }
