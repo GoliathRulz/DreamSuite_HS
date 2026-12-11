@@ -1,0 +1,42 @@
+# Phase 1: the vault and the setup done for you
+
+What this phase has built so far, how it was checked, and what it still owes. The plan is in [PLAN.md](PLAN.md); every
+new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
+
+## Built
+
+- **Key vault** (`src-tauri/src/vault.rs`, `totp.rs`). One file, `vault.json`, in the app's own data folder (not the
+  workspace agents read). Argon2id with 64 MiB, 3 passes and 4 lanes (RFC 9106, second recommended option) turns the
+  passphrase (12 to 256 characters) into the key; AES-256-GCM seals the keys with a fresh 12-byte nonce on every save;
+  the header (format, settings, salt) is the authenticated data. Saves go to a temporary file, then a rename.
+- **Two-factor** (RFC 6238 TOTP: SHA1, 30 s, 6 digits, one step of drift either side). Making the vault shows a QR
+  code (drawn by the page from plain module data) and the key in text; nothing is written until the first code
+  matches. Opening, adding a key and removing one each need a fresh code; a code is never accepted twice. Three wrong
+  tries start a wait of 1 s, doubling to 300 s. The vault shuts after 15 minutes idle.
+- **Commands**: `vault_status`, `vault_create`, `vault_confirm`, `vault_unlock`, `vault_close`, `vault_set`,
+  `vault_remove`. They take only a passphrase, a code, a key name (`[A-Z_][A-Z0-9_]{0,63}`) and a value (up to 16 KiB).
+  No command returns a key's value.
+- **Set it up** (`setup_run`, `src-tauri/engine/setup-auto.mjs`, compiled into the app). With the vault open and a
+  fresh code, it does the kit's steps 1 to 4, 6 and 9 for the user through the kit's own setup handler: makes the
+  project folder a git repository (`git init -b <branch>`), installs the kit, names the project, turns on the Admin's
+  ready tiles (only if not chosen before), records where the checks run and runs the kit's selftest. The user gives
+  four answers; the folder, program and script are fixed by the app.
+
+## Checked
+
+- `cargo test`: 22 pass, among them the RFC 6238 test vectors, a vault round trip, a wrong passphrase and a changed
+  header refused, the slow-down after three wrong codes, the setup answers refused before the kit sees them, and the
+  real script run twice against the bundled kit (every step it does comes back done; the second run changes nothing).
+- The selftest step took about 18 s on a Linux cloud machine (Node 22).
+- The vault dialog and Set it up were driven in Chromium with a stand-in for the app bridge (make, scan, wrong code
+  refused and the value field cleared, add two keys, shut; Set it up refused until the vault is open, then the steps
+  listed). Not yet run in the Windows app itself.
+
+## Owed in Phase 1
+
+- The owner (made on the Admin with its own authenticator), the AI roles (the agents the user picks) and GitHub's
+  settings (sign-in), so the setup screen can finish on its own.
+- Handing a key from the vault to the one process that needs it, for one call (`Vault::with_key`).
+- Windows Hello as a second way to confirm (unverified in the webview).
+- Signing the kit's own manifest; an append-only audit log of every sensitive step.
+- The wait after wrong tries resets when the app restarts; the passphrase's Argon2id cost still limits offline guessing.

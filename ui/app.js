@@ -40,6 +40,7 @@
   // steps are done"). The setup screen shows until every kit step says done; then the studio opens by itself. While
   // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
   let inStudio = false;
+  let lastSteps = [];
   function showStudio(on) {
     inStudio = on;
     $('setup-view').hidden = on;
@@ -67,8 +68,13 @@
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
       $('enter').disabled = !all;
       $('enter-preview').hidden = all;
+      const autoIds = ['machine', 'install', 'project', 'tiles', 'runner', 'proof'];
+      const autoLeft = s.steps.some((x) => autoIds.includes(x.id) && x.state === 'todo');
+      $('auto').hidden = !autoLeft;
+      const left = s.steps.filter((x) => x.state === 'todo' && !autoIds.includes(x.id)).map((x) => x.title);
       $('setup-note').textContent = all ? 'Every step is done.'
-        : 'This screen goes away by itself once every step is done. In this preview the app cannot do the steps for you yet; the guided setup does them in Phase 1.';
+        : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');
+      lastSteps = s.steps;
       if (all) showStudio(true); else if (inStudio) lightLine(true);
     } catch (err) {
       $('error').textContent = String(err);
@@ -331,6 +337,48 @@
     vdlg.addEventListener('close', () => { vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code'); vError(''); });
   }
 
+  // "SET IT UP" (Phase 1). The page sends only the four answers and the code; the app picks the folder, the program and
+  // the script, checks the answers and the kit, then does the steps. Each step's outcome is listed as it comes back.
+  async function vaultOpen() { try { return (await invoke('vault_status')).open; } catch (err) { return false; } }
+  function wireAuto() {
+    $('a-vault').addEventListener('click', openVault);
+    $('auto').addEventListener('focusin', async () => { $('a-vault-note').hidden = await vaultOpen(); });
+    $('auto').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!(await vaultOpen())) { $('a-vault-note').hidden = false; $('a-code').value = ''; return; }
+      const btn = $('a-run');
+      btn.disabled = true;
+      btn.textContent = 'Setting it up...';
+      $('error').hidden = true;
+      const ol = $('a-did');
+      ol.replaceChildren();
+      const job = { project: $('a-project').value.trim(), branch: $('a-branch').value.trim(), marker: $('a-marker').value.trim(),
+        runner: $('a-runner').value, proof: $('a-proof').checked };
+      const code = $('a-code').value.trim();
+      $('a-code').value = '';
+      try {
+        const r = await invoke('setup_run', { job, code });
+        r.did.forEach((d, i) => {
+          const li = document.createElement('li');
+          li.className = d.ok ? 'ok' : 'bad';
+          li.style.animationDelay = reduced ? '0s' : (i * 120) + 'ms';
+          const t = document.createElement('strong');
+          const step = lastSteps.find((x) => x.id === d.id);
+          t.textContent = (step ? step.title : d.id) + (d.ok ? ': done. ' : ': not done. ');
+          li.append(t, document.createTextNode(d.what));
+          ol.append(li);
+        });
+        await check();
+      } catch (err) {
+        $('error').textContent = String(err);
+        $('error').hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Set it up';
+      }
+    });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     try {
@@ -340,6 +388,7 @@
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
     wireVault();
+    wireAuto();
     loadReleases();
     loadRules();
     $('enter').addEventListener('click', () => showStudio(true));

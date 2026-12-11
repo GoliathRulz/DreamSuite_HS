@@ -199,7 +199,7 @@ impl Vault {
     pub fn lock(&mut self) { self.open = None; self.pending = None; }
 
     /// A sensitive step: the vault must be open and a fresh authenticator code must match.
-    fn step_up(&mut self, code: &str) -> Result<(), String> {
+    pub fn step_up(&mut self, code: &str) -> Result<(), String> {
         self.gate()?;
         self.idle_check();
         let o = self.open.as_mut().ok_or("Open the vault first.")?;

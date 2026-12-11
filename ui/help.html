@@ -73,7 +73,7 @@
       <section id="m-start" data-words="start begin first open launch welcome overview">
         <h2>Getting started</h2>
         <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it creates your workspace folder, checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
-        <p>This is the Phase 0 preview. It opens on the setup screen, then shows the delivery line, the kit's release history, every rule in your harness and the optional parts to come; it does not ask for any account or key yet. The guided setup, the key vault and the agents arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
+        <p>This is the Phase 1 preview. It opens on the setup screen, where <strong>Set it up</strong> does most of the kit's steps for you, and has an encrypted key vault guarded by your authenticator app (Menu, Key vault). Then it shows the delivery line, the kit's release history, every rule in your harness and the optional parts to come. The rest of the setup, the agents and the dashboard arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
       </section>
 
       <section id="m-install" data-words="install installer setup windows smartscreen unsigned run anyway download exe nsis">
@@ -101,7 +101,7 @@
       <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress">
         <h2>The setup screen</h2>
         <p>The setup screen shows the kit's version (checked), the bundled Node version, your workspace folder and each of the kit's setup steps with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step), with a bar for how many are done. <strong>Check again</strong> asks the engine once more. When every step is done the studio opens by itself; reopen setup any time from the Menu.</p>
-        <p>In this preview the app cannot do the steps for you yet (the guided setup does them in Phase 1), so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
+        <p><strong>Let the app do it:</strong> give a project name, the main branch, an optional production marker (the variable that is only set on your live server, so the harness refuses to run there) and where the checks run, type a code from your authenticator app and press <strong>Set it up</strong>. The app makes the project folder (a new git repository in your workspace's projects folder; Git must be installed), installs the kit, names the project, turns on the Admin's ready tiles, records where the checks run and runs the kit's own selftest. Each step's outcome is listed underneath. It needs your key vault open first, because the code it asks for is the vault's. The owner, the AI roles and GitHub's settings are still done by hand for now; the app takes them on later in Phase 1, so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
       </section>
 
       <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved">
@@ -172,7 +172,7 @@
 
       <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">
         <h2>Where do my keys go?</h2>
-        <p>Nowhere yet: this preview asks for none. From Phase 1, keys go into an encrypted vault on your computer, sealed with AES-256 under a key made from your passphrase with Argon2id, and opened with an authenticator code. No agent ever sees a key; the app uses it on the agent's behalf. Proposed for Phase 1.</p>
+        <p>In the key vault (Menu, Key vault): a file in the app's own data folder on your computer, never in the workspace your agents read. It is sealed with AES-256-GCM under a key made from your passphrase with Argon2id (64 MiB of memory, three passes), so a copied file is useless without the passphrase. Making it shows a QR code for your authenticator app (Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden or another); opening it, adding a key and removing one each need a fresh 6-digit code, and no code works twice. Three wrong tries start a wait that doubles each time. It shuts itself after 15 minutes without use. A key's value goes in and never comes back to the screen: only its name is shown. There is no way to recover a forgotten passphrase. Handing keys to the setup steps and your agents on their behalf (never to the agents themselves) comes later in Phase 1.</p>
       </section>
 
       <section id="h-free" data-words="free cost price open source licence license pay">

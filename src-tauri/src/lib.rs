@@ -145,6 +145,23 @@ async fn vault_remove(v: tauri::State<'_, VaultState>, name: String, code: Strin
     vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
 }
 
+/// "Set it up" (Phase 1): does the kit's setup steps for the user. It writes into their project, so it needs the vault
+/// open and a fresh authenticator code; the code is checked first, then the vault is let go while the steps run.
+#[tauri::command]
+async fn setup_run(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
+    job.check()?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let kit = kit_dir(&app)?;
+    let root = workspace_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        engine::setup(&node, &kit, &ws, &job)
+    })
+    .await
+    .map_err(|e| format!("the setup stopped: {e}"))?
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -164,7 +181,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
-            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

@@ -4,7 +4,7 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules",
-                "vault_status", "vault_create", "vault_confirm", "vault_unlock", "vault_close", "vault_set", "vault_remove"])),
+                "vault_status", "vault_create", "vault_confirm", "vault_unlock", "vault_close", "vault_set", "vault_remove", "setup_run"])),
     )
     .expect("failed to run tauri-build");
 }
