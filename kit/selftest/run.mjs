@@ -404,6 +404,9 @@ try {
   let p = pre();
   check('the first run runs every suite (no read map yet) and passes', p.status === 0 && /3 of 3 suites/.test(p.stdout), p.stdout.slice(-400) + p.stderr.slice(-400));
   check('the data folder this machine had comes back as it was', fs.readFileSync(path.join(repo, 'data', 'mine.txt'), 'utf8') === 'local state' && !fs.existsSync(path.join(repo, 'data', 'x')));
+  const liveF = path.join(repo, '.harness', 'live.json');
+  const liveJ = fs.existsSync(liveF) ? JSON.parse(fs.readFileSync(liveF, 'utf8')) : {};
+  check('the run leaves its live file for the logic map: ended, with its result and every suite\'s state', liveJ.v === 1 && liveJ.state === 'done' && liveJ.result === 'pass' && liveJ.running === null && Array.isArray(liveJ.suites) && liveJ.suites.length === 3 && liveJ.suites.every((x) => x.state === 'pass'), JSON.stringify(liveJ).slice(0, 400));
   const hooks = typeof Module.registerHooks === 'function';
   const whole = P.fingerprint({}, []).complete;
   p = pre();

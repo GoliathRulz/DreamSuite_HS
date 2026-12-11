@@ -224,6 +224,22 @@ export async function adminSelftest(check, temp) {
     check('  a run still playing reads its live file', r.status === 200 && r.json.run.state === 'playing' && r.json.run.series[0].own.moves === 2);
     check('  a picture by number, JPEG only; a bad game, run or number is not served', (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 200 && (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=1')).status === 404 && (await c.call('GET', '/api/playtest/shot?game=..&run=20260101-000000-abc123&i=0')).status === 404 && (await c.call('GET', '/api/playtest/run?game=acme&run=../../x')).status === 404);
     check('  a stranger reads none of it', (await anon.call('GET', '/api/playtest')).status === 401 && (await anon.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 401);
+    r = await c.call('GET', '/api/logicmap');
+    check('logic map: none yet says so', r.status === 200 && r.json.found === false && r.json.nodes.length === 0);
+    fs.mkdirSync(path.join(root, '.harness'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.harness', 'local-map.json'), JSON.stringify({ v: 1, suites: {
+      'check:a': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/three.js': 'z' }, deps: [] },
+      'check:b': { result: 'fail', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/four.js': 'w' }, deps: ['check:a'] },
+      'check:c': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r lone.js': 'q' }, deps: [] },
+      '<img src=x>': { result: 'pass', inputs: {} } } }));
+    fs.writeFileSync(path.join(root, '.harness', 'live.json'), JSON.stringify({ v: 1, ref: 'r1', kind: 'precheck', started: '2026-01-01T00:00:00Z', state: 'running', running: 'check:b', branch: 'feature', commit: 'abcdef1234567890',
+      suites: [{ s: 'check:a', why: 'it read src/one.js', state: 'pass', sec: 3 }, { s: 'check:b', why: 'it read src/two.js', state: 'running', sec: null }, { s: 'check:c', why: 'no read map', state: 'waiting', sec: null }] }));
+    r = await c.call('GET', '/api/logicmap');
+    const lm = r.json, nb = lm.nodes && lm.nodes.find((n) => n.id === 'check:b');
+    check('  a running run: each suite with its state, the one running named, counts right', r.status === 200 && lm.found && lm.run.state === 'running' && lm.run.running === 'check:b' && lm.run.commit === 'abcdef123456' && nb.state === 'running' && nb.last.result === 'fail' && lm.counts.pass === 1 && lm.counts.running === 1 && lm.counts.waiting === 1, JSON.stringify(lm).slice(0, 600));
+    check('  links: a feed from the deps, a share from files read in common, none to a suite that reads alone', lm.links.some((l) => l.kind === 'feeds' && l.from === 'check:a' && l.to === 'check:b') && lm.links.some((l) => l.kind === 'shares' && l.from === 'check:a' && l.to === 'check:b' && l.files === 2) && !lm.links.some((l) => l.from === 'check:c' || l.to === 'check:c'), JSON.stringify(lm.links));
+    check('  no file name from the read map and no odd suite name reaches the page', !JSON.stringify(lm.links).includes('src/') && !JSON.stringify(lm).includes('four.js') && !lm.nodes.some((n) => n.id.includes('<')) && !('inputs' in nb));
+    check('  a stranger reads none of it', (await anon.call('GET', '/api/logicmap')).status === 401);
     await app.flush();
     const audit = fs.readdirSync(path.join(dir, 'audit')).map((f) => fs.readFileSync(path.join(dir, 'audit', f), 'utf8')).join('');
     check('every change is in the audit log, and no key or code ever is', /agent\.key\.made/.test(audit) && /team\.post/.test(audit) && /team\.reply/.test(audit) && /team\.red/.test(audit) && /channel\.approve/.test(audit) && !audit.includes(alphaKey) && !audit.includes(betaKey) && !audit.includes(runKey) && !audit.includes(secret));

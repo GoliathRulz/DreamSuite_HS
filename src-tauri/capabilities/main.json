@@ -30,6 +30,7 @@
     "allow-playtest-view",
     "allow-playtest-run",
     "allow-playtest-shot",
+    "allow-logicmap-view",
     "allow-optional-set",
     "allow-drive-space",
     "allow-machine-health",

@@ -41,6 +41,7 @@ and the board stay; the next start prints a new setup code.
 | Requirements channels | `channels:read` | yes | One place per goal: your seed, the contract an AI drafts, your approval, its pull requests, merges and deploys (`harness/CHANNELS.md`) |
 | Releases | `releases:read` | yes | The major releases, read from your release notes: what changed for users, what a returning user sees, why each is major |
 | Device review | `devices:read` | yes | Your pages as phones, tablets, laptops and desktops (and headsets when VR is on): the last check's pictures and what it found |
+| Logic map | `logicmap:read` | yes | A run's suites as a map, live: each suite's state, and which feed on or share files with which |
 | Play tests | `playtest:read` | yes | The play tester's runs: screens, what went wrong and your game's numbers over time, live while it plays |
 | Security | `security:read` | yes | The monthly security audit of the Admin, the repository and the live site, what to fix, the running log |
 | Server health | `server:read` | yes | Uptime and outages over 30 days, the smoke test after each deploy, this machine's memory, CPU and disk (backups: a later version) |
@@ -189,6 +190,16 @@ review step adds for a project with pages): each device and screen with its pict
 filters by kind of device and screen. It reads only `adaptive-report/results.json` and the pictures beside it, and the
 headset stand-ins' pictures in `vr-report/` when the VR checks keep them (`node harness/vr/run.mjs --shots vr-report`).
 A picture is served by its number in that list, never by a name from the page, and only from inside those two folders.
+
+## Logic map
+
+`/logicmap.html` draws a run's suites as a map. Each suite is a dot coloured and named by its state (running, waiting,
+passed, failed, kept, skipped), from the precheck's live file `.harness/live.json`, which it rewrites as each suite
+starts and ends; between runs, the last result this machine recorded. Lines show how the suites tie together, from
+this machine's read map (`.harness/local-map.json`): a solid line with an arrow where one suite reads what another
+writes (they always run together), a faint line where two read many of the same files (a change there reaches both).
+Press a dot for its details. While a run plays the page reads again every 2 seconds. It gives the page suite names,
+states and counts only, never a file name from the read map.
 
 ## Play tests
 

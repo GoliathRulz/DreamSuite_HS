@@ -4,6 +4,12 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.6.0: the logic map
+
+Replace `harness/` as usual: the precheck now writes `.harness/live.json` as it runs, and the Admin has a new tile,
+Logic map (turn it off in `admin.tiles.json` `off`). Nothing to set. Prove it with `npm run harness:selftest`. To roll
+back, restore the previous `harness/` and delete `.harness/live.json` (it is only this machine's last run).
+
 ## Version 2.5.0: the play tester
 
 Replace `harness/` as usual: it now has `harness/playtest/` and `harness/admin/playtest.mjs`, and the Admin has a new

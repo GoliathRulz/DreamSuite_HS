@@ -7,6 +7,26 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.6.0, 2026-12-11
+
+Files: sha256 a3cf4a9f9f6465f962fff7ca653a449159106eb57bf332c78d8a042a935b1d4f
+
+What changed:
+- The precheck writes a live file, `.harness/live.json`, as each suite starts and ends and once the run is over: the
+  run's reference, kind, branch, commit, estimate, the suite running now, and every picked suite's state (waiting,
+  running, pass, fail, kept, skip), reason and seconds. Never a key, a variable or a log line. It is written whole and
+  renamed into place, and a run never fails for it.
+- The Admin's Logic map tile, `/logicmap.html` (`admin/logicmap.mjs`, `logicmap:read`): a run's suites as a map, each
+  node coloured and named by its state, linked by how they tie together, read from this machine's read map
+  (`.harness/local-map.json`): "feeds" (one suite reads what another writes, the map's deps) and "shares" (two suites
+  read many of the same files, at least a fifth of them in common, three links a suite at most). Pick a node, or its
+  row in the table, for its state, reason, seconds, last result and its links. Followed live every 2 seconds while a
+  run is going. The reader gives the page suite names, states and counts, never a file name from the read map.
+
+By hand:
+- Nothing: replace `harness/` as usual. The Logic map tile is on unless listed in `admin.tiles.json` `off`, and it
+  fills in after the next precheck on that machine. `.harness/` is already kept out of git.
+
 ## 2.5.0, 2026-12-11
 
 Files: sha256 3d4e876b8c32ab9de7b957cb51482e7ef54e4b49538fdebd3c48cef53b634afb

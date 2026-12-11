@@ -98,6 +98,7 @@
     rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
     admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
     play: ['Play tester', 'Your game played on this computer: every screen, what went wrong, your numbers live.', 'aurora', 'A green dot means a run is playing now: its numbers move as it plays. Drag the 3D view to turn it.'],
+    map: ['Logic map', 'Your checks as a map, live: what runs, what passed, and how they tie together.', 'night', 'Click a node for its details. Red is a failed check; its links show what else reads the same files.'],
     devices: ['Device review', 'Your pages as phones, tablets, laptops and desktops, from the last check.', 'dawn', 'Red means something blocks people on that device. Press a picture to see it full size.'],
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
@@ -1511,6 +1512,161 @@
     document.addEventListener('linetab', (e) => { clearTimeout(ptTimer); if (e.detail === 'play') ptRead(false); });
   }
 
+  // THE LOGIC MAP (Studio 2 step 5): the project's precheck run as suites, coloured and named by state, linked by how
+  // they tie together (the kit's admin/logicmap.mjs through the app). Read every 2 s while a run is going. A 3D cloud
+  // (map3d.js) or a flat map, the same fixed layout start each time so a node stays put. Every state has its name
+  // beside its colour (legend, table, details).
+  const LM_STATE = {
+    running: ['#338ced', 'Running'], waiting: ['#8a8fa3', 'Waiting'], pass: ['#0aac23', 'Passed'], fail: ['#e24d4d', 'Failed'],
+    kept: ['#00a888', 'Kept (unchanged)'], skip: ['#d28e05', 'Skipped'], idle: ['#5a5480', 'Not in this run'],
+  };
+  const LM_PAGE = 15;
+  let lm = null, lmAt = 0, lmPick = null, lmTimer = 0, lmMap = null, lmPos = {}, lmFlat = store.get('lm.flat') === '1';
+  const lmSt = (n) => LM_STATE[n.state] || LM_STATE.idle;
+  function lmShown() {
+    const only = $('lm-only').value;
+    let nodes = lm.nodes;
+    const links = lm.links.filter((l) => l.kind === 'feeds' || $('lm-shares').checked);
+    if (only === 'run') nodes = nodes.filter((n) => n.inRun);
+    if (only === 'fail') {
+      const keep = new Set(nodes.filter((n) => n.state === 'fail').map((n) => n.id)), near = new Set(keep);
+      links.forEach((l) => { if (keep.has(l.from) || keep.has(l.to)) { near.add(l.from); near.add(l.to); } });
+      nodes = nodes.filter((n) => near.has(n.id));
+    }
+    const have = new Set(nodes.map((n) => n.id));
+    return { nodes, links: links.filter((l) => have.has(l.from) && have.has(l.to)) };
+  }
+  function lmLayout(nodes, links, W, H) {
+    const ids = nodes.map((n) => n.id).sort(), p = {};
+    ids.forEach((id, i) => { if (lmPos[id]) { p[id] = { ...lmPos[id] }; return; } const a = i * 2.39996, r = 28 * Math.sqrt(i + 1); p[id] = { x: W / 2 + r * Math.cos(a), y: H / 2 + r * Math.sin(a) }; });
+    const steps = Object.keys(lmPos).length ? 60 : 260;
+    for (let k = 0; k < steps; k++) {
+      const f = {}; ids.forEach((id) => { f[id] = { x: 0, y: 0 }; });
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        const A = p[ids[i]], B = p[ids[j]], dx = A.x - B.x, dy = A.y - B.y, d2 = dx * dx + dy * dy + 0.01, d = Math.sqrt(d2);
+        if (d > 340) continue;
+        const push = 5200 / d2;
+        f[ids[i]].x += push * dx / d; f[ids[i]].y += push * dy / d; f[ids[j]].x -= push * dx / d; f[ids[j]].y -= push * dy / d;
+      }
+      links.forEach((l) => {
+        const A = p[l.from], B = p[l.to]; if (!A || !B) return;
+        const dx = B.x - A.x, dy = B.y - A.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, want = l.kind === 'feeds' ? 70 : 110;
+        const pull = (d - want) * (l.kind === 'feeds' ? 0.04 : 0.02 * l.weight);
+        f[l.from].x += pull * dx / d; f[l.from].y += pull * dy / d; f[l.to].x -= pull * dx / d; f[l.to].y -= pull * dy / d;
+      });
+      ids.forEach((id) => { const q = p[id]; q.x += Math.max(-8, Math.min(8, f[id].x + (W / 2 - q.x) * 0.002)); q.y += Math.max(-8, Math.min(8, f[id].y + (H / 2 - q.y) * 0.004)); q.x = Math.max(24, Math.min(W - 24, q.x)); q.y = Math.max(24, Math.min(H - 24, q.y)); });
+    }
+    lmPos = p;
+  }
+  function lmFlatDraw(g) {
+    const NS = 'http://www.w3.org/2000/svg', W = 960, H = 520;
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
+    lmLayout(g.nodes, g.links, W, H);
+    const svg = $('lm-svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+    const defs = el('defs', {}), mk = el('marker', { id: 'lm-arrow', viewBox: '0 0 10 10', refX: 18, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+    mk.appendChild(el('path', { d: 'M0,0 L10,5 L0,10 z', class: 'lm-arrow' })); defs.appendChild(mk); svg.appendChild(defs);
+    g.links.forEach((l) => {
+      const A = lmPos[l.from], B = lmPos[l.to];
+      const ln = el('line', { x1: A.x.toFixed(1), y1: A.y.toFixed(1), x2: B.x.toFixed(1), y2: B.y.toFixed(1), class: 'lm-link ' + l.kind + (lmPick && (lmPick === l.from || lmPick === l.to) ? ' hot' : '') });
+      if (l.kind === 'feeds') ln.setAttribute('marker-end', 'url(#lm-arrow)');
+      const tt = el('title', {}); tt.textContent = l.kind === 'feeds' ? l.to + ' feeds on ' + l.from : l.from + ' and ' + l.to + ' share ' + l.files + ' files'; ln.appendChild(tt);
+      svg.appendChild(ln);
+    });
+    g.nodes.forEach((n) => {
+      const q = lmPos[n.id], one = el('g', { class: 'lm-node' + (lmPick === n.id ? ' on' : '') + (n.state === 'running' ? ' running' : ''), tabindex: 0, role: 'button', 'aria-label': n.id + ': ' + lmSt(n)[1] });
+      one.appendChild(el('circle', { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: n.state === 'running' ? 11 : 8, fill: lmSt(n)[0] }));
+      const tx = el('text', { x: (q.x + 13).toFixed(1), y: (q.y + 4).toFixed(1), class: 'lm-label' }); tx.textContent = n.id; one.appendChild(tx);
+      one.addEventListener('click', () => lmChoose(n.id));
+      one.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lmChoose(n.id); } });
+      svg.appendChild(one);
+    });
+  }
+  async function lmDraw() {
+    const g = lmShown();
+    $('lm-3d').setAttribute('aria-pressed', String(!lmFlat)); $('lm-flat').setAttribute('aria-pressed', String(lmFlat));
+    $('lm-3d-box').hidden = lmFlat; $('lm-flat-box').hidden = !lmFlat;
+    if (lmFlat) { lmFlatDraw(g); return; }
+    const colors = Object.fromEntries(Object.entries(LM_STATE).map(([k, v]) => [k, v[0]]));
+    try {
+      if (!lmMap) {
+        const m = await import('./map3d.js');
+        lmMap = await m.graph($('lm-canvas'), { nodes: g.nodes, links: g.links, colors, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, onPick: (id) => lmChoose(id) });
+      } else lmMap.update(g.nodes, g.links);
+      lmMap.select(lmPick);
+    } catch (err) {
+      lmFlat = true; $('lm-3d').disabled = true; $('lm-3d').title = '3D needs WebGL, which this computer did not give: ' + String((err && err.message) || err);
+      lmDraw();
+    }
+  }
+  function lmChoose(id) { lmPick = lmPick === id ? null : id; lmDraw(); lmDetail(); lmRows(); }
+  function lmDetail() {
+    const n = lmPick && lm.nodes.find((x) => x.id === lmPick);
+    $('lm-detail').hidden = !n; if (!n) return;
+    $('lm-d-title').textContent = n.id;
+    const f = $('lm-d-facts'); f.replaceChildren();
+    [['State', lmSt(n)[1]], ['Seconds', n.sec != null ? n.sec : 'not yet'], ['Why it runs', n.why || (n.inRun ? '' : 'not picked this run')], ['Last result here', n.last ? n.last.result + ', ' + (n.last.at ? new Date(n.last.at).toLocaleString() : '') : 'none recorded'], ['Files it read last time', n.reads]]
+      .forEach(([a, b]) => { const li = document.createElement('li'); li.textContent = a + ': ' + b; f.appendChild(li); });
+    const l = $('lm-d-links'); l.replaceChildren();
+    lm.links.forEach((x) => {
+      if (x.from !== n.id && x.to !== n.id) return;
+      const other = x.from === n.id ? x.to : x.from;
+      const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'linkish'; b.textContent = other; b.addEventListener('click', () => lmChoose(other));
+      li.append(x.kind === 'feeds' ? (x.to === n.id ? 'Feeds on ' : 'Feeds ') : 'Shares ' + x.files + ' files with ', b); l.appendChild(li);
+    });
+    if (!l.children.length) { const li = document.createElement('li'); li.textContent = 'No links: it stands alone.'; l.appendChild(li); }
+  }
+  function lmRows() {
+    const rank = (n) => (n.state === 'fail' ? 0 : n.state === 'running' ? 1 : 2);
+    const list = lmShown().nodes.slice().sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
+    const pages = Math.max(1, Math.ceil(list.length / LM_PAGE)); lmAt = Math.min(lmAt, pages - 1);
+    const deg = {}; lm.links.forEach((l) => { deg[l.from] = (deg[l.from] || 0) + 1; deg[l.to] = (deg[l.to] || 0) + 1; });
+    const body = $('lm-rows'); body.replaceChildren();
+    list.slice(lmAt * LM_PAGE, lmAt * LM_PAGE + LM_PAGE).forEach((n) => {
+      const tr = document.createElement('tr'); tr.className = 'pick' + (lmPick === n.id ? ' on' : ''); tr.tabIndex = 0;
+      const id = document.createElement('td'); id.textContent = n.id;
+      const st = document.createElement('td'); const sw = document.createElement('span'); sw.className = 'lm-sw'; sw.style.background = lmSt(n)[0]; st.append(sw, lmSt(n)[1]);
+      tr.append(id, st);
+      [n.sec != null ? n.sec : '', n.why, n.last ? n.last.result : '', deg[n.id] || 0].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); });
+      tr.addEventListener('click', () => lmChoose(n.id));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') lmChoose(n.id); });
+      body.appendChild(tr);
+    });
+    if (!list.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = 'Nothing matches.'; tr.appendChild(td); body.appendChild(tr); }
+    $('lm-page').textContent = 'Page ' + (lmAt + 1) + ' of ' + pages;
+    $('lm-prev').disabled = lmAt === 0; $('lm-next').disabled = lmAt >= pages - 1;
+  }
+  function lmTop() {
+    const r = lm.run, c = lm.counts;
+    const t = $('lm-title'); t.replaceChildren();
+    if (r && r.state === 'running') { const d = document.createElement('span'); d.className = 'live-dot'; t.appendChild(d); }
+    t.append(!r ? 'Last results on this computer' : r.state === 'running' ? 'Run going now' + (r.running ? ': ' + r.running : '') : 'Last run: ' + (r.result || 'ended'));
+    $('lm-sub').textContent = r ? [r.kind && r.kind + ' run', r.branch && 'on ' + r.branch, r.commit, r.started && 'started ' + new Date(r.started).toLocaleString(), r.estimate ? 'about ' + r.estimate.minutes + ' min expected' : ''].filter(Boolean).join(', ') : 'No run has written its live file yet; each check shows its last result.';
+    const k = $('lm-kpis'); k.replaceChildren();
+    [['Suites', c.suites], ['Running', c.running], ['Waiting', c.waiting], ['Passed', c.pass], ['Failed', c.fail], ['Kept', c.kept], ['Links', lm.links.length]]
+      .forEach(([a, b]) => { const li = document.createElement('li'); const v = document.createElement('span'); v.className = 'kpi__v'; v.textContent = String(b); const l = document.createElement('span'); l.className = 'kpi__l'; l.textContent = a; li.append(v, l); k.appendChild(li); });
+    const lg = $('lm-legend'); lg.replaceChildren();
+    Object.values(LM_STATE).forEach(([col, name]) => { const li = document.createElement('li'); const sw = document.createElement('span'); sw.className = 'lm-sw'; sw.style.background = col; li.append(sw, name); lg.appendChild(li); });
+    [['feeds', 'Feeds on (arrow)'], ['shares', 'Reads the same files']].forEach(([k2, name]) => { const li = document.createElement('li'); const sw = document.createElement('span'); sw.className = 'lm-key ' + k2; li.append(sw, name); lg.appendChild(li); });
+  }
+  async function lmRead() {
+    clearTimeout(lmTimer);
+    $('lm-err').hidden = true;
+    try { lm = await invoke('logicmap_view'); } catch (err) { $('lm-err').textContent = String(err); $('lm-err').hidden = false; return; }
+    $('lm-empty').hidden = lm.found; $('lm-on').hidden = !lm.found;
+    if (!lm.found) { if (current === 'map') lmTimer = setTimeout(lmRead, 5000); return; }
+    lmTop(); lmDraw(); lmDetail(); lmRows();
+    if (lm.run && lm.run.state === 'running' && current === 'map') lmTimer = setTimeout(lmRead, 2000);
+  }
+  function wireMap() {
+    $('lm-only').addEventListener('change', () => { lmAt = 0; lmDraw(); lmRows(); });
+    $('lm-shares').addEventListener('change', () => lmDraw());
+    $('lm-prev').addEventListener('click', () => { lmAt = Math.max(0, lmAt - 1); lmRows(); });
+    $('lm-next').addEventListener('click', () => { lmAt += 1; lmRows(); });
+    $('lm-3d').addEventListener('click', () => { lmFlat = false; store.set('lm.flat', '0'); if (lm) lmDraw(); });
+    $('lm-flat').addEventListener('click', () => { lmFlat = true; store.set('lm.flat', '1'); if (lm) lmDraw(); });
+    document.addEventListener('linetab', (e) => { clearTimeout(lmTimer); if (e.detail === 'map') lmRead(); });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -1527,6 +1683,7 @@
     wireAdmin();
     wireDevices();
     wirePlay();
+    wireMap();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });

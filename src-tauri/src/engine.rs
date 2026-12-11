@@ -270,6 +270,19 @@ pub fn playtest_shot(node: &Path, kit: &Path, ws: &Workspace, game: &str, run_id
     Ok(v.get("jpg").and_then(|p| p.as_str()).map(|s| s.to_string()))
 }
 
+const LOGICMAP: &str = include_str!("../engine/logicmap.mjs");
+
+/// The logic map (Studio 2 step 5): the project's last or running precheck as suites with their states, linked by how
+/// they tie together, as the kit's own reader gives it (suite names, states and counts; never a file name).
+pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), LOGICMAP.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the logic map gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the logic map could not be read: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,6 +405,29 @@ mod tests {
         assert!(playtest_shot(&node, &kit, &ws, "acme", "20260101-000000-abc123", 0).unwrap().is_some());
         assert!(playtest_shot(&node, &kit, &ws, "acme", "20260101-000000-abc123", 1).unwrap().is_none());
         assert!(playtest_shot(&node, &kit, &ws, "..", "20260101-000000-abc123", 0).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The logic map: nothing yet says so; a running run's suites, states and links; never a file name.
+    #[test]
+    fn logic_map_reads_states_and_links_without_file_names() {
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-map-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.resolve("projects").unwrap();
+        std::fs::create_dir_all(target.join(".harness")).unwrap();
+        assert_eq!(logicmap_view(&node, &kit, &ws).unwrap()["found"], serde_json::json!(false));
+        std::fs::write(target.join(".harness").join("local-map.json"), r#"{"v":1,"suites":{"check:a":{"result":"pass","inputs":{"r src/one.js":"x","r src/two.js":"y"},"deps":[]},"check:b":{"result":"fail","inputs":{"r src/one.js":"x","r src/two.js":"y"},"deps":["check:a"]}}}"#).unwrap();
+        std::fs::write(target.join(".harness").join("live.json"), r#"{"v":1,"state":"running","running":"check:b","suites":[{"s":"check:a","state":"pass","sec":2},{"s":"check:b","state":"running"}]}"#).unwrap();
+        let v = logicmap_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["run"]["running"], serde_json::json!("check:b"));
+        assert_eq!(v["counts"]["running"], serde_json::json!(1));
+        let links = v["links"].as_array().unwrap();
+        assert!(links.iter().any(|l| l["kind"] == "feeds" && l["from"] == "check:a" && l["to"] == "check:b"));
+        assert!(links.iter().any(|l| l["kind"] == "shares"));
+        assert!(!v.to_string().contains("src/one.js"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

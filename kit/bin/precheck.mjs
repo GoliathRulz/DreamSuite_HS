@@ -157,6 +157,33 @@ export function keepHere(picked, book, state, fp, now, freshHours, always) {
 export function readBook(home) {
   try { const b = JSON.parse(fs.readFileSync(path.join(home, 'local-map.json'), 'utf8')); return b && b.v === 1 && b.suites ? b.suites : {}; } catch (err) { return {}; }
 }
+/**
+ * THE LIVE FILE: .harness/live.json, the run playing now, rewritten whole as each suite starts and
+ * ends, so a screen on this machine can draw the run as it goes (the Admin's Logic map, the desktop studio). It holds
+ * only what the console is told anyway: the run's ref, when it started, why each suite was picked and each one's
+ * state (waiting, running, pass, fail, kept, skip) and seconds. Never a key, a variable or a log line.
+ */
+export function liveOf(run, picked, running, state) {
+  const done = new Map(run.suites.map((x) => [x.s, x]));
+  return {
+    v: 1, ref: run.ref, kind: run.kind, started: run.started, state, result: state === 'done' ? run.result : null,
+    branch: run.git && run.git.branch, commit: run.git && run.git.commit ? String(run.git.commit).slice(0, 12) : null,
+    estimate: run.estimate || null, running,
+    suites: picked.map((p) => {
+      const d = done.get(p.s);
+      return { s: p.s, why: String(p.why || '').slice(0, 200), state: d ? d.r : p.s === running ? 'running' : 'waiting', sec: d && d.sec != null ? d.sec : null };
+    }),
+  };
+}
+export function writeLive(home, live) {
+  try {
+    const file = path.join(home, 'live.json');
+    const tmp = file + '.' + process.pid + '.tmp';
+    fs.mkdirSync(home, { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(live));
+    fs.renameSync(tmp, file);
+  } catch (err) { /* the run never fails for its live file */ }
+}
 function writeBook(home, suites) {
   const file = path.join(home, 'local-map.json');
   const tmp = file + '.' + process.pid + '.tmp';
@@ -347,6 +374,7 @@ async function main() {
       suites: [],
     };
     if (o.send) console.log(sayResult(await send(run), 'the start of this run'));
+    const live = (state) => writeLive(HOME, liveOf(run, picked, running, state));
 
     // The resetPaths folders this machine had, kept aside for the run and put back after it.
     const logs = path.join(HOME, 'logs', run.started.replace(/[:.]/g, '-'));
@@ -379,6 +407,7 @@ async function main() {
       + (est.unknown ? ' (' + est.unknown + ' with none yet)' : '') + '; past ' + Math.round(est.minutes * 1.25) + ' min it says so at once (LESSONS.md P-26)'
       : 'no estimate yet: ' + est.unknown + ' of ' + toRun.length + ' suites have no usual time here, so the over-estimate alert waits until they do (LESSONS.md P-26)'));
     let running = null, alerted = false;
+    live('running');
     const alarm = setInterval(() => {
       const el = (Date.now() - t0) / 1000;
       if (alerted || !overEstimate(el, est)) return;
@@ -406,6 +435,7 @@ async function main() {
         const base = Object.assign(suiteEnv(process.env, config.suiteEnv), { TMPDIR: own, TMP: own, TEMP: own, NODE_COMPILE_CACHE: path.join(runTmp, 'node-compile-cache') });
         const env = nowState ? Object.assign(base, { CI_TRACE_FILE: traceFile, CI_TRACE_ROOT: ROOT, NODE_OPTIONS: ((base.NODE_OPTIONS || '') + ' ' + preload).trim() }) : base;
         running = p.s;
+        live('running');
         // a needs-idle suite (rule T-37) takes a heavy slot and then waits for idle cores; a heavy one takes a slot
         const idleOne = (config.needsIdle || []).includes(p.s), sayH = (m) => console.log('[harness] ' + m);
         const slot = (idleOne || isHeavy(costs.get(p.s))) && process.platform !== 'win32' ? await takeSlot(p.s, process.pid, { say: sayH }) : null;
@@ -451,6 +481,7 @@ async function main() {
             } catch (err) { if (!mapSaid) console.log('[harness] the read map here was not updated: ' + String(err && err.message).split('\n')[0]); mapSaid = true; }
           }
         }
+        live('running');
         console.log('[harness] ' + p.s + ' ' + (cut ? 'stopped' : row.r === 'skip' ? 'NOT RUN IN FULL (it skipped: ' + skips[0] + ')' : r.ok ? 'passed' : 'FAILED') + ' in ' + r.sec + ' s');
       }
     } finally {
@@ -471,6 +502,7 @@ async function main() {
     }
     if (bare.length) { console.log('\n[harness] these files start Chrome and stop it without stopProcess, so its profile can outlive the suite (LESSONS.md T-32); the run FAILS until they use bin/suite-env.mjs:\n  ' + bare.join('\n  ')); }
     run.result = stopped ? 'cancelled' : failed || notRun || bare.length ? 'fail' : 'pass';
+    live('done');
     fs.appendFileSync(path.join(HOME, 'runs.jsonl'), JSON.stringify(run) + '\n');
     const leaky = run.suites.filter((x) => x.left);
     if (leaky.length) console.log('\n[harness] ' + leaky.length + ' suite' + (leaky.length === 1 ? '' : 's') + ' left files in the temp folder and failed for it (removed; each must clean up after itself, T-32): ' + leaky.map((x) => x.s + ' ' + x.left.files + ' files, ' + x.left.kb + ' KB').join('; '));

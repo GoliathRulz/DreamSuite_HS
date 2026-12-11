@@ -83,3 +83,23 @@ table.runs tbody tr.pick:hover, table.runs tbody tr.on { background: #ffffff10; 
 .live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #0aac23; margin-right: 6px; animation: livepulse 1.4s ease-in-out infinite; }
 @keyframes livepulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+/* Logic map */
+.lm-box { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lm-graph { display: block; width: 100%; height: auto; max-height: 70vh; }
+.lm-link { stroke: var(--muted); }
+.lm-link.feeds { stroke-width: 1.6; opacity: .8; }
+.lm-link.shares { stroke-width: 1; stroke-dasharray: 4 4; opacity: .45; }
+.lm-link.hot { stroke: #338ced; opacity: 1; }
+.lm-arrow { fill: var(--muted); }
+.lm-node { cursor: pointer; }
+.lm-node circle { stroke: var(--panel); stroke-width: 2; }
+.lm-node.on circle { stroke: var(--text); stroke-width: 3; }
+.lm-node:focus-visible circle { stroke: var(--text); stroke-width: 3; }
+.lm-node.running circle { animation: livepulse 1.4s ease-in-out infinite; }
+.lm-label { fill: var(--text); font-size: 12px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.lm-legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; }
+.lm-sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.lm-key { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--muted); margin-right: 6px; vertical-align: middle; }
+.lm-key.shares { border-top: 1px dashed var(--muted); }
+button.linkish { background: none; border: 0; padding: 0; color: #338ced; text-decoration: underline; cursor: pointer; font: inherit; }
+@media (prefers-reduced-motion: reduce) { .lm-node.running circle { animation: none; } }

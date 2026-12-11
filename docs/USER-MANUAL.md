@@ -143,6 +143,22 @@ found, every move it made and the screens it found. **3D view** shows each numbe
 (drag to turn it, scroll to zoom; each lane is scaled to its own range, to show its shape); **Flat view** gives one
 small chart per number with exact values. The app only reads the play tester's reports; it starts no run itself.
 
+### Logic map
+
+Your project's checks as a map, live. Each suite (a check, such as `check:auth`) is a node, coloured and named by its
+state: running, waiting, passed, failed, kept (every file it read is unchanged since it passed, so it did not need to
+run) or skipped; grey ones were not picked for this run and show their last result. Links show how suites tie
+together: an arrow means one suite feeds on another (they run together, never one alone); a dashed line means two
+suites read many of the same files, so a change to those files reaches both. The map comes from the run your project's
+precheck (`npm run harness:check`) is doing now, or did last, on this computer, and from its record of the files each
+suite read; it never shows a file name.
+
+While a run is going, a green dot shows by the title and the map is read again every 2 seconds. **3D view** shows the
+suites as a glowing cloud: drag to turn it, scroll to zoom, click a node for its details (its state, why it runs, its
+seconds, its last result and what it is tied to; click a name there to jump to it). **Flat view** draws the same map
+on a page. **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
+links** to see only the arrows. The table lists every suite, failed and running first, 15 at a time.
+
 ### Device review
 
 How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
@@ -305,9 +321,9 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 ## 14. Coming next
 
 Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
-Reactor and the VR test yard); 3D views on the other charts; a live map of a run's suites and how they connect;
-windows you can pull out onto any monitor; and optional VR with a Meta Quest 3 (the PC's screens in the headset
-through Mixed Reality Link, later room-scale through Meta Horizon Link).
+Reactor and the VR test yard); 3D views on the other charts; windows you can pull out onto any monitor; and optional
+VR with a Meta Quest 3 (the PC's screens in the headset through Mixed Reality Link, later room-scale through Meta
+Horizon Link).
 
 ## Credits
 

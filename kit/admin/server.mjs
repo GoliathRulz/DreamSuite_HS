@@ -51,6 +51,7 @@ import * as CH from './channels.mjs';
 import { createReleases } from './releases.mjs';
 import { devicesView, devicesShot } from './devices.mjs';
 import { playtestView, playtestRun, playtestShot } from './playtest.mjs';
+import { logicView } from './logicmap.mjs';
 import { lint as reactorLint } from '../bin/reactor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -73,7 +74,7 @@ const PAGES = {
   '/reactor.html': ['reactor.html', TYPES.html], '/amazing3d.html': ['amazing3d.html', TYPES.html],
   '/accounts.html': ['accounts.html', TYPES.html], '/codes.html': ['codes.html', TYPES.html], '/access.html': ['access.html', TYPES.html],
   '/contact.html': ['contact.html', TYPES.html], '/helpdesk.html': ['helpdesk.html', TYPES.html], '/feedback.html': ['feedback.html', TYPES.html],
-  '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js], '/playtest.html': ['playtest.html', TYPES.html], '/playtest.js': ['playtest.js', TYPES.js],
+  '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js], '/playtest.html': ['playtest.html', TYPES.html], '/playtest.js': ['playtest.js', TYPES.js], '/logicmap.html': ['logicmap.html', TYPES.html], '/logicmap.js': ['logicmap.js', TYPES.js],
   '/people.js': ['people.js', TYPES.js], '/join.html': ['join.html', TYPES.html], '/signin.html': ['signin.html', TYPES.html], '/staff.js': ['staff.js', TYPES.js],
 };
 const STAFF_COOKIE = 'hs_staff';
@@ -745,6 +746,12 @@ export function createAdmin(opts) {
     if (p === '/api/releases') return releaseRoute(req, res);
     if (p === '/api/devices' || p === '/api/devices/shot') return deviceRoute(req, res, p, url.search);
     if (p === '/api/playtest' || p === '/api/playtest/run' || p === '/api/playtest/shot') return playRoute(req, res, p, url.search);
+    if (p === '/api/logicmap') {
+      // the logic map: a run's suites and how they tie together, read from this machine's .harness/ (logicmap.mjs)
+      if (req.method !== 'GET') return fail(req, res, 405, 'method');
+      if (!staff(req, res, 'logicmap:read')) return;
+      return json(req, res, 200, Object.assign({ ok: true }, logicView(o.root)));
+    }
     if (p.startsWith('/api/tiles/')) return tileRoute(req, res, p);
     if (await studioRoute(req, res, p, { root: o.root, headers: con.headers, allowed: studioAllowed })) return;
     if (PAGES[p] && (req.method === 'GET' || req.method === 'HEAD')) return sendFile(req, res, path.join(PUBLIC, PAGES[p][0]), PAGES[p][1]);

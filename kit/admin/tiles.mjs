@@ -36,6 +36,8 @@ export const KIT_TILES = Object.freeze([
     line: 'One place per goal, from your seed to live: the contract an AI drafts, your approval, its pull requests, merges and deploys.' },
   { id: 'devices', name: 'Device review', href: '/devices.html', capability: 'devices:read', ready: true,
     line: 'Your pages as phones, tablets, laptops and desktops (and headsets when VR is on): the last check\'s pictures and what it found.' },
+  { id: 'logicmap', name: 'Logic map', href: '/logicmap.html', capability: 'logicmap:read', ready: true,
+    line: 'A run\'s suites as a map, live: which is running, passed or failed, and which feed on or share files with which.' },
   { id: 'playtest', name: 'Play tests', href: '/playtest.html', capability: 'playtest:read', ready: true,
     line: 'The play tester plays your pages on this machine with no model: each run\'s screens, what went wrong and your game\'s numbers over time, live while it plays.' },
   { id: 'releases', name: 'Releases', href: '/releases.html', capability: 'releases:read', ready: true,

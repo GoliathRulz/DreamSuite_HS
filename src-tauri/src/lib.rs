@@ -340,6 +340,16 @@ async fn devices_shot(app: tauri::AppHandle, kind: String, i: u32) -> Result<Opt
         .await.map_err(|e| format!("the picture stopped: {e}"))?
 }
 
+/// The logic map (Studio 2 step 5): the project's precheck run as suites, states and links. No argument; read only.
+#[tauri::command]
+async fn logicmap_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::logicmap_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the logic map stopped: {e}"))?
+}
+
 /// The play tester's runs (Studio 2 step 4), newest first, and the one playing now. No argument; read only.
 #[tauri::command]
 async fn playtest_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
@@ -818,7 +828,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

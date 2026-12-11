@@ -20,6 +20,7 @@ export const CAPABILITIES = Object.freeze({
   'releases:read': ALL,
   'devices:read': ALL,
   'playtest:read': ALL,
+  'logicmap:read': ALL,
   'agents:write': ['owner'],
   'security:read': ALL,
   'server:read': ALL,
