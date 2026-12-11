@@ -44,7 +44,10 @@
       <ol>
         <li><a href="#m-start">Getting started</a></li>
         <li><a href="#m-install">Installing on Windows</a></li>
-        <li><a href="#m-dashboard">The dashboard</a></li>
+        <li><a href="#m-dashboard">The studio at a glance</a></li>
+        <li><a href="#m-find">Search, filters and pages</a></li>
+        <li><a href="#m-sections">The sections</a></li>
+        <li><a href="#m-lock">The screen lock</a></li>
         <li><a href="#m-engine">The setup screen</a></li>
         <li><a href="#m-workspace">Your workspace folder</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -98,18 +101,55 @@
         <p class="note">macOS and Linux builds are Proposed for Phase 5.</p>
       </section>
 
-      <section id="m-dashboard" data-words="dashboard home screen studio line stations releases chart drive storage disk space free machine cpu memory local health performance gate health kpi pass fail rate speed slowest flaky installs add-ons optional about panels rules areas menu search filter find first run">
-        <h2>The dashboard</h2>
-        <p>The very first time it opens, the app asks two things before it makes anything on your computer: where your workspace goes (any drive and folder, or Documents), and which optional parts you want. Until every setup step is done, it then opens on the <strong>setup screen</strong> (below); that goes away by itself once they all are. The studio then has the Line, three tabs under it (Gate health, Kit releases and Local machine) and the rules, with Drive storage at the top.</p>
+      <section id="m-dashboard" data-words="dashboard home screen studio layout toolbar side menu left menu groups fold collapse slim icons status bar banner samantha tip views sections soon first run">
+        <h2>The studio at a glance</h2>
+        <p>The very first time it opens, the app asks two things before it makes anything on your computer: where your workspace goes (any drive and folder, or Documents), and which optional parts you want. Until every setup step is done it opens on <strong>Setup</strong>; after that it opens on <strong>Home</strong>.</p>
+        <p>The studio has four parts, so nothing scrolls on forever:</p>
         <dl class="defs">
-          <dt>The Line</dt><dd>The delivery line every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke. In this preview its stations light up once the engine answers. From Phase 2 each change will move along it as a card.</dd>
-          <dt>Drive storage</dt><dd>The bar at the top middle shows how much of the drive your workspace is on is still free, with the drive's letter and the numbers. It is teal while there is room, turns yellow once under 10% is free and red once under 5% is free. It checks every 30 seconds.</dd>
-          <dt>Local machine (third tab)</dt><dd>What your computer is doing right now, read every 2 seconds while the tab is open: CPU used, memory used, disk reads and writes, network in and out, how many programs are running and how full the workspace's drive is. Each bar has a pink slice for the harness (this app and every program it started: its Node engine, git, your checks) and a lavender slice for the rest of the machine, so you can see the harness's own load as things run. Below are charts of the last 2 minutes of CPU, memory and disk, a bar for each processor core, every drive with its free space (yellow under 10%, red under 5%), and the busiest programs. Network has no per-program counter, so it shows the whole machine. Nothing here leaves your computer.</dd>
-          <dt>Gate health and Kit releases</dt><dd>The first two tabs under the Line. <strong>Kit releases</strong> has its own space: tiles for the kit in this app, releases in the last 30 and 7 days, major, minor and patch counts, how many upgrades need steps by hand and how many of those say how to roll back, and the rule ids the releases name; a chart of releases per week for the last eight weeks; and every release, newest first. Search reads every word of every release (its version, date, each change, its by-hand steps and its rule ids); the Kind, Upgrade and When buttons narrow the list and show how many match. Each release shows whether it is the kit in this app, its kind, how many changes it made, whether an upgrade needs steps by hand and whether those say how to roll back; open one to read every change and every by-hand step. It is all read from the kit's own change log, after the kit passes its check.</dd>
-          <dt>Gate health (first tab)</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and the flaky checks (ones that passed and failed on the same code). Under them, a chart of runs passed and failed each day and a chart of how long a gate run took each day (both the last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
-          <dt>The rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs), with how many each area holds. The search box reads every word of every rule (its id, its title and its full wording) and marks what it found; the area buttons narrow the list (pick several, or none for all) and show how many in each area match; open any rule to read all of it; Clear search and filters starts again. Under them is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
+          <dt>The toolbar (top)</dt><dd>From left to right: the app's name, version and build; <strong>Search</strong> (press Ctrl K anywhere); <strong>Drive storage</strong>; <strong>Updates</strong>, with a count when something is ready to install; the <strong>Key vault</strong> (the padlock); <strong>Help</strong>; the engine's state (Engine running, or why not); and the <strong>Menu</strong>.</dd>
+          <dt>The side menu (left)</dt><dd>Every section, in five groups: Overview (Home, Setup), Runs and the line (Gate health, Runs, The line, Suites, Speed), People (Team board, Channels), Rules (Rules, Reactor, Releases) and Tools (Admin, Amazing3D, This machine, Keys and vault, Settings, Help). Click a group's name to fold or unfold it. The arrow at the top makes the whole menu slim, icons only; point at an icon for its name. The app remembers both on this computer. A section marked <strong>soon</strong> is one of the ActionHub parts still being brought in; it says what it will hold.</dd>
+          <dt>The stage (middle)</dt><dd>One section at a time, under a dreamland banner with its name and what it is for.</dd>
+          <dt>The status bar (bottom)</dt><dd>The engine and the kit's check, your workspace, whether the vault is open, whether the screen lock is on, and the app and kit versions.</dd>
         </dl>
-        <p>The pill at the top right says whether the engine is running. The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), the Key vault, <strong>Optional installs</strong> (the extras you may add, such as the Amazing3D design studio, email through Resend or a local model in LM Studio: tick what you want, and each installs when its phase is built), this Help, the Harness Engineering and RHE write-up, what is coming next, the setup screen again, and Play Shadows of the Corn.</p>
+        <p><strong>Samantha</strong> sits at the bottom right with a tip for the section you are in. Close her tip with the small x; she comes back from Help. To chat with her, open Help and press her picture.</p>
+      </section>
+
+      <section id="m-find" data-words="search find ctrl k keyboard pages pagination page size next previous filter filters areas chips clear">
+        <h2>Search, filters and pages</h2>
+        <p><strong>Search everything:</strong> press <strong>Ctrl K</strong> (or click the search box in the toolbar) and type. It finds sections, rules (by id, title or wording) and kit releases (by version or summary). Arrow keys move, Enter opens, Esc closes. Opening a rule or a release goes to its section with the search already filled in.</p>
+        <p><strong>Filters:</strong> the Rules and Releases sections have their own search box and filter buttons (areas for rules; kind, upgrade and when for releases). Each button shows how many match, you can pick several, and <strong>Clear search and filters</strong> starts again.</p>
+        <p><strong>Pages:</strong> long lists show one page at a time, with page buttons under the list and a choice of 10, 20 or 50 a page. A new search or filter always goes back to page 1.</p>
+      </section>
+
+      <section id="m-sections" data-words="home what needs you updates line gate health releases rules machine cpu memory disk network drive storage free yellow red kpi pass fail rate speed slowest flaky areas checklist">
+        <h2>The sections</h2>
+        <dl class="defs">
+          <dt>Home</dt><dd><strong>What needs you</strong> lists setup steps still to do, updates ready to install and a vault still to make, each with Open. <strong>Updates</strong> shows what is ready (see <a href="#m-update">Updating</a>). <strong>The line</strong> shows the stations every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke; they light once the engine answers. From Phase 2 each change moves along it as a card.</dd>
+          <dt>Drive storage (toolbar)</dt><dd>How much of the drive your workspace is on is still free. Teal while there is room, yellow under 10% free, red under 5%. It checks every 30 seconds.</dd>
+          <dt>Gate health</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and flaky checks (ones that passed and failed on the same code). Charts of runs passed and failed each day and of gate time each day (last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
+          <dt>Releases</dt><dd>Every Harness Kit release: tiles (kit in this app, releases in the last 30 and 7 days, major, minor and patch counts, how many need steps by hand and how many of those say how to roll back, rule ids named), a chart of releases per week, and the list. Search reads every word of every release; Kind, Upgrade and When narrow it. Open a release for every change and by-hand step. All read from the kit's own change log, after the kit passes its check.</dd>
+          <dt>Rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs). Search reads every word of every rule and marks what it found; the area buttons narrow the list; open a rule to read all of it. Under the list is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
+          <dt>This machine</dt><dd>What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk reads and writes, network, programs running and the workspace drive. Each bar has a pink slice for the harness (this app and every program it started) and a lavender slice for the rest. Charts of the last 2 minutes, a bar per processor core, every drive (yellow under 10% free, red under 5%) and the busiest programs. Network has no per-program counter, so it shows the whole machine. Nothing here leaves your computer.</dd>
+          <dt>Keys and vault</dt><dd>Whether your key vault is made and open, and a button to open it. See <a href="#h-keys">Where do my keys go?</a></dd>
+          <dt>Settings</dt><dd>The screen lock (see <a href="#m-lock">The screen lock</a>). 3D charts and VR mode switches are being built here.</dd>
+        </dl>
+        <p>The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), Help and the user's manual, Samantha, the Harness Engineering and RHE write-up, what is coming next, the Key vault, <strong>Optional installs</strong> (extras such as the Amazing3D design studio, email through Resend or a local model in LM Studio: tick what you want, and each installs when its phase is built), Setup, and Play Shadows of the Corn.</p>
+      </section>
+
+      <section id="m-lock" data-words="lock screen lock locked pin passcode password 2fa authenticator code idle 30 minutes timeout away unlock forgot pin settings background">
+        <h2>The screen lock</h2>
+        <p>Optional, and off until you turn it on in <strong>Settings</strong>. Turn it on if other people can reach this computer.</p>
+        <ol>
+          <li>Open <strong>Settings</strong> in the side menu.</li>
+          <li>Pick a <strong>PIN</strong> (6 to 12 digits; all one digit or a run like 123456 is refused) or a <strong>passcode</strong> (8 or more characters).</li>
+          <li>Type it twice. If you have a key vault, it must be open and you type a code from your authenticator app too.</li>
+          <li>Press <strong>Turn the lock on</strong>.</li>
+        </ol>
+        <p><strong>When it locks:</strong> after 30 minutes with no mouse, key or touch; when you press <strong>Lock now</strong> in Settings; and every time the app starts. Your runs keep going while it is locked. Nothing can be changed until you open it.</p>
+        <p><strong>Opening it:</strong> type your PIN or passcode. Two other ways are on the lock screen: <strong>Authenticator code</strong> works while your key vault is open, and <strong>Vault passphrase</strong> (with a code) works any time and also opens the vault. Use that one if you forget your PIN.</p>
+        <p><strong>Wrong tries:</strong> after 3, each try waits longer, doubling up to 5 minutes. Restarting the app does not reset the wait.</p>
+        <p><strong>Changing or turning it off:</strong> in Settings, type your current PIN or passcode (and an authenticator code if you have a vault), then <strong>Change it</strong> or <strong>Turn it off</strong>.</p>
+        <p>The app keeps only a scrambled form of your PIN (an Argon2id hash), never the PIN itself.</p>
       </section>
 
       <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress">
@@ -156,9 +196,11 @@
         <p>In this preview the app keeps no logs: it asks the engine for its status and shows the answer. From Phase 2, every run (a precheck, a gate, a deploy) writes its record and its log into the workspace's <code>runs</code> folder, and a Runs page in the app lists them with their charts, so you can open any run and read exactly what happened. That page is Proposed.</p>
       </section>
 
-      <section id="m-update" data-words="update upgrade new version uninstall remove delete settings apps">
+      <section id="m-update" data-words="update upgrade new version install now later what's new signed signature rules package amazing3d roll back uninstall remove delete settings apps">
         <h2>Updating and uninstalling</h2>
-        <p><strong>Updating:</strong> this preview has no automatic updates; install the newer build over it. Signed automatic updates are Proposed for the public release, and the app will only take an update that carries its publisher's signature.</p>
+        <p><strong>What updates:</strong> the app checks GitHub when it starts and every 6 hours for three things: a newer <strong>DreamSuite</strong> build, a newer <strong>Amazing3D</strong> release and a newer <strong>rules package</strong> (the public Reactive Harness Engineering repository). When one is out, the Updates button in the toolbar shows a count and Home lists it.</p>
+        <p><strong>Each update offers:</strong> <strong>Install now</strong> (Amazing3D and the rules package), <strong>What's new</strong> (opens its release page) and <strong>Later</strong> (hides that version until a newer one comes out). For the app itself, <strong>Get it</strong> opens the download page; run the new installer over the old one.</p>
+        <p><strong>How Install now keeps you safe:</strong> it installs only when the release's file list carries the owner's signature and every file matches that list. A progress bar shows each step. The copy you had before is kept. Until the owner's signing key is set up, releases are unsigned and Install now refuses them, on purpose.</p>
         <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove your DreamSuite workspace folder yourself if you want it gone.</p>
       </section>
 
@@ -215,6 +257,15 @@
           </svg>
           <figcaption>Phase 0 is built; Phase 1 is this preview. Each later phase is finished only when its own test passes.</figcaption>
         </figure>
+        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet):</p>
+        <ul>
+          <li>Every part of ActionHub inside the app: runs, the line, suites, speed, the team board, channels, the Reactor, Admin, the play tester and the VR test yard.</li>
+          <li>A play tester screen showing balancing and play test numbers live, with 3D charts.</li>
+          <li>A 3D view on charts across the app, with the flat view kept for exact reading.</li>
+          <li>A live map of a run: which suites are running, how they connect, and their state. Click a node for its details.</li>
+          <li>Windows you can pull out of the studio and place on any monitor.</li>
+          <li>VR with a Meta Quest 3: the PC's screens shown in the headset through Mixed Reality Link, a VR mode switch in Settings that comes on when a headset is found, and later a room-scale view through Meta Horizon Link.</li>
+        </ul>
       </section>
 
       <p class="eyebrow">Harness Engineering and RHE</p>
