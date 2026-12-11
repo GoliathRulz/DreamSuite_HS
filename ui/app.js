@@ -379,6 +379,63 @@
     });
   }
 
+  // WHERE THE WORKSPACE GOES (Goliath, 2026-12-11: "change the drive and folder location for the workspace"). The app
+  // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
+  function wirePlace() {
+    const dlg = $('place-dlg');
+    let needsCode = false;
+    const err = (e) => { $('p-error').textContent = e ? String(e) : ''; $('p-error').hidden = !e; };
+    async function needVault() {
+      if (!needsCode) return false;
+      const st = await invoke('vault_status');
+      $('p-vault-note').hidden = st.open;
+      return !st.open;
+    }
+    $('ws-change').addEventListener('click', async () => {
+      err('');
+      $('p-now').textContent = $('workspace').textContent;
+      $('p-new').textContent = 'Not picked yet';
+      $('p-move').disabled = true;
+      $('p-code-row').hidden = true;
+      $('p-vault-note').hidden = true;
+      try { needsCode = (await invoke('vault_status')).exists; } catch (e) { needsCode = true; }
+      dlg.showModal();
+    });
+    $('p-pick').addEventListener('click', async () => {
+      err('');
+      try {
+        const r = await invoke('workspace_pick');
+        if (!r) return; // the dialog was closed without a pick
+        $('p-new').textContent = r.picked;
+        needsCode = r.needs_code;
+        $('p-code-row').hidden = !needsCode;
+        $('p-move').disabled = false;
+        await needVault();
+      } catch (e) { err(e); }
+    });
+    async function guarded(cmd) {
+      err('');
+      if (await needVault()) return;
+      const code = $('p-code').value.trim();
+      if (needsCode && !/^[0-9]{6}$/.test(code)) { $('p-code-row').hidden = false; err('Type the 6-digit code from your authenticator app.'); $('p-code').focus(); return; }
+      $('p-code').value = '';
+      try {
+        const now = await invoke(cmd, { code });
+        $('workspace').textContent = now;
+        $('p-now').textContent = now;
+        $('p-new').textContent = 'Moved. Checking the new place...';
+        $('p-move').disabled = true;
+        dlg.close();
+        check();
+      } catch (e) { err(e); }
+    }
+    $('p-form').addEventListener('submit', (e) => { e.preventDefault(); guarded('workspace_set'); });
+    $('p-reset').addEventListener('click', () => { $('p-code-row').hidden = !needsCode; guarded('workspace_reset'); });
+    $('p-close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { $('p-code').value = ''; });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     try {
@@ -389,6 +446,7 @@
     $('recheck').addEventListener('click', check);
     wireVault();
     wireAuto();
+    wirePlace();
     loadReleases();
     loadRules();
     $('enter').addEventListener('click', () => showStudio(true));

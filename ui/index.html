@@ -48,7 +48,7 @@
       <dl class="facts">
         <dt>Kit</dt><dd id="kit">...</dd>
         <dt>Node</dt><dd id="node">...</dd>
-        <dt>Workspace</dt><dd id="workspace">...</dd>
+        <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
       </dl>
       <p class="error" id="error" hidden></p>
       <ul class="steps" id="steps"></ul>
@@ -206,6 +206,30 @@
       <button type="button" class="ghost" id="v-shut" hidden>Shut the vault</button>
       <button type="button" class="ghost" id="vault-close">Close</button>
     </div>
+  </dialog>
+  <!-- Where the workspace lives (Goliath, 2026-12-11). The folder comes from the system's own folder dialog, which the
+       app opens; this page never sends a path. -->
+  <dialog class="about vault" id="place-dlg" aria-labelledby="place-h">
+    <div class="about__head">
+      <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <h2 id="place-h">Where your workspace goes</h2>
+    </div>
+    <p class="hint">Your projects, runs and backups live in one DreamSuite folder. Pick any drive and folder: the app makes a DreamSuite folder inside it (or uses the one you pick if it is already called DreamSuite). System folders are refused. What is in the old folder stays where it is; move it yourself if you want it in the new place.</p>
+    <dl class="facts place__facts">
+      <dt>Now</dt><dd id="p-now">...</dd>
+      <dt>New</dt><dd id="p-new">Not picked yet</dd>
+    </dl>
+    <form id="p-form" class="vault__pane">
+      <button type="button" id="p-pick">Pick a folder...</button>
+      <label id="p-code-row" hidden>Code from your authenticator app<input id="p-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+      <p class="hint" id="p-vault-note" hidden>Your key vault guards this: open it first (Menu, Key vault), then come back.</p>
+      <div class="about__actions">
+        <button type="submit" class="go" id="p-move" disabled>Move the workspace</button>
+        <button type="button" class="ghost" id="p-reset">Back to Documents</button>
+        <button type="button" class="ghost" id="p-close">Close</button>
+      </div>
+    </form>
+    <p class="error" id="p-error" role="alert" hidden></p>
   </dialog>
 </body>
 </html>

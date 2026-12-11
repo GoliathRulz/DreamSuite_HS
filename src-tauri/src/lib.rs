@@ -6,6 +6,7 @@
 
 pub mod engine;
 pub mod manifest;
+mod place;
 mod releases;
 mod rules;
 mod totp;
@@ -31,7 +32,17 @@ fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("cannot find the app's resources: {e}"))
 }
 
+fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("settings.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
 fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    // The user's own choice first (Menu or setup screen, Change), then the default.
+    if let Some(ws) = place::read(&settings_file(app)?).workspace { return Ok(ws); }
+    default_workspace(app)
+}
+
+fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     // Documents on Windows and macOS; a Linux desktop without XDG user folders falls back to the home folder.
     let docs = app
         .path()
@@ -162,6 +173,67 @@ async fn setup_run(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, job: 
     .map_err(|e| format!("the setup stopped: {e}"))?
 }
 
+/// A workspace folder the user picked and has not confirmed yet. Only the app's own folder dialog fills it.
+type PendingPlace = std::sync::Arc<std::sync::Mutex<Option<PathBuf>>>;
+
+#[derive(Serialize)]
+struct PlacePick { current: String, picked: String, needs_code: bool }
+
+/// Opens the system's folder dialog (no argument from the page). The pick is checked and held until confirmed.
+#[tauri::command]
+async fn workspace_pick(app: tauri::AppHandle, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>) -> Result<Option<PlacePick>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let current = workspace_root(&app)?;
+    let start = current.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| current.clone());
+    let a = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        a.dialog().file().set_title("Pick where your DreamSuite workspace goes").set_directory(&start).blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| format!("the folder dialog stopped: {e}"))?;
+    let Some(picked) = picked else { return Ok(None) };
+    let picked = picked.into_path().map_err(|e| format!("that folder cannot be used: {e}"))?;
+    let mut extra = vec![];
+    if let Ok(d) = app.path().app_data_dir() { extra.push(d); }
+    if let Ok(d) = app.path().resource_dir() { extra.push(d); }
+    let ws = place::workspace_for(&picked, &place::system_folders(&extra))?;
+    *pending.lock().map_err(|_| "restart the app".to_string())? = Some(ws.clone());
+    let needs_code = vault_job(v, |v| Ok(v.status().exists)).await?;
+    Ok(Some(PlacePick { current: current.display().to_string(), picked: ws.display().to_string(), needs_code }))
+}
+
+/// Moves the workspace to the folder just picked. Once a key vault exists this needs it open and a fresh code. The old
+/// folder and everything in it stay where they are.
+#[tauri::command]
+async fn workspace_set(app: tauri::AppHandle, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    // The pick stays held through a wrong code, so the user only types the code again.
+    let ws = pending.lock().map_err(|_| "restart the app".to_string())?.clone().ok_or("Pick a folder first.")?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    pending.lock().map_err(|_| "restart the app".to_string())?.take();
+    let file = settings_file(&app)?;
+    let root = ws.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        workspace::Workspace::open(&root)?;
+        let mut s = place::read(&file);
+        s.workspace = Some(root);
+        place::write(&file, &s)
+    })
+    .await
+    .map_err(|e| format!("the move stopped: {e}"))??;
+    Ok(ws.display().to_string())
+}
+
+/// Back to the default place (Documents). Same guard as a move.
+#[tauri::command]
+async fn workspace_reset(app: tauri::AppHandle, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    let file = settings_file(&app)?;
+    let mut s = place::read(&file);
+    s.workspace = None;
+    place::write(&file, &s)?;
+    Ok(default_workspace(&app)?.display().to_string())
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -173,15 +245,20 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
             let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
             app.manage(state);
+            let pending: PendingPlace = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(pending);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
-            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
+            workspace_pick, workspace_set, workspace_reset
         ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");

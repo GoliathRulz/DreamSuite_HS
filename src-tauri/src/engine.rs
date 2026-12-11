@@ -102,6 +102,9 @@ pub fn parse_status(text: &str) -> Vec<Step> {
 }
 
 pub fn status(node: &Path, kit: &Path, ws: &Workspace) -> Result<Status, String> {
+    // Plain paths, never Windows' \\?\ form: the kit's start.mjs compares its own path with the one it was started
+    // by, and a \\?\ path never matches, so it printed nothing (the 0.1.0 Windows test, 2026-12-11: "0 of 0 steps").
+    let kit = dunce::simplified(kit);
     let source = manifest::verify(kit)?;
     let version = run(node, &["--version".as_ref()], ws.root())?.trim().to_string();
     let target = ws.resolve("projects")?;
@@ -111,11 +114,17 @@ pub fn status(node: &Path, kit: &Path, ws: &Workspace) -> Result<Status, String>
         &[start.as_os_str(), "--target".as_ref(), target.as_os_str(), "--status".as_ref()],
         ws.root(),
     )?;
+    let steps = parse_status(&out);
+    if steps.is_empty() {
+        // The kit printed no step at all: never show that as "0 of 0 done".
+        let first = out.lines().find(|l| !l.trim().is_empty()).unwrap_or("nothing");
+        return Err(format!("the kit's setup check printed no steps (it said: {})", first.chars().take(160).collect::<String>()));
+    }
     Ok(Status {
         kit_version: source.version,
         node_version: version,
         workspace: ws.root().display().to_string(),
-        steps: parse_status(&out),
+        steps,
     })
 }
 
@@ -168,6 +177,7 @@ pub struct SetupResult { pub did: Vec<Did>, pub steps: Vec<SetupStep> }
 /// Does the kit's setup steps in the workspace's project folder, after the kit passes its manifest check.
 pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob) -> Result<SetupResult, String> {
     job.check()?;
+    let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
     let target = ws.resolve("projects")?;
     let job_json = serde_json::to_string(&SetupJob { project: job.project.trim().to_string(), ..job.clone() }).map_err(|e| e.to_string())?;

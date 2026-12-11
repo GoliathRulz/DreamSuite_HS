@@ -20,7 +20,7 @@ impl Workspace {
         if meta.file_type().is_symlink() {
             return Err(format!("the workspace {} is a link, refused", root.display()));
         }
-        let root = fs::canonicalize(root).map_err(|e| format!("cannot resolve the workspace: {e}"))?;
+        let root = dunce::canonicalize(root).map_err(|e| format!("cannot resolve the workspace: {e}"))?;
         Ok(Workspace { root })
     }
 
@@ -46,7 +46,7 @@ impl Workspace {
                 }
             }
         }
-        if let Ok(real) = fs::canonicalize(&cur) {
+        if let Ok(real) = dunce::canonicalize(&cur) {
             if !real.starts_with(&self.root) {
                 return Err(format!("the path leaves the workspace: {rel}"));
             }

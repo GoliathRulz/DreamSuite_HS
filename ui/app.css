@@ -220,3 +220,9 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .auto__did li.ok strong { color: var(--good); }
 .auto__did li.bad strong { color: var(--bad); }
 @media (max-width: 640px) { .auto__grid, .auto__go { grid-template-columns: 1fr; } }
+
+/* Where the workspace goes. */
+.ws-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ws-row span { word-break: break-all; }
+.place__facts dd { word-break: break-all; }
+#p-pick { justify-self: start; margin-top: 0; }
