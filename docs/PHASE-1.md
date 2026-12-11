@@ -58,6 +58,8 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
   refused and the value field cleared, add two keys, shut; Set it up refused until the vault is open, then the steps
   listed). Not yet run in the Windows app itself.
 
+- Amazing3D now comes from the public repository GoliathRulz/Amazing3D (Apache 2.0), pinned to tag v1.0.0 (ffdb8ae) in `tools/amazing3d.lock.json`. `npm run kit:sync` needs `--amazing3d <checkout>` and checks every file against the repository's `SHA256SUMS`; its LICENSE and NOTICE ship as `kit/AMAZING3D-LICENSE.txt` and `kit/AMAZING3D-NOTICE.txt`. `npm run check:amazing3d` fails when a newer tag is published.
+
 ## Owed in Phase 1
 
 - The owner (made on the Admin with its own authenticator), the AI roles (the agents the user picks) and GitHub's

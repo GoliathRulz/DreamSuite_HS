@@ -5,12 +5,13 @@
   "description": "DreamSuite Harness Studio: the Harness Kit as one secure desktop app",
   "type": "module",
   "scripts": {
-    "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn",
+    "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn --amazing3d ../Amazing3D",
     "node:fetch": "node tools/fetch-node.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "icons": "tauri icon icon-source.svg"
+    "icons": "tauri icon icon-source.svg",
+    "check:amazing3d": "node tools/check-amazing3d.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"
