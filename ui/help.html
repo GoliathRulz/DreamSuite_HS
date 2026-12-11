@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="avalon/avalon.css">
   <link rel="stylesheet" href="help.css">
+  <link rel="stylesheet" href="samantha.css">
   <script src="avalon/avalon.js" defer></script>
   <script src="avalon/avalon-ask.js" defer></script>
   <script src="help.js" defer></script>
@@ -35,6 +36,9 @@
   </header>
 
   <div class="help">
+    <!-- The search stays in view beside the manual at any scroll (Goliath, 2026-12-11: "User's manual has no search"). -->
+    <aside class="side">
+      <div id="ask"></div>
     <nav class="toc" aria-label="Help contents">
       <h2>User's manual</h2>
       <ol>
@@ -52,7 +56,7 @@
       <ol>
         <li><a href="#h-what">What is this app?</a></li>
         <li><a href="#h-agents">Which AI agents can I use?</a></li>
-        <li><a href="#h-workspace">Where does my work go?</a></li>
+        <li><a href="#h-samantha">Who is Samantha?</a></li>
         <li><a href="#h-keys">Where do my keys go?</a></li>
         <li><a href="#h-free">Is it free?</a></li>
         <li><a href="#h-road">What is coming next?</a></li>
@@ -66,14 +70,14 @@
         <li><a href="#credits">Credits and sources</a></li>
       </ol>
     </nav>
+    </aside>
 
     <main class="doc">
-      <div id="ask"></div>
       <p class="eyebrow">User's manual</p>
 
       <section id="m-start" data-words="start begin first open launch welcome overview">
         <h2>Getting started</h2>
-        <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it creates your workspace folder, checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
+        <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it asks where your workspace folder goes and which optional parts you want, then checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
         <p>This is the Phase 1 preview. It opens on the setup screen, where <strong>Set it up</strong> does most of the kit's steps for you, and has an encrypted key vault guarded by your authenticator app (Menu, Key vault). Then it shows the delivery line, your gate's health, the kit's release history and every rule in your harness; the optional parts are under Menu, Optional installs. The rest of the setup, the agents and the dashboard arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
       </section>
 
@@ -105,9 +109,9 @@
         <p><strong>Let the app do it:</strong> give a project name, the main branch, an optional production marker (the variable that is only set on your live server, so the harness refuses to run there) and where the checks run, type a code from your authenticator app and press <strong>Set it up</strong>. The app makes the project folder (a new git repository in your workspace's projects folder; Git must be installed), installs the kit, names the project, turns on the Admin's ready tiles, records where the checks run and runs the kit's own selftest. Each step's outcome is listed underneath. It needs your key vault open first, because the code it asks for is the vault's. The owner, the AI roles and GitHub's settings are still done by hand for now; the app takes them on later in Phase 1, so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
       </section>
 
-      <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved">
+      <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved drive move change location onedrive d:">
         <h2>Your workspace folder</h2>
-        <p>Everything the app makes lives in one folder: <code>Documents\DreamSuite</code> on Windows (your home folder when a computer has no Documents folder). It never writes outside it, and it refuses any path that tries to leave it, including through a link.</p>
+        <p>Everything your work makes lives in one DreamSuite folder. The first time the app opens it asks where: pick any drive and folder in your system's own folder window (the app makes a DreamSuite folder inside it), or use <code>Documents\DreamSuite</code>. A folder outside OneDrive, such as one on D:, keeps OneDrive from copying every run to the cloud. To move it later, press <strong>Change</strong> beside Workspace on the setup screen and confirm (with a code from your authenticator app once you have a key vault); <strong>Back to Documents</strong> returns it to the default, and what was in the old folder stays there. Your work never goes outside this folder, and the app refuses any path that tries to leave it, including through a link. Only the app's own settings and your key vault live elsewhere, in the app's data folder.</p>
         <dl class="defs">
           <dt>projects</dt><dd>The projects you build with the harness.</dd>
           <dt>kit</dt><dd>The kit as installed into a project.</dd>
@@ -146,7 +150,7 @@
       <section id="m-update" data-words="update upgrade new version uninstall remove delete settings apps">
         <h2>Updating and uninstalling</h2>
         <p><strong>Updating:</strong> this preview has no automatic updates; install the newer build over it. Signed automatic updates are Proposed for the public release, and the app will only take an update that carries its publisher's signature.</p>
-        <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove <code>Documents\DreamSuite</code> yourself if you want it gone.</p>
+        <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove your DreamSuite workspace folder yourself if you want it gone.</p>
       </section>
 
       <section id="m-trouble" data-words="trouble problem error fix stopped does not match manifest cannot find folder missing node blank">
@@ -171,9 +175,9 @@
         <p>Claude Code, Codex and a local model in LM Studio, all through one connection point the app guards (the Model Context Protocol, which all three support). The agent asks; the app decides what is allowed and holds the rules. This is Proposed for Phase 2.</p>
       </section>
 
-      <section id="h-workspace" data-words="workspace folder drive move change location documents onedrive d:">
-        <h2>Where does my work go?</h2>
-        <p><strong>Your workspace folder.</strong> Everything the app makes goes in one DreamSuite folder, in Documents unless you move it. Press <strong>Change</strong> beside Workspace on the setup screen, pick any drive and folder in your system's own folder window, and confirm (with a code from your authenticator app once you have a key vault). The app makes a DreamSuite folder inside the one you pick. What was in the old folder stays there. <strong>Back to Documents</strong> returns it to the default.</p>
+      <section id="h-samantha" data-words="samantha chat chatbot assistant guide ask question talk help bot">
+        <h2>Who is Samantha?</h2>
+        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page (or Menu, Ask Samantha) and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere.</p>
       </section>
 
       <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">
@@ -290,5 +294,30 @@
       </section>
     </main>
   </div>
+  <!-- Samantha, the help guide (Goliath, 2026-12-11: "a chatbot as a part of the help area ... Call the chatbot Samantha
+       and have her have a cool look"). She answers from this manual with the offline Avalon engine: no network, no key,
+       nothing kept. -->
+  <button type="button" class="sam-launch" id="sam-launch" aria-controls="sam" aria-expanded="false">
+    <img src="samantha.svg" alt="" width="44" height="44"><span>Ask Samantha</span>
+  </button>
+  <section class="sam" id="sam" aria-labelledby="sam-name" hidden>
+    <header class="sam__head">
+      <img class="sam__face" src="samantha.svg" alt="" width="48" height="48">
+      <div>
+        <h2 id="sam-name">Samantha</h2>
+        <p class="sam__role"><span class="sam__dot" aria-hidden="true"></span>Your DreamSuite guide</p>
+      </div>
+      <button type="button" class="sam__x" id="sam-close" aria-label="Close Samantha">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <ol class="sam__log" id="sam-log" aria-live="polite"></ol>
+    <form class="sam__ask" id="sam-form">
+      <label class="sr" for="sam-q">Ask Samantha</label>
+      <input id="sam-q" maxlength="300" autocomplete="off" placeholder="Ask me anything about the app">
+      <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7z" fill="currentColor"/></svg></button>
+    </form>
+    <p class="sam__fine">Samantha answers from this manual, on your computer. She is not a general AI and sends nothing anywhere.</p>
+  </section>
 </body>
 </html>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Samantha">
+  <!-- Samantha, the help guide (Goliath, 2026-12-11). An original drawing: a dreamy portrait in the app's lavender,
+       rose and teal, a soft visor of light across the eyes and a crescent earring that matches the app's moon. -->
+  <defs>
+    <radialGradient id="sm-bg" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#4b3a9e"/><stop offset="1" stop-color="#140d3d"/></radialGradient>
+    <linearGradient id="sm-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ed8"/><stop offset=".55" stop-color="#b9a3ff"/><stop offset="1" stop-color="#6f5bd6"/></linearGradient>
+    <linearGradient id="sm-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3f1"/><stop offset="1" stop-color="#e9d9ff"/></linearGradient>
+    <linearGradient id="sm-visor" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8ff0e4"/><stop offset=".5" stop-color="#c2fff6"/><stop offset="1" stop-color="#8ff0e4"/></linearGradient>
+    <clipPath id="sm-clip"><circle cx="48" cy="48" r="46"/></clipPath>
+  </defs>
+  <circle cx="48" cy="48" r="46" fill="url(#sm-bg)"/>
+  <g clip-path="url(#sm-clip)">
+    <circle cx="20" cy="22" r="1.2" fill="#fff"/><circle cx="76" cy="16" r="1" fill="#fff4d2"/><circle cx="82" cy="40" r="1.3" fill="#fff"/>
+    <path d="M18 96c2-22 14-30 30-30s28 8 30 30z" fill="#2a1f6e"/>
+    <path d="M30 96c3-12 9-17 18-17s15 5 18 17z" fill="#8ff0e4" opacity=".35"/>
+    <path d="M22 54c-4-22 8-38 27-38 18 0 30 14 27 36-1 9-4 17-9 22l-2-24c-6-4-14-12-17-20-5 9-13 16-22 20l-1 24c-2-5-3-12-3-20z" fill="url(#sm-hair)"/>
+    <ellipse cx="48" cy="50" rx="15" ry="18" fill="url(#sm-skin)"/>
+    <rect x="31" y="44" width="34" height="8" rx="4" fill="url(#sm-visor)" opacity=".95"/>
+    <rect x="33" y="45.5" width="12" height="2" rx="1" fill="#fff" opacity=".8"/>
+    <path d="M43 60c3 2.4 7 2.4 10 0" fill="none" stroke="#c46aa6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M27 52c-3 0-4 3-2 5" fill="none" stroke="#ffd68a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M24.5 60a4 4 0 1 0 4 4 3 3 0 1 1-4-4z" fill="#ffd68a"/>
+  </g>
+  <circle cx="48" cy="48" r="46" fill="none" stroke="#ffd68a" stroke-width="2"/>
+</svg>

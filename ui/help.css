@@ -3,8 +3,12 @@
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
 .back svg { width: 16px; height: 16px; }
 .back:hover { border-color: var(--lav); background: rgba(185, 163, 255, .12); }
-.help { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
-.toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; }
+/* Full screen (Goliath, 2026-12-11: "blank spots when you go full screen"): the reading column stops at a width that
+   suits a line of text and the page centres, so panels fit their words instead of stretching past them. */
+.help { display: grid; grid-template-columns: 320px minmax(0, 960px); justify-content: center; gap: 20px; align-items: start; }
+.side { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.toc { overflow: auto; min-height: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; }
+.side #ask { margin: 0; flex: none; max-height: 55vh; overflow: auto; border-radius: 14px; }
 .toc h2 { margin: 16px 0 6px; font-size: 13px; }
 .toc h2:first-child { margin-top: 0; }
 .toc ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
@@ -13,13 +17,12 @@
 #ask { --avl-line: var(--edge); --avl-accent: var(--teal); --avl-soft: var(--quiet); }
 #ask .avl { margin: 0; background: var(--panel); }
 .doc { display: block; min-width: 0; }   /* app.css lays out the dashboard's main as a grid; the help page reads top to bottom */
-#ask { margin-bottom: 16px; }
 .doc section { margin-bottom: 16px; scroll-margin-top: 16px; }
 .doc section.hit { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 30px rgba(143, 240, 228, .2); }
 .doc h2 { color: var(--ink); text-transform: none; letter-spacing: .2px; font-size: 20px; }
 .doc h3 { color: var(--ink); font-size: 15px; }
 .doc p, .doc dd, .doc li { font-size: 15px; line-height: 1.6; }
-.doc p { margin: 0 0 10px; max-width: 78ch; }
+.doc p { margin: 0 0 10px; }
 .doc a { color: var(--teal); }
 .doc code { background: rgba(185, 163, 255, .14); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
 .eyebrow { margin: 22px 0 10px; color: var(--teal); font-size: 13px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
@@ -52,4 +55,4 @@ blockquote cite { display: block; margin-top: 6px; color: var(--quiet); font-sty
 .fig .ph text { font-weight: 700; font-size: 16px; }
 .fig .ph.now text { fill: #1a1040; }
 .fig .cap { font-size: 15px; fill: var(--quiet); }
-@media (max-width: 900px) { .help { grid-template-columns: 1fr; } .toc { position: static; max-height: none; } .defs { grid-template-columns: 1fr; } .defs dd { margin-bottom: 6px; } }
+@media (max-width: 900px) { .help { grid-template-columns: 1fr; } .side { position: static; max-height: none; } .side #ask { max-height: none; } .defs { grid-template-columns: 1fr; } .defs dd { margin-bottom: 6px; } }
