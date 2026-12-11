@@ -81,41 +81,87 @@
 
   // THE RULES (2026-12-11, the right side's purpose): every rule in the kit by area, and its "Before you call it done"
   // list, read from the kit's own rules file once it passes its check. Read only here; the rules studio (Phase 2) edits.
+  // Search and filters (Goliath, 2026-12-11: "The rules side needs searching and filtering so the user can find and fully
+  // find everything"). The search reads every word of every rule (id, title and full wording); area buttons filter
+  // (several at once; none picked = all); each rule opens to show all its words. Matches are marked with <mark>
+  // elements built by DOM calls, never HTML strings.
   function drawRules(r) {
     const total = r.areas.reduce((n, a) => n + a.rules.length, 0);
     $('rules-count').textContent = total + ' rules in ' + r.areas.length + ' areas';
+    const all = [];
+    r.areas.forEach((a) => a.rules.forEach((x) => all.push({ area: a.letter, id: x.id, title: x.title, text: x.text,
+      hay: (x.id + ' ' + x.title + ' ' + x.text).toLowerCase() })));
     const max = Math.max(1, ...r.areas.map((a) => a.rules.length));
+    const picked = new Set();
     const box = $('areas');
     box.replaceChildren();
-    let current = null;
-    function pick(i) {
-      current = i;
-      Array.from(box.children).forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
-      const ol = $('rule-list');
-      ol.replaceChildren();
-      r.areas[i].rules.forEach((x) => {
-        const li = document.createElement('li');
-        const id = document.createElement('span'); id.className = 'rule__id'; id.textContent = x.id;
-        const t = document.createElement('span'); t.className = 'rule__t'; t.textContent = x.title;
-        li.append(id, t);
-        ol.append(li);
-      });
-    }
-    r.areas.forEach((a, i) => {
+    const buttons = r.areas.map((a) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'area';
-      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-pressed', 'false');
       const name = document.createElement('span'); name.className = 'area__name'; name.textContent = a.letter + '. ' + a.title;
-      const n = document.createElement('span'); n.className = 'area__n'; n.textContent = String(a.rules.length);
+      const n = document.createElement('span'); n.className = 'area__n';
       const bar = document.createElement('span'); bar.className = 'area__bar';
       const fill = document.createElement('span'); fill.style.width = Math.round((a.rules.length / max) * 100) + '%';
       bar.append(fill);
       b.append(name, n, bar);
-      b.addEventListener('click', () => pick(i));
+      b.addEventListener('click', () => { if (picked.has(a.letter)) picked.delete(a.letter); else picked.add(a.letter); render(); });
       box.append(b);
+      return { b, n, a };
     });
-    if (r.areas.length) pick(0);
+    function marked(text, words) {
+      const frag = document.createDocumentFragment();
+      if (!words.length) { frag.append(text); return frag; }
+      const low = text.toLowerCase();
+      let i = 0;
+      while (i < text.length) {
+        let best = -1, len = 0;
+        for (const w of words) { const at = low.indexOf(w, i); if (at !== -1 && (best === -1 || at < best)) { best = at; len = w.length; } }
+        if (best === -1) { frag.append(text.slice(i)); break; }
+        if (best > i) frag.append(text.slice(i, best));
+        const m = document.createElement('mark'); m.textContent = text.slice(best, best + len); frag.append(m);
+        i = best + len;
+      }
+      return frag;
+    }
+    function render() {
+      const words = $('rule-q').value.toLowerCase().split(/\s+/).filter(Boolean);
+      const byWords = all.filter((x) => words.every((w) => x.hay.includes(w)));
+      buttons.forEach(({ b, n, a }) => {
+        const c = byWords.filter((x) => x.area === a.letter).length;
+        n.textContent = words.length ? c + ' of ' + a.rules.length : String(a.rules.length);
+        b.setAttribute('aria-pressed', String(picked.has(a.letter)));
+        b.classList.toggle('area--none', words.length > 0 && c === 0);
+      });
+      const shown = byWords.filter((x) => !picked.size || picked.has(x.area));
+      $('rule-shown').textContent = shown.length === all.length ? 'Showing all ' + all.length + ' rules'
+        : 'Showing ' + shown.length + ' of ' + all.length + ' rules';
+      $('rule-clear').hidden = !words.length && !picked.size;
+      const ol = $('rule-list');
+      ol.replaceChildren();
+      if (!shown.length) {
+        const li = document.createElement('li'); li.className = 'rule-none'; li.textContent = 'No rule matches that. Try fewer or other words, or clear the area filter.'; ol.append(li);
+        return;
+      }
+      shown.forEach((x) => {
+        const li = document.createElement('li');
+        const d = document.createElement('details');
+        if (words.length && shown.length <= 3) d.open = true;
+        const sm = document.createElement('summary');
+        const id = document.createElement('span'); id.className = 'rule__id'; id.append(marked(x.id, words));
+        const t = document.createElement('span'); t.className = 'rule__t'; t.append(marked(x.title, words));
+        sm.append(id, t);
+        const body = document.createElement('p'); body.className = 'rule__body'; body.append(x.text ? marked(x.text, words) : 'This rule is all in its title.');
+        d.append(sm, body);
+        li.append(d);
+        ol.append(li);
+      });
+    }
+    $('rule-q').addEventListener('input', render);
+    $('rule-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rule-q').value = ''; render(); } });
+    $('rule-clear').addEventListener('click', () => { $('rule-q').value = ''; picked.clear(); render(); $('rule-q').focus(); });
+    render();
     const dl = $('done-list');
     dl.replaceChildren();
     r.done_checklist.forEach((x) => { const li = document.createElement('li'); li.textContent = x; dl.append(li); });

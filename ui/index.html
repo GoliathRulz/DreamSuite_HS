@@ -74,9 +74,14 @@
         <h2 id="rules-h">The rules</h2>
         <span class="sub" id="rules-count"></span>
       </div>
-      <p class="hint">Every rule in your harness, by area, from the kit's own rules file. Each one was paid for once on a real line. Pick an area to read its rules.</p>
-      <div class="areas" id="areas" role="tablist" aria-label="Rule areas"></div>
-      <ol class="rule-list" id="rule-list" aria-live="polite"></ol>
+      <p class="hint">Every rule in your harness, from the kit's own rules file. Each one was paid for once on a real line. Search every word of every rule, or pick areas to narrow the list; open a rule to read all of it.</p>
+      <div class="rsearch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="rule-q" type="search" placeholder="Search the rules: an id, a word, a phrase" aria-label="Search the rules" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="areas" id="areas" aria-label="Filter by area"></div>
+      <div class="rfoot"><span class="sub" id="rule-shown" role="status"></span><button type="button" class="linkish" id="rule-clear" hidden>Clear search and filters</button></div>
+      <ol class="rule-list" id="rule-list"></ol>
       <h3>Before you call it done</h3>
       <ol class="done-list" id="done-list"></ol>
       <p class="hint">Coming in the rules studio: send feedback on a rule to your AI, or change a rule yourself as a reviewed change.</p>

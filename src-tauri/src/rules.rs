@@ -7,7 +7,8 @@ use serde::Serialize;
 use std::path::Path;
 
 #[derive(Debug, Serialize, PartialEq)]
-pub struct Rule { pub id: String, pub title: String }
+pub struct Rule { pub id: String, pub title: String, /// the rule's full wording after its title, joined into one paragraph
+    pub text: String }
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Area { pub letter: String, pub title: String, pub rules: Vec<Rule> }
@@ -56,6 +57,14 @@ pub fn parse(text: &str) -> Rules {
             if line.starts_with("   ") && !t.is_empty() { if let Some(last) = done.last_mut() { last.push(' '); last.push_str(t); } }
             continue;
         }
+        if !line.starts_with("- **") && line.starts_with("  ") && !line.trim().is_empty() {
+            if let Some(r) = areas.last_mut().and_then(|a| a.rules.last_mut()) {
+                if !r.text.is_empty() { r.text.push(' '); }
+                r.text.push_str(&line.trim().replace('`', ""));
+            }
+            continue;
+        }
+        if line.trim().is_empty() || line.starts_with('#') || line.starts_with("---") { continue; }
         if let Some(rest) = line.strip_prefix("- **") {
             // "W-1. Don't make stuff up.** Every number ..."
             let Some(end) = rest.find("**") else { continue };
@@ -65,8 +74,9 @@ pub fn parse(text: &str) -> Rules {
             let ok = id.split_once('-').map(|(a, n)| a.len() == 1 && a.chars().all(|c| c.is_ascii_uppercase()) && !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())).unwrap_or(false);
             if !ok { continue; }
             let title = head[dot + 2..].trim().trim_end_matches('.').replace('`', "");
+            let first = rest[end + 2..].trim().replace('`', "");
             if let Some(a) = areas.iter_mut().rev().find(|a| id.starts_with(&a.letter)) {
-                a.rules.push(Rule { id: id.to_string(), title });
+                a.rules.push(Rule { id: id.to_string(), title, text: first });
             }
         }
     }
@@ -90,7 +100,8 @@ mod tests {
         let t = "# L\n\n## W. Working with agents\n\n- **W-1. Don't make stuff\n  up.** Every number.\n  more\n- **W-2. `Verify` means run it.** x\n\n## P. The pipeline\n\n- **P-1. One.** y\n- not a rule\n\n## Before you call it done\n\n1. It does what was asked (W-3).\n2. Looked at on a phone,\n   and a desktop.\n";
         let r = parse(t);
         assert_eq!(r.areas.len(), 2);
-        assert_eq!(r.areas[0].rules, vec![Rule { id: "W-1".into(), title: "Don't make stuff up".into() }, Rule { id: "W-2".into(), title: "Verify means run it".into() }]);
+        assert_eq!(r.areas[0].rules[0], Rule { id: "W-1".into(), title: "Don't make stuff up".into(), text: "Every number. more".into() });
+        assert_eq!(r.areas[0].rules[1].title, "Verify means run it");
         assert_eq!(r.areas[1].rules.len(), 1);
         assert_eq!(r.done_checklist, vec!["It does what was asked (W-3).".to_string(), "Looked at on a phone, and a desktop.".to_string()]);
     }
@@ -104,5 +115,8 @@ mod tests {
         assert_eq!(n, 142);
         assert!(r.areas[0].rules.iter().any(|x| x.id == "W-13" && x.title.contains("never one at the cost of")), "a wrapped title is joined");
         assert!(r.done_checklist.len() >= 5);
+        // A few rules are all in their title (T-6, S-10 ...); every other one carries its wording.
+        let with_text = r.areas.iter().flat_map(|a| a.rules.iter()).filter(|x| !x.text.is_empty()).count();
+        assert!(with_text >= 130, "{with_text} rules carry their wording");
     }
 }
