@@ -27,6 +27,7 @@
           <a role="menuitem" href="help.html">Help and user's manual</a>
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
           <a role="menuitem" href="help.html#h-road">What is coming next</a>
+          <button type="button" role="menuitem" id="vault-open" aria-haspopup="dialog">Key vault</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
         </div>
@@ -53,6 +54,7 @@
       <ul class="steps" id="steps"></ul>
       <div class="setup-actions">
         <button type="button" id="recheck">Check again</button>
+        <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
         <button type="button" class="go" id="enter" disabled>Open the studio</button>
         <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
       </div>
@@ -126,6 +128,61 @@
       <button type="button" class="ghost" id="about-close">Close</button>
     </div>
     <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
+  </dialog>
+  <!-- The key vault (Phase 1). Key values go in and never come back to this window: it only ever sees names. -->
+  <dialog class="about vault" id="vault-dlg" aria-labelledby="vault-h">
+    <div class="about__head">
+      <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg>
+      <h2 id="vault-h">Key vault</h2>
+      <span class="pill" id="vault-state" data-state="busy">Checking</span>
+    </div>
+    <p class="hint">Your own keys (GitHub, Render, email and the rest), kept encrypted on this computer with your passphrase (Argon2id and AES-256-GCM). Opening it, adding a key and removing one each need a fresh code from your authenticator app. The vault shuts itself after 15 minutes without use. Your agents never see a key.</p>
+
+    <form class="vault__pane" id="v-create" hidden>
+      <h3>Make your vault</h3>
+      <label>Passphrase (12 or more characters)<input id="v-pass1" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <label>Passphrase again<input id="v-pass2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <p class="hint">There is no way to recover a forgotten passphrase. Write it down somewhere safe.</p>
+      <button type="submit" class="go">Next: your authenticator app</button>
+    </form>
+
+    <form class="vault__pane" id="v-enrol" hidden>
+      <h3>Add DreamSuite to your authenticator app</h3>
+      <div class="vault__qr-row">
+        <svg id="v-qr" class="vault__qr" role="img" aria-label="QR code for your authenticator app"></svg>
+        <div>
+          <p class="hint">Scan this with your authenticator app (Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden or another), or type this key into it:</p>
+          <p class="vault__secret" id="v-secret"></p>
+        </div>
+      </div>
+      <label>The 6-digit code your app shows now<input id="v-code-enrol" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button type="submit" class="go">Make the vault</button>
+    </form>
+
+    <form class="vault__pane" id="v-unlock" hidden>
+      <h3>Open your vault</h3>
+      <label>Passphrase<input id="v-pass" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <label>Authenticator code<input id="v-code-unlock" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button type="submit" class="go">Open</button>
+    </form>
+
+    <div class="vault__pane" id="v-open" hidden>
+      <h3>Your keys <span class="sub" id="v-count"></span></h3>
+      <ul class="vault__keys" id="v-keys"></ul>
+      <form id="v-add" class="vault__add">
+        <label>Name<input id="v-name" placeholder="GITHUB_TOKEN" pattern="[A-Z_][A-Z0-9_]{0,63}" maxlength="64" autocomplete="off" spellcheck="false" required></label>
+        <label>Value<input id="v-value" type="password" maxlength="16384" autocomplete="off" required></label>
+        <label>Code from your app<input id="v-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+        <button type="submit" class="go">Add or replace</button>
+      </form>
+      <p class="hint">To remove a key, type a fresh code from your app above, then press its Remove.</p>
+    </div>
+
+    <p class="error" id="v-error" role="alert" hidden></p>
+    <div class="about__actions">
+      <button type="button" class="ghost" id="v-shut" hidden>Shut the vault</button>
+      <button type="button" class="ghost" id="vault-close">Close</button>
+    </div>
   </dialog>
 </body>
 </html>

@@ -1,5 +1,6 @@
-// The window's only script. It calls the app's two commands and draws what they return; it sends no arguments,
-// so nothing here can steer the engine. Text is set with textContent only (never HTML).
+// The window's main script. The engine, kit and game commands take no arguments, so nothing here can steer the engine.
+// The vault commands take only a passphrase, a code, a key's name and its value; key values never come back.
+// Text is set with textContent only (never HTML).
 'use strict';
 (() => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -230,6 +231,106 @@
     catch (err) { $('rel-count').textContent = ''; $('rel-cap').textContent = 'The release log could not be read: ' + String(err); }
   }
 
+  // THE KEY VAULT (Phase 1). Three panes by state: make one, open it, or use it. Fields that held a secret are cleared
+  // as soon as a step ends, whether it worked or not.
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const vdlg = $('vault-dlg');
+  const panes = ['v-create', 'v-enrol', 'v-unlock', 'v-open'];
+  function vPane(id) { panes.forEach((p) => { $(p).hidden = p !== id; }); }
+  function vError(err) { const e = $('v-error'); e.textContent = err ? String(err) : ''; e.hidden = !err; }
+  function vClear(...ids) { ids.forEach((id) => { $(id).value = ''; }); }
+  function vState(kind, words) { const p = $('vault-state'); p.dataset.state = kind; p.textContent = words; }
+  function drawQr(size, bits) {
+    const svg = $('v-qr');
+    const q = 2; // the quiet zone around the code, in modules
+    svg.setAttribute('viewBox', '0 0 ' + (size + 2 * q) + ' ' + (size + 2 * q));
+    svg.replaceChildren();
+    const bg = document.createElementNS(SVGNS, 'rect');
+    bg.setAttribute('width', size + 2 * q); bg.setAttribute('height', size + 2 * q); bg.setAttribute('fill', '#fff');
+    svg.append(bg);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (bits[y * size + x] !== '1') continue;
+      const r = document.createElementNS(SVGNS, 'rect');
+      r.setAttribute('x', x + q); r.setAttribute('y', y + q); r.setAttribute('width', 1); r.setAttribute('height', 1);
+      svg.append(r);
+    }
+  }
+  function drawVault(st) {
+    $('v-shut').hidden = !st.open;
+    if (st.open) {
+      vState('ok', 'Open');
+      vPane('v-open');
+      $('v-count').textContent = st.names.length === 1 ? '1 key' : st.names.length + ' keys';
+      const ul = $('v-keys');
+      ul.replaceChildren();
+      if (!st.names.length) { const li = document.createElement('li'); li.className = 'hint'; li.textContent = 'No keys yet. Add your first below.'; ul.append(li); }
+      st.names.forEach((name) => {
+        const li = document.createElement('li');
+        const n = document.createElement('code'); n.textContent = name;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'linkish'; b.textContent = 'Remove';
+        b.setAttribute('aria-label', 'Remove ' + name);
+        b.addEventListener('click', () => vRun(() => invoke('vault_remove', { name, code: $('v-code').value.trim() }), ['v-code']));
+        li.append(n, b);
+        ul.append(li);
+      });
+    } else if (st.exists) { vState('bad', 'Shut'); vPane('v-unlock'); }
+    else { vState('busy', 'Not made yet'); vPane('v-create'); }
+    if (st.wait_s > 0) vError('Too many wrong tries. Try again in ' + st.wait_s + ' s.');
+  }
+  let vBusy = false;
+  async function vRun(step, clear) {
+    if (vBusy) return;
+    vBusy = true;
+    vError('');
+    vdlg.setAttribute('aria-busy', 'true');
+    try { drawVault(await step()); }
+    catch (err) { vError(err); }
+    finally { vClear(...clear); vBusy = false; vdlg.removeAttribute('aria-busy'); }
+  }
+  async function openVault() {
+    $('menu').open = false;
+    vError('');
+    vdlg.showModal();
+    try { drawVault(await invoke('vault_status')); } catch (err) { vError(err); }
+  }
+  function wireVault() {
+    $('vault-open').addEventListener('click', openVault);
+    $('vault-open-setup').addEventListener('click', openVault);
+    $('vault-close').addEventListener('click', () => vdlg.close());
+    vdlg.addEventListener('click', (e) => { if (e.target === vdlg) vdlg.close(); });
+    $('v-shut').addEventListener('click', () => vRun(() => invoke('vault_close'), []));
+    $('v-create').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = $('v-pass1').value, b = $('v-pass2').value;
+      if (a !== b) { vClear('v-pass1', 'v-pass2'); vError('The two passphrases are not the same.'); return; }
+      if (vBusy) return;
+      vBusy = true; vError('');
+      try {
+        const en = await invoke('vault_create', { pass: a });
+        drawQr(en.qr_size, en.qr);
+        $('v-secret').textContent = en.secret.replace(/(.{4})/g, '$1 ').trim();
+        vPane('v-enrol');
+        $('v-code-enrol').focus();
+      } catch (err) { vError(err); }
+      finally { vClear('v-pass1', 'v-pass2'); vBusy = false; }
+    });
+    $('v-enrol').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await vRun(() => invoke('vault_confirm', { code: $('v-code-enrol').value.trim() }), ['v-code-enrol']);
+      if ($('v-open').hidden === false) { $('v-qr').replaceChildren(); $('v-secret').textContent = ''; }
+    });
+    $('v-unlock').addEventListener('submit', (e) => {
+      e.preventDefault();
+      vRun(() => invoke('vault_unlock', { pass: $('v-pass').value, code: $('v-code-unlock').value.trim() }), ['v-pass', 'v-code-unlock']);
+    });
+    $('v-add').addEventListener('submit', (e) => {
+      e.preventDefault();
+      vRun(() => invoke('vault_set', { name: $('v-name').value.trim(), value: $('v-value').value, code: $('v-code').value.trim() }), ['v-value', 'v-code']).then(() => { if ($('v-error').hidden) vClear('v-name'); });
+    });
+    // Closing the window's dialog drops anything typed but not sent, and the half-made enrolment picture.
+    vdlg.addEventListener('close', () => { vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code'); vError(''); });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     try {
@@ -238,6 +339,7 @@
       $('workspace').textContent = info.workspace;
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
+    wireVault();
     loadReleases();
     loadRules();
     $('enter').addEventListener('click', () => showStudio(true));

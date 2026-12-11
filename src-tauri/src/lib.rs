@@ -1,12 +1,15 @@
 //! DreamSuite Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
 //!
-//! The window can call exactly two commands (`app_info`, `engine_status`); neither takes an argument from the window,
-//! so nothing the page sends can choose a path, a program or a flag. See docs/THREAT-MODEL.md.
+//! The read-only commands take no argument from the window, so nothing the page sends can choose a path, a program or
+//! a flag. The vault commands (Phase 1) take only a passphrase, a six-digit code, a key's name and its value; the vault
+//! file's place is fixed by the app. See docs/THREAT-MODEL.md.
 
 pub mod engine;
 pub mod manifest;
 mod releases;
 mod rules;
+mod totp;
+mod vault;
 pub mod workspace;
 
 use serde::Serialize;
@@ -86,6 +89,62 @@ async fn kit_rules(app: tauri::AppHandle) -> Result<rules::Rules, String> {
         .map_err(|e| format!("the rules could not be read: {e}"))?
 }
 
+/// The key vault (Phase 1). It lives in the app's own data folder, never in the workspace the agents can read.
+type VaultState = std::sync::Arc<std::sync::Mutex<vault::Vault>>;
+
+fn vault_lock(v: &VaultState) -> Result<std::sync::MutexGuard<'_, vault::Vault>, String> {
+    v.lock().map_err(|_| "the vault stopped after an error; restart the app".to_string())
+}
+
+/// Runs a vault step off the UI thread: opening the vault derives its key with Argon2id (64 MiB, about a second).
+async fn vault_job<T: Send + 'static>(
+    v: tauri::State<'_, VaultState>,
+    f: impl FnOnce(&mut vault::Vault) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let v = v.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || f(&mut *vault_lock(&v)?))
+        .await
+        .map_err(|e| format!("the vault step stopped: {e}"))?
+}
+
+#[tauri::command]
+async fn vault_status(v: tauri::State<'_, VaultState>) -> Result<vault::Status, String> {
+    vault_job(v, |v| Ok(v.status())).await
+}
+
+#[tauri::command]
+async fn vault_create(v: tauri::State<'_, VaultState>, pass: String) -> Result<vault::Enrol, String> {
+    let pass = zeroize::Zeroizing::new(pass);
+    vault_job(v, move |v| v.create(&pass, "DreamSuite vault")).await
+}
+
+#[tauri::command]
+async fn vault_confirm(v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
+    vault_job(v, move |v| { v.confirm(&code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_unlock(v: tauri::State<'_, VaultState>, pass: String, code: String) -> Result<vault::Status, String> {
+    let pass = zeroize::Zeroizing::new(pass);
+    vault_job(v, move |v| { v.unlock(&pass, &code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_close(v: tauri::State<'_, VaultState>) -> Result<vault::Status, String> {
+    vault_job(v, |v| { v.lock(); Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_set(v: tauri::State<'_, VaultState>, name: String, value: String, code: String) -> Result<vault::Status, String> {
+    let value = zeroize::Zeroizing::new(value);
+    vault_job(v, move |v| { v.set(&name, &value, &code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_remove(v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
+    vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -97,7 +156,16 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game, kit_releases, kit_rules])
+        .setup(|app| {
+            let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
+            let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
+            app.manage(state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info, engine_status, open_game, kit_releases, kit_rules,
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove
+        ])
         .run(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio");
 }
