@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-popout-place"
+description = "Enables the popout_place command without any pre-configured scope."
+commands.allow = ["popout_place"]
+
+[[permission]]
+identifier = "deny-popout-place"
+description = "Denies the popout_place command without any pre-configured scope."
+commands.deny = ["popout_place"]

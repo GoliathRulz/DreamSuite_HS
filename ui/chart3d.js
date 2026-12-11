@@ -116,3 +116,86 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
     },
   };
 }
+
+// THE COLUMNS (Studio 2 step 6; Goliath, 2026-12-11: "3D charts as well on the other areas"): one column per bar of a
+// flat chart (a day, a week, a reading), its parts stacked bottom up in the flat chart's own colours, on a glowing
+// floor. Every column is scaled to the tallest, so heights compare; the flat view keeps the exact numbers.
+//
+//   const chart = await columns(canvas, { bars: [{ label, parts: [{ v, color }] }], reduced })
+//   chart.update(bars)   chart.dispose()
+const CW = 10, CH = 2.8;
+function columnObjects(bars) {
+  const g = new THREE.Group();
+  const n = Math.max(1, bars.length), slot = CW / n, w = Math.min(slot * 0.62, 0.9), d = Math.min(0.9, Math.max(0.35, w));
+  const max = Math.max(1e-9, ...bars.map((b) => b.parts.reduce((t, p) => t + (Number(p.v) || 0), 0)));
+  bars.forEach((b, i) => {
+    const x = -CW / 2 + slot * (i + 0.5);
+    let y = 0;
+    for (const p of b.parts) {
+      const v = Number(p.v) || 0;
+      if (v <= 0) continue;
+      const h = Math.max(0.02, (v / max) * CH);
+      const color = new THREE.Color(p.color);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, Math.max(0.01, h - 0.03), d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.82 }));
+      box.position.set(x, y + h / 2, 0);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: color.clone().lerp(new THREE.Color(0xffffff), 0.45) }));
+      edge.position.copy(box.position);
+      g.add(box, edge);
+      y += h;
+    }
+  });
+  return g;
+}
+
+export async function columns(canvas, { bars = [], reduced = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws with no WebGL: the caller keeps the flat chart
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 2, 0.1, 100);
+  const floor = new THREE.GridHelper(CW + 1.5, 14, 0x6c5fb8, 0x2f2768);
+  floor.material.transparent = true; floor.material.opacity = 0.55;
+  floor.scale.set(1, 1, 0.3);
+  scene.add(floor);
+  const holder = new THREE.Group();
+  scene.add(holder);
+  let yaw = -0.35, pitch = 0.3, dist = 8.2, touched = reduced, raf = 0, alive = true, drag = null, t = 0;
+  function build(list) {
+    for (const c of [...holder.children]) { holder.remove(c); disposeTree(c); }
+    holder.add(columnObjects(list));
+  }
+  function size() {
+    const w = canvas.clientWidth || 600, h = canvas.clientHeight || 220;
+    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+  }
+  function frame() {
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
+    if (!canvas.isConnected || canvas.offsetParent === null) return;
+    t += 1;
+    if (!touched) yaw = -0.35 + 0.28 * Math.sin(t / 420);   // a slow sway, never a full turn: the order stays readable
+    size();
+    camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), dist * Math.sin(pitch) + 0.4, dist * Math.cos(yaw) * Math.cos(pitch));
+    camera.lookAt(0, CH / 3, 0);
+    renderer.render(scene, camera);
+  }
+  const down = (e) => { touched = true; drag = { x: e.clientX, y: e.clientY, yaw, pitch }; canvas.setPointerCapture(e.pointerId); };
+  const move = (e) => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * 0.008; pitch = Math.max(0.05, Math.min(1.3, drag.pitch + (e.clientY - drag.y) * 0.006)); };
+  const up = () => { drag = null; };
+  const wheel = (e) => { e.preventDefault(); touched = true; dist = Math.max(5, Math.min(30, dist * (e.deltaY > 0 ? 1.08 : 0.93))); };
+  canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', wheel, { passive: false });
+  build(bars);
+  frame();
+  return {
+    update(list) { build(list); },
+    dispose() {
+      alive = false; cancelAnimationFrame(raf);
+      canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel);
+      disposeTree(scene); renderer.dispose();
+    },
+  };
+}

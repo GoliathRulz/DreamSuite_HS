@@ -108,6 +108,10 @@
   };
   const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
   let current = '';
+  // POP-OUT WINDOWS (Studio 2 step 7): a showing-only section in a window of its own (popout.rs). This page is the
+  // same in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
+  const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules'];
+  const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
   function go(view, focus) {
     if (!VIEWS[view]) view = 'home';
     current = view;
@@ -117,6 +121,7 @@
     $('view-title').textContent = title; $('view-blurb').textContent = blurb;
     $('banner').dataset.look = look; $('banner-img').src = 'art-' + look + '.webp';
     $('guide-tip').textContent = tip;
+    $('pop-out').hidden = !!POP || !POPS.includes(view);
     $('stage').scrollTop = 0;
     inStudio = view !== 'setup';
     if (view === 'home') lightLine(true);
@@ -374,6 +379,47 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  // 3D VIEWS ON THE CHARTS (Studio 2 step 6; Goliath, 2026-12-11: "3D charts as well on the other areas"). Every flat
+  // chart gets a 3D / Flat switch of its own; the flat chart is always drawn and stays the one for exact reading. The
+  // default comes from Settings (3D views, on unless turned off); a chart's own pick is remembered on this computer.
+  // With no WebGL the chart stays flat and says why.
+  const c3 = {};
+  const c3On = () => store.get('set.3d') !== '0';
+  const c3Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function c3Mode(id) { const m = store.get('c3.' + id); return m ? m === '3d' : c3On(); }
+  function c3Slot(id) {
+    if (c3[id]) return c3[id];
+    const svg = $(id), fig = svg.closest('figure');
+    const cv = document.createElement('canvas'); cv.className = 'c3'; cv.hidden = true;
+    cv.setAttribute('aria-label', 'This chart in 3D: drag to turn it, scroll to zoom. The flat view gives exact values.');
+    svg.after(cv);
+    const box = document.createElement('span'); box.className = 'c3-toggle'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Chart view');
+    const b3 = document.createElement('button'), bf = document.createElement('button');
+    b3.type = bf.type = 'button'; b3.className = bf.className = 'ghost tiny'; b3.textContent = '3D'; bf.textContent = 'Flat';
+    box.append(b3, bf);
+    const head = fig.querySelector('.chart__head');
+    if (head) head.append(box); else { const h = document.createElement('div'); h.className = 'chart__head c3-head'; h.append(box); fig.prepend(h); }
+    const s = c3[id] = { svg, cv, b3, bf, chart: null, bars: null, failed: false };
+    b3.addEventListener('click', () => { store.set('c3.' + id, '3d'); c3Show(id); });
+    bf.addEventListener('click', () => { store.set('c3.' + id, 'flat'); c3Show(id); });
+    return s;
+  }
+  async function c3Show(id) {
+    const s = c3[id];
+    const want = c3Mode(id) && !s.failed && !!s.bars;
+    s.b3.setAttribute('aria-pressed', String(want)); s.bf.setAttribute('aria-pressed', String(!want));
+    s.cv.hidden = !want; s.svg.style.display = want ? 'none' : '';
+    if (!want) return;
+    try {
+      if (!s.chart) { const m = await import('./chart3d.js'); s.chart = await m.columns(s.cv, { bars: s.bars, reduced: c3Reduced() }); }
+      else s.chart.update(s.bars);
+    } catch (err) {
+      s.failed = true; s.b3.disabled = true; s.b3.title = '3D needs WebGL, which this computer did not give: ' + String((err && err.message) || err);
+      s.cv.hidden = true; s.svg.style.display = '';
+      s.b3.setAttribute('aria-pressed', 'false'); s.bf.setAttribute('aria-pressed', 'true');
+    }
+  }
+  function feed3d(id, bars) { c3Slot(id).bars = bars; c3Show(id); }
   function weekStart(d) { const t = new Date(d + 'T00:00:00Z'); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day); return t; }
   function drawReleases(list) {
     $('rel-count').textContent = list.length + ' releases since ' + (list.length ? list[list.length - 1].date : '');
@@ -410,6 +456,7 @@
       const label = w.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
       svg.append(el('text', { class: 'axis', x: (x + bw / 2).toFixed(1), y: top + h + 20, 'text-anchor': 'middle' }, label));
     });
+    feed3d('rel-chart', weeks.map((w) => ({ label: w.start.toISOString().slice(0, 10), parts: [{ v: w.n, color: '#b9a3ff' }] })));
     $('rel-cap').textContent = 'Releases per week, last ' + WEEKS + ' weeks, from the kit\'s own change log.';
     drawRelKpis(list);
     wireRelFilters(list);
@@ -615,6 +662,8 @@
       (d) => d.pass + ' passed, ' + d.fail + ' failed' + (d.pass + d.fail ? ' (' + Math.round((d.pass / (d.pass + d.fail)) * 100) + '% passed)' : ''));
     bars($('speed-chart'), g.days, [{ cls: 'bar--speed', value: (d) => minsOf(d.gateMedian) }],
       (d) => d.gateMedian == null ? 'no gate run' : minsOf(d.gateMedian) + ' min median gate run' + (d.precheckMedian != null ? ', ' + minsOf(d.precheckMedian) + ' min precheck' : ''));
+    feed3d('qc-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: d.pass, color: '#2fa8c8' }, { v: d.fail, color: '#e86a7e' }] })));
+    feed3d('speed-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: minsOf(d.gateMedian) || 0, color: '#b9a3ff' }] })));
     const ol = $('slow-list');
     ol.replaceChildren();
     g.slowest.forEach((s) => {
@@ -1137,6 +1186,8 @@
     timeline($('cpu-chart'), hist.map((x) => ({ h: x.cpuH, o: x.cpuO })), 100, (x) => x.top ? '100%' : 'The harness ' + x.h.toFixed(1) + '%, rest ' + x.o.toFixed(1) + '%');
     timeline($('mem-chart'), hist.map((x) => ({ h: x.memH, o: x.memO })), 100, (x) => x.top ? '100%' : 'The harness ' + x.h.toFixed(1) + '%, rest ' + x.o.toFixed(1) + '%');
     timeline($('io-chart'), hist.map((x) => ({ h: x.ioH, o: x.ioO })), 0, (x) => x.top ? bytes(x.o) + '/s' : 'The harness ' + bytes(x.h) + '/s, rest ' + bytes(x.o) + '/s');
+    for (const [id, h, o] of [['cpu-chart', 'cpuH', 'cpuO'], ['mem-chart', 'memH', 'memO'], ['io-chart', 'ioH', 'ioO']])
+      feed3d(id, hist.map((x) => ({ parts: [{ v: x[h], color: '#e8689f' }, { v: x[o], color: '#9a86f5' }] })));
   }
   async function readPc() {
     if (pcBusy || document.hidden || $('pc').hidden) return;
@@ -1380,7 +1431,7 @@
   const PT_PAGE = 12;
   // the categorical palette, dark steps, in fixed order (validated against this surface: every check passes)
   const PT_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
-  let pt = null, ptAt = 0, ptOpen = null, ptTimer = 0, ptChart = null, ptFlat = store.get('pt.flat') === '1';
+  let pt = null, ptAt = 0, ptOpen = null, ptTimer = 0, ptChart = null, ptFlat = store.get('pt.flat') ? store.get('pt.flat') === '1' : store.get('set.3d') === '0';
   const ptWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
   function ptRows() {
     const g = $('pt-game').value, v = $('pt-verdict').value;
@@ -1521,7 +1572,7 @@
     kept: ['#00a888', 'Kept (unchanged)'], skip: ['#d28e05', 'Skipped'], idle: ['#5a5480', 'Not in this run'],
   };
   const LM_PAGE = 15;
-  let lm = null, lmAt = 0, lmPick = null, lmTimer = 0, lmMap = null, lmPos = {}, lmFlat = store.get('lm.flat') === '1';
+  let lm = null, lmAt = 0, lmPick = null, lmTimer = 0, lmMap = null, lmPos = {}, lmFlat = store.get('lm.flat') ? store.get('lm.flat') === '1' : store.get('set.3d') === '0';
   const lmSt = (n) => LM_STATE[n.state] || LM_STATE.idle;
   function lmShown() {
     const only = $('lm-only').value;
@@ -1667,8 +1718,42 @@
     document.addEventListener('linetab', (e) => { clearTimeout(lmTimer); if (e.detail === 'map') lmRead(); });
   }
 
+  async function startPop(view) {
+    document.body.classList.add('pop');
+    document.title = 'DreamSuite: ' + VIEWS[view][0];
+    wireDevices(); wirePlay(); wireMap();
+    if (view === 'rel') loadReleases();
+    if (view === 'rules') loadRules();
+    if (view === 'gate') loadGate();
+    go(view);
+    $('popbar').hidden = false;
+    const sel = $('pop-screen');
+    async function screens() {
+      try {
+        const list = await invoke('screens_list');
+        const was = sel.value;
+        sel.replaceChildren(...list.map((s) => new Option('Screen ' + (s.index + 1) + (s.primary ? ' (main)' : '') + ', ' + s.width + ' x ' + s.height, String(s.index))));
+        if ([...sel.options].some((o) => o.value === was)) sel.value = was;
+      } catch (err) { $('pop-msg').textContent = String(err); }
+    }
+    screens(); setInterval(screens, 10000);   // a headset's screens come and go
+    $('pop-fill').addEventListener('click', () => {
+      $('pop-msg').textContent = '';
+      invoke('popout_place', { view, screen: Number(sel.value) }).catch((err) => { $('pop-msg').textContent = String(err); });
+    });
+    const emit = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.emit;
+    let sent = 0;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => {
+      if (emit && Date.now() - sent > 30000) { sent = Date.now(); Promise.resolve(emit('ds-input', null)).catch(() => {}); }
+    }, { passive: true, capture: true }));
+    // the app hides popped windows when it locks; this curtain covers one that is still in view
+    const curtain = async () => { try { $('pop-curtain').hidden = !(await invoke('lock_status')).locked; } catch (e) { /* tried again soon */ } };
+    curtain(); setInterval(curtain, 5000);
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
+    if (POP) { startPop(POP); return; }
     let info = null;
     try {
       info = await invoke('app_info');
@@ -1684,6 +1769,23 @@
     wireDevices();
     wirePlay();
     wireMap();
+    $('pop-out').addEventListener('click', () => {
+      $('pop-err').hidden = true;
+      invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });
+    });
+    // input in a popped window counts as being here, for the screen lock's quiet time
+    if (listen) listen('ds-input', () => { lastInput = Date.now(); });
+    $('set-3d').checked = c3On();
+    $('set-3d').addEventListener('change', () => {
+      const on = $('set-3d').checked;
+      store.set('set.3d', on ? '1' : '0');
+      // the switch sets every chart at once; a chart's own 3D / Flat pick can change it again after
+      for (const id of Object.keys(c3)) { store.set('c3.' + id, on ? '3d' : 'flat'); c3Show(id); }
+      for (const k of ['pt.flat', 'lm.flat']) store.set(k, on ? '0' : '1');
+      ptFlat = !on; lmFlat = !on;
+      if (ptOpen) ptCharts(ptOpen);
+      if (lm) lmDraw();
+    });
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });

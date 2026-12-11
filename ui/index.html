@@ -91,7 +91,14 @@
           <h2 id="view-title">Home</h2>
           <p id="view-blurb"></p>
         </div>
+        <button type="button" class="banner__pop" id="pop-out" hidden title="Open this section in a window of its own, to place on any screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pop out</button>
       </div>
+      <div class="popbar" id="popbar" hidden>
+        <label>Screen <select id="pop-screen"></select></label>
+        <button type="button" class="ghost" id="pop-fill">Fill that screen</button>
+        <span class="hint" id="pop-msg" role="status"></span>
+      </div>
+      <p class="error" id="pop-err" role="alert" hidden></p>
       <div class="views">
       <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
         <h2 class="sr" id="home-h">Home</h2>
@@ -493,9 +500,12 @@
             </div>
             <p class="error" id="sp-err" role="alert" hidden></p>
           </div>
-          <div class="card">
+          <div class="card form">
             <h3>3D and VR</h3>
-            <p class="hint">Being built: switches for 3D charts and for VR mode, which turns on by itself when a Meta Quest is connected through Mixed Reality Link.</p>
+            <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
+            <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
+            <label class="switch"><input type="checkbox" id="set-vr" disabled> VR mode</label>
+            <p class="hint">Off. VR mode is being built: the app's windows on the screens a Meta Quest 3 shows through Windows Mixed Reality Link. This switch goes live with it, and shows up front when a headset is connected.</p>
           </div>
         </div>
       </section>
@@ -516,6 +526,7 @@
       </aside>
     </main>
   </div>
+  <div class="pop-curtain" id="pop-curtain" hidden><p>The studio is locked. Open it in the main window to go on.</p></div>
   <footer class="statusbar" aria-label="Status">
     <span id="sb-engine">Engine: checking</span>
     <span id="sb-ws"></span>

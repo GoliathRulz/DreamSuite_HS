@@ -1,0 +1,92 @@
+//! Pop-out windows (Studio 2 step 7; Goliath, 2026-12-11: "full multi monitor support. Modular windows that can pop
+//! out and be repositioned on desktop and in VR"). A section of the studio opens in a window of its own, which the
+//! user can drag to any screen or send there from its header. Windows Mixed Reality Link shows a Meta Quest 3's
+//! virtual screens to Windows as real monitors, so the same windows go into the headset.
+//!
+//! Only the sections listed here pop out, each in at most one window labelled `pop-<section>`; the page names a
+//! section, never a path or an address. A popped window loads the app's own page and may move only within it. It holds
+//! the read-only permissions of its section (capabilities/popout.json), never a key, the vault, setup or the lock's
+//! settings. Where each window was is kept in settings.json and used again only when it still lies on a screen.
+
+use serde::{Deserialize, Serialize};
+
+/// The sections that pop out: the ones that only show things.
+pub const VIEWS: [(&str, &str); 7] = [
+    ("gate", "Gate health"), ("rel", "Releases"), ("pc", "This machine"), ("play", "Play tester"),
+    ("map", "Logic map"), ("devices", "Device review"), ("rules", "Rules"),
+];
+
+/// The window label for a section, or an error for anything not on the list.
+pub fn label(view: &str) -> Result<String, String> {
+    if VIEWS.iter().any(|(v, _)| *v == view) { Ok(format!("pop-{view}")) } else { Err("That section does not pop out.".into()) }
+}
+
+pub fn title(view: &str) -> String {
+    let name = VIEWS.iter().find(|(v, _)| *v == view).map(|(_, n)| *n).unwrap_or("Section");
+    format!("DreamSuite: {name}")
+}
+
+/// A window's last place, in physical pixels.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct Place { pub x: i32, pub y: i32, pub w: u32, pub h: u32, #[serde(default)] pub max: bool }
+
+/// A screen, as the page sees it.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Screen { pub index: u32, pub name: String, pub x: i32, pub y: i32, pub width: u32, pub height: u32, pub primary: bool }
+
+/// A kept place is used only when its title bar's corner lies on a screen now (a screen may have been unplugged, or
+/// a headset taken off) and its size is sane.
+pub fn fits(p: &Place, screens: &[Screen]) -> bool {
+    if p.w < 320 || p.h < 240 || p.w > 16384 || p.h > 16384 { return false; }
+    let (cx, cy) = (p.x as i64 + 40, p.y as i64 + 20);
+    screens.iter().any(|s| cx >= s.x as i64 && cy >= s.y as i64 && cx < s.x as i64 + s.width as i64 && cy < s.y as i64 + s.height as i64)
+}
+
+/// Navigation a popped window may make: the app's own page only (tauri://localhost, or http(s)://tauri.localhost on
+/// Windows).
+pub fn own_page(u: &tauri::Url) -> bool {
+    u.scheme() == "tauri" || (matches!(u.scheme(), "http" | "https") && u.host_str() == Some("tauri.localhost"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_listed_sections_pop_out() {
+        assert_eq!(label("gate").unwrap(), "pop-gate");
+        for bad in ["", "keys", "settings", "setup", "../x", "gate?x", "pop-gate", "admin"] { assert!(label(bad).is_err(), "{bad}"); }
+    }
+
+    #[test]
+    fn a_kept_place_must_still_be_on_a_screen() {
+        let s = vec![Screen { index: 0, name: "a".into(), x: 0, y: 0, width: 1920, height: 1080, primary: true },
+                     Screen { index: 1, name: "b".into(), x: 1920, y: 0, width: 2560, height: 1440, primary: false }];
+        assert!(fits(&Place { x: 100, y: 100, w: 900, h: 600, max: false }, &s));
+        assert!(fits(&Place { x: 2000, y: 50, w: 900, h: 600, max: false }, &s));
+        assert!(!fits(&Place { x: 5000, y: 50, w: 900, h: 600, max: false }, &s));
+        assert!(!fits(&Place { x: 100, y: 100, w: 10, h: 600, max: false }, &s));
+        assert!(!fits(&Place { x: -3000, y: 100, w: 900, h: 600, max: false }, &s));
+    }
+
+    /// A popped window may only show things: its capability names only these permissions, for pop-* windows only.
+    #[test]
+    fn popped_windows_hold_read_only_permissions() {
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../capabilities/popout.json")).unwrap();
+        assert_eq!(cap["windows"], serde_json::json!(["pop-*"]));
+        let ok = ["core:event:default", "core:window:default", "allow-app-info", "allow-kit-releases", "allow-kit-rules",
+            "allow-gate-stats", "allow-devices-view", "allow-devices-shot", "allow-playtest-view", "allow-playtest-run",
+            "allow-playtest-shot", "allow-logicmap-view", "allow-drive-space", "allow-machine-health", "allow-lock-status",
+            "allow-screens-list", "allow-popout-place"];
+        for p in cap["permissions"].as_array().unwrap() { assert!(ok.contains(&p.as_str().unwrap()), "{p}"); }
+    }
+
+    #[test]
+    fn a_popped_window_stays_on_the_app_page() {
+        assert!(own_page(&tauri::Url::parse("tauri://localhost/index.html?pop=gate").unwrap()));
+        assert!(own_page(&tauri::Url::parse("http://tauri.localhost/index.html?pop=gate").unwrap()));
+        assert!(!own_page(&tauri::Url::parse("https://example.com/").unwrap()));
+        assert!(!own_page(&tauri::Url::parse("http://127.0.0.1:9/").unwrap()));
+        assert!(!own_page(&tauri::Url::parse("file:///C:/x.html").unwrap()));
+    }
+}

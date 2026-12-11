@@ -19,6 +19,9 @@ pub struct Settings {
     /// Updates the user chose Later for, by source id: the version they put off (asked again on a newer one).
     #[serde(default)]
     pub deferred: std::collections::BTreeMap<String, String>,
+    /// Where each popped-out section's window was last (Studio 2 step 7), by section id.
+    #[serde(default)]
+    pub windows: std::collections::BTreeMap<String, crate::popout::Place>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

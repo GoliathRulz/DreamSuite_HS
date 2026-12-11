@@ -159,6 +159,19 @@ seconds, its last result and what it is tied to; click a name there to jump to i
 on a page. **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
 links** to see only the arrows. The table lists every suite, failed and running first, 15 at a time.
 
+### Pop-out windows
+
+Seven sections can leave the studio for a window of their own: Gate health, Releases, This machine, Play tester, Logic
+map, Device review and Rules. Press **Pop out** at the top right of the section's banner. The window shows that section
+alone; drag it to any screen, or pick a **Screen** in its bar and press **Fill that screen**. Each section opens in one
+window at most (pressing Pop out again brings it forward), and the app remembers where each window was, so it opens
+there next time if that screen is still connected. A Meta Quest 3 connected through Windows Mixed Reality Link gives
+Windows extra screens, and the same windows go onto those.
+
+Popped windows only show things: keys, setup, Settings and the Admin stay in the main window. When the studio locks,
+every popped window hides and comes back when you open the lock. Closing the main window closes them all. Working in a
+popped window counts as being at the computer for the idle lock.
+
 ### Device review
 
 How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
@@ -196,7 +209,14 @@ Whether your key vault is made and open. See section 7.
 
 ### Settings
 
-The screen lock (section 8). 3D chart and VR mode switches are being built here.
+The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
+
+- **3D views on the charts** (on to start with): every chart opens in 3D. Gate health, Releases and This machine draw
+  their bars as 3D columns in the flat chart's own colours (drag to turn, scroll to zoom); the Play tester shows its
+  walls and the Logic map its cloud. Each chart has its own **3D** and **Flat** buttons, remembered on this computer,
+  and the flat chart always has the exact numbers. Turning the switch off (or on) sets every chart at once. A computer
+  with no 3D graphics (WebGL) keeps every chart flat and says why on the 3D button.
+- **VR mode** stays off and greyed out until VR mode is built (section 14).
 
 ### Help
 
@@ -321,9 +341,8 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 ## 14. Coming next
 
 Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
-Reactor and the VR test yard); 3D views on the other charts; windows you can pull out onto any monitor; and optional
-VR with a Meta Quest 3 (the PC's screens in the headset through Mixed Reality Link, later room-scale through Meta
-Horizon Link).
+Reactor and the VR test yard); and optional VR with a Meta Quest 3 (a VR mode for the PC's screens in the headset
+through Mixed Reality Link, later room-scale through Meta Horizon Link).
 
 ## Credits
 

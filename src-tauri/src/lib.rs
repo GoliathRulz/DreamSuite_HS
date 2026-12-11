@@ -9,6 +9,7 @@ pub mod engine;
 pub mod manifest;
 mod machine;
 mod place;
+mod popout;
 mod releases;
 mod rules;
 mod speech;
@@ -555,14 +556,22 @@ async fn lock_status(lk: tauri::State<'_, LockState>) -> Result<lock::Status, St
 }
 
 #[tauri::command]
-async fn lock_now(lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
-    lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await
+async fn lock_now(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
+    let st = lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await?;
+    if st.locked { popouts_shown(&app, false); }
+    Ok(st)
 }
 
 /// Ways in: "secret" (the PIN or passcode in `value`), "code" (an authenticator code in `value`, only while the vault
 /// is open), "vault" (the vault's passphrase in `value` and a code in `code`; it opens the vault too).
 #[tauri::command]
-async fn lock_open(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
+async fn lock_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
+    let st = lock_open_way(lk, v, way, value, code).await?;
+    if !st.locked { popouts_shown(&app, true); }
+    Ok(st)
+}
+
+async fn lock_open_way(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
     let value = zeroize::Zeroizing::new(value);
     match way.as_str() {
         "secret" => lock_job(lk.inner(), move |l| { l.open_with_secret(&value)?; Ok(l.status()) }).await,
@@ -605,6 +614,91 @@ async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, curre
     unlocked(lk)?;
     lock_job(lk, move |l| if l.on() { l.open_with_secret(&current) } else { Ok(()) }).await?;
     vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await
+}
+
+// POP-OUT WINDOWS (popout.rs, Studio 2 step 7): a showing-only section in a window of its own, on any screen.
+fn screens_of(app: &tauri::AppHandle) -> Vec<popout::Screen> {
+    let w = match app.get_webview_window("main") { Some(w) => w, None => return Vec::new() };
+    let primary = w.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
+    w.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| popout::Screen {
+        index: i as u32,
+        name: m.name().cloned().unwrap_or_else(|| format!("Screen {}", i + 1)).chars().take(60).collect(),
+        x: m.position().x, y: m.position().y, width: m.size().width, height: m.size().height,
+        primary: primary == Some((m.position().x, m.position().y)),
+    }).collect()
+}
+
+static PLACE_SAVED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Keeps a popped window's place (at most twice a second while it is dragged, and always as it closes).
+fn keep_place(app: &tauri::AppHandle, view: &str, w: &tauri::WebviewWindow, now: bool) {
+    if !now {
+        let mut last = match PLACE_SAVED.lock() { Ok(l) => l, Err(_) => return };
+        if last.map(|t| t.elapsed() < std::time::Duration::from_millis(500)).unwrap_or(false) { return; }
+        *last = Some(std::time::Instant::now());
+    }
+    let (Ok(pos), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
+    let max = w.is_maximized().unwrap_or(false);
+    let Ok(file) = settings_file(app) else { return };
+    let mut s = place::read(&file);
+    s.windows.insert(view.to_string(), popout::Place { x: pos.x, y: pos.y, w: size.width, h: size.height, max });
+    let _ = place::write(&file, &s);
+}
+
+/// Opens a section in its own window, or brings its window forward. The page names the section only.
+#[tauri::command]
+async fn popout_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, view: String) -> Result<(), String> {
+    unlocked(lk.inner())?;
+    let label = popout::label(&view)?;
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize(); let _ = w.show();
+        return w.set_focus().map_err(|e| format!("could not bring the window forward: {e}"));
+    }
+    let url = tauri::WebviewUrl::App(format!("index.html?pop={view}").into());
+    let w = tauri::WebviewWindowBuilder::new(&app, &label, url)
+        .title(popout::title(&view))
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(520.0, 380.0)
+        .on_navigation(popout::own_page)
+        .build()
+        .map_err(|e| format!("could not open the window: {e}"))?;
+    let kept = place::read(&settings_file(&app)?).windows.get(&view).copied();
+    if let Some(p) = kept.filter(|p| popout::fits(p, &screens_of(&app))) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(p.x, p.y));
+        let _ = w.set_size(tauri::PhysicalSize::new(p.w, p.h));
+        if p.max { let _ = w.maximize(); }
+    }
+    let (a, v, ww) = (app.clone(), view.clone(), w.clone());
+    w.on_window_event(move |e| match e {
+        tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => keep_place(&a, &v, &ww, false),
+        tauri::WindowEvent::CloseRequested { .. } => keep_place(&a, &v, &ww, true),
+        _ => {}
+    });
+    Ok(())
+}
+
+/// The screens Windows has now (a Meta Quest's virtual screens through Mixed Reality Link count as screens).
+#[tauri::command]
+fn screens_list(app: tauri::AppHandle) -> Vec<popout::Screen> { screens_of(&app) }
+
+/// Sends a popped section's window to a screen, filling it. Section and screen by id and number only.
+#[tauri::command]
+fn popout_place(app: tauri::AppHandle, view: String, screen: u32) -> Result<(), String> {
+    let label = popout::label(&view)?;
+    let w = app.get_webview_window(&label).ok_or("That window is not open.")?;
+    let s = screens_of(&app).into_iter().find(|s| s.index == screen).ok_or("There is no such screen now.")?;
+    let _ = w.unmaximize();
+    w.set_position(tauri::PhysicalPosition::new(s.x + 40, s.y + 40)).map_err(|e| format!("could not move the window: {e}"))?;
+    w.maximize().map_err(|e| format!("could not fill the screen: {e}"))?;
+    keep_place(&app, &view, &w, true);
+    Ok(())
+}
+
+/// Hides (locked) or shows again (opened) every popped window, so a lock covers every screen.
+fn popouts_shown(app: &tauri::AppHandle, shown: bool) {
+    for (label, w) in app.webview_windows() {
+        if label.starts_with("pop-") { let _ = if shown { w.show() } else { w.hide() }; }
+    }
 }
 
 // THE ADMIN (admin.rs): the kit's generic ActionHub, for the workspace's project, in a window of its own.
@@ -823,12 +917,19 @@ pub fn run() {
                     if g.engine.as_ref().map(|e| e.last.elapsed() > speech::IDLE).unwrap_or(false) { g.engine = None; }
                 }
             });
+            // Closing the main window closes every popped-out section with it.
+            if let Some(main) = app.get_webview_window("main") {
+                let h = app.handle().clone();
+                main.on_window_event(move |e| if let tauri::WindowEvent::CloseRequested { .. } = e {
+                    for (label, w) in h.webview_windows() { if label.starts_with("pop-") { let _ = w.close(); } }
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,
