@@ -270,8 +270,9 @@ jobs:
               sleep 1
             done
           }
-          # The likely reds first (LESSONS.md P-27): the order the select step chose, every suite, security first.
-          for s in $(node harness/bin/proven-suites.mjs order); do
+          # The likely reds first (LESSONS.md P-27): the order the select step chose, every suite, security first; the
+          # needs-idle suites back to back, so their lanes drain once and not once each (T-39).
+          for s in $(node harness/bin/proven-suites.mjs order | node harness/bin/suite-cost.mjs together); do
             if [[ " ${HARNESS_KEPT:-} " == *" $s "* ]]; then
               read -r _ from at < <(grep -m1 "^$s " "$RUNNER_TEMP/harness-proven/reused.txt") || true
               echo "$s: kept, every file it reads is unchanged since $from ($at)"

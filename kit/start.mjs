@@ -7,7 +7,7 @@
 //
 // THE STEPS: 1 this machine (Node, git), 2 install the kit, 3 the project (name, branch, production marker), 4 the
 // Admin's tiles, 5 the owner (made on the Admin itself), 6 where the checks run, 7 the AI roles, 8 GitHub's settings,
-// 9 the proof (the kit's selftest), then a one-page report in harness/SETUP-REPORT.md. Stop at any step and run this
+// 9 device review (a project with pages gets the device size walk as its check:devices suite), 10 the proof (the kit's selftest), then a one-page report in harness/SETUP-REPORT.md. Stop at any step and run this
 // again: the page starts where you are, because each step's state is read from the repository, not remembered.
 //
 // THE LOCKS: the page listens on 127.0.0.1 only and answers only a request addressed to 127.0.0.1 or localhost on its
@@ -46,6 +46,38 @@ export function githubOf(target) {
   return m ? { owner: m[1], repo: m[2] } : null;
 }
 
+/** The project's pages, if it has any: the first folder of the usual ones holding an index.html, or null. */
+export const PAGE_FOLDERS = ['public', 'static', 'www', 'dist', 'build', 'site', 'web', 'src', 'app', '.'];
+export function interfaceOf(target) {
+  for (const f of PAGE_FOLDERS) if (fs.existsSync(path.join(target, f, 'index.html'))) return { folder: f, page: '/' };
+  return null;
+}
+const DEVICES_SUITE = 'check:devices';
+const DEVICES_SCRIPT = 'node harness/adaptive/adaptive-run.mjs --config adaptive.config.mjs';
+/** Device review as the repository has it: the config, the script and the suite. */
+export function devicesOf(target) {
+  let scripts = {};
+  try { scripts = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')).scripts || {}; } catch (err) { scripts = {}; }
+  const cfg = readJson(path.join(target, 'harness.config.json')) || {};
+  const inSuites = cfg.suites === 'package.json' ? !!scripts[DEVICES_SUITE] : Array.isArray(cfg.suites) && cfg.suites.includes(DEVICES_SUITE);
+  return { config: fs.existsSync(path.join(target, 'adaptive.config.mjs')), script: !!scripts[DEVICES_SUITE], suite: inSuites };
+}
+/** The device walk's starting config for a folder of static pages: every value a plain string, nothing run from it. */
+export function devicesConfig(name, ui) {
+  const q = (v) => JSON.stringify(String(v));
+  return ['// adaptive.config.mjs - device review (the kit\'s size walk, harness/adaptive/README.md). Written by the setup page;',
+    '// yours to change: add every screen and state people reach (ADAPTIVE-FRAMEWORK.md section 6). For an app that needs',
+    '// its own server, start it and set baseUrl (127.0.0.1) in place of serve.',
+    'export default {',
+    '  name: ' + q(name) + ',',
+    '  build: process.env.GIT_COMMIT || \'\',',
+    '  serve: ' + q(ui.folder === '.' ? '.' : './' + ui.folder) + ',',
+    '  allowHosts: [],',
+    '  screens: [{ name: \'start\', path: ' + q(ui.page) + ' }],',
+    '  lessons: \'./adaptive-lessons.json\',',
+    '};', ''].join('\n');
+}
+
 /**
  * Every step and where it stands, read fresh from the repository: [{ id, title, state, detail }], state one of done,
  * todo or later (a part that arrives in a later kit version; it never blocks the steps after it).
@@ -79,6 +111,11 @@ export function steps(target) {
     { ai: { found: ai.found, problems: ai.problems, config: ai.config, roles: AI_ROLES, providers: PROVIDERS, keyEnv: DEFAULT_KEY_ENV } });
   const gh = githubOf(target);
   add('github', 'GitHub\'s settings', choices.github ? 'done' : 'todo', gh ? gh.owner + '/' + gh.repo : 'no GitHub remote named origin yet', { gh });
+  const ui = interfaceOf(target);
+  const dv = devicesOf(target);
+  add('devices', 'Device review', !ui || (dv.config && dv.script && dv.suite) ? 'done' : 'todo',
+    !ui ? 'no pages found (no index.html in ' + PAGE_FOLDERS.join(', ') + '): nothing to review' : dv.config && dv.script && dv.suite ? 'pages in ' + ui.folder + ': phones, tablets, laptops and desktops at every precheck and gate (' + DEVICES_SUITE + ')' : 'pages in ' + ui.folder + ', not reviewed on devices yet',
+    { ui, devices: dv });
   const report = fs.existsSync(path.join(target, 'harness', 'SETUP-REPORT.md'));
   add('proof', 'The proof', report && choices.proof ? 'done' : 'todo', report && choices.proof ? 'the selftest passed ' + choices.proof : 'not run yet');
   return out;
@@ -217,6 +254,27 @@ export function createSetup(opts) {
       return json(res, 200, { ok: true });
     }
     if (p === '/api/github') { save('github', true); return json(res, 200, { ok: true }); }
+    if (p === '/api/devices') {
+      // device review for a project with pages: the walk's config (never over yours), its script and its suite
+      if (!fs.existsSync(path.join(target, 'harness', 'adaptive', 'adaptive-run.mjs'))) return json(res, 409, { ok: false, reason: 'install-first' });
+      const ui = interfaceOf(target);
+      if (!ui) return json(res, 409, { ok: false, reason: 'no-pages' });
+      const cfgFile = path.join(target, 'harness.config.json');
+      const cfg = readJson(cfgFile);
+      if (!cfg) return json(res, 409, { ok: false, reason: 'install-first' });
+      const pkgFile = path.join(target, 'package.json');
+      const pkg = readJson(pkgFile) || {};
+      const done = [];
+      const conf = path.join(target, 'adaptive.config.mjs');
+      if (!fs.existsSync(conf)) { fs.writeFileSync(conf, devicesConfig(cfg.project || path.basename(target), ui)); done.push('adaptive.config.mjs'); }
+      pkg.scripts = pkg.scripts || {};
+      if (!pkg.scripts[DEVICES_SUITE]) { pkg.scripts[DEVICES_SUITE] = DEVICES_SCRIPT; writeJson(pkgFile, pkg); done.push('package.json ' + DEVICES_SUITE); }
+      if (Array.isArray(cfg.suites) && !cfg.suites.includes(DEVICES_SUITE)) { cfg.suites.push(DEVICES_SUITE); writeJson(cfgFile, cfg); done.push('harness.config.json suites'); }
+      const ign = path.join(target, '.gitignore');
+      const ignText = fs.existsSync(ign) ? fs.readFileSync(ign, 'utf8') : '';
+      if (!/^\/?adaptive-report\/?$/m.test(ignText)) { fs.writeFileSync(ign, ignText + (ignText && !ignText.endsWith('\n') ? '\n' : '') + 'adaptive-report/\n'); done.push('.gitignore adaptive-report/'); }
+      return json(res, 200, { ok: true, done, needs: 'npm i -D playwright && npx playwright install chromium' });
+    }
     if (p === '/api/proof') {
       if (!fs.existsSync(path.join(target, 'harness', 'selftest', 'run.mjs'))) return json(res, 409, { ok: false, reason: 'install-first' });
       if (proving) return json(res, 409, { ok: false, reason: 'running' });

@@ -39,6 +39,9 @@ import { checkoutBytesSelftest } from './checkout-bytes.mjs';
 import { headlessEnvironmentSelftest } from './headless-environment.mjs';
 import { greenReceiptSelftest } from './green-receipt.mjs';
 import { scopeSkipSelftest } from './scope-skip.mjs';
+import { harnessAskSelftest } from './harness-ask.mjs';
+import { speechSelftest } from './speech.mjs';
+import { speedSelftest } from './speed.mjs';
 import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
@@ -54,6 +57,9 @@ try {
   headlessEnvironmentSelftest(check);
   greenReceiptSelftest(check);
   scopeSkipSelftest(check);
+  harnessAskSelftest(check);
+  await speechSelftest(check);
+  await speedSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
     JSON.stringify(addedLiterals(['/old'], ['/old', '/new/a.jpg', '!/new/', '/new/*.png', '/dir/'])) === '["new/a.jpg"]');
@@ -192,6 +198,15 @@ try {
       && starts.filter((m) => m[1] === 's1' || m[1] === 's2').every((m) => m[2] === '0') && s5 && s5[2] === '0'
       && dones.some((m) => m[1] === 's3' && m[2] === 'FAIL') && (out.match(/out of s\d/g) || []).length === 7);
     } finally { fs.rmSync(lb, { recursive: true, force: true }); }
+  }
+  // THE NEEDS-IDLE SUITES TOGETHER (T-39): one drain of the lanes, not one each; every suite still runs.
+  {
+    const { idleTogether } = await import('../bin/suite-cost.mjs');
+    const o = idleTogether(['a', 'v1', 'b', 'c', 'v2', 'd', 'v3'], ['v1', 'v2', 'v3']);
+    check('idle together: the needs-idle suites run back to back where the first was, the rest in their order (T-39)', o.join(' ') === 'a v1 v2 v3 b c d');
+    const e = idleTogether(['s1', 'seal', 's2', 'x', 'v1', 'y', 'v2'], ['seal', 'v1', 'v2'], new Set(['s1', 'seal', 's2']));
+    check('  after the security block when there is one, a security suite that needs idle keeping its place', e.join(' ') === 's1 seal s2 v1 v2 x y');
+    check('  one alone, or none, changes nothing, and no suite is lost', idleTogether(['a', 'v', 'b'], ['v']).join(' ') === 'a v b' && idleTogether(['a', 'b'], []).join(' ') === 'a b' && o.length === 7);
   }
   // TEST WHAT WILL LAND (P-34): the plan for a test merge built on an older default branch.
   {

@@ -319,6 +319,27 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     .map_err(|e| format!("the gate count stopped: {e}"))?
 }
 
+/// Device review (Studio 2 step 3): the project's last device size walk and headset pictures. No argument; read only.
+#[tauri::command]
+async fn devices_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::devices_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the device review stopped: {e}"))?
+}
+
+/// One device review picture as base64 PNG: `kind` is "walk" or "vr", `i` its number in the view's list. Never a path.
+#[tauri::command]
+async fn devices_shot(app: tauri::AppHandle, kind: String, i: u32) -> Result<Option<String>, String> {
+    if kind != "walk" && kind != "vr" { return Err("not a kind of picture".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::devices_shot(&node, &kit, &ws, &kind, i) })
+        .await.map_err(|e| format!("the picture stopped: {e}"))?
+}
+
 type MonitorState = std::sync::Arc<std::sync::Mutex<Option<machine::Monitor>>>;
 
 fn with_monitor<T: Send + 'static>(m: MonitorState, f: impl FnOnce(&mut machine::Monitor) -> T + Send + 'static) -> Result<T, String> {
@@ -765,7 +786,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

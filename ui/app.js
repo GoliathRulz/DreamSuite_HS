@@ -18,7 +18,7 @@
 
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
 
-  const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'proof'];
+  const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'];
   // The kit's own instructions for the steps the app cannot do yet (kit setup/setup.js, version 2.0.0), shortened.
   const HOWTO = {
     owner: ['The owner is the one account that runs the Admin. You make it on the Admin itself, so your password never passes through the app.',
@@ -97,6 +97,7 @@
     reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
     rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
     admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
+    devices: ['Device review', 'Your pages as phones, tablets, laptops and desktops, from the last check.', 'dawn', 'Red means something blocks people on that device. Press a picture to see it full size.'],
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
     keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
@@ -1311,6 +1312,67 @@
     document.addEventListener('linetab', (e) => { if (e.detail === 'admin') admRead(); });
   }
 
+  // DEVICE REVIEW (Studio 2 step 3): the project's last device size walk, read through the kit. Pictures by number.
+  const DV_PAGE = 12;
+  let dv = null, dvAt = 0;
+  function dvRows() {
+    const g = $('dv-group').value, s = $('dv-screen').value, only = $('dv-only').checked;
+    return dv.rows.filter((r) => (!g || r.group === g) && (!s || r.screen === s) && (!only || r.p1 + r.p2 + r.p3 > 0));
+  }
+  async function dvPicture(kind, i, alt, into) {
+    try {
+      const b = await invoke('devices_shot', { kind, i });
+      if (!b) return;
+      const img = document.createElement('img'); img.className = 'dv-shot'; img.alt = alt; img.src = 'data:image/png;base64,' + b;
+      img.addEventListener('click', () => img.classList.toggle('big'));
+      into.prepend(img);
+    } catch (err) { /* the card keeps its words */ }
+  }
+  function dvDraw() {
+    const rows = dvRows();
+    const pages = Math.max(1, Math.ceil(rows.length / DV_PAGE)); dvAt = Math.min(dvAt, pages - 1);
+    const grid = $('dv-grid'); grid.replaceChildren();
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Nothing matches.'; grid.appendChild(p); }
+    rows.slice(dvAt * DV_PAGE, dvAt * DV_PAGE + DV_PAGE).forEach((r) => {
+      const c = document.createElement('article'); c.className = 'dv-card' + (r.p1 ? ' bad' : '');
+      const body = document.createElement('div');
+      const h = document.createElement('h4'); h.textContent = r.deviceName || r.device; body.appendChild(h);
+      const m = document.createElement('p'); m.className = 'hint'; m.textContent = r.group + ', ' + r.w + ' x ' + r.h + ', ' + r.screen; body.appendChild(m);
+      const pill = document.createElement('p'); pill.className = 'pill'; pill.dataset.state = r.p1 ? 'bad' : r.p2 ? 'warn' : 'ok';
+      pill.textContent = r.p1 + r.p2 + r.p3 ? r.p1 + ' blocking, ' + r.p2 + ' to fix, ' + r.p3 + ' small' : 'Nothing found'; body.appendChild(pill);
+      if (r.findings.length) { const ul = document.createElement('ul'); ul.className = 'hint plain'; r.findings.forEach((f) => { const li = document.createElement('li'); li.textContent = f.severity + ' ' + f.rule + ': ' + f.what; ul.appendChild(li); }); body.appendChild(ul); }
+      c.appendChild(body);
+      grid.appendChild(c);
+      if (r.shot) dvPicture('walk', r.i, (r.deviceName || r.device) + ', ' + r.screen, c);
+    });
+    $('dv-page').textContent = 'Page ' + (dvAt + 1) + ' of ' + pages;
+    $('dv-prev').disabled = dvAt === 0; $('dv-next').disabled = dvAt >= pages - 1;
+  }
+  async function dvRead() {
+    $('dv-err').hidden = true;
+    try { dv = await invoke('devices_view'); } catch (err) { $('dv-err').textContent = String(err); $('dv-err').hidden = false; return; }
+    const any = dv.found || dv.vr.length;
+    $('dv-empty').hidden = !!any; $('dv-list').hidden = !any;
+    if (!any) return;
+    $('dv-from').textContent = dv.found ? (dv.name ? dv.name + ', ' : '') + (dv.build ? 'build ' + dv.build + ', ' : '') + 'checked ' + new Date(dv.finished || dv.started).toLocaleString() : 'No size walk yet: only the headset pictures.';
+    const k = $('dv-kpis'); k.replaceChildren();
+    if (dv.found) [['Pictures', dv.rows.length], ['Blocking', dv.counts.p1], ['To fix', dv.counts.p2], ['Small', dv.counts.p3]].forEach(([a, b]) => { const li = document.createElement('li'); const x = document.createElement('span'); x.className = 'kpi__v'; x.textContent = String(b); const y = document.createElement('span'); y.className = 'kpi__l'; y.textContent = a; li.append(x, y); k.appendChild(li); });
+    for (const [id, key, all] of [['dv-group', 'group', 'Every device'], ['dv-screen', 'screen', 'Every screen']]) {
+      const sel = $(id); const was = sel.value; sel.replaceChildren(new Option(all, ''));
+      [...new Set(dv.rows.map((r) => r[key]))].forEach((v) => sel.appendChild(new Option(v, v))); sel.value = was;
+    }
+    dvAt = 0; dvDraw();
+    const vr = $('dv-vr'); vr.replaceChildren(); $('dv-vr-h').hidden = !dv.vr.length && !dv.vrOn;
+    if (!dv.vr.length && dv.vrOn) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'VR is on in this project: its headset checks keep pictures here when run with --shots vr-report.'; vr.appendChild(p); }
+    dv.vr.forEach((v) => { const c = document.createElement('article'); c.className = 'dv-card'; const h = document.createElement('h4'); h.textContent = v.name; c.appendChild(h); vr.appendChild(c); dvPicture('vr', v.i, v.name, c); });
+  }
+  function wireDevices() {
+    ['dv-group', 'dv-screen', 'dv-only'].forEach((id) => $(id).addEventListener('change', () => { dvAt = 0; dvDraw(); }));
+    $('dv-prev').addEventListener('click', () => { dvAt = Math.max(0, dvAt - 1); dvDraw(); });
+    $('dv-next').addEventListener('click', () => { dvAt += 1; dvDraw(); });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'devices') dvRead(); });
+  }
+
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     let info = null;
@@ -1325,6 +1387,7 @@
     wireLock();
     wireSpeech();
     wireAdmin();
+    wireDevices();
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });

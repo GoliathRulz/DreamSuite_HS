@@ -9,7 +9,9 @@
 //   "tokens": ["navigator.xr", ...] }. A changed file is in scope when a word of its path (split at / _ . -) is one of
 //   pathWords, when it matches a files entry (a leading "*/" matches any folder), or when its text before or after the
 //   change holds a token (so adding or removing the code that launches the feature both count). The scope file itself
-//   and a changed script line of a scoped suite count too.
+//   and a changed script line of a scoped suite count too. "notes": ["docs/changes/", ...] names folders (or files) of
+//   notes, handoffs and lessons: a note launches nothing, so its NAME never counts (a handoff file named for a VR fix is
+//   not the VR fix), though a listed launch file there still does (kit lesson P-38).
 //
 // What it never does: skip a suite that is not in the scope; skip when the change list is unknown; skip a suite whose
 // newest record is not a pass (a red stays red until it passes); or decide anything for a run that checks every suite.
@@ -33,12 +35,15 @@ export function scopeTouched(changed, scope, { text = () => null, scopeFile = nu
   const tokens = scope.tokens || [];
   // ignore: the rule's own code, named for the feature but launching nothing (the scope's tool, its kit part).
   const ignore = scope.ignore || [];
+  const notes = scope.notes || [];
   for (const f of changed) {
     // The rule's own bookkeeping is not the feature: the change that brings the scope file in, or a
     // new suite's script line, launches nothing. An edit of a scope that was already there still counts.
     if (scopeFile && f === scopeFile) { if (scopeFileNew) continue; return f + ' (the scope itself)'; }
     if (ignore.some((p) => globOk(p, f))) continue;
-    const w = pathWords(f).find((x) => words.has(x));
+    // A note's name says what it is about, not what it launches (P-38): "notes" folders never count by a path word.
+    const isNote = notes.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p));
+    const w = isNote ? null : pathWords(f).find((x) => words.has(x));
     if (w) return f + ' (its path names "' + w + '")';
     if (files.some((p) => globOk(p, f))) return f + ' (a file that launches it)';
   }

@@ -110,6 +110,7 @@ figcaption { font-size: 13.5px; color: var(--soft); margin-top: 8px; }
 .colophon .made img { width: 52px; height: 52px; border-radius: 50%; }
 .colophon .made b { color: #EEF1F6; }
 .colophon .made span { color: #8C96A7; }
+.colophon .made a.play { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 6px; background: #1F8A70; color: #fff; font-weight: 700; text-decoration: none; }
 .colophon .allgreen { display: flex; gap: 14px; margin: 26px 0 0; }
 .colophon .allgreen i { width: 34px; height: 34px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 18px rgba(61, 220, 132, 0.55); }
 

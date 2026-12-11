@@ -240,6 +240,57 @@
     box.appendChild(svg);
   }
 
+  // The speed chart (LESSONS.md P-40): each run a dot at its minutes, its allowance a tick above it; red when outside.
+  var MISS = { 'main-red': 'red on the default branch', flake: 'failed and passed on the same code', escape: 'green here, red at the gate',
+    'runner-red': 'red on the own runner', unchecked: 'gate after a red precheck', 'no-precheck': 'no precheck', runner: 'green on the own runner', double: 'double green' };
+  function drawSpeed(sp, lt) {
+    var box = $('speed');
+    box.textContent = '';
+    var pts = sp.points || [];
+    $('speed-sub').textContent = 'Each run\'s minutes against what its suites usually take there (allowance ' + sp.allowance.percent + '% and ' + sp.allowance.slack + ' minutes). A red dot is outside it: find its root cause (LESSONS.md P-40).';
+    if (!pts.length) box.appendChild(h('p', 'muted', 'No timed run in the last 14 days.'));
+    else {
+      var W = 760, H = 200, L = 40, B = 24, max = Math.max.apply(null, pts.map(function (p) { return Math.max(p.minutes, p.allowed || 0); })) || 1;
+      var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Run minutes for the last 14 days, against each run\'s allowance' });
+      var x = function (i) { return L + (pts.length === 1 ? (W - L) / 2 : i * (W - L - 12) / (pts.length - 1)); };
+      var y = function (m) { return H - B - (m / max) * (H - B - 12); };
+      [0, 0.5, 1].forEach(function (f) { svg.appendChild(s('line', { x1: L, x2: W, y1: y(max * f), y2: y(max * f), class: 'grid-line' })); svg.appendChild(svgText({ x: L - 6, y: y(max * f) + 4, class: 'axis-text', 'text-anchor': 'end' }, Math.round(max * f) + 'm')); });
+      pts.forEach(function (p, i) {
+        var g = s('g'); var t = s('title');
+        t.textContent = (p.pr ? '#' + p.pr + ' ' : '') + p.kind + ' on ' + p.place + ': ' + p.minutes + ' min' + (p.expected != null ? ', usual ' + p.expected + ', allowed ' + p.allowed : ', no usual time yet');
+        g.appendChild(t);
+        if (p.allowed != null) g.appendChild(s('line', { x1: x(i) - 5, x2: x(i) + 5, y1: y(p.allowed), y2: y(p.allowed), class: 'allow-tick' }));
+        g.appendChild(s('circle', { cx: x(i), cy: y(p.minutes), r: 5, class: 'speed-dot' + (p.outside ? ' out' : p.result === 'fail' ? ' fail' : '') }));
+        g.addEventListener('click', function () { openRun(p.run); });
+        svg.appendChild(g);
+      });
+      box.appendChild(svg);
+    }
+    var out = $('speed-out'); out.textContent = '';
+    (sp.outside || []).forEach(function (p) {
+      var li = h('li', 'link'); li.appendChild(h('span', 'mono', (p.pr ? '#' + p.pr + ' ' : '') + p.kind));
+      li.appendChild(h('span', 'muted', p.minutes + ' of ' + p.allowed + ' min' + (p.slow.length ? '; slower: ' + p.slow.map(function (x) { return x.s; }).join(', ') : '')));
+      li.addEventListener('click', function () { openRun(p.run); }); out.appendChild(li);
+    });
+    var d = sp.double;
+    $('double-num').textContent = d.percent == null ? 'Nothing to count yet' : d.percent + '% (' + d.green + ' of ' + d.counted + '; target ' + d.target + '%)';
+    var dl = $('double'); dl.textContent = '';
+    var misses = d.items.filter(function (x) { return x.kind !== 'double' && x.kind !== 'runner'; });
+    if (!misses.length) dl.appendChild(h('li', 'muted', d.counted ? 'Every pull request this week was double green.' : 'Nothing to count yet.'));
+    misses.forEach(function (x) {
+      var li = h('li', 'link'); li.appendChild(h('span', 'mono', x.pr ? '#' + x.pr : 'default branch'));
+      li.appendChild(h('span', 'muted', MISS[x.kind] + (x.failed.length ? ': ' + x.failed.join(', ') : '') + (x.open ? '' : ' (answered)')));
+      li.addEventListener('click', function () { openRun(x.run); }); dl.appendChild(li);
+    });
+    var ll = $('let-through'); ll.textContent = '';
+    if (!lt.length) ll.appendChild(h('li', 'muted', 'None. Good.'));
+    lt.forEach(function (x) {
+      var li = h('li', 'link'); li.appendChild(h('span', 'mono', x.s));
+      li.appendChild(h('span', 'muted', '#' + x.pr + ', ' + (x.how === 'passed-here' ? 'passed here' : 'not run here') + (x.open ? '' : ' (answered)')));
+      li.addEventListener('click', function () { openRun(x.run); }); ll.appendChild(li);
+    });
+  }
+
   // One run's time, suite by suite in the order they ran: where the minutes went, and which suite turned it red.
   function drawRunTime(r) {
     var box = $('detail-chart');
@@ -317,6 +368,7 @@
     });
 
     drawSlowest(st.slowest);
+    if (j.speed) drawSpeed(j.speed, j.letThrough || []);
     var fl = $('flaky');
     fl.textContent = '';
     if (!st.flaky.length) fl.appendChild(h('li', 'muted', 'None. Good.'));

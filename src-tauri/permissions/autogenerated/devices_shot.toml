@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-devices-shot"
+description = "Enables the devices_shot command without any pre-configured scope."
+commands.allow = ["devices_shot"]
+
+[[permission]]
+identifier = "deny-devices-shot"
+description = "Denies the devices_shot command without any pre-configured scope."
+commands.deny = ["devices_shot"]

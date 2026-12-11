@@ -59,6 +59,7 @@
         <button type="button" class="nav__b" data-go="line" data-tone="teal" title="The line"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 18h18v2H3z"/><path d="M3 18h18M6 18V10l6-5 6 5v8M10 18v-4h4v4"/></svg></span><span class="nav__l">The line</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="suites" data-tone="teal" title="Suites"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="nav__l">Suites</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="speed" data-tone="teal" title="Speed"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 18a8 8 0 0 1 16 0z"/><path d="M4 18a8 8 0 0 1 16 0M12 18l4-5"/></svg></span><span class="nav__l">Speed</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="devices" data-tone="teal" title="Device review"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 6h12v10H3zM17 9h4v10h-4z"/><path d="M3 6h12v10H3zM7 20h4M9 16v4M17 9h4v10h-4zM19 16h.01"/></svg></span><span class="nav__l">Device review</span></button>
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-people" data-grp="people"><span>People</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-people">
@@ -273,7 +274,7 @@
         <h2 class="sr" id="h-suites">Suites</h2>
         <div class="coming__card">
           <p class="coming__tag">Being built</p>
-          <p>Slowest and flaky come from the kit's Console; "let through" is built into the kit first.</p>
+          <p>Slowest, flaky and let through are in the kit's Console (2.4.0): open the Admin. Its own screen here comes next.</p>
           <ul><li>Every suite, sorted and paged</li><li>The slowest and the flaky ones</li><li>Ones let through to GitHub (to be built into the kit first)</li></ul>
         </div>
       </section>
@@ -281,8 +282,26 @@
         <h2 class="sr" id="h-speed">Speed</h2>
         <div class="coming__card">
           <p class="coming__tag">Being built</p>
-          <p>Not in the kit yet: built into the kit first, so every kit user gets it, then shown here.</p>
+          <p>Now in the kit (2.4.0): the Console in the Admin shows the speed chart, double green and the let-through list today. Its own screen here comes next.</p>
           <ul><li>The merge line's pace</li><li>Speed and double green, and runs that were not double green</li><li>Past the allowance, and where the time went</li></ul>
+        </div>
+      </section>
+      <section class="view devices" data-view="devices" aria-labelledby="h-devices" hidden>
+        <h2 class="sr" id="h-devices">Device review</h2>
+        <p class="hint" id="dv-empty" hidden>No device review yet. A project with pages gets it from Set it up: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
+        <p class="error" id="dv-err" role="alert" hidden></p>
+        <div id="dv-list" hidden>
+          <p class="sub" id="dv-from"></p>
+          <ul class="kpis" id="dv-kpis"></ul>
+          <div class="dv-filters">
+            <label>Kind <select id="dv-group"><option value="">Every device</option></select></label>
+            <label>Screen <select id="dv-screen"><option value="">Every screen</option></select></label>
+            <label class="dv-only"><input type="checkbox" id="dv-only"> Only with findings</label>
+          </div>
+          <div class="dv-grid" id="dv-grid"></div>
+          <div class="dv-pager"><button type="button" class="ghost" id="dv-prev">Back</button><span id="dv-page"></span><button type="button" class="ghost" id="dv-next">Next</button></div>
+          <h3 id="dv-vr-h" hidden>Headsets (VR checks)</h3>
+          <div class="dv-grid" id="dv-vr"></div>
         </div>
       </section>
       <section class="view coming" data-view="team" aria-labelledby="h-team" hidden>
@@ -297,7 +316,7 @@
         <h2 class="sr" id="h-chan">Channels</h2>
         <div class="coming__card">
           <p class="coming__tag">Being built</p>
-          <p>The kit has the write-up (CHANNELS.md) but no screen yet: built into the kit first.</p>
+          <p>Now in the kit (2.4.0): open the Admin for its Requirements channels tile. Its own screen here comes next.</p>
           <ul><li>Requirements channels: your words in, the AI drafts a contract, you approve or drop it</li><li>Open and closed lately, filtered and paged</li></ul>
         </div>
       </section>

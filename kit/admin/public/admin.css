@@ -55,3 +55,12 @@ dl.fields dd { margin: 0; }
 .reply.staff { border-left-color: var(--signal); }
 select.small { width: auto; min-height: 36px; padding: 4px 8px; margin-right: 6px; }
 @media (max-width: 520px) { dl.fields { grid-template-columns: 1fr; } table.agents { display: block; overflow-x: auto; } .roleline { display: none; } }
+
+/* Device review */
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 16px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.item.device img.shot { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; border-radius: 8px; background: #0003; }
+.item.device.bad { outline: 2px solid var(--red); }
+.pill.red { border-color: var(--red); color: var(--red); }
+.filters input[type=checkbox] { width: auto; height: auto; margin-right: 6px; }
+.item.device .pill { display: inline-block; }

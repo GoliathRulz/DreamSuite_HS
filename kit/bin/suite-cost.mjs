@@ -354,6 +354,25 @@ function report(out, history) {
   if (heavy.length) console.log('Heavy suites: ' + heavy.slice(0, 10).map((r) => `${r.s} ${r.cost.cpuSec} CPU s, ${r.cost.avg} threads`).join('; '));
 }
 
+/**
+ * THE NEEDS-IDLE SUITES TOGETHER (rule T-39): with lanes, each needs-idle suite drains every lane before it runs alone,
+ * so three of them spread through the order cost three drains, each as long as the slowest suite then running. Run
+ * back to back they cost one. Returns the order with the needs-idle suites gathered where the first of them was, or
+ * just after the last `early` suite (the security block) when there is one, each keeping its place among the others.
+ * Every suite still runs; only the order changes.
+ */
+export function idleTogether(order, idle, early = new Set()) {
+  const isIdle = new Set(idle || []);
+  const group = order.filter((s) => isIdle.has(s) && !early.has(s));
+  if (group.length < 2) return order.slice();
+  const inGroup = new Set(group);
+  const rest = order.filter((s) => !inGroup.has(s));
+  let lastEarly = -1;
+  rest.forEach((s, i) => { if (early.has(s)) lastEarly = i; });
+  const at = lastEarly >= 0 ? lastEarly + 1 : order.slice(0, order.findIndex((s) => inGroup.has(s))).length;
+  return [...rest.slice(0, at), ...group, ...rest.slice(at)];
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [cmd, a, b, c] = process.argv.slice(2);
   if (cmd === 'watch' && a && b && c) watch(Number(a), b, c);
@@ -361,5 +380,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   else if (cmd === 'take' && a && b) await takeSlot(a, Number(b), { say: (m) => console.log(m) });
   else if (cmd === 'release' && a) releaseSuite(a);
   else if (cmd === 'idle' && a && b) { const say = (m) => console.log(m); await takeSlot(a, Number(b), { say }); await waitIdle(a, { say }); }
-  else { console.error('usage: node harness/bin/suite-cost.mjs watch <rootPid> <marker> <out> | report <out> [history] | take <suite> <ownerPid> | idle <suite> <ownerPid> | release <suite>'); process.exit(2); }
+  // together: the order on stdin, the needs-idle suites in HARNESS_IDLE_SUITES (or a), printed with those gathered (T-39)
+  else if (cmd === 'together') { const order = fs.readFileSync(0, 'utf8').split(/\s+/).filter(Boolean); console.log(idleTogether(order, String(a || process.env.HARNESS_IDLE_SUITES || '').split(/\s+/).filter(Boolean)).join(' ')); }
+  else { console.error('usage: node harness/bin/suite-cost.mjs watch <rootPid> <marker> <out> | report <out> [history] | take <suite> <ownerPid> | idle <suite> <ownerPid> | release <suite> | together [idle suites] < order'); process.exit(2); }
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adaptive Framework selftest: a clean page</title>
+<style>
+  :root { --safe-top: max(8px, env(safe-area-inset-top)); --safe-left: max(16px, env(safe-area-inset-left)); --safe-right: max(16px, env(safe-area-inset-right)); --safe-bottom: max(8px, env(safe-area-inset-bottom)); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 18px/1.5 sans-serif; background: #1d1b26; color: #fff; display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
+  .bar { background: #4a2a7a; display: flex; align-items: center; gap: 12px;
+    padding: var(--safe-top) var(--safe-right) 8px var(--safe-left); }
+  .bar h1 { font-size: 20px; margin: 0; }
+  button, input { font: inherit; font-size: 18px; min-height: 48px; min-width: 48px; }
+  /* the list scrolls in its own box between the bar and the foot, so nothing ever slides under a fixed button */
+  main { overflow: auto; min-height: 0; padding: 16px var(--safe-right) 16px var(--safe-left); display: grid; gap: 16px; align-content: start; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .foot { background: #2a1747; display: flex; justify-content: flex-end; gap: 12px;
+    padding: 8px var(--safe-right) var(--safe-bottom) var(--safe-left); }
+  .name { overflow-wrap: anywhere; }
+  .tall { height: 1200px; }
+</style>
+</head>
+<body>
+  <header class="bar"><button id="menu">Menu</button><h1>A clean page</h1></header>
+  <main>
+    <p>Every word is 16 px or more, every control 48 px, everything inside the safe area, and nothing on a button.</p>
+    <div class="row"><button>First button</button><button>Second button</button></div>
+    <p><label>Name <input id="name" type="text"></label></p>
+    <p class="name">A long name that takes the lines it needs instead of being cut</p>
+    <div class="row"><button id="icon" aria-label="Settings" title="Settings"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e9c46a"/></svg></button></div>
+    <div class="tall"></div>
+  </main>
+  <footer class="foot"><button>Back</button></footer>
+</body>
+</html>

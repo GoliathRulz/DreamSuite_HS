@@ -129,6 +129,21 @@ per-program counter, so it shows the whole machine. Nothing here leaves your com
 
 ![This machine](manual/img/pc.jpg)
 
+### Device review
+
+How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
+project has pages (an `index.html` at the top of the project or in its `public/`, `static/`, `www/`, `dist/`, `build/`, `site/`, `web/`, `src/` or `app/` folder), **Let the
+app do it** adds the kit's device size walk to it, so the review runs at your prechecks and before a merge with every
+other check; you do not switch it on. The walk needs Playwright and Chromium in the project once
+(`npm i -D playwright && npx playwright install chromium`, the setup step says so). Run it yourself with
+`npm run check:devices`.
+
+The section reads the walk's last report from the project: how many problems of each level (P1 breaks the page, P2
+hurts use, P3 is polish), each page and screen with its findings and its picture. **Kind** (of device) and **Screen** narrow
+the list, **Only with findings** hides clean screens, and the list shows 12 at a time. When VR is switched on in the
+project, the kit's Quest 3 and Vision Pro stand-in pictures show underneath. The app only reads the report and the
+pictures; it runs nothing here. The same page is in the Admin as **Device review**.
+
 ### Admin
 
 Your project's ActionHub: the kit's own Admin, opened in a window of its own. It holds the Console (the four lights,
@@ -278,7 +293,7 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
 Reactor, Admin, the play tester and the VR test yard); a play tester screen with live balancing numbers and 3D charts;
 3D views on charts; a live map of a run's suites and how they connect; windows you can pull out onto any monitor;
-automatic review of every interface on every device at set points on the line; and optional VR with a Meta Quest 3
+and optional VR with a Meta Quest 3
 (the PC's screens in the headset through Mixed Reality Link, later room-scale through Meta Horizon Link).
 
 ## Credits

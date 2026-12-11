@@ -112,7 +112,7 @@ mod tests {
         let r = parse(&text);
         assert_eq!(r.areas.len(), 6, "W P T S D R");
         let n: usize = r.areas.iter().map(|a| a.rules.len()).sum();
-        assert_eq!(n, 142);
+        assert_eq!(n, 148);
         assert!(r.areas[0].rules.iter().any(|x| x.id == "W-13" && x.title.contains("never one at the cost of")), "a wrapped title is joined");
         assert!(r.done_checklist.len() >= 5);
         // A few rules are all in their title (T-6, S-10 ...); every other one carries its wording.

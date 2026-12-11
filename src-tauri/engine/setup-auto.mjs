@@ -66,7 +66,19 @@ if (!fs.existsSync(path.join(target, 'admin.tiles.json'))) {
 // 6 Where the checks run.
 r = await call('POST', '/api/runner', { runner: job.runner });
 note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner : why(r));
-// 9 The proof: the kit's own selftest, when asked for.
+// 9 Device review (kit 2.4.0 and later): a project with pages gets the device size walk as its check:devices suite, so
+// every precheck and gate shows it at phone, tablet, laptop and desktop sizes (Goliath, 2026-12-11: automatic for any
+// project with an interface). A kit without the step, or a project with no pages, has nothing to do here.
+{
+  let list = [];
+  try { list = steps(target); } catch (err) { list = []; }
+  const dv = list.find((s) => s.id === 'devices');
+  if (dv && dv.state === 'todo') {
+    r = await call('POST', '/api/devices', {});
+    note('devices', r.status === 200, r.status === 200 ? 'device review set up: ' + ((r.body.done || []).join(', ') || 'already there') + '; it needs Playwright\'s Chromium once: ' + r.body.needs : why(r));
+  }
+}
+// 10 The proof: the kit's own selftest, when asked for.
 if (job.proof) {
   r = await call('POST', '/api/proof', {});
   const passed = r.status === 200 && r.body && r.body.passed;

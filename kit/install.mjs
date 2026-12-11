@@ -12,10 +12,10 @@
 // settings this version has that harness.config.json does not.
 //
 // WHAT IT WRITES (README-FIRST.md has the list, the install guide the why):
-//   harness/                      the kit's own files: admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/ (Amazing3D's
+//   harness/                      the kit's own files: adaptive/ (the device size walk), admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/ (Amazing3D's
 //                                 rules desk, art audit and engine), bin/ (the Reactor among them), char-rig/ (the character rig), console/, manual/,
 //                                 runner/ (a self-hosted runner's setup), selftest/, setup/ and start.mjs (the setup
-//                                 page), vr/ (the VR checks), packs/ (the optional packs, such as dashboard-qc/), INSTALL.md,
+//                                 page), vr/ (the VR checks), speech/ (offline text to speech, optional), packs/ (the optional packs, such as dashboard-qc/), INSTALL.md,
 //                                 HARNESS.md, AGENT-ROLES.md, LESSONS.md.
 //                                 The kit owns this folder: an upgrade replaces it, so your changes go elsewhere.
 //   harness.config.json           your settings: the suites, the always-run ones, the folders to empty. Made once,
@@ -25,9 +25,12 @@
 //   .github/pull_request_template.md   the task contract, when the repository has none.
 //   CLAUDE.md                     made when absent; else one section is added that sends agents to harness/HARNESS.md.
 //   PROJECT-LESSONS.md            the project's own lessons, made when absent (the kit's own are harness/LESSONS.md).
-//   package.json                  nine scripts added when missing: harness:check, harness:console, harness:selftest,
+//   harness.ask.json              what `npm run harness:ask` searches (W-20): the kit's lessons, your lessons, the
+//                                 harness guide and CLAUDE.md. Made once, never overwritten; add your own docs to it.
+//   package.json                  ten scripts added when missing: harness:check, harness:console, harness:selftest,
 //                                 harness:admin, harness:setup, harness:ai, harness:3d (Amazing3D's rules desk),
-//                                 harness:reactor (RHE's Reactor), harness:selfrun (Amazing3D's self-run loop).
+//                                 harness:reactor (RHE's Reactor), harness:selfrun (Amazing3D's self-run loop),
+//                                 harness:ask (Ask the harness: which lesson or rule covers this).
 //   .gitignore                    .harness/ and .harness-console/ (the local log and the console's book).
 // Nothing else in the repository is touched, and nothing is deleted outside harness/.
 import fs from 'node:fs';
@@ -37,7 +40,7 @@ import { readChangelog, compareVersions, kitVersion, changesBetween } from './bi
 import { checkConfig } from './bin/config.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const OWNED = ['admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
+const OWNED = ['adaptive', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
 const SCRIPTS = {
   'harness:check': 'node harness/bin/precheck.mjs',
   'harness:console': 'node harness/console/server.mjs',
@@ -48,6 +51,18 @@ const SCRIPTS = {
   'harness:3d': 'node harness/amazing3d/desk.mjs',
   'harness:reactor': 'node harness/bin/reactor.mjs',
   'harness:selfrun': 'node harness/amazing3d/selfrun.mjs',
+  'harness:ask': 'node harness/bin/harness-ask.mjs',
+  'harness:speech': 'node harness/speech/cli.mjs',
+};
+// What harness:ask searches in a new install (W-20). The project adds its own docs; a missing file is skipped.
+export const ASK_SOURCES = {
+  sources: [
+    { path: 'harness/LESSONS.md', kind: 'lessons' },
+    { path: 'PROJECT-LESSONS.md', kind: 'lessons' },
+    { path: 'harness/HARNESS.md', kind: 'sections' },
+    { path: 'CLAUDE.md', kind: 'sections' },
+  ],
+  synonyms: { pr: ['pull request'], ci: ['gate', 'check'], flaky: ['flake'] },
 };
 const SECURITY_WORDS = /(security|auth|login|signin|sign-in|password|account|admin|payment|billing|money|permission|role|secret|csrf|xss)/;
 
@@ -161,6 +176,9 @@ export function plan(target, opts) {
     add('make harness.config.json (' + suites.length + ' check: suites found; ' + always.length + ' picked by name to run on every push, a default to review)', 'harness.config.json', () => put('harness.config.json', JSON.stringify(config, null, 2) + '\n'));
   }
 
+  // harness.ask.json (W-20)
+  if (!exists('harness.ask.json')) add('make harness.ask.json (what npm run harness:ask searches; add your own docs)', 'harness.ask.json', () => put('harness.ask.json', JSON.stringify(ASK_SOURCES, null, 2) + '\n'));
+
   // the workflow and the pull request template
   if (!exists('.github/workflows/harness.yml')) {
     add('add the gate workflow', '.github/workflows/harness.yml', () => {
@@ -217,6 +235,8 @@ Or by hand, in this order (the install guide, harness/manual/install.html, has e
      HARNESS_URL. Never paste a key in a chat.
   6. Your deploy step: node harness/bin/send-run.mjs --deploy <commit> lights the fourth light.
   7. A WebXR page (a headset game or view): harness/vr/README.md, starting with node harness/vr/selftest.mjs.
+  8. An app that talks, or spoken walkthroughs: harness/speech/README.md (npm run harness:speech -- install, offline after).
+  9. Any page people use on phones, tablets or computers: harness/adaptive/README.md (the device size walk).
 Read harness/HARNESS.md (how the line runs) and harness/LESSONS.md (the rules) before the first change.
 `;
 

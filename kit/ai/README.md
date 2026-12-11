@@ -84,8 +84,8 @@ recipe before you ask again: an ask you do not need is the cheapest one.
 |---|---|---|
 | Claude | `harness/ai/claude.mjs` | The Messages API (`https://api.anthropic.com/v1/messages`). The key goes in the `x-api-key` header, and the request sets `anthropic-version: 2026-10-21`. A `refusal` stop is a refusal. |
 | Gemini | `harness/ai/gemini.mjs` | `generateContent` (`https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`). The key goes in the `x-goog-api-key` header, never in the address. A blocked prompt or a safety stop is a refusal. Thought parts are left out of the answer. |
-
 | OpenAI | `harness/ai/openai.mjs` | Chat Completions (`https://api.openai.com/v1/chat/completions`). The key goes in the `Authorization: Bearer` header. A message with a `refusal`, or a `content_filter` stop, is a refusal. `keyEnv` defaults to `OPENAI_API_KEY`. |
+| A local model | `harness/ai/local.mjs` | A model server on your own machine or network that speaks Chat Completions (LM Studio, for one), at `providers.local.url` + `/v1/chat/completions`. The address must be `localhost`, `::1` or a private address written as a number (`127.x`, `10.x`, `192.168.x`, `172.16.x` to `172.31.x`) over http or https, with no name, password, query or fragment; any other address is refused and the role is not set. The token goes in the `Authorization: Bearer` header; `keyEnv` defaults to `LOCAL_AI_TOKEN`. The request carries no tools and asks for no streaming. A server that does not answer is a `bad-config` result, never a crash (W-21). |
 
 The kit has no packages to install, so the adapters call over plain https with Node's own `fetch`.
 To add a provider, write one file with `request(cfg, q)` and `answer(json)` and add one line to `ADAPTERS` in

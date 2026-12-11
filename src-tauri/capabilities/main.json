@@ -25,6 +25,8 @@
     "allow-workspace-set",
     "allow-workspace-reset",
     "allow-gate-stats",
+    "allow-devices-view",
+    "allow-devices-shot",
     "allow-optional-set",
     "allow-drive-space",
     "allow-machine-health",

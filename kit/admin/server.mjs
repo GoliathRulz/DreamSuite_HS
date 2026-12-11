@@ -47,6 +47,9 @@ import { createInbox, KINDS } from './inbox.mjs';
 import { readRoles, rolesView, usageView, FILE as AI_FILE } from '../ai/roles.mjs';
 import * as desk from '../amazing3d/desk.mjs';
 import { studioRoute } from './amazing3d-studio.mjs';
+import * as CH from './channels.mjs';
+import { createReleases } from './releases.mjs';
+import { devicesView, devicesShot } from './devices.mjs';
 import { lint as reactorLint } from '../bin/reactor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -69,6 +72,7 @@ const PAGES = {
   '/reactor.html': ['reactor.html', TYPES.html], '/amazing3d.html': ['amazing3d.html', TYPES.html],
   '/accounts.html': ['accounts.html', TYPES.html], '/codes.html': ['codes.html', TYPES.html], '/access.html': ['access.html', TYPES.html],
   '/contact.html': ['contact.html', TYPES.html], '/helpdesk.html': ['helpdesk.html', TYPES.html], '/feedback.html': ['feedback.html', TYPES.html],
+  '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js],
   '/people.js': ['people.js', TYPES.js], '/join.html': ['join.html', TYPES.html], '/signin.html': ['signin.html', TYPES.html], '/staff.js': ['staff.js', TYPES.js],
 };
 const STAFF_COOKIE = 'hs_staff';
@@ -130,6 +134,10 @@ export function createAdmin(opts) {
   }
   let problems = loadAll();
 
+  // ---- requirements channels, one file each, and the major releases read from the project's notes (CHANNELS.md) ----
+  const channels = CH.createChannelStore(o.dir, now, log);
+  const releases = createReleases(o.root, o.releases);
+
   // ---- a red run from the gate goes on the board as tier 1, to the owner (LESSONS.md P-27) ------------------------
   /** An item from the line (the gate, the audit, the smoke test) to the owner, once per `ref`. */
   async function fromLine(fields, action, target) {
@@ -140,6 +148,11 @@ export function createAdmin(opts) {
   }
   async function onRun(run) {
     if (run.kind !== 'gate') return;
+    // a default-branch gate run of a squash merge "(#N)" notes the merge on pull request N's open channels (CHANNELS.md)
+    const merged = /\(#(\d{1,7})\)\s*$/.exec(run.git.subject || '');
+    if (merged && run.git.branch === (o.branch || 'main') && !(run.github && run.github.event === 'pull_request')) {
+      await channels.change((ch) => ch.merged(Number(merged[1]), run.git.commit.slice(0, 12), 'merged; the default branch\'s gate ' + (run.result === 'pass' ? 'passed' : 'went ' + run.result))).catch((err) => log('[admin] a channel merge note was not saved (' + (err.reason || err.message) + ')'));
+    }
     const reds = (run.suites || []).filter((s) => s.r === 'fail').map((s) => s.s);
     if (run.result !== 'fail' && !reds.length) return;
     const commit = run.git.commit.slice(0, 12);
@@ -153,7 +166,7 @@ export function createAdmin(opts) {
   const ticks = o.ticks !== false;
   const health = createHealth({ dir: o.dir, site: () => site, now, log, fetch: o.fetch, statfs: o.statfs, ticks, waits: o.smokeWaits,
     onSmokeFail: (row) => fromLine({ tier: 1, title: 'Deploy ' + row.commit.slice(0, 7) + ' failed its smoke test', body: row.detail + ' Look at the host\'s log for this deploy, roll back if users are hit, then fix and write the lesson.', evidence: [{ kind: 'commit', ref: row.commit.slice(0, 12) }], ref: 'smoke-' + row.commit.slice(0, 12) }, 'health.smoke.failed', row.commit.slice(0, 12)) });
-  const con = createConsole({ dir: o.dir, project, branch: o.branch, now, log, onSetupCode: o.onSetupCode, trustProxy: o.trustProxy === true, onRun, onDeploy: (d) => health.smoke(d) });
+  const con = createConsole({ dir: o.dir, project, branch: o.branch, speed: o.speed, now, log, onSetupCode: o.onSetupCode, trustProxy: o.trustProxy === true, onRun, onDeploy: (d) => { health.smoke(d); if (d && /^[0-9a-f]{7,40}$/.test(String(d.commit || ''))) channels.change((ch) => ch.deployed(d.commit.slice(0, 12), 'went live')).catch((err) => log('[admin] a channel deploy note was not saved (' + (err.reason || err.message) + ')')); } });
   const security = createSecurity({
     dir: o.dir, root: o.root, site: () => site, now, log, ticks, fetch: o.fetch, rawGet: o.rawGet, dns: o.dns, certificate: o.certificate, git: o.git, nodeVersion: o.nodeVersion,
     self: typeof o.self === 'function' ? o.self : () => null,
@@ -201,7 +214,7 @@ export function createAdmin(opts) {
     if (k.bad) return { bad: true };
     return null;
   }
-  const allows = (v, cap) => !!v && !v.bad && (v.role ? can(table, v.role, cap) : cap === 'team:read' || cap === 'team:write');
+  const allows = (v, cap) => !!v && !v.bad && (v.role ? can(table, v.role, cap) : ['team:read', 'team:write', 'channels:read', 'channels:write'].includes(cap));
 
   function json(req, res, status, payload, extra) {
     if (res.headersSent) return;
@@ -603,6 +616,61 @@ export function createAdmin(opts) {
     return json(req, res, 200, { ok: true, item: T.itemView(out.row) });
   }
 
+  // ---- requirements channels: the owner (with a fresh code) and the agents' keys; only the owner approves or closes ----
+  async function channelRoute(req, res, p) {
+    const ip = con.ipOf(req);
+    if (p === '/api/channels' && req.method === 'GET') {
+      if (blockedIp(ip)) return fail(req, res, 429, 'throttled');
+      const v = viewerOf(req);
+      if (v && v.bad) { noteBad(ip); return fail(req, res, 401, 'bad-key'); }
+      if (!allows(v, 'channels:read')) return fail(req, res, 401, 'sign-in');
+      return json(req, res, 200, Object.assign({ ok: true, you: v.who, damaged: channels.damaged() }, channels.view()));
+    }
+    const m = /^\/api\/channels\/(open|contract|note|act)$/.exec(p);
+    if (!m) return fail(req, res, 404, 'not-found');
+    if (req.method !== 'POST') return fail(req, res, 405, 'method');
+    const v = writer(req, res, 'channels:write');
+    if (!v) return;
+    const body = await readBody(req, MAX_BODY);
+    if (body.tooBig) return fail(req, res, 413, 'too-big');
+    if (!body.value) return fail(req, res, 400, 'bad-json');
+    if (!(await codeOk(v, body.value))) { noteBad(ip); return fail(req, res, 403, 'code'); }
+    const who = v.role ? CH.OWNER : v.who;
+    const name = v.role ? v.name : v.who;
+    const id = String(body.value.id || '');
+    if (m[1] !== 'open' && !CH.ID_SHAPE.test(id)) return fail(req, res, 400, 'bad-id');
+    let c;
+    if (m[1] === 'open') c = CH.cleanOpen(body.value.channel, who);
+    else if (m[1] === 'contract') c = CH.cleanContract(body.value.contract);
+    else if (m[1] === 'note') c = CH.cleanNote(body.value.note);
+    else { if (who !== CH.OWNER) return fail(req, res, 403, 'owner-only'); c = CH.cleanAct(body.value.act); }
+    if (!c.ok) return fail(req, res, 400, 'bad-' + m[1], { field: c.field });
+    let out;
+    try {
+      out = await channels.change((ch) => (m[1] === 'open' ? ch.open(c.channel, who, name) : m[1] === 'contract' ? ch.contract(id, c.contract, who, name)
+        : m[1] === 'note' ? ch.note(id, c.note, who, name) : ch.act(id, c.act, name)));
+    } catch (err) { return fail(req, res, 503, err.reason || 'not-saved'); }
+    if (!out.ok) return fail(req, res, out.reason === 'not-found' ? 404 : 409, out.reason, out.words ? { words: out.words } : undefined);
+    await audit.add({ by: v.who, action: 'channel.' + (m[1] === 'act' ? c.act.act : m[1]), target: out.row.id, ip }).catch(() => {});
+    return json(req, res, m[1] === 'open' ? 201 : 200, { ok: true, channel: CH.channelView(out.row) });
+  }
+  // device review: the last size walk's findings and pictures, and the headset stand-ins' pictures (devices.mjs)
+  function deviceRoute(req, res, p, search) {
+    if (req.method !== 'GET') return fail(req, res, 405, 'method');
+    if (!staff(req, res, 'devices:read')) return;
+    if (p === '/api/devices') return json(req, res, 200, Object.assign({ ok: true }, devicesView(o.root)));
+    const q = new URLSearchParams(search || '');
+    const b = devicesShot(o.root, q.get('kind'), q.get('i'));
+    if (!b) return fail(req, res, 404, 'not-found');
+    res.writeHead(200, con.headers(req, { 'Content-Type': 'image/png', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }));
+    return res.end(b);
+  }
+  function releaseRoute(req, res) {
+    if (req.method !== 'GET') return fail(req, res, 405, 'method');
+    if (!staff(req, res, 'releases:read')) return;
+    return json(req, res, 200, Object.assign({ ok: true }, releases()));
+  }
+
   // ---- a project's own tiles ------------------------------------------------------------------------------------
   const modules = new Map();
   async function tileRoute(req, res, p) {
@@ -657,6 +725,9 @@ export function createAdmin(opts) {
     if (p.startsWith('/api/staff/')) return staffRoute(req, res, p);
     if (p.startsWith('/api/admin/')) return adminRoute(req, res, p, url.search);
     if (p === '/api/team' || p.startsWith('/api/team/')) return teamRoute(req, res, p);
+    if (p === '/api/channels' || p.startsWith('/api/channels/')) return channelRoute(req, res, p);
+    if (p === '/api/releases') return releaseRoute(req, res);
+    if (p === '/api/devices' || p === '/api/devices/shot') return deviceRoute(req, res, p, url.search);
     if (p.startsWith('/api/tiles/')) return tileRoute(req, res, p);
     if (await studioRoute(req, res, p, { root: o.root, headers: con.headers, allowed: studioAllowed })) return;
     if (PAGES[p] && (req.method === 'GET' || req.method === 'HEAD')) return sendFile(req, res, path.join(PUBLIC, PAGES[p][0]), PAGES[p][1]);
@@ -676,14 +747,14 @@ export function createAdmin(opts) {
     handle,
     reload: () => { problems = loadAll(); return problems; },
     describe: () => '[admin] ' + (damaged ? 'its book is damaged: nothing is written; ' : '') + tiles.length + ' tiles, ' + liveAgents().length + ' agent keys, ' + book.items.filter((x) => x.status !== 'resolved').length + ' open on the Team board; ' + con.describe(),
-    flush: async () => { await queue; await con.flush(); await audit.flush(); await security.flush(); await health.flush(); await errors.flush(); await accounts.flush(); await codes.flush(); await inbox.flush(); },
+    flush: async () => { await queue; await con.flush(); await audit.flush(); await security.flush(); await health.flush(); await errors.flush(); await accounts.flush(); await codes.flush(); await inbox.flush(); await channels.flush(); },
     stop: () => { security.stop(); health.stop(); if (sweeper) clearInterval(sweeper); },
     security, health, errors, accounts, codes, inbox,
   };
 }
 
 function readProject(root) {
-  try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main' }; } catch (err) { return { project: '', branch: 'main' }; }
+  try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main', speed: c.speed || null, releases: c.releases || null }; } catch (err) { return { project: '', branch: 'main', speed: null, releases: null }; }
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -694,12 +765,12 @@ if (isMain) {
     process.exit(2);
   }
   const dir = process.env.HARNESS_CONSOLE_DATA ? path.resolve(process.env.HARNESS_CONSOLE_DATA) : path.join(root, '.harness-console');
-  const { project, branch } = readProject(root);
+  const { project, branch, speed, releases } = readProject(root);
   const port = Number(process.env.HARNESS_ADMIN_PORT || process.env.HARNESS_CONSOLE_PORT || 8787);
   const host = process.env.HARNESS_ADMIN_HOST || process.env.HARNESS_CONSOLE_HOST || '127.0.0.1';
   // the Security audit asks the Admin itself, over this machine, for its routes with no sign-in
   const selfHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host.includes(':') ? '[' + host + ']' : host;
-  const app = createAdmin({ dir, root, project, branch, host, trustProxy: process.env.HARNESS_TRUST_PROXY === '1', self: () => 'http://' + selfHost + ':' + port });
+  const app = createAdmin({ dir, root, project, branch, speed, releases, host, trustProxy: process.env.HARNESS_TRUST_PROXY === '1', self: () => 'http://' + selfHost + ':' + port });
   const server = http.createServer((req, res) => {
     app.handle(req, res).catch((err) => {
       console.error('[admin] unhandled ' + (err && err.message));

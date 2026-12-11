@@ -203,6 +203,32 @@ pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json:
     serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
 }
 
+const DEVICES: &str = include_str!("../engine/devices.mjs");
+
+/// Device review: the project's last device size walk and headset pictures, as the kit's own reader gives them.
+pub fn devices_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), DEVICES.as_ref(), kit.as_os_str(), target.as_os_str(), "view".as_ref()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the device review gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the device review could not be read: {e}"))
+}
+
+/// One picture of the device review, by its kind and its number in the list the view gave: base64 PNG, or None.
+pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32) -> Result<Option<String>, String> {
+    if kind != "walk" && kind != "vr" { return Err("not a kind of picture".into()); }
+    if i > 9999 { return Err("no such picture".into()); }
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let n = i.to_string();
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), DEVICES.as_ref(), kit.as_os_str(), target.as_os_str(), "shot".as_ref(), kind.as_ref(), n.as_ref()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the picture gave no answer")?;
+    let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the picture could not be read: {e}"))?;
+    Ok(v.get("png").and_then(|p| p.as_str()).map(|s| s.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +272,56 @@ mod tests {
                 assert_eq!(r.steps.iter().find(|s| s.id == id).map(|s| s.state.as_str()), Some("done"), "{id}");
             }
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A project with pages gets device review on its first Set it up (Goliath, 2026-12-11: automatic for any project
+    /// with an interface): the walk's config, its check:devices suite and the ignore line; a second run changes nothing.
+    #[test]
+    fn set_it_up_adds_device_review_for_a_project_with_pages() {
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        if std::process::Command::new("git").arg("--version").output().is_err() { return; }
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-devices-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.resolve("projects").unwrap();
+        std::fs::create_dir_all(target.join("public")).unwrap();
+        std::fs::write(target.join("public").join("index.html"), "<!doctype html><title>My App</title>").unwrap();
+        for round in 0..2 {
+            let r = setup(&node, &kit, &ws, &job()).unwrap();
+            assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
+            assert_eq!(r.steps.iter().find(|s| s.id == "devices").map(|s| s.state.as_str()), Some("done"));
+            assert_eq!(r.did.iter().any(|d| d.id == "devices"), round == 0, "{:?}", r.did);
+        }
+        let pkg = std::fs::read_to_string(target.join("package.json")).unwrap();
+        assert!(pkg.contains("check:devices"));
+        assert!(std::fs::read_to_string(target.join("adaptive.config.mjs")).unwrap().contains("serve: \"./public\""));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Device review reads the walk through the kit and serves a picture only by its number and kind.
+    #[test]
+    fn device_review_reads_the_walk_and_numbered_pictures_only() {
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-devview-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.resolve("projects").unwrap();
+        std::fs::create_dir_all(&target).unwrap();
+        let v = devices_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["found"], serde_json::json!(false));
+        let png: &[u8] = &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
+        std::fs::create_dir_all(target.join("adaptive-report").join("shots")).unwrap();
+        std::fs::write(target.join("adaptive-report").join("shots").join("p--start.png"), png).unwrap();
+        std::fs::write(target.join("adaptive-report").join("results.json"), r#"{"game":"My App","results":[{"device":"p","deviceName":"A phone","group":"phone upright","w":390,"h":844,"screen":"start","variant":"guest","shot":"shots/p--start.png","findings":[]}]}"#).unwrap();
+        let v = devices_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["found"], serde_json::json!(true));
+        assert_eq!(v["rows"].as_array().map(|a| a.len()), Some(1));
+        assert!(devices_shot(&node, &kit, &ws, "walk", 0).unwrap().is_some());
+        assert!(devices_shot(&node, &kit, &ws, "walk", 1).unwrap().is_none());
+        assert!(devices_shot(&node, &kit, &ws, "../x", 0).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

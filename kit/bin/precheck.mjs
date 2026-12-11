@@ -287,6 +287,15 @@ async function main() {
   if (!list.length) { console.log('[harness] harness.config.json lists no suites yet: add your checks to "suites" (HARNESS.md, step 3 of the install).'); return 0; }
   const unknown = o.only.filter((s) => !list.includes(s));
   if (unknown.length) { console.error('[harness] not in harness.config.json suites: ' + unknown.join(', ')); return 2; }
+  // A checkout that fetched only its own branch keeps an old origin/<default>: the change is then measured against an
+  // older base and runs more suites than it needs. A run that reports fetches the default branch first; a failed fetch
+  // only warns, since an old base can only pick more suites, never fewer (kit 2.2.1).
+  if (!o.all && !o.only.length && !o.base && o.send && !o.dry) {
+    const ref = 'refs/heads/' + config.defaultBranch;
+    try {
+      execFileSync('git', ['fetch', '-q', '--no-tags', 'origin', '+' + ref + ':refs/remotes/origin/' + config.defaultBranch], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'], timeout: 120000 });
+    } catch (err) { console.error('[harness] could not fetch ' + config.defaultBranch + ', so changes are measured against the copy this checkout has: ' + String(err.stderr || err.message).trim().split('\n')[0]); }
+  }
   const base = o.base || (git('rev-parse', '--verify', '-q', 'origin/' + config.defaultBranch) ? 'origin/' + config.defaultBranch : config.defaultBranch);
   const changed = changedFiles(base);
   const mb = git('merge-base', 'HEAD', base);

@@ -24,7 +24,7 @@ is done when all four are green.
 |---|---|---|
 | The rules | `CLAUDE.md`, `harness/LESSONS.md`, `PROJECT-LESSONS.md` | What every agent reads before it builds, and the done list |
 | The task contract | `.github/pull_request_template.md` | The ask, the impact map, the evidence, the lessons, the docs |
-| The settings | `harness.config.json` | The suites in order, `alwaysRun`, `resetPaths`, `freshHours`, `refuseOnEnv` |
+| The settings | `harness.config.json` | The suites in order, `alwaysRun`, `resetPaths`, `freshHours`, `refuseOnEnv`, `speed` (the console's speed allowance and double green target, P-40) |
 | The precheck | `harness/bin/precheck.mjs` (`npm run harness:check`) | Runs the suites a change can reach, as the gate does, on our own machine |
 | The tracer | `harness/bin/trace-reads.cjs` | Records every file each suite reads |
 | The green receipt | `harness/bin/green-receipt.mjs` | Says GREEN or RED for a label from the precheck log: a finished, all-green run on this exact head (P-36) |
@@ -33,6 +33,7 @@ is done when all four are green.
 | The chooser | `harness/bin/proven-suites.mjs` | Keeps a pass only when nothing it read changed |
 | The gate's steps | `harness/bin/proven-gate.mjs` | Fetches and trusts the records, estimates, forecasts and writes the record, outside the chooser's key (P-4) |
 | The meter | `harness/bin/suite-cost.mjs` | What each suite costs (CPU, threads), its budget with the last ten's spread, the run's estimate and alert, a quiet suite named before its wall limit, the heavy slots (P-26, P-30) |
+| Ask the harness | `harness/bin/harness-ask.mjs` (`npm run harness:ask -- "<question>"`), `harness.ask.json` | Answers a question from the rules with the lessons and guide sections that hold it: a search, offline, with no AI call, no key and no network, so an agent reads one short answer instead of whole files (W-20). The engine is `harness/ai/avalon.js` (Avalon, Apache 2.0) |
 | The tripwire | `harness/bin/gate-loosen.mjs` (`--base origin/main`) | Names every change on a branch that loosens a gate, before its label (P-29) |
 | The trail | `harness/bin/decision-log.mjs` | One row per decision for long or unattended work, audited instead of the whole session (W-18) |
 | The Reactor | `harness/bin/reactor.mjs` (`next`, `lint`, `init`), `harness/REACTOR.md` | Reactive Harness Engineering: the mechanical rules as small decision tables; says what applies to a change and why, marks a person's decisions, changes nothing (P-35) |
@@ -41,12 +42,14 @@ is done when all four are green.
 | The sender | `harness/bin/send-run.mjs` | Tells the console about runs, deploys and the read map |
 | The gate | `.github/workflows/harness.yml` | The one check before a deploy |
 | The console | `harness/console/` (`npm run harness:console`) | The log, the four lights, the meters, what needs you, the runner keys |
-| The Admin | `harness/admin/` (`npm run harness:admin`) | The console as its first tile, the Team board between the owner and the AI agents, Security, Server health (a smoke test after each deploy), Page errors, Kit, Accounts, Invite codes, the four inboxes, AI roles, the audit log, your own tiles (`harness/admin/README.md`) |
+| The Admin | `harness/admin/` (`npm run harness:admin`) | The console as its first tile, the Team board between the owner and the AI agents, requirements channels and major releases, Device review (every page as phones, tablets, laptops and desktops), Security, Server health (a smoke test after each deploy), Page errors, Kit, Accounts, Invite codes, the four inboxes, AI roles, the audit log, your own tiles (`harness/admin/README.md`) |
 | The AI roles | `harness/ai/` (`npm run harness:ai`) | Which AI does art, code and QC from one file, `ai.roles.json`; ask by role, never by provider; keys only in environment variables; tokens logged (`harness/ai/README.md`) |
 | The agent roles | `harness/AGENT-ROLES.md` | Every role on the line (the AI roles, the advisory model, the driver, the line keeper, the second reviewer, the automated workers, the people), what each may do and where it must stop |
 | The setup page | `harness/start.mjs` (`npm run harness:setup`) | Walks every setup step in the browser, checking each one, and writes `harness/SETUP-REPORT.md` |
 | The encoder | `harness/bin/encoder.mjs` (`node harness/bin/encoder.mjs --check`) | The one video and audio encoder, FFmpeg, fetched once from a pinned PyPI file and checked by two SHA-256 hashes every time; nothing installed system-wide |
 | The selftest | `harness/selftest/run.mjs` (`npm run harness:selftest`) | Proves all of the above on this machine |
+| Speech | `harness/speech/` (`npm run harness:speech -- install`, then `say`; `openSpeaker()` from code) | Offline text to speech for a project's apps, spoken walkthroughs and narrated reports: Kokoro 82M (Apache 2.0) on ONNX Runtime (MIT), eSpeak NG (GPL) for words to sounds. Every address, size and SHA-256 is pinned in `pins.json`; nothing downloads until the install; every kept file is checked again before each start (`harness/speech/README.md`) |
+| The device size walk | `harness/adaptive/` (`node harness/adaptive/adaptive-run.mjs`; `node harness/adaptive/adaptive-run.mjs selftest` proves it) | For any page people use: each phone upright and sideways, tablet, laptop and desktop in `devices.json`, measured against the Adaptive Framework's rules and photographed, a report that ranks what to fix; the device review point at the precheck and before a merge (`harness/adaptive/README.md`) |
 | The VR checks | `harness/vr/` (`node harness/vr/run.mjs`; `node harness/vr/selftest.mjs` proves them) | For a WebXR page: a stand-in Meta Quest 3 and a stand-in Apple Vision Pro in a headless browser press Enter VR and hold 36 checks of getting in, comfort and speed, hands (and a look and a pinch), placement, passthrough and sound (`harness/vr/README.md`) |
 
 ## 3. The spending procedure (every push, merge, rerun and dispatch)

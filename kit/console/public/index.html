@@ -107,6 +107,27 @@
     </div>
 
     <section class="card">
+      <h2>Speed, the last 14 days</h2>
+      <p class="muted small" id="speed-sub">Each run's minutes against what its suites usually take there. A red dot is outside the allowance: find its root cause (LESSONS.md P-40).</p>
+      <div id="speed" class="chart"></div>
+      <ul id="speed-out" class="rank"></ul>
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <h2>Double green, 7 days</h2>
+        <p class="muted small">Green on our precheck and on the first gate run. The misses, worst first.</p>
+        <p id="double-num" class="big"></p>
+        <ol id="double" class="rank"></ol>
+      </section>
+      <section class="card">
+        <h2>Let through, 30 days</h2>
+        <p class="muted small">Suites that failed the gate after our precheck passed them or never ran them.</p>
+        <ol id="let-through" class="rank"></ol>
+      </section>
+    </div>
+
+    <section class="card">
       <h2>Runs</h2>
       <div class="table-wrap"><table id="runs" class="grid"><thead><tr><th>Result</th><th>Kind</th><th>Where</th><th>Branch</th><th>Suites</th><th>Time</th><th>Started</th></tr></thead><tbody></tbody></table></div>
     </section>
