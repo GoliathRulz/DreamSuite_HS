@@ -25,7 +25,7 @@
     "allow-workspace-set",
     "allow-workspace-reset",
     "allow-gate-stats",
-    "allow-home-view",
+    "allow-home-view", "allow-local-server-view", "allow-local-server-set",
     "allow-weather-place-set",
     "allow-weather-place-clear",
     "allow-weather-now",

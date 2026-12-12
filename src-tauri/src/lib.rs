@@ -350,6 +350,27 @@ async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, S
     weather::now(&p).await.map(Some)
 }
 
+/// The project's local server choice, as written (read only). No argument.
+#[tauri::command]
+async fn local_server_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, None) })
+        .await.map_err(|e| format!("the local server step stopped: {e}"))?
+}
+
+/// Sets how the project runs on this computer: `how` one of node, dev, apache, nginx (checked), `port` 1024 to 65535.
+/// Writes a server script, an npm script or a config file inside the project only; changes no installed server.
+#[tauri::command]
+async fn local_server_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, how: String, port: u16) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    engine::local_job_ok(&how, port)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, Some((&how, port))) })
+        .await.map_err(|e| format!("the local server step stopped: {e}"))?
+}
+
 /// Home's summary (The Line's rocket and the summary tiles). No argument; read only.
 #[tauri::command]
 async fn home_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
@@ -1250,7 +1271,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

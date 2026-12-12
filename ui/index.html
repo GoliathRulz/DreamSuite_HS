@@ -187,6 +187,23 @@
         <h3 class="steps-h">The steps</h3>
         <ul class="steps" id="steps"></ul>
         <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
+        <!-- How it runs on this computer (Goliath, 2026-12-12; Node.js encouraged). Everything binds 127.0.0.1. -->
+        <form class="local" id="local" aria-labelledby="local-h">
+          <h3 id="local-h">How will you run it locally?</h3>
+          <p class="hint">Pick the web server for trying your project on this computer. It is only reachable from this computer (127.0.0.1). The app writes the setup into your project folder; it never changes a web server you already have.</p>
+          <fieldset class="local__picks">
+            <legend class="sr">Web server</legend>
+            <label class="local__pick"><input type="radio" name="local-how" value="node" checked><span><strong>Node.js</strong> <em class="local__rec">Recommended</em><small>A small, safe server script and <code>npm run serve</code>. Uses Node, which most web projects already have.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="dev"><span><strong>Your framework's dev server</strong><small>Vite, Next.js, Astro or Angular, found in package.json, started on 127.0.0.1 with live reload.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="apache"><span><strong>Apache</strong><small>A ready config file for an Apache you already run. You include it yourself.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="nginx"><span><strong>nginx</strong><small>A ready server block for an nginx you already run. You include it yourself.</small></span></label>
+          </fieldset>
+          <div class="local__go">
+            <label>Port<input id="local-port" type="number" min="1024" max="65535" value="8080" required></label>
+            <button type="submit" class="go" id="local-run">Set it up</button>
+          </div>
+          <p class="local__now" id="local-now" aria-live="polite"></p>
+        </form>
       </section>
       <section class="view gate" id="gate" data-view="gate" aria-labelledby="gate-h" hidden>
       <div class="engine-head">

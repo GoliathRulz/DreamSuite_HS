@@ -111,6 +111,24 @@ the kit, names the project, switches on the Admin's tiles, records where checks 
 step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
 preview.
 
+**How will you run it locally?** Under the steps, pick the web server for trying your project on this computer and
+a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is reachable from this computer only
+(127.0.0.1), and the app never changes a web server you already have:
+
+- **Node.js (recommended):** the app writes `serve.mjs` into your project, a small static server for your built site
+  (the first of `dist`, `build`, `public`, `out` or `www` with an `index.html`, else the project folder). It answers
+  only GET and HEAD, lists no folders and never serves hidden files (`.git`, `.env`) or `node_modules`. It adds an
+  npm script, so you start it with `npm run serve` (Node must be installed for your terminal; the app's own Node is
+  only for the app).
+- **Your framework's dev server:** for Vite, Next.js, Astro or Angular (found in `package.json`), an npm script that
+  starts it on 127.0.0.1 at your port, with live reload.
+- **Apache** or **nginx:** a ready config file in `.harness-local/` that listens on 127.0.0.1 at your port and
+  serves your built site. The file's first lines say the one line to add to `httpd.conf` (Apache) or inside `http { }`
+  in `nginx.conf`; you add it and restart the server yourself.
+
+If your `package.json` already has its own `serve` script, the app uses `serve:local` and leaves yours alone; if your
+project already has its own `serve.mjs`, it stops and says so. The choice is kept in `.harness-local/local.json`.
+
 ![Setup](manual/img/setup.jpg)
 
 ### Gate health

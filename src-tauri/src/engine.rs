@@ -216,6 +216,30 @@ pub fn home_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::
     serde_json::from_str(line).map_err(|e| format!("the home summary could not be read: {e}"))
 }
 
+const LOCAL_SERVE: &str = include_str!("../engine/local-serve.mjs");
+/// How the project runs on this computer (Goliath, 2026-12-12): Node.js (default), the framework's dev server, Apache
+/// or nginx, always on 127.0.0.1. "how" and "port" are checked here before the script sees them.
+pub const LOCAL_HOWS: [&str; 4] = ["node", "dev", "apache", "nginx"];
+
+pub fn local_job_ok(how: &str, port: u16) -> Result<(), String> {
+    if !LOCAL_HOWS.contains(&how) { return Err("Pick how it runs locally.".into()); }
+    if port < 1024 { return Err("Pick a port from 1024 to 65535.".into()); }
+    Ok(())
+}
+
+/// Reads ("view") or writes ("set") the project's local server choice. Writes only inside the project folder.
+pub fn local_serve(node: &Path, ws: &Workspace, set: Option<(&str, u16)>) -> Result<serde_json::Value, String> {
+    let job = match set {
+        Some((how, port)) => { local_job_ok(how, port)?; serde_json::json!({ "act": "set", "how": how, "port": port }) }
+        None => serde_json::json!({ "act": "view" }),
+    };
+    let target = ws.resolve("projects")?;
+    let j = job.to_string();
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), LOCAL_SERVE.as_ref(), target.as_os_str(), j.as_ref()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the local server step gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the local server step could not be read: {e}"))
+}
+
 const DEVICES: &str = include_str!("../engine/devices.mjs");
 
 /// Device review: the project's last device size walk and headset pictures, as the kit's own reader gives them.
@@ -298,6 +322,16 @@ pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_js
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn local_server_choices_are_checked() {
+        for h in LOCAL_HOWS { assert!(local_job_ok(h, 8080).is_ok()); }
+        assert!(local_job_ok("iis", 8080).is_err());
+        assert!(local_job_ok("node --inspect", 8080).is_err());
+        assert!(local_job_ok("node", 80).is_err());
+        assert!(local_job_ok("node", 65535).is_ok());
+    }
+
     use super::*;
 
     fn job() -> SetupJob { SetupJob { project: "My App".into(), branch: "main".into(), marker: "".into(), runner: "hosted".into(), proof: false } }

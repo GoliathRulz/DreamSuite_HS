@@ -979,6 +979,48 @@
   // "SET IT UP" (Phase 1). The page sends only the four answers and the code; the app picks the folder, the program and
   // the script, checks the answers and the kit, then does the steps. Each step's outcome is listed as it comes back.
   async function vaultOpen() { try { return (await invoke('vault_status')).open; } catch (err) { return false; } }
+  // HOW IT RUNS LOCALLY (local-serve.mjs through local_server_view / local_server_set): the user picks a web server
+  // and a port; the app writes the setup into the project folder and says how to start it.
+  const LOCAL_NAMES = { node: 'Node.js', dev: 'your framework\'s dev server', apache: 'Apache', nginx: 'nginx' };
+  function localSay(v, did) {
+    const box = $('local-now');
+    box.replaceChildren();
+    if (!v || !v.chosen) {
+      box.textContent = v && v.framework ? 'Found ' + v.framework.name + ' in package.json, so its dev server is an option too.' : 'Not set yet.';
+      return;
+    }
+    const c = v.chosen;
+    const head = document.createElement('strong'); head.textContent = 'Set: ' + (LOCAL_NAMES[c.how] || c.how) + ' on ' + c.url;
+    const how = document.createElement('span'); how.textContent = (c.how === 'node' || c.how === 'dev' ? ' Start it in your project folder with: ' : ' Next: ') + c.start + '.';
+    box.append(head, how);
+    if (did && did.length) { const d = document.createElement('small'); d.textContent = 'Done: ' + did.join('; ') + '.'; box.append(d); }
+  }
+  async function localLoad() {
+    try {
+      const v = await invoke('local_server_view');
+      if (v && v.chosen) {
+        const r = document.querySelector('input[name="local-how"][value="' + v.chosen.how + '"]');
+        if (r) r.checked = true;
+        $('local-port').value = v.chosen.port;
+      }
+      localSay(v);
+    } catch (err) { $('local-now').textContent = 'Set up the project first; then pick how it runs here.'; }
+  }
+  function wireLocal() {
+    $('local').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const how = (document.querySelector('input[name="local-how"]:checked') || {}).value;
+      const port = Number($('local-port').value);
+      const btn = $('local-run');
+      btn.disabled = true; $('local-now').textContent = 'Setting it up...';
+      try {
+        const r = await invoke('local_server_set', { how, port });
+        if (r && r.ok) localSay(r, r.did); else $('local-now').textContent = (r && r.why) || 'It could not be set up.';
+      } catch (err) { $('local-now').textContent = String(err); }
+      btn.disabled = false;
+    });
+    localLoad();
+  }
   function wireAuto() {
     $('a-vault').addEventListener('click', openVault);
     $('auto').addEventListener('focusin', async () => { $('a-vault-note').hidden = await vaultOpen(); });
@@ -2227,7 +2269,7 @@
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();
     invoke('vault_status').then(drawVault).catch(() => { $('sb-vault').textContent = 'Vault: could not be read'; });
-    wireAuto();
+    wireAuto(); wireLocal();
     wirePlace();
     wireOptional();
     loadReleases();

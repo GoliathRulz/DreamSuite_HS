@@ -794,3 +794,18 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 @keyframes fc-flash { 0%, 70% { opacity: 1; } 75% { opacity: .2; } 80%, 100% { opacity: 1; } }
 @media (max-width: 1100px) { .ss { grid-template-columns: minmax(160px, 24%) 1fr; } .ss[data-mode="forecast"] .ss__chat { display: none; } .ss__chat { grid-column: 2; } .fc__days { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ss, .ss__sam, .ss__stars, .fc__sweep, .fc__spot, .fc__day, .wx__sun, .wx__drop, .wx__flake, .wx__bolt { animation: none; } }
+
+/* "How will you run it locally?" on Setup */
+.local { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: rgba(8, 5, 30, .35); border: 1px solid var(--edge); }
+.local h3 { margin: 0 0 4px; }
+.local__picks { border: 0; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.local__pick { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(18, 12, 56, .6); cursor: pointer; }
+.local__pick:has(input:checked) { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 18px rgba(143, 240, 228, .2); }
+.local__pick input { margin-top: 3px; accent-color: #8ff0e4; }
+.local__pick small { display: block; margin-top: 3px; font-size: 13px; color: var(--quiet); }
+.local__rec { font-style: normal; font-size: 13px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(123, 232, 180, .15); color: var(--good); }
+.local__go { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.local__go label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--quiet); }
+.local__go input { width: 120px; font: inherit; color: var(--ink); background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; }
+.local__now { margin: 10px 0 0; font-size: 14px; }
+.local__now small { display: block; margin-top: 4px; font-size: 13px; color: var(--quiet); }
