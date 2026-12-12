@@ -52,7 +52,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
-| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. A section marked **soon** is an ActionHub part still being brought in; until then the **Admin** section opens the kit's own Admin, which has most of them |
+| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. A section marked **soon** is an ActionHub part still being brought in; until then the **Admin** section opens the kit's own Admin, which has most of them |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -81,7 +81,10 @@ same voice, still offline.
 
 **What needs you** lists setup steps still to do, updates ready to install and a vault still to make, each with Open.
 **Updates** lists what is ready (section 9). **The line** shows the stations every change travels: Ask, Contract,
-Build, Precheck, Gate, Merge, Deploy and Smoke.
+Build, Precheck, Gate, Merge, Deploy and Smoke. Each station is a planet or a star that pulses once the engine
+answers, and a little rocket flies from one to the next, lighting each as it lands, then starts over. It moves only
+while Home is showing; with reduced motion the rocket waits at Ask and nothing pulses. From Phase 2 each change moves
+along it as a card.
 
 ### Setup
 
@@ -273,6 +276,20 @@ the sound is. No AI runs for it and nothing leaves the computer. She has a perso
 different hello each time, and at most one extra line every few answers: a treat, a cat joke (she loves cats), or,
 after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time.
 
+**The helper robot.** A little robot shows up when the app does something by itself. He floats in at the bottom
+right, says one short line and floats away; press his x to send him off sooner. You see him when:
+
+- an update installs (he cheers),
+- the Admin or Samantha's voice stopped and the app restarted it (he holds a wrench),
+- a new version of the app is ready to install (he waves),
+- you press Scan now on the Security tab (he looks through a magnifying glass),
+- you press Set it up (he gets to work).
+
+He comes now and then, not every time: the same kind of visit waits at least 90 seconds, except a finished install.
+When everything is up to date he sits in the Updates card on Home with a thumbs up. He floats, blinks and pops into
+each pose; if your computer asks for reduced motion he holds still. He is pictures only (`ui/bot/`), drawn ahead of
+time; nothing leaves the computer.
+
 ## 7. The key vault
 
 Your keys (GitHub, Render, AI providers) are sealed in one file on your computer, `vault.json` in the app's data folder.
@@ -337,12 +354,16 @@ The app checks GitHub when it starts and every 6 hours for:
 | The rules package | github.com/GoliathRulz/Reactive_Harness_Engineering tags |
 
 Each update offers **Install now** (Amazing3D and the rules package), **What's new** (its page) and **Later** (hides
-that version until a newer one). For the app itself, **Get it** opens the download page; run the new installer over the
-old one.
+that version until a newer one). For the app itself, **Update now** checks the owner's signature, installs and
+restarts the app; anything running in the app pauses for about a minute. If you leave it, the app update installs by
+itself when the screen is locked or at the next start.
 
 **Install now** installs only when the release's file list carries the owner's signature and every file matches it.
 A progress bar shows each step, and the copy before is kept. A release made before the owner's signing key was set
 up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
+
+When an install finishes, its card closes itself into one line, "Update complete", in the same place. That line
+goes away as soon as you change screens.
 
 ## 10. Your workspace folder
 

@@ -6,6 +6,7 @@
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
   <script src="avatar.js" defer></script>
+  <script src="robot.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="shell">
@@ -113,14 +114,15 @@
             <h3>Updates</h3>
             <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
               <ul class="updates__list" id="upd-list"></ul>
-              <p class="hint" id="upd-none">Everything is up to date.</p>
+              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><p class="hint" id="upd-none">Everything is up to date.</p></div>
             </div>
           </div>
           <div class="card card--wide">
 <section class="line" aria-labelledby="line-h">
             <h2 id="line-h">The line</h2>
             <ol class="stations" id="stations">
-              <li>Ask</li><li>Contract</li><li>Build</li><li>Precheck</li><li>Gate</li><li>Merge</li><li>Deploy</li><li>Smoke</li>
+              <li data-p="ask"><img src="line/ask.webp" alt="" width="56" height="56">Ask</li><li data-p="contract"><img src="line/contract.webp" alt="" width="56" height="56">Contract</li><li data-p="build"><img src="line/build.webp" alt="" width="56" height="56">Build</li><li data-p="precheck"><img src="line/precheck.webp" alt="" width="56" height="56">Precheck</li><li data-p="gate"><img src="line/gate.webp" alt="" width="56" height="56">Gate</li><li data-p="merge"><img src="line/merge.webp" alt="" width="56" height="56">Merge</li><li data-p="deploy"><img src="line/deploy.webp" alt="" width="56" height="56">Deploy</li><li data-p="smoke"><img src="line/smoke.webp" alt="" width="56" height="56">Smoke</li>
+              <li class="rocket" id="rocket" aria-hidden="true"><span class="rocket__hop"><img src="line/rocket.webp" alt="" width="44" height="44"></span></li>
             </ol>
             <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
           </section>

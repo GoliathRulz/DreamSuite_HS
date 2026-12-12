@@ -6,7 +6,7 @@
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   const $ = (id) => document.getElementById(id);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const stations = Array.from(document.querySelectorAll('#stations li'));
+  const stations = Array.from(document.querySelectorAll('#stations li:not(.rocket)'));
 
   function lightLine(on) {
     stations.forEach((li, i) => {
@@ -14,6 +14,33 @@
       // Pacing: each station lights long enough to be seen; reduced motion lights them all at once.
       setTimeout(() => li.classList.add('lit'), reduced ? 0 : i * 140);
     });
+  }
+
+  // The rocket's trip along the line (index.html #rocket): a stop at each station, a short hop between them, off the
+  // end after Smoke and back in at Ask. It runs only while Home shows and the window is in front.
+  function wireRocket() {
+    const r = $('rocket'); if (!r || !stations.length) return;
+    const at = (i) => { const img = stations[i].querySelector('img'); const box = r.parentElement.getBoundingClientRect(); const b = img.getBoundingClientRect(); return { x: b.left - box.left + b.width / 2 - 22, y: b.top - box.top - 30 }; };
+    const place = (x, y, fly) => { r.classList.toggle('fly', !!fly); r.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
+    let i = 0;
+    const park = () => { const p = at(0); r.style.transition = 'none'; place(p.x, p.y); void r.offsetWidth; r.style.transition = ''; };
+    if (reduced) { requestAnimationFrame(park); window.addEventListener('resize', park); return; }
+    function step() {
+      if (current !== 'home' || document.hidden) { setTimeout(step, 1500); return; }
+      if (i >= stations.length) {
+        // off the right edge, then back in from the left at Ask
+        const last = at(stations.length - 1); place(last.x + 90, last.y - 30, true); r.style.opacity = '0';
+        setTimeout(() => { const p = at(0); r.style.transition = 'none'; place(p.x - 90, p.y + 10); void r.offsetWidth; r.style.transition = ''; r.style.opacity = '1'; i = 0; setTimeout(step, 300); }, 1300);
+        return;
+      }
+      const p = at(i); place(p.x, p.y, true);
+      const li = stations[i];
+      setTimeout(() => { r.classList.remove('fly'); li.classList.remove('here'); void li.offsetWidth; li.classList.add('here'); }, 1200);
+      i += 1;
+      setTimeout(step, 2600);
+    }
+    requestAnimationFrame(() => { park(); setTimeout(step, 800); });
+    window.addEventListener('resize', () => { if (r.classList.contains('fly')) return; const p = at(Math.max(0, i - 1)); r.style.transition = 'none'; place(p.x, p.y); void r.offsetWidth; r.style.transition = ''; });
   }
 
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
@@ -259,8 +286,8 @@
       $('setup-note').textContent = all ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');
       lastSteps = s.steps;
-      $('nav-setup').classList.toggle('nav__b--done', all);
-      if (!$('nav-setup').querySelector('.nav__done') && all) { const t = document.createElement('span'); t.className = 'nav__done'; t.textContent = '✓'; t.setAttribute('aria-label', 'done'); $('nav-setup').append(t); }
+      // Once every step is done, Setup leaves the side menu; the top Menu keeps it (Goliath, 12-11).
+      $('nav-setup').hidden = all;
       $('sb-engine').textContent = 'Engine running · kit ' + s.kit_version + ' verified'; $('sb-engine').className = 'ok';
       $('sb-ws').textContent = 'Workspace ' + s.workspace;
       if (!current) go(all ? 'home' : 'setup'); else if (current === 'home') lightLine(true);
@@ -811,6 +838,7 @@
       const btn = $('a-run');
       btn.disabled = true;
       btn.textContent = 'Setting it up...';
+      if (window.Bot) window.Bot.come('wrench', 'On it. I am setting up your project now.', { kind: 'setup', always: true });
       $('error').hidden = true;
       const ol = $('a-did');
       ol.replaceChildren();
@@ -1009,7 +1037,7 @@
   // itself (fixed public repositories); the page gets versions only. At start, then every 6 hours.
   const UPD_EVERY = 6 * 60 * 60 * 1000;
   const UPD_NOTE = {
-    app: 'Open its page, download the installer and run it. In-app install comes once updates are signed.',
+    app: 'Update now checks the owner\'s signature, installs and restarts the app. Anything running in the app pauses for about a minute. Otherwise it installs by itself when the screen is locked or at the next start.',
     amazing3d: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
     rules: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
   };
@@ -1030,7 +1058,11 @@
   async function loadUpdates() {
     const list = $('upd-list');
     let items;
-    try { items = await invoke('updates_check'); } catch (err) { $('upd-none').textContent = 'Updates could not be checked: ' + String(err); return; }
+    try { items = await invoke('updates_check'); } catch (err) {
+      $('upd-ok').hidden = false; $('upd-none').hidden = false; $('upd-none').textContent = 'Updates could not be checked: ' + String(err);
+      if (window.Bot) window.Bot.sit($('upd-bot'), 'idle', 72);
+      return;
+    }
     const due = items.filter((i) => i.newer && !i.deferred && !i.error);
     homeUpdates = due; drawNeeds();
     list.textContent = '';
@@ -1042,7 +1074,7 @@
       const n = document.createElement('p'); n.className = 'upd__n'; n.textContent = UPD_NOTE[i.id] || '';
       const acts = document.createElement('div'); acts.className = 'upd__acts';
       const open = document.createElement('button'); open.type = 'button';
-      open.textContent = i.id === 'app' ? 'Get it' : "What's new";
+      open.textContent = "What's new";
       open.addEventListener('click', () => invoke('updates_open', { id: i.id }).catch(() => {}));
       const later = document.createElement('button'); later.type = 'button'; later.className = 'upd__later'; later.textContent = 'Later';
       later.title = 'Hide this until a newer version comes out';
@@ -1055,16 +1087,36 @@
       meter.append(document.createElement('span'));
       const state = document.createElement('p'); state.className = 'upd__state'; state.setAttribute('aria-live', 'polite');
       bar.append(meter, state);
-      if (i.id !== 'app') {
+      if (i.id === 'app') {
+        const now = document.createElement('button'); now.type = 'button'; now.className = 'upd__go'; now.textContent = 'Update now';
+        now.addEventListener('click', async () => {
+          now.disabled = true; later.disabled = true; bar.hidden = false; meter.setAttribute('data-unknown', '');
+          state.textContent = 'Downloading and checking the signature. The app restarts when it is done.'; state.dataset.kind = 'busy';
+          try {
+            const v = await invoke('app_update_install');
+            if (!v) { state.textContent = 'No newer app is out.'; state.dataset.kind = 'good'; }
+          } catch (err) {
+            state.textContent = 'Not installed: ' + err; state.dataset.kind = 'bad'; now.textContent = 'Try again';
+          }
+          now.disabled = false; later.disabled = false; meter.removeAttribute('data-unknown');
+        });
+        acts.append(now);
+      } else {
         const go = document.createElement('button'); go.type = 'button'; go.className = 'upd__go'; go.textContent = 'Install now';
         go.addEventListener('click', async () => {
           go.disabled = true; later.disabled = true; bar.hidden = false;
           state.textContent = 'Starting'; state.dataset.kind = 'busy';
           try {
             const v = await invoke('updates_install', { id: i.id });
-            state.textContent = 'Installed ' + i.name + ' ' + v + '.'; state.dataset.kind = 'good';
-            go.hidden = true; later.textContent = 'Close'; later.disabled = false;
-            later.onclick = () => { li.remove(); updCount(); };
+            // Done: the card closes itself into one "Update complete" line, which stays until the screen changes.
+            li.textContent = ''; li.className = 'upd upd--done'; delete updRows[i.id];
+            const done = document.createElement('p'); done.className = 'upd__done';
+            const tick = document.createElement('span'); tick.setAttribute('aria-hidden', 'true'); tick.textContent = '\u2713';
+            const dn = document.createElement('strong'); dn.textContent = i.name + ' ' + v;
+            done.append(tick, dn, document.createTextNode(': Update complete'));
+            li.append(done); updCount();
+            homeUpdates = homeUpdates.filter((x) => x.id !== i.id); drawNeeds();
+            if (window.Bot) window.Bot.come('cheer', i.name + ' ' + v + ' is in. Signature checked, every file matched.', { kind: 'install', always: true });
           } catch (err) {
             state.textContent = 'Not installed: ' + err; state.dataset.kind = 'bad';
             go.disabled = false; later.disabled = false; go.textContent = 'Try again';
@@ -1080,10 +1132,41 @@
   }
   // The toolbar badge and the "up to date" line follow the list, also when a row is closed.
   function updCount() {
-    const n = $('upd-list').children.length;
+    const n = $('upd-list').querySelectorAll('.upd:not(.upd--done)').length;
     const badge = $('upd-badge'); badge.hidden = !n; badge.textContent = String(n);
     $('tb-updates').setAttribute('aria-label', n ? n + (n === 1 ? ' update ready' : ' updates ready') : 'Updates');
-    $('upd-none').hidden = n > 0; $('upd-none').textContent = 'Everything is up to date.';
+    const empty = $('upd-list').children.length === 0;
+    $('upd-ok').hidden = !empty; $('upd-none').hidden = !empty; $('upd-none').textContent = 'Everything is up to date.';
+    if (empty && window.Bot) {
+      const b = $('upd-bot').querySelector('.bot__img');
+      if (!b) window.Bot.sit($('upd-bot'), 'thumb', 72); else if (b.dataset.pose !== 'thumb') window.Bot.setPose(b, 'thumb');
+    }
+  }
+  // "Update complete" lines go away once the person changes screens.
+  document.addEventListener('linetab', (e) => {
+    if (e.detail === 'home') return;
+    document.querySelectorAll('#upd-list .upd--done').forEach((li) => li.remove());
+    updCount();
+  });
+
+  // THE HELPER ROBOT'S VISITS for what the app did by itself (robot.js). Reads the health log once a minute and
+  // comes in for a restart, a self-install or an app update waiting; anything older than this start is left alone.
+  function wireBot() {
+    if (!window.Bot) return;
+    let seen = Math.floor(Date.now() / 1000);
+    const NAMES = { admin: 'the Admin', speech: "Samantha's voice" };
+    async function look() {
+      if (document.hidden) return;
+      let v; try { v = await invoke('health_view'); } catch (e) { return; }
+      const fresh = (v.events || []).filter((e) => e.at > seen).sort((a, b) => a.at - b.at);
+      if (fresh.length) seen = fresh[fresh.length - 1].at;
+      for (const e of fresh) {
+        if (NAMES[e.service] && /restarted and answering|started again/.test(e.what)) window.Bot.come('wrench', NAMES[e.service] + ' stopped, so I restarted it. All good again.', { kind: 'heal-' + e.service });
+        else if (e.service === 'updates' && /installed by itself/.test(e.what)) window.Bot.come('cheer', e.what.replace(/^./, (c) => c.toUpperCase()) + '.', { kind: 'install', always: true });
+        else if (e.service === 'updates' && /^app .* is ready/.test(e.what)) window.Bot.come('wave', 'A new version of the app is ready. Press Update now on Home, or it installs at the next start.', { kind: 'app-ready' });
+      }
+    }
+    setInterval(look, 60000);
   }
 
   // LOCAL MACHINE TAB. Reads every 2 s while the tab is open and the window is showing; keeps the last 60 readings
@@ -1889,6 +1972,7 @@
     $('sec-os-q').addEventListener('input', () => { osPg.page = 0; os(); });
     $('sec-scan').addEventListener('click', async () => {
       $('sec-scan').disabled = true; $('sec-state').dataset.state = 'busy'; $('sec-state').textContent = 'Scanning...';
+      if (window.Bot) window.Bot.come('scan', 'Scanning the app, its open source and your runs. One moment.', { kind: 'scan' });
       try { await invoke('security_scan'); $('sec-err').hidden = true; } catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
       read();
     });
@@ -1951,6 +2035,7 @@
     wirePlay();
     wireMap();
     wireSec();
+    if (!POP) { wireBot(); wireRocket(); }
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });
