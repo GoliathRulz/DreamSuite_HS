@@ -98,6 +98,21 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   the project, and asks again on the next version. *Holds it:* `bin/version.mjs`, the public package's
   `RELEASE-NOTES.md` and `UPDATES.md`.
 
+- **W-20. Ask the harness before reading it.** A project's lessons and harness docs outgrow what an agent can read
+  each session, so it either spends tokens on rules that do not apply or skips the one that does. `npm run harness:ask
+  -- "<question>"` searches the sources in `harness.ask.json` (the kit's lessons, the project's, the harness guide and
+  CLAUDE.md by default; add your own docs) and prints the few lessons and sections that answer, each with its id, file
+  and line, in about 2 KB. It uses the Avalon engine (`ai/avalon.js`): search only, no model, no network, no key, so it
+  costs nothing and quotes only what is really there. An answer is where to read, never a ruling: the lesson is the
+  rule. *Holds it:* `bin/harness-ask.mjs` and its selftest.
+
+- **W-21. Rules before models, and a local model before a paid one.** A job a rule can decide never goes to a model.
+  A routine job that needs words (a first read of a red log, a lesson's area) may go to a model on the owner's own
+  machine (LM Studio, Ollama) through the `local` provider in `ai.roles.json`: its address must be this machine or a
+  private one, it needs a token, and it is sent no tools. Its answers are notes for a person or an agent, never a
+  check result, a label or a merge; a job starts in shadow, scored, and moves up only with the owner's OK. *Holds it:*
+  `ai/local.mjs`, `ai/roles.mjs` and the AI selftest.
+
 ## P. The pipeline and its spending
 
 - **P-1. Merged is not live.** A deploy follows the default branch's own gate run, and a newer merge can cancel the one
@@ -351,6 +366,26 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   tested. It loosens what a run checks, so it needs the owner's written go-ahead (P-29's tripwire). *Measures:*
   gate minutes per run, and reds found later in a scoped suite (each one is a reason to widen the scope).
 
+- **P-38. A note named for a feature is not the feature.** A handoff or a changes file named for a fix ("vr-fix.md")
+  matches the scope's path words and runs the feature's slow suites for a note alone. A scope's `notes` list (folders
+  ending in /, or files) names where notes, handoffs and lessons live: a file there never counts by a word of its name,
+  though a listed launch file still does. *Holds it:* `bin/scope-skip.mjs` and its selftest.
+
+- **P-39. The gate reads its earlier records in parallel.** Choosing which passes to keep reads, for each recent
+  record, its run, the key files at its commit and the record: all independent reads. One after another they cost
+  minutes before the first suite; `bin/proven-gate.mjs` reads each commit's key files at once and every candidate at
+  once, with the same verdicts and the proofs in the same order. *Measures:* the select step's minutes.
+
+- **P-40. Every run against its usual speed, every change double green, every red that got past us named.** A run
+  that takes over `speed.allowancePercent` of what its suites usually take in that place (each suite's median of the
+  last 30 days there, three timed runs at least) plus `speed.slackMinutes` shows under What needs you with the suites
+  that were slower: its owner finds the root cause, as a flake is fixed. Double green is a pull request whose precheck
+  was green and whose first gate run was green too (or, with no precheck, whose gate run on the project's own runner
+  went green); a red on the default branch, a flake, an escape, a red precheck and a missing one count against it.
+  Under `speed.doubleGreenPercent` for the week with a miss still open, each miss is reviewed and the checks get a
+  fix. A suite that failed the gate after our precheck passed it, or never ran it, is listed as let through. Neither
+  is ever met by cutting a check. *Holds it:* `console/speed.mjs` and its selftest.
+
 ## T. Writing checks that hold
 
 - **T-1. Never wait a fixed time.** Poll for the state, with a deadline sized for the slowest CI machine, and print
@@ -521,6 +556,12 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   browser test that presses reads `document.elementFromPoint` at the press spot just before pressing, and a miss says
   that element and where the target is now. A test that keeps a running count across cases counts what the page
   kept, never what it sent, so one missed press fails one case and not every case after it.
+
+- **T-39. With lanes, the needs-idle suites run back to back.** A suite that needs an idle machine drains every lane
+  first, waiting for the slowest suite then running, so needs-idle suites spread through the order cost one drain each.
+  The gate gathers them where the first one was (after the security block when there is one) with `suite-cost.mjs
+  together`; each still runs alone and every suite still runs. *Holds it:* `bin/suite-cost.mjs` `idleTogether` and its
+  selftest.
 
 ## S. Security
 

@@ -15,11 +15,17 @@
   function list(items, ordered) { var l = h(ordered ? 'ol' : 'ul'); items.forEach(function (t) { l.appendChild(typeof t === 'string' ? h('li', null, t) : (function () { var li = h('li'); li.appendChild(t); return li; }())); }); return l; }
   function link(text, href) { var a = h('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
   function button(text, fn, ghost) { var b = h('button', ghost ? 'ghost' : null, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  var REASONS = { 'install-first': 'Install the kit first (step 2).', 'not-a-repository': 'The folder is not the top of a git repository: run git init there first.', downgrade: 'The installed kit is newer than this one. Use the newer kit.', 'run-from-the-kit': 'This setup runs from the installed kit, so it cannot reinstall itself: run the setup from the unzipped kit to upgrade.', name: 'Give the project a name.', branch: 'The branch name has characters a branch cannot have.', marker: 'The production marker is an environment variable name in capitals, like APP_PRODUCTION.', site: 'The site address is an http or https address, and the health address a path starting with /.', ai: 'The AI roles were not saved:' };
+  var REASONS = { 'install-first': 'Install the kit first (step 2).', 'not-a-repository': 'The folder is not the top of a git repository: run git init there first.', downgrade: 'The installed kit is newer than this one. Use the newer kit.', 'run-from-the-kit': 'This setup runs from the installed kit, so it cannot reinstall itself: run the setup from the unzipped kit to upgrade.', name: 'Give the project a name.', branch: 'The branch name has characters a branch cannot have.', marker: 'The production marker is an environment variable name in capitals, like APP_PRODUCTION.', site: 'The site address is an http or https address, and the health address a path starting with /.', 'no-pages': 'No pages were found to review.', ai: 'The AI roles were not saved:' };
   function after(j) { if (!j.ok) { status((REASONS[j.reason] || 'That did not work: ' + (j.reason || j.status)) + (j.detail ? ' ' + j.detail : '')); return; } status(''); load(); }
 
   // What each step asks, in plain words. `s` is the step as the server read it from the repository.
   var HOW = {
+    devices: function (s, box) {
+      box.appendChild(para('A project with pages is looked at the way people hold it: every precheck and gate opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them against the Adaptive Framework\'s rules and keeps a picture of each (harness/adaptive/README.md). The pictures show on the Admin\'s Device review tile.'));
+      if (s.state === 'done') return;
+      box.appendChild(para('This writes adaptive.config.mjs (your pages in ' + ((s.ui && s.ui.folder) || '?') + '; never over one you have), the ' + 'check:devices script and suite, the playtest script (the play tester), and adaptive-report/ and playtest-report/ in .gitignore.'));
+      box.appendChild(button('Set up device review', function () { post('/api/devices', {}).then(function (j) { if (j.ok && j.needs) status('Done. It needs Playwright\'s Chromium once: ' + j.needs); else after(j); if (j.ok) load(); }); }));
+    },
     machine: function (s, box) {
       box.appendChild(para('The kit needs Node 20 or later (22.15 or later keeps passes between runs), git, and the project folder as the top of a git repository.'));
       if (s.state !== 'done') box.appendChild(list(['Install Node from nodejs.org (the LTS version) and git from git-scm.com.', 'In the project folder, run: git init', 'Then reload this page.'], true));

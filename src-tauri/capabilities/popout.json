@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "popout-windows",
+  "description": "A section popped out into a window of its own (Studio 2 step 7) may only show things: read the app's own facts, the kit's release log and rules, the project's gate health, device review, play tests and logic map, this machine's counters and the workspace drive's space, read whether the app is locked, list the screens and send its own section to one. It holds no key, vault, setup, lock-setting, install, Admin or speech permission, and no file system, shell, network or opener plugin.",
+  "windows": [
+    "pop-*"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:window:default",
+    "allow-app-info",
+    "allow-kit-releases",
+    "allow-kit-rules",
+    "allow-gate-stats",
+    "allow-devices-view",
+    "allow-devices-shot",
+    "allow-playtest-view",
+    "allow-playtest-run",
+    "allow-playtest-shot",
+    "allow-logicmap-view",
+    "allow-drive-space",
+    "allow-machine-health",
+    "allow-lock-status",
+    "allow-screens-list",
+    "allow-popout-place"
+  ]
+}

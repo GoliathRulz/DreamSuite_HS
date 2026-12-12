@@ -10,7 +10,8 @@
 // map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too many
 // tries, a run of the wrong shape); the installer (and that a second install changes nothing it should not); and the
 // precheck end to end in a real repository (a first run, a kept pass, a change that reruns it, a skipped part that is
-// not a pass, and the refusal on a production host); and the Admin, the Team board and the setup page (selftest/admin.mjs).
+// not a pass, and the refusal on a production host); the Admin, the Team board and the setup page (selftest/admin.mjs);
+// and the play tester's picker, runtime and report on a made-up game (selftest/playtest.mjs).
 // Exit 1 on any failure.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,7 +39,11 @@ import { partsSelftest } from './parts.mjs';
 import { checkoutBytesSelftest } from './checkout-bytes.mjs';
 import { headlessEnvironmentSelftest } from './headless-environment.mjs';
 import { greenReceiptSelftest } from './green-receipt.mjs';
+import { playtestSelftest } from './playtest.mjs';
 import { scopeSkipSelftest } from './scope-skip.mjs';
+import { harnessAskSelftest } from './harness-ask.mjs';
+import { speechSelftest } from './speech.mjs';
+import { speedSelftest } from './speed.mjs';
 import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
@@ -54,6 +59,10 @@ try {
   headlessEnvironmentSelftest(check);
   greenReceiptSelftest(check);
   scopeSkipSelftest(check);
+  harnessAskSelftest(check);
+  await speechSelftest(check);
+  await speedSelftest(check);
+  await playtestSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
     JSON.stringify(addedLiterals(['/old'], ['/old', '/new/a.jpg', '!/new/', '/new/*.png', '/dir/'])) === '["new/a.jpg"]');
@@ -192,6 +201,15 @@ try {
       && starts.filter((m) => m[1] === 's1' || m[1] === 's2').every((m) => m[2] === '0') && s5 && s5[2] === '0'
       && dones.some((m) => m[1] === 's3' && m[2] === 'FAIL') && (out.match(/out of s\d/g) || []).length === 7);
     } finally { fs.rmSync(lb, { recursive: true, force: true }); }
+  }
+  // THE NEEDS-IDLE SUITES TOGETHER (T-39): one drain of the lanes, not one each; every suite still runs.
+  {
+    const { idleTogether } = await import('../bin/suite-cost.mjs');
+    const o = idleTogether(['a', 'v1', 'b', 'c', 'v2', 'd', 'v3'], ['v1', 'v2', 'v3']);
+    check('idle together: the needs-idle suites run back to back where the first was, the rest in their order (T-39)', o.join(' ') === 'a v1 v2 v3 b c d');
+    const e = idleTogether(['s1', 'seal', 's2', 'x', 'v1', 'y', 'v2'], ['seal', 'v1', 'v2'], new Set(['s1', 'seal', 's2']));
+    check('  after the security block when there is one, a security suite that needs idle keeping its place', e.join(' ') === 's1 seal s2 v1 v2 x y');
+    check('  one alone, or none, changes nothing, and no suite is lost', idleTogether(['a', 'v', 'b'], ['v']).join(' ') === 'a v b' && idleTogether(['a', 'b'], []).join(' ') === 'a b' && o.length === 7);
   }
   // TEST WHAT WILL LAND (P-34): the plan for a test merge built on an older default branch.
   {
@@ -386,6 +404,9 @@ try {
   let p = pre();
   check('the first run runs every suite (no read map yet) and passes', p.status === 0 && /3 of 3 suites/.test(p.stdout), p.stdout.slice(-400) + p.stderr.slice(-400));
   check('the data folder this machine had comes back as it was', fs.readFileSync(path.join(repo, 'data', 'mine.txt'), 'utf8') === 'local state' && !fs.existsSync(path.join(repo, 'data', 'x')));
+  const liveF = path.join(repo, '.harness', 'live.json');
+  const liveJ = fs.existsSync(liveF) ? JSON.parse(fs.readFileSync(liveF, 'utf8')) : {};
+  check('the run leaves its live file for the logic map: ended, with its result and every suite\'s state', liveJ.v === 1 && liveJ.state === 'done' && liveJ.result === 'pass' && liveJ.running === null && Array.isArray(liveJ.suites) && liveJ.suites.length === 3 && liveJ.suites.every((x) => x.state === 'pass'), JSON.stringify(liveJ).slice(0, 400));
   const hooks = typeof Module.registerHooks === 'function';
   const whole = P.fingerprint({}, []).complete;
   p = pre();

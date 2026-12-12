@@ -16,7 +16,9 @@ switches each one on or off for your project. `README-FIRST.md` is the short ver
 | Amazing3D | `harness/amazing3d/`, the Amazing3D tile | Every 3D rule as a searchable desk, the art audit, the self-run loop that fits a model to its art by itself, sound and effects, and the amazing3d.js engine | `harness/amazing3d/README.md` |
 | The character rig | `harness/char-rig/` | Characters from a spec, built in Blender by script, checked and exported for the browser | `harness/char-rig/README.md` |
 | AI roles | `harness/ai/` | Which AI does art, code and QC; keys only in environment variables | `harness/ai/README.md` |
+| The play tester | `harness/playtest/` | Plays your pages on this machine with no model: every screen and control, what went wrong, your game's numbers live | `harness/playtest/README.md` |
 | VR checks | `harness/vr/` | A stand-in Meta Quest 3 and Apple Vision Pro in a headless browser, 36 checks | `harness/vr/README.md` |
+| Speech | `harness/speech/` | Offline text to speech for your apps and walkthroughs: one open source voice (Kokoro), every download pinned and checked, nothing downloaded until you install it | `harness/speech/README.md` |
 | A runner of your own | `harness/runner/` | A self-hosted CI runner on a spare Ubuntu machine | `harness/runner/RUNNER.md` |
 | Optional packs | `harness/packs/` | `dashboard-qc/`: the Dashboard Migration QC Kit | each pack's `README.md` |
 
@@ -69,7 +71,7 @@ node harness-kit/start.mjs --target ../my-app
 
 It opens a setup page in your browser that walks every step on screen and checks each one before the next: this
 machine, the install (it shows every file first), your project, the Admin's tiles, the owner, where the checks run, the
-AI roles, GitHub's settings and the proof. Stop at any step and run it again: it starts where you are. On a server with
+AI roles, GitHub's settings, device review (for a project with pages) and the proof. Stop at any step and run it again: it starts where you are. On a server with
 no browser, run it on your own computer against a checkout of the project, commit, and pull on the server.
 
 ### By hand
@@ -82,7 +84,7 @@ cd ../my-app && npm run harness:selftest                   # prove it on this ma
 
 The installer writes `harness/` (the kit owns it; an upgrade replaces it), and makes, only when missing,
 `harness.config.json`, `.github/workflows/harness.yml`, the pull request template, `CLAUDE.md`, `PROJECT-LESSONS.md`,
-`admin.tiles.json`, `ai.roles.json`, two lines in `.gitignore`, and nine scripts in `package.json`:
+`admin.tiles.json`, `ai.roles.json`, `harness.ask.json`, two lines in `.gitignore`, and ten scripts in `package.json`:
 
 | Script | Runs |
 |---|---|
@@ -95,6 +97,8 @@ The installer writes `harness/` (the kit owns it; an upgrade replaces it), and m
 | `npm run harness:3d` | Amazing3D's rules desk |
 | `npm run harness:reactor` | RHE's Reactor |
 | `npm run harness:selfrun` | Amazing3D's self-run loop: fit a model to its art by itself, five attempts at most |
+| `npm run harness:ask -- "<question>"` | Ask the harness: the lessons and guide sections that answer it, searched offline with no AI call and no key (W-20) |
+| `npm run harness:speech -- install` | Speech: download the pinned voice engine once (about 470 MB, every file checked); then `say "text" --out file.wav`, offline |
 
 Nothing else in the repository is touched, and nothing outside `harness/` is ever deleted.
 

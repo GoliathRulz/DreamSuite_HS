@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-admin-stop"
+description = "Enables the admin_stop command without any pre-configured scope."
+commands.allow = ["admin_stop"]
+
+[[permission]]
+identifier = "deny-admin-stop"
+description = "Denies the admin_stop command without any pre-configured scope."
+commands.deny = ["admin_stop"]

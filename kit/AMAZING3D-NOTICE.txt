@@ -1,0 +1,17 @@
+Amazing3D
+Copyright 2026 GoliathRulz
+
+Licensed under the Apache License, Version 2.0 (LICENSE). Releases up to the first tag were
+first published under the MIT License; from v1.0.0 every file here is under Apache 2.0, except
+the third-party parts below, which keep their own licences, kept beside them.
+
+Third-party parts:
+
+- amazing3d/engine/amazing3d.min.js: built from three.js (MIT), LICENSE-three.txt.
+- amazing3d/engine/amazing3d-fx.min.js: howler.js (MIT), ZzFX (MIT), three.quarks and
+  quarks.core (MIT), each licence beside it in amazing3d/engine/.
+- amazing3d/studio/land-core.js: forks THREE.Terrain 3.1.1 (MIT, Isaac Sukin), three.js
+  Water.js (MIT) and simplex noise (public domain; simplex-noise 4.0.3, MIT), credited in
+  amazing3d/ground/CREDITS.md.
+- amazing3d/ground/: six Poly Haven surfaces, CC0, credited in amazing3d/ground/CREDITS.md.
+- amazing3d/help/: Avalon, Apache 2.0, amazing3d/help/LICENSE-avalon.txt.

@@ -1,0 +1,14 @@
+{
+  "name": "notes-api",
+  "version": "1.0.0",
+  "description": "DreamSuite training sample 2: a small notes API with two check suites, to see the harness pick only the suites a change can reach.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "check:notes": "node --test test/notes.test.js",
+    "check:api": "node --test test/api.test.js"
+  },
+  "license": "Apache-2.0"
+}

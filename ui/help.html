@@ -7,8 +7,12 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="avalon/avalon.css">
   <link rel="stylesheet" href="help.css">
+  <link rel="stylesheet" href="samantha.css">
   <script src="avalon/avalon.js" defer></script>
   <script src="avalon/avalon-ask.js" defer></script>
+  <script src="voice/lines.js" defer></script>
+  <script src="persona.js" defer></script>
+  <script src="avatar.js" defer></script>
   <script src="help.js" defer></script>
   <!--
     THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
@@ -22,7 +26,7 @@
   -->
 </head>
 <body class="help-body">
-  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
   <header class="top">
     <div class="brand">
       <img class="mark" src="mark.svg" alt="" width="52" height="52">
@@ -35,12 +39,20 @@
   </header>
 
   <div class="help">
+    <!-- The search stays in view beside the manual at any scroll (Goliath, 2026-12-11: "User's manual has no search"). -->
+    <aside class="side">
+      <div id="ask"></div>
     <nav class="toc" aria-label="Help contents">
       <h2>User's manual</h2>
       <ol>
         <li><a href="#m-start">Getting started</a></li>
         <li><a href="#m-install">Installing on Windows</a></li>
-        <li><a href="#m-dashboard">The dashboard</a></li>
+        <li><a href="#m-dashboard">The studio at a glance</a></li>
+        <li><a href="#m-find">Search, filters and pages</a></li>
+        <li><a href="#m-sections">The sections</a></li>
+        <li><a href="#m-agentkeys">Letting your agents use your keys</a></li>
+        <li><a href="#m-lock">The screen lock</a></li>
+        <li><a href="#m-speech">Samantha's speech engine</a></li>
         <li><a href="#m-engine">The setup screen</a></li>
         <li><a href="#m-workspace">Your workspace folder</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -52,6 +64,7 @@
       <ol>
         <li><a href="#h-what">What is this app?</a></li>
         <li><a href="#h-agents">Which AI agents can I use?</a></li>
+        <li><a href="#h-samantha">Who is Samantha?</a></li>
         <li><a href="#h-keys">Where do my keys go?</a></li>
         <li><a href="#h-free">Is it free?</a></li>
         <li><a href="#h-road">What is coming next?</a></li>
@@ -64,16 +77,23 @@
         <li><a href="#rhe-here">How they are in this package</a></li>
         <li><a href="#credits">Credits and sources</a></li>
       </ol>
+      <h2>Every step, explained</h2>
+      <ol>
+        <li><a href="#step-start-open">How the app starts</a></li>
+        <li><a href="#step-phase-0">The phases</a></li>
+        <li><a href="#step-he-ask">The harness</a></li>
+        <li><a href="#step-rx-facts">The Reactor</a></li>
+      </ol>
     </nav>
+    </aside>
 
     <main class="doc">
-      <div id="ask"></div>
       <p class="eyebrow">User's manual</p>
 
       <section id="m-start" data-words="start begin first open launch welcome overview">
         <h2>Getting started</h2>
-        <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it creates your workspace folder, checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
-        <p>This is the Phase 0 preview. It opens on the setup screen, then shows the delivery line, the kit's release history, every rule in your harness and the optional parts to come; it does not ask for any account or key yet. The guided setup, the key vault and the agents arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
+        <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it asks where your workspace folder goes and which optional parts you want, then checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
+        <p>This is the Phase 1 preview. It opens on the setup screen, where <strong>Set it up</strong> does most of the kit's steps for you, and has an encrypted key vault guarded by your authenticator app (Menu, Key vault). Then it shows the delivery line, your gate's health, the kit's release history and every rule in your harness; the optional parts are under Menu, Optional installs. The rest of the setup, the agents and the dashboard arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
       </section>
 
       <section id="m-install" data-words="install installer setup windows smartscreen unsigned run anyway download exe nsis">
@@ -86,27 +106,93 @@
         <p class="note">macOS and Linux builds are Proposed for Phase 5.</p>
       </section>
 
-      <section id="m-dashboard" data-words="dashboard home screen studio line stations releases chart installs add-ons about panels rules areas menu search filter find">
-        <h2>The dashboard</h2>
-        <p>Until every setup step is done, the app opens on the <strong>setup screen</strong> (below); it goes away by itself once they all are. The studio then has four parts.</p>
+      <section id="m-dashboard" data-words="dashboard home screen studio layout toolbar side menu left menu groups fold collapse slim icons status bar banner samantha tip views sections soon first run">
+        <h2>The studio at a glance</h2>
+        <p>The very first time it opens, the app asks two things before it makes anything on your computer: where your workspace goes (any drive and folder, or Documents), and which optional parts you want. Until every setup step is done it opens on <strong>Setup</strong>; after that it opens on <strong>Home</strong>.</p>
+        <p>The studio has four parts, so nothing scrolls on forever:</p>
         <dl class="defs">
-          <dt>The Line</dt><dd>The delivery line every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke. In this preview its stations light up once the engine answers. From Phase 2 each change will move along it as a card.</dd>
-          <dt>Kit releases</dt><dd>A chart of how many kit versions came out each week for the last eight weeks, and the newest five with what each one changed. It is read from the kit's own change log, after the kit passes its check.</dd>
-          <dt>Optional installs</dt><dd>The parts you may add, such as the Amazing3D design studio, email through Resend or a local model in LM Studio. Each stays off until you switch it on, and each names the phase that brings it.</dd>
-          <dt>The rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs), with how many each area holds. The search box reads every word of every rule (its id, its title and its full wording) and marks what it found; the area buttons narrow the list (pick several, or none for all) and show how many in each area match; open any rule to read all of it; Clear search and filters starts again. Under them is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
+          <dt>The toolbar (top)</dt><dd>From left to right: the app's name, version and build; <strong>Search</strong> (press Ctrl K anywhere); <strong>Drive storage</strong>; <strong>Updates</strong>, with a count when something is ready to install; the <strong>Key vault</strong> (the padlock); <strong>Help</strong>; the engine's state (Engine running, or why not); and the <strong>Menu</strong>.</dd>
+          <dt>The side menu (left)</dt><dd>Every section, in five groups: Overview (Home, and Setup until every setup step is done; after that Setup lives in the top Menu), Runs and the line (Gate health, Runs, The line, Suites, Speed, Device review, Play tester, Logic map), People (Team board, Channels), Rules (Rules, Reactor, Releases) and Tools (Admin, Amazing3D, This machine, Keys and vault, Settings, Help). Click a group's name to fold or unfold it. The arrow at the top makes the whole menu slim, icons only; point at an icon for its name. The app remembers both on this computer. A section marked <strong>soon</strong> is one of the ActionHub parts still being brought in; it says what it will hold.</dd>
+          <dt>The stage (middle)</dt><dd>One section at a time, under a dreamland banner with its name and what it is for.</dd>
+          <dt>The status bar (bottom)</dt><dd>The engine and the kit's check, your workspace, whether the vault is open, whether the screen lock is on, and the app and kit versions.</dd>
         </dl>
-        <p>The pill at the top right says whether the engine is running. The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), this Help, the Harness Engineering and RHE write-up, what is coming next, the setup screen again, and Play Shadows of the Corn.</p>
+        <p><strong>Samantha</strong> sits at the bottom right with a tip for the section you are in. Close her tip with the small x; she comes back from Help. To chat with her, open Help and press her picture. Her picture takes turns between her four looks every 20 seconds (it stays put if your computer asks for reduced motion), and while she speaks her mouth moves with her voice, picked from five mouth pictures by how loud and how bright the sound is. No AI runs for it. She has a personality: a different hello each time, now and then a treat after an answer, once in a while a cat joke told with a pause before the punchline (she loves cats; at most one a chat and none within half an hour of the last), or, when she is sure of an answer, a reminder that her logic is undeniable.</p>
+        <p><strong>The helper robot</strong> floats in at the bottom right when the app does something by itself: he cheers when an update installs, holds a wrench when the app restarted the Admin or Samantha's voice, waves when a new app version is ready, looks through a magnifying glass when you press Scan now, and gets to work when you press Set it up. He says one short line and floats away; press his x to send him off sooner. He comes now and then, not every time. When everything is up to date he sits in the Updates card with a thumbs up. With reduced motion he holds still. He also pops into Gate health, Security, the Logic map and the Play tester with a one-line summary, at most once in 10 minutes per screen, and beeps and warbles when he speaks: sounds the app makes from plain sound waves, nothing recorded. <strong>Settings</strong> turns them off, sets the volume and has <strong>Hear him</strong>.</p>
       </section>
 
-      <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress">
+      <section id="m-find" data-words="search find ctrl k keyboard pages pagination page size next previous filter filters areas chips clear">
+        <h2>Search, filters and pages</h2>
+        <p><strong>Search everything:</strong> press <strong>Ctrl K</strong> (or click the search box in the toolbar) and type. It finds sections, rules (by id, title or wording) and kit releases (by version or summary). Arrow keys move, Enter opens, Esc closes. Opening a rule or a release goes to its section with the search already filled in.</p>
+        <p><strong>Filters:</strong> the Rules and Releases sections have their own search box and filter buttons (areas for rules; kind, upgrade and when for releases). Each button shows how many match, you can pick several, and <strong>Clear search and filters</strong> starts again.</p>
+        <p><strong>Pages:</strong> long lists show one page at a time, with page buttons under the list and a choice of 10, 20 or 50 a page. A new search or filter always goes back to page 1.</p>
+      </section>
+
+      <section id="m-sections" data-words="admin actionhub console team board owner setup code home what needs you updates line gate health releases rules machine cpu memory disk network drive storage free yellow red kpi pass fail rate speed slowest flaky areas checklist">
+        <h2>The sections</h2>
+        <dl class="defs">
+          <dt>Home</dt><dd>Top to bottom: <strong>The line</strong>, <strong>Right now</strong>, then <strong>What needs you</strong> beside <strong>Updates</strong>. The line shows the stations every change travels (Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke), each a pulsing planet or star. The rocket follows a real change, the next one after the last that went live, from your project's run log: it lifts off upright, turns, flies, turns upright and lands at that change's station, and follows it as it moves on; a planet glows red where the change failed a check. With no run yet it waits at Ask. Right now has six tiles from the run log: active runs, changes being fixed, items that need action, changes in flight, the last change that went live and this week's pass rate. What needs you lists setup steps, updates, a vault to make and the run log's alerts, each with what to do. Updates shows what is ready (see <a href="#m-update">Updating</a>); when all is current the helper robot sits there with a status line and a new factoid every 40 seconds.</dd>
+          <dt>Drive storage (toolbar)</dt><dd>How much of the drive your workspace is on is still free. Teal while there is room, yellow under 10% free, red under 5%. It checks every 30 seconds.</dd>
+          <dt>Gate health</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and flaky checks (ones that passed and failed on the same code). Charts of runs passed and failed each day and of gate time each day (last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
+          <dt>Releases</dt><dd>Every Harness Kit release: tiles (kit in this app, releases in the last 30 and 7 days, major, minor and patch counts, how many need steps by hand and how many of those say how to roll back, rule ids named), a chart of releases per week, and the list. Search reads every word of every release; Kind, Upgrade and When narrow it. Open a release for every change and by-hand step. All read from the kit's own change log, after the kit passes its check.</dd>
+          <dt>Rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs). Search reads every word of every rule and marks what it found; the area buttons narrow the list; open a rule to read all of it. Under the list is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
+          <dt>Security</dt><dd>The app looks after itself. <strong>Overview</strong> has six totals from the last scan and charts of advisories by severity and of restarts and repairs. <strong>Services</strong> shows the Admin and Samantha's speech engine: one that stops by itself is started again after 1, 2, 4 and up to 60 seconds, and after 5 stops in 10 minutes the app stops trying and says it needs you. <strong>Itself</strong> checks the built-in kit file for file, an installed update against the owner's signature, the speech files and the settings. <strong>Open source</strong> checks every package the app is built from against OSV, the free open source vulnerability database; only names and versions are sent. <strong>Runs</strong> reads what your harness writes for keys, and for your own vault keys while the vault is open; a finding names the place, never the key. <strong>Agent keys</strong> lists what your agents may ask to do with your keys, the command that connects them, and every request they made (see <a href="#m-agentkeys">Letting your agents use your keys</a>). <strong>Log</strong> lists everything the app restarted, repaired or scanned. The app scans by itself two minutes after it starts and every 6 hours; <strong>Scan now</strong> runs one at once. The key vault is never repaired by the app, only reported. <strong>Patch itself</strong> (on to start with): a signed Amazing3D or rules update installs by itself, unless you put it off with Later, and a signed update of the app itself installs when the app is locked or at its next start, so it never closes under your hands. An update whose signature does not match the owner's key is refused.</dd>
+          <dt>This machine</dt><dd>What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk reads and writes, network, programs running and the workspace drive. Each bar has a pink slice for the harness (this app and every program it started) and a lavender slice for the rest. Charts of the last 2 minutes, a bar per processor core, every drive (yellow under 10% free, red under 5%) and the busiest programs. Network has no per-program counter, so it shows the whole machine. Nothing here leaves your computer.</dd>
+          <dt>Play tester</dt><dd>Your game played on this computer by the kit's play tester: every screen it can reach, every control pressed, every move picked here with no AI and no key, at phone and computer sizes. It keeps what went wrong and your game's own numbers (whatever your project's play script reads, such as coins or health). Run it in your project with <code>npm run playtest</code>; runs show here while they play, a green dot marks one playing now, and its screen is read again every 2 seconds. Pick a run for its counts, its numbers over time, what it found, its moves and its screens. <strong>3D view</strong> shows each number as a glowing wall in its own lane (drag to turn, scroll to zoom); <strong>Flat view</strong> gives exact values. The app only reads the reports; it starts no run.</dd>
+          <dt>Logic map</dt><dd>Your project's checks as a map, live: each suite a node coloured and named by its state (running, waiting, passed, failed, kept because nothing it read changed, skipped; grey is not in this run). An arrow means one suite feeds on another; a dashed line means two suites read many of the same files, so a change to them reaches both. It reads the precheck your project is running now, or ran last, on this computer (<code>npm run harness:check</code>), and never shows a file name. While a run goes it is read every 2 seconds. <strong>3D view</strong>: drag to turn, scroll to zoom, click a node for its details. <strong>Flat view</strong> draws it on a page. <strong>Show</strong> narrows it to this run or to the failed suites and their links.</dd>
+          <dt>Pop out</dt><dd>Gate health, Releases, This machine, Play tester, Logic map, Device review and Rules each have a <strong>Pop out</strong> button at the top right of their banner: the section opens in a window of its own. Drag it to any screen, or pick a <strong>Screen</strong> in its bar and press <strong>Fill that screen</strong>. The app remembers where each window was. A Meta Quest 3 connected through Windows Mixed Reality Link adds screens to Windows, and the same windows go there. Popped windows only show things; when the studio locks they hide, and closing the main window closes them.</dd>
+          <dt>Device review</dt><dd>How every page of your project looks on a phone upright and sideways, a tablet, a foldable and a desktop, from the kit's device size walk. A project with pages (an <code>index.html</code> at its top or in a folder such as <code>public/</code>, <code>site/</code> or <code>web/</code>) gets the walk automatically from <strong>Let the app do it</strong>, so it runs at your prechecks and before a merge; it needs Playwright and Chromium once (<code>npm i -D playwright &amp;&amp; npx playwright install chromium</code>), or run it with <code>npm run check:devices</code>. The section shows the counts of P1 (breaks the page), P2 (hurts use) and P3 (polish), each page and screen with its findings and picture, filters by screen and device group, and 12 at a time. With VR switched on in the project, the kit's Quest 3 and Vision Pro stand-in pictures show underneath. It only reads the report; nothing runs here.</dd>
+          <dt>Admin</dt><dd>Your project's ActionHub: the kit's own Admin in a window of its own, with the Console (four lights, runs, runner keys), the Team board, Security, Server health, Page errors, Accounts, Invite codes, the inboxes, AI roles, the Reactor and Amazing3D. Press <strong>Open the Admin</strong> (after Setup). The first time, this page shows a one-time setup code (60 minutes): make the Admin's owner with it, a password and your authenticator. <strong>Stop it</strong> stops the Admin, and it stops when the app closes. It runs only when your project's kit matches this app's kit file for file, listens on this computer only, and its window cannot call the app or go anywhere else.</dd>
+          <dt>Keys and vault</dt><dd>Whether your key vault is made and open, and a button to open it. See <a href="#h-keys">Where do my keys go?</a></dd>
+          <dt>Settings</dt><dd>The screen lock (see <a href="#m-lock">The screen lock</a>) and Samantha's speech engine (see <a href="#m-speech">Samantha's speech engine</a>), and <strong>3D and VR</strong>. <strong>3D views on the charts</strong> (on to start with) opens every chart in 3D: Gate health, Releases and This machine as 3D columns in the flat chart's colours (drag to turn, scroll to zoom), the Play tester's walls and the Logic map's cloud. Each chart has its own <strong>3D</strong> and <strong>Flat</strong> buttons, and the flat chart always has the exact numbers; the switch sets every chart at once. <strong>VR mode</strong> is for a Meta Quest 3 showing this computer through Windows Mixed Reality Link: bigger text and buttons for the headset, the 3D views on, and <strong>Spread to screens</strong>, which sends Gate health, the Logic map and the Play tester to a screen each, the screens the main window is not on first. Popped windows take the VR look too.</dd>
+        </dl>
+        <p>The <strong>Menu</strong> opens About (what the app is and does, and where it comes from), Help and the user's manual, Samantha, the Harness Engineering and RHE write-up, what is coming next, the Key vault, <strong>Optional installs</strong> (extras such as the Amazing3D design studio, email through Resend or a local model in LM Studio: tick what you want, and each installs when its phase is built), Setup, and Play Shadows of the Corn.</p>
+      </section>
+
+      <section id="m-agentkeys" data-words="agent agents keys key handoff mcp claude code codex lm studio push branch pull request deploy render report run email resend allow refuse audit log paused resume">
+        <h2>Letting your agents use your keys</h2>
+        <p>Your agents (Claude Code, Codex, LM Studio) can push a branch, open a pull request, deploy or report a run with your keys without ever seeing them. They ask the app, you say yes in the app, and the app does it and tells them how it went.</p>
+        <p>They can ask for five things only, and never send a command, a file path, an address or a key: <strong>Report a run to your Admin</strong> (HARNESS_KEY), <strong>Push a branch to GitHub</strong> (GITHUB_TOKEN; never main, master, the default branch or a protected branch), <strong>Open a pull request</strong> (GITHUB_TOKEN), <strong>Deploy to Render</strong> (RENDER_DEPLOY_HOOK) and <strong>Send a test email</strong> (RESEND_API_KEY, to the addresses you save). They work on your workspace's projects folder, on its current branch.</p>
+        <p><strong>Connecting an agent:</strong> Security, Agent keys shows a command that starts a small copy of this app. Add it to your agent as an MCP server named dreamsuite-keys. The agent then sees two tools, list_key_actions and run_key_action.</p>
+        <p><strong>When an agent asks,</strong> the app shows a card with the agent, what it wants and which key. Type a code from your authenticator app and press Allow once, or Refuse. Report a run and Open a pull request can be allowed for 30 minutes for that agent; pushing, deploying and email need a code every time. The app must be open and unlocked and the vault open. A request nobody answers in 5 minutes is refused, and three refusals in a row pause that agent until you press Resume.</p>
+        <p>The vault opens only the one key, inside the app, for that one run, and everything the agent gets back has the key and anything shaped like a key taken out. Security, Agent keys keeps an audit log of every request.</p>
+      </section>
+      <section id="m-lock" data-words="lock screen lock locked pin passcode password 2fa authenticator code idle 30 minutes timeout away unlock forgot pin settings background">
+        <h2>The screen lock</h2>
+        <p>Optional, and off until you turn it on in <strong>Settings</strong>. Turn it on if other people can reach this computer.</p>
+        <ol>
+          <li>Open <strong>Settings</strong> in the side menu.</li>
+          <li>Pick a <strong>PIN</strong> (6 to 12 digits; all one digit or a run like 123456 is refused) or a <strong>passcode</strong> (8 or more characters).</li>
+          <li>Type it twice. If you have a key vault, it must be open and you type a code from your authenticator app too.</li>
+          <li>Press <strong>Turn the lock on</strong>.</li>
+        </ol>
+        <p><strong>When it locks:</strong> after 30 minutes with no mouse, key or touch; when you press <strong>Lock now</strong> in Settings; and every time the app starts. Your runs keep going while it is locked. Nothing can be changed until you open it.</p>
+        <p><strong>Opening it:</strong> type your PIN or passcode. Two other ways are on the lock screen: <strong>Authenticator code</strong> works while your key vault is open, and <strong>Vault passphrase</strong> (with a code) works any time and also opens the vault. Use that one if you forget your PIN.</p>
+        <p><strong>Wrong tries:</strong> after 3, each try waits longer, doubling up to 5 minutes. Restarting the app does not reset the wait.</p>
+        <p><strong>Changing or turning it off:</strong> in Settings, type your current PIN or passcode (and an authenticator code if you have a vault), then <strong>Change it</strong> or <strong>Turn it off</strong>.</p>
+        <p>The app keeps only a scrambled form of your PIN (an Argon2id hash), never the PIN itself.</p>
+      </section>
+
+      <section id="m-speech" data-words="speech engine voice speak talk read aloud kokoro tts text to speech install download offline model samantha hear her remove">
+        <h2>Samantha's speech engine</h2>
+        <p>Optional, and off until you turn it on in <strong>Settings</strong>. With it, Samantha can say anything, not only the lines recorded for this manual, in the same voice. It runs on your computer with no network and no key once it is installed.</p>
+        <ol>
+          <li>Open <strong>Settings</strong> in the side menu.</li>
+          <li>Press <strong>Turn on and install</strong>. The app downloads about 470 megabytes from fixed places and shows a progress bar with each step. Every file is checked against the fingerprint built into the app before it is used.</li>
+          <li>Press <strong>Hear her</strong> to try it.</li>
+        </ol>
+        <p>It takes about 420 megabytes on disk and about 800 megabytes of memory while she talks, and gives the memory back after 10 minutes of quiet. <strong>Turn off and remove</strong> deletes it. On Windows it needs the Microsoft Visual C++ runtime, which most computers already have.</p>
+      </section>
+
+      <section id="m-engine" data-words="setup screen engine status steps todo done later check again running stopped node kit version progress localhost local server node.js apache nginx vite port serve run locally">
         <h2>The setup screen</h2>
         <p>The setup screen shows the kit's version (checked), the bundled Node version, your workspace folder and each of the kit's setup steps with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step), with a bar for how many are done. <strong>Check again</strong> asks the engine once more. When every step is done the studio opens by itself; reopen setup any time from the Menu.</p>
-        <p>In this preview the app cannot do the steps for you yet (the guided setup does them in Phase 1), so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
+        <p><strong>Let the app do it:</strong> give a project name, the main branch, an optional production marker (the variable that is only set on your live server, so the harness refuses to run there) and where the checks run, type a code from your authenticator app and press <strong>Set it up</strong>. The app makes the project folder (a new git repository in your workspace's projects folder; Git must be installed), installs the kit, names the project, turns on the Admin's ready tiles, records where the checks run and runs the kit's own selftest. Each step's outcome is listed underneath. It needs your key vault open first, because the code it asks for is the vault's. The owner, the AI roles and GitHub's settings are still done by hand for now; the app takes them on later in Phase 1, so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
+        <p><strong>How will you run it locally?</strong> Under the steps, pick a web server for trying your project on this computer, and a port from 1024 to 65535, then press <strong>Set it up</strong>. Everything is reachable from this computer only (127.0.0.1), and the app never changes a web server you already have. <strong>Node.js</strong> is recommended: the app writes a small, safe server script, serve.mjs, into your project and an npm script, so you start it with npm run serve. It serves your built site, answers only GET and HEAD, lists no folders and never serves hidden files or node_modules. <strong>Your framework's dev server</strong> adds an npm script that starts Vite, Next.js, Astro or Angular on 127.0.0.1 with live reload. <strong>Apache</strong> and <strong>nginx</strong> get a ready config file in the project's .harness-local folder; its first lines say the one line you add to your server's own config yourself. If your project already has its own serve script, the app uses serve:local and leaves yours alone.</p>
       </section>
 
-      <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved">
+      <section id="m-workspace" data-words="workspace folder documents dreamsuite projects kit amazing3d runs backups quarantine files where saved drive move change location onedrive d:">
         <h2>Your workspace folder</h2>
-        <p>Everything the app makes lives in one folder: <code>Documents\DreamSuite</code> on Windows (your home folder when a computer has no Documents folder). It never writes outside it, and it refuses any path that tries to leave it, including through a link.</p>
+        <p>Everything your work makes lives in one DreamSuite folder. The first time the app opens it asks where: pick any drive and folder in your system's own folder window (the app makes a DreamSuite folder inside it), or use <code>Documents\DreamSuite</code>. A folder outside OneDrive, such as one on D:, keeps OneDrive from copying every run to the cloud. To move it later, press <strong>Change</strong> beside Workspace on the setup screen and confirm (with a code from your authenticator app once you have a key vault); <strong>Back to Documents</strong> returns it to the default, and what was in the old folder stays there. Your work never goes outside this folder, and the app refuses any path that tries to leave it, including through a link. Only the app's own settings and your key vault live elsewhere, in the app's data folder.</p>
         <dl class="defs">
           <dt>projects</dt><dd>The projects you build with the harness.</dd>
           <dt>kit</dt><dd>The kit as installed into a project.</dd>
@@ -117,18 +203,18 @@
         </dl>
       </section>
 
-      <section id="m-safety" data-words="safe safety security fingerprint hash manifest tamper verify check stopped csp commands">
+      <section id="m-safety" data-words="safe safety security scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>
-        <p>Before the kit runs, the app checks every one of its files against the fingerprint list made when the kit was packed. One changed, added or linked file and the kit does not start. The Node it runs is checked the same way when the app is built. The window itself may load nothing from outside and may call only four commands, none of which takes a file path or a command line from the page.</p>
+        <p>Before the kit runs, the app checks every one of its files against the fingerprint list made when the kit was packed. One changed, added or linked file and the kit does not start. The Node it runs is checked the same way when the app is built. The window itself may load nothing from outside and may call only the app's short fixed list of commands, none of which takes a file path or a command line from the page.</p>
         <figure class="fig">
           <svg viewBox="0 0 760 250" role="img" aria-labelledby="f1t"><title id="f1t">How the app starts the kit: you open the app, the core checks every kit file, a mismatch stops it with nothing run, a match starts the engine, and the dashboard shows the steps</title>
             <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
-            <g class="node person"><rect x="10" y="30" width="130" height="64" rx="14"/><text x="75" y="58">You open</text><text x="75" y="78">the app</text></g>
-            <g class="node"><rect x="180" y="30" width="150" height="64" rx="14"/><text x="255" y="58">Check every</text><text x="255" y="78">kit file</text></g>
-            <g class="node good"><rect x="370" y="30" width="170" height="64" rx="14"/><text x="455" y="58">Start the engine</text><text x="455" y="78">(bundled Node)</text></g>
-            <g class="node"><rect x="580" y="30" width="170" height="64" rx="14"/><text x="665" y="58">Dashboard shows</text><text x="665" y="78">the setup steps</text></g>
-            <g class="node bad"><rect x="180" y="160" width="150" height="64" rx="14"/><text x="255" y="188">Stopped:</text><text x="255" y="208">nothing runs</text></g>
-            <g class="node person"><rect x="370" y="160" width="170" height="64" rx="14"/><text x="455" y="188">You reinstall</text><text x="455" y="208">from a good copy</text></g>
+            <g class="node person" data-step="step-start-open"><rect x="10" y="30" width="130" height="64" rx="14"/><text x="75" y="58">You open</text><text x="75" y="78">the app</text></g>
+            <g class="node" data-step="step-start-check"><rect x="180" y="30" width="150" height="64" rx="14"/><text x="255" y="58">Check every</text><text x="255" y="78">kit file</text></g>
+            <g class="node good" data-step="step-start-engine"><rect x="370" y="30" width="170" height="64" rx="14"/><text x="455" y="58">Start the engine</text><text x="455" y="78">(bundled Node)</text></g>
+            <g class="node" data-step="step-start-dashboard"><rect x="580" y="30" width="170" height="64" rx="14"/><text x="665" y="58">Dashboard shows</text><text x="665" y="78">the setup steps</text></g>
+            <g class="node bad" data-step="step-start-stopped"><rect x="180" y="160" width="150" height="64" rx="14"/><text x="255" y="188">Stopped:</text><text x="255" y="208">nothing runs</text></g>
+            <g class="node person" data-step="step-start-reinstall"><rect x="370" y="160" width="170" height="64" rx="14"/><text x="455" y="188">You reinstall</text><text x="455" y="208">from a good copy</text></g>
             <path class="edge" d="M140 62H178" marker-end="url(#ar)"/><path class="edge" d="M330 62H368" marker-end="url(#ar)"/><path class="edge" d="M540 62H578" marker-end="url(#ar)"/>
             <path class="edge" d="M255 94V158" marker-end="url(#ar)"/><path class="edge" d="M330 192H368" marker-end="url(#ar)"/>
             <text class="lbl" x="344" y="52">match</text><text class="lbl" x="276" y="130">one file differs</text>
@@ -142,10 +228,14 @@
         <p>In this preview the app keeps no logs: it asks the engine for its status and shows the answer. From Phase 2, every run (a precheck, a gate, a deploy) writes its record and its log into the workspace's <code>runs</code> folder, and a Runs page in the app lists them with their charts, so you can open any run and read exactly what happened. That page is Proposed.</p>
       </section>
 
-      <section id="m-update" data-words="update upgrade new version uninstall remove delete settings apps">
+      <section id="m-update" data-words="update upgrade new version install now later what's new signed signature rules package amazing3d roll back uninstall remove delete settings apps">
         <h2>Updating and uninstalling</h2>
-        <p><strong>Updating:</strong> this preview has no automatic updates; install the newer build over it. Signed automatic updates are Proposed for the public release, and the app will only take an update that carries its publisher's signature.</p>
-        <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove <code>Documents\DreamSuite</code> yourself if you want it gone.</p>
+        <p><strong>What updates:</strong> the app checks GitHub when it starts, every 30 minutes, and when you come back to its window after 10 minutes away, for three things: a newer <strong>DreamSuite</strong> build, a newer <strong>Amazing3D</strong> release and a newer <strong>rules package</strong> (the public Reactive Harness Engineering repository). When one is out, the Updates button in the toolbar shows a count and Home lists it.</p>
+        <p><strong>Each update offers:</strong> <strong>Install now</strong> (Amazing3D and the rules package), <strong>What's new</strong> (opens its release page) and <strong>Later</strong> (hides that version until a newer one comes out). For the app itself, <strong>Update now</strong> checks the owner's signature, installs and restarts the app; anything running in the app pauses for about a minute. If you leave it, it installs by itself when the screen is locked or at the next start.</p>
+        <p><strong>How Install now keeps you safe:</strong> it installs only when the release's file list carries the owner's signature and every file matches that list. A progress bar shows each step. The copy you had before is kept. A release made before the owner's signing key was set up is unsigned, and Install now refuses it, on purpose.</p>
+        <p><strong>When it finishes:</strong> the card closes itself into one line, <em>Update complete</em>, in the same place. That line goes away as soon as you change screens.</p>
+        <p><strong>Roll back:</strong> Security, then Itself, lists the installed Amazing3D and rules package updates: the copy in use and the one kept before it. <strong>Roll back</strong> puts the kept copy back in use, after checking its signature and every file again; a copy changed on disk is refused and nothing switches. The version you left is put off, so it is not installed again by itself, and a newer release still comes. Press it again to go forward. The app itself rolls back by installing an older build from its Releases page.</p>
+        <p><strong>Uninstalling:</strong> on Windows, open Settings, then Apps, then Installed apps, and uninstall DreamSuite Harness Studio. Your workspace folder stays where it is, so your projects are never deleted with the app; remove your DreamSuite workspace folder yourself if you want it gone.</p>
       </section>
 
       <section id="m-trouble" data-words="trouble problem error fix stopped does not match manifest cannot find folder missing node blank">
@@ -170,9 +260,15 @@
         <p>Claude Code, Codex and a local model in LM Studio, all through one connection point the app guards (the Model Context Protocol, which all three support). The agent asks; the app decides what is allowed and holds the rules. This is Proposed for Phase 2.</p>
       </section>
 
+      <section id="h-samantha" data-words="samantha chat chatbot assistant guide ask question talk help bot stage weather forecast map ten day 10 day moon phase town project status">
+        <h2>Who is Samantha?</h2>
+        <p>Samantha is your guide to this app. Press <strong>Ask Samantha</strong> at the bottom right of this page and ask in your own words. She answers with the part of this manual that fits best, offers the whole section, and suggests others to look at. She works offline from this manual: she is not a general AI, needs no key and sends nothing anywhere. She also reads her answers aloud. Every sentence she can say was recorded once, offline, in the app's one voice, and ships inside the app, so nothing is spoken by a service. With the optional speech engine on, she can say anything else too, in the same voice and still offline. The speaker button at the top of her chat mutes her or brings her voice back.</p>
+        <p>In the studio, click her round face at the bottom right (or Menu, Talk to Samantha) and she steps out full size onto her stage, with a chat beside her. She breathes, sways a little and blinks now and then. There she also answers how your project is going, from the same summary as Home, and gives the weather. The first time you ask about the weather she asks where you are: type a town, a zip or postal code, or a town and state such as Columbus, Ohio. When more than one place has that name she lists them with their county, state and country and you pick yours. The app keeps only the place you picked, on this computer, and nothing looks up where your computer is. Then she reads the forecast aloud and presents the forecast in front of a forecast wall: the weather now, a round map with your town in the middle and eight spots about 50 miles (80 km) out, and a 10-day strip with each day's high, low, chance of rain or snow and the phase of the moon. The moon phases are worked out in the app from the date. The weather comes from Open-Meteo, free for non-commercial use, and the credit is shown on the forecast.</p>
+      </section>
+
       <section id="h-keys" data-words="keys api key secret vault password encrypted two factor 2fa authenticator github render">
         <h2>Where do my keys go?</h2>
-        <p>Nowhere yet: this preview asks for none. From Phase 1, keys go into an encrypted vault on your computer, sealed with AES-256 under a key made from your passphrase with Argon2id, and opened with an authenticator code. No agent ever sees a key; the app uses it on the agent's behalf. Proposed for Phase 1.</p>
+        <p>In the key vault (Menu, Key vault): a file in the app's own data folder on your computer, never in the workspace your agents read. It is sealed with AES-256-GCM under a key made from your passphrase with Argon2id (64 MiB of memory, three passes), so a copied file is useless without the passphrase. Making it shows a QR code for your authenticator app (Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden or another); opening it, adding a key and removing one each need a fresh 6-digit code, and no code works twice. Three wrong tries start a wait that doubles each time. It shuts itself after 15 minutes without use. A key's value goes in and never comes back to the screen: only its name is shown. There is no way to recover a forgotten passphrase. Handing keys to the setup steps and your agents on their behalf (never to the agents themselves) comes later in Phase 1.</p>
       </section>
 
       <section id="h-free" data-words="free cost price open source licence license pay">
@@ -185,7 +281,7 @@
         <figure class="fig">
           <svg viewBox="0 0 760 120" role="img" aria-labelledby="f2t"><title id="f2t">The seven phases: 0 first window, 1 vault and setup, 2 agents and dashboard, 3 hosts and add-ons, 4 Amazing3D studio, 5 hardening and release, 6 our own line moves in</title>
             <path class="edge" d="M40 40H720"/>
-            <g class="ph now"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
+            <g class="ph" data-step="step-phase-0"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph now" data-step="step-phase-1"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph" data-step="step-phase-2"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph" data-step="step-phase-3"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph" data-step="step-phase-4"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph" data-step="step-phase-5"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph" data-step="step-phase-6"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
             <text class="cap" x="40" y="86">First</text><text class="cap" x="40" y="104">window</text>
             <text class="cap" x="153" y="86">Vault,</text><text class="cap" x="153" y="104">setup</text>
             <text class="cap" x="266" y="86">Agents,</text><text class="cap" x="266" y="104">dashboard</text>
@@ -194,8 +290,13 @@
             <text class="cap" x="605" y="86">Hardening,</text><text class="cap" x="605" y="104">release</text>
             <text class="cap" x="712" y="86">Own line</text><text class="cap" x="712" y="104">moves in</text>
           </svg>
-          <figcaption>Phase 0 is built and runs. Each later phase is finished only when its own test passes.</figcaption>
+          <figcaption>Phase 0 is built; Phase 1 is this preview. Each later phase is finished only when its own test passes.</figcaption>
         </figure>
+        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet):</p>
+        <ul>
+          <li>Every part of ActionHub inside the app: runs, the line, suites, speed, the team board, channels, the Reactor and the VR test yard.</li>
+          <li>VR: the app noticing a connected headset and showing the VR switch up front, and later a room-scale view through Meta Horizon Link.</li>
+        </ul>
       </section>
 
       <p class="eyebrow">Harness Engineering and RHE</p>
@@ -207,13 +308,13 @@
           <svg viewBox="0 0 760 270" role="img" aria-labelledby="f3t"><title id="f3t">The harness around an agent: a person asks, the agent works inside the rules, the change passes the checks and the gate before users see it; a failure becomes a lesson, the lesson a rule and a check, and a person approves each one</title>
             <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
             <rect class="frame" x="160" y="14" width="440" height="140" rx="20"/><text class="frame-t" x="380" y="36">The harness</text>
-            <g class="node person"><rect x="10" y="56" width="120" height="64" rx="14"/><text x="70" y="84">A person</text><text x="70" y="104">asks</text></g>
-            <g class="node"><rect x="180" y="56" width="120" height="64" rx="14"/><text x="240" y="84">Agent</text><text x="240" y="104">reads rules</text></g>
-            <g class="node"><rect x="320" y="56" width="120" height="64" rx="14"/><text x="380" y="84">Checks</text><text x="380" y="104">and gate</text></g>
-            <g class="node good"><rect x="460" y="56" width="120" height="64" rx="14"/><text x="520" y="84">Person</text><text x="520" y="104">approves</text></g>
-            <g class="node"><rect x="630" y="56" width="120" height="64" rx="14"/><text x="690" y="84">Users</text><text x="690" y="104">get it</text></g>
-            <g class="node bad"><rect x="320" y="190" width="120" height="64" rx="14"/><text x="380" y="218">A failure</text><text x="380" y="238">is caught</text></g>
-            <g class="node person"><rect x="140" y="190" width="150" height="64" rx="14"/><text x="215" y="218">Lesson, rule</text><text x="215" y="238">and check</text></g>
+            <g class="node person" data-step="step-he-ask"><rect x="10" y="56" width="120" height="64" rx="14"/><text x="70" y="84">A person</text><text x="70" y="104">asks</text></g>
+            <g class="node" data-step="step-he-agent"><rect x="180" y="56" width="120" height="64" rx="14"/><text x="240" y="84">Agent</text><text x="240" y="104">reads rules</text></g>
+            <g class="node" data-step="step-he-checks"><rect x="320" y="56" width="120" height="64" rx="14"/><text x="380" y="84">Checks</text><text x="380" y="104">and gate</text></g>
+            <g class="node good" data-step="step-he-approve"><rect x="460" y="56" width="120" height="64" rx="14"/><text x="520" y="84">Person</text><text x="520" y="104">approves</text></g>
+            <g class="node" data-step="step-he-users"><rect x="630" y="56" width="120" height="64" rx="14"/><text x="690" y="84">Users</text><text x="690" y="104">get it</text></g>
+            <g class="node bad" data-step="step-he-failure"><rect x="320" y="190" width="120" height="64" rx="14"/><text x="380" y="218">A failure</text><text x="380" y="238">is caught</text></g>
+            <g class="node person" data-step="step-he-lesson"><rect x="140" y="190" width="150" height="64" rx="14"/><text x="215" y="218">Lesson, rule</text><text x="215" y="238">and check</text></g>
             <path class="edge" d="M130 88H178" marker-end="url(#ar3)"/><path class="edge" d="M300 88H318" marker-end="url(#ar3)"/><path class="edge" d="M440 88H458" marker-end="url(#ar3)"/><path class="edge" d="M580 88H628" marker-end="url(#ar3)"/>
             <path class="edge" d="M380 120V188" marker-end="url(#ar3)"/><path class="edge" d="M320 222H292" marker-end="url(#ar3)"/><path class="edge" d="M215 190V122" marker-end="url(#ar3)"/>
             <text class="lbl" x="396" y="160">red</text><text class="lbl" x="150" y="160">the harness grows</text>
@@ -230,13 +331,13 @@
         <figure class="fig">
           <svg viewBox="0 0 760 300" role="img" aria-labelledby="f4t"><title id="f4t">The Reactor: facts about a change go into decision tables, which add steps, reads, asks or refusals with the reason; a person answers every ask; misses become proposed rows that a person approves before they count</title>
             <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c9c2ea"/></marker></defs>
-            <g class="node"><rect x="10" y="40" width="150" height="70" rx="14"/><text x="85" y="70">Facts about</text><text x="85" y="90">the change</text></g>
-            <g class="node good"><rect x="210" y="30" width="180" height="90" rx="14"/><text x="300" y="62">Reactor tables</text><text class="small" x="300" y="84">collect, first, unique</text><text class="small" x="300" y="104">one level of case</text></g>
-            <g class="node"><rect x="440" y="30" width="150" height="90" rx="14"/><text x="515" y="62">STEP, READ,</text><text x="515" y="84">ASK, REFUSE</text><text class="small" x="515" y="104">with the reason</text></g>
-            <g class="node person"><rect x="630" y="40" width="120" height="70" rx="14"/><text x="690" y="70">A person</text><text x="690" y="90">answers ASK</text></g>
-            <g class="node"><rect x="440" y="200" width="150" height="70" rx="14"/><text x="515" y="230">A miss is</text><text x="515" y="250">measured</text></g>
-            <g class="node person"><rect x="210" y="200" width="180" height="70" rx="14"/><text x="300" y="230">A person approves</text><text x="300" y="250">the proposed row</text></g>
-            <g class="node person"><rect x="10" y="200" width="150" height="70" rx="14"/><text x="85" y="230">Seed and driving</text><text x="85" y="250">statements</text></g>
+            <g class="node" data-step="step-rx-facts"><rect x="10" y="40" width="150" height="70" rx="14"/><text x="85" y="70">Facts about</text><text x="85" y="90">the change</text></g>
+            <g class="node good" data-step="step-rx-tables"><rect x="210" y="30" width="180" height="90" rx="14"/><text x="300" y="62">Reactor tables</text><text class="small" x="300" y="84">collect, first, unique</text><text class="small" x="300" y="104">one level of case</text></g>
+            <g class="node" data-step="step-rx-outcome"><rect x="440" y="30" width="150" height="90" rx="14"/><text x="515" y="62">STEP, READ,</text><text x="515" y="84">ASK, REFUSE</text><text class="small" x="515" y="104">with the reason</text></g>
+            <g class="node person" data-step="step-rx-answer"><rect x="630" y="40" width="120" height="70" rx="14"/><text x="690" y="70">A person</text><text x="690" y="90">answers ASK</text></g>
+            <g class="node" data-step="step-rx-miss"><rect x="440" y="200" width="150" height="70" rx="14"/><text x="515" y="230">A miss is</text><text x="515" y="250">measured</text></g>
+            <g class="node person" data-step="step-rx-approve"><rect x="210" y="200" width="180" height="70" rx="14"/><text x="300" y="230">A person approves</text><text x="300" y="250">the proposed row</text></g>
+            <g class="node person" data-step="step-rx-seed"><rect x="10" y="200" width="150" height="70" rx="14"/><text x="85" y="230">Seed and driving</text><text x="85" y="250">statements</text></g>
             <path class="edge" d="M160 75H208" marker-end="url(#ar4)"/><path class="edge" d="M390 75H438" marker-end="url(#ar4)"/><path class="edge" d="M590 75H628" marker-end="url(#ar4)"/>
             <path class="edge" d="M515 120V198" marker-end="url(#ar4)"/><path class="edge" d="M440 235H392" marker-end="url(#ar4)"/><path class="edge" d="M300 200V122" marker-end="url(#ar4)"/><path class="edge" d="M160 235H208" marker-end="url(#ar4)"/>
             <text class="lbl" x="526" y="164">weekly</text><text class="lbl" x="312" y="164">only then it counts</text>
@@ -265,6 +366,176 @@
         <p>What the app adds is the place to run it all safely: the kit checked before every start, your keys in a vault no agent can read, one guarded connection for every agent, and the Line on the dashboard where each station is one of the harness's holds. Phase 0 bundles and checks the kit; the guided install of the kit into your project, and the agents and dashboard that make every hold visible, are Proposed for Phases 1 and 2.</p>
       </section>
 
+      <p class="eyebrow" id="steps">Every step, explained</p>
+
+      <section id="step-start-open" data-words="open app start launch first window step flow how the app starts">
+        <h2>Start: you open the app</h2>
+        <p>You start DreamSuite Harness Studio from the Start menu like any other app. Nothing runs yet: the window opens first and asks the app's own core (the part written in Rust) what state it is in.</p>
+        <p>On the very first start the app asks where your workspace goes and which optional parts you want, before it makes anything on your computer. On every start after that it goes straight to checking the kit. The window itself can do very little on its own: it loads nothing from the internet and can only call the app's fixed list of commands, none of which takes a file path or a command line from the page. That is why opening the app is always safe, even if something in the kit has been changed.</p>
+      </section>
+
+      <section id="step-start-check" data-words="check every kit file fingerprint sha-256 manifest kit-source verify tamper integrity">
+        <h2>Start: check every kit file</h2>
+        <p>Before the kit is allowed to run, the app reads every file it carries and compares each one with the fingerprint list made when the kit was packed. One changed, added, missing or linked file, and the kit does not start.</p>
+        <p>The fingerprint is a SHA-256 hash: change one letter of a file and its hash changes completely, so a tampered or damaged file cannot pass as the real one. The list itself (<code>KIT-SOURCE.json</code>) is built into the app when it is made, so it cannot be swapped from the outside. This check runs again before every engine run, not only at the first start. Files that are links to somewhere else are refused too, because a link could point the kit at a file the list never saw. If the check passes, the next step is starting the engine; if it fails, the app stops (see <a href="#step-start-stopped">Stopped: nothing runs</a>).</p>
+      </section>
+
+      <section id="step-start-engine" data-words="start engine bundled node sidecar runtime script compiled in">
+        <h2>Start: start the engine (bundled Node)</h2>
+        <p>The kit's scripts are written for Node, so the app carries its own copy of Node and starts it to ask the kit where setup stands. You never install Node yourself.</p>
+        <p>That copy of Node is checked by its SHA-256 hash when the app is built, so the app only ships the exact file that was published. The app does not hand Node a script from disk: the few scripts it runs (reading the setup steps, doing the setup for you, reading your gate's run book) are built into the app itself, and the page cannot add arguments to them. Each run has a time limit, works inside your workspace folder only, and its answer is read back as plain data. If Node cannot start, the setup screen shows the reason in red.</p>
+      </section>
+
+      <section id="step-start-dashboard" data-words="dashboard shows setup steps todo done later status progress">
+        <h2>Start: the dashboard shows the setup steps</h2>
+        <p>The engine answers with the kit's setup steps and the state of each one: todo, done or later (waits for an earlier step). The setup screen shows them with a progress bar, and the studio opens by itself once every step is done.</p>
+        <p>The steps come from the kit's own setup page (<code>start.mjs</code>), so the app shows exactly what the kit checks and never its own guess. If the engine answered with no steps at all, the app treats that as an error and says so, rather than showing "0 of 0" as if all were fine. From here, <a href="#m-engine">Let the app do it</a> runs the steps for you. See <a href="#m-engine">The setup screen</a>.</p>
+      </section>
+
+      <section id="step-start-stopped" data-words="stopped nothing runs mismatch failed check one file differs red">
+        <h2>Start: stopped, nothing runs</h2>
+        <p>If even one kit file differs from its fingerprint, the app stops before any of the kit's code runs. The pill at the top says Stopped and the reason names the file.</p>
+        <p>Stopping is the safe outcome: a kit that has been changed, by damage, a bad copy or someone on purpose, could do anything the kit can do, so the app would rather do nothing. Your workspace, your projects and your key vault are not touched. Common causes are an incomplete install, a security tool that rewrote a file, or a copy of the app taken from somewhere other than the official build. The fix is the next step.</p>
+      </section>
+
+      <section id="step-start-reinstall" data-words="reinstall good copy installer fix stopped download again">
+        <h2>Start: you reinstall from a good copy</h2>
+        <p>This is a person's step. Download the installer again from the official build, install it over the old one, and open the app: the check runs again on the fresh files.</p>
+        <p>Your workspace folder and key vault stay where they are, because they live outside the app's own install folder, so reinstalling loses no work. If the same file fails again after a fresh install, something on the computer is changing it (for example a security tool or a sync program); note the file named in the red message and look there. See <a href="#m-update">Updating and uninstalling</a> and <a href="#m-trouble">Troubleshooting</a>.</p>
+      </section>
+
+      <section id="step-phase-0" data-words="phase 0 zero first window built kit check engine">
+        <h2>Phase 0: first window</h2>
+        <p>Built. The first working app: the window, the kit check, the bundled engine and the setup steps shown on screen, on Windows.</p>
+        <p>Phase 0 proved the base the rest stands on: that a Tauri app can carry the kit and Node, check every file before running, and keep the window locked down to a short list of commands. Its own test was the app starting, refusing a tampered kit and showing the real setup steps.</p>
+      </section>
+
+      <section id="step-phase-1" data-words="phase 1 one vault setup two factor authenticator workspace optional installs preview">
+        <h2>Phase 1: vault and setup</h2>
+        <p>In progress (this preview). The key vault, two-factor codes, choosing your workspace and optional parts, and the app doing setup for you.</p>
+        <p>Built so far: the vault (Argon2id and AES-256-GCM, opened with your passphrase and a code from your authenticator app), Let the app do it for the kit's setup steps, the workspace picker, Optional installs, Gate health and this help with Samantha. Still owed in Phase 1: the owner, AI roles and GitHub sign-in done for you, the vault handing keys to setup steps (never to agents), Windows Hello, a signed kit fingerprint list and an audit log of sensitive actions.</p>
+      </section>
+
+      <section id="step-phase-2" data-words="phase 2 two agents dashboard mcp claude codex lm studio live run view rules studio context uploads">
+        <h2>Phase 2: agents and dashboard</h2>
+        <p>Proposed. Your AI agents connect to the app, and the dashboard shows their work live.</p>
+        <p>Claude Code, Codex and a local model in LM Studio all connect through one guarded connection point (the Model Context Protocol). Planned with it: a live run view that streams each run with its rules checked on your machine, a rules studio (browse the rules, send feedback on one to your AI, or change it as a reviewed change; loosening a rule needs the owner's OK), project context uploads that your AI turns into documents you approve before agents use them, and a Runs page with every run's record and log.</p>
+      </section>
+
+      <section id="step-phase-3" data-words="phase 3 three hosts add-ons render resend github deploy hosting">
+        <h2>Phase 3: hosts and add-ons</h2>
+        <p>Proposed. Where your project goes live, and the optional services it can use.</p>
+        <p>Render comes set up ready to pick, with other hosts as options, and the optional parts you ticked under Optional installs (such as email through Resend) install here. Each one installs only when you switch it on, and its keys go into the vault.</p>
+      </section>
+
+      <section id="step-phase-4" data-words="phase 4 four amazing3d studio design models desktop">
+        <h2>Phase 4: Amazing3D studio</h2>
+        <p>Proposed, and optional. The Amazing3D design studio inside the app, for people who switch it on.</p>
+        <p>It is the same studio the kit carries, run on your own machine: models are built and checked locally, with no jobs server. Nothing about it installs unless you tick it.</p>
+      </section>
+
+      <section id="step-phase-5" data-words="phase 5 five hardening release signing signpath updates macos linux open source public">
+        <h2>Phase 5: hardening and release</h2>
+        <p>Proposed. The public, open source release: signed builds, signed automatic updates and a security review.</p>
+        <p>Builds are to be signed through the SignPath Foundation's free signing for open source projects, so Windows trusts the installer; until then test builds are unsigned. The app will only take an update that carries its publisher's signature. macOS and Linux builds are planned here too.</p>
+      </section>
+
+      <section id="step-phase-6" data-words="phase 6 six own line moves in migration tower side by side switch retire">
+        <h2>Phase 6: our own line moves in</h2>
+        <p>Proposed, and last. The line this app came from moves onto the app itself, carefully.</p>
+        <p>The plan: run the app's line beside the current one and watch it for 7 days, switch only on the owner's word, and retire the old setup 14 days after the switch. Nothing of the old line is removed until the new one has proved itself.</p>
+      </section>
+
+      <section id="step-he-ask" data-words="person asks request owner seed goal contract channel ask">
+        <h2>Harness: a person asks</h2>
+        <p>Every change starts with a person saying what they want. The harness writes that ask down so the agent, the checks and the reviewer all work from the same words.</p>
+        <p>In the kit, the ask lives in the task contract (the pull request template: the ask, what it touches, the evidence, the lessons, the docs) and, for bigger goals, in a requirements channel: the owner's seed in their own words, a contract an AI drafts and only the owner approves, then every piece of work on it until the owner closes it. Work that starts anywhere else joins a channel before it builds. People are the only ones who set goals; an agent never invents one.</p>
+      </section>
+
+      <section id="step-he-agent" data-words="agent reads rules claude.md lessons project-lessons agent roles before build">
+        <h2>Harness: the agent reads the rules</h2>
+        <p>Before it builds, the AI agent reads the rules of the line: <code>CLAUDE.md</code>, the kit's <code>LESSONS.md</code> and your project's own <code>PROJECT-LESSONS.md</code>.</p>
+        <p>Each rule has an id (such as W-3 or P-4), says what to do and why, and names what holds it. They are sorted into areas: working with AI agents and the owner, the pipeline and its spending, writing checks that hold, security, docs, and where work runs. <code>AGENT-ROLES.md</code> says what each role may do and where it must stop. An agent forgets between sessions; the rules are how the harness remembers for it. With RHE, the Reactor also tells the agent which rules apply to this exact change, so it reads less and misses less (see <a href="#step-rx-tables">Reactor tables</a>).</p>
+      </section>
+
+      <section id="step-he-checks" data-words="checks and gate precheck harness check green receipt gate ci suites ready label">
+        <h2>Harness: checks and gate</h2>
+        <p>The change must pass the checks before anyone is asked to approve it: first the precheck on your own machine, then the gate.</p>
+        <p>The precheck (<code>npm run harness:check</code>) runs the suites a change can reach, as the gate does, for free on your own machine. The green receipt says GREEN only for a finished, all-green run on this exact version of the change. Only then is the change marked ready and the gate (the hosted CI, which costs money) runs. A suite's earlier pass is kept only when nothing it read has changed. Every change gets four lights: our checks, the pull request gate, the main branch's gate, and live. A red at any point stops the change here (see <a href="#step-he-failure">A failure is caught</a>).</p>
+      </section>
+
+      <section id="step-he-approve" data-words="person approves review merge approval owner one at a time">
+        <h2>Harness: a person approves</h2>
+        <p>A person reviews the green change and approves it. Nothing reaches users on an agent's say-so alone.</p>
+        <p>Approved changes merge one at a time through the merge line, so two changes that each passed alone cannot break each other on the way in. Anything that would loosen a check (skip a suite, raise a limit, allow a failure) needs the owner's go-ahead and a second reviewer; the kit's tripwire names such changes before they are marked ready.</p>
+      </section>
+
+      <section id="step-he-users" data-words="users get it deploy live smoke test release">
+        <h2>Harness: users get it</h2>
+        <p>The merged change is deployed, and a smoke test checks the live service right after. Only then is the change done.</p>
+        <p>The deploy step tells the console the change is live, which lights the fourth light. A change counts as done only when all four lights are green: our checks, the pull request gate, the main branch's gate and live. A check that runs code is never run on the live server itself; the harness refuses to (the production marker you set during setup is how it knows).</p>
+      </section>
+
+      <section id="step-he-failure" data-words="failure caught red failed check stop fix">
+        <h2>Harness: a failure is caught</h2>
+        <p>When a check goes red, the change stops there and does not reach users. The red is the harness doing its job.</p>
+        <p>The run's log says what failed. The change is fixed and checked again, and only the suites the fix could affect are run again. A check that passed on one run and failed on another on the same code is marked flaky and fixed, never ignored. Gate health on the dashboard counts the reds your own prechecks caught before the gate, because a red caught on your machine costs nothing.</p>
+      </section>
+
+      <section id="step-he-lesson" data-words="lesson rule check learn failure grows harness approve">
+        <h2>Harness: lesson, rule and check</h2>
+        <p>Every failure becomes a lesson: a written rule with an id, and where possible a check that holds it, so the same mistake cannot reach users again. A person approves it.</p>
+        <p>This is the step that makes the harness grow. The fix is not only to repair that one change but to change the harness, so the next agent gets the rule without having to remember it. A lesson says what to do, why, and what holds it; a rule with a check is enforced, and a rule without one is on whoever reads it. A lesson that would hold for any project goes back into the kit, so every project using the kit learns it too.</p>
+      </section>
+
+      <section id="step-rx-facts" data-words="facts about the change files touched lines added branch read only reactor">
+        <h2>Reactor: facts about the change</h2>
+        <p>The Reactor starts from facts a script can read: which files the change touches, the lines it adds, the branch, whether the work tree is clean, and any facts your project adds.</p>
+        <p>Facts are read only: collecting them changes nothing. Something wakes the Reactor (a push, a label, a gate result, a red, a lesson added, a weekly tick) and it gathers the facts for that moment. A fact that is unknown or missing never makes a rule's condition true, so a gap in the facts can never switch a rule off by accident.</p>
+      </section>
+
+      <section id="step-rx-tables" data-words="reactor tables decision table row hit policy collect first unique case otherwise">
+        <h2>Reactor: the decision tables</h2>
+        <p>The facts go into small decision tables, one per question (such as "before a push"). Each row is one when/then rule that names the lesson or rule it carries out.</p>
+        <p>Each table has a hit policy: <em>collect</em> (every matching row adds its output), <em>first</em> (only the top match) or <em>unique</em> (two matches are an error, never a guess), borrowed from DMN decision tables. A row may hand over to another table, one level deep only (a <em>case</em>), so every table stays small enough for a person to review. Every table must say what happens when no row matches (<em>otherwise</em>); the careful default is to stop and read the rules. Rows only add requirements: none may skip a check.</p>
+      </section>
+
+      <section id="step-rx-outcome" data-words="step read ask refuse outcome output reason trace why">
+        <h2>Reactor: STEP, READ, ASK, REFUSE, with the reason</h2>
+        <p>Each matching row gives one of four outcomes, and always says why it applied.</p>
+        <dl class="defs">
+          <dt>STEP</dt><dd>Something to do. The agent does it.</dd>
+          <dt>READ</dt><dd>A document to read now, before going on. The agent reads it.</dd>
+          <dt>ASK</dt><dd>A decision only a person makes: a goal, a cost, or a step that cannot be undone. The work waits for a person.</dd>
+          <dt>REFUSE</dt><dd>Not allowed; stop. The agent stops until a person clears it or a fix does.</dd>
+        </dl>
+        <p>The trace (<code>--why</code>) says in plain words why each row fired or did not. The Reactor itself changes nothing: it advises, unless the owner has switched a step to acting after a shadow period.</p>
+      </section>
+
+      <section id="step-rx-answer" data-words="person answers ask human in the loop decision never agent">
+        <h2>Reactor: a person answers ASK</h2>
+        <p>An ASK is never answered by the Reactor or by another agent. It is a person's decision, every time.</p>
+        <p>ASK rows mark the places a person is required: changing the goal, spending money, or anything that cannot be undone. The agent stops and puts the question to a person, with the row's reason, and goes on only with their answer. This is one of the five rules that keep RHE safe beside any harness.</p>
+      </section>
+
+      <section id="step-rx-miss" data-words="miss measured weekly score reactor score fired overridden tokens shadow">
+        <h2>Reactor: a miss is measured</h2>
+        <p>Every row's use is measured (fired, overridden, time taken), and once a week the Reactor score sums it up for a person to read.</p>
+        <p>The score counts misses (a rule that should have applied and did not), overrides, the tokens spent finding rules, and how many rules are still held only by documents. While a step is in its shadow period, the Reactor runs beside the real process and logs what it would have held, so every disagreement can be looked at before anything depends on it. A row that never fires, or is mostly overridden, is flagged for retirement by a reviewed change.</p>
+      </section>
+
+      <section id="step-rx-approve" data-words="person approves proposed row proposal promotion review second reviewer">
+        <h2>Reactor: a person approves the proposed row</h2>
+        <p>From misses and new lessons the Reactor drafts new rows, but a draft counts for nothing until a person approves it.</p>
+        <p>Drafts are ranked by the driving statements. A person approves, changes or drops each one, with a second reviewer for anything near the gate. An approved row goes in as a normal small change of its own, so it can be rolled back alone, and then becomes the holder of its rule. Learning proposes; people approve.</p>
+      </section>
+
+      <section id="step-rx-seed" data-words="seed driving statements owner direction words goal steer">
+        <h2>Reactor: seed and driving statements</h2>
+        <p>People set the direction. The seed is the owner's idea for a goal in their own words, and driving statements are their standing direction that steers what the Reactor pushes toward.</p>
+        <p>Every Reactor report prints the driving statements first, so its outputs are read in their light, and they rank which new rows get drafted first. A driving statement never acts on its own, never loosens a row and never answers an ASK, and only a person writes one. A new project's reactor starts from the kit's seed file (<code>templates/reactor-seed.json</code>), which holds one driving statement for the owner to rewrite in their own words, and grows one row at a time.</p>
+      </section>
+
       <section id="credits" data-words="credits sources references citation author founder michael frenchik apa rizzi dmn forgy nist owasp">
         <h2>Credits and sources</h2>
         <p><strong>Reactive Harness Engineering</strong> was founded by <strong>Michael Frenchik</strong>. RHE, the Reactor, seeds, driving statements and requirements channels are his concepts, added as a feature layered onto harness engineering. The Harness Kit, this app and the process they carry were built and proven on <strong>Shadows of the Corn</strong>. "Harness engineering" as a term is from Rizzi (2026); the hit policies are from DMN 1.5; the vault and two-factor designs follow the NIST and IETF sources below.</p>
@@ -284,5 +555,33 @@
       </section>
     </main>
   </div>
+  <!-- Samantha, the help guide (Goliath, 2026-12-11: "a chatbot as a part of the help area ... Call the chatbot Samantha
+       and have her have a cool look"). She answers from this manual with the offline Avalon engine: no network, no key,
+       nothing kept. -->
+  <button type="button" class="sam-launch" id="sam-launch" aria-controls="sam" aria-expanded="false">
+    <img data-sam src="sam/smirk-rest.webp" alt="" width="44" height="44"><span>Ask Samantha</span>
+  </button>
+  <section class="sam" id="sam" aria-labelledby="sam-name" hidden>
+    <header class="sam__head">
+      <img class="sam__face" data-sam src="sam/smirk-rest.webp" alt="" width="48" height="48">
+      <div>
+        <h2 id="sam-name">Samantha</h2>
+        <p class="sam__role"><span class="sam__dot" aria-hidden="true"></span>Your DreamSuite guide</p>
+      </div>
+      <button type="button" class="sam__x sam__voice" id="sam-voice" aria-pressed="true" aria-label="Samantha speaks her answers" title="Voice on: click to mute" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="sam__waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sam__mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="sam__x" id="sam-close" aria-label="Close Samantha">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <ol class="sam__log" id="sam-log" aria-live="polite"></ol>
+    <form class="sam__ask" id="sam-form">
+      <label class="sr" for="sam-q">Ask Samantha</label>
+      <input id="sam-q" maxlength="300" autocomplete="off" placeholder="Ask me anything about the app">
+      <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7z" fill="currentColor"/></svg></button>
+    </form>
+    <p class="sam__fine">Samantha answers from this manual, on your computer. She is not a general AI and sends nothing anywhere.</p>
+  </section>
 </body>
 </html>

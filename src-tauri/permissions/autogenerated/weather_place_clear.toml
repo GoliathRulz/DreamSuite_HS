@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-weather-place-clear"
+description = "Enables the weather_place_clear command without any pre-configured scope."
+commands.allow = ["weather_place_clear"]
+
+[[permission]]
+identifier = "deny-weather-place-clear"
+description = "Denies the weather_place_clear command without any pre-configured scope."
+commands.deny = ["weather_place_clear"]

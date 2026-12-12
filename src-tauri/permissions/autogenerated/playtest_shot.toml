@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-playtest-shot"
+description = "Enables the playtest_shot command without any pre-configured scope."
+commands.allow = ["playtest_shot"]
+
+[[permission]]
+identifier = "deny-playtest-shot"
+description = "Denies the playtest_shot command without any pre-configured scope."
+commands.deny = ["playtest_shot"]

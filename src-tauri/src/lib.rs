@@ -1,12 +1,27 @@
 //! DreamSuite Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
 //!
-//! The window can call exactly two commands (`app_info`, `engine_status`); neither takes an argument from the window,
-//! so nothing the page sends can choose a path, a program or a flag. See docs/THREAT-MODEL.md.
+//! The read-only commands take no argument from the window, so nothing the page sends can choose a path, a program or
+//! a flag. The vault commands (Phase 1) take only a passphrase, a six-digit code, a key's name and its value; the vault
+//! file's place is fixed by the app. See docs/THREAT-MODEL.md.
 
+mod admin;
+mod health;
+mod security;
 pub mod engine;
 pub mod manifest;
+mod machine;
+mod place;
+mod popout;
 mod releases;
 mod rules;
+mod speech;
+mod totp;
+mod updates;
+mod install;
+mod lock;
+mod vault;
+mod weather;
+mod keyhand;
 pub mod workspace;
 
 use serde::Serialize;
@@ -16,19 +31,66 @@ use tauri::Manager;
 #[derive(Serialize)]
 pub struct AppInfo {
     app_version: String,
+    /// The commit the app was built from (the build machine's GITHUB_SHA, cut to 7), or "local".
+    app_commit: String,
     kit_version: Option<String>,
     kit_commit: Option<String>,
     workspace: String,
+    /// False until the user has said where the workspace goes (first run): nothing is made on disk before that.
+    workspace_chosen: bool,
+    /// False until the user has been asked which optional parts they want (first run).
+    optional_asked: bool,
+    optional: Vec<String>,
 }
 
-fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn bundled_kit(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
         .resource_dir()
         .map(|d| d.join("kit"))
         .map_err(|e| format!("cannot find the app's resources: {e}"))
 }
 
+/// The live kit (bundled kit with a newer, signed Amazing3D), once it has passed its full check in this run.
+/// `None` = not checked yet; `Some(None)` = checked, use the bundled kit.
+static LIVE_KIT: std::sync::Mutex<Option<Option<PathBuf>>> = std::sync::Mutex::new(None);
+
+fn content_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("content")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+fn live_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("live-kit")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// The kit the engine runs: the live kit when one is installed and passes its full check (signature, every
+/// Amazing3D file against the signed list, every other file against the bundled manifest), else the bundled kit.
+fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let bundled = bundled_kit(app)?;
+    let mut cache = LIVE_KIT.lock().map_err(|_| "kit state is broken")?;
+    if cache.is_none() {
+        let live = live_dir(app).ok().filter(|d| d.join("CURRENT").exists())
+            .and_then(|d| install::check_live(&bundled, &d, updates::UPDATE_PUBKEY).ok());
+        *cache = Some(live);
+    }
+    Ok(cache.clone().flatten().unwrap_or(bundled))
+}
+
+fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("settings.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
 fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    // The user's own choice first (Menu or setup screen, Change), then the default.
+    if let Some(ws) = place::read(&settings_file(app)?).workspace { return Ok(ws); }
+    default_workspace(app)
+}
+
+/// The workspace, only once the user has chosen it (first run asks). Every command that makes folders goes through this.
+fn chosen_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    place::read(&settings_file(app)?).workspace.ok_or_else(|| "Pick where your workspace goes first.".to_string())
+}
+
+fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     // Documents on Windows and macOS; a Linux desktop without XDG user folders falls back to the home folder.
     let docs = app
         .path()
@@ -42,18 +104,23 @@ fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     let kit = kit_dir(&app)?;
     let source = manifest::read_source(&kit).ok();
+    let settings = place::read(&settings_file(&app)?);
     Ok(AppInfo {
         app_version: app.package_info().version.to_string(),
+        app_commit: env!("DREAMSUITE_COMMIT").to_string(),
         kit_version: source.as_ref().map(|s| s.version.clone()),
         kit_commit: source.as_ref().map(|s| s.sotc_commit.clone()),
         workspace: workspace_root(&app)?.display().to_string(),
+        workspace_chosen: settings.workspace.is_some(),
+        optional_asked: settings.optional_asked,
+        optional: settings.optional,
     })
 }
 
 #[tauri::command]
 async fn engine_status(app: tauri::AppHandle) -> Result<engine::Status, String> {
     let kit = kit_dir(&app)?;
-    let root = workspace_root(&app)?;
+    let root = chosen_root(&app)?;
     let node = engine::node_path()?;
     // The engine runs off the UI thread: it starts a process and waits for it.
     tauri::async_runtime::spawn_blocking(move || {
@@ -86,6 +153,646 @@ async fn kit_rules(app: tauri::AppHandle) -> Result<rules::Rules, String> {
         .map_err(|e| format!("the rules could not be read: {e}"))?
 }
 
+/// The key vault (Phase 1). It lives in the app's own data folder, never in the workspace the agents can read.
+type VaultState = std::sync::Arc<std::sync::Mutex<vault::Vault>>;
+type LockState = std::sync::Arc<std::sync::Mutex<lock::Lock>>;
+
+/// Every command that changes something refuses while the screen lock is closed (lock.rs).
+fn unlocked(l: &LockState) -> Result<(), String> {
+    l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?.guard()
+}
+
+fn vault_lock(v: &VaultState) -> Result<std::sync::MutexGuard<'_, vault::Vault>, String> {
+    v.lock().map_err(|_| "the vault stopped after an error; restart the app".to_string())
+}
+
+/// Runs a vault step off the UI thread: opening the vault derives its key with Argon2id (64 MiB, about a second).
+async fn vault_job<T: Send + 'static>(
+    v: tauri::State<'_, VaultState>,
+    f: impl FnOnce(&mut vault::Vault) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let v = v.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || f(&mut *vault_lock(&v)?))
+        .await
+        .map_err(|e| format!("the vault step stopped: {e}"))?
+}
+
+#[tauri::command]
+async fn vault_status(v: tauri::State<'_, VaultState>) -> Result<vault::Status, String> {
+    vault_job(v, |v| Ok(v.status())).await
+}
+
+#[tauri::command]
+async fn vault_create(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String) -> Result<vault::Enrol, String> {
+    unlocked(&lk)?;
+    let pass = zeroize::Zeroizing::new(pass);
+    vault_job(v, move |v| v.create(&pass, "DreamSuite vault")).await
+}
+
+#[tauri::command]
+async fn vault_confirm(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| { v.confirm(&code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_unlock(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    let pass = zeroize::Zeroizing::new(pass);
+    vault_job(v, move |v| { v.unlock(&pass, &code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_close(v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>) -> Result<vault::Status, String> {
+    if let Ok(mut g) = g.lock() { g.close_all("the key vault was closed"); }
+    vault_job(v, |v| { v.lock(); Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, value: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    let value = zeroize::Zeroizing::new(value);
+    vault_job(v, move |v| { v.set(&name, &value, &code)?; Ok(v.status()) }).await
+}
+
+#[tauri::command]
+async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
+}
+
+/// "Set it up" (Phase 1): does the kit's setup steps for the user. It writes into their project, so it needs the vault
+/// open and a fresh authenticator code; the code is checked first, then the vault is let go while the steps run.
+#[tauri::command]
+async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
+    unlocked(&lk)?;
+    job.check()?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        engine::setup(&node, &kit, &ws, &job)
+    })
+    .await
+    .map_err(|e| format!("the setup stopped: {e}"))?
+}
+
+/// A workspace folder the user picked and has not confirmed yet. Only the app's own folder dialog fills it.
+type PendingPlace = std::sync::Arc<std::sync::Mutex<Option<PathBuf>>>;
+
+#[derive(Serialize)]
+struct PlacePick { current: String, picked: String, needs_code: bool }
+
+/// Opens the system's folder dialog (no argument from the page). The pick is checked and held until confirmed.
+#[tauri::command]
+async fn workspace_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>) -> Result<Option<PlacePick>, String> {
+    unlocked(&lk)?;
+    use tauri_plugin_dialog::DialogExt;
+    let current = workspace_root(&app)?;
+    let start = current.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| current.clone());
+    let a = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        a.dialog().file().set_title("Pick where your DreamSuite workspace goes").set_directory(&start).blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| format!("the folder dialog stopped: {e}"))?;
+    let Some(picked) = picked else { return Ok(None) };
+    let picked = picked.into_path().map_err(|e| format!("that folder cannot be used: {e}"))?;
+    let mut extra = vec![];
+    if let Ok(d) = app.path().app_data_dir() { extra.push(d); }
+    if let Ok(d) = app.path().resource_dir() { extra.push(d); }
+    let ws = place::workspace_for(&picked, &place::system_folders(&extra))?;
+    *pending.lock().map_err(|_| "restart the app".to_string())? = Some(ws.clone());
+    let needs_code = vault_job(v, |v| Ok(v.status().exists)).await?;
+    Ok(Some(PlacePick { current: current.display().to_string(), picked: ws.display().to_string(), needs_code }))
+}
+
+/// Moves the workspace to the folder just picked. Once a key vault exists this needs it open and a fresh code. The old
+/// folder and everything in it stay where they are.
+#[tauri::command]
+async fn workspace_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, pending: tauri::State<'_, PendingPlace>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    // The pick stays held through a wrong code, so the user only types the code again.
+    let ws = pending.lock().map_err(|_| "restart the app".to_string())?.clone().ok_or("Pick a folder first.")?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    pending.lock().map_err(|_| "restart the app".to_string())?.take();
+    let file = settings_file(&app)?;
+    let root = ws.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        workspace::Workspace::open(&root)?;
+        let mut s = place::read(&file);
+        s.workspace = Some(root);
+        place::write(&file, &s)
+    })
+    .await
+    .map_err(|e| format!("the move stopped: {e}"))??;
+    Ok(ws.display().to_string())
+}
+
+/// The default place (Documents\\DreamSuite): the first run's "Use Documents", or back to it later. Same guard as a move.
+#[tauri::command]
+async fn workspace_reset(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    let file = settings_file(&app)?;
+    let root = default_workspace(&app)?;
+    let r2 = root.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let ws = workspace::Workspace::open(&r2)?;
+        let mut s = place::read(&file);
+        s.workspace = Some(ws.root().to_path_buf());
+        place::write(&file, &s)
+    })
+    .await
+    .map_err(|e| format!("the move stopped: {e}"))??;
+    Ok(root.display().to_string())
+}
+
+/// Gate health for the dashboard: pass and fail per day, speed per day and the KPIs, from the project's own run book.
+/// No argument; read only.
+#[tauri::command]
+async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        engine::gate_stats(&node, &kit, &ws)
+    })
+    .await
+    .map_err(|e| format!("the gate count stopped: {e}"))?
+}
+
+/// The matches of Samantha's last town search, kept here so the page picks one by its number, never by coordinates.
+#[derive(Default)]
+struct WeatherChoices(std::sync::Mutex<Vec<weather::Place>>);
+
+#[derive(serde::Serialize)]
+struct WeatherFind { saved: Option<weather::Place>, choices: Vec<weather::Place> }
+
+fn keep_weather_place(app: &tauri::AppHandle, p: &weather::Place) -> Result<(), String> {
+    let f = settings_file(app)?;
+    let mut st = place::read(&f);
+    st.weather_place = Some(p.clone());
+    place::write(&f, &st)
+}
+
+/// Samantha's weather town: what was typed (a town, a zip code, or "Town, State"), checked and looked up on
+/// Open-Meteo's geocoding. One match is kept at once; several are kept here and listed, for weather_place_pick.
+#[tauri::command]
+async fn weather_place_find(app: tauri::AppHandle, town: String) -> Result<WeatherFind, String> {
+    let found = weather::find(&town).await?;
+    let keep = app.state::<WeatherChoices>();
+    if found.len() == 1 {
+        keep_weather_place(&app, &found[0])?;
+        keep.0.lock().map_err(|_| "the town list is unavailable")?.clear();
+        return Ok(WeatherFind { saved: found.into_iter().next(), choices: Vec::new() });
+    }
+    *keep.0.lock().map_err(|_| "the town list is unavailable")? = found.clone();
+    Ok(WeatherFind { saved: None, choices: found })
+}
+
+/// Keeps one of the matches weather_place_find listed, by its number in that list.
+#[tauri::command]
+fn weather_place_pick(app: tauri::AppHandle, index: usize) -> Result<weather::Place, String> {
+    let keep = app.state::<WeatherChoices>();
+    let mut list = keep.0.lock().map_err(|_| "the town list is unavailable")?;
+    let p = list.get(index).cloned().ok_or("that town is not in the list; search again")?;
+    keep_weather_place(&app, &p)?;
+    list.clear();
+    Ok(p)
+}
+
+// ===== AGENT KEY HANDOFF (keyhand.rs) =====
+type KeyGate = std::sync::Arc<std::sync::Mutex<keyhand::Gate>>;
+
+fn key_gate(g: &KeyGate) -> Result<std::sync::MutexGuard<'_, keyhand::Gate>, String> { g.lock().map_err(|_| "the key gate is unavailable".to_string()) }
+
+fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join(keyhand::AUDIT_FILE)).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// One request from an agent, through the bridge. Runs on the bridge's own thread.
+fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
+    let no = |t: String| keyhand::Reply { ok: false, text: t };
+    if q.op == "list" { return keyhand::Reply { ok: true, text: keyhand::list_text() }; }
+    if q.op != "run" { return no("unknown request".into()); }
+    let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
+    let agent = keyhand::agent_name(&q.agent);
+    let log = |outcome: &str, detail: &str| if let Ok(f) = audit_file(app) {
+        keyhand::audit(&f, &keyhand::Row { at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+            agent: agent.clone(), action: a.id.into(), outcome: outcome.into(), detail: detail.chars().take(300).collect() });
+    };
+    let refuse = |why: &str| { log("refused", why); no(format!("refused: {why}")) };
+    let blocked = || -> Option<String> {
+        if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) { return Some("the app is locked".into()); }
+        if !app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false) { return Some("the key vault is closed".into()); }
+        None
+    };
+    if let Some(why) = blocked() { return refuse(&why); }
+    let gate = app.state::<KeyGate>().inner().clone();
+    let rx = {
+        let Ok(mut g) = gate.lock() else { return no("the key gate is unavailable".into()) };
+        if g.paused.contains(&agent) { drop(g); return refuse("this agent is paused after three refusals; resume it in Security, Agent keys"); }
+        if a.confirm == keyhand::Confirm::Session && g.session_ok(&agent) { None } else { Some(g.open_ask(&agent, a)) }
+    };
+    if let Some((id, rx)) = rx {
+        use tauri::Emitter;
+        if let Some(w) = app.get_webview_window("main") { let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational)); }
+        let _ = app.emit("key-ask", id);
+        match rx.recv_timeout(keyhand::ASK_WAIT) {
+            Ok(keyhand::Answer::Yes) => {}
+            Ok(keyhand::Answer::No(why)) => return refuse(&why),
+            Err(_) => { if let Ok(mut g) = gate.lock() { g.drop_ask(id); } let _ = app.emit("key-ask", 0); return refuse("no answer in the app within 5 minutes"); }
+        }
+    }
+    if let Some(why) = blocked() { return refuse(&why); }
+    let ctx = (|| -> Result<keyhand::Ctx, String> {
+        let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+        let admin_port = app.state::<AdminState>().lock().ok().and_then(|mut g| g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }));
+        let st = place::read(&settings_file(app)?);
+        Ok(keyhand::Ctx { project: ws.resolve("projects")?, node: engine::node_path()?, admin_port, mail: st.key_mail })
+    })();
+    let ctx = match ctx { Ok(c) => c, Err(e) => return refuse(&e) };
+    // the one key, read in this process for this call only
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(a.key, |k| zeroize::Zeroizing::new(k.to_string())));
+    let Some(key) = key else { return refuse(&format!("the vault has no {} key; add it in the Key vault", a.key)) };
+    let res = tauri::async_runtime::block_on(keyhand::run(a, &key, &ctx));
+    let secrets = vec![key.to_string()];
+    drop(key);
+    match res {
+        Ok(out) => { let out = keyhand::scrub(&out, &secrets); log("done", out.lines().next().unwrap_or("")); keyhand::Reply { ok: true, text: out } }
+        Err(e) => { let e = keyhand::scrub(&e, &secrets); log("failed", e.lines().next().unwrap_or("")); no(e) }
+    }
+}
+
+/// The requests waiting for the user's answer.
+#[tauri::command]
+fn key_asks(g: tauri::State<'_, KeyGate>) -> Result<Vec<keyhand::Ask>, String> { Ok(key_gate(&g)?.asks.clone()) }
+
+/// The user's answer to one request. A yes needs the app open, the vault open and a fresh authenticator code;
+/// `session` (session-kind actions only) lets this agent repeat it for 30 minutes without asking.
+#[tauri::command]
+async fn key_answer(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>, id: u64, yes: bool, session: bool, code: String) -> Result<(), String> {
+    if yes {
+        unlocked(&lk)?;
+        vault_job(v, move |v| v.step_up(&code)).await?;
+    }
+    key_gate(&g)?.answer(id, yes, session)
+}
+
+#[derive(serde::Serialize)]
+struct KeyView { actions: Vec<keyhand::Action>, paused: Vec<String>, audit: Vec<keyhand::Row>, mail: Option<(String, String)>, mcp_command: String }
+
+/// Security, Agent keys: the fixed list, paused agents, the newest 200 audit rows, the saved test-email addresses and
+/// the command an agent's config starts. No argument.
+#[tauri::command]
+fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> Result<KeyView, String> {
+    let exe = std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).unwrap_or_default();
+    Ok(KeyView { actions: keyhand::ACTIONS.to_vec(), paused: key_gate(&g)?.paused.clone(), audit: keyhand::audit_read(&audit_file(&app)?, 200),
+        mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp") })
+}
+
+/// Lets a paused agent ask again.
+#[tauri::command]
+fn key_resume(lk: tauri::State<'_, LockState>, g: tauri::State<'_, KeyGate>, agent: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    key_gate(&g)?.resume(&agent);
+    Ok(())
+}
+
+/// The test email's from and to addresses, checked; changing them needs an authenticator code.
+#[tauri::command]
+async fn key_mail_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, from: String, to: String, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    let (from, to) = (from.trim().to_string(), to.trim().to_string());
+    if !keyhand::email_ok(&from) || !keyhand::email_ok(&to) { return Err("type two plain email addresses, like you@example.com".into()); }
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.key_mail = Some((from, to));
+    place::write(&f, &st)
+}
+
+/// Forgets the weather town.
+#[tauri::command]
+fn weather_place_clear(app: tauri::AppHandle) -> Result<(), String> {
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.weather_place = None;
+    place::write(&f, &st)
+}
+
+/// The weather now, the next ten days and the forecast map at the kept town; None when no town is kept yet. No argument.
+#[tauri::command]
+async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, String> {
+    let Some(p) = place::read(&settings_file(&app)?).weather_place else { return Ok(None) };
+    weather::now(&p).await.map(Some)
+}
+
+/// The project's local server choice, as written (read only). No argument.
+#[tauri::command]
+async fn local_server_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, None) })
+        .await.map_err(|e| format!("the local server step stopped: {e}"))?
+}
+
+/// Sets how the project runs on this computer: `how` one of node, dev, apache, nginx (checked), `port` 1024 to 65535.
+/// Writes a server script, an npm script or a config file inside the project only; changes no installed server.
+#[tauri::command]
+async fn local_server_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, how: String, port: u16) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    engine::local_job_ok(&how, port)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, Some((&how, port))) })
+        .await.map_err(|e| format!("the local server step stopped: {e}"))?
+}
+
+/// Home's summary (The Line's rocket and the summary tiles). No argument; read only.
+#[tauri::command]
+async fn home_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::home_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the home summary stopped: {e}"))?
+}
+
+/// Device review (Studio 2 step 3): the project's last device size walk and headset pictures. No argument; read only.
+#[tauri::command]
+async fn devices_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::devices_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the device review stopped: {e}"))?
+}
+
+/// One device review picture as base64 PNG: `kind` is "walk" or "vr", `i` its number in the view's list. Never a path.
+#[tauri::command]
+async fn devices_shot(app: tauri::AppHandle, kind: String, i: u32) -> Result<Option<String>, String> {
+    if kind != "walk" && kind != "vr" { return Err("not a kind of picture".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::devices_shot(&node, &kit, &ws, &kind, i) })
+        .await.map_err(|e| format!("the picture stopped: {e}"))?
+}
+
+/// The logic map (Studio 2 step 5): the project's precheck run as suites, states and links. No argument; read only.
+#[tauri::command]
+async fn logicmap_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::logicmap_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the logic map stopped: {e}"))?
+}
+
+/// The play tester's runs (Studio 2 step 4), newest first, and the one playing now. No argument; read only.
+#[tauri::command]
+async fn playtest_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::playtest_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the play tests stopped: {e}"))?
+}
+
+/// One play test run by its game id and run id (checked against the play tester's own patterns, never a path).
+#[tauri::command]
+async fn playtest_run(app: tauri::AppHandle, game: String, run: String) -> Result<Option<serde_json::Value>, String> {
+    if !engine::play_ids_ok(&game, &run) { return Err("not a play test run".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::playtest_run(&node, &kit, &ws, &game, &run) })
+        .await.map_err(|e| format!("the play test stopped: {e}"))?
+}
+
+/// One picture of a play test run as base64 JPEG, by its number in the run's list. Never a path.
+#[tauri::command]
+async fn playtest_shot(app: tauri::AppHandle, game: String, run: String, i: u32) -> Result<Option<String>, String> {
+    if !engine::play_ids_ok(&game, &run) { return Err("not a play test run".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::playtest_shot(&node, &kit, &ws, &game, &run, i) })
+        .await.map_err(|e| format!("the picture stopped: {e}"))?
+}
+
+type MonitorState = std::sync::Arc<std::sync::Mutex<Option<machine::Monitor>>>;
+
+fn with_monitor<T: Send + 'static>(m: MonitorState, f: impl FnOnce(&mut machine::Monitor) -> T + Send + 'static) -> Result<T, String> {
+    let mut g = m.lock().map_err(|_| "the machine reader is unavailable".to_string())?;
+    if g.is_none() { *g = Some(machine::Monitor::new()?); }
+    Ok(f(g.as_mut().expect("set above")))
+}
+
+/// The drive the workspace is on: size, free space and its level (top bar). Reads counters only; takes nothing.
+#[tauri::command]
+async fn drive_space(app: tauri::AppHandle, mon: tauri::State<'_, MonitorState>) -> Result<machine::DriveSpace, String> {
+    let ws = workspace_root(&app)?;
+    let m = mon.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || with_monitor(m, move |x| x.drive_space(&ws)))
+        .await
+        .map_err(|e| format!("the drive reading stopped: {e}"))?
+}
+
+/// This machine's CPU, memory, disk, network, drives and busiest processes, with the harness's share (Local machine
+/// tab). Reads counters only; takes nothing.
+#[tauri::command]
+async fn machine_health(app: tauri::AppHandle, mon: tauri::State<'_, MonitorState>) -> Result<machine::Health, String> {
+    let ws = workspace_root(&app)?;
+    let m = mon.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || with_monitor(m, move |x| x.health(&ws)))
+        .await
+        .map_err(|e| format!("the machine reading stopped: {e}"))?
+}
+
+/// Records which optional parts the user wants (first run, or later from Optional installs). Only known ids are kept;
+/// nothing is installed here: each part installs, behind its own guard, when its phase ships.
+#[tauri::command]
+fn optional_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, ids: Vec<String>) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    let ids = place::clean_optional(&ids)?;
+    let file = settings_file(&app)?;
+    let mut s = place::read(&file);
+    s.optional = ids.clone();
+    s.optional_asked = true;
+    place::write(&file, &s)?;
+    Ok(ids)
+}
+
+/// The last update check, so Later and "What's new" act on what the user saw, never on a version the page sends.
+type UpdatesState = std::sync::Arc<std::sync::Mutex<Vec<updates::Item>>>;
+
+fn installed_versions(app: &tauri::AppHandle) -> std::collections::BTreeMap<&'static str, Option<updates::Version>> {
+    let mut m = std::collections::BTreeMap::new();
+    m.insert("app", updates::Version::parse(&app.package_info().version.to_string()));
+    let a3d = kit_dir(app).ok().and_then(|k| manifest::read_source(&k).ok()).and_then(|s| s.amazing3d).and_then(|p| updates::Version::parse(&p.version));
+    m.insert("amazing3d", a3d);
+    let rules = content_dir(app).ok().and_then(|d| install::current(&d, "rules")).and_then(|v| updates::Version::parse(&v));
+    m.insert("rules", rules);
+    m
+}
+
+/// Is anything newer? Asks GitHub (fixed public repositories, HTTPS only) for the app, Amazing3D and the rules
+/// package. Takes nothing from the page.
+#[tauri::command]
+async fn updates_check(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>) -> Result<Vec<updates::Item>, String> {
+    let have = installed_versions(&app);
+    let deferred = place::read(&settings_file(&app)?).deferred;
+    let items = updates::check(&have, &deferred).await?;
+    *last.lock().map_err(|_| "update state is broken")? = items.clone();
+    Ok(items)
+}
+
+fn seen(last: &UpdatesState, id: &str) -> Result<(&'static updates::Source, String), String> {
+    let src = updates::source(id).ok_or("not an update source")?;
+    let items = last.lock().map_err(|_| "update state is broken")?;
+    let latest = items.iter().find(|i| i.id == id).and_then(|i| if i.newer { i.latest.clone() } else { None })
+        .ok_or("check for updates first")?;
+    Ok((src, latest))
+}
+
+/// One install at a time.
+type InstallBusy = std::sync::Arc<std::sync::Mutex<bool>>;
+
+/// Install now, for Amazing3D or the rules package: downloads the version the user saw from its fixed repository,
+/// checks the signature and every file, keeps the copy before it. Progress goes to the window as `update-progress`.
+#[tauri::command]
+async fn updates_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    install_content(&app, &id).await
+}
+
+/// Downloads, checks and installs a signed Amazing3D or rules update the last check found (updates_install, and the
+/// self-patching watcher). Nothing is placed unless the signature and every file check out; the copy before is kept.
+async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<String, String> {
+    use tauri::Emitter;
+    let id = id.to_string();
+    if id == "app" { return Err("The app updates itself through its own signed updater.".into()); }
+    let last = app.state::<UpdatesState>();
+    let busy = app.state::<InstallBusy>();
+    let (src, version) = seen(last.inner(), &id)?;
+    if updates::UPDATE_PUBKEY.is_empty() {
+        return Err("Updates install only when signed, and the signing key is not set up yet.".into());
+    }
+    {
+        let mut b = busy.lock().map_err(|_| "install state is broken")?;
+        if *b { return Err("Another install is running.".into()); }
+        *b = true;
+    }
+    let say = |step: &str, pct: Option<u8>, done: bool, error: Option<String>| {
+        let _ = app.emit("update-progress", install::Progress { id: id.clone(), step: step.into(), pct, done, error });
+    };
+    let result = async {
+        let client = install::client()?;
+        let (sums_url, sig_url, arc_url) = install::urls(src, &version);
+        say("Downloading the signed file list", None, false, None);
+        let sums = install::download(&client, &sums_url, install::MAX_LIST, |_| {}).await?;
+        let sig = install::download(&client, &sig_url, 64 << 10, |_| {}).await?;
+        let sig = String::from_utf8(sig).map_err(|_| "the signature is not text")?;
+        say("Downloading", Some(0), false, None);
+        let archive = install::download(&client, &arc_url, install::MAX_ARCHIVE, |p| say("Downloading", p, false, None)).await?;
+        let store = content_dir(app)?;
+        let (app2, id2, v2) = (app.clone(), id.clone(), version.clone());
+        tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+            let mut step = |s: &str| { let _ = app2.emit("update-progress", install::Progress { id: id2.clone(), step: s.into(), pct: None, done: false, error: None }); };
+            let placed = install::place(&store, &id2, &v2, &sums, &sig, &archive, updates::UPDATE_PUBKEY, &mut step)?;
+            if id2 == "amazing3d" {
+                step("Building the kit with the new Amazing3D");
+                let sums_dir = store.join("amazing3d").join(format!("{v2}.sums"));
+                install::build_live(&bundled_kit(&app2)?, &placed, &sums_dir, &live_dir(&app2)?, &v2)?;
+                step("Checking the kit");
+                install::check_live(&bundled_kit(&app2)?, &live_dir(&app2)?, updates::UPDATE_PUBKEY)?;
+                if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+            }
+            Ok(())
+        }).await.map_err(|e| format!("the install stopped: {e}"))??;
+        Ok::<(), String>(())
+    }.await;
+    if let Ok(mut b) = busy.lock() { *b = false; }
+    match result {
+        Ok(()) => { say("Installed", Some(100), true, None); Ok(version) }
+        Err(e) => { say("Not installed", None, true, Some(e.clone())); Err(e) }
+    }
+}
+
+#[derive(Serialize)]
+struct InstalledCopy { id: String, name: String, current: Option<String>, previous: Option<String> }
+
+/// The installed Amazing3D and rules package copies: the one in use and the one kept for roll back. No argument.
+#[tauri::command]
+fn updates_installed(app: tauri::AppHandle) -> Result<Vec<InstalledCopy>, String> {
+    let store = content_dir(&app)?;
+    Ok(["amazing3d", "rules"].iter().filter_map(|id| updates::source(id)).map(|src| InstalledCopy {
+        id: src.id.into(), name: src.name.into(), current: install::current(&store, src.id), previous: install::previous(&store, src.id),
+    }).collect())
+}
+
+/// ROLL BACK: puts the kept copy of Amazing3D or the rules package back in use, after checking its signature and
+/// every file again; Amazing3D's live kit is rebuilt from it (or the bundled kit is used when it is as new). The
+/// version rolled back from is remembered as put off, so self-patching does not put it straight back; a newer
+/// release still comes. `id` is "amazing3d" or "rules".
+#[tauri::command]
+async fn updates_roll_back(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    if id != "amazing3d" && id != "rules" { return Err("not something that can be rolled back".into()); }
+    if updates::UPDATE_PUBKEY.is_empty() { return Err("the signing key is not set up".into()); }
+    {
+        let mut b = busy.lock().map_err(|_| "install state is broken")?;
+        if *b { return Err("An install is running; try again when it is done.".into()); }
+        *b = true;
+    }
+    let app2 = app.clone(); let id2 = id.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || -> Result<(String, String), String> {
+        let store = content_dir(&app2)?;
+        let (from, to) = install::roll_back(&store, &id2, updates::UPDATE_PUBKEY)?;
+        if id2 == "amazing3d" {
+            let placed = store.join("amazing3d").join(&to);
+            let sums_dir = store.join("amazing3d").join(format!("{to}.sums"));
+            install::build_live(&bundled_kit(&app2)?, &placed, &sums_dir, &live_dir(&app2)?, &to)?;
+            if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+        }
+        let file = settings_file(&app2)?;
+        let mut s = place::read(&file);
+        s.deferred.insert(id2.clone(), from.clone());
+        place::write(&file, &s)?;
+        Ok((from, to))
+    }).await.map_err(|e| format!("the roll back stopped: {e}"));
+    if let Ok(mut b) = busy.lock() { *b = false; }
+    let (from, to) = res??;
+    health_note(&app, "updates", &format!("rolled {id} back from {from} to {to}"));
+    Ok(to)
+}
+
+/// Later: remembers the version the user put off; the banner asks again only when a newer one is out.
+#[tauri::command]
+fn updates_later(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    let (src, latest) = seen(last.inner(), &id)?;
+    let file = settings_file(&app)?;
+    let mut s = place::read(&file);
+    s.deferred.insert(src.id.to_string(), latest);
+    place::write(&file, &s)
+}
+
+/// What's new: opens the version's page on GitHub in the browser. The address is built from the fixed repository.
+#[tauri::command]
+fn updates_open(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let (src, latest) = seen(last.inner(), &id)?;
+    let url = updates::page(src, &latest).ok_or("no page for that version")?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -94,10 +801,686 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("could not open the browser: {e}"))
 }
 
+// THE SCREEN LOCK (lock.rs). The page asks to lock after 30 minutes with no input; the app checks every way in.
+
+async fn lock_job<T: Send + 'static>(l: &LockState, f: impl FnOnce(&mut lock::Lock) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    let l = l.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&mut *l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?))
+        .await
+        .map_err(|e| format!("the lock step stopped: {e}"))?
+}
+
+#[tauri::command]
+async fn lock_status(lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
+    lock_job(lk.inner(), |l| Ok(l.status())).await
+}
+
+#[tauri::command]
+async fn lock_now(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
+    let st = lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await?;
+    if st.locked { popouts_shown(&app, false); if let Some(g) = app.try_state::<KeyGate>() { if let Ok(mut g) = g.lock() { g.close_all("the app was locked"); } } }
+    Ok(st)
+}
+
+/// Ways in: "secret" (the PIN or passcode in `value`), "code" (an authenticator code in `value`, only while the vault
+/// is open), "vault" (the vault's passphrase in `value` and a code in `code`; it opens the vault too).
+#[tauri::command]
+async fn lock_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
+    let st = lock_open_way(lk, v, way, value, code).await?;
+    if !st.locked { popouts_shown(&app, true); }
+    Ok(st)
+}
+
+async fn lock_open_way(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
+    let value = zeroize::Zeroizing::new(value);
+    match way.as_str() {
+        "secret" => lock_job(lk.inner(), move |l| { l.open_with_secret(&value)?; Ok(l.status()) }).await,
+        "code" | "vault" => {
+            lock_job(lk.inner(), |l| l.wait()).await?;
+            let by_vault = way == "vault";
+            let ok = vault_job(v, move |v| {
+                if by_vault { v.unlock(&value, &code) } else if !v.status().open { Err("The vault is shut, so use your PIN or passcode, or the vault's passphrase.".into()) } else { v.step_up(&value) }
+            }).await;
+            match ok {
+                Ok(()) => lock_job(lk.inner(), |l| { l.open_checked()?; Ok(l.status()) }).await,
+                Err(e) if e.starts_with("The vault is shut") => Err(e),
+                Err(_) => { let msg = lock_job(lk.inner(), |l| Ok(l.count_fail())).await?; Err(msg) }
+            }
+        }
+        _ => Err("Pick a way in.".into()),
+    }
+}
+
+/// Turns the lock on or changes its PIN or passcode. Needs the current PIN or passcode when one is set, and a fresh
+/// authenticator code when a vault exists (the vault must be open), so a passer-by cannot change or lock you out.
+#[tauri::command]
+async fn lock_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, kind: String, secret: String, current: String, code: String) -> Result<lock::Status, String> {
+    let secret = zeroize::Zeroizing::new(secret);
+    let current = zeroize::Zeroizing::new(current);
+    lock::valid(&kind, &secret)?;
+    lock_check_owner(lk.inner(), v, current, code).await?;
+    lock_job(lk.inner(), move |l| { l.set(&kind, &secret)?; Ok(l.status()) }).await
+}
+
+/// Turns the lock off, with the same checks as lock_set.
+#[tauri::command]
+async fn lock_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, current: String, code: String) -> Result<lock::Status, String> {
+    let current = zeroize::Zeroizing::new(current);
+    lock_check_owner(lk.inner(), v, current, code).await?;
+    lock_job(lk.inner(), |l| { l.remove()?; Ok(l.status()) }).await
+}
+
+async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, current: zeroize::Zeroizing<String>, code: String) -> Result<(), String> {
+    unlocked(lk)?;
+    lock_job(lk, move |l| if l.on() { l.open_with_secret(&current) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await
+}
+
+// POP-OUT WINDOWS (popout.rs, Studio 2 step 7): a showing-only section in a window of its own, on any screen.
+fn screens_of(app: &tauri::AppHandle) -> Vec<popout::Screen> {
+    let w = match app.get_webview_window("main") { Some(w) => w, None => return Vec::new() };
+    let primary = w.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
+    w.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| popout::Screen {
+        index: i as u32,
+        name: m.name().cloned().unwrap_or_else(|| format!("Screen {}", i + 1)).chars().take(60).collect(),
+        x: m.position().x, y: m.position().y, width: m.size().width, height: m.size().height,
+        primary: primary == Some((m.position().x, m.position().y)),
+    }).collect()
+}
+
+static PLACE_SAVED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Keeps a popped window's place (at most twice a second while it is dragged, and always as it closes).
+fn keep_place(app: &tauri::AppHandle, view: &str, w: &tauri::WebviewWindow, now: bool) {
+    if !now {
+        let mut last = match PLACE_SAVED.lock() { Ok(l) => l, Err(_) => return };
+        if last.map(|t| t.elapsed() < std::time::Duration::from_millis(500)).unwrap_or(false) { return; }
+        *last = Some(std::time::Instant::now());
+    }
+    let (Ok(pos), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
+    let max = w.is_maximized().unwrap_or(false);
+    let Ok(file) = settings_file(app) else { return };
+    let mut s = place::read(&file);
+    s.windows.insert(view.to_string(), popout::Place { x: pos.x, y: pos.y, w: size.width, h: size.height, max });
+    let _ = place::write(&file, &s);
+}
+
+/// Opens a section in its own window, or brings its window forward. The page names the section only.
+#[tauri::command]
+async fn popout_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, view: String) -> Result<(), String> {
+    unlocked(lk.inner())?;
+    let label = popout::label(&view)?;
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize(); let _ = w.show();
+        return w.set_focus().map_err(|e| format!("could not bring the window forward: {e}"));
+    }
+    let url = tauri::WebviewUrl::App(format!("index.html?pop={view}").into());
+    let w = tauri::WebviewWindowBuilder::new(&app, &label, url)
+        .title(popout::title(&view))
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(520.0, 380.0)
+        .on_navigation(popout::own_page)
+        .build()
+        .map_err(|e| format!("could not open the window: {e}"))?;
+    let kept = place::read(&settings_file(&app)?).windows.get(&view).copied();
+    if let Some(p) = kept.filter(|p| popout::fits(p, &screens_of(&app))) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(p.x, p.y));
+        let _ = w.set_size(tauri::PhysicalSize::new(p.w, p.h));
+        if p.max { let _ = w.maximize(); }
+    }
+    let (a, v, ww) = (app.clone(), view.clone(), w.clone());
+    w.on_window_event(move |e| match e {
+        tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => keep_place(&a, &v, &ww, false),
+        tauri::WindowEvent::CloseRequested { .. } => keep_place(&a, &v, &ww, true),
+        _ => {}
+    });
+    Ok(())
+}
+
+/// VR mode's spread: opens the fixed spread sections and sends each to its own screen (popout::spread_plan).
+#[tauri::command]
+async fn vr_spread(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<u32, String> {
+    unlocked(lk.inner())?;
+    let screens = screens_of(&app);
+    let main_on = app.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()).and_then(|m| {
+        screens.iter().find(|s| s.x == m.position().x && s.y == m.position().y).map(|s| s.index)
+    });
+    let plan = popout::spread_plan(&screens, main_on);
+    if plan.is_empty() { return Err("Windows shows no screens right now.".into()); }
+    for (view, screen) in &plan {
+        popout_open(app.clone(), lk.clone(), view.to_string()).await?;
+        popout_place(app.clone(), view.to_string(), *screen)?;
+    }
+    Ok(plan.len() as u32)
+}
+
+/// The screens Windows has now (a Meta Quest's virtual screens through Mixed Reality Link count as screens).
+#[tauri::command]
+fn screens_list(app: tauri::AppHandle) -> Vec<popout::Screen> { screens_of(&app) }
+
+/// Sends a popped section's window to a screen, filling it. Section and screen by id and number only.
+#[tauri::command]
+fn popout_place(app: tauri::AppHandle, view: String, screen: u32) -> Result<(), String> {
+    let label = popout::label(&view)?;
+    let w = app.get_webview_window(&label).ok_or("That window is not open.")?;
+    let s = screens_of(&app).into_iter().find(|s| s.index == screen).ok_or("There is no such screen now.")?;
+    let _ = w.unmaximize();
+    w.set_position(tauri::PhysicalPosition::new(s.x + 40, s.y + 40)).map_err(|e| format!("could not move the window: {e}"))?;
+    w.maximize().map_err(|e| format!("could not fill the screen: {e}"))?;
+    keep_place(&app, &view, &w, true);
+    Ok(())
+}
+
+/// Hides (locked) or shows again (opened) every popped window, so a lock covers every screen.
+fn popouts_shown(app: &tauri::AppHandle, shown: bool) {
+    for (label, w) in app.webview_windows() {
+        if label.starts_with("pop-") { let _ = if shown { w.show() } else { w.hide() }; }
+    }
+}
+
+// SELF-HEALING (health.rs): services restarted when they stop, kit and settings re-checked.
+type HealthState = std::sync::Arc<std::sync::Mutex<health::Health>>;
+/// The Admin's port while the user wants it running (set by admin_open, cleared by admin_stop).
+static ADMIN_WANT: std::sync::Mutex<Option<u16>> = std::sync::Mutex::new(None);
+/// How often the kit and the settings are checked again.
+const HEAL_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+fn health_note(app: &tauri::AppHandle, service: &str, what: &str) {
+    if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.note(service, what); } }
+}
+
+/// One pass of the watcher: restarts the Admin when it stopped by itself and is due; every HEAL_EVERY, checks the
+/// live kit again (falling back to the built-in kit) and the settings file.
+fn heal_tick(app: &tauri::AppHandle, last_heal: &mut std::time::Instant) {
+    let now = std::time::Instant::now();
+    let (Some(h), Some(a)) = (app.try_state::<HealthState>(), app.try_state::<AdminState>()) else { return };
+    let want = ADMIN_WANT.lock().ok().and_then(|g| *g);
+    if let Some(port) = want {
+        let alive = a.lock().ok().map(|mut g| g.as_mut().map(|r| r.alive()).unwrap_or(false)).unwrap_or(true);
+        if !alive {
+            let mut hg = match h.lock() { Ok(g) => g, Err(_) => return };
+            if !hg.waiting("admin") { if let Ok(mut g) = a.lock() { *g = None; } hg.stopped("admin", now); }
+            else if hg.due("admin", now) {
+                drop(hg);
+                let run = (|| -> Result<admin::Running, String> {
+                    let kit = kit_dir(app)?; let root = chosen_root(app)?; let node = engine::node_path()?;
+                    let ws = workspace::Workspace::open(&root)?; let p = ws.resolve("projects")?;
+                    admin::start(&node, &kit, &p, Some(port))
+                })();
+                let ok = match run {
+                    Ok(r) => {
+                        let moved = r.port != port;
+                        if moved { if let Ok(mut w) = ADMIN_WANT.lock() { *w = Some(r.port); } if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); } }
+                        if let Ok(mut g) = a.lock() { *g = Some(r); }
+                        Ok(())
+                    }
+                    Err(e) => Err(e),
+                };
+                if let Ok(mut hg) = h.lock() { hg.restarted("admin", ok); }
+            }
+        }
+    }
+    if now.duration_since(*last_heal) >= HEAL_EVERY {
+        *last_heal = now;
+        if let Ok(f) = settings_file(app) { if let Some(what) = health::heal_settings(&f) { health_note(app, "settings", &what); } }
+        let was_live = LIVE_KIT.lock().ok().and_then(|g| g.clone()).flatten().is_some();
+        if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+        let bundled = bundled_kit(app).ok();
+        let now_live = kit_dir(app).ok().zip(bundled).is_some_and(|(k, b)| k != b);
+        if was_live && !now_live { health_note(app, "kit", "the installed kit update failed its check; using the built-in kit"); }
+    }
+}
+
+// THE SECURITY TAB'S SCANS (security.rs): itself, its open source, its runs.
+static SCAN_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How often the app scans by itself (and once, two minutes after it starts).
+const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+/// How often the app looks for updates (its own and its content): every 30 minutes, three small GitHub reads, well
+/// under GitHub's 60 an hour for a computer without a sign-in. Six hours was too slow: a release could sit unseen
+/// all evening (Goliath, 12-12).
+const PATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+fn security_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("security.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+async fn security_run(app: tauri::AppHandle) -> Result<security::Report, String> {
+    if SCAN_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return Err("A scan is already running.".into()); }
+    struct Done; impl Drop for Done { fn drop(&mut self) { SCAN_BUSY.store(false, std::sync::atomic::Ordering::SeqCst); } }
+    let _done = Done;
+    let a2 = app.clone();
+    let (checks, run_files, runs, vault_checked) = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let app = a2;
+        let mut checks = Vec::new();
+        let bundled = bundled_kit(&app)?;
+        checks.push(match manifest::verify(&bundled) {
+            Ok(src) => security::Check { name: "Built-in kit".into(), ok: true, detail: format!("version {}, every file matches its manifest", src.version), files: src.files.len() as u64 },
+            Err(e) => security::Check { name: "Built-in kit".into(), ok: false, detail: e, files: 0 },
+        });
+        if let Ok(live) = live_dir(&app) { if live.join("CURRENT").exists() {
+            checks.push(match install::check_live(&bundled, &live, updates::UPDATE_PUBKEY) {
+                Ok(_) => security::Check { name: "Installed update".into(), ok: true, detail: "signed by the owner's key, every file matches".into(), files: 0 },
+                Err(e) => security::Check { name: "Installed update".into(), ok: false, detail: format!("{e}; the built-in kit is used"), files: 0 },
+            });
+        } }
+        if let Ok(root) = speech_root(&app) { if speech::installed(&root) {
+            let p = speech::pins();
+            let want = speech::files(&p)?;
+            checks.push(match speech::verify(&speech::version_dir(&root, &p), want) {
+                Ok(()) => security::Check { name: "Speech engine".into(), ok: true, detail: "every file matches its pinned hash".into(), files: want.len() as u64 },
+                Err(e) => security::Check { name: "Speech engine".into(), ok: false, detail: e, files: want.len() as u64 },
+            });
+        } }
+        let sf = settings_file(&app)?;
+        let readable = !sf.exists() || std::fs::read_to_string(&sf).ok().is_some_and(|t| serde_json::from_str::<serde_json::Value>(&t).is_ok());
+        checks.push(security::Check { name: "Settings".into(), ok: readable, detail: if readable { "readable".into() } else { "damaged; the backup is used at the next check".into() }, files: 1 });
+        // the vault's values, only while it is open, only to look for them in run output
+        let mut secrets: Vec<(String, String)> = Vec::new();
+        let mut vault_checked = false;
+        if let Some(v) = app.try_state::<VaultState>() { if let Ok(mut g) = v.lock() {
+            let st = g.status();
+            if st.open { vault_checked = true; for n in st.names { if let Some(val) = g.with_key(&n, |x| x.to_string()) { secrets.push((n, val)); } } }
+        } }
+        let (run_files, runs) = match chosen_root(&app).and_then(|r| workspace::Workspace::open(&r)?.resolve("projects")) {
+            Ok(p) => security::scan_runs(&p, &secrets),
+            Err(_) => (0, Vec::new()),
+        };
+        for (_, v) in secrets.iter_mut() { zeroize::Zeroize::zeroize(v); }
+        Ok((checks, run_files, runs, vault_checked))
+    }).await.map_err(|e| format!("the scan stopped: {e}"))??;
+    let packages = security::inventory();
+    let (advisories, osv_error) = match security::osv(&packages).await { Ok(a) => (a, None), Err(e) => (Vec::new(), Some(e)) };
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let totals = security::totals(at, &checks, packages.len(), &advisories, osv_error.is_some(), run_files, runs.len());
+    let report = security::Report { totals, checks, packages, advisories, osv_error, runs, vault_checked };
+    security::save(&security_file(&app)?, report.clone())?;
+    let t = &report.totals;
+    health_note(&app, "security", &format!("scan: {} of {} self checks pass, {} advisories in {} packages, {} key findings in {} run files",
+        t.self_ok, t.self_ok + t.self_bad, t.advisories, t.packages, t.run_hits, t.run_files));
+    Ok(report)
+}
+
+/// Runs the three scans now. Takes nothing from the page.
+#[tauri::command]
+async fn security_scan(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<security::Report, String> {
+    unlocked(lk.inner())?;
+    security_run(app).await
+}
+
+// SELF-PATCHING (Goliath, 2026-12-11: "self patching", "no assistance"). Every 6 hours, and 3 minutes after start:
+// a signed Amazing3D or rules update the user did not put off installs by itself (nothing is placed unless the
+// signature and every file check out; the copy before is kept). A signed app update downloads and installs when the
+// app is locked, or at the next start, so it never closes the app under the user's hands.
+fn auto_patch_on(app: &tauri::AppHandle) -> bool {
+    settings_file(app).map(|f| place::read(&f).auto_patch.unwrap_or(true)).unwrap_or(true)
+}
+
+async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
+    if !auto_patch_on(app) { return; }
+    let have = installed_versions(app);
+    let deferred = settings_file(app).map(|f| place::read(&f).deferred).unwrap_or_default();
+    match updates::check(&have, &deferred).await {
+        Ok(items) => {
+            if let Ok(mut l) = app.state::<UpdatesState>().lock() { *l = items.clone(); }
+            for i in items.iter().filter(|i| i.newer && !i.deferred && i.error.is_none() && i.id != "app") {
+                match install_content(app, &i.id).await {
+                    Ok(v) => health_note(app, "updates", &format!("{} {v} installed by itself (signed, every file checked)", i.name)),
+                    Err(e) => health_note(app, "updates", &format!("{} update not installed: {e}; the copy before stays", i.name)),
+                }
+            }
+        }
+        Err(e) => health_note(app, "updates", &format!("could not check for updates: {e}")),
+    }
+    let _ = app_update(app, at_start, false).await;
+}
+
+/// Checks for a signed app update; installs it now when `now`, or when the app is locked, or at start when one was
+/// waiting; otherwise marks it waiting. Returns the version found.
+async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let up = app.updater().map_err(|e| format!("the updater is not ready: {e}"))?;
+    let found = match up.check().await { Ok(f) => f, Err(e) => { health_note(app, "updates", &format!("could not check for an app update: {e}")); return Err(e.to_string()); } };
+    let Some(update) = found else { return Ok(None) };
+    let v = update.version.clone();
+    let file = settings_file(app)?;
+    let mut st = place::read(&file);
+    let locked = app.try_state::<LockState>().map(|l| l.lock().map(|g| g.is_locked()).unwrap_or(false)).unwrap_or(false);
+    let waiting = st.app_update_waiting.as_deref() == Some(v.as_str());
+    if now || locked || (at_start && waiting) {
+        health_note(app, "updates", &format!("installing app {v} (signed by the owner's key); the app restarts"));
+        st.app_update_waiting = None; let _ = place::write(&file, &st);
+        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| { health_note(app, "updates", &format!("app {v} not installed: {e}")); e.to_string() })?;
+        app.restart();
+    }
+    if !waiting { st.app_update_waiting = Some(v.clone()); let _ = place::write(&file, &st); health_note(app, "updates", &format!("app {v} is ready; it installs when the app is locked or at the next start")); }
+    Ok(Some(v))
+}
+
+/// Install now, for the app itself (Security tab): the signed update, then a restart.
+#[tauri::command]
+async fn app_update_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<Option<String>, String> {
+    unlocked(&lk)?;
+    app_update(&app, false, true).await
+}
+
+/// Turns self-patching on or off (on unless the user turns it off).
+#[tauri::command]
+fn auto_patch_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<(), String> {
+    unlocked(&lk)?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.auto_patch = Some(on);
+    place::write(&f, &st)?;
+    health_note(&app, "updates", if on { "self-patching turned on" } else { "self-patching turned off" });
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct SecurityView { last: Option<security::Report>, history: Vec<security::Totals>, running: bool, auto_patch: bool, app_update_waiting: Option<String> }
+
+/// The last scan and the totals of earlier ones.
+#[tauri::command]
+fn security_view(app: tauri::AppHandle) -> Result<SecurityView, String> {
+    let s = security::read_store(&security_file(&app)?);
+    let st = place::read(&settings_file(&app)?);
+    Ok(SecurityView { last: s.last, history: s.history, running: SCAN_BUSY.load(std::sync::atomic::Ordering::SeqCst), auto_patch: st.auto_patch.unwrap_or(true), app_update_waiting: st.app_update_waiting })
+}
+
+#[derive(Serialize)]
+struct HealthView { services: Vec<health::ServiceView>, events: Vec<health::Event> }
+
+/// The services' state and the health log, newest first.
+#[tauri::command]
+fn health_view(h: tauri::State<'_, HealthState>, a: tauri::State<'_, AdminState>, sp: tauri::State<'_, SpeechState>) -> Result<HealthView, String> {
+    let admin_up = a.lock().ok().map(|mut g| g.as_mut().map(|r| r.alive()).unwrap_or(false)).unwrap_or(false);
+    let speech_up = sp.lock().ok().map(|mut g| g.engine.as_mut().map(|e| e.alive()).unwrap_or(false)).unwrap_or(false);
+    let g = h.lock().map_err(|_| "health state is broken")?;
+    Ok(HealthView { services: g.view(&["admin", "speech"], &|n| if n == "admin" { admin_up } else { speech_up }), events: g.events() })
+}
+
+// THE ADMIN (admin.rs): the kit's generic ActionHub, for the workspace's project, in a window of its own.
+type AdminState = std::sync::Arc<std::sync::Mutex<Option<admin::Running>>>;
+
+#[derive(Serialize)]
+struct AdminInfo { running: bool, ready: bool, reason: Option<String>, kit: Option<String>, setup_code: Option<String> }
+
+fn admin_lock(a: &AdminState) -> Result<std::sync::MutexGuard<'_, Option<admin::Running>>, String> {
+    a.lock().map_err(|_| "the Admin state stopped after an error; restart the app".to_string())
+}
+
+/// Whether the project's Admin is running, and whether it could start (the project's harness matches this app's kit).
+#[tauri::command]
+async fn admin_status(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    let (running, setup_code) = { let mut g = admin_lock(a.inner())?; let up = g.as_mut().map(|r| r.alive()).unwrap_or(false); if !up { *g = None; } (up, g.as_ref().and_then(|r| r.setup_code())) };
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let check = root.and_then(|r| { let ws = workspace::Workspace::open(&r)?; let p = ws.resolve("projects")?; admin::verify_install(&kit, &p.join("harness")) });
+        Ok(match check { Ok(v) => AdminInfo { running, ready: true, reason: None, kit: Some(v), setup_code }, Err(e) => AdminInfo { running, ready: false, reason: Some(e), kit: None, setup_code } })
+    }).await.map_err(|e| format!("the Admin check stopped: {e}"))?
+}
+
+/// Starts the project's Admin if needed and shows it in its own window. The window is a plain page on 127.0.0.1:
+/// it may not call any app command, and it may not leave the Admin's own address.
+#[tauri::command]
+async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    unlocked(&lk)?;
+    let alive = { let mut g = admin_lock(a.inner())?; let up = g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }); if up.is_none() { *g = None; } up };
+    let port = match alive {
+        Some(p) => p,
+        None => {
+            let kit = kit_dir(&app)?;
+            let root = chosen_root(&app)?;
+            let node = engine::node_path()?;
+            let run = tauri::async_runtime::spawn_blocking(move || {
+                let ws = workspace::Workspace::open(&root)?;
+                let p = ws.resolve("projects")?;
+                admin::start(&node, &kit, &p, None)
+            }).await.map_err(|e| format!("the Admin start stopped: {e}"))??;
+            let port = run.port;
+            *admin_lock(a.inner())? = Some(run);
+            port
+        }
+    };
+    if let Ok(mut w) = ADMIN_WANT.lock() { *w = Some(port); }
+    if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.reset("admin"); } }
+    let url = format!("http://127.0.0.1:{port}/");
+    if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    let target: tauri::Url = url.parse().map_err(|e| format!("bad Admin address: {e}"))?;
+    tauri::WebviewWindowBuilder::new(&app, "admin", tauri::WebviewUrl::External(target))
+        .title("DreamSuite Admin")
+        .inner_size(1280.0, 860.0)
+        .on_navigation(move |u| u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port() == Some(port))
+        .build()
+        .map_err(|e| format!("could not open the Admin window: {e}"))?;
+    Ok(AdminInfo { running: true, ready: true, reason: None, kit: None, setup_code: None })
+}
+
+/// Stops the project's Admin and closes its window.
+#[tauri::command]
+async fn admin_stop(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
+    if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    if let Ok(mut w) = ADMIN_WANT.lock() { *w = None; }
+    if let Some(mut r) = admin_lock(a.inner())?.take() { r.stop(); }
+    Ok(AdminInfo { running: false, ready: true, reason: None, kit: None, setup_code: None })
+}
+
+// SAMANTHA'S SPEECH ENGINE (optional part "speech", Goliath 2026-12-11: "let's go full"). See speech.rs.
+struct Speech { engine: Option<speech::Engine>, checked: bool }
+type SpeechState = std::sync::Arc<std::sync::Mutex<Speech>>;
+type SpeechBusy = std::sync::Arc<std::sync::atomic::AtomicBool>;
+
+fn speech_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("speech")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+fn speech_chosen(app: &tauri::AppHandle) -> Result<bool, String> {
+    Ok(place::read(&settings_file(app)?).optional.iter().any(|o| o == "speech"))
+}
+
+#[derive(Serialize)]
+struct SpeechInfo { offered: bool, chosen: bool, installed: bool, running: bool, installing: bool, download_mb: u64, version: String }
+
+/// Is the speech engine chosen, installed, running? Takes nothing.
+#[tauri::command]
+fn speech_status(app: tauri::AppHandle, st: tauri::State<'_, SpeechState>, busy: tauri::State<'_, SpeechBusy>) -> Result<SpeechInfo, String> {
+    let p = speech::pins();
+    let running = st.lock().map(|g| g.engine.is_some()).unwrap_or(false);
+    Ok(SpeechInfo {
+        offered: speech::platform().is_some(),
+        chosen: speech_chosen(&app)?,
+        installed: speech::installed(&speech_root(&app)?),
+        running,
+        installing: busy.load(std::sync::atomic::Ordering::SeqCst),
+        download_mb: speech::download_size(&p) / 1_000_000,
+        version: p.version,
+    })
+}
+
+/// Downloads and installs the pinned speech engine (only once the person has turned the part on). Takes nothing:
+/// every address, size and hash is compiled in. Progress goes to the window as `speech-progress`.
+#[tauri::command]
+async fn speech_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, busy: tauri::State<'_, SpeechBusy>) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    use tauri::Emitter;
+    unlocked(&lk)?;
+    if !speech_chosen(&app)? { return Err("Turn on Samantha's speech engine in Optional installs first.".into()); }
+    let p = speech::pins();
+    let want = speech::files(&p)?.clone();
+    if busy.swap(true, Ordering::SeqCst) { return Err("The speech engine is already installing.".into()); }
+    let say = |step: &str, pct: Option<u8>, done: bool, error: Option<String>| {
+        let _ = app.emit("speech-progress", install::Progress { id: "speech".into(), step: step.into(), pct, done, error });
+    };
+    let root = speech_root(&app)?;
+    let part = root.join(format!("{}.part", p.version));
+    let result = async {
+        let _ = std::fs::remove_dir_all(&part);
+        std::fs::create_dir_all(part.join("_dl")).map_err(|e| format!("cannot make the speech folder: {e}"))?;
+        let client = speech::client()?;
+        let total = speech::download_size(&p).max(1);
+        let mut got = 0u64;
+        let mut last_pct = 255u8;
+        for src in &p.sources {
+            let dl = part.join("_dl").join(&src.id);
+            speech::fetch(&client, src, &dl, |n| {
+                got += n;
+                let pct = ((got * 100) / total).min(99) as u8;
+                if pct != last_pct { last_pct = pct; say(&format!("Downloading {} of {} MB", got / 1_000_000, total / 1_000_000), Some(pct), false, None); }
+            }).await?;
+            say(&format!("Checked {}", src.id), Some(last_pct), false, None);
+            let (s2, d2, w2, part2) = (src.id.clone(), dl.clone(), want.clone(), part.clone());
+            let pins2 = speech::pins();
+            tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+                let src = pins2.sources.iter().find(|x| x.id == s2).ok_or("lost a source")?;
+                speech::extract(src, &d2, &part2, &w2)?;
+                let _ = std::fs::remove_file(&d2);
+                Ok(())
+            }).await.map_err(|e| format!("the install stopped: {e}"))??;
+        }
+        say("Checking every file", Some(99), false, None);
+        let (r2, part2) = (root.clone(), part.clone());
+        tauri::async_runtime::spawn_blocking(move || speech::finish(&r2, &part2, &speech::pins()))
+            .await.map_err(|e| format!("the install stopped: {e}"))??;
+        Ok::<(), String>(())
+    }.await;
+    busy.store(false, Ordering::SeqCst);
+    match result {
+        Ok(()) => { say("Installed", Some(100), true, None); Ok(()) }
+        Err(e) => { let _ = std::fs::remove_dir_all(&part); say("Not installed", None, true, Some(e.clone())); Err(e) }
+    }
+}
+
+/// Stops the engine and deletes the installed speech folder. Takes nothing.
+#[tauri::command]
+fn speech_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: tauri::State<'_, SpeechState>, busy: tauri::State<'_, SpeechBusy>) -> Result<(), String> {
+    unlocked(&lk)?;
+    if busy.load(std::sync::atomic::Ordering::SeqCst) { return Err("Wait for the install to finish.".into()); }
+    if let Ok(mut g) = st.lock() { g.engine = None; g.checked = false; }
+    let root = speech_root(&app)?;
+    if root.exists() { std::fs::remove_dir_all(&root).map_err(|e| format!("cannot remove the speech engine: {e}"))?; }
+    Ok(())
+}
+
+/// Samantha says one text (up to 600 characters) and the window gets a WAV back. The engine starts on first use
+/// (after every installed file is checked once in this run) and stops after 10 minutes with nothing said.
+#[tauri::command]
+async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: tauri::State<'_, SpeechState>, text: String) -> Result<tauri::ipc::Response, String> {
+    unlocked(&lk)?;
+    let text = speech::clean_text(&text)?;
+    if !speech_chosen(&app)? { return Err("Samantha's speech engine is off.".into()); }
+    let root = speech_root(&app)?;
+    if !speech::installed(&root) { return Err("Samantha's speech engine is not installed.".into()); }
+    let node = engine::node_path()?;
+    let st = st.inner().clone();
+    let app2 = app.clone();
+    let pcm = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let mut g = st.lock().map_err(|_| "speech state is broken")?;
+        let p = speech::pins();
+        let dir = speech::version_dir(&root, &p);
+        if !g.checked { speech::verify(&dir, speech::files(&p)?)?; g.checked = true; }
+        let died = g.engine.as_mut().is_some_and(|e| !e.alive());
+        if died { g.engine = None; }
+        if g.engine.is_none() { g.engine = Some(speech::Engine::start(&node, &dir)?); }
+        if died { health_note(&app2, "speech", "had stopped; started again"); }
+        let r = g.engine.as_mut().ok_or("the speech engine did not start")?.say(&text);
+        if r.is_err() { g.engine = None; }
+        r
+    }).await.map_err(|e| format!("the speech engine stopped: {e}"))??;
+    Ok(tauri::ipc::Response::new(speech::wav(&pcm)))
+}
+
 pub fn run() {
+    // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
+    if std::env::args().any(|a| a == "--mcp") { std::process::exit(keyhand::mcp_main()); }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_info, engine_status, open_game, kit_releases, kit_rules])
-        .run(tauri::generate_context!())
-        .expect("error while running DreamSuite Harness Studio");
+        // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
+        .plugin(tauri_plugin_dialog::init())
+        // The app's own updates: signed with the owner's key (tauri.conf.json plugins.updater.pubkey, the same key as
+        // UPDATE_PUBKEY), from one fixed address. Used from Rust only; the window holds no updater permission.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
+            let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
+            let _ = std::fs::create_dir_all(&dir);
+            let hs: HealthState = std::sync::Arc::new(std::sync::Mutex::new(health::Health::new(Some(dir.join("health.log")))));
+            if let Some(what) = health::heal_settings(&dir.join("settings.json")) { if let Ok(mut h) = hs.lock() { h.note("settings", &what); } }
+            app.manage(hs);
+            let watcher = app.handle().clone();
+            std::thread::spawn(move || {
+                let started = std::time::Instant::now();
+                let mut last_heal = started;
+                let mut next_scan = started + std::time::Duration::from_secs(120);
+                let mut next_patch = started + std::time::Duration::from_secs(180);
+                let mut first_patch = true;
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    heal_tick(&watcher, &mut last_heal);
+                    if std::time::Instant::now() >= next_scan {
+                        next_scan = std::time::Instant::now() + SCAN_EVERY;
+                        if let Err(e) = tauri::async_runtime::block_on(security_run(watcher.clone())) { health_note(&watcher, "security", &format!("scan did not finish: {e}")); }
+                    }
+                    if std::time::Instant::now() >= next_patch {
+                        next_patch = std::time::Instant::now() + PATCH_EVERY;
+                        tauri::async_runtime::block_on(self_patch(&watcher, first_patch));
+                        first_patch = false;
+                    }
+                }
+            });
+            app.manage(state);
+            let pending: PendingPlace = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(pending);
+            let mon: MonitorState = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(mon);
+            let upd: UpdatesState = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            app.manage(upd);
+            let busy: InstallBusy = std::sync::Arc::new(std::sync::Mutex::new(false));
+            app.manage(busy);
+            app.manage(WeatherChoices::default());
+            let kg: KeyGate = std::sync::Arc::new(std::sync::Mutex::new(keyhand::Gate::default()));
+            app.manage(kg);
+            let kh = app.handle().clone();
+            if let Err(e) = keyhand::listen(&dir, std::sync::Arc::new(move |q| key_request(&kh, q))) { health_note(app.handle(), "agents", &e); }
+            let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
+            app.manage(lk);
+            let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
+            app.manage(adm);
+            let sp: SpeechState = std::sync::Arc::new(std::sync::Mutex::new(Speech { engine: None, checked: false }));
+            app.manage(sp.clone());
+            let sb: SpeechBusy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            app.manage(sb);
+            // The speech engine gives its memory back after 10 minutes with nothing said.
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                if let Ok(mut g) = sp.lock() {
+                    if g.engine.as_ref().map(|e| e.last.elapsed() > speech::IDLE).unwrap_or(false) { g.engine = None; }
+                }
+            });
+            // Closing the main window closes every popped-out section with it.
+            if let Some(main) = app.get_webview_window("main") {
+                let h = app.handle().clone();
+                main.on_window_event(move |e| if let tauri::WindowEvent::CloseRequested { .. } = e {
+                    for (label, w) in h.webview_windows() { if label.starts_with("pop-") { let _ = w.close(); } }
+                });
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info, engine_status, open_game, kit_releases, kit_rules,
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            updates_check, updates_later, updates_open, updates_install,
+            lock_status, lock_now, lock_open, lock_set, lock_off,
+            admin_status, admin_open, admin_stop,
+            speech_status, speech_install, speech_remove, speech_say
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while running DreamSuite Harness Studio")
+        .run(|app, event| {
+            // The Admin stops with the app.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(s) = app.try_state::<SpeechState>() { if let Ok(mut g) = s.lock() { g.engine = None; } }
+                if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
+            }
+        });
 }

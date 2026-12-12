@@ -149,9 +149,100 @@ export async function adminSelftest(check, temp) {
     check('a red gate run goes on the board as tier 1, to the owner, naming the red suite', !!red && red.tier === 1 && red.to === 'owner' && /check:b/.test(red.title) && red.evidence.some((e) => e.ref === 'https://github.com/acme/app/actions/runs/42'));
     r = await anon.call('GET', '/api/team', undefined, as(runKey));
     check('a runner key is no agent key', r.status === 401);
+    // requirements channels (CHANNELS.md): the owner seeds and approves; an agent quotes, drafts and notes; one file each
+    clock += 30000;
+    r = await c.call('POST', '/api/channels/open', { code: codeNow(), channel: { title: 'Dark mode', seed: { words: 'Give the site a dark mode.' } } });
+    const chId = r.json.channel && r.json.channel.id;
+    check('channels: the owner opens a seed with a fresh code', r.status === 201 && /^ch-[0-9a-f]{8}$/.test(chId) && r.json.channel.seed.where === 'the Admin');
+    r = await anon.call('POST', '/api/channels/open', { channel: { title: 'x', seed: { words: 'my own idea' } } }, as(alphaKey));
+    check('  an agent\'s seed must quote the owner with where and when', r.status === 400 && r.json.field === 'seed.where');
+    r = await anon.call('POST', '/api/channels/note', { id: chId, note: { kind: 'pr', ref: '#12' } }, as(alphaKey));
+    check('  a pull request noted before the contract is kept and marked', r.status === 200 && r.json.channel.beforeApproval === true && r.json.channel.prs[0] === 12);
+    r = await anon.call('POST', '/api/channels/contract', { id: chId, contract: { scope: 'A dark theme', files: ['site/theme.css', '../etc/passwd'], done: 'It follows the system', checks: 'check:theme' } }, as(alphaKey));
+    check('  a contract naming a path outside the repository is refused', r.status === 400 && r.json.field === 'files');
+    r = await anon.call('POST', '/api/channels/contract', { id: chId, contract: { scope: 'A dark theme', files: ['site/theme.css'], done: 'It follows the system', checks: 'check:theme' } }, as(alphaKey));
+    check('  an agent drafts the contract', r.status === 200 && r.json.channel.status === 'contract');
+    r = await anon.call('POST', '/api/channels/act', { id: chId, act: { act: 'approve' } }, as(alphaKey));
+    check('  only the owner approves', r.status === 403 && r.json.reason === 'owner-only');
+    r = await c.call('POST', '/api/channels/act', { id: chId, act: { act: 'approve' }, code: '000000' });
+    check('  and only with a fresh code', r.status === 403 && r.json.reason === 'code');
+    clock += 30000;
+    r = await c.call('POST', '/api/channels/act', { id: chId, act: { act: 'approve' }, code: codeNow() });
+    check('  the owner approves: with a pull request already noted it is building', r.status === 200 && r.json.channel.status === 'building');
+    const mergeRun = { place: 'hosted', kind: 'gate', result: 'pass', started: new Date(clock).toISOString(), seconds: 60, git: { branch: 'main', commit: 'd'.repeat(40), subject: 'Dark mode (#12)' }, github: { run: 43, repo: 'acme/app', event: 'push' }, suites: [{ s: 'check:a', r: 'pass', sec: 1 }] };
+    await anon.call('POST', '/api/harness/runs', { run: mergeRun }, as(runKey));
+    await anon.call('POST', '/api/harness/deploys', { commit: 'd'.repeat(40) }, as(runKey));
+    await app.flush();
+    r = await c.call('GET', '/api/channels');
+    const ch = r.json.open.find((x) => x.id === chId);
+    check('  the merge of #12 and its deploy are noted, and the channel turns live', !!ch && ch.notes.some((n) => n.kind === 'merge' && n.ref === 'd'.repeat(12)) && ch.notes.some((n) => n.kind === 'deploy') && ch.status === 'live' && r.json.waits.some((w) => w.id === chId));
+    check('  each channel is its own 0600 file', fs.existsSync(path.join(dir, 'channels', chId + '.json')) && (process.platform === 'win32' || (fs.statSync(path.join(dir, 'channels', chId + '.json')).mode & 0o777) === 0o600));
+    r = await anon.call('GET', '/api/channels');
+    check('  a stranger reads no channel', r.status === 401);
+    fs.mkdirSync(path.join(root, 'docs', 'changes'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'RELEASE_NOTES.md'), '# Notes\n\n## 2026-01-01: Fixes\n\n- **While You Were Out:** none\n\n## 2025-12-01: Sign in with a passkey\n\n- **For users:** You can sign in with a passkey.\n- **While You Were Out:** a short tour of the passkey button\n');
+    fs.writeFileSync(path.join(root, 'docs', 'changes', 'b.md'), '# b\n\n<!-- release notes -->\n\n## 2026-01-02: Harness Kit 9.9.9 (#12)\n\n- **Channel:** ' + chId + '\n\n<!-- handoff -->\n\n## 2026-01-02: not a release\n\n- **Major:** yes\n');
+    r = await c.call('GET', '/api/releases');
+    check('releases: read from the notes and the change files, major ones only, newest first', r.status === 200 && r.json.major.length === 2 && r.json.minor === 1 && r.json.major[0].kit === '9.9.9' && r.json.major[0].channels[0] === chId && r.json.major[0].prs[0] === 12 && r.json.major[1].users === 'You can sign in with a passkey.');
+    r = await c.call('GET', '/api/devices');
+    check('device review: none yet says so', r.status === 200 && r.json.found === false && r.json.rows.length === 0);
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('picture')]);
+    fs.mkdirSync(path.join(root, 'adaptive-report', 'shots'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'adaptive-report', 'shots', 'phone--start.png'), PNG);
+    fs.writeFileSync(path.join(root, 'secret.png'), PNG);
+    fs.writeFileSync(path.join(root, 'adaptive-report', 'results.json'), JSON.stringify({ game: 'Acme', build: 'abc', started: '2026-01-01T00:00:00Z', tier: 'core', results: [
+      { device: 'phone', deviceName: 'A phone', group: 'phone upright', w: 390, h: 844, screen: 'start', variant: 'guest', shot: 'shots/phone--start.png', findings: [{ rule: 'AF-TEXT', severity: 'P1', what: '<b>tiny</b>' }] },
+      { device: 'desk', deviceName: 'A desktop', group: 'desktop', w: 1440, h: 900, screen: 'start', variant: 'guest', shot: 'shots/../../secret.png', findings: [] }] }));
+    fs.mkdirSync(path.join(root, 'vr-report'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'vr-report', 'game-quest3-enter.png'), PNG);
+    r = await c.call('GET', '/api/devices');
+    check('  the last walk: its rows, counts and verdict, the headset pictures listed', r.status === 200 && r.json.found && r.json.rows.length === 2 && r.json.rows[0].p1 === 1 && r.json.rows[0].shot && !r.json.rows[1].shot && r.json.verdict === 'blocked' && r.json.vr.length === 1 && r.json.vr[0].name === 'game-quest3-enter');
+    const wpic = await c.call('GET', '/api/devices/shot?kind=walk&i=0');
+    const vpic = await c.call('GET', '/api/devices/shot?kind=vr&i=0');
+    check('  a picture by its number; a shot path that climbs out, a number past the list or another kind is not served', wpic.status === 200 && vpic.status === 200 && (await c.call('GET', '/api/devices/shot?kind=walk&i=1')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=walk&i=9')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=../secret&i=0')).status === 404 && (await c.call('GET', '/api/devices/shot?kind=walk&i=-1')).status === 404);
+    check('  a stranger reads none of it', (await anon.call('GET', '/api/devices')).status === 401 && (await anon.call('GET', '/api/devices/shot?kind=walk&i=0')).status === 401);
+    r = await c.call('GET', '/api/playtest');
+    check('play tests: none yet says so', r.status === 200 && r.json.found === false && r.json.runs.length === 0);
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('picture')]);
+    const prun = path.join(root, 'playtest-report', 'acme', 'runs', '20260101-000000-abc123');
+    const plive = path.join(root, 'playtest-report', 'acme', 'runs', '20260101-000100-def456');
+    fs.mkdirSync(path.join(prun, 'shots'), { recursive: true });
+    fs.mkdirSync(plive, { recursive: true });
+    fs.writeFileSync(path.join(prun, 'shots', '01-start.jpg'), JPG);
+    fs.writeFileSync(path.join(prun, 'shots', '02-shop.jpg'), PNG);
+    fs.writeFileSync(path.join(prun, 'report.json'), JSON.stringify({ v: 1, tool: 'playtest', runId: '20260101-000000-abc123', game: 'acme', kind: 'test', size: { id: 'iphone-14-up', label: 'An iPhone' }, side: 'guest', started: '2026-01-01T00:00:00Z', seconds: 40, end: 'done', verdict: 'explored', exit: 0, note: 'explored',
+      coverage: { screens: 2, newScreens: 2, moves: 30, worked: 20, controls: 6 }, counts: { problem: 1, layout: 2 }, findings: [{ kind: 'problem', what: '<script>x</script>', where: '', detail: null }],
+      moves: [{ name: 'press_start', tried: 3, worked: 3, failed: 0, ms: 300 }], plan: { done: [], at: null },
+      stats: { metrics: ['coins'], series: [{ t: 1, own: { screens: 1, moves: 1, worked: 1 }, m: { coins: 0 } }, { t: 2, own: { screens: 2, moves: 4, worked: 3 }, m: { coins: 2, '<b>': 5, big: 'x' } }] } }));
+    fs.writeFileSync(path.join(plive, 'live.json'), JSON.stringify({ game: 'acme', runId: '20260101-000100-def456', device: 'laptop-1366x768', kind: 'explore', started: '2026-01-01T00:01:00Z', problems: 0, plan: { done: [], at: null }, series: [{ t: 3, own: { screens: 1, moves: 2, worked: 1 }, m: {} }] }));
+    fs.writeFileSync(path.join(root, 'playtest-report', 'latest.json'), JSON.stringify({ game: 'acme', runId: '20260101-000100-def456', state: 'playing' }));
+    r = await c.call('GET', '/api/playtest');
+    check('  the runs, newest first, one playing now', r.status === 200 && r.json.found && r.json.runs.length === 2 && r.json.runs[0].state === 'playing' && r.json.runs[1].verdict === 'explored' && r.json.latest.state === 'playing');
+    r = await c.call('GET', '/api/playtest/run?game=acme&run=20260101-000000-abc123');
+    check('  a run: its numbers over time (only names and numbers kept), findings as words, pictures counted', r.status === 200 && r.json.run.series.length === 2 && r.json.run.metrics.join() === 'coins' && r.json.run.findings[0].what === '<script>x</script>' && r.json.run.shots === 2 && r.json.run.moveList[0].ms === 300 && r.json.run.moves === 30);
+    r = await c.call('GET', '/api/playtest/run?game=acme&run=20260101-000100-def456');
+    check('  a run still playing reads its live file', r.status === 200 && r.json.run.state === 'playing' && r.json.run.series[0].own.moves === 2);
+    check('  a picture by number, JPEG only; a bad game, run or number is not served', (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 200 && (await c.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=1')).status === 404 && (await c.call('GET', '/api/playtest/shot?game=..&run=20260101-000000-abc123&i=0')).status === 404 && (await c.call('GET', '/api/playtest/run?game=acme&run=../../x')).status === 404);
+    check('  a stranger reads none of it', (await anon.call('GET', '/api/playtest')).status === 401 && (await anon.call('GET', '/api/playtest/shot?game=acme&run=20260101-000000-abc123&i=0')).status === 401);
+    r = await c.call('GET', '/api/logicmap');
+    check('logic map: none yet says so', r.status === 200 && r.json.found === false && r.json.nodes.length === 0);
+    fs.mkdirSync(path.join(root, '.harness'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.harness', 'local-map.json'), JSON.stringify({ v: 1, suites: {
+      'check:a': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/three.js': 'z' }, deps: [] },
+      'check:b': { result: 'fail', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/four.js': 'w' }, deps: ['check:a'] },
+      'check:c': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r lone.js': 'q' }, deps: [] },
+      '<img src=x>': { result: 'pass', inputs: {} } } }));
+    fs.writeFileSync(path.join(root, '.harness', 'live.json'), JSON.stringify({ v: 1, ref: 'r1', kind: 'precheck', started: '2026-01-01T00:00:00Z', state: 'running', running: 'check:b', branch: 'feature', commit: 'abcdef1234567890',
+      suites: [{ s: 'check:a', why: 'it read src/one.js', state: 'pass', sec: 3 }, { s: 'check:b', why: 'it read src/two.js', state: 'running', sec: null }, { s: 'check:c', why: 'no read map', state: 'waiting', sec: null }] }));
+    r = await c.call('GET', '/api/logicmap');
+    const lm = r.json, nb = lm.nodes && lm.nodes.find((n) => n.id === 'check:b');
+    check('  a running run: each suite with its state, the one running named, counts right', r.status === 200 && lm.found && lm.run.state === 'running' && lm.run.running === 'check:b' && lm.run.commit === 'abcdef123456' && nb.state === 'running' && nb.last.result === 'fail' && lm.counts.pass === 1 && lm.counts.running === 1 && lm.counts.waiting === 1, JSON.stringify(lm).slice(0, 600));
+    check('  links: a feed from the deps, a share from files read in common, none to a suite that reads alone', lm.links.some((l) => l.kind === 'feeds' && l.from === 'check:a' && l.to === 'check:b') && lm.links.some((l) => l.kind === 'shares' && l.from === 'check:a' && l.to === 'check:b' && l.files === 2) && !lm.links.some((l) => l.from === 'check:c' || l.to === 'check:c'), JSON.stringify(lm.links));
+    check('  no file name from the read map and no odd suite name reaches the page', !JSON.stringify(lm.links).includes('src/') && !JSON.stringify(lm).includes('four.js') && !lm.nodes.some((n) => n.id.includes('<')) && !('inputs' in nb));
+    check('  a stranger reads none of it', (await anon.call('GET', '/api/logicmap')).status === 401);
     await app.flush();
     const audit = fs.readdirSync(path.join(dir, 'audit')).map((f) => fs.readFileSync(path.join(dir, 'audit', f), 'utf8')).join('');
-    check('every change is in the audit log, and no key or code ever is', /agent\.key\.made/.test(audit) && /team\.post/.test(audit) && /team\.reply/.test(audit) && /team\.red/.test(audit) && !audit.includes(alphaKey) && !audit.includes(betaKey) && !audit.includes(runKey) && !audit.includes(secret));
+    check('every change is in the audit log, and no key or code ever is', /agent\.key\.made/.test(audit) && /team\.post/.test(audit) && /team\.reply/.test(audit) && /team\.red/.test(audit) && /channel\.approve/.test(audit) && !audit.includes(alphaKey) && !audit.includes(betaKey) && !audit.includes(runKey) && !audit.includes(secret));
     check('the book is kept 0600', process.platform === 'win32' || (fs.statSync(path.join(dir, 'admin.json')).mode & 0o777) === 0o600);
   } finally {
     await app.flush();
@@ -205,8 +296,21 @@ export async function adminSelftest(check, temp) {
     r = await scall('/api/ai', { all: 'claude', providers: { claude: { model: 'model-c', keyEnv: 'ANTHROPIC_API_KEY' }, gemini: { model: 'model-g' } }, roles: { art: 'gemini' } });
     const air = JSON.parse(fs.readFileSync(path.join(target, 'ai.roles.json'), 'utf8'));
     check('  then writes ai.roles.json with variable names only', r.status === 200 && air.all === 'claude' && air.roles.art === 'gemini' && air.providers.gemini.keyEnv === 'GEMINI_API_KEY');
+    check('device review: a project with no pages has nothing to review', steps(target).find((s) => s.id === 'devices').state === 'done' && (await scall('/api/devices', {})).status === 409);
+    fs.mkdirSync(path.join(target, 'public'), { recursive: true }); fs.writeFileSync(path.join(target, 'public', 'index.html'), '<!doctype html><title>Acme</title>');
+    check('  pages in public/ make it a step to do', steps(target).find((s) => s.id === 'devices').state === 'todo');
+    fs.writeFileSync(path.join(target, 'adaptive.config.mjs'), '// mine\n');
+    r = await scall('/api/devices', {});
+    const dpkg = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
+    const dcfg = JSON.parse(fs.readFileSync(path.join(target, 'harness.config.json'), 'utf8'));
+    check('  then writes the script, the suite and the ignore line, never over a config of yours', r.status === 200 && dpkg.scripts['check:devices'] === 'node harness/adaptive/adaptive-run.mjs --config adaptive.config.mjs' && (dcfg.suites === 'package.json' || dcfg.suites.includes('check:devices')) && /adaptive-report\//.test(fs.readFileSync(path.join(target, '.gitignore'), 'utf8')) && fs.readFileSync(path.join(target, 'adaptive.config.mjs'), 'utf8') === '// mine\n');
+    check('  and the play tester\'s script, its reports kept out of git', dpkg.scripts.playtest === 'node harness/playtest/play.mjs --config adaptive.config.mjs' && /^playtest-report\/$/m.test(fs.readFileSync(path.join(target, '.gitignore'), 'utf8')));
+    fs.rmSync(path.join(target, 'adaptive.config.mjs'));
+    r = await scall('/api/devices', {});
+    const dconf = fs.readFileSync(path.join(target, 'adaptive.config.mjs'), 'utf8');
+    check('  and writes a starting config when there is none, done after', r.status === 200 && /serve: "\.\/public"/.test(dconf) && /name: "Acme"/.test(dconf) && steps(target).find((s) => s.id === 'devices').state === 'done' && (await scall('/api/devices', {})).json.done.length === 0);
     st = steps(target);
-    check('the steps read back from the repository', ['install', 'project', 'tiles', 'runner', 'ai'].every((id) => st.find((s) => s.id === id).state === 'done') && st.find((s) => s.id === 'owner').state === 'todo');
+    check('the steps read back from the repository', ['install', 'project', 'tiles', 'runner', 'ai', 'devices'].every((id) => st.find((s) => s.id === id).state === 'done') && st.find((s) => s.id === 'owner').state === 'todo');
     for (let i = 0; i < 9; i++) await scall('/api/open', { code: 'wrong' + i });
     check('10 wrong codes stop it', /10 wrong codes/.test(stopped));
   } finally {

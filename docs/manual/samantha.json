@@ -1,0 +1,60 @@
+{
+  "_about": "Where Samantha, the guide, presents in the PDF manual: the heading id she stands beside, her pose (img/samantha-<pose>.png) and her line. build.py reads this file.",
+  "spots": [
+    {
+      "after": "p1-1-what-you-need",
+      "pose": "wave",
+      "line": "Hi, I'm Samantha. I'll walk you through the studio. Three things on this list and you're ready."
+    },
+    {
+      "after": "p1-3-first-start",
+      "pose": "present",
+      "line": "Pick where your workspace goes first. Everything the app makes for you stays inside it."
+    },
+    {
+      "after": "p1-4-the-studio-at-a-glance",
+      "pose": "tip",
+      "line": "This is home. Everything you need is one click from here."
+    },
+    {
+      "after": "p1-5-search-filters-and-pages",
+      "pose": "tip",
+      "line": "Press Ctrl K anywhere. I find a rule by its id faster than you can scroll."
+    },
+    {
+      "after": "p1-7-the-key-vault",
+      "pose": "careful",
+      "line": "Your keys stay in the vault on this machine. Never paste one into a chat. Not even to me."
+    },
+    {
+      "after": "p1-8-the-screen-lock",
+      "pose": "confident",
+      "line": "Step away whenever you like. I lock up after 30 quiet minutes, and your runs keep going."
+    },
+    {
+      "after": "p1-14-coming-next",
+      "pose": "book",
+      "line": "More is on the way: a play tester, a live map of every run, 3D charts and VR. I'll show you each one as it lands."
+    },
+    {
+      "after": "p2-lesson-1-find-your-way-15-minutes",
+      "pose": "wave",
+      "line": "Welcome to class. Fifteen minutes and you'll know your way around."
+    },
+    {
+      "after": "p2-lesson-3-your-first-harness-sample-1-hello-harness-30-minutes",
+      "pose": "present",
+      "line": "Your first harness. Break the greeting on purpose and watch the gate catch it."
+    },
+    {
+      "after": "p2-lesson-4-only-the-checks-a-change-can-reach-sample-2-notes-api-30-minutes",
+      "pose": "tip",
+      "line": "Change one file, run one suite. That's the line saving you time."
+    },
+    {
+      "after": "p2-finished",
+      "pose": "confident",
+      "line": "You built a harness, broke it and fixed it. Nicely done."
+    }
+  ]
+}

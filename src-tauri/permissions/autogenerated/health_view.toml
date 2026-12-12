@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-health-view"
+description = "Enables the health_view command without any pre-configured scope."
+commands.allow = ["health_view"]
+
+[[permission]]
+identifier = "deny-health-view"
+description = "Denies the health_view command without any pre-configured scope."
+commands.deny = ["health_view"]

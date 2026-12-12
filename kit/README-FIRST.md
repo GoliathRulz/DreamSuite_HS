@@ -21,7 +21,7 @@ node harness-kit/start.mjs --target ../my-app
 
 It opens a setup page in your browser that walks every step on screen and checks each one before the next: this
 machine, the install (it shows every file first), your project, the Admin's tiles, the owner, where the checks run, the
-AI roles, GitHub's settings, and the proof. Stop at any step and run it again: it starts where you are. Once
+AI roles, GitHub's settings, device review (for a project with pages), and the proof. Stop at any step and run it again: it starts where you are. Once
 installed, `npm run harness:setup` opens it again, and `node harness/start.mjs --status` prints every step for an AI
 agent. The three commands below are the same install by hand.
 
@@ -44,13 +44,14 @@ Then follow the six steps the installer prints. The full guide, with every scree
 
 | Path | What | On an upgrade |
 |---|---|---|
-| `harness/` | The kit's own files: `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
+| `harness/` | The kit's own files: `adaptive/`, `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `playtest/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `speech/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
 | `harness.config.json` | Your settings: the checks in order, the always-run ones, the folders to empty, the production marker | Never overwritten |
 | `.github/workflows/harness.yml` | The gate | Never overwritten: compare with `harness/templates/harness.yml` |
 | `.github/pull_request_template.md` | The task contract, when the repository has none | Never overwritten |
 | `CLAUDE.md` | Made when absent; otherwise one section is added that sends agents to the playbook | Left as it is |
 | `PROJECT-LESSONS.md` | Your project's own rules | Never overwritten |
-| `package.json` | Nine scripts: `harness:check`, `harness:console`, `harness:selftest`, `harness:admin`, `harness:setup`, `harness:ai`, `harness:3d`, `harness:reactor`, `harness:selfrun` | Added only when missing |
+| `package.json` | Eleven scripts: `harness:check`, `harness:console`, `harness:selftest`, `harness:admin`, `harness:setup`, `harness:ai`, `harness:3d`, `harness:reactor`, `harness:selfrun`, `harness:ask`, `harness:speech` | Added only when missing |
+| `harness.ask.json` | What Ask the harness reads (your lessons, the kit's lessons, the playbook's and `CLAUDE.md`'s sections) and its synonyms (W-20) | Never overwritten |
 | `.gitignore` | `.harness/` and `.harness-console/` (the local log and the console's and Admin's data) | Added only when missing |
 | `admin.tiles.json` | Which Admin tiles are on, your own tiles and their capabilities, your live site's address (the setup page writes it) | Never overwritten |
 | `ai.roles.json` | Which AI does art, code and QC, each provider's model and the environment variable that holds its key (never a key; the setup page writes it, `harness/ai/README.md`) | Never overwritten |
@@ -69,10 +70,12 @@ Nothing else in the repository is touched, and nothing is deleted outside `harne
 | `harness/AGENT-ROLES.md` | The agents in the process: the AI roles (code, QC, art), the advisory model, the duties an agent takes on, the automated workers and the people, with what each may do |
 | `harness/admin/README.md` | The Admin: its tiles (Security, Server health, Page errors, Kit, Accounts, Invite codes, the four inboxes, AI roles), your live site's settings, roles and capabilities, adding your own tile, the Team board and agent keys, where its data is kept, putting it online, the audit log |
 | `harness/runner/RUNNER.md` | A self-hosted runner on a spare machine running Ubuntu Server 24.04: one script, its settings, two runners for one gate |
-| `harness/LESSONS.md` | The 142 rules every agent reads before it builds, in six areas, and the done list |
+| `harness/LESSONS.md` | The 148 rules every agent reads before it builds, in six areas, and the done list |
 | `harness/manual/install.html` | The install and use guide |
 | `harness/manual/design.html` | The design manual: how each part works and why |
+| `harness/adaptive/README.md` | The device size walk: every page as each phone (upright and sideways), tablet, laptop and desktop, measured, photographed and ranked in a report, and how to add it as a suite |
 | `harness/vr/README.md` | The VR checks, for a WebXR page: a stand-in Meta Quest 3 and Apple Vision Pro in a headless browser, 36 checks and how to add them as a suite |
+| `harness/speech/README.md` | Speech: offline text to speech for apps and walkthroughs, its licences, where it lives and how it stays safe |
 
 ## Safety in one list
 

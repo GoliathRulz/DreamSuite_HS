@@ -1,0 +1,540 @@
+# DreamSuite Harness Studio: User's Manual
+
+For version 0.1 (the Phase 1 preview), December 2026. The same text is in the app (Help) and in the PDF
+`docs/DreamSuite-User-and-Training-Manual.pdf`. The training course with sample projects is
+[TRAINING.md](TRAINING.md).
+
+DreamSuite Harness Studio is a desktop app that installs and runs a complete delivery harness for software built with
+AI coding agents: the rules an agent reads, the checks a change must pass, the gate before users see it, and the
+lessons learned from every failure. It wraps the open source Harness Kit and Reactive Harness Engineering (RHE). It was
+built using Shadows of the Corn (https://shadowsofthecorn.com/) as the foundation that validated the harness and its
+process.
+
+## 1. What you need
+
+- **Windows 10 or 11, 64-bit.** The preview is built for Windows first.
+- **Git**, for the project folder the app makes (https://git-scm.com/).
+- **An authenticator app** on your phone (Google Authenticator, Microsoft Authenticator, 1Password and the like) for
+  the key vault.
+
+Node is not needed: the app carries its own copy.
+
+## 2. Installing
+
+1. Open the build page you were given (a GitHub release page) and download the `.exe` installer from its Assets.
+2. Run it. Preview builds are not code signed yet, so Windows SmartScreen may say it "protected your PC": choose
+    **More info**, check the publisher and file name, then **Run anyway**. Only do this for a file from the official
+    release page.
+3. If Windows **Smart App Control** blocks the installer, it cannot be allowed for one file; it can only be turned off
+    in Windows Security (App & browser control). Turning it off cannot be undone without resetting Windows, so decide
+    that for yourself; signed public releases are planned so this is not needed.
+4. Open **DreamSuite Harness Studio** from the Start menu.
+
+## 3. First start
+
+Before the app makes anything on your computer it asks two questions:
+
+1. **Where your workspace goes.** Pick any drive and folder in Windows' own folder window (the app makes a `DreamSuite`
+    folder inside it; system folders such as Windows or Program Files are refused), or use the default,
+    `Documents\DreamSuite`. A folder outside OneDrive, such as one on D:, keeps OneDrive from copying every run to the
+    cloud.
+2. **Which optional parts you want**: the Amazing3D design studio, email through Resend, AI roles, a local model lane
+    (LM Studio), VR checks and a runner of your own. Nothing installs until you switch it on, and each installs only
+    when its phase is built. Change these later from **Menu, Optional installs**.
+
+Then it checks every file of the bundled kit against the list built into the app and starts the kit's engine. If any
+file is missing or changed, it stops and says which one; reinstall from the release page.
+
+## 4. The studio at a glance
+
+![The studio: toolbar, side menu, stage and status bar](manual/img/home.jpg)
+
+| Part | What it holds |
+|---|---|
+| **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
+| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. A section marked **soon** is an ActionHub part still being brought in; until then the **Admin** section opens the kit's own Admin, which has most of them |
+| **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
+| **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
+
+**Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. To chat with
+her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key. She reads
+her answers aloud in the app's one voice: each sentence was recorded once, offline, and ships inside the app. The speaker
+button at the top of her chat mutes her. With the optional speech engine on (section 8b), she can say anything, in the
+same voice, still offline.
+
+![The slim menu](manual/img/slim.jpg)
+
+## 5. Search, filters and pages
+
+- **Search everything:** press **Ctrl K** anywhere and type. It finds sections, rules (id, title or wording) and kit
+  releases (version or summary). Arrow keys move, Enter opens, Esc closes.
+- **Filters:** Rules and Releases have their own search box and filter buttons. Each button shows how many match; pick
+  several; **Clear search and filters** starts again.
+- **Pages:** long lists show one page at a time, with page buttons and 10, 20 or 50 a page. A new search or filter
+  goes back to page 1.
+
+![Search with Ctrl K](manual/img/find.jpg)
+
+## 6. The sections
+
+### Home
+
+Home reads top to bottom: The line, Right now, then What needs you beside Updates.
+
+**The line** shows the stations every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke,
+each a planet or a star that pulses. The rocket follows a real change: the next one after the last change that went
+live, read from your project's run log (the kit's own reader files every run under its change: our precheck, the pull
+request's gate, the default branch's gate, then the deploy your host reports). It flies one hop at a time (lifts off
+upright, turns, flies, turns upright, lands) to that change's station and waits there; when the change moves on, it
+follows, and a new change starts again from Ask. The line under the planets names the change and where it is; a planet
+glows red where the change failed a check. The run log has no record of Ask, Contract or Build, so the rocket waits at
+Ask until a change has a run. It moves only while Home is showing; with reduced motion it simply sits at the station.
+
+**Right now** has six tiles, all counted from the run log: active runs (running now), changes being fixed (a check
+failed on them), items that need action (the run log's own alerts), changes in flight (not live yet), the last change
+that went live, and the share of this week's runs that passed. Home reads them again every minute while it shows.
+
+**What needs you** lists setup steps still to do, updates ready to install, a vault still to make, and the run log's
+alerts (a failed gate on the default branch, a change not live 30 minutes after its gate passed, a run that never said
+how it ended, a flaky check, a change that passed our checks and then failed the gate), each with what to do and Open.
+
+**Updates** lists what is ready (section 9). When everything is current, the helper robot sits there with a line on
+what the line is doing and a new factoid every 40 seconds: your own numbers or a true tip about the app.
+
+### Setup
+
+The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. **Let the
+app do it** asks for a project name, the main branch, an optional production marker (a variable set only on your live
+server, so the checks refuse to run there) and where the checks run, then a code from your authenticator app. It needs
+the key vault open. It makes the project folder (a new git repository in your workspace's projects folder), installs
+the kit, names the project, switches on the Admin's tiles, records where checks run and runs the kit's selftest. Each
+step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
+preview.
+
+**How will you run it locally?** Under the steps, pick the web server for trying your project on this computer and
+a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is reachable from this computer only
+(127.0.0.1), and the app never changes a web server you already have:
+
+- **Node.js (recommended):** the app writes `serve.mjs` into your project, a small static server for your built site
+  (the first of `dist`, `build`, `public`, `out` or `www` with an `index.html`, else the project folder). It answers
+  only GET and HEAD, lists no folders and never serves hidden files (`.git`, `.env`) or `node_modules`. It adds an
+  npm script, so you start it with `npm run serve` (Node must be installed for your terminal; the app's own Node is
+  only for the app).
+- **Your framework's dev server:** for Vite, Next.js, Astro or Angular (found in `package.json`), an npm script that
+  starts it on 127.0.0.1 at your port, with live reload.
+- **Apache** or **nginx:** a ready config file in `.harness-local/` that listens on 127.0.0.1 at your port and
+  serves your built site. The file's first lines say the one line to add to `httpd.conf` (Apache) or inside `http { }`
+  in `nginx.conf`; you add it and restart the server yourself.
+
+If your `package.json` already has its own `serve` script, the app uses `serve:local` and leaves yours alone; if your
+project already has its own `serve.mjs`, it stops and says so. The choice is kept in `.harness-local/local.json`.
+
+![Setup](manual/img/setup.jpg)
+
+### Gate health
+
+How your checks are doing, from your project's own run book: runs passed in the last 7 days, the gate's pass rate and
+first-try pass rate over 30 days, the median gate time, reds your prechecks caught before the gate, and flaky checks
+(passed and failed on the same code). Charts of runs passed and failed per day and gate time per day (14 days), and the
+slowest checks. Until your harness has reported a run, it says so and shows no made-up numbers.
+
+![Gate health (sample data)](manual/img/gate.jpg)
+
+### Releases
+
+Every Harness Kit release, read from the kit's own change log after the kit passes its check: summary tiles, releases
+per week, and the list. Search reads every word; **Kind**, **Upgrade** and **When** narrow it. Each release says
+whether it is the kit in this app, its kind, its number of changes, whether an upgrade needs steps by hand and whether
+those say how to roll back.
+
+![Releases](manual/img/rel.jpg)
+
+### Rules
+
+Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work
+runs). Search reads every word and marks what it found; area buttons narrow the list; open a rule to read all of it.
+Under the list is the "Before you call it done" checklist.
+
+![Rules, searching for "secret"](manual/img/rules-search.jpg)
+
+### This machine
+
+What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk, network, programs and
+the workspace drive. Pink is the harness (this app and every program it started), lavender is the rest. Network has no
+per-program counter, so it shows the whole machine. Nothing here leaves your computer.
+
+![This machine](manual/img/pc.jpg)
+
+### Play tester
+
+Your game played on this computer by the kit's play tester: it opens your pages in a real browser at phone and
+computer sizes, presses every control it can reach, picks every move here with no AI and no key, and keeps what went
+wrong and your game's own numbers (coins, health, a score: whatever your project's play script reads). A project with
+pages gets it from **Let the app do it**; run it in the project with `npm run playtest` (Playwright's Chromium once).
+Runs show here while they play.
+
+The list shows every run, newest first, 12 at a time, with **Game** and **Result** filters; a green dot is a run
+playing now, and its screen is read again every 2 seconds. Pick a run for its counts, its numbers over time, what it
+found, every move it made and the screens it found. **3D view** shows each number as a glowing wall in its own lane
+(drag to turn it, scroll to zoom; each lane is scaled to its own range, to show its shape); **Flat view** gives one
+small chart per number with exact values. The app only reads the play tester's reports; it starts no run itself.
+
+### Logic map
+
+Your project's checks as a map, live. Each suite (a check, such as `check:auth`) is a node, coloured and named by its
+state: running, waiting, passed, failed, kept (every file it read is unchanged since it passed, so it did not need to
+run) or skipped; grey ones were not picked for this run and show their last result. Links show how suites tie
+together: an arrow means one suite feeds on another (they run together, never one alone); a dashed line means two
+suites read many of the same files, so a change to those files reaches both. The map comes from the run your project's
+precheck (`npm run harness:check`) is doing now, or did last, on this computer, and from its record of the files each
+suite read; it never shows a file name.
+
+While a run is going, a green dot shows by the title and the map is read again every 2 seconds. **3D view** shows the
+suites as a glowing cloud: drag to turn it, scroll to zoom, click a node for its details (its state, why it runs, its
+seconds, its last result and what it is tied to; click a name there to jump to it). **Flat view** draws the same map
+on a page. **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
+links** to see only the arrows. The table lists every suite, failed and running first, 15 at a time.
+
+### Pop-out windows
+
+Seven sections can leave the studio for a window of their own: Gate health, Releases, This machine, Play tester, Logic
+map, Device review and Rules. Press **Pop out** at the top right of the section's banner. The window shows that section
+alone; drag it to any screen, or pick a **Screen** in its bar and press **Fill that screen**. Each section opens in one
+window at most (pressing Pop out again brings it forward), and the app remembers where each window was, so it opens
+there next time if that screen is still connected. A Meta Quest 3 connected through Windows Mixed Reality Link gives
+Windows extra screens, and the same windows go onto those.
+
+### VR mode
+
+For a Meta Quest 3 showing this computer through Windows Mixed Reality Link (Windows 11 22H2 or newer; the
+Mixed Reality Link app from the Microsoft Store on the PC). Windows treats the headset's virtual screens as real
+screens, so every window of the app can go there. Turn on **VR mode** in Settings, under 3D and VR:
+
+- Text and buttons get bigger, for reading in the headset and aiming with the controller's pointer.
+- The 3D views come on (the 3D switch can still turn them off). Drag a 3D chart to spin it.
+- **Spread to screens** opens Gate health, the Logic map and the Play tester and sends each to a screen of its own,
+  the screens the main window is not on first. Move any of them after with its **Screen** list or by dragging.
+
+Popped windows take the VR look too. The app does not yet notice a headset by itself; that comes once it is checked on
+a real Quest 3 (section 14).
+
+Popped windows only show things: keys, setup, Settings and the Admin stay in the main window. When the studio locks,
+every popped window hides and comes back when you open the lock. Closing the main window closes them all. Working in a
+popped window counts as being at the computer for the idle lock.
+
+### Device review
+
+How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
+project has pages (an `index.html` at the top of the project or in its `public/`, `static/`, `www/`, `dist/`, `build/`, `site/`, `web/`, `src/` or `app/` folder), **Let the
+app do it** adds the kit's device size walk to it, so the review runs at your prechecks and before a merge with every
+other check; you do not switch it on. The walk needs Playwright and Chromium in the project once
+(`npm i -D playwright && npx playwright install chromium`, the setup step says so). Run it yourself with
+`npm run check:devices`.
+
+The section reads the walk's last report from the project: how many problems of each level (P1 breaks the page, P2
+hurts use, P3 is polish), each page and screen with its findings and its picture. **Kind** (of device) and **Screen** narrow
+the list, **Only with findings** hides clean screens, and the list shows 12 at a time. When VR is switched on in the
+project, the kit's Quest 3 and Vision Pro stand-in pictures show underneath. The app only reads the report and the
+pictures; it runs nothing here. The same page is in the Admin as **Device review**.
+
+### Admin
+
+Your project's ActionHub: the kit's own Admin, opened in a window of its own. It holds the Console (the four lights,
+the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors,
+Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.
+
+1. Open **Admin** and press **Open the Admin**. Your project must be set up first (Setup).
+2. The first time, the page shows a **one-time setup code** (good for 60 minutes). In the Admin window, make the owner
+   with it: a name, a password and your authenticator app.
+3. Sign in to the Admin with that password and a code whenever you open it.
+4. **Stop it** stops the Admin; it also stops when the app closes.
+
+It runs only when your project's copy of the kit matches the kit this app carries, file for file, listens on this
+computer only, and its window cannot call the app or go to any other address. If your project has another kit
+version, the page says so: upgrade the project's kit first.
+
+### Security
+
+The app looks after itself and says what it did. Six tabs:
+
+- **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
+  run files read, keys found in runs), a chart of advisories at each scan by severity, and a chart of restarts and
+  repairs over 14 days. Both charts have a 3D view.
+- **Services:** the Admin and Samantha's speech engine. One that stops by itself is started again after 1, 2, 4 ... up
+  to 60 seconds. After 5 stops in 10 minutes the app stops trying and shows **Stopped: needs you**; starting it
+  yourself clears the count.
+- **Itself:** the built-in kit file for file against its manifest, an installed update against the owner's signature,
+  the speech engine's files against their hashes, and the settings file.
+- **Open source:** every open source package the app is built from (its Rust crates, the speech engine's packages,
+  three.js), checked against OSV, the free open source vulnerability database at api.osv.dev. Only names and versions
+  are sent. Search, switch between advisories and all packages, and page through. A fix comes as a new signed release.
+- **Runs:** every file your harness writes in its projects' `.harness` folders, read for key shapes (GitHub, AWS,
+  Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the project,
+  file and line, never the key. Rotate a found key at its service, then delete the file.
+- **Agent keys:** the five things your agents may ask to do with your keys, the command that connects an agent, any
+  agent paused after three refusals, the test email's addresses and the audit log of every request (section 7b).
+- **Log:** everything the app restarted, repaired or scanned, newest first, filtered by part.
+
+The app scans by itself two minutes after it starts and every 6 hours, and checks the kit and the settings again every
+30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
+from its backup. The key vault is never repaired by the app, only reported. **Scan now** runs a scan at once.
+
+**Patch itself** (on to start with, on the Overview tab): every 30 minutes, and 3 minutes after the app starts, a signed
+Amazing3D or rules update installs by itself unless you put it off with **Later**, and a signed update of the app
+itself downloads and installs when the app is locked or at its next start, so it never closes under your hands. **Install
+the app update now** does it at once. Every update must carry the owner's signature; anything else is refused and the
+copy you had stays.
+
+### Keys and vault
+
+Whether your key vault is made and open. See section 7.
+
+### Settings
+
+The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
+
+- **3D views on the charts** (on to start with): every chart opens in 3D. Gate health, Releases and This machine draw
+  their bars as 3D columns in the flat chart's own colours (drag to turn, scroll to zoom); the Play tester shows its
+  walls and the Logic map its cloud. Each chart has its own **3D** and **Flat** buttons, remembered on this computer,
+  and the flat chart always has the exact numbers. Turning the switch off (or on) sets every chart at once. A computer
+  with no 3D graphics (WebGL) keeps every chart flat and says why on the 3D button.
+- **VR mode**: see [VR mode](#vr-mode) above.
+
+### Help
+
+The searchable manual with clickable flow charts, Samantha, and the Harness Engineering and RHE write-up.
+
+Samantha's round picture takes turns between her four looks (the smirk, the wink, the glance and the visor slide)
+every 20 seconds, and holds still if your computer asks for reduced motion. While she speaks, her mouth moves with
+her voice: the app's sound meter picks one of five mouth pictures about 15 times a second from how loud and how bright
+the sound is. No AI runs for it and nothing leaves the computer. She has a personality, kept in `ui/persona.js`: a
+different hello each time, and at most one extra line every few answers: a treat, a cat joke (she loves cats), or,
+after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time. Cat jokes are
+rare so they stay special: at most one a chat, only after a few answers, and none within 30 minutes of the last. She
+tells them with timing: the setup a little slower, a short pause, then the punchline slower still, in her own voice.
+
+**Talk to Samantha: her stage.** Click her round face at the bottom right of any screen (or Menu, Talk to Samantha,
+or the card on Help). She steps out full size onto a dream stage with a chat beside her: she waves hello, then
+presents her answers. She breathes, sways a little and blinks now and then: each pose has an eyes-closed
+picture made from that pose, changed only around the eyes. Ask in your own words about three things:
+
+- **The manual.** She answers with the part of this manual that fits best and offers the whole section, as on the
+  Help page.
+- **Your project.** "How is my project going?" She reads the same summary as Home: how many runs are going, where the
+  change The Line follows is, the last thing that went live, this week's pass rate and what needs you. Read only.
+- **The weather.** "What is the weather?" The first time, she asks where you are: type a town, a zip or postal code,
+  or a town and state ("Columbus, Ohio" or "Columbus, OH"; a country works too). When more than one place matches,
+  she lists up to eight with their county, state and country (and a zip code where Open-Meteo has one) and you pick
+  yours. The app keeps only the place you picked, on this computer (Change town on the forecast replaces it). Nothing
+  looks up where your computer is. Then she reads the forecast aloud and presents the forecast like a weather presenter in front of a forecast wall: the weather now, a round
+  forecast map with your town in the middle and eight spots about 50 miles (80 km) out with their sky and
+  temperature over a colour field from cold blue to warm amber, and a 10-day strip with each day's high, low, chance
+  of rain or snow and the moon's phase. The map is a compass map around your town, not a drawn country map. The moon
+  phases are worked out in the app from the date (the mean lunar month, so a phase can be about a day off); tonight's
+  moon is named under the strip. The weather comes from
+  [Open-Meteo](https://open-meteo.com/) (free for non-commercial use; "Weather data by Open-Meteo.com", CC BY 4.0,
+  shown on the forecast): the app sends Open-Meteo only the name or code you typed (the part before a comma; the rest narrows the matches on
+  your computer), then the picked place's latitude and longitude.
+
+Fixed lines are spoken from her recorded clips. She reads the forecast aloud either way: with the optional speech
+engine on she reads it whole; without it she builds each sentence from short recorded pieces (the numbers, the kinds
+of weather, the days and the moon phases), loaded together so they run on, and leaves out the town's name, which has
+no recording. With the speech engine on she also speaks the project summary. Esc or the x closes the stage. If your computer asks for reduced motion, nothing on the stage
+moves. Hiding her tips (the small x by her bubble) keeps her face there to open the stage.
+
+**The helper robot.** A little robot shows up when the app does something by itself. He floats in at the bottom
+right, says one short line and floats away; press his x to send him off sooner. You see him when:
+
+- an update installs (he cheers),
+- the Admin or Samantha's voice stopped and the app restarted it (he holds a wrench),
+- a new version of the app is ready to install (he waves),
+- you press Scan now on the Security tab (he looks through a magnifying glass),
+- you press Set it up (he gets to work).
+
+He comes now and then, not every time: the same kind of visit waits at least 90 seconds, except a finished install.
+When everything is up to date he sits in the Updates card on Home with a thumbs up. He floats, blinks and pops into
+each pose; if your computer asks for reduced motion he holds still. He is pictures only (`ui/bot/`), drawn ahead of
+time; nothing leaves the computer.
+
+He also pops into Gate health, Security, the Logic map and the Play tester with a one-line summary of what that
+screen shows, at most once in 10 minutes per screen. When he speaks he beeps and warbles: the app makes those sounds
+each time from plain sound waves, nothing recorded or copied. **Settings > The helper robot** turns them off, sets the
+volume and has **Hear him**.
+
+## 7. The key vault
+
+Your keys (GitHub, Render, AI providers) are sealed in one file on your computer, `vault.json` in the app's data folder.
+
+- **Making it:** Menu (or the padlock), Key vault, **Make your vault**. Pick a passphrase of at least 12 characters, scan
+  the QR code with your authenticator app, and type its 6-digit code to confirm.
+- **Opening it:** the passphrase and a code. It shuts by itself after 15 minutes without use.
+- **Adding or removing a key:** a name in capitals, digits and `_` (such as `GITHUB_TOKEN`), the value, and a fresh
+  code. Values go in and never come back to the window.
+- **Wrong tries:** after 3, each try waits longer, up to 5 minutes.
+- **How it is sealed:** Argon2id (64 MiB, 3 passes, 4 lanes) turns the passphrase into a key; AES-256-GCM seals the
+  contents. Lose the passphrase and the keys cannot be recovered: keep it in your password manager.
+
+## 7b. Letting your agents use your keys
+
+Your agents (Claude Code, Codex, LM Studio) can push a branch, open a pull request, deploy or report a run with your
+keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
+
+**The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
+sends a command, a file path, an address or a key.
+
+| Action | Key in your vault | You confirm |
+|---|---|---|
+| Report a run to your Admin (runs your project's precheck and sends the run to the Admin in this app) | `HARNESS_KEY` | A code, or yes for 30 minutes for that agent |
+| Push a branch to GitHub (never main, master, the default branch or a protected branch; never a force push) | `GITHUB_TOKEN` | A code every time |
+| Open a pull request (from the current branch into the default branch, titled with the last commit) | `GITHUB_TOKEN` | A code, or yes for 30 minutes for that agent |
+| Deploy to Render (the deploy hook you saved, which starts https://api.render.com/deploy/) | `RENDER_DEPLOY_HOOK` | A code every time |
+| Send a test email (from and to the two addresses you save in Security, Agent keys) | `RESEND_API_KEY` | A code every time |
+
+They work on your workspace's projects folder (the project Set it up makes), on its current branch.
+
+**Connecting an agent.** Security, Agent keys shows a command that starts a small copy of this app with `--mcp`. Add it
+to your agent as an MCP server named dreamsuite-keys: in Claude Code, `claude mcp add dreamsuite-keys --` followed by
+the command; Codex and LM Studio take the same command in their own MCP settings. The agent then sees two tools,
+list_key_actions and run_key_action.
+
+**When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
+your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
+again for 30 minutes" to skip the card for that agent until then. The app must be open and unlocked and the vault open;
+otherwise the request is refused at once. A request nobody answers in 5 minutes is refused. Refusing the same agent
+three times in a row pauses it until you press Resume in Security, Agent keys. Locking the app or closing the vault
+refuses everything waiting and ends every 30-minute yes.
+
+**What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
+that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
+fixed address. Everything the agent gets back has the key and anything shaped like a key taken out first.
+
+**The audit log.** Security, Agent keys lists every request: when, which agent, what, and whether it was done, failed
+or refused, with a short note. The app only adds lines to it, never changes them.
+
+## 8. The screen lock
+
+Optional, and off until you turn it on.
+
+1. Open **Settings**.
+2. Pick a **PIN** (6 to 12 digits; all one digit or a run like 123456 is refused) or a **passcode** (8 or more
+    characters).
+3. Type it twice. If you have a key vault, it must be open, and you type an authenticator code too.
+4. Press **Turn the lock on**.
+
+![Settings](manual/img/settings.jpg)
+
+**When it locks:** after 30 minutes with no mouse, key or touch; when you press **Lock now**; and every time the app
+starts. Runs keep going while it is locked. Nothing can be changed until you open it.
+
+**Opening it:** your PIN or passcode; or **Authenticator code** while the key vault is open; or **Vault passphrase**
+with a code, which works any time and also opens the vault (use it if you forget the PIN).
+
+**Wrong tries:** after 3, each waits longer, up to 5 minutes, and a restart does not reset the wait.
+
+**Changing or turning it off:** in Settings, with your current PIN or passcode and, if you have a vault, a code.
+
+The app keeps only an Argon2id hash of the PIN, never the PIN itself.
+
+![The lock screen](manual/img/lock.jpg)
+
+## 8b. Samantha's speech engine
+
+Optional, and off until you turn it on. It lets Samantha say anything, not only the lines recorded for this manual, in
+the same voice. It runs on your computer with no network and no key once it is installed.
+
+1. Open **Settings**.
+2. Press **Turn on and install**. The app downloads about 470 MB from fixed addresses (GitHub and the npm registry) and
+    shows a progress bar and each step. Every file is checked against the hash built into the app before it is used.
+3. Press **Hear her** to try it.
+
+It takes about 420 MB on disk and about 800 MB of memory while she talks; it gives the memory back after 10 minutes
+with nothing said. **Turn off and remove** deletes it. On Windows it needs the Microsoft Visual C++ runtime, which most
+computers already have.
+
+## 9. Updates
+
+The app checks GitHub when it starts, every 30 minutes, and when you come back to its window after 10 minutes away, for:
+
+| What | From |
+|---|---|
+| DreamSuite itself | github.com/GoliathRulz/DreamSuite_HS releases |
+| Amazing3D | github.com/GoliathRulz/Amazing3D tags |
+| The rules package | github.com/GoliathRulz/Reactive_Harness_Engineering tags |
+
+Each update offers **Install now** (Amazing3D and the rules package), **What's new** (its page) and **Later** (hides
+that version until a newer one). For the app itself, **Update now** checks the owner's signature, installs and
+restarts the app; anything running in the app pauses for about a minute. If you leave it, the app update installs by
+itself when the screen is locked or at the next start.
+
+**Install now** installs only when the release's file list carries the owner's signature and every file matches it.
+A progress bar shows each step, and the copy before is kept. A release made before the owner's signing key was set
+up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
+
+When an install finishes, its card closes itself into one line, "Update complete", in the same place. That line
+goes away as soon as you change screens.
+
+**Roll back.** Security > Itself lists the installed Amazing3D and rules package updates: the copy in use and the one
+kept before it. **Roll back to v...** puts the kept copy back in use, after checking its signature and every file
+again (a copy changed on disk is refused and nothing switches). The version you left is put off, so self-patching
+does not install it again; a newer release still comes. Press it again to go forward to the newer copy. The app
+itself rolls back by installing an older build from its Releases page.
+
+## 10. Your workspace folder
+
+The workspace (default `Documents\DreamSuite`) holds your projects and the app's working folders. Change it from the
+setup screen (**Change**) or Menu: the folder comes from Windows' own folder dialog, system folders are refused, and
+once a vault exists the move needs a code. **Back to Documents** returns it to the default. What was in the old folder
+stays there: move it yourself if you want it.
+
+| Folder | Holds |
+|---|---|
+| `projects` | The projects you build with the harness |
+| `kit` | The kit as installed into a project |
+| `amazing3d` | The Amazing3D studio's models, once you switch it on |
+| `runs` | Each run's record and log |
+| `backups` | Copies the app keeps before it changes anything that matters |
+| `quarantine` | Anything that failed a check, kept aside, never run |
+
+The app works only inside the workspace: any path that leaves it, or passes through a link, is refused.
+
+## 11. How the app keeps you safe
+
+- The window can only call the commands listed in the app; it has no file, shell or network access of its own.
+- Commands take no paths, programs or flags from the window.
+- Every kit file is checked against a list built into the app before every run.
+- Keys stay in the vault; agents never read them.
+- Updates install only with the owner's signature.
+- The app restarts a stopped service by itself, re-checks its files every 30 minutes and scans itself, its open
+  source and its runs every 6 hours (the Security section).
+- The full list, with what each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
+
+## 12. Updating and uninstalling
+
+- **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.
+- **Uninstalling:** Windows Settings, Apps, Installed apps, DreamSuite Harness Studio, Uninstall. Your workspace stays;
+  delete it yourself if you want it gone.
+
+## 13. Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| SmartScreen blocks the installer | Section 2: More info, Run anyway, only for the official release file |
+| "A kit file failed its check" | Reinstall from the release page. If it fails again, something on the computer is changing that file (a security tool or sync program) |
+| Setup lists "0 of 0 steps" | Update to the newest build; older builds had a Windows path bug |
+| Install now says the release is not signed | Expected for a release made before the signing key was set up; wait for the next signed release |
+| The lock screen will not take my PIN | Use **Vault passphrase** with a code. After 3 wrong tries each waits longer |
+| The speech engine "did not start" | On Windows, install the Microsoft Visual C++ Redistributable (x64) from Microsoft, then press Hear her again |
+| Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
+
+## 14. Coming next
+
+Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
+Reactor and the VR test yard); for VR, the app noticing a connected headset and showing the VR switch up front, and later a room-scale
+view through Meta Horizon Link.
+
+## Credits
+
+Built on the Harness Kit and Reactive Harness Engineering (Apache 2.0). RHE was founded by Michael Frenchik. Amazing3D
+(Apache 2.0) from github.com/GoliathRulz/Amazing3D. Samantha's voice: Kokoro 82M (Apache 2.0); the optional speech engine
+also uses ONNX Runtime (MIT) and eSpeak NG (GPL-3.0-or-later) through phonemizer (Apache 2.0). The landscape banners and Samantha's look, poses and portrait were made for
+this app with Google's Gemini image model at the owner's request; the app itself makes no pictures.

@@ -15,6 +15,15 @@ pub struct Source {
     #[serde(rename = "sotcCommit")]
     pub sotc_commit: String,
     pub files: BTreeMap<String, String>,
+    /// Where `amazing3d/` came from (public repository, tag, commit), when the sync took it from there.
+    #[serde(default)]
+    pub amazing3d: Option<Pin>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Pin {
+    pub version: String,
+    pub commit: String,
 }
 
 pub fn read_source(kit: &Path) -> Result<Source, String> {
@@ -22,6 +31,8 @@ pub fn read_source(kit: &Path) -> Result<Source, String> {
         .map_err(|e| format!("the kit has no {SOURCE_FILE}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("{SOURCE_FILE} is not valid: {e}"))
 }
+
+pub fn sha256_hex(bytes: &[u8]) -> String { hex::encode(Sha256::digest(bytes)) }
 
 fn sha256_file(p: &Path) -> Result<String, String> {
     let bytes = fs::read(p).map_err(|e| format!("cannot read {}: {e}", p.display()))?;
@@ -143,5 +154,51 @@ mod tests {
         std::os::unix::fs::symlink("/etc/hostname", d.join("link")).unwrap();
         assert!(verify(&d).unwrap_err().contains("link"));
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// The 3D charts' three.js (ui/vendor/three/) is the npm release byte for byte: every file's sha256 as VENDOR.json
+    /// records it, and nothing else in the folder. A changed or added file fails until it is checked and recorded.
+    #[test]
+    fn vendored_three_is_the_recorded_release() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("ui").join("vendor").join("three");
+        let rec: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
+        let want = rec["sha256"].as_object().unwrap();
+        for (name, sha) in want { assert_eq!(sha256_file(&dir.join(name)).unwrap(), sha.as_str().unwrap(), "{name} is not the recorded three.js file"); }
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let n = e.unwrap().file_name().to_string_lossy().to_string();
+            assert!(n == "VENDOR.json" || want.contains_key(&n), "{n} is in ui/vendor/three but not recorded");
+        }
+    }
+
+    /// Samantha's recorded voice (ui/voice/, tools/samantha-voice.mjs) is made from the help page's sentences. When
+    /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
+    #[test]
+    fn samantha_voice_matches_the_help_page() {
+        // Hashed with LF line ends, as tools/samantha-voice.mjs does: a Windows checkout turns them into CRLF (build
+        // run 23, 2026-12-11, failed only on that).
+        let help = String::from_utf8_lossy(include_bytes!("../../ui/help.html")).replace("\r\n", "\n");
+        let lines = include_str!("../../ui/voice/lines.js");
+        let want = sha256_hex(help.as_bytes());
+        assert!(
+            lines.contains(&format!("\"help_sha256\":\"{want}\"")),
+            "ui/help.html changed after Samantha's voice was recorded: run node tools/samantha-voice.mjs --models <folder>"
+        );
+        // Every clip it names is in the folder.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/voice");
+        for name in lines.split('"').filter(|t| t.ends_with(".ogg")) {
+            assert!(dir.join(name).is_file(), "ui/voice/{name} is missing");
+        }
+    }
+
+    /// Samantha's stage (ui/samstage.js) answers from ui/help-pack.js, the help page's sections packed by
+    /// tools/help-pack.mjs (the window cannot read help.html itself). When the help changes, the pack is behind.
+    #[test]
+    fn samanthas_stage_pack_matches_the_help_page() {
+        let help = String::from_utf8_lossy(include_bytes!("../../ui/help.html")).replace("\r\n", "\n");
+        let pack = include_str!("../../ui/help-pack.js");
+        assert!(
+            pack.contains(&format!("\"help_sha256\":\"{}\"", sha256_hex(help.as_bytes()))),
+            "ui/help.html changed after ui/help-pack.js was made: run node tools/help-pack.mjs"
+        );
     }
 }

@@ -1,9 +1,19 @@
-// Only the two commands listed here can be called from the window, and only when a capability file allows them
+// Only the commands listed here can be called from the window, and only when a capability file allows them
 // (Tauri 2 app manifest: https://v2.tauri.app/security/capabilities/).
 fn main() {
+    // Which commit this app was built from, shown beside its version so a person can tell builds apart.
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    let sha = std::env::var("GITHUB_SHA").ok().filter(|s| s.len() >= 7 && s.chars().all(|c| c.is_ascii_hexdigit()));
+    println!("cargo:rustc-env=DREAMSUITE_COMMIT={}", sha.map(|s| s[..7].to_string()).unwrap_or_else(|| "local".into()));
     tauri_build::try_build(
         tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules"])),
+            .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules",
+                "vault_status", "vault_create", "vault_confirm", "vault_unlock", "vault_close", "vault_set", "vault_remove", "setup_run",
+                "workspace_pick", "workspace_set", "workspace_reset", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "key_asks", "key_answer", "key_view", "key_resume", "key_mail_set", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
+                "updates_check", "updates_later", "updates_open", "updates_install",
+                "lock_status", "lock_now", "lock_open", "lock_set", "lock_off",
+                "admin_status", "admin_open", "admin_stop",
+                "speech_status", "speech_install", "speech_remove", "speech_say"])),
     )
     .expect("failed to run tauri-build");
 }

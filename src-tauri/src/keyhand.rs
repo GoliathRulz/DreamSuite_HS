@@ -1,0 +1,541 @@
+//! AGENT KEY HANDOFF (Goliath, 2026-12-12, design approved "Build it as shown": "Agents use your keys, never see them").
+//! An agent (Claude Code, Codex, LM Studio) starts this app with `--mcp` from its own config. That copy speaks MCP on
+//! stdin/stdout with two tools, list_key_actions and run_key_action(action), and passes each request to the running
+//! app over 127.0.0.1 with the per-start token the app wrote in its own data folder. The agent names an action from
+//! the fixed list below and sends nothing else: no key, no command, no path, no address, no flag.
+//!
+//! In the app: the screen lock and a closed vault refuse at once; the user confirms in the window (an authenticator
+//! code each time, or for the session-kind actions a 30-minute approval for that agent); the vault opens one key in
+//! this process; the action runs (a fixed program and arguments with the key in that one child's environment, or one
+//! fixed HTTPS call); everything the agent gets back is scrubbed of the key and key-shaped text; and one row goes to the
+//! append-only audit log, shown on the Security tab. Three refusals in a row pause that agent until the user resumes it.
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub const IDENTIFIER: &str = "io.github.goliathrulz.dreamsuite";
+pub const BRIDGE_FILE: &str = "agent-bridge.json";
+pub const AUDIT_FILE: &str = "key-audit.jsonl";
+/// How long a session approval lasts, and how long an agent waits for the user before the request is refused.
+pub const SESSION: Duration = Duration::from_secs(30 * 60);
+pub const ASK_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How long one action may run.
+const RUN_LIMIT: Duration = Duration::from_secs(15 * 60);
+const OUT_CAP: usize = 64 * 1024;
+const PAUSE_AFTER: u32 = 3;
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Confirm { Session, Code }
+
+#[derive(Serialize, Clone, Copy, Debug)]
+pub struct Action { pub id: &'static str, pub title: &'static str, pub key: &'static str, pub confirm: Confirm, pub what: &'static str }
+
+/// The fixed list. Adding one takes a new app release, never a request.
+pub const ACTIONS: [Action; 5] = [
+    Action { id: "report_run", title: "Report a run to your Admin", key: "HARNESS_KEY", confirm: Confirm::Session,
+        what: "Runs your project's precheck (harness/bin/precheck.mjs) and sends the run to the Admin running in this app, at 127.0.0.1." },
+    Action { id: "push_branch", title: "Push a branch to GitHub", key: "GITHUB_TOKEN", confirm: Confirm::Code,
+        what: "git push of the project's current branch to its github.com repository, through a one-time credential helper. main, master, the default branch and protected branches are refused." },
+    Action { id: "open_pull_request", title: "Open a pull request", key: "GITHUB_TOKEN", confirm: Confirm::Session,
+        what: "One GitHub API call: a pull request from the current branch into the default branch of the project's own repository, titled with the last commit's subject." },
+    Action { id: "deploy_render", title: "Deploy to Render", key: "RENDER_DEPLOY_HOOK", confirm: Confirm::Code,
+        what: "One HTTPS call to the Render deploy hook saved in the vault (it must start https://api.render.com/deploy/)." },
+    Action { id: "send_test_email", title: "Send a test email", key: "RESEND_API_KEY", confirm: Confirm::Code,
+        what: "One Resend API call: a short test email from and to the addresses saved in Security, Agent keys." },
+];
+
+pub fn action(id: &str) -> Option<&'static Action> { ACTIONS.iter().find(|a| a.id == id) }
+
+/// An agent's name as it gave it (MCP clientInfo): shown to the user, never trusted for anything else.
+pub fn agent_name(s: &str) -> String {
+    let t: String = s.chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c)).take(40).collect();
+    let t = t.trim().to_string();
+    if t.is_empty() { "an agent".into() } else { t }
+}
+
+fn now_s() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+
+// ===== the audit log: one JSON line a request, appended, never rewritten =====
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Row { pub at: u64, pub agent: String, pub action: String, pub outcome: String, pub detail: String }
+
+pub fn audit(file: &Path, row: &Row) {
+    if let Ok(line) = serde_json::to_string(row) {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) { let _ = writeln!(f, "{line}"); }
+    }
+}
+
+/// The newest rows first, at most `limit`.
+pub fn audit_read(file: &Path, limit: usize) -> Vec<Row> {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let mut rows: Vec<Row> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    rows.reverse();
+    rows.truncate(limit);
+    rows
+}
+
+// ===== the approvals =====
+#[derive(Serialize, Clone, Debug)]
+pub struct Ask { pub id: u64, pub agent: String, pub action: String, pub title: String, pub key: String, pub confirm: Confirm, pub what: String, pub at: u64 }
+
+pub enum Answer { Yes, No(String) }
+
+#[derive(Default)]
+pub struct Gate {
+    next: u64,
+    pub asks: Vec<Ask>,
+    waiting: HashMap<u64, mpsc::Sender<Answer>>,
+    sessions: HashMap<String, Instant>,
+    refusals: HashMap<String, u32>,
+    pub paused: Vec<String>,
+}
+
+impl Gate {
+    pub fn session_ok(&self, agent: &str) -> bool { self.sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION) }
+    pub fn open_ask(&mut self, agent: &str, a: &Action) -> (u64, mpsc::Receiver<Answer>) {
+        self.next += 1;
+        let (tx, rx) = mpsc::channel();
+        self.asks.push(Ask { id: self.next, agent: agent.into(), action: a.id.into(), title: a.title.into(), key: a.key.into(), confirm: a.confirm, what: a.what.into(), at: now_s() });
+        self.waiting.insert(self.next, tx);
+        (self.next, rx)
+    }
+    pub fn drop_ask(&mut self, id: u64) { self.asks.retain(|a| a.id != id); self.waiting.remove(&id); }
+    /// The user's answer. A yes clears the agent's refusals; the third no in a row pauses it.
+    pub fn answer(&mut self, id: u64, yes: bool, session: bool) -> Result<(), String> {
+        let ask = self.asks.iter().find(|a| a.id == id).cloned().ok_or("that request is no longer waiting")?;
+        let tx = self.waiting.remove(&id);
+        self.asks.retain(|a| a.id != id);
+        if yes {
+            self.refusals.remove(&ask.agent);
+            if session && ask.confirm == Confirm::Session { self.sessions.insert(ask.agent.clone(), Instant::now()); }
+            if let Some(tx) = tx { let _ = tx.send(Answer::Yes); }
+        } else {
+            let n = self.refusals.entry(ask.agent.clone()).or_insert(0);
+            *n += 1;
+            if *n >= PAUSE_AFTER && !self.paused.contains(&ask.agent) { self.paused.push(ask.agent.clone()); self.sessions.remove(&ask.agent); }
+            if let Some(tx) = tx { let _ = tx.send(Answer::No("you refused it".into())); }
+        }
+        Ok(())
+    }
+    pub fn resume(&mut self, agent: &str) { self.paused.retain(|a| a != agent); self.refusals.remove(agent); }
+    /// The screen locked or the vault closed: every waiting request is refused and every session ends.
+    pub fn close_all(&mut self, why: &str) {
+        for (_, tx) in self.waiting.drain() { let _ = tx.send(Answer::No(why.into())); }
+        self.asks.clear();
+        self.sessions.clear();
+    }
+}
+
+// ===== the scrubber =====
+/// Everything an agent gets back: the key itself, any vault key's value, and key-shaped text replaced.
+pub fn scrub(text: &str, secrets: &[String]) -> String {
+    let mut s = text.to_string();
+    for v in secrets.iter().filter(|v| v.len() >= 6) { s = s.replace(v.as_str(), "[key removed]"); }
+    s.lines().map(|l| if crate::security::shapes_in(l, &[]).is_empty() { l.to_string() } else { "[a line with key-shaped text was removed]".to_string() })
+        .collect::<Vec<_>>().join("\n")
+}
+
+// ===== the project and its GitHub repository =====
+/// "owner/repo" from a github.com remote (https or ssh), else None. Only letters, digits, - _ . are kept as valid.
+pub fn github_repo(url: &str) -> Option<(String, String)> {
+    let u = url.trim();
+    let rest = u.strip_prefix("https://github.com/").or_else(|| u.strip_prefix("git@github.com:")).or_else(|| u.strip_prefix("ssh://git@github.com/"))?;
+    let rest = rest.trim_end_matches('/').trim_end_matches(".git");
+    let (o, r) = rest.split_once('/')?;
+    let ok = |x: &str| !x.is_empty() && x.len() <= 100 && x.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && !x.starts_with('.');
+    if ok(o) && ok(r) { Some((o.into(), r.into())) } else { None }
+}
+
+/// A branch name git and GitHub both accept, with nothing a command line could read as a flag.
+pub fn branch_ok(b: &str) -> bool {
+    !b.is_empty() && b.len() <= 200 && !b.starts_with('-') && !b.starts_with('/') && !b.ends_with('/') && !b.ends_with(".lock") && !b.contains("..")
+        && b.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+}
+
+pub fn email_ok(e: &str) -> bool {
+    let e = e.trim();
+    let Some((l, d)) = e.split_once('@') else { return false };
+    e.len() <= 254 && !l.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.')
+        && e.chars().all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c)) && !e[1..].contains("@@") && e.matches('@').count() == 1
+}
+
+fn git(project: &Path, args: &[&str]) -> Result<String, String> {
+    let mut c = Command::new("git");
+    c.args(args).current_dir(project);
+    let r = run_child(c, &[], Duration::from_secs(30))?;
+    if r.0 != 0 { return Err(format!("git {} failed: {}", args.first().unwrap_or(&""), r.1.trim())); }
+    Ok(r.1.trim().to_string())
+}
+
+/// One child: its environment emptied except the plain variables a program needs, plus `env` for this run only.
+/// Returns the exit code and stdout + stderr (capped), killed after `limit`.
+fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
+    c.env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    for k in crate::engine::KEEP_ENV { if let Some(v) = std::env::var_os(k) { c.env(k, v); } }
+    c.env("GIT_TERMINAL_PROMPT", "0");
+    for (k, v) in env { c.env(k, v); }
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+    let mut child = c.spawn().map_err(|e| format!("cannot start it: {e}"))?;
+    let out = Arc::new(Mutex::new(Vec::<u8>::new()));
+    let pump = |r: Option<Box<dyn Read + Send>>, o: Arc<Mutex<Vec<u8>>>| std::thread::spawn(move || {
+        let Some(mut r) = r else { return };
+        let mut buf = [0u8; 8192];
+        while let Ok(n) = r.read(&mut buf) { if n == 0 { break; } if let Ok(mut g) = o.lock() { if g.len() < OUT_CAP { g.extend_from_slice(&buf[..n]); } } }
+    });
+    let a = pump(child.stdout.take().map(|x| Box::new(x) as Box<dyn Read + Send>), out.clone());
+    let b = pump(child.stderr.take().map(|x| Box::new(x) as Box<dyn Read + Send>), out.clone());
+    let started = Instant::now();
+    let code = loop {
+        match child.try_wait().map_err(|e| e.to_string())? {
+            Some(s) => break s.code().unwrap_or(-1),
+            None if started.elapsed() > limit => { let _ = child.kill(); let _ = child.wait(); break -2; }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
+    };
+    let _ = a.join(); let _ = b.join();
+    let text = String::from_utf8_lossy(&out.lock().map_err(|_| "output lost")?).to_string();
+    if code == -2 { return Ok((code, format!("{text}\nstopped after {} minutes", limit.as_secs() / 60))); }
+    Ok((code, text))
+}
+
+/// What an action needs from the app besides its key.
+pub struct Ctx { pub project: PathBuf, pub node: PathBuf, pub admin_port: Option<u16>, pub mail: Option<(String, String)> }
+
+/// Runs one action with its key. The key lives in `key` for this call only; the caller drops it after.
+pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
+    match a.id {
+        "report_run" => {
+            let port = ctx.admin_port.ok_or("the Admin is not running: open it in the app first (Admin, Open the Admin)")?;
+            let pre = ctx.project.join("harness").join("bin").join("precheck.mjs");
+            if !pre.is_file() { return Err("the project has no harness/bin/precheck.mjs: run Set it up first".into()); }
+            let mut c = Command::new(&ctx.node);
+            c.arg(pre).current_dir(&ctx.project);
+            let url = format!("http://127.0.0.1:{port}");
+            let (code, out) = run_child(c, &[("HARNESS_KEY", key), ("HARNESS_URL", &url)], RUN_LIMIT)?;
+            Ok(format!("precheck exit code {code}\n{out}"))
+        }
+        "push_branch" => {
+            let (o, r) = repo(ctx)?;
+            let branch = current_branch(ctx)?;
+            guard_branch(&o, &r, &branch, key).await?;
+            let mut c = Command::new("git");
+            // Other helpers are cleared, then one that answers from this child's own environment only.
+            c.args(["-c", "credential.helper=", "-c", "credential.helper=!f() { echo username=x-access-token; echo \"password=$DS_PUSH_TOKEN\"; }; f",
+                "push", "--no-verify", &format!("https://github.com/{o}/{r}.git"), &format!("HEAD:refs/heads/{branch}")]).current_dir(&ctx.project);
+            let (code, out) = run_child(c, &[("DS_PUSH_TOKEN", key)], RUN_LIMIT)?;
+            if code != 0 { return Err(format!("git push failed (exit {code}):\n{out}")); }
+            Ok(format!("pushed {branch} to github.com/{o}/{r}\n{out}"))
+        }
+        "open_pull_request" => {
+            let (o, r) = repo(ctx)?;
+            let branch = current_branch(ctx)?;
+            let base = default_branch(&o, &r, key).await?;
+            if branch == base { return Err(format!("the current branch is {base}, the default branch: nothing to open")); }
+            let title: String = git(&ctx.project, &["log", "-1", "--format=%s"])?.chars().take(200).collect();
+            let body = serde_json::json!({ "title": if title.is_empty() { branch.clone() } else { title }, "head": branch, "base": base,
+                "body": "Opened from DreamSuite Harness Studio at an agent's request, approved in the app." });
+            let res = crate::updates::client()?.post(format!("https://api.github.com/repos/{o}/{r}/pulls"))
+                .header("Authorization", format!("Bearer {key}")).header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28").json(&body).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+            let st = res.status().as_u16();
+            let v: serde_json::Value = res.json().await.unwrap_or_default();
+            if st != 201 { return Err(format!("GitHub answered {st}: {}", v.get("message").and_then(|m| m.as_str()).unwrap_or(""))); }
+            Ok(format!("opened pull request #{} {}", v.get("number").and_then(|n| n.as_u64()).unwrap_or(0), v.get("html_url").and_then(|u| u.as_str()).unwrap_or("")))
+        }
+        "deploy_render" => {
+            if !key.starts_with("https://api.render.com/deploy/") { return Err("the saved RENDER_DEPLOY_HOOK is not a Render deploy hook (https://api.render.com/deploy/...)".into()); }
+            let res = crate::updates::client()?.post(key).send().await.map_err(|_| "cannot reach Render".to_string())?;
+            let st = res.status().as_u16();
+            if !(200..300).contains(&st) { return Err(format!("Render answered {st}")); }
+            Ok(format!("Render took the deploy (answer {st})"))
+        }
+        "send_test_email" => {
+            let (from, to) = ctx.mail.clone().ok_or("save a from and a to address first: Security, Agent keys")?;
+            let body = serde_json::json!({ "from": from, "to": [to], "subject": "DreamSuite test email",
+                "text": "This is a test email sent by DreamSuite Harness Studio at an agent's request, approved in the app." });
+            let res = crate::updates::client()?.post("https://api.resend.com/emails").header("Authorization", format!("Bearer {key}"))
+                .json(&body).send().await.map_err(|e| format!("cannot reach Resend: {e}"))?;
+            let st = res.status().as_u16();
+            let v: serde_json::Value = res.json().await.unwrap_or_default();
+            if !(200..300).contains(&st) { return Err(format!("Resend answered {st}: {}", v.get("message").and_then(|m| m.as_str()).unwrap_or(""))); }
+            Ok(format!("sent, Resend id {}", v.get("id").and_then(|m| m.as_str()).unwrap_or("?")))
+        }
+        _ => Err("not an action".into()),
+    }
+}
+
+fn repo(ctx: &Ctx) -> Result<(String, String), String> {
+    if !ctx.project.join(".git").exists() { return Err("the project folder is not a git repository: run Set it up first".into()); }
+    github_repo(&git(&ctx.project, &["remote", "get-url", "origin"])?).ok_or_else(|| "the project's origin is not a github.com repository".to_string())
+}
+
+fn current_branch(ctx: &Ctx) -> Result<String, String> {
+    let b = git(&ctx.project, &["symbolic-ref", "--short", "HEAD"])?;
+    if branch_ok(&b) { Ok(b) } else { Err("the current branch has a name this action does not take".into()) }
+}
+
+async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String> {
+    let res = crate::updates::client()?.get(url).header("Authorization", format!("Bearer {key}")).header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28").send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    let st = res.status().as_u16();
+    let v: serde_json::Value = res.json().await.unwrap_or_default();
+    if st == 404 { return Ok(serde_json::Value::Null); }
+    if st != 200 { return Err(format!("GitHub answered {st}")); }
+    Ok(v)
+}
+
+async fn default_branch(o: &str, r: &str, key: &str) -> Result<String, String> {
+    let v = github_get(format!("https://api.github.com/repos/{o}/{r}"), key).await?;
+    v.get("default_branch").and_then(|b| b.as_str()).map(String::from).ok_or_else(|| format!("GitHub does not show {o}/{r} to this token"))
+}
+
+/// main, master, the default branch and any protected branch are refused.
+async fn guard_branch(o: &str, r: &str, branch: &str, key: &str) -> Result<(), String> {
+    if ["main", "master"].contains(&branch) { return Err(format!("pushing to {branch} is refused; work on a branch")); }
+    let base = default_branch(o, r, key).await?;
+    if branch == base { return Err(format!("{branch} is the default branch; pushing to it is refused")); }
+    let b = github_get(format!("https://api.github.com/repos/{o}/{r}/branches/{branch}"), key).await?;
+    if b.get("protected").and_then(|p| p.as_bool()) == Some(true) { return Err(format!("{branch} is protected; pushing to it is refused")); }
+    Ok(())
+}
+
+// ===== the bridge: the running app listens on 127.0.0.1; the --mcp copy connects with the token =====
+#[derive(Serialize, Deserialize)]
+pub struct BridgeFile { pub port: u16, pub token: String }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Req { pub token: String, pub op: String, #[serde(default)] pub action: String, #[serde(default)] pub agent: String }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Reply { pub ok: bool, pub text: String }
+
+/// Equal in constant time, so the token cannot be guessed a byte at a time.
+pub fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+pub fn list_text() -> String {
+    ACTIONS.iter().map(|a| format!("{}: {}. {} You confirm it in DreamSuite ({}).", a.id, a.title, a.what,
+        if a.confirm == Confirm::Code { "an authenticator code each time" } else { "an authenticator code, or a 30-minute approval for this agent" }))
+        .collect::<Vec<_>>().join("\n")
+}
+
+/// Starts the listener and writes the bridge file (port + a fresh token). `handle` answers one request.
+pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Result<(), String> {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| format!("cannot open the agent bridge: {e}"))?;
+    let port = l.local_addr().map_err(|e| e.to_string())?.port();
+    let mut t = [0u8; 32];
+    getrandom::fill(&mut t).map_err(|_| "no random numbers")?;
+    let token = hex::encode(t);
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(BRIDGE_FILE), serde_json::to_vec(&BridgeFile { port, token: token.clone() }).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let (h, token) = (handle.clone(), token.clone());
+            std::thread::spawn(move || {
+                let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
+                let mut line = String::new();
+                let mut r = BufReader::new(s.take(16 * 1024));
+                if r.read_line(&mut line).is_err() { return; }
+                let mut s = r.into_inner().into_inner();
+                let reply = match serde_json::from_str::<Req>(&line) {
+                    Ok(q) if same(&q.token, &token) => h(q),
+                    _ => Reply { ok: false, text: "refused: not this app's bridge token".into() },
+                };
+                let _ = writeln!(s, "{}", serde_json::to_string(&reply).unwrap_or_default());
+            });
+        }
+    });
+    Ok(())
+}
+
+fn bridge_dir() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(IDENTIFIER)) }
+
+fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
+    let Some(f) = bridge_dir().map(|d| d.join(BRIDGE_FILE)) else { return Reply { ok: false, text: "cannot find DreamSuite's data folder".into() } };
+    let Ok(b) = std::fs::read(&f).map_err(|_| ()).and_then(|b| serde_json::from_slice::<BridgeFile>(&b).map_err(|_| ())) else {
+        return Reply { ok: false, text: "DreamSuite Harness Studio is not running: open it, then ask again".into() };
+    };
+    let go = || -> Result<Reply, String> {
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port)).map_err(|_| "DreamSuite Harness Studio is not running: open it, then ask again".to_string())?;
+        s.set_read_timeout(Some(ASK_WAIT + RUN_LIMIT + Duration::from_secs(30))).map_err(|e| e.to_string())?;
+        let q = Req { token: b.token.clone(), op: op.into(), action: action.into(), agent: agent.into() };
+        writeln!(s, "{}", serde_json::to_string(&q).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        let mut line = String::new();
+        BufReader::new(s.take(1024 * 1024)).read_line(&mut line).map_err(|e| e.to_string())?;
+        serde_json::from_str(&line).map_err(|_| "DreamSuite gave no answer".to_string())
+    };
+    go().unwrap_or_else(|e| Reply { ok: false, text: e })
+}
+
+// ===== the --mcp copy: MCP over stdin/stdout, one JSON-RPC message a line =====
+const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+pub fn tools_json() -> serde_json::Value {
+    let ids: Vec<&str> = ACTIONS.iter().map(|a| a.id).collect();
+    serde_json::json!({ "tools": [
+        { "name": "list_key_actions", "description": "Lists the actions DreamSuite can run with the user's keys. Keys are never shown; the user confirms each action in the app.",
+          "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false } },
+        { "name": "run_key_action", "description": "Asks DreamSuite to run one action from list_key_actions with the user's key. The user confirms it in the app; you get the outcome and output with any key removed. Send only the action's id.",
+          "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ids } }, "required": ["action"], "additionalProperties": false } }
+    ]})
+}
+
+/// One MCP message in, at most one out. `agent` is set from initialize.
+pub fn mcp_handle(msg: &serde_json::Value, agent: &mut String, ask: &dyn Fn(&str, &str, &str) -> Reply) -> Option<serde_json::Value> {
+    let id = msg.get("id").cloned()?; // notifications get no answer
+    let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let ok = |r: serde_json::Value| Some(serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": r }));
+    let text = |t: String, err: bool| serde_json::json!({ "content": [{ "type": "text", "text": t }], "isError": err });
+    match method {
+        "initialize" => {
+            *agent = agent_name(msg.pointer("/params/clientInfo/name").and_then(|n| n.as_str()).unwrap_or(""));
+            let want = msg.pointer("/params/protocolVersion").and_then(|v| v.as_str()).unwrap_or("");
+            let v = if PROTOCOLS.contains(&want) { want } else { PROTOCOLS[0] };
+            ok(serde_json::json!({ "protocolVersion": v, "capabilities": { "tools": {} },
+                "serverInfo": { "name": "dreamsuite-keys", "version": env!("CARGO_PKG_VERSION") },
+                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys. You never receive a key; the user approves each action in DreamSuite Harness Studio." }))
+        }
+        "ping" => ok(serde_json::json!({})),
+        "tools/list" => ok(tools_json()),
+        "tools/call" => {
+            let name = msg.pointer("/params/name").and_then(|n| n.as_str()).unwrap_or("");
+            match name {
+                "list_key_actions" => ok(text(list_text(), false)),
+                "run_key_action" => {
+                    let a = msg.pointer("/params/arguments/action").and_then(|n| n.as_str()).unwrap_or("");
+                    if action(a).is_none() { return ok(text(format!("unknown action {:?}; ask list_key_actions", a.chars().take(40).collect::<String>()), true)); }
+                    let r = ask("run", a, agent);
+                    ok(text(r.text, !r.ok))
+                }
+                _ => Some(serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32602, "message": "unknown tool" } })),
+            }
+        }
+        _ => Some(serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "method not found" } })),
+    }
+}
+
+pub fn mcp_main() -> i32 {
+    let mut agent = String::from("an agent");
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() || line.len() > 1024 * 1024 { continue; }
+        let Ok(msg) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+        if let Some(r) = mcp_handle(&msg, &mut agent, &ask_app) {
+            if writeln!(out, "{r}").and_then(|_| out.flush()).is_err() { break; }
+        }
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_list_is_fixed_and_whole() {
+        assert_eq!(ACTIONS.len(), 5);
+        for a in ACTIONS { assert!(crate::vault::valid_name(a.key), "{}", a.key); assert!(action(a.id).is_some()); }
+        assert!(action("rm -rf").is_none());
+        assert_eq!(action("push_branch").unwrap().confirm, Confirm::Code);
+        assert_eq!(action("deploy_render").unwrap().confirm, Confirm::Code);
+        assert_eq!(action("send_test_email").unwrap().confirm, Confirm::Code);
+    }
+
+    #[test]
+    fn keys_never_reach_the_agent() {
+        let key = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+        let out = scrub(&format!("remote: token {key}\nok\nplain https://x:{key}@github.com"), &[key.to_string()]);
+        assert!(!out.contains(key) && out.contains("ok"));
+        let shaped = scrub("found ghp_ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ here\nfine", &[]);
+        assert!(!shaped.contains("ghp_ZZZ") && shaped.ends_with("fine"));
+        let hook = "https://api.render.com/deploy/srv-abc?key=secret123";
+        assert!(!scrub(&format!("posted {hook}"), &[hook.to_string()]).contains("secret123"));
+    }
+
+    #[test]
+    fn repos_branches_and_addresses_are_checked() {
+        assert_eq!(github_repo("https://github.com/GoliathRulz/DreamSuite_HS.git"), Some(("GoliathRulz".into(), "DreamSuite_HS".into())));
+        assert_eq!(github_repo("git@github.com:a/b.git"), Some(("a".into(), "b".into())));
+        for bad in ["https://evil.com/a/b", "https://github.com.evil.com/a/b", "https://github.com/a", "https://github.com/a/b c", "https://github.com/../b"] {
+            assert!(github_repo(bad).is_none(), "{bad}");
+        }
+        assert!(branch_ok("claude/fix-1") && branch_ok("feature.x"));
+        for bad in ["", "-f", "--force", "a..b", "a b", "x;rm", "a/", "/a", "a.lock", "$(x)"] { assert!(!branch_ok(bad), "{bad}"); }
+        assert!(email_ok("me@example.com") && !email_ok("me@") && !email_ok("a@b@c.com") && !email_ok("me@x.com\nBcc: y@z.com"));
+    }
+
+    #[test]
+    fn approvals_sessions_and_pauses() {
+        let mut g = Gate::default();
+        let push = action("push_branch").unwrap();
+        let pr = action("open_pull_request").unwrap();
+        let (id, rx) = g.open_ask("Claude Code", pr);
+        g.answer(id, true, true).unwrap();
+        assert!(matches!(rx.recv().unwrap(), Answer::Yes));
+        assert!(g.session_ok("Claude Code") && !g.session_ok("Codex"));
+        // a code-kind action never starts a session
+        let (id, _rx) = g.open_ask("Codex", push);
+        g.answer(id, true, true).unwrap();
+        assert!(!g.session_ok("Codex"));
+        // three no's in a row pause the agent
+        for _ in 0..3 { let (id, rx) = g.open_ask("Codex", push); g.answer(id, false, false).unwrap(); assert!(matches!(rx.recv().unwrap(), Answer::No(_))); }
+        assert!(g.paused.contains(&"Codex".to_string()));
+        g.resume("Codex");
+        assert!(g.paused.is_empty());
+        assert!(g.answer(999, true, false).is_err());
+        let (_, rx) = g.open_ask("Claude Code", pr);
+        g.close_all("the app locked");
+        assert!(matches!(rx.recv().unwrap(), Answer::No(_)) && !g.session_ok("Claude Code") && g.asks.is_empty());
+    }
+
+    #[test]
+    fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
+        let mut agent = String::new();
+        let asked = std::cell::RefCell::new(Vec::<(String, String, String)>::new());
+        let ask = |op: &str, a: &str, who: &str| { asked.borrow_mut().push((op.into(), a.into(), who.into())); Reply { ok: true, text: "done".into() } };
+        let init = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code<script>"}}});
+        let r = mcp_handle(&init, &mut agent, &ask).unwrap();
+        assert_eq!(r.pointer("/result/protocolVersion").unwrap(), "2025-06-18");
+        assert_eq!(agent, "claude-codescript");
+        assert!(mcp_handle(&serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &mut agent, &ask).is_none());
+        let l = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &mut agent, &ask).unwrap();
+        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 2);
+        let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut agent, &ask).unwrap();
+        assert_eq!(bad.pointer("/result/isError").unwrap(), true);
+        assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");
+        let good = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"deploy_render","key":"x","cmd":"y"}}}), &mut agent, &ask).unwrap();
+        assert_eq!(good.pointer("/result/isError").unwrap(), false);
+        assert_eq!(asked.borrow()[0], ("run".into(), "deploy_render".into(), "claude-codescript".into()));
+    }
+
+    #[test]
+    fn the_bridge_refuses_a_wrong_token_and_the_audit_appends() {
+        let dir = std::env::temp_dir().join(format!("ds-bridge-{}", std::process::id()));
+        listen(&dir, Arc::new(|q: Req| Reply { ok: true, text: format!("op {}", q.op) })).unwrap();
+        let b: BridgeFile = serde_json::from_slice(&std::fs::read(dir.join(BRIDGE_FILE)).unwrap()).unwrap();
+        assert_eq!(b.token.len(), 64);
+        let call = |tok: &str| {
+            let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port)).unwrap();
+            writeln!(s, "{}", serde_json::to_string(&Req { token: tok.into(), op: "list".into(), action: String::new(), agent: String::new() }).unwrap()).unwrap();
+            let mut l = String::new(); BufReader::new(s).read_line(&mut l).unwrap();
+            serde_json::from_str::<Reply>(&l).unwrap()
+        };
+        assert!(!call("0".repeat(64).as_str()).ok);
+        assert!(call(&b.token).ok);
+        assert!(same("abc", "abc") && !same("abc", "abd") && !same("abc", "ab"));
+        let f = dir.join(AUDIT_FILE);
+        for i in 0..3 { audit(&f, &Row { at: i, agent: "a".into(), action: "push_branch".into(), outcome: "refused".into(), detail: String::new() }); }
+        let rows = audit_read(&f, 2);
+        assert_eq!((rows.len(), rows[0].at), (2, 2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

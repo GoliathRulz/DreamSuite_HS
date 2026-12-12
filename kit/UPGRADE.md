@@ -4,6 +4,69 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.6.0: the logic map
+
+Replace `harness/` as usual: the precheck now writes `.harness/live.json` as it runs, and the Admin has a new tile,
+Logic map (turn it off in `admin.tiles.json` `off`). Nothing to set. Prove it with `npm run harness:selftest`. To roll
+back, restore the previous `harness/` and delete `.harness/live.json` (it is only this machine's last run).
+
+## Version 2.5.0: the play tester
+
+Replace `harness/` as usual: it now has `harness/playtest/` and `harness/admin/playtest.mjs`, and the Admin has a new
+tile, Play tests (turn it off in `admin.tiles.json` `off`). For a project with pages, take the setup page's Device
+review step again (`npm run harness:setup`): it adds the script `"playtest": "node harness/playtest/play.mjs --config
+adaptive.config.mjs"` and `playtest-report/` to `.gitignore`, or add both by hand. It needs Playwright's Chromium, as
+the size walk does. Prove it with `node harness/playtest/play.mjs selftest` and `npm run harness:selftest`. To roll
+back, restore the previous `harness/`, drop the script and delete `playtest-report/` (it is only this machine's runs).
+
+## Version 2.4.0: speed, double green, let through; channels and releases in the Admin; the device size walk
+
+Replace `harness/` as usual: it now has `harness/console/speed.mjs`, `harness/admin/channels.mjs` and
+`harness/admin/releases.mjs`, and the Admin has two new tiles, Requirements channels and Releases (turn either off in
+`admin.tiles.json` `off`). Channels are kept under the Admin's folder in `channels/`; nothing to move. The console's board shows the speed chart, double
+green and the let-through list with no setup; to change the limits add `"speed": { "allowancePercent": 150,
+"slackMinutes": 10, "doubleGreenPercent": 98 }` to `harness.config.json`. Restart the console (or the Admin) to read
+it. Prove the kit with `npm run harness:selftest`. To roll back, restore the previous `harness/` and drop `speed`.
+
+The new `harness/adaptive/` (the device size walk) does nothing until you use it: for a project with pages, run
+`npm run harness:setup` and take the Device review step (or copy `harness/adaptive/adaptive.config.example.mjs` to
+`adaptive.config.mjs`, describe your pages and add the `check:devices` suite by hand, `harness/adaptive/README.md`).
+Playwright's Chromium is needed, as for the VR checks. The Admin's Device review tile then shows the pictures.
+
+## Version 2.3.0: Speech
+
+Replace `harness/` as usual: it now has `harness/speech/` (optional, offline text to speech). Run the installer again
+(or add by hand) for the script `harness:speech`, `node harness/speech/cli.mjs`. Nothing is downloaded until someone
+runs `npm run harness:speech -- install`; it goes to `SPEECH_DIR` or the user's cache folder, never the repository.
+Prove the kit with `npm run harness:selftest`. To roll back, restore the previous `harness/` and drop the script; delete
+the speech folder (`npm run harness:speech -- where` says where) to free its 420 MB.
+
+## Version 2.2.1: the precheck measures against a fresh default branch
+
+Replace `harness/` as usual. Nothing else changes by hand. A reporting precheck now runs
+`git fetch origin +refs/heads/<defaultBranch>:refs/remotes/origin/<defaultBranch>` before measuring, so the machine
+needs read access to the remote it already pulls from. To roll back, restore the previous `harness/bin/precheck.mjs`.
+
+## Version 2.2.0: Amazing3D's rules from the rig kit's newest commit
+
+Replace `harness/` as usual. Only Amazing3D's rule copies change (`amazing3d/rules.json`, `amazing3d/source.json`,
+`amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`); nothing you keep is touched. Prove it by opening the
+rules desk: it names rig kit commit 505d56e.
+
+## Version 2.1.0: Ask the harness, a local model, idle suites together
+
+Replace `harness/` as usual. New files: `harness/bin/harness-ask.mjs`, `harness/ai/avalon.js` with
+`harness/ai/LICENSE-avalon.txt`, `harness/ai/local.mjs`. Run the installer again (or add by hand) for the script
+`harness:ask` and the file `harness.ask.json`; list in it your own guides, as `{"path": "...", "kind": "sections"}`, and
+lesson files, as `"kind": "lessons"`. Prove it with `npm run harness:ask -- "when do I label"`.
+In `.github/workflows/harness.yml`, the suite loop now reads
+`for s in $(node harness/bin/proven-suites.mjs order | node harness/bin/suite-cost.mjs together); do`: copy that line from
+`harness/templates/harness.yml` to run the needs-idle suites in one block (T-39). In your `scope.json` for scoped suites,
+add `"notes": [...]` with your release notes and lesson folders (P-38). A local model needs `providers.local` with a
+private `url`, a `model` and a token in `LOCAL_AI_TOKEN` (`harness/ai/README.md`). Prove all of it with
+`npm run harness:selftest`. To roll back, restore the previous `harness/` and the workflow line; `harness.ask.json`
+can stay.
+
 ## Version 2.0.0: the Amazing3D studio in the Admin
 
 Replace `harness/` as usual. The new files arrive in `harness/amazing3d/` (`studio/`, `help/`, `ground/`,

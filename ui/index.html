@@ -5,71 +5,363 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="samantha.css">
+  <script src="avatar.js" defer></script>
+  <script src="robot.js" defer></script>
+  <script src="avalon/avalon.js" defer></script>
+  <script src="voice/lines.js" defer></script>
+  <script src="persona.js" defer></script>
+  <script src="help-pack.js" defer></script>
+  <script src="samstage.js" defer></script>
   <script src="app.js" defer></script>
 </head>
-<body>
-  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span></div>
-  <header class="top">
+<body class="shell">
+  <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
+  <header class="toolbar">
     <div class="brand">
-      <img class="mark" src="mark.svg" alt="" width="52" height="52">
+      <span class="mark__orb"><img class="mark" src="mark.svg" alt="" width="34" height="34"></span>
       <div>
-        <h1>DreamSuite Harness Studio <span class="oss">Open Source</span></h1>
+        <h1 aria-label="DreamSuite Harness Studio, Open Source"><span class="brand__name">DreamSuite</span><span class="brand__sub">Harness Studio</span><span class="oss">Open Source</span></h1>
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
-    <div class="top__right">
-      <span class="phase">Phase 0 preview</span>
+    <button type="button" class="tb__search" id="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search sections, rules, releases</span><kbd>Ctrl K</kbd></button>
+    <div class="drivebar" id="drivebar" data-level="busy" hidden>
+      <div class="drivebar__head"><span class="drivebar__t">Drive storage</span><span class="drivebar__m" id="drive-mount"></span><span class="drivebar__state" id="drive-state"></span></div>
+      <div class="drivebar__track" role="meter" id="drive-meter" aria-label="Free space on the workspace's drive" aria-valuemin="0" aria-valuemax="100"><span id="drive-fill"></span></div>
+      <div class="drivebar__n" id="drive-n"></div>
+    </div>
+    <div class="tb__right">
+      <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
+      <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
       <span class="pill" id="engine-state" data-state="busy">Checking</span>
       <details class="menu" id="menu">
         <summary class="menu__btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</summary>
         <div class="menu__list" role="menu">
           <button type="button" role="menuitem" id="about-open" aria-haspopup="dialog">About DreamSuite Harness Studio</button>
           <a role="menuitem" href="help.html">Help and user's manual</a>
+          <button type="button" role="menuitem" id="menu-sam">Talk to Samantha</button>
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
           <a role="menuitem" href="help.html#h-road">What is coming next</a>
+          <button type="button" role="menuitem" id="vault-open" aria-haspopup="dialog">Key vault</button>
+          <button type="button" role="menuitem" id="opt-change" aria-haspopup="dialog">Optional installs</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
         </div>
       </details>
     </div>
   </header>
-
-  <div class="setup-view" id="setup-view">
-    <section class="setup-card engine" aria-labelledby="setup-h" aria-live="polite">
-      <div class="setup-head">
-        <img src="mark.svg" alt="" width="56" height="56">
-        <div>
-          <h2 id="setup-h">Set up your harness</h2>
-          <p class="sub" id="setup-progress">Checking the kit...</p>
+  <div class="frame">
+    <nav class="sidenav" id="sidenav" aria-label="Sections">
+      <div class="nav__top"><button type="button" class="nav__fold" id="nav-fold" aria-label="Narrow the menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-over" data-grp="over"><span>Overview</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-over">
+        <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
+        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs and the line</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-runs">
+        <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
+        <button type="button" class="nav__b" data-go="runs" data-tone="teal" title="Runs"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v14H4z"/><path d="M4 5h16v14H4zM8 9h8M8 12h8M8 15h5"/></svg></span><span class="nav__l">Runs</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="line" data-tone="teal" title="The line"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 18h18v2H3z"/><path d="M3 18h18M6 18V10l6-5 6 5v8M10 18v-4h4v4"/></svg></span><span class="nav__l">The line</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="suites" data-tone="teal" title="Suites"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span class="nav__l">Suites</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="speed" data-tone="teal" title="Speed"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 18a8 8 0 0 1 16 0z"/><path d="M4 18a8 8 0 0 1 16 0M12 18l4-5"/></svg></span><span class="nav__l">Speed</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="devices" data-tone="teal" title="Device review"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 6h12v10H3zM17 9h4v10h-4z"/><path d="M3 6h12v10H3zM7 20h4M9 16v4M17 9h4v10h-4zM19 16h.01"/></svg></span><span class="nav__l">Device review</span></button>
+        <button type="button" class="nav__b" data-go="play" data-tone="teal" title="Play tester"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3z"/><path d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3zM8 10v3M6.5 11.5h3M15.5 11h.01M17.5 12.5h.01"/></svg></span><span class="nav__l">Play tester</span></button>
+        <button type="button" class="nav__b" data-go="map" data-tone="teal" title="Logic map"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="12" cy="6" r="2.5"/><path d="M12 8.5v3M10 13l-3.5 3M14 13l3.5 3"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="13" r="1.8"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/></svg></span><span class="nav__l">Logic map</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-people" data-grp="people"><span>People</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-people">
+        <button type="button" class="nav__b" data-go="team" data-tone="rose" title="Team board"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 20c0-3 3-5 6-5s6 2 6 5z"/><path d="M11 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 20c0-3 3-5 6-5s6 2 6 5M17 6a3 3 0 0 1 0 6M19 15c2 1 3 3 3 5"/></svg></span><span class="nav__l">Team board</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="chan" data-tone="rose" title="Channels"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v11H8l-4 4z"/><path d="M4 5h16v11H8l-4 4zM8 9h8M8 12h5"/></svg></span><span class="nav__l">Channels</span><span class="nav__soon">soon</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-rules" data-grp="rules"><span>Rules</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-rules">
+        <button type="button" class="nav__b" data-go="rules" data-tone="lav" title="Rules"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h9l3 3v15H6z"/><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4"/></svg></span><span class="nav__l">Rules</span></button>
+        <button type="button" class="nav__b" data-go="reactor" data-tone="lav" title="Reactor"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg></span><span class="nav__l">Reactor</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="rel" data-tone="lav" title="Releases"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 8l8-4 8 4-8 4z"/><path d="M4 8l8-4 8 4-8 4zM4 13l8 4 8-4M4 18l8 4 8-4"/></svg></span><span class="nav__l">Releases</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-tools" data-grp="tools"><span>Tools</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-tools">
+        <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
+        <button type="button" class="nav__b" data-go="a3d" data-tone="gold" title="Amazing3D"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2l9 5-9 5-9-5z"/><path d="M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span class="nav__l">Amazing3D</span><span class="nav__soon">soon</span></button>
+        <button type="button" class="nav__b" data-go="pc" data-tone="gold" title="This machine"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 5h18v11H3z"/><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span class="nav__l">This machine</span></button>
+        <button type="button" class="nav__b" data-go="sec" data-tone="gold" title="Security"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg></span><span class="nav__l">Security</span></button>
+        <button type="button" class="nav__b" data-go="keys" data-tone="gold" title="Keys and vault"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z"/></svg></span><span class="nav__l">Keys and vault</span></button>
+        <button type="button" class="nav__b" data-go="settings" data-tone="lav" title="Settings"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.7 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.7-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.7-1l.3-2h4l.3 2a7 7 0 0 1 1.7 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z"/></svg></span><span class="nav__l">Settings</span></button>
+        <button type="button" class="nav__b" data-go="help" data-tone="gold" title="Help"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg></span><span class="nav__l">Help</span></button>
+      </div>
+    </nav>
+    <main class="stage" id="stage">
+      <div class="banner" id="banner" data-look="dusk">
+        <img class="banner__img" id="banner-img" src="art-dusk.webp" alt="">
+        <div class="banner__words">
+          <h2 id="view-title">Home</h2>
+          <p id="view-blurb"></p>
+        </div>
+        <button type="button" class="banner__pop" id="pop-out" hidden title="Open this section in a window of its own, to place on any screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pop out</button>
+      </div>
+      <div class="popbar" id="popbar" hidden>
+        <label>Screen <select id="pop-screen"></select></label>
+        <button type="button" class="ghost" id="pop-fill">Fill that screen</button>
+        <span class="hint" id="pop-msg" role="status"></span>
+      </div>
+      <p class="error" id="pop-err" role="alert" hidden></p>
+      <div class="views">
+      <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
+        <h2 class="sr" id="home-h">Home</h2>
+        <div class="home__grid">
+          <div class="card card--wide">
+<section class="line" aria-labelledby="line-h">
+            <h2 id="line-h">The line</h2>
+            <ol class="stations" id="stations">
+              <li data-p="ask"><img src="line/ask.webp" alt="" width="56" height="56">Ask</li><li data-p="contract"><img src="line/contract.webp" alt="" width="56" height="56">Contract</li><li data-p="build"><img src="line/build.webp" alt="" width="56" height="56">Build</li><li data-p="precheck"><img src="line/precheck.webp" alt="" width="56" height="56">Precheck</li><li data-p="gate"><img src="line/gate.webp" alt="" width="56" height="56">Gate</li><li data-p="merge"><img src="line/merge.webp" alt="" width="56" height="56">Merge</li><li data-p="deploy"><img src="line/deploy.webp" alt="" width="56" height="56">Deploy</li><li data-p="smoke"><img src="line/smoke.webp" alt="" width="56" height="56">Smoke</li>
+              <li class="rocket" id="rocket" aria-hidden="true"><span class="rocket__hop"><img src="line/rocket.webp" alt="" width="44" height="44"></span></li>
+            </ol>
+            <p class="hint line__focus" id="line-focus" aria-live="polite">Looking for the next change on the line...</p>
+          </section>
+          </div>
+          <div class="card card--wide">
+            <h3>Right now</h3>
+            <ul class="kpis kpis--home" id="home-kpis" aria-live="polite"></ul>
+          </div>
+          <div class="card">
+            <h3>What needs you</h3>
+            <ul class="needs" id="needs"></ul>
+          </div>
+          <div class="card">
+            <h3>Updates</h3>
+            <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
+              <ul class="updates__list" id="upd-list"></ul>
+              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><div class="upd-ok__say"><p class="hint" id="upd-none">Everything is up to date.</p><p class="bot-fact" id="bot-fact" aria-live="polite"></p></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="view setup-card engine" id="setup-view" data-view="setup" aria-labelledby="setup-h" aria-live="polite">
+        <div class="setup-head">
+          <img src="mark.svg" alt="" width="56" height="56">
+          <div>
+            <h2 id="setup-h">Set up your harness</h2>
+            <p class="sub" id="setup-progress">Checking the kit...</p>
+          </div>
+        </div>
+        <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
+        <dl class="facts">
+          <dt>Kit</dt><dd id="kit">...</dd>
+          <dt>Node</dt><dd id="node">...</dd>
+          <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
+        </dl>
+        <p class="error" id="error" hidden></p>
+        <div class="setup-actions">
+          <button type="button" id="recheck">Check again</button>
+          <button type="button" id="vault-open-setup" aria-haspopup="dialog">Key vault</button>
+          <button type="button" class="go" id="enter" disabled>Open the studio</button>
+          <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
+        </div>
+        <!-- "Set it up" (Phase 1; Goliath, 2026-12-11: the to-dos are done for the user). Four answers, then the app does
+             every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
+        <form class="auto" id="auto" hidden>
+          <h3>Let the app do it</h3>
+          <p class="auto__lead">Step 1: open your key vault. Step 2: answer four questions. Step 3: press Set it up. The app does six of the nine steps below for you.</p>
+          <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
+          <p class="hint">Answer these and press <strong>Set it up</strong>: the app makes the project folder, installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
+          <div class="auto__grid">
+            <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
+            <label>Main branch<input id="a-branch" maxlength="100" value="main" pattern="[A-Za-z0-9._/-]{1,100}" autocomplete="off" spellcheck="false" required></label>
+            <label>Production marker<input id="a-marker" maxlength="61" pattern="[A-Z][A-Z0-9_]{1,60}" placeholder="Optional, like RENDER" autocomplete="off" spellcheck="false"></label>
+            <label>Where the checks run<select id="a-runner">
+              <option value="hosted" selected>GitHub's machines (easiest)</option>
+              <option value="local">A computer of yours</option>
+              <option value="cloud">A second cloud server</option>
+            </select></label>
+          </div>
+          <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, about 20 seconds)</label>
+          <div class="auto__go">
+            <label>Code from your authenticator app<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+            <button type="submit" class="go" id="a-run">Set it up</button>
+          </div>
+        </form>
+        <ol class="auto__did" id="a-did" aria-live="polite"></ol>
+        <h3 class="steps-h">The steps</h3>
+        <ul class="steps" id="steps"></ul>
+        <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
+        <!-- How it runs on this computer (Goliath, 2026-12-12; Node.js encouraged). Everything binds 127.0.0.1. -->
+        <form class="local" id="local" aria-labelledby="local-h">
+          <h3 id="local-h">How will you run it locally?</h3>
+          <p class="hint">Pick the web server for trying your project on this computer. It is only reachable from this computer (127.0.0.1). The app writes the setup into your project folder; it never changes a web server you already have.</p>
+          <fieldset class="local__picks">
+            <legend class="sr">Web server</legend>
+            <label class="local__pick"><input type="radio" name="local-how" value="node" checked><span><strong>Node.js</strong> <em class="local__rec">Recommended</em><small>A small, safe server script and <code>npm run serve</code>. Uses Node, which most web projects already have.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="dev"><span><strong>Your framework's dev server</strong><small>Vite, Next.js, Astro or Angular, found in package.json, started on 127.0.0.1 with live reload.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="apache"><span><strong>Apache</strong><small>A ready config file for an Apache you already run. You include it yourself.</small></span></label>
+            <label class="local__pick"><input type="radio" name="local-how" value="nginx"><span><strong>nginx</strong><small>A ready server block for an nginx you already run. You include it yourself.</small></span></label>
+          </fieldset>
+          <div class="local__go">
+            <label>Port<input id="local-port" type="number" min="1024" max="65535" value="8080" required></label>
+            <button type="submit" class="go" id="local-run">Set it up</button>
+          </div>
+          <p class="local__now" id="local-now" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="view gate" id="gate" data-view="gate" aria-labelledby="gate-h" hidden>
+      <div class="engine-head">
+        <h2 id="gate-h" class="sr">Gate health</h2>
+        <span class="sub" id="gate-sub"></span>
+      </div>
+      <ul class="kpis" id="kpis"></ul>
+      <p class="hint" id="gate-empty" hidden>No runs yet. Once your harness reports its prechecks and gate runs, this shows the pass rate, the speed and the slowest checks, day by day.</p>
+      <div id="gate-charts" hidden>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Passed and failed, per day</strong>
+            <span class="legend"><span class="key key--pass"></span>Passed <span class="key key--fail"></span>Failed</span></figcaption>
+          <svg id="qc-chart" viewBox="0 0 400 132" role="img" aria-labelledby="qc-t"><title id="qc-t">Runs that passed and failed each day, last 14 days</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Speed: median minutes a gate run takes, per day</strong></figcaption>
+          <svg id="speed-chart" viewBox="0 0 400 132" role="img" aria-labelledby="speed-t"><title id="speed-t">Median minutes per gate run each day, last 14 days</title></svg>
+        </figure>
+        <h3>Slowest checks (median, 30 days)</h3>
+        <ol class="slow-list" id="slow-list"></ol>
+      </div>
+    </section>
+      <section class="view releases" id="rel" data-view="rel" aria-labelledby="rel-h" hidden>
+      <div class="engine-head">
+        <h2 id="rel-h" class="sr">Kit releases</h2>
+        <span class="sub" id="rel-count"></span>
+      </div>
+      <ul class="kpis" id="rel-kpis"></ul>
+      <figure class="chart">
+        <svg id="rel-chart" viewBox="0 0 400 132" role="img" aria-labelledby="rel-chart-t"><title id="rel-chart-t">Kit releases per week</title></svg>
+        <figcaption class="hint" id="rel-cap">Releases per week, from the kit's own change log.</figcaption>
+      </figure>
+      <div class="rsearch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="rel-q" type="search" placeholder="Search the releases: a version, a word, a rule id" aria-label="Search the releases" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
+      <div class="rfoot"><span class="sub" id="rel-shown" role="status"></span><button type="button" class="linkish" id="rel-clear" hidden>Clear search and filters</button></div>
+      <ol class="rel-list" id="rel-list"></ol>
+      <nav class="pager" id="rel-pager" aria-label="Pages of releases"></nav>
+    </section>
+      <section class="view pc" id="pc" data-view="pc" aria-labelledby="pc-h" hidden>
+      <div class="engine-head">
+        <h2 id="pc-h" class="sr">Local machine</h2>
+        <span class="sub" id="pc-sub"></span>
+        <span class="legend"><span class="key key--h"></span>The harness <span class="key key--o"></span>Rest of the machine <span class="key key--f"></span>Free</span>
+      </div>
+      <p class="hint" id="pc-error" hidden></p>
+      <ul class="gauges" id="pc-gauges"></ul>
+      <div class="pc__charts">
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>CPU used, last 2 minutes</strong><span id="cpu-now"></span></figcaption>
+          <svg id="cpu-chart" viewBox="0 0 400 120" role="img" aria-labelledby="cpu-t"><title id="cpu-t">CPU used by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Memory used, last 2 minutes</strong><span id="mem-now"></span></figcaption>
+          <svg id="mem-chart" viewBox="0 0 400 120" role="img" aria-labelledby="mem-t"><title id="mem-t">Memory used by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Disk reads and writes, last 2 minutes</strong><span id="io-now"></span></figcaption>
+          <svg id="io-chart" viewBox="0 0 400 120" role="img" aria-labelledby="io-t"><title id="io-t">Disk reads and writes by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
+        </figure>
+      </div>
+      <h3>Each processor core</h3>
+      <ol class="cores" id="pc-cores"></ol>
+      <h3>Drives</h3>
+      <ol class="drives" id="pc-drives"></ol>
+      <h3>Busiest programs right now</h3>
+      <table class="procs"><thead><tr><th scope="col">Program</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col"><span class="sr">Part of</span></th></tr></thead><tbody id="pc-procs"></tbody></table>
+      <p class="hint" id="pc-facts"></p>
+      <p class="hint">"The harness" is this app and every program it started (its Node engine, git, your checks). Network traffic has no per-program counter, so it shows the whole machine only. Nothing here leaves your computer.</p>
+    </section>
+      <section class="view sec" id="sec" data-view="sec" aria-labelledby="sec-h" hidden>
+      <div class="engine-head">
+        <h2 id="sec-h" class="sr">Security</h2>
+        <span class="pill" id="sec-state" data-state="busy">Not scanned yet</span>
+        <span class="sub" id="sec-when"></span>
+        <button type="button" id="sec-scan">Scan now</button>
+      </div>
+      <p class="error" id="sec-err" role="alert" hidden></p>
+      <div class="tabs sec__tabs">
+        <div class="tablist" role="tablist" aria-label="Security">
+          <button type="button" role="tab" id="sec-t-over" aria-controls="sec-p-over" aria-selected="true" data-tab="over">Overview</button>
+          <button type="button" role="tab" id="sec-t-svc" aria-controls="sec-p-svc" aria-selected="false" tabindex="-1" data-tab="svc">Services</button>
+          <button type="button" role="tab" id="sec-t-self" aria-controls="sec-p-self" aria-selected="false" tabindex="-1" data-tab="self">Itself</button>
+          <button type="button" role="tab" id="sec-t-os" aria-controls="sec-p-os" aria-selected="false" tabindex="-1" data-tab="os">Open source</button>
+          <button type="button" role="tab" id="sec-t-runs" aria-controls="sec-p-runs" aria-selected="false" tabindex="-1" data-tab="runs">Runs</button>
+          <button type="button" role="tab" id="sec-t-keys" aria-controls="sec-p-keys" aria-selected="false" tabindex="-1" data-tab="keys">Agent keys</button>
+          <button type="button" role="tab" id="sec-t-log" aria-controls="sec-p-log" aria-selected="false" tabindex="-1" data-tab="log">Log</button>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-over" aria-labelledby="sec-t-over" tabindex="0">
+          <ul class="kpis" id="sec-kpis"></ul>
+          <figure class="chart">
+            <figcaption class="chart__head"><strong>Open source advisories at each scan</strong><span class="legend"><span class="key sev-ch"></span>Critical or high <span class="key sev-m"></span>Medium <span class="key sev-l"></span>Low <span class="key sev-o"></span>Not rated</span></figcaption>
+            <svg id="sec-trend" viewBox="0 0 400 132" role="img" aria-labelledby="sec-trend-t"><title id="sec-trend-t">Advisories that affect the app's open source, by severity, at each of the last scans</title></svg>
+          </figure>
+          <figure class="chart">
+            <figcaption class="chart__head"><strong>Restarts and repairs, last 14 days</strong><span id="sec-heal-now"></span></figcaption>
+            <svg id="sec-heal" viewBox="0 0 400 132" role="img" aria-labelledby="sec-heal-t"><title id="sec-heal-t">Services restarted and files repaired by the app, per day</title></svg>
+          </figure>
+          <div class="patch">
+            <label class="switch"><input type="checkbox" id="sec-patch" checked> Patch itself: signed updates install by themselves</label>
+            <span class="sub" id="sec-app-up"></span>
+            <button type="button" class="ghost" id="sec-app-now" hidden>Install the app update now</button>
+          </div>
+          <p class="hint">The app scans by itself two minutes after it starts and every 6 hours. Nothing in a scan changes your files. With Patch itself on, a signed Amazing3D or rules update installs by itself (one you put off with Later stays put off), and a signed update of the app installs when the app is locked or at its next start, so it never closes under your hands.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-svc" aria-labelledby="sec-t-svc" tabindex="0" hidden>
+          <ul class="svc" id="sec-svc"></ul>
+          <p class="hint">A service that stops by itself is started again after 1, 2, 4 ... up to 60 seconds. After 5 stops in 10 minutes the app stops trying, says so here, and tries again when you start it yourself. The key vault is never repaired by the app: a problem with it is only shown.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-self" aria-labelledby="sec-t-self" tabindex="0" hidden>
+          <table class="procs"><thead><tr><th scope="col">Part</th><th scope="col">Result</th><th scope="col">Files</th><th scope="col">Detail</th></tr></thead><tbody id="sec-self"></tbody></table>
+          <h3 class="sec-rb__h">Installed updates</h3>
+          <p class="hint">Each installed update keeps the copy before it. Roll back puts that copy back in use after checking its signature and every file again. The version you leave is put off, so it is not installed again by itself; a newer one still comes.</p>
+          <ul class="sec-rb" id="sec-rb"></ul>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-os" aria-labelledby="sec-t-os" tabindex="0" hidden>
+          <p class="hint" id="sec-os-sum"></p>
+          <div class="rsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="sec-os-q" type="search" placeholder="Search packages and advisories" aria-label="Search packages and advisories" autocomplete="off" spellcheck="false"></div>
+          <div class="areas" id="sec-os-f" aria-label="Show"></div>
+          <table class="procs"><thead><tr><th scope="col">Package</th><th scope="col">Version</th><th scope="col">Used by</th><th scope="col">Advisory</th><th scope="col">Severity</th><th scope="col">Fixed in</th></tr></thead><tbody id="sec-os"></tbody></table>
+          <nav class="pager" id="sec-os-pg" aria-label="Pages of packages"></nav>
+          <p class="hint">Checked against OSV, the free open source vulnerability database (api.osv.dev). Only package names and versions are sent. A fix comes as a new signed release of the app.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-runs" aria-labelledby="sec-t-runs" tabindex="0" hidden>
+          <p class="hint" id="sec-runs-sum"></p>
+          <table class="procs"><thead><tr><th scope="col">Project</th><th scope="col">File</th><th scope="col">Line</th><th scope="col">What was found</th></tr></thead><tbody id="sec-runs"></tbody></table>
+          <nav class="pager" id="sec-runs-pg" aria-label="Pages of findings"></nav>
+          <p class="hint">Every file your harness writes in its projects' .harness folders is read for key shapes (GitHub, AWS, Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the place, never the key. Rotate a found key at its service, then delete the file.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-keys" aria-labelledby="sec-t-keys" tabindex="0" hidden>
+          <p class="hint">Your agents (Claude Code, Codex, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
+          <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
+          <h3 class="sec-rb__h">Connect an agent</h3>
+          <p class="hint">Add this command as an MCP server named dreamsuite-keys in your agent's own settings (for Claude Code: claude mcp add dreamsuite-keys -- followed by it). It starts a small copy of this app that only passes requests to this window.</p>
+          <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
+          <div id="sec-keys-paused"></div>
+          <h3 class="sec-rb__h">Test email addresses</h3>
+          <form class="keys-mail form" id="sec-keys-mail">
+            <label>From<input id="km-from" type="email" maxlength="254" autocomplete="off" placeholder="you@your-domain.com"></label>
+            <label>To<input id="km-to" type="email" maxlength="254" autocomplete="off" placeholder="you@example.com"></label>
+            <label>Authenticator code<input id="km-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="submit" class="ghost">Save</button>
+            <span class="sub" id="km-say" aria-live="polite"></span>
+          </form>
+          <h3 class="sec-rb__h">Audit log</h3>
+          <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Agent</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">Detail</th></tr></thead><tbody id="sec-keys-log"></tbody></table>
+          <nav class="pager" id="sec-keys-pg" aria-label="Pages of the audit log"></nav>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-log" aria-labelledby="sec-t-log" tabindex="0" hidden>
+          <div class="areas" id="sec-log-f" aria-label="Show"></div>
+          <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Part</th><th scope="col">What happened</th></tr></thead><tbody id="sec-log"></tbody></table>
+          <nav class="pager" id="sec-log-pg" aria-label="Pages of the log"></nav>
         </div>
       </div>
-      <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
-      <dl class="facts">
-        <dt>Kit</dt><dd id="kit">...</dd>
-        <dt>Node</dt><dd id="node">...</dd>
-        <dt>Workspace</dt><dd id="workspace">...</dd>
-      </dl>
-      <p class="error" id="error" hidden></p>
-      <ul class="steps" id="steps"></ul>
-      <div class="setup-actions">
-        <button type="button" id="recheck">Check again</button>
-        <button type="button" class="go" id="enter" disabled>Open the studio</button>
-        <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
-      </div>
-      <p class="hint" id="setup-note">This screen goes away by itself once every step is done.</p>
     </section>
-  </div>
-
-  <main id="studio" hidden>
-    <section class="line" aria-label="The delivery line">
-      <h2>The Line</h2>
-      <ol class="stations" id="stations">
-        <li>Ask</li><li>Contract</li><li>Build</li><li>Precheck</li><li>Gate</li><li>Merge</li><li>Deploy</li><li>Smoke</li>
-      </ol>
-      <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
-    </section>
-
-    <section class="rules" aria-labelledby="rules-h">
+      <section class="view rules" id="rules" data-view="rules" aria-labelledby="rules-h" hidden>
       <div class="engine-head">
         <h2 id="rules-h">The rules</h2>
         <span class="sub" id="rules-count"></span>
@@ -82,44 +374,324 @@
       <div class="areas" id="areas" aria-label="Filter by area"></div>
       <div class="rfoot"><span class="sub" id="rule-shown" role="status"></span><button type="button" class="linkish" id="rule-clear" hidden>Clear search and filters</button></div>
       <ol class="rule-list" id="rule-list"></ol>
+      <nav class="pager" id="rule-pager" aria-label="Pages of rules"></nav>
       <h3>Before you call it done</h3>
       <ol class="done-list" id="done-list"></ol>
       <p class="hint">Coming in the rules studio: send feedback on a rule to your AI, or change a rule yourself as a reviewed change.</p>
     </section>
-
-    <section class="releases" aria-labelledby="rel-h">
-      <div class="engine-head">
-        <h2 id="rel-h">Kit releases</h2>
-        <span class="sub" id="rel-count"></span>
+      <section class="view coming" data-view="runs" aria-labelledby="h-runs" hidden>
+        <h2 class="sr" id="h-runs">Runs</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Console (it has this today); the app will start the kit's Admin on this computer and show it here.</p>
+          <ul><li>Every build and run, filtered by where it ran, how it ended and when</li><li>20 a page, with a detail drawer beside the list: suites, times, log, the lesson it left</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="line" aria-labelledby="h-line" hidden>
+        <h2 class="sr" id="h-line">The line</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Console (it has stations and the Yardmaster today).</p>
+          <ul><li>Each change and the station it is at, live</li><li>The Yardmaster: what the line takes next, and why a change is held</li><li>How the bits move, and the pipeline's rules, searchable</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="suites" aria-labelledby="h-suites" hidden>
+        <h2 class="sr" id="h-suites">Suites</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Slowest, flaky and let through are in the kit's Console (2.4.0): open the Admin. Its own screen here comes next.</p>
+          <ul><li>Every suite, sorted and paged</li><li>The slowest and the flaky ones</li><li>Ones let through to GitHub (to be built into the kit first)</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="speed" aria-labelledby="h-speed" hidden>
+        <h2 class="sr" id="h-speed">Speed</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Now in the kit (2.4.0): the Console in the Admin shows the speed chart, double green and the let-through list today. Its own screen here comes next.</p>
+          <ul><li>The merge line's pace</li><li>Speed and double green, and runs that were not double green</li><li>Past the allowance, and where the time went</li></ul>
+        </div>
+      </section>
+      <section class="view devices" data-view="devices" aria-labelledby="h-devices" hidden>
+        <h2 class="sr" id="h-devices">Device review</h2>
+        <p class="hint" id="dv-empty" hidden>No device review yet. A project with pages gets it from Set it up: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
+        <p class="error" id="dv-err" role="alert" hidden></p>
+        <div id="dv-list" hidden>
+          <p class="sub" id="dv-from"></p>
+          <ul class="kpis" id="dv-kpis"></ul>
+          <div class="dv-filters">
+            <label>Kind <select id="dv-group"><option value="">Every device</option></select></label>
+            <label>Screen <select id="dv-screen"><option value="">Every screen</option></select></label>
+            <label class="dv-only"><input type="checkbox" id="dv-only"> Only with findings</label>
+          </div>
+          <div class="dv-grid" id="dv-grid"></div>
+          <div class="dv-pager"><button type="button" class="ghost" id="dv-prev">Back</button><span id="dv-page"></span><button type="button" class="ghost" id="dv-next">Next</button></div>
+          <h3 id="dv-vr-h" hidden>Headsets (VR checks)</h3>
+          <div class="dv-grid" id="dv-vr"></div>
+        </div>
+      </section>
+      <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
+        <h2 class="sr" id="h-play">Play tester</h2>
+        <p class="hint" id="pt-empty" hidden>No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set it up; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
+        <p class="error" id="pt-err" role="alert" hidden></p>
+        <div id="pt-list" hidden>
+          <div class="dv-filters">
+            <label>Game <select id="pt-game"><option value="">Every game</option></select></label>
+            <label>Result <select id="pt-verdict"><option value="">Every result</option></select></label>
+          </div>
+          <div class="table-wrap"><table class="pt-runs">
+            <thead><tr><th scope="col">Started</th><th scope="col">Game</th><th scope="col">Device</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col">Screens</th><th scope="col">Moves</th><th scope="col">Problems</th></tr></thead>
+            <tbody id="pt-rows"></tbody>
+          </table></div>
+          <div class="dv-pager"><button type="button" class="ghost" id="pt-prev">Newer</button><span id="pt-page"></span><button type="button" class="ghost" id="pt-next">Older</button></div>
+        </div>
+        <div id="pt-run" hidden>
+          <h3 id="pt-title"></h3>
+          <p class="sub" id="pt-sub"></p>
+          <ul class="kpis" id="pt-kpis"></ul>
+          <div class="pt-head">
+            <h3>Over time</h3>
+            <div class="pt-toggle" role="group" aria-label="Chart view"><button type="button" class="ghost" id="pt-3d" aria-pressed="true">3D view</button><button type="button" class="ghost" id="pt-flat" aria-pressed="false">Flat view</button></div>
+          </div>
+          <div class="pt-3d" id="pt-3d-box">
+            <canvas id="pt-canvas" aria-label="Each number over the run as a glowing wall, one lane each. Drag to turn it, scroll to zoom. The flat view gives exact values."></canvas>
+            <ul class="pt-legend" id="pt-legend"></ul>
+            <p class="hint">Each lane is scaled to its own range, to show its shape. Drag to turn, scroll to zoom; the flat view gives exact values.</p>
+          </div>
+          <div class="pt-charts" id="pt-flat-box" hidden></div>
+          <h3 id="pt-find-h">What it found</h3>
+          <ul class="hint plain" id="pt-finds"></ul>
+          <h3>Moves</h3>
+          <div class="table-wrap"><table class="pt-runs"><thead><tr><th scope="col">Move</th><th scope="col">Tried</th><th scope="col">Worked</th><th scope="col">Did nothing</th><th scope="col">Time each (ms)</th></tr></thead><tbody id="pt-moves"></tbody></table></div>
+          <h3 id="pt-shots-h">Screens it found</h3>
+          <div class="dv-grid" id="pt-shots"></div>
+        </div>
+      </section>
+      <section class="view map" data-view="map" aria-labelledby="h-map" hidden>
+        <h2 class="sr" id="h-map">Logic map</h2>
+        <p class="hint" id="lm-empty" hidden>No run to map yet. The map draws the suites of your project's precheck (npm run harness:check in the project) as they start and end, and links them by how they tie together. It fills in after the first run on this computer.</p>
+        <p class="error" id="lm-err" role="alert" hidden></p>
+        <div id="lm-on" hidden>
+          <h3 id="lm-title"></h3>
+          <p class="sub" id="lm-sub"></p>
+          <ul class="kpis" id="lm-kpis"></ul>
+          <div class="pt-head">
+            <div class="dv-filters">
+              <label>Show <select id="lm-only"><option value="">Every suite</option><option value="run">This run only</option><option value="fail">Failed, with their links</option></select></label>
+              <label class="dv-only"><input type="checkbox" id="lm-shares" checked> Shared files links</label>
+            </div>
+            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">3D view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button></div>
+          </div>
+          <ul class="pt-legend" id="lm-legend"></ul>
+          <div class="pt-3d lm-3d" id="lm-3d-box">
+            <canvas id="lm-canvas" aria-label="The suites as glowing nodes, linked by how they tie together. Drag to turn, scroll to zoom, click a node for its details. The table below lists every suite."></canvas>
+          </div>
+          <div class="lm-flat" id="lm-flat-box" hidden><svg id="lm-svg" role="img" aria-label="The suites of the run and how they tie together"></svg></div>
+          <div class="lm-detail" id="lm-detail" hidden>
+            <h3 id="lm-d-title"></h3>
+            <ul class="hint plain" id="lm-d-facts"></ul>
+            <h4>Tied to</h4>
+            <ul class="hint plain" id="lm-d-links"></ul>
+          </div>
+          <h3>Every suite</h3>
+          <div class="table-wrap"><table class="pt-runs">
+            <thead><tr><th scope="col">Suite</th><th scope="col">State</th><th scope="col">Seconds</th><th scope="col">Why it runs</th><th scope="col">Last result here</th><th scope="col">Links</th></tr></thead>
+            <tbody id="lm-rows"></tbody>
+          </table></div>
+          <div class="dv-pager"><button type="button" class="ghost" id="lm-prev">Previous</button><span id="lm-page"></span><button type="button" class="ghost" id="lm-next">Next</button></div>
+        </div>
+      </section>
+      <section class="view coming" data-view="team" aria-labelledby="h-team" hidden>
+        <h2 class="sr" id="h-team">Team board</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Admin (it has the board today).</p>
+          <ul><li>Items between you and your AI agents, your go-ahead in the middle</li><li>Asks, answered questions and feedback, searchable and paged</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="chan" aria-labelledby="h-chan" hidden>
+        <h2 class="sr" id="h-chan">Channels</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Now in the kit (2.4.0): open the Admin for its Requirements channels tile. Its own screen here comes next.</p>
+          <ul><li>Requirements channels: your words in, the AI drafts a contract, you approve or drop it</li><li>Open and closed lately, filtered and paged</li></ul>
+        </div>
+      </section>
+      <section class="view coming" data-view="reactor" aria-labelledby="h-reactor" hidden>
+        <h2 class="sr" id="h-reactor">Reactor</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Admin (it has a Reactor tile today).</p>
+          <ul><li>Decision tables with every row, checked for shape</li><li>Rows the harness learned, waiting for your OK</li></ul>
+        </div>
+      </section>
+      <section class="view admin" data-view="admin" aria-labelledby="h-admin" hidden>
+        <h2 class="sr" id="h-admin">Admin</h2>
+        <div class="home__grid">
+          <div class="card">
+            <h3>Your project's Admin</h3>
+            <p class="hint">The kit's own Admin, the ActionHub of your project, opens in a window of its own. It holds the Console (the four lights, the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors, Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.</p>
+            <p><span class="pill" id="adm-state" data-state="busy">Checking</span></p>
+            <div class="adm-code" id="adm-code-box" hidden>
+              <p>No owner yet. In the Admin window, make the owner with this one-time setup code (good for 60 minutes):</p>
+              <p class="adm-code__v" id="adm-code"></p>
+            </div>
+            <p class="error" id="adm-err" role="alert" hidden></p>
+            <div class="lk-acts">
+              <button type="button" class="go" id="adm-open">Open the Admin</button>
+              <button type="button" class="ghost" id="adm-stop" hidden>Stop it</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>How it is kept safe</h3>
+            <ul class="hint plain">
+              <li>It runs your project's own copy of the kit, and only when every file there matches the kit this app carries.</li>
+              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it.</li>
+              <li>Its window can only show the Admin: it cannot call the app, and it cannot go to any other address.</li>
+              <li>It has its own owner sign-in, a password and your authenticator, made the first time you open it.</li>
+              <li>It stops when you press Stop it, or when the app closes.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="view coming" data-view="a3d" aria-labelledby="h-a3d" hidden>
+        <h2 class="sr" id="h-a3d">Amazing3D</h2>
+        <div class="coming__card">
+          <p class="coming__tag">Being built</p>
+          <p>Comes from the kit's Amazing3D part (in the kit today), kept current from the public Amazing3D repository.</p>
+          <ul><li>Every 3D rule, searchable by kind and area</li><li>The build checklist and the art audit</li><li>The studio, building models on this computer</li></ul>
+        </div>
+      </section>
+      <section class="view keys" data-view="keys" aria-labelledby="keys-h" hidden>
+        <h2 class="sr" id="keys-h">Keys and vault</h2>
+        <div class="home__grid">
+          <div class="card">
+            <h3>Key vault</h3>
+            <p class="hint">Your keys, encrypted on this computer and guarded by your authenticator app. Key values go in and never come back to this window.</p>
+            <p><span class="pill" id="keys-vault-state" data-state="busy">Checking</span></p>
+            <button type="button" class="go" id="keys-vault-open" aria-haspopup="dialog">Open the key vault</button>
+          </div>
+          <div class="card">
+            <h3>Runner keys</h3>
+            <p class="hint">The keys your check runners use to report, and which key goes where. Being built: they come from the kit's Console.</p>
+          </div>
+        </div>
+      </section>
+      <section class="view settings" data-view="settings" aria-labelledby="settings-h" hidden>
+        <h2 class="sr" id="settings-h">Settings</h2>
+        <div class="home__grid">
+          <div class="card form">
+            <h3>Screen lock</h3>
+            <p class="hint">Optional. When it is on, the window locks after <span id="lk-min">30</span> minutes with no mouse, key or touch, and when the app starts. Work keeps running while it is locked; nothing can be changed until you open it.</p>
+            <p><span class="pill" id="lk-state" data-state="busy">Checking</span></p>
+            <form id="lk-form" class="lk-form">
+              <fieldset class="lk-kind"><legend>Open it with</legend>
+                <label class="radio"><input type="radio" name="lk-kind" value="pin" checked> A PIN (6 to 12 digits)</label>
+                <label class="radio"><input type="radio" name="lk-kind" value="pass"> A passcode (8 or more characters)</label>
+              </fieldset>
+              <label>New PIN or passcode<input id="lk-new" type="password" autocomplete="new-password" maxlength="256" required></label>
+              <label>Type it again<input id="lk-new2" type="password" autocomplete="new-password" maxlength="256" required></label>
+              <label id="lk-cur-row" hidden>Current PIN or passcode<input id="lk-cur" type="password" autocomplete="current-password" maxlength="256"></label>
+              <label id="lk-code-row" hidden>Authenticator code (your vault must be open)<input id="lk-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+              <div class="lk-acts">
+                <button type="submit" class="go" id="lk-save">Turn the lock on</button>
+                <button type="button" class="ghost" id="lk-off" hidden>Turn it off</button>
+                <button type="button" class="ghost" id="lk-now" hidden>Lock now</button>
+              </div>
+              <p class="error" id="lk-err" role="alert" hidden></p>
+            </form>
+            <p class="hint">Also opens with your vault's authenticator code while the vault is open, or with the vault's passphrase and a code if you forget the PIN.</p>
+          </div>
+          <div class="card form" id="sp-card">
+            <h3>Samantha's speech engine</h3>
+            <p class="hint">Optional. With it, Samantha can say anything, not just the lines recorded for the manual, in the same voice: Kokoro, full quality, run on this computer with no network and no key. It is a <span id="sp-mb">470</span> MB download, checked file by file before it is used.</p>
+            <p><span class="pill" id="sp-state" data-state="busy">Checking</span></p>
+            <div class="sp-prog" id="sp-prog" hidden>
+              <progress id="sp-bar" max="100"></progress>
+              <span class="hint" id="sp-step" aria-live="polite"></span>
+            </div>
+            <div class="lk-acts">
+              <button type="button" class="go" id="sp-install">Turn on and install</button>
+              <button type="button" class="ghost" id="sp-try" hidden>Hear her</button>
+              <button type="button" class="ghost" id="sp-remove" hidden>Turn off and remove</button>
+            </div>
+            <p class="error" id="sp-err" role="alert" hidden></p>
+          </div>
+          <div class="card form">
+            <h3>3D and VR</h3>
+            <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
+            <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
+            <label class="switch"><input type="checkbox" id="set-vr"> VR mode</label>
+            <p class="hint">For a Meta Quest 3 showing this computer through Windows Mixed Reality Link, whose virtual screens Windows treats as real screens. On: bigger text and buttons for reading in the headset, charts open in 3D (drag to spin them with the mouse or the controller's pointer), and <strong>Spread to screens</strong> sends Gate health, the Logic map and the Play tester to a screen each. Off: the normal desk layout.</p>
+            <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
+            <p class="hint" id="vr-msg" role="status"></p>
+          </div>
+          <div class="card form">
+            <h3>The helper robot</h3>
+            <label class="switch"><input type="checkbox" id="set-bot-sound" checked> His beeps and warbles</label>
+            <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
+            <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
+            <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
+          </div>
+        </div>
+      </section>
+      <section class="view help" data-view="help" aria-labelledby="help-h" hidden>
+        <h2 class="sr" id="help-h">Help</h2>
+        <div class="home__grid">
+          <a class="card card--link" href="help.html"><h3>User's manual</h3><p class="hint">Searchable, with flow charts you can click.</p></a>
+          <button type="button" class="card card--link" id="help-sam"><h3>Talk to Samantha</h3><p class="hint">Your guide: the manual, your project and the weather.</p></button>
+          <a class="card card--link" href="help.html#he-what"><h3>Harness Engineering and RHE</h3><p class="hint">What the harness is and why it works.</p></a>
+          <a class="card card--link" href="help.html#h-road"><h3>What is coming next</h3><p class="hint">The plan, phase by phase.</p></a>
+        </div>
+      </section>
       </div>
-      <figure class="chart">
-        <svg id="rel-chart" viewBox="0 0 400 120" role="img" aria-labelledby="rel-chart-t"><title id="rel-chart-t">Kit releases per week</title></svg>
-        <figcaption class="hint" id="rel-cap">Releases per week, from the kit's own change log.</figcaption>
-      </figure>
-      <ol class="rel-list" id="rel-list"></ol>
+      <aside class="guide" id="guide" aria-label="Samantha, your guide">
+        <p class="guide__say"><strong>Samantha</strong><span id="guide-tip"></span></p>
+        <img data-sam src="sam/smirk-rest.webp" alt="Samantha" width="56" height="56">
+        <button type="button" class="guide__x" id="guide-x" aria-label="Hide Samantha's tips">×</button>
+      </aside>
+    </main>
+  </div>
+  <div class="ss" id="samstage" role="dialog" aria-modal="true" aria-labelledby="stage-h" data-mode="chat" hidden>
+    <div class="ss__sky" aria-hidden="true"><span class="ss__stars"></span><span class="ss__floor"></span></div>
+    <img class="ss__sam" id="stage-sam" src="sam/stand-wave.webp" alt="Samantha, standing" width="400" height="938">
+    <section class="ss__wall" id="stage-wall" aria-label="The forecast" hidden></section>
+    <section class="ss__chat" aria-labelledby="stage-h">
+      <header class="sam__head">
+        <img class="sam__face" data-sam src="sam/smirk-rest.webp" alt="" width="48" height="48">
+        <div><h2 id="stage-h">Samantha</h2><p class="sam__role"><span class="sam__dot"></span>Your guide, offline</p></div>
+        <div class="ss__tabs" role="group" aria-label="Show">
+          <button type="button" id="stage-tab-chat" aria-pressed="true">Chat</button>
+          <button type="button" id="stage-tab-fc" aria-pressed="false">Forecast</button>
+        </div>
+        <button type="button" class="sam__x sam__voice" id="stage-voice" aria-pressed="true" title="Voice on: click to mute" aria-label="Her voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="sam__waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sam__mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button type="button" class="sam__x" id="stage-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </header>
+      <ol class="sam__log" id="stage-log" aria-live="polite"></ol>
+      <form class="sam__ask" id="stage-form"><input id="stage-q" type="text" maxlength="300" autocomplete="off" placeholder="Ask about the manual, your project or the weather" aria-label="Ask Samantha"><button type="submit" class="btn">Ask</button></form>
     </section>
-
-    <section class="addons" aria-labelledby="addons-h">
-      <h2 id="addons-h">Optional installs</h2>
-      <p class="hint">Each stays out until you switch it on, so nothing runs that you did not choose. Switching on comes with the phase named.</p>
-      <ul class="addon-list">
-        <li><span class="addon__name">Amazing3D design studio</span><span class="addon__what">Pictures in, checked 3D models out</span><span class="addon__state">Phase 4</span></li>
-        <li><span class="addon__name">Email (Resend)</span><span class="addon__what">Sign-in and alert emails for your project</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">AI roles</span><span class="addon__what">Reviewer and helper roles for your agents</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">Local model lane</span><span class="addon__what">LM Studio on your own machine, no cloud key</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">VR checks</span><span class="addon__what">Headset tests for VR projects</span><span class="addon__state">Phase 3</span></li>
-        <li><span class="addon__name">Test runner</span><span class="addon__what">The gate's suites on a machine you pick</span><span class="addon__state">Phase 3</span></li>
-      </ul>
-    </section>
-  </main>
-
+  </div>
+  <div class="pop-curtain" id="pop-curtain" hidden><p>The studio is locked. Open it in the main window to go on.</p></div>
+  <footer class="statusbar" aria-label="Status">
+    <span id="sb-engine">Engine: checking</span>
+    <span id="sb-ws"></span>
+    <span id="sb-vault">Vault: checking</span>
+    <span id="sb-lock"></span>
+    <span class="statusbar__r" id="sb-versions"></span>
+  </footer>
+  <dialog class="find" id="find-dlg" aria-labelledby="find-h">
+    <h2 class="sr" id="find-h">Search</h2>
+    <div class="rsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="find-q" type="search" placeholder="Type to search sections, rules and releases" aria-label="Search" autocomplete="off" spellcheck="false" aria-controls="find-list"></div>
+    <ul class="find__list" id="find-list" role="listbox" aria-label="Results"></ul>
+    <p class="hint find__foot">Enter opens the highlighted result. Arrow keys move. Esc closes.</p>
+  </dialog>
   <dialog class="about" id="about-dlg" aria-labelledby="about-h">
     <div class="about__head">
       <img src="mark.svg" alt="" width="44" height="44">
       <h2 id="about-h">About DreamSuite Harness Studio</h2>
     </div>
     <p><strong>What it is.</strong> DreamSuite Harness Studio is the whole Harness Kit as one desktop app on your own computer: the rules your AI coding agents follow, the checks every change must pass, the gate before users see it and the lessons learned from every failure. Free and open source.</p>
-    <p><strong>What it does.</strong> It checks every kit file before it runs, keeps all its work in one workspace folder, and shows your delivery line, the kit's releases and its setup steps. Coming next: a guided setup, an encrypted key vault with two-factor, Claude Code, Codex and LM Studio connected through one guarded doorway, a live view of each run with the rules being checked, a rules studio and project context from your own material.</p>
+    <p><strong>What it does.</strong> It checks every kit file before it runs, keeps all its work in one workspace folder, and shows your delivery line, the kit's releases and its setup steps. It does most of the setup for you and keeps your keys in an encrypted vault guarded by your authenticator app. Coming next: Claude Code, Codex and LM Studio connected through one guarded doorway, a live view of each run with the rules being checked, a rules studio and project context from your own material.</p>
     <p><strong>Where it comes from.</strong> It was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in it was earned shipping that game. See the results and try it for yourself.</p>
     <div class="about__actions">
       <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
@@ -127,5 +699,137 @@
     </div>
     <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
   </dialog>
+  <!-- The key vault (Phase 1). Key values go in and never come back to this window: it only ever sees names. -->
+  <dialog class="about vault" id="vault-dlg" aria-labelledby="vault-h">
+    <div class="about__head">
+      <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg>
+      <h2 id="vault-h">Key vault</h2>
+      <span class="pill" id="vault-state" data-state="busy">Checking</span>
+    </div>
+    <p class="hint">Your own keys (GitHub, Render, email and the rest), kept encrypted on this computer with your passphrase (Argon2id and AES-256-GCM). Opening it, adding a key and removing one each need a fresh code from your authenticator app. The vault shuts itself after 15 minutes without use. Your agents never see a key.</p>
+
+    <form class="vault__pane" id="v-create" hidden>
+      <h3>Make your vault</h3>
+      <label>Passphrase (12 or more characters)<input id="v-pass1" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <label>Passphrase again<input id="v-pass2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <p class="hint">There is no way to recover a forgotten passphrase. Write it down somewhere safe.</p>
+      <button type="submit" class="go">Next: your authenticator app</button>
+    </form>
+
+    <form class="vault__pane" id="v-enrol" hidden>
+      <h3>Add DreamSuite to your authenticator app</h3>
+      <div class="vault__qr-row">
+        <svg id="v-qr" class="vault__qr" role="img" aria-label="QR code for your authenticator app"></svg>
+        <div>
+          <p class="hint">Scan this with your authenticator app (Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden or another), or type this key into it:</p>
+          <p class="vault__secret" id="v-secret"></p>
+        </div>
+      </div>
+      <label>The 6-digit code your app shows now<input id="v-code-enrol" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button type="submit" class="go">Make the vault</button>
+    </form>
+
+    <form class="vault__pane" id="v-unlock" hidden>
+      <h3>Open your vault</h3>
+      <label>Passphrase<input id="v-pass" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <label>Authenticator code<input id="v-code-unlock" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button type="submit" class="go">Open</button>
+    </form>
+
+    <div class="vault__pane" id="v-open" hidden>
+      <h3>Your keys <span class="sub" id="v-count"></span></h3>
+      <ul class="vault__keys" id="v-keys"></ul>
+      <form id="v-add" class="vault__add">
+        <label>Name<input id="v-name" placeholder="GITHUB_TOKEN" pattern="[A-Z_][A-Z0-9_]{0,63}" maxlength="64" autocomplete="off" spellcheck="false" required></label>
+        <label>Value<input id="v-value" type="password" maxlength="16384" autocomplete="off" required></label>
+        <label>Code from your app<input id="v-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+        <button type="submit" class="go">Add or replace</button>
+      </form>
+      <p class="hint">To remove a key, type a fresh code from your app above, then press its Remove.</p>
+    </div>
+
+    <p class="error" id="v-error" role="alert" hidden></p>
+    <div class="about__actions">
+      <button type="button" class="ghost" id="v-shut" hidden>Shut the vault</button>
+      <button type="button" class="ghost" id="vault-close">Close</button>
+    </div>
+  </dialog>
+  <!-- Where the workspace lives (Goliath, 2026-12-11). The folder comes from the system's own folder dialog, which the
+       app opens; this page never sends a path. -->
+  <dialog class="about vault" id="place-dlg" aria-labelledby="place-h">
+    <div class="about__head">
+      <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <h2 id="place-h">Where your workspace goes</h2>
+      <span class="pill" id="place-step" hidden>Step 1 of 2</span>
+    </div>
+    <p class="hint">Your projects, runs and backups live in one DreamSuite folder. Pick any drive and folder: the app makes a DreamSuite folder inside it (or uses the one you pick if it is already called DreamSuite). System folders are refused. What is in the old folder stays where it is; move it yourself if you want it in the new place.</p>
+    <dl class="facts place__facts">
+      <dt id="p-now-l">Now</dt><dd id="p-now">...</dd>
+      <dt>New</dt><dd id="p-new">Not picked yet</dd>
+    </dl>
+    <p class="hint" id="p-onedrive" hidden>This place is inside OneDrive, which copies everything in it to the cloud and back. A folder outside OneDrive (another drive, like D:) is usually better for a workspace.</p>
+    <form id="p-form" class="vault__pane">
+      <button type="button" id="p-pick">Pick a folder...</button>
+      <label id="p-code-row" hidden>Code from your authenticator app<input id="p-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+      <p class="hint" id="p-vault-note" hidden>Your key vault guards this: open it first (Menu, Key vault), then come back.</p>
+      <div class="about__actions">
+        <button type="submit" class="go" id="p-move" disabled>Move the workspace</button>
+        <button type="button" class="ghost" id="p-reset">Back to Documents</button>
+        <button type="button" class="ghost" id="p-close">Close</button>
+      </div>
+    </form>
+    <p class="error" id="p-error" role="alert" hidden></p>
+  </dialog>
+  <!-- Optional parts (Goliath, 2026-12-11: "on install it should ask you what optional packages you want installed").
+       Asked on the first run; changed later from Optional installs. Choosing records the wish; nothing installs here. -->
+  <dialog class="about vault" id="opt-dlg" aria-labelledby="opt-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="opt-h">Optional installs</h2>
+      <span class="pill" id="opt-step" hidden>Step 2 of 2</span>
+    </div>
+    <p class="hint">The core (rules, checks, gate, key vault, setup) is always in. These are extras: pick what your project needs. None of them is built yet, so each one installs when its phase arrives, and you can change your mind any time from Optional installs.</p>
+    <form id="opt-form" class="vault__pane">
+      <ul class="opt-list" id="opt-list"></ul>
+      <div class="about__actions">
+        <button type="submit" class="go" id="opt-save">Save my choices</button>
+        <button type="button" class="ghost" id="opt-close">Close</button>
+      </div>
+    </form>
+    <p class="error" id="opt-error" role="alert" hidden></p>
+  </dialog>
+  <div class="keyask" id="keyask" role="dialog" aria-modal="true" aria-labelledby="ka-h" hidden>
+    <form class="keyask__card form" id="ka-form">
+      <img class="lockscreen__mark" src="mark.svg" alt="">
+      <h2 id="ka-h">An agent asks to use a key</h2>
+      <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong>, with your <code id="ka-key"></code> key.</p>
+      <p class="hint" id="ka-what"></p>
+      <label>Authenticator code<input id="ka-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Let this agent do this again for 30 minutes without asking</label>
+      <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
+      <p class="hint">The agent never sees the key. Three refusals in a row pause it. <span id="ka-more"></span></p>
+      <p class="error" id="ka-err" role="alert" hidden></p>
+    </form>
+  </div>
+  <div class="lockscreen" id="lockscreen" role="dialog" aria-modal="true" aria-labelledby="ls-h" hidden>
+    <img class="lockscreen__art" src="art-night.webp" alt="">
+    <div class="lockscreen__card">
+      <img class="lockscreen__mark" src="mark.svg" alt="">
+      <p class="lockscreen__time" id="ls-time" aria-hidden="true"></p>
+      <h2 id="ls-h">Sweet dreams. The studio is locked.</h2>
+      <p class="hint">Your runs keep going in the background.</p>
+      <div class="lockscreen__ways" role="tablist" aria-label="How to open">
+        <button type="button" role="tab" data-way="secret" aria-selected="true" id="ls-t-secret">PIN or passcode</button>
+        <button type="button" role="tab" data-way="code" aria-selected="false">Authenticator code</button>
+        <button type="button" role="tab" data-way="vault" aria-selected="false">Vault passphrase</button>
+      </div>
+      <form id="ls-form" class="form">
+        <label><span id="ls-label">PIN or passcode</span><input id="ls-value" type="password" autocomplete="off" maxlength="256" required></label>
+        <label id="ls-code-row" hidden>Authenticator code<input id="ls-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+        <button type="submit" class="go" id="ls-go">Open</button>
+        <p class="error" id="ls-err" role="alert" hidden></p>
+      </form>
+    </div>
+  </div>
 </body>
 </html>

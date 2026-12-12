@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-weather-place-find"
+description = "Enables the weather_place_find command without any pre-configured scope."
+commands.allow = ["weather_place_find"]
+
+[[permission]]
+identifier = "deny-weather-place-find"
+description = "Denies the weather_place_find command without any pre-configured scope."
+commands.deny = ["weather_place_find"]

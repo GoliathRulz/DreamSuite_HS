@@ -38,6 +38,11 @@ and the board stay; the next start prints a new setup code.
 |---|---|---|---|
 | Console | `console:read` | yes | The four lights per change, every run, the meters, what needs you, the runner keys |
 | Team board | `team:read` | yes | Items between you and your AI agents, with your go-ahead in the middle |
+| Requirements channels | `channels:read` | yes | One place per goal: your seed, the contract an AI drafts, your approval, its pull requests, merges and deploys (`harness/CHANNELS.md`) |
+| Releases | `releases:read` | yes | The major releases, read from your release notes: what changed for users, what a returning user sees, why each is major |
+| Device review | `devices:read` | yes | Your pages as phones, tablets, laptops and desktops (and headsets when VR is on): the last check's pictures and what it found |
+| Logic map | `logicmap:read` | yes | A run's suites as a map, live: each suite's state, and which feed on or share files with which |
+| Play tests | `playtest:read` | yes | The play tester's runs: screens, what went wrong and your game's numbers over time, live while it plays |
 | Security | `security:read` | yes | The monthly security audit of the Admin, the repository and the live site, what to fix, the running log |
 | Server health | `server:read` | yes | Uptime and outages over 30 days, the smoke test after each deploy, this machine's memory, CPU and disk (backups: a later version) |
 | Page errors | `errors:read` | yes | What broke in your users' browsers, grouped |
@@ -159,6 +164,51 @@ curl -s -X POST -H "Authorization: Bearer $HARNESS_AGENT_KEY" -H "Content-Type: 
 `GET /api/team` answers `you` (who the key is), `needs` (the ids waiting on you), `open`, `resolved`, `waits` and
 `queue`. Posting the same `ref` twice while it is open gives back the first item. Check the board at the start of a
 session, before changing a shared part and before a release or a handoff.
+
+## Requirements channels and releases
+
+One channel per goal (`harness/CHANNELS.md`), at `/channels.html`. You write the seed; an AI with its agent key may open
+one for work that started elsewhere, but its seed must quote you, with where and when you said it. The AI drafts the
+contract (scope, files, what done means, the checks, what it waits on) and adds notes (decisions, questions, pull
+requests, runs). Only you approve a contract, drop, close or reopen a channel, each with a fresh authenticator code;
+a pull request noted before approval is kept and marked. A default-branch gate run whose squash merge names a pull
+request ("Title (#12)") notes the merge on that pull request's open channels, and a deploy of that commit notes itself
+and turns them live. Agents use `GET /api/channels` and `POST /api/channels/open`, `/contract`, `/note` with their key;
+the owner's page also posts `/act`. Each channel is its own file (below), and details older than 5 days fold into counts.
+
+`/releases.html` lists the major releases from the notes you already write: `RELEASE_NOTES.md`, plus the release notes
+part (under `<!-- release notes -->`) of each file in `docs/changes/` when that folder exists. Set others in
+`harness.config.json`: `"releases": { "file": "RELEASE_NOTES.md", "changes": "docs/changes" }`. A dated section
+(`## 2026-12-11: Title` or `## Title (2026-12-11)`) is major when it says `- **Major:** yes`, when its
+`- **While You Were Out:**` (or `- **Returning users:**`) line is not "none", when it names `Harness Kit x.y.z`, or when it
+migrates data; `- **For users:**` is the line for users, `- **Channel:** ch-...` its channels.
+
+## Device review
+
+`/devices.html` shows the last device size walk (`harness/adaptive/`, the `check:devices` suite the setup page's Device
+review step adds for a project with pages): each device and screen with its picture, its findings worst first, and
+filters by kind of device and screen. It reads only `adaptive-report/results.json` and the pictures beside it, and the
+headset stand-ins' pictures in `vr-report/` when the VR checks keep them (`node harness/vr/run.mjs --shots vr-report`).
+A picture is served by its number in that list, never by a name from the page, and only from inside those two folders.
+
+## Logic map
+
+`/logicmap.html` draws a run's suites as a map. Each suite is a dot coloured and named by its state (running, waiting,
+passed, failed, kept, skipped), from the precheck's live file `.harness/live.json`, which it rewrites as each suite
+starts and ends; between runs, the last result this machine recorded. Lines show how the suites tie together, from
+this machine's read map (`.harness/local-map.json`): a solid line with an arrow where one suite reads what another
+writes (they always run together), a faint line where two read many of the same files (a change there reaches both).
+Press a dot for its details. While a run plays the page reads again every 2 seconds. It gives the page suite names,
+states and counts only, never a file name from the read map.
+
+## Play tests
+
+`/playtest.html` shows the play tester's runs (`harness/playtest/`, `npm run playtest`), newest first, with filters by
+game and result and 15 to a page. Pick one for its numbers over time (screens found, moves made, moves that changed
+something, and each number the project's harness reads, one small chart each), what it found, its moves and its
+pictures. A run that is playing is read again every 2 seconds. It reads only `playtest-report/` (`latest.json`, and
+each run's `report.json` or `live.json`), only when that folder is inside the project; a picture is served by its
+number in the run's list, JPEG only, never by a name from the page.
 
 ## Your live site
 
@@ -312,6 +362,7 @@ Security audit checks) and on a disk your host snapshots.
 |---|---|
 | `console.json` | The owner, sessions, runs, deploys and runner keys |
 | `admin.json` | Agent keys and the Team board |
+| `channels/<id>.json`, `channels/totals.json` | One file per requirements channel, written alone; the totals of channels folded away |
 | `security.json` | Every security audit |
 | `health.json` | Uptime by hour, outages and smoke tests, 30 days |
 | `errors.json` | Page error groups, 30 days |

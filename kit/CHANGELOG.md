@@ -7,6 +7,182 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.6.0, 2026-12-11
+
+Files: sha256 a3cf4a9f9f6465f962fff7ca653a449159106eb57bf332c78d8a042a935b1d4f
+
+What changed:
+- The precheck writes a live file, `.harness/live.json`, as each suite starts and ends and once the run is over: the
+  run's reference, kind, branch, commit, estimate, the suite running now, and every picked suite's state (waiting,
+  running, pass, fail, kept, skip), reason and seconds. Never a key, a variable or a log line. It is written whole and
+  renamed into place, and a run never fails for it.
+- The Admin's Logic map tile, `/logicmap.html` (`admin/logicmap.mjs`, `logicmap:read`): a run's suites as a map, each
+  node coloured and named by its state, linked by how they tie together, read from this machine's read map
+  (`.harness/local-map.json`): "feeds" (one suite reads what another writes, the map's deps) and "shares" (two suites
+  read many of the same files, at least a fifth of them in common, three links a suite at most). Pick a node, or its
+  row in the table, for its state, reason, seconds, last result and its links. Followed live every 2 seconds while a
+  run is going. The reader gives the page suite names, states and counts, never a file name from the read map.
+
+By hand:
+- Nothing: replace `harness/` as usual. The Logic map tile is on unless listed in `admin.tiles.json` `off`, and it
+  fills in after the next precheck on that machine. `.harness/` is already kept out of git.
+
+## 2.5.0, 2026-12-11
+
+Files: sha256 3d4e876b8c32ab9de7b957cb51482e7ef54e4b49538fdebd3c48cef53b634afb
+
+What changed:
+- The play tester, `playtest/`: plays a project's pages in a real Chromium at the size walk's devices
+  (`adaptive/devices.json`), on a copy of the site on this machine, and picks every move with plain arithmetic over
+  what earlier runs learned (no model, no tokens, nothing sent anywhere; any other host is refused in the browser).
+  Four kinds of run: explore (every screen, every control), test (also the size walk's rules on each new screen),
+  verify and goal (a project's own harness settles a claim or reaches something). It keeps what went wrong (script
+  errors, failed files, requests to other sites, broken pictures, browser dialogs, presses that landed on something
+  else, controls that never did anything) and, once a second, the run's own counts and the project's numbers from its
+  harness's new `metrics(obs)` (score, coins, health: up to 12, for balancing), into `report.json`, `report.md` and a
+  live `live.json`. Ported from the proving ground's own play tester, with the browser moved to Playwright and the
+  site read from `adaptive.config.mjs`. `node harness/playtest/play.mjs selftest` proves it on a planted page.
+- The Admin's Play tests tile, `/playtest.html` (`admin/playtest.mjs`, `playtest:read`): every run newest first with
+  filters and pages, one run's numbers over time as small charts (one per number, one axis each), its findings, moves
+  and pictures, followed live every 2 seconds while it plays. It reads only `playtest-report/`, pictures by number.
+- The setup page's Device review step also adds the script `playtest` and `playtest-report/` to `.gitignore`.
+- `selftest/playtest.mjs`: the picker, the runtime and the report on a made-up game, with no browser.
+
+By hand:
+- For a project with pages: take the setup page's Device review step again (`npm run harness:setup`), or add the
+  script `"playtest": "node harness/playtest/play.mjs --config adaptive.config.mjs"` and `playtest-report/` to
+  `.gitignore`. Playwright's Chromium is needed, as for the size walk. The Play tests tile is on unless listed in
+  `admin.tiles.json` `off`.
+
+## 2.4.0, 2026-12-11
+
+Files: sha256 45090ec8127924298b953b02fda558a1b425431e0ea09ee3c67e2ebea6e543ef
+
+What changed:
+- The console shows every run against its usual speed, double green for the week, and what our checks let through
+  (rule P-40, 148 rules). New `console/speed.mjs`: a speed chart of the last 14 days (each run's minutes against what
+  its suites usually take in that place, a red dot when outside `allowancePercent` of that plus `slackMinutes`, the
+  slower suites named), double green over 7 days (precheck green and first gate run green; or, with no precheck, the
+  gate run on the project's own runner green), its misses worst first (red on the default branch, flake, escape, red on
+  the own runner, a gate after a red precheck, no precheck), and the suites that failed a gate after our precheck
+  passed them or never ran them. What needs you gains a line when the week is under its target with a miss open, and
+  for a run in the last 3 days outside its allowance. `/api/board` carries `speed` and `letThrough`. Ported from the
+  proving ground's own console, where the owner asked for both. `selftest/speed.mjs` proves each kind of miss.
+- `harness.config.json` takes an optional `speed`: `allowancePercent` (100 to 1000, default 150), `slackMinutes` (0 to
+  240, default 10), `doubleGreenPercent` (0 to 100, default 98). A value out of range stops the config check.
+- The Admin holds requirements channels (`CHANNELS.md`, rule P-35) as a tile, `/channels.html`
+  (`admin/channels.mjs`): the owner's seed, the contract an agent drafts, the owner's approval, drop, close and reopen
+  (each with a fresh authenticator code), notes, pull requests (marked when noted before approval), and a merge and
+  deploy noted by the console's own runs. An agent opens one only by quoting the owner with where and when. Each channel
+  is its own 0600 file under `channels/`, written alone; details older than 5 days fold into counts. New capabilities
+  `channels:read` and `channels:write` (the owner; agents with their key).
+- The Admin's Releases tile, `/releases.html` (`admin/releases.mjs`, `releases:read`): the major releases read from the
+  release notes the project already writes (`RELEASE_NOTES.md` and the release notes part of each `docs/changes/` file;
+  `harness.config.json` `releases` to change them), with why each is major, never a second copy.
+- A device size walk, `adaptive/` (the Adaptive Framework): every page of a project with a screen opened in Chromium as
+  each phone (upright and sideways, with its safe-area insets), tablet, laptop and desktop in `devices.json`, measured
+  against the framework's rules, photographed, and ranked in a report; exit 1 on anything that blocks use, so it can
+  be a suite (`check:devices`). It is the kit's device review point at the precheck and before a merge; headsets stay
+  with `vr/`. Written by the proving ground's generator from its own framework, so never edited in the kit.
+- Device review is set up and shown for you: the setup page's new Device review step finds a project's pages (an
+  `index.html` in public, static, www, dist, build, site, web, src, app or the top) and writes `adaptive.config.mjs`
+  (never over yours), the `check:devices` script and suite, and `adaptive-report/` in `.gitignore`, so every precheck
+  and gate walks the devices; a project with no pages has nothing to do. The Admin's new Device review tile
+  (`/devices.html`, `admin/devices.mjs`, `devices:read`) shows the last walk's pictures and findings by device and
+  screen, and the VR checks' headset pictures when kept in `vr-report/`.
+
+By hand:
+- To review devices: copy `adaptive/adaptive.config.example.mjs` to `adaptive.config.mjs`, describe your pages, and add
+  the `check:devices` suite (`adaptive/README.md`). Set `speed` or `releases` in `harness.config.json` only to change their defaults. An `admin.tiles.json` that
+  lists `off` tiles keeps them off; the two new tiles are on unless listed there.
+
+## 2.3.0, 2026-12-11
+
+Files: sha256 8f0e80fd3cba389db20ee58c222cb27c92b3386f9cf795ff5de4efb73c827dd0
+
+What changed:
+- Speech (`harness/speech/`, optional): offline text to speech for a project's apps, spoken walkthroughs and narrated
+  reports. `npm run harness:speech -- install` downloads the pinned engine once (about 470 MB): Kokoro 82M v1.0 in full
+  precision (Apache 2.0), ONNX Runtime 1.31.1 for Node, CPU only (MIT), and phonemizer 1.2.1 (Apache 2.0, carrying
+  eSpeak NG, GPL-3.0-or-later). Every address, size and SHA-256, and every kept file's SHA-256 per platform, is in
+  `pins.json`; a download off its hosts, past its size or with the wrong hash is refused before it is opened; no package
+  install script runs; DirectML (not open source) is left out. Then `say "text" --out file.wav`, or `openSpeaker()`
+  from code, with no network and no key. The steps follow kokoro-onnx 0.6.1, so the voice matches what its Python
+  package makes from the same text. `selftest/speech.mjs` proves the pins, the readers and the text steps.
+
+By hand:
+- The script `"harness:speech": "node harness/speech/cli.mjs"` if the installer did not add it. Nothing else; nothing
+  downloads until someone runs the install.
+
+## 2.2.1, 2026-12-11
+
+Files: sha256 28ef4c8e7c068c874305e42e61799218be71c09aeccb20b0e22b11541a8cdb37
+
+What changed:
+- The precheck fetches the default branch before it measures what changed. A checkout that fetched only its own
+  branch kept an old `origin/<default>`, so a change that already held the newest default branch was measured against
+  the one before and ran far more suites than it needed. A run that reports now fetches
+  `origin/<defaultBranch>` first; a failed fetch only warns, since an older base can only pick more suites, never
+  fewer. `--base`, `--all`, a named suite, `--dry` and `--no-send` fetch nothing. No rule changes.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.2.1).
+
+## 2.2.0, 2026-12-11
+
+Files: sha256 6ace596685509d9613e8e727dd12be4c863be74f698023816a3f652f9ea966d6
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit 505d56e (2.1.1 took them at 186a8e3): 974 rules kept, 61
+  left out because they name this project's own characters or places. New among them: a hidden throw prop is not
+  gripped (L1064), and a shape reference is checked against the art outline before it is used, any single part past
+  the outline failing it rather than being averaged away (L1065). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay at 186a8e3.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.2.0).
+
+## 2.1.1, 2026-12-11
+
+Files: sha256 5d2b471ad90bd5f07ee78594c362d72a45db3059e465044e1a12dfed3c0c9783
+
+What changed:
+- Amazing3D follows Character Rig Kit 186a8e3 (kit moves 1.53.0): creature walk and run keep every sole planted while
+  it is down, each sole moving back at one even speed (kit L1063), and `creatureGait(rig, 'walk' | 'run')` gives the
+  figure's own ground speed (`speed`, `heights` per second), so a game can pace its steps to how fast the figure
+  crosses the ground. The rules and the studio's copies of the moves follow.
+
+By hand:
+- Copy `amazing3d/studio/moves.js`, `amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`,
+  `amazing3d/rules.json` and `amazing3d/source.json`. Restore the previous copies to roll back.
+
+## 2.1.0, 2026-12-10
+
+Files: sha256 7b9539808744a8a2537190646ff4510bff90fd6bfde0943192999a2f1c73f0d6
+
+What changed:
+- Ask the harness (W-20): `npm run harness:ask -- "<question>"` answers from your rules with the lessons and guide
+  sections that hold the answer, a few hundred bytes instead of whole files. It is a search with the pinned Avalon
+  engine (`ai/avalon.js`, the help chat's copy, Apache 2.0): offline, no AI call, no key, no network. What it reads is
+  `harness.ask.json`, made at install when absent.
+- A local model as an AI provider (W-21): `local` in `ai.roles.json` sends a role to a model server on your own
+  machine or private network that speaks Chat Completions (LM Studio, for one). Only `localhost`, `::1` and private
+  numeric addresses are taken; a token is required (`LOCAL_AI_TOKEN` by default) and no tools are ever sent. Rules
+  still decide first; a model only advises (R-5).
+- Notes never wake a scoped suite (P-38): `scope-skip.mjs` reads a `notes` list (release notes, lessons, handoffs) and
+  a change there no longer counts as touching a feature, even when its words name it.
+- Idle suites together (T-39): `suite-cost.mjs together` moves the needs-idle suites into one block right after the
+  always-run ones, so the machine drains once, not once a suite at the end; the gate template pipes its order through it.
+- The chooser's records are trusted in parallel (P-39): `proven-gate.mjs` reads each record's key files at once and
+  caches each commit's, so choosing what to run is quicker, with the same answer. 147 rules.
+- The manuals' last page says where the kit was proven and links to it, with a button to play it.
+
+By hand:
+- Nothing you keep is overwritten. Replace `harness/` as usual (`UPGRADE.md`, version 2.1.0). To get Ask the harness,
+  add the script `"harness:ask": "node harness/bin/harness-ask.mjs"` if the installer did not, and list your own
+  guides in `harness.ask.json`. To use the idle block, compare your `.github/workflows/harness.yml` with
+  `harness/templates/harness.yml` (one changed line). To use a local model, see `harness/ai/README.md`.
+
 ## 2.0.0, 2026-12-10
 
 Files: sha256 6cef0158f05c02e9427c7488b49ef80cc4fe339a7ffda7c392718ee69f2a44ec

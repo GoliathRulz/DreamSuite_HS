@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-updates-roll-back"
+description = "Enables the updates_roll_back command without any pre-configured scope."
+commands.allow = ["updates_roll_back"]
+
+[[permission]]
+identifier = "deny-updates-roll-back"
+description = "Denies the updates_roll_back command without any pre-configured scope."
+commands.deny = ["updates_roll_back"]
