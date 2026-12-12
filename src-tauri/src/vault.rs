@@ -37,7 +37,9 @@ pub const KDF: Kdf = Kdf { m_kib: 64 * 1024, t: 3, p: 4 };
 struct File { format: String, v: u32, kdf: Kdf, salt: String, nonce: String, ct: String }
 
 #[derive(Serialize, Deserialize, Default)]
-struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, String> }
+struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, String>,
+    /// SHA-256 of each unused recovery code (Goliath, 2026-12-12: "a way to re-establish 2FA if something broke").
+    #[serde(default)] recovery: Vec<String> }
 
 impl Drop for Data {
     fn drop(&mut self) {
@@ -58,7 +60,7 @@ pub struct Vault {
 }
 
 #[derive(Serialize, Debug, PartialEq)]
-pub struct Status { pub exists: bool, pub open: bool, pub names: Vec<String>, pub wait_s: u64 }
+pub struct Status { pub exists: bool, pub open: bool, pub names: Vec<String>, pub wait_s: u64, pub recovery_left: usize }
 
 #[derive(Serialize)]
 pub struct Enrol {
@@ -68,11 +70,57 @@ pub struct Enrol {
     /// shapes, so no markup made here is ever parsed by the page.
     pub qr_size: usize,
     pub qr: String,
+    /// One-time recovery codes, shown once (a new vault, or a new authenticator set-up); empty otherwise.
+    #[serde(default)] pub recovery: Vec<String>,
 }
 
 fn now_unix() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
-fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
+/// A new passphrase (Goliath, 2026-12-12: "a way to prevent from the weird special character from being allowed"):
+/// 12 to 256 characters a standard keyboard types the same way everywhere: letters A to Z, digits, spaces and the
+/// printable ASCII symbols. Accented letters, emoji, curly quotes and invisible characters are refused, and so are
+/// spaces at either end (easy to add or lose without seeing it). Opening an older vault still takes what it was made with.
+pub fn pass_ok(pass: &str) -> Result<(), String> {
+    let n = pass.chars().count();
+    if n < PASS_MIN { return Err(format!("Use a passphrase of at least {PASS_MIN} characters.")); }
+    if n > PASS_MAX { return Err(format!("Use a passphrase of at most {PASS_MAX} characters.")); }
+    if let Some(c) = pass.chars().find(|c| !(' '..='~').contains(c)) {
+        let what = if c.is_whitespace() || c.is_control() { "an invisible character".to_string() } else { format!("\"{c}\"") };
+        return Err(format!("The passphrase has {what}, which not every keyboard types the same way. Use letters A to Z, digits, spaces and the symbols on a standard keyboard."));
+    }
+    if pass.starts_with(' ') || pass.ends_with(' ') { return Err("Take out the space at the start or end of the passphrase.".into()); }
+    Ok(())
+}
+
+pub const RECOVERY_COUNT: usize = 10;
+
+/// Ten recovery codes, each 12 letters and digits (60 bits) in three groups, and their SHA-256 for the vault.
+fn recovery_codes() -> Result<(Vec<String>, Vec<String>), String> {
+    let mut shown = Vec::new(); let mut kept = Vec::new();
+    for _ in 0..RECOVERY_COUNT {
+        let b: [u8; 8] = random()?;
+        let c: String = base32::encode(base32::Alphabet::Rfc4648 { padding: false }, &b).chars().take(12).collect();
+        kept.push(recovery_hash(&c));
+        shown.push(format!("{}-{}-{}", &c[0..4], &c[4..8], &c[8..12]));
+    }
+    Ok((shown, kept))
+}
+
+fn recovery_hash(c: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let norm: String = c.chars().filter(|x| x.is_ascii_alphanumeric()).map(|x| x.to_ascii_uppercase()).collect();
+    hex::encode(Sha256::digest(norm.as_bytes()))
+}
+
+fn enrol_for(b32: &str, account: &str, recovery: Vec<String>) -> Result<Enrol, String> {
+    let uri = totp::uri(b32, account);
+    let qr = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| format!("QR code: {e}"))?;
+    let qr_size = qr.width();
+    let modules: String = qr.to_colors().iter().map(|c| if *c == qrcode::Color::Dark { '1' } else { '0' }).collect();
+    Ok(Enrol { secret: b32.to_string(), uri, qr_size, qr: modules, recovery })
+}
+
+pub(crate) fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
     let params = Params::new(kdf.m_kib, kdf.t, kdf.p, Some(32)).map_err(|e| format!("vault settings: {e}"))?;
     let mut out = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
@@ -98,6 +146,8 @@ pub(crate) fn valid_name(n: &str) -> bool {
 
 impl Vault {
     pub fn new(path: PathBuf) -> Self { Self::with_kdf(path, KDF) }
+    /// Where quick unlock (quick.rs) keeps its wrapped copies: beside the vault file.
+    pub fn quick_path(&self) -> PathBuf { self.path.with_file_name(crate::quick::FILE) }
     pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self { Vault { path, kdf, open: None, pending: None, fails: 0, wait_until: None } }
 
     fn idle_check(&mut self) { if self.open.as_ref().map(|o| o.last.elapsed() > IDLE).unwrap_or(false) { self.lock(); } }
@@ -128,6 +178,7 @@ impl Vault {
             open: self.open.is_some(),
             names: self.open.as_ref().map(|o| o.data.keys.keys().cloned().collect()).unwrap_or_default(),
             wait_s: self.waiting(),
+            recovery_left: self.open.as_ref().map(|o| o.data.recovery.len()).unwrap_or(0),
         }
     }
 
@@ -135,20 +186,16 @@ impl Vault {
     /// until the user types a code from their app (step 2, `confirm`). Nothing is written before that.
     pub fn create(&mut self, pass: &str, account: &str) -> Result<Enrol, String> {
         if self.path.exists() { return Err("A vault already exists. Open it instead.".into()); }
-        let n = pass.chars().count();
-        if n < PASS_MIN { return Err(format!("Use a passphrase of at least {PASS_MIN} characters.")); }
-        if n > PASS_MAX { return Err(format!("Use a passphrase of at most {PASS_MAX} characters.")); }
+        pass_ok(pass)?;
         let salt: [u8; 16] = random()?;
         let key = derive(pass, &salt, self.kdf)?;
         let secret: Zeroizing<[u8; 20]> = Zeroizing::new(random()?);
         let b32 = base32::encode(base32::Alphabet::Rfc4648 { padding: false }, secret.as_ref());
-        let uri = totp::uri(&b32, account);
-        let qr = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| format!("QR code: {e}"))?;
-        let qr_size = qr.width();
-        let modules: String = qr.to_colors().iter().map(|c| if *c == qrcode::Color::Dark { '1' } else { '0' }).collect();
-        let data = Data { totp: b32.clone(), totp_last: None, keys: BTreeMap::new() };
+        let (shown, kept) = recovery_codes()?;
+        let en = enrol_for(&b32, account, shown)?;
+        let data = Data { totp: b32, totp_last: None, keys: BTreeMap::new(), recovery: kept };
         self.pending = Some(Open { key, kdf: self.kdf, salt, data, last: Instant::now() });
-        Ok(Enrol { secret: b32, uri, qr_size, qr: modules })
+        Ok(en)
     }
 
     /// Step 2: the first code from the user's authenticator app proves it is set up; then the vault is written, open.
@@ -166,17 +213,40 @@ impl Vault {
         Ok(())
     }
 
-    pub fn unlock(&mut self, pass: &str, code: &str) -> Result<(), String> {
-        self.gate()?;
+    fn read_file(&self) -> Result<(File, [u8; 16]), String> {
         let raw = std::fs::read_to_string(&self.path).map_err(|_| "No vault yet. Make one first.".to_string())?;
         let f: File = serde_json::from_str(&raw).map_err(|_| "The vault file is damaged.".to_string())?;
         if f.format != FORMAT || f.v != 1 { return Err("This vault was made by another version.".into()); }
         if f.kdf.m_kib < 8 * 1024 && self.kdf == KDF { return Err("The vault's settings are weaker than this app allows.".into()); }
         let salt: [u8; 16] = hex::decode(&f.salt).ok().and_then(|v| v.try_into().ok()).ok_or("The vault file is damaged.")?;
+        Ok((f, salt))
+    }
+
+    pub fn unlock(&mut self, pass: &str, code: &str) -> Result<(), String> {
+        self.gate()?;
+        let (f, salt) = self.read_file()?;
+        let key = derive(pass, &salt, f.kdf)?;
+        self.open_with(f, salt, key, code)
+    }
+
+    /// Quick unlock (quick.rs): the vault's own derived key, unwrapped by Windows Hello or the vault PIN, plus a fresh
+    /// authenticator code, exactly as the passphrase path checks it.
+    pub fn unlock_with_key(&mut self, key: Zeroizing<[u8; 32]>, code: &str) -> Result<(), String> {
+        self.gate()?;
+        let (f, salt) = self.read_file()?;
+        self.open_with(f, salt, key, code)
+    }
+
+    /// The open vault's derived key, for quick unlock to wrap (only while the vault is open).
+    pub fn vault_key(&mut self) -> Option<Zeroizing<[u8; 32]>> {
+        self.idle_check();
+        self.open.as_ref().map(|o| Zeroizing::new(*o.key))
+    }
+
+    fn open_with(&mut self, f: File, salt: [u8; 16], key: Zeroizing<[u8; 32]>, code: &str) -> Result<(), String> {
         let nonce = hex::decode(&f.nonce).map_err(|_| "The vault file is damaged.")?;
         let ct = hex::decode(&f.ct).map_err(|_| "The vault file is damaged.")?;
         if nonce.len() != 12 { return Err("The vault file is damaged.".into()); }
-        let key = derive(pass, &salt, f.kdf)?;
         let cipher = Aes256Gcm::new_from_slice(key.as_ref()).map_err(|_| "vault key")?;
         let nonce_arr: [u8; 12] = nonce.as_slice().try_into().map_err(|_| "The vault file is damaged.")?;
         let plain = match cipher.decrypt(&Nonce::from(nonce_arr), Payload { msg: &ct, aad: &aad(f.kdf, &f.salt) }) {
@@ -194,6 +264,71 @@ impl Vault {
         self.save(&o)?;
         self.open = Some(o);
         Ok(())
+    }
+
+    /// A new passphrase for the open vault: the current one and a fresh code first. A new salt and key; the keys inside
+    /// are sealed again under it. Quick unlock copies (quick.rs) wrap the old key, so the caller removes them.
+    pub fn change_pass(&mut self, old: &str, new: &str, code: &str) -> Result<(), String> {
+        self.gate()?;
+        pass_ok(new)?;
+        let (kdf, salt, key) = { let o = self.open.as_ref().ok_or("Open the vault first.")?; (o.kdf, o.salt, Zeroizing::new(*o.key)) };
+        let was = derive(old, &salt, kdf)?;
+        if was.iter().zip(key.iter()).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0 { return Err(self.failed()); }
+        self.step_up(code)?;
+        let salt: [u8; 16] = random()?;
+        let key = derive(new, &salt, self.kdf)?;
+        let o = self.open.as_mut().ok_or("Open the vault first.")?;
+        o.key = key; o.salt = salt; o.kdf = self.kdf;
+        let o = self.open.take().ok_or("Open the vault first.")?;
+        let r = self.save(&o);
+        self.open = Some(o);
+        r
+    }
+
+    /// The authenticator app was lost (a new phone, the app removed): the passphrase and one unused recovery code open the
+    /// way to a new authenticator set-up. The vault is not opened: a new secret and new recovery codes are held until a
+    /// code from the newly set-up app is confirmed (`confirm`), and only then written; the old secret stops working.
+    pub fn reenrol(&mut self, pass: &str, recovery: &str, account: &str) -> Result<Enrol, String> {
+        self.gate()?;
+        let (f, salt) = self.read_file()?;
+        let key = derive(pass, &salt, f.kdf)?;
+        let nonce: [u8; 12] = hex::decode(&f.nonce).ok().and_then(|v| v.try_into().ok()).ok_or("The vault file is damaged.")?;
+        let ct = hex::decode(&f.ct).map_err(|_| "The vault file is damaged.")?;
+        let cipher = Aes256Gcm::new_from_slice(key.as_ref()).map_err(|_| "vault key")?;
+        let plain = match cipher.decrypt(&Nonce::from(nonce), Payload { msg: &ct, aad: &aad(f.kdf, &f.salt) }) { Ok(p) => Zeroizing::new(p), Err(_) => return Err(self.failed()) };
+        let mut data: Data = serde_json::from_slice(&plain).map_err(|_| "The vault file is damaged.".to_string())?;
+        let h = recovery_hash(recovery);
+        let Some(at) = data.recovery.iter().position(|x| *x == h) else {
+            return Err(if data.recovery.is_empty() { "This vault has no recovery codes. Without your authenticator app the only way on is Forgot your passphrase? (a new, empty vault).".to_string() } else { self.failed() });
+        };
+        data.recovery.remove(at);
+        let secret: Zeroizing<[u8; 20]> = Zeroizing::new(random()?);
+        let b32 = base32::encode(base32::Alphabet::Rfc4648 { padding: false }, secret.as_ref());
+        let (shown, kept) = recovery_codes()?;
+        let en = enrol_for(&b32, account, shown)?;
+        data.totp = b32; data.totp_last = None; data.recovery = kept;
+        self.lock();
+        self.pending = Some(Open { key, kdf: f.kdf, salt, data, last: Instant::now() });
+        Ok(en)
+    }
+
+    /// New recovery codes for the open vault (a fresh code first); the old ones stop working. Shown once.
+    pub fn new_recovery(&mut self, code: &str) -> Result<Vec<String>, String> {
+        self.step_up(code)?;
+        let (shown, kept) = recovery_codes()?;
+        let mut o = self.open.take().ok_or("Open the vault first.")?;
+        o.data.recovery = kept;
+        let r = self.save(&o);
+        self.open = Some(o);
+        r.map(|_| shown)
+    }
+
+
+    /// Forgot the passphrase: the vault cannot be opened, so the only way on is a new, empty one. Deletes the file.
+    pub fn forget(&mut self) -> Result<(), String> {
+        self.lock();
+        self.fails = 0; self.wait_until = None;
+        match std::fs::remove_file(&self.path) { Ok(()) => Ok(()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(e) => Err(format!("cannot delete the vault: {e}")) }
     }
 
     pub fn lock(&mut self) { self.open = None; self.pending = None; }
@@ -282,6 +417,10 @@ mod tests {
         let p = tmp("round");
         let mut v = Vault::with_kdf(p.clone(), FAST);
         assert!(v.create("short", "me").is_err(), "a short passphrase is refused");
+        for bad in ["passphrase with é accent", "curly “quotes” passphrase", " leading space pass", "trailing space pass ", "tab\tinside passphrase", "emoji 🙂 passphrase!"] {
+            assert!(pass_ok(bad).is_err(), "{bad}");
+        }
+        assert!(pass_ok("Correct horse #9 battery!").is_ok());
         let e = v.create("correct horse battery", "me").unwrap();
         assert_eq!(e.qr.len(), e.qr_size * e.qr_size);
         assert!(e.qr.bytes().all(|b| b == b'0' || b == b'1'));
@@ -296,6 +435,53 @@ mod tests {
         let mut w = Vault::with_kdf(p.clone(), FAST);
         assert!(w.unlock("wrong passphrase!", &code_now(&e.secret, 0)).is_err());
         w.unlock("correct horse battery", &code_now(&e.secret, 1)).expect_err("a code already used is refused");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn change_the_passphrase_open_with_the_key_and_forget() {
+        let p = tmp("change");
+        let mut v = Vault::with_kdf(p.clone(), FAST);
+        let e = v.create("correct horse battery", "me").unwrap();
+        v.confirm(&code_now(&e.secret, 0)).unwrap();
+        let old_key = v.vault_key().unwrap();
+        assert!(v.change_pass("wrong old passphrase", "new staple battery 9", &code_now(&e.secret, 1)).is_err(), "the old passphrase must match");
+        assert!(v.change_pass("correct horse battery", "new “staple” battery", &code_now(&e.secret, 1)).is_err(), "the new one follows the rule");
+        v.change_pass("correct horse battery", "new staple battery 9", &code_now(&e.secret, 1)).unwrap();
+        assert_ne!(*v.vault_key().unwrap(), *old_key, "a new key under the new passphrase");
+        let new_key = v.vault_key().unwrap();
+        v.lock();
+        let mut w = Vault::with_kdf(p.clone(), FAST);
+        assert!(w.unlock_with_key(old_key, "000000").is_err(), "the old key no longer opens it");
+        let mut x = Vault::with_kdf(p.clone(), FAST);
+        assert!(x.unlock_with_key(new_key, "000000").is_err(), "the right key still needs a good code");
+        x.forget().unwrap();
+        assert!(!p.exists() && !x.status().exists);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn recovery_codes_set_up_a_new_authenticator() {
+        let p = tmp("recover");
+        let mut v = Vault::with_kdf(p.clone(), FAST);
+        let e = v.create("correct horse battery", "me").unwrap();
+        assert_eq!(e.recovery.len(), RECOVERY_COUNT);
+        v.confirm(&code_now(&e.secret, 0)).unwrap();
+        v.set("RENDER_KEY", "rnd_value_123", &code_now(&e.secret, 1)).unwrap();
+        assert!(!std::fs::read_to_string(&p).unwrap().contains(&e.recovery[0]), "codes are sealed, and only as hashes");
+        v.lock();
+        let mut w = Vault::with_kdf(p.clone(), FAST);
+        assert!(w.reenrol("correct horse battery", "AAAA-BBBB-CCCC", "me").is_err(), "a made-up code fails");
+        assert!(w.reenrol("wrong passphrase!!", &e.recovery[0], "me").is_err(), "the passphrase is needed too");
+        let typed = e.recovery[0].to_lowercase().replace('-', " ");
+        let n = w.reenrol("correct horse battery", &typed, "me").unwrap();
+        assert_ne!(n.secret, e.secret);
+        assert_eq!(n.recovery.len(), RECOVERY_COUNT);
+        w.confirm(&code_now(&n.secret, 0)).unwrap();
+        assert_eq!(w.status().names, vec!["RENDER_KEY".to_string()], "the keys came through");
+        w.lock();
+        let mut x = Vault::with_kdf(p.clone(), FAST);
+        assert!(x.reenrol("correct horse battery", &e.recovery[1], "me").is_err(), "old codes stop working with the new set-up");
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 

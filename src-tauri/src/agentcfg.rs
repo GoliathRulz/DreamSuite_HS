@@ -1,0 +1,261 @@
+//! CONNECT BUTTONS (Goliath, 2026-12-12, card "Yes, a Connect button per agent"): the app adds its own MCP entry,
+//! `dreamsuite-keys` = this app with `--mcp`, to an agent's settings file, so the user never types a path.
+//! Only three fixed files, each at the place its maker documents; the page names an agent, never a path:
+//!  - Claude desktop app: %APPDATA%\Claude\claude_desktop_config.json (modelcontextprotocol.io, "Connect to local MCP
+//!    servers"), JSON `mcpServers`.
+//!  - Codex: %USERPROFILE%\.codex\config.toml (OpenAI Codex docs, "Model Context Protocol"), table `[mcp_servers.<name>]`
+//!    with `command` and `args`.
+//!  - LM Studio: %USERPROFILE%\.lmstudio\mcp.json (LM Studio docs as quoted in lmstudio-bug-tracker issue 1371), JSON
+//!    `mcpServers` in Cursor's notation.
+//! Safety: the agent's folder must already exist (the agent is installed); the file, if there, must parse, must not be a
+//! link and must be under 1 MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the
+//! old file is kept beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
+use std::path::{Path, PathBuf};
+
+pub const NAME: &str = "dreamsuite-keys";
+const MAX: u64 = 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Agent { Claude, Codex, LmStudio }
+
+impl Agent {
+    pub fn from_id(id: &str) -> Option<Agent> {
+        match id { "claude" => Some(Agent::Claude), "codex" => Some(Agent::Codex), "lmstudio" => Some(Agent::LmStudio), _ => None }
+    }
+    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::LmStudio => "lmstudio" } }
+    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::LmStudio => "LM Studio" } }
+    /// The agent's folder and settings file, from the OS's own folders (never from the page).
+    pub fn place(self) -> Option<(PathBuf, PathBuf)> {
+        let (dir, file) = match self {
+            Agent::Claude => (dirs::config_dir()?.join("Claude"), "claude_desktop_config.json"),
+            Agent::Codex => (dirs::home_dir()?.join(".codex"), "config.toml"),
+            Agent::LmStudio => (dirs::home_dir()?.join(".lmstudio"), "mcp.json"),
+        };
+        let f = dir.join(file);
+        Some((dir, f))
+    }
+}
+
+/// One agent's light: `off` (grey, not set up), `on` (green, set up and pointing at this app), `bad` (red, set up but
+/// broken; `reason` says why).
+#[derive(serde::Serialize, Debug)]
+pub struct State { pub id: &'static str, pub title: &'static str, pub installed: bool, pub status: &'static str, pub reason: String, pub file: String }
+
+fn read_small(f: &Path) -> Result<Option<String>, String> {
+    match std::fs::symlink_metadata(f) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("cannot read the settings file: {e}")),
+        Ok(m) if m.file_type().is_symlink() || !m.is_file() => Err("The settings file is a link or not a file, so the app leaves it alone.".into()),
+        Ok(m) if m.len() > MAX => Err("The settings file is larger than 1 MiB, so the app leaves it alone.".into()),
+        Ok(_) => std::fs::read_to_string(f).map(Some).map_err(|e| format!("cannot read the settings file: {e}")),
+    }
+}
+
+/// The new text of the settings file with our entry set (or None when it is already exactly ours).
+pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<String>, String> {
+    match agent {
+        Agent::Claude | Agent::LmStudio => {
+            let mut v: serde_json::Value = match old.map(str::trim).filter(|t| !t.is_empty()) {
+                Some(t) => serde_json::from_str(t).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone. Fix it or use Copy instead.".to_string())?,
+                None => serde_json::json!({}),
+            };
+            let root = v.as_object_mut().ok_or("The settings file is not a JSON object, so the app leaves it alone.")?;
+            let servers = root.entry("mcpServers").or_insert_with(|| serde_json::json!({}));
+            let servers = servers.as_object_mut().ok_or("Its mcpServers is not an object, so the app leaves it alone.")?;
+            let want = serde_json::json!({ "command": exe, "args": ["--mcp"] });
+            if servers.get(NAME) == Some(&want) { return Ok(None); }
+            servers.insert(NAME.into(), want);
+            Ok(Some(serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n"))
+        }
+        Agent::Codex => {
+            let mut doc: toml_edit::DocumentMut = old.unwrap_or("").parse().map_err(|_| "Codex's config.toml does not read as TOML, so the app leaves it alone. Fix it or use Copy instead.".to_string())?;
+            let before = doc.to_string();
+            if !doc.contains_key("mcp_servers") { let mut t = toml_edit::Table::new(); t.set_implicit(true); doc.insert("mcp_servers", toml_edit::Item::Table(t)); }
+            let servers = doc["mcp_servers"].as_table_mut().ok_or("Its mcp_servers is not a table, so the app leaves it alone.")?;
+            let mut t = toml_edit::Table::new();
+            t.insert("command", toml_edit::value(exe));
+            let mut a = toml_edit::Array::new(); a.push("--mcp");
+            t.insert("args", toml_edit::value(a));
+            servers.insert(NAME, toml_edit::Item::Table(t));
+            let after = doc.to_string();
+            Ok(if after == before { None } else { Some(after) })
+        }
+    }
+}
+
+/// The command our entry starts, when the file has one.
+pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String> {
+    match agent {
+        Agent::Claude | Agent::LmStudio => {
+            let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "its settings file is not valid JSON".to_string())?;
+            Ok(v.get("mcpServers").and_then(|m| m.get(NAME)).map(|e| e.get("command").and_then(|c| c.as_str()).unwrap_or("").to_string()))
+        }
+        Agent::Codex => {
+            let d: toml_edit::DocumentMut = text.parse().map_err(|_| "its config.toml does not read as TOML".to_string())?;
+            Ok(d.get("mcp_servers").and_then(|m| m.get(NAME)).map(|e| e.get("command").and_then(|c| c.as_str()).unwrap_or("").to_string()))
+        }
+    }
+}
+
+pub fn state(agent: Agent, exe: &str) -> State {
+    let Some((dir, f)) = agent.place() else {
+        return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new() };
+    };
+    let installed = dir.is_dir();
+    let (status, reason) = if !installed { ("off", format!("Not installed here (no {} folder).", dir.display())) } else {
+        match read_small(&f) {
+            Err(e) => ("bad", e),
+            Ok(None) => ("off", "Not connected yet.".to_string()),
+            Ok(Some(t)) => match entry_command(agent, &t) {
+                Err(e) => ("bad", format!("{} cannot be read: {e}. Fix the file, or press Reconnect after fixing it.", agent.title())),
+                Ok(None) => ("off", "Not connected yet.".to_string()),
+                Ok(Some(c)) if c == exe => ("on", "Connected. Restart it after connecting so it starts dreamsuite-keys.".to_string()),
+                Ok(Some(c)) if c.is_empty() => ("bad", "Its dreamsuite-keys entry has no command.".to_string()),
+                Ok(Some(c)) => ("bad", format!("Its dreamsuite-keys entry starts {c}, not this app (an older install?). Reconnect points it here.")),
+            },
+        }
+    };
+    State { id: agent.id(), title: agent.title(), installed, status, reason, file: f.display().to_string() }
+}
+
+/// The file's text without our entry (or None when it has none). Everything else is kept.
+pub fn without(agent: Agent, text: &str) -> Result<Option<String>, String> {
+    match agent {
+        Agent::Claude | Agent::LmStudio => {
+            let mut v: serde_json::Value = serde_json::from_str(text).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone.".to_string())?;
+            let Some(m) = v.get_mut("mcpServers").and_then(|m| m.as_object_mut()) else { return Ok(None) };
+            if m.remove(NAME).is_none() { return Ok(None); }
+            Ok(Some(serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n"))
+        }
+        Agent::Codex => {
+            let mut d: toml_edit::DocumentMut = text.parse().map_err(|_| "Codex's config.toml does not read as TOML, so the app leaves it alone.".to_string())?;
+            let Some(m) = d.get_mut("mcp_servers").and_then(|m| m.as_table_mut()) else { return Ok(None) };
+            if m.remove(NAME).is_none() { return Ok(None); }
+            Ok(Some(d.to_string()))
+        }
+    }
+}
+
+fn write_with_backup(f: &Path, old: Option<&str>, new: &str) -> Result<(), String> {
+    if let Some(o) = old {
+        let mut b = f.to_path_buf().into_os_string(); b.push(".dreamsuite-backup");
+        std::fs::write(PathBuf::from(b), o).map_err(|e| format!("cannot keep a backup, so nothing was changed: {e}"))?;
+    }
+    let mut t = f.to_path_buf().into_os_string(); t.push(".dreamsuite-tmp");
+    let t = PathBuf::from(t);
+    std::fs::write(&t, new).map_err(|e| format!("cannot write the settings file: {e}"))?;
+    std::fs::rename(&t, f).map_err(|e| { let _ = std::fs::remove_file(&t); format!("cannot write the settings file: {e}") })
+}
+
+/// Removes only our entry; everything else in the file stays as it is now.
+pub fn disconnect(agent: Agent) -> Result<String, String> {
+    let (_, f) = agent.place().ok_or("This computer's user folders could not be found.")?;
+    let Some(old) = read_small(&f)? else { return Ok(format!("{} was not connected.", agent.title())) };
+    let Some(new) = without(agent, &old)? else { return Ok(format!("{} was not connected.", agent.title())) };
+    write_with_backup(&f, Some(&old), &new)?;
+    Ok(format!("{} is disconnected. Restart it so it stops dreamsuite-keys.", agent.title()))
+}
+
+/// Adds the entry. Returns what happened, in words for the page.
+pub fn connect(agent: Agent, exe: &str) -> Result<String, String> {
+    let (dir, f) = agent.place().ok_or("This computer's user folders could not be found.")?;
+    if !dir.is_dir() { return Err(format!("{} does not look installed here (no {} folder). Install it and open it once, then try again.", agent.title(), dir.display())); }
+    let old = read_small(&f)?;
+    let Some(new) = merged(agent, old.as_deref(), exe)? else { return Ok(format!("{} was already connected.", agent.title())); };
+    write_with_backup(&f, old.as_deref(), &new)?;
+    Ok(format!("{} is connected. Restart it so it starts dreamsuite-keys.", agent.title()))
+}
+
+/// Test connection: runs the command saved in the agent's file exactly as the agent would (only when it is this app's
+/// own path, so a changed file can never make the app run something else), does the MCP handshake, lists the tools and
+/// calls list_key_actions, which asks the running app over its bridge. Each step names itself when it fails.
+pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let (_, f) = agent.place().ok_or("This computer's user folders could not be found.")?;
+    let text = read_small(&f)?.ok_or_else(|| format!("Step 1 failed: {} is not connected yet. Press Connect.", agent.title()))?;
+    let cmd = entry_command(agent, &text).map_err(|e| format!("Step 1 failed: {e}."))?.ok_or_else(|| format!("Step 1 failed: {} has no dreamsuite-keys entry. Press Connect.", agent.title()))?;
+    if cmd != exe { return Err(format!("Step 1 failed: the entry starts {cmd}, not this app. Press Reconnect.")); }
+    if !Path::new(&cmd).is_file() { return Err("Step 1 failed: the app's own file was not found at its path.".into()); }
+    let mut c = std::process::Command::new(&cmd);
+    c.arg("--mcp").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+    let mut child = c.spawn().map_err(|e| format!("Step 2 failed: the command did not start: {e}"))?;
+    let mut input = child.stdin.take().ok_or("Step 2 failed: no input")?;
+    let out = child.stdout.take().ok_or("Step 2 failed: no output")?;
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || { for l in BufReader::new(out).lines().map_while(Result::ok) { if tx.send(l).is_err() { break; } } });
+    let msgs = [
+        serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "dreamsuite-test", "version": "1" } } }),
+        serde_json::json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+        serde_json::json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        serde_json::json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "list_key_actions", "arguments": {} } }),
+    ];
+    let mut r = || -> Result<String, String> {
+        for m in &msgs { writeln!(input, "{m}").and_then(|_| input.flush()).map_err(|e| format!("Step 2 failed: the command stopped: {e}"))?; }
+        let mut got = std::collections::HashMap::new();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while got.len() < 3 {
+            let left = until.saturating_duration_since(std::time::Instant::now());
+            let l = rx.recv_timeout(left).map_err(|_| format!("Step {} failed: no answer within 20 s.", 3 + got.len()))?;
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&l) { if let Some(id) = v.get("id").and_then(|i| i.as_i64()) { got.insert(id, v); } }
+        }
+        if got[&1].pointer("/result/serverInfo").is_none() { return Err("Step 3 failed: the MCP handshake gave no server info.".into()); }
+        let tools = got[&2].pointer("/result/tools").and_then(|t| t.as_array()).map(|a| a.len()).unwrap_or(0);
+        if tools != 2 { return Err(format!("Step 4 failed: expected 2 tools, got {tools}.")); }
+        let said = got[&3].pointer("/result/content/0/text").and_then(|t| t.as_str()).unwrap_or("");
+        if let Some(i) = said.find(crate::keyhand::NOT_RUNNING) { return Err(format!("Step 5 failed: {}", said[i..].trim())); }
+        Ok(format!("Test confirmed, operational: the {} entry starts this app, the MCP handshake works, both tools are there and this app answered.", agent.title()))
+    };
+    let res = r();
+    drop(input);
+    let _ = child.kill();
+    let _ = child.wait();
+    res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const EXE: &str = r"E:\DreamSuite\DreamSuite Harness Studio\dreamsuite-hs.exe";
+
+    #[test]
+    fn json_keeps_other_servers_and_settings() {
+        let old = r#"{"theme":"dark","mcpServers":{"fs":{"command":"npx","args":["-y","x"]}}}"#;
+        let new = merged(Agent::Claude, Some(old), EXE).unwrap().unwrap();
+        let v: serde_json::Value = serde_json::from_str(&new).unwrap();
+        assert_eq!(v["theme"], "dark");
+        assert_eq!(v["mcpServers"]["fs"]["command"], "npx");
+        assert_eq!(v["mcpServers"][NAME]["command"], EXE);
+        assert_eq!(v["mcpServers"][NAME]["args"][0], "--mcp");
+        assert_eq!(entry_command(Agent::Claude, &new).unwrap().as_deref(), Some(EXE));
+        let back = without(Agent::Claude, &new).unwrap().unwrap();
+        let b: serde_json::Value = serde_json::from_str(&back).unwrap();
+        assert!(b["mcpServers"].get(NAME).is_none() && b["mcpServers"]["fs"]["command"] == "npx" && b["theme"] == "dark");
+        assert!(without(Agent::Claude, &back).unwrap().is_none());
+        assert!(merged(Agent::Claude, Some(&new), EXE).unwrap().is_none(), "a second press changes nothing");
+        assert!(merged(Agent::LmStudio, None, EXE).unwrap().unwrap().contains(NAME));
+        assert!(merged(Agent::Claude, Some("{not json"), EXE).is_err());
+        assert!(merged(Agent::Claude, Some("[1]"), EXE).is_err());
+    }
+
+    #[test]
+    fn toml_keeps_the_rest_and_quotes_the_path() {
+        let old = "model = \"o4\"\n\n[mcp_servers.ctx]\ncommand = \"npx\"\nargs = [\"-y\"]\n";
+        let new = merged(Agent::Codex, Some(old), EXE).unwrap().unwrap();
+        assert!(new.starts_with("model = \"o4\""));
+        assert!(new.contains("[mcp_servers.ctx]"));
+        let d: toml_edit::DocumentMut = new.parse().unwrap();
+        assert_eq!(d["mcp_servers"][NAME]["command"].as_str(), Some(EXE));
+        assert_eq!(entry_command(Agent::Codex, &new).unwrap().as_deref(), Some(EXE));
+        let back = without(Agent::Codex, &new).unwrap().unwrap();
+        assert!(back.contains("[mcp_servers.ctx]") && !back.contains(NAME) && back.starts_with("model = \"o4\""));
+        assert!(merged(Agent::Codex, Some(&new), EXE).unwrap().is_none());
+        assert!(merged(Agent::Codex, Some("[[broken"), EXE).is_err());
+    }
+
+    #[test]
+    fn agents_are_a_fixed_list() {
+        for id in ["claude", "codex", "lmstudio"] { assert_eq!(Agent::from_id(id).unwrap().id(), id); }
+        assert!(Agent::from_id("../x").is_none());
+    }
+}

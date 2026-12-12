@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-quick-off"
+description = "Enables the vault_quick_off command without any pre-configured scope."
+commands.allow = ["vault_quick_off"]
+
+[[permission]]
+identifier = "deny-vault-quick-off"
+description = "Denies the vault_quick_off command without any pre-configured scope."
+commands.deny = ["vault_quick_off"]

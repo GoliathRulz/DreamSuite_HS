@@ -363,16 +363,50 @@ volume and has **Hear him**.
 
 ## 7. The key vault
 
-Your keys (GitHub, Render, AI providers) are sealed in one file on your computer, `vault.json` in the app's data folder.
+Your keys (GitHub, Render, email, your Admin) are sealed in one file on your computer, `vault.json` in the app's data
+folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits your authenticator app shows now.
 
-- **Making it:** Menu (or the padlock), Key vault, **Make your vault**. Pick a passphrase of at least 12 characters, scan
-  the QR code with your authenticator app, and type its 6-digit code to confirm.
-- **Opening it:** the passphrase and a code. It shuts by itself after 15 minutes without use.
-- **Adding or removing a key:** a name in capitals, digits and `_` (such as `GITHUB_TOKEN`), the value, and a fresh
-  code. Values go in and never come back to the window.
+- **Making it:** Menu (or the padlock), Key vault, **Make your vault**. Pick a passphrase: 12 to 256 characters,
+  letters, numbers, spaces and the symbols on a US keyboard (no emoji or accented letters, no space at the start or
+  end). Scan the QR code with your authenticator app, write down the 10 **recovery codes** it shows (once only), and
+  type a 2FA Auth Code to confirm.
+- **Opening it:** a 2FA Auth Code, plus one of: **Open with Windows Hello** (face, fingerprint or Windows PIN), **Open
+  with PIN** (your vault PIN) or your passphrase. It shuts by itself after 15 minutes without use.
+- **Adding a key:** under Add a key, pick it from the list (GITHUB_TOKEN, RENDER_DEPLOY_HOOK, RESEND_API_KEY,
+  HARNESS_KEY, or Another key to type a name). The steps to make that key at its service show underneath. Paste the
+  value, type a fresh 2FA Auth Code and press **Add or replace**. Values go in and never come back to the window.
+- **Removing a key:** type a fresh 2FA Auth Code in the box, then press the key's Remove.
+- **Vault settings** (open vault, at the bottom): turn Windows Hello on or off, set, change or turn off the vault PIN
+  (6 to 12 digits; 5 wrong PINs turn it off), change your passphrase (this turns quick unlock off; turn it on again
+  after), and make new recovery codes (the old ones stop working). Each needs a fresh 2FA Auth Code.
+- **Lost your authenticator app?** On the open screen, press it, then type your passphrase and one recovery code. Scan
+  the new QR code with your new app, write down the new recovery codes, and confirm with a code from the new app. Your
+  keys stay; the old authenticator stops working. A vault made before recovery codes existed has none: make them in
+  Vault settings now.
+- **Forgot your passphrase?** Nobody can open the vault without it. Press it on the open screen and type DELETE MY
+  VAULT: the vault (and its quick unlock) is deleted, and you make a new one and add your keys again.
 - **Wrong tries:** after 3, each try waits longer, up to 5 minutes.
 - **How it is sealed:** Argon2id (64 MiB, 3 passes, 4 lanes) turns the passphrase into a key; AES-256-GCM seals the
-  contents. Lose the passphrase and the keys cannot be recovered: keep it in your password manager.
+  contents. Windows Hello keeps a copy of that key wrapped by a key only this computer's Hello can unlock (held by the
+  security chip where there is one); the vault PIN keeps one wrapped by the PIN (Argon2id) and sealed to your Windows
+  account. Recovery codes are kept only as SHA-256 fingerprints inside the sealed vault.
+
+### Making each key
+
+**GITHUB_TOKEN** (a fine-grained personal access token): on github.com, your profile picture, Settings, Developer
+settings, Personal access tokens, Fine-grained tokens, Generate new token. Name it, pick an expiry, Repository access
+Only select repositories, and under Repository permissions set Contents and Pull requests to Read and write (GitHub
+adds Metadata, read-only). Generate and copy it at once: it is shown only once.
+
+**RENDER_DEPLOY_HOOK** (not a Render API key): on dashboard.render.com, open the service, Settings, Deploy Hook, and
+copy the URL (it starts `https://api.render.com/deploy/srv-`). If it leaks, Regenerate hook and save the new one.
+
+**RESEND_API_KEY**: on resend.com, API Keys, Create API Key, permission Sending access (it can only send email),
+optionally limited to your domain. Copy it at once (it starts `re_`). Then save the From and To addresses in Security,
+Agent keys.
+
+**HARNESS_KEY**: open the Admin, sign in, Console, Runner keys, make a key (it asks for an authenticator code) and copy
+it at once.
 
 ## 7b. Letting your agents use your keys
 
@@ -392,10 +426,18 @@ sends a command, a file path, an address or a key.
 
 They work on your workspace's projects folder (the project Set it up makes), on its current branch.
 
-**Connecting an agent.** Security, Agent keys shows a command that starts a small copy of this app with `--mcp`. Add it
-to your agent as an MCP server named dreamsuite-keys: in Claude Code, `claude mcp add dreamsuite-keys --` followed by
-the command; Codex and LM Studio take the same command in their own MCP settings. The agent then sees two tools,
-list_key_actions and run_key_action.
+**Connecting an agent.** Security, Agent keys lists the Claude desktop app, Codex and LM Studio, each with a light:
+grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
+starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
+agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.codex\config.toml`,
+`%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
+everything else in it alone. **Disconnect** removes only that entry; **Reconnect** points a broken entry back at this
+app. Restart the agent after either. **Test connection** starts the entry's command the way the agent does, does the
+MCP handshake, lists the tools and checks this app answers through it, then says "Test confirmed, operational" or which
+step failed. It proves the connection works; the agent loads it at its next start. A file that does not read, is a link
+or is over 1 MiB is left alone. For Claude Code, or to do it by hand, **How to connect by hand** has the steps and text
+to copy for each. You never run the command yourself; the agent starts it. When a key's last use failed (for example
+GitHub answered 401: the token expired or was deleted), Agent keys says so under the agents, with what to do.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
 your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
@@ -426,7 +468,7 @@ Optional, and off until you turn it on.
 **When it locks:** after 30 minutes with no mouse, key or touch; when you press **Lock now**; and every time the app
 starts. Runs keep going while it is locked. Nothing can be changed until you open it.
 
-**Opening it:** your PIN or passcode; or **Authenticator code** while the key vault is open; or **Vault passphrase**
+**Opening it:** your PIN or passcode; or **2FA Auth Code** while the key vault is open; or **Vault passphrase**
 with a code, which works any time and also opens the vault (use it if you forget the PIN).
 
 **Wrong tries:** after 3, each waits longer, up to 5 minutes, and a restart does not reset the wait.
@@ -499,20 +541,60 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 
 ## 11. How the app keeps you safe
 
-- The window can only call the commands listed in the app; it has no file, shell or network access of its own.
-- Commands take no paths, programs or flags from the window.
-- Every kit file is checked against a list built into the app before every run.
-- Keys stay in the vault; agents never read them.
-- Updates install only with the owner's signature.
-- The app restarts a stopped service by itself, re-checks its files every 30 minutes and scans itself, its open
-  source and its runs every 6 hours (the Security section).
-- The full list, with what each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
+Security is a key part of DreamSuite, not an add-on. The shields at the top of the Security section and the Key vault
+sum it up; here is what each part does. Every claim here is what the app really does today; the full list, with what
+each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
+
+**Your data**
+- Keys live in an encrypted vault on your computer: AES-256-GCM, under a key made from your passphrase with Argon2id
+  (64 MiB of memory, 3 passes), so a copied vault file is useless without the passphrase.
+- Opening the vault, adding or removing a key, and allowing an agent request need a fresh 2FA Auth Code from your
+  authenticator app; no code works twice, wrong tries wait longer each time, and the vault shuts after 15 minutes idle.
+- Windows Hello and the vault PIN are optional quick ways in, and still ask for a 2FA Auth Code every time.
+- Recovery codes are kept only as fingerprints inside the sealed vault.
+- A key's value goes in and never comes back to the screen.
+
+**The app itself**
+- The window can only call the commands listed in the app; it has no file, shell or network access of its own, and
+  commands take no paths, programs or flags from the window.
+- Every kit file is checked against a list built into the app before every run; one changed file and nothing runs.
+- Updates to the app, Amazing3D and the rules install only with the owner's signature and every file matching.
+- The app checks its own files every 30 minutes and scans itself, its open source packages (against the OSV
+  vulnerability database) and your runs every 6 hours, and restarts a stopped service by itself.
+- The optional screen lock locks after 30 minutes with no input; your runs keep going.
+
+**Operations and your agents**
+- Agents never see a key. They ask the app, you allow it with a 2FA Auth Code, the app opens the one key for that one
+  run, and everything sent back has the key, and anything shaped like a key, taken out.
+- Agents can ask for five fixed actions only; pushing to main, master, the default branch or a protected branch is
+  refused, and so is a force push.
+- Every request is written to an audit log that the app only adds to.
+- Connect changes only the app's own entry in an agent's settings, keeps a backup of the file, and Disconnect and
+  uninstalling take it out again.
+
+**Network**
+- The Admin and the agent bridge listen on this computer only (127.0.0.1); the bridge needs a random token.
+- The app talks only to fixed addresses over HTTPS: GitHub (updates, pushes, pull requests), Render (your deploy
+  hook), Resend (test email), the OSV database, the weather service and the fixed download places of the optional
+  speech engine.
+- Run files are scanned for leaked keys; a finding names the place, never the key.
+
+**Your website and deploys**
+- Deploys use your Render deploy hook, which can only start a deploy of that one service, never an account-wide key.
+- A GitHub token you make can be limited to the repositories and permissions the app needs (Contents and Pull
+  requests).
+- Every deploy and push needs your 2FA Auth Code at the moment it happens.
 
 ## 12. Updating and uninstalling
 
 - **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.
-- **Uninstalling:** Windows Settings, Apps, Installed apps, DreamSuite Harness Studio, Uninstall. Your workspace stays;
-  delete it yourself if you want it gone.
+- **Uninstalling:** Menu, **Uninstall**. Two checkboxes, both ticked to start: **Keep my data** (the DreamSuite
+  workspace folder with your projects, runs and backups, and the encrypted key vault) and **Keep my settings** (screen
+  lock, weather town and the app's other choices). Untick one and that part is deleted. Type UNINSTALL (and a 2FA Auth
+  Code if you have a vault); the app closes and Windows' uninstaller finishes. The dreamsuite-keys entries the app added
+  to your agents' settings are always removed, so no agent tries to start a program that is gone; the rest of those
+  files stays as it is. Uninstalling from Windows Settings, Apps, Installed apps asks the same two questions as Yes or No.
+  A silent or passive uninstall keeps both. Updates never remove anything.
 
 ## 13. Troubleshooting
 

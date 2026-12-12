@@ -3,6 +3,10 @@
 1. Read [docs/PLAN.md](docs/PLAN.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) before changing anything.
 2. Security beats speed and convenience, every time. A change that widens what the window can call, what the engine
    may run, or where the app may read and write needs a line in the threat model in the same change.
+   The owner's standing rule (Goliath, 2026-12-12: "if I ever mention anything that could create a security hole or
+   anything like that, stop me ... make sure we always have tight security as a key function of the application"): when
+   an ask, the owner's included, would open a hole or weaken the app, stop and say so plainly, name the risk and offer a
+   safe way or recommend not doing it, before building anything.
 3. The window gets no file system, shell or network plugin. New commands take no paths, programs or flags from the
    page; the Rust side decides them.
 4. `kit/` is generated (`npm run kit:sync`). Never edit it by hand.

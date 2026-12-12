@@ -22,6 +22,9 @@ mod lock;
 mod vault;
 mod weather;
 mod keyhand;
+mod agentcfg;
+mod uninstall;
+mod quick;
 pub mod workspace;
 
 use serde::Serialize;
@@ -219,6 +222,143 @@ async fn vault_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultSta
 async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
     unlocked(&lk)?;
     vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
+}
+
+// ===== Key vault: quick unlock, passphrase and authenticator recovery (Goliath 2026-12-12) =====
+
+/// Whether Windows Hello is here and which quick ways to open the vault are on.
+#[tauri::command]
+async fn vault_quick_status(v: tauri::State<'_, VaultState>) -> Result<quick::Status, String> {
+    vault_job(v, |v| Ok(quick::status(&quick::read(&v.quick_path())))).await
+}
+
+/// Turns Windows Hello quick unlock on: the vault open and a fresh code first, then Windows asks for face, finger or PIN.
+#[tauri::command]
+async fn vault_hello_on(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<quick::Status, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| {
+        if !quick::hello_here() { return Err("Windows Hello is not set up on this computer.".into()); }
+        v.step_up(&code)?;
+        let key = v.vault_key().ok_or("Open the vault first.")?;
+        let p = v.quick_path();
+        let mut q = quick::read(&p);
+        q.hello = Some(quick::hello_wrap(&key)?);
+        quick::write(&p, &q)?;
+        Ok(quick::status(&q))
+    }).await
+}
+
+/// Sets (or replaces) the vault PIN: the vault open and a fresh code first.
+#[tauri::command]
+async fn vault_pin_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pin: String, code: String) -> Result<quick::Status, String> {
+    unlocked(&lk)?;
+    let pin = zeroize::Zeroizing::new(pin);
+    vault_job(v, move |v| {
+        quick::pin_ok(&pin)?;
+        v.step_up(&code)?;
+        let key = v.vault_key().ok_or("Open the vault first.")?;
+        let p = v.quick_path();
+        let mut q = quick::read(&p);
+        q.pin = Some(quick::pin_wrap(&key, &pin)?);
+        quick::write(&p, &q)?;
+        Ok(quick::status(&q))
+    }).await
+}
+
+/// Turns a quick way off ("hello" or "pin"): the vault open and a fresh code first.
+#[tauri::command]
+async fn vault_quick_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, which: String, code: String) -> Result<quick::Status, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| {
+        if which != "hello" && which != "pin" { return Err("unknown quick unlock".into()); }
+        v.step_up(&code)?;
+        let p = v.quick_path();
+        let mut q = quick::read(&p);
+        if which == "hello" { q.hello = None; } else { q.pin = None; }
+        quick::write(&p, &q)?;
+        Ok(quick::status(&q))
+    }).await
+}
+
+/// Opens the vault with Windows Hello plus a fresh authenticator code.
+#[tauri::command]
+async fn vault_open_hello(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| {
+        let q = quick::read(&v.quick_path());
+        let h = q.hello.ok_or("Windows Hello is not turned on for the vault. Open with your passphrase.")?;
+        let key = quick::hello_unwrap(&h)?;
+        v.unlock_with_key(key, &code)?;
+        Ok(v.status())
+    }).await
+}
+
+/// Opens the vault with the vault PIN plus a fresh authenticator code. Five wrong PINs delete the PIN's copy.
+#[tauri::command]
+async fn vault_open_pin(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pin: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    let pin = zeroize::Zeroizing::new(pin);
+    vault_job(v, move |v| {
+        let p = v.quick_path();
+        let mut q = quick::read(&p);
+        let pn = q.pin.as_mut().ok_or("No vault PIN is set. Open with your passphrase.")?;
+        match quick::pin_unwrap(pn, &pin)? {
+            None => {
+                pn.fails += 1;
+                let left = quick::PIN_TRIES.saturating_sub(pn.fails);
+                if left == 0 { q.pin = None; }
+                quick::write(&p, &q)?;
+                Err(if left == 0 { "Five wrong PINs: the vault PIN is turned off. Open with your passphrase.".to_string() } else { format!("Wrong PIN. {left} tries left.") })
+            }
+            Some(key) => {
+                v.unlock_with_key(key, &code)?;
+                pn.fails = 0;
+                quick::write(&p, &q)?;
+                Ok(v.status())
+            }
+        }
+    }).await
+}
+
+/// A new passphrase: the current one and a fresh code. Quick unlock wraps the old key, so it is turned off.
+#[tauri::command]
+async fn vault_change_pass(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, old: String, new: String, code: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    let (old, new) = (zeroize::Zeroizing::new(old), zeroize::Zeroizing::new(new));
+    vault_job(v, move |v| {
+        v.change_pass(&old, &new, &code)?;
+        quick::write(&v.quick_path(), &quick::Quick::default())?;
+        Ok(v.status())
+    }).await
+}
+
+/// Forgot the passphrase: deletes the vault (and its quick unlock) after the user types DELETE MY VAULT.
+#[tauri::command]
+async fn vault_forget(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>, confirm: String) -> Result<vault::Status, String> {
+    unlocked(&lk)?;
+    if confirm.trim() != "DELETE MY VAULT" { return Err("Type DELETE MY VAULT to confirm.".into()); }
+    if let Ok(mut g) = g.lock() { g.close_all("the key vault was deleted"); }
+    vault_job(v, |v| {
+        v.forget()?;
+        quick::write(&v.quick_path(), &quick::Quick::default())?;
+        Ok(v.status())
+    }).await
+}
+
+/// Lost authenticator app: the passphrase and one recovery code start a new authenticator set-up (then vault_confirm).
+#[tauri::command]
+async fn vault_reenrol(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>, pass: String, recovery: String) -> Result<vault::Enrol, String> {
+    unlocked(&lk)?;
+    if let Ok(mut g) = g.lock() { g.close_all("the key vault was closed"); }
+    let pass = zeroize::Zeroizing::new(pass);
+    vault_job(v, move |v| v.reenrol(&pass, &recovery, "DreamSuite vault")).await
+}
+
+/// New recovery codes for the open vault (a fresh code first); shown once.
+#[tauri::command]
+async fn vault_recovery_new(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| v.new_recovery(&code)).await
 }
 
 /// "Set it up" (Phase 1): does the kit's setup steps for the user. It writes into their project, so it needs the vault
@@ -453,6 +593,73 @@ fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> Result<KeyVi
     let exe = std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).unwrap_or_default();
     Ok(KeyView { actions: keyhand::ACTIONS.to_vec(), paused: key_gate(&g)?.paused.clone(), audit: keyhand::audit_read(&audit_file(&app)?, 200),
         mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp") })
+}
+
+fn app_exe() -> Result<String, String> {
+    std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).map_err(|e| format!("cannot find the app's own path: {e}"))
+}
+
+/// Connect buttons: for each of the three agents, whether it looks installed and already has dreamsuite-keys. No argument.
+#[tauri::command]
+fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
+    let exe = app_exe()?;
+    Ok([agentcfg::Agent::Claude, agentcfg::Agent::Codex, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
+}
+
+/// Adds dreamsuite-keys to one agent's own settings file (agentcfg.rs): the page names the agent from a fixed list;
+/// the vault must be open and a fresh code must match, as for any key change.
+#[tauri::command]
+async fn agent_connect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let exe = app_exe()?;
+    tauri::async_runtime::spawn_blocking(move || agentcfg::connect(a, &exe)).await.map_err(|e| format!("the step stopped: {e}"))?
+}
+
+/// Disconnect: removes only dreamsuite-keys from one agent's settings file; the vault open and a fresh code first.
+#[tauri::command]
+async fn agent_disconnect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a)).await.map_err(|e| format!("the step stopped: {e}"))?
+}
+
+/// Test connection for one agent (agentcfg::test). Reads only; runs only this app's own path.
+#[tauri::command]
+async fn agent_test(agent: String) -> Result<String, String> {
+    let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
+    let exe = app_exe()?;
+    tauri::async_runtime::spawn_blocking(move || agentcfg::test(a, &exe)).await.map_err(|e| format!("the test stopped: {e}"))?
+}
+
+/// What Menu, Uninstall will remove: the workspace path it would delete, whether a vault exists, the uninstaller found.
+#[derive(serde::Serialize)]
+struct UninstallView { workspace: Option<String>, vault: bool, uninstaller: bool }
+
+#[tauri::command]
+async fn uninstall_view(v: tauri::State<'_, VaultState>) -> Result<UninstallView, String> {
+    let vault = vault_job(v, |v| Ok(v.status().exists)).await?;
+    Ok(UninstallView { workspace: uninstall::workspace().map(|p| p.display().to_string()), vault, uninstaller: uninstall::uninstaller().is_some() })
+}
+
+/// Menu, Uninstall: the user typed UNINSTALL; with a vault, it must be open and a fresh code must match. Shuts the
+/// vault, starts Windows' uninstaller for this install with the two choices (passive: it asks nothing more) and closes
+/// the app; the uninstaller's hook does the clean-up once the app is closed (windows/hooks.nsh, uninstall.rs).
+#[tauri::command]
+async fn uninstall_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>,
+    keep_data: bool, keep_settings: bool, confirm: String, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    if confirm.trim() != "UNINSTALL" { return Err("Type UNINSTALL to confirm.".into()); }
+    let u = uninstall::uninstaller().ok_or("Windows' uninstaller for this app was not found next to it. Uninstall from Windows Settings, Apps, instead.")?;
+    vault_job(v, move |v| { if v.status().exists { v.step_up(&code)?; } v.lock(); Ok(()) }).await?;
+    if let Ok(mut g) = g.lock() { g.close_all("the app is being uninstalled"); }
+    let keep = format!("/DSKEEP={}{}", u8::from(keep_data), u8::from(keep_settings));
+    std::process::Command::new(&u).args(["/P", &keep]).spawn().map_err(|e| format!("Windows' uninstaller did not start: {e}"))?;
+    let a = app.clone();
+    std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(800)); a.exit(0); });
+    Ok(())
 }
 
 /// Lets a paused agent ask again.
@@ -1392,6 +1599,8 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
 pub fn run() {
     // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
     if std::env::args().any(|a| a == "--mcp") { std::process::exit(keyhand::mcp_main()); }
+    // The uninstaller's hook (windows/hooks.nsh) runs these before the files go; no window opens.
+    if let Some(code) = uninstall::from_args() { std::process::exit(code); }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
@@ -1467,7 +1676,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
-            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_pin_set, vault_quick_off, vault_open_hello, vault_open_pin, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,

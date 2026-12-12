@@ -91,7 +91,7 @@
     const my = gen;
     ctx = ctx || new AudioContext();
     const list = [];
-    sentences.forEach((s, i) => s.forEach((piece, j) => { if (V[piece]) list.push({ clip: V[piece], pause: i > 0 && j === 0 }); }));
+    sentences.forEach((s, i) => s.forEach((piece, j) => { piece = V[piece] ? piece : piece.replace(/\.$/, ''); if (V[piece]) list.push({ clip: V[piece], pause: i > 0 && j === 0 }); }));
     if (!list.length) return;
     const ready = list.map((it) => new Promise((ok) => {
       const a = new Audio('voice/' + it.clip); a.preload = 'auto'; it.a = a;
@@ -434,20 +434,19 @@
     pose('present');
     const tonight = forecastWall(r);
     // Each sentence as recorded pieces (persona.js forecast); the screen and the speech engine read them joined.
-    const C = r.unit === '°F' ? '' : ' Celsius';
     const n = (x) => { const v = Math.round(x); return v < 0 ? 'minus ' + -v : String(v); };
     const weekday = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }); };
     const when = (d, i, end) => (i === 0 ? 'today' : i === 1 ? 'tomorrow' : weekday(d.date)) + end;
-    const S = [['Here is your forecast.'], ['Right now it is', n(r.temp), 'degrees' + C, 'with ' + r.words + '.']];
-    if (isFinite(r.feels) && Math.abs(r.feels - r.temp) >= 3) S.push(['It feels like', n(r.feels), 'degrees' + C + '.']);
-    S.push(['Today, a high of', n(r.today.high), 'and a low of', n(r.today.low), 'degrees' + C + '.']);
+    const S = [['Here is your forecast.'], ['Right now it is', n(r.temp), 'with ' + r.words + '.']];
+    if (isFinite(r.feels) && Math.abs(r.feels - r.temp) >= 3) S.push(['It feels like', n(r.feels) + '.']);
+    S.push(['Today, a high of', n(r.today.high), 'and a low of', n(r.today.low) + '.']);
     if (r.today.rain_chance != null && r.today.rain_chance >= 30) S.push(['There is a', n(r.today.rain_chance), 'percent chance of rain or snow.']);
-    if (r.tomorrow) S.push(['Tomorrow:', r.tomorrow.words + ',', 'with a high of', n(r.tomorrow.high), 'degrees' + C + '.']);
+    if (r.tomorrow) S.push(['Tomorrow:', r.tomorrow.words + ',', 'with a high of', n(r.tomorrow.high) + '.']);
     const ds = r.days || [];
     if (ds.length > 2) {
       const hi = ds.reduce((a, d) => (d.high > a.high ? d : a), ds[0]);
       const hiAt = ds.indexOf(hi);
-      S.push(['The warmest day ahead is', hiAt < 2 ? when(hi, hiAt, ',') : weekday(hi.date) + ',', 'with a high of', n(hi.high), 'degrees' + C + '.']);
+      S.push(['The warmest day ahead is', hiAt < 2 ? when(hi, hiAt, ',') : weekday(hi.date) + ',', 'with a high of', n(hi.high) + '.']);
       const wetAt = ds.findIndex((d) => d.rain_chance != null && d.rain_chance >= 50);
       S.push(wetAt < 0 ? ['It looks mostly dry.'] : wetAt === 0 ? ['Keep an umbrella handy today.'] : ['Keep an umbrella handy on', weekday(ds[wetAt].date) + '.']);
     }

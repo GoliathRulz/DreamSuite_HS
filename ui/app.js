@@ -877,7 +877,7 @@
   // as soon as a step ends, whether it worked or not.
   const SVGNS = 'http://www.w3.org/2000/svg';
   const vdlg = $('vault-dlg');
-  const panes = ['v-create', 'v-enrol', 'v-unlock', 'v-open'];
+  const panes = ['v-create', 'v-enrol', 'v-unlock', 'v-reenrol', 'v-forget', 'v-open'];
   function vPane(id) { panes.forEach((p) => { $(p).hidden = p !== id; }); }
   function vError(err) { const e = $('v-error'); e.textContent = err ? String(err) : ''; e.hidden = !err; }
   function vClear(...ids) { ids.forEach((id) => { $(id).value = ''; }); }
@@ -900,6 +900,73 @@
       svg.append(r);
     }
   }
+  // KEY STEPS (Goliath 2026-12-12: "very clear instructions on how to establish a key"; "a dropdown on the standard
+  // ones"). Each checked against the service's own docs on 2026-12-12; only names and steps, never a key.
+  const KEY_HOW = {
+    GITHUB_TOKEN: ['A GitHub fine-grained personal access token. Lets the app push branches and open pull requests for your agents.', [
+      'On github.com, click your profile picture (top right), then Settings.',
+      'At the bottom of the left menu: Developer settings, then Personal access tokens, then Fine-grained tokens.',
+      'Click Generate new token. Name it (for example DreamSuite vault) and pick an expiry, such as 90 days.',
+      'Repository access: Only select repositories, and pick just the repos the app works on.',
+      'Permissions, Repository permissions: Contents set to Read and write (push) and Pull requests set to Read and write (open pull requests). GitHub adds Metadata, read-only, by itself.',
+      'Click Generate token and copy it at once: GitHub shows it only once. Paste it in Value above.']],
+    RENDER_DEPLOY_HOOK: ['Your Render service\'s deploy hook: a private link that starts a deploy of that one service. Not a Render API key.', [
+      'Sign in at dashboard.render.com and open the service the app should deploy.',
+      'Open its Settings and find Deploy Hook (in the Deploy part).',
+      'Copy the URL. It starts with https://api.render.com/deploy/srv- . Paste it in Value above.',
+      'Treat it like a password. If it leaks, press Regenerate hook there: the old link stops working, so save the new one here.']],
+    RESEND_API_KEY: ['A Resend API key, so the app can send a test email for your agents.', [
+      'Sign in at resend.com and open API Keys, then Create API Key.',
+      'Name it (for example DreamSuite vault). Permission: Sending access (it can only send email). You can also limit it to your one domain.',
+      'Create it and copy the key at once: Resend never shows it again. It starts with re_ . Paste it in Value above.',
+      'Then save the From and To addresses under Security, Agent keys.']],
+    HARNESS_KEY: ['A runner key from your project\'s Admin, so a run can be reported to it.', [
+      'Open the Admin (side menu, Admin, then Open the Admin) and sign in.',
+      'On the Console, open Runner keys and make a new key. It asks for a fresh code from your authenticator app.',
+      'Copy the key at once: it is shown only once. Paste it in Value above.']],
+    custom: ['Any other key: type its name in capitals, letters, numbers and _ only, for example MY_SERVICE_KEY.', []],
+  };
+  function vHow() {
+    const v = $('v-pick').value, box = $('v-how');
+    $('v-name-row').hidden = v !== 'custom';
+    $('v-name').required = v === 'custom';
+    const h = KEY_HOW[v];
+    box.hidden = !h;
+    if (!h) { box.replaceChildren(); return; }
+    const p = document.createElement('p'); p.textContent = h[0];
+    const ol = document.createElement('ol');
+    h[1].forEach((t) => { const li = document.createElement('li'); li.textContent = t; ol.append(li); });
+    box.replaceChildren(p, ...(h[1].length ? [ol] : []));
+  }
+  let vq = null;
+  async function vQuick() {
+    try { vq = await invoke('vault_quick_status'); } catch (err) { vq = null; }
+    const q = vq || {};
+    $('v-hello-row').hidden = !q.hello_on;
+    $('v-pin-row').hidden = !q.pin_on;
+    $('v-or-pass').hidden = !(q.hello_on || q.pin_on);
+    $('v-hello-on').hidden = !q.hello_here || q.hello_on;
+    $('v-hello-off').hidden = !q.hello_on;
+    $('v-pin-off').hidden = !q.pin_on;
+    $('v-pin-set').textContent = q.pin_on ? 'Change the PIN' : 'Set the PIN';
+    $('v-quick-state').textContent = [q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).',
+      q.pin_on ? 'The vault PIN is on (' + q.pin_tries_left + ' tries left before it turns off).' : 'The vault PIN is off.'].join(' ');
+  }
+  function vShowCodes(box, codes) {
+    box.replaceChildren(...codes.map((c) => { const s = document.createElement('span'); s.textContent = c; return s; }));
+  }
+  function vEnrolShow(en, again) {
+    drawQr(en.qr_size, en.qr);
+    $('v-secret').textContent = en.secret.replace(/(.{4})/g, '$1 ').trim();
+    const rec = en.recovery || [];
+    $('v-enrol-rec').hidden = !rec.length;
+    $('v-enrol-saved').required = !!rec.length; $('v-enrol-saved').checked = false;
+    vShowCodes($('v-enrol-codes'), rec);
+    $('v-enrol-h').textContent = again ? 'Add DreamSuite to your new authenticator app' : 'Add DreamSuite to your authenticator app';
+    $('v-enrol-go').textContent = again ? 'Finish and open the vault' : 'Make the vault';
+    vPane('v-enrol');
+    $('v-code-enrol').focus();
+  }
   function drawVault(st) {
     $('v-shut').hidden = !st.open;
     if (st.open) {
@@ -918,7 +985,10 @@
         li.append(n, b);
         ul.append(li);
       });
-    } else if (st.exists) { vState('bad', 'Shut'); vPane('v-unlock'); }
+      const r = st.recovery_left;
+      $('v-rec-left').textContent = r ? 'You have ' + r + ' unused recovery code' + (r === 1 ? '' : 's') + '.' : 'This vault has no recovery codes yet. Make some now, so a lost authenticator app never locks you out.';
+      vQuick();
+    } else if (st.exists) { vState('bad', 'Shut'); if (!['v-reenrol', 'v-forget', 'v-enrol'].some((p) => !$(p).hidden)) vPane('v-unlock'); vQuick(); }
     else { vState('busy', 'Not made yet'); vPane('v-create'); }
     if (st.wait_s > 0) vError('Too many wrong tries. Try again in ' + st.wait_s + ' s.');
   }
@@ -938,6 +1008,38 @@
     vdlg.showModal();
     try { drawVault(await invoke('vault_status')); } catch (err) { vError(err); }
   }
+  // UNINSTALL (uninstall.rs): two ticks, the typed word and, with a vault, a fresh code. The app closes after.
+  function wireUninstall() {
+    const d = $('un-dlg');
+    const warn = () => {
+      const w = [];
+      if (!$('un-data').checked) w.push('Your workspace folder and your key vault will be deleted. Projects inside it go too: copy any you want first.');
+      if (!$('un-set').checked) w.push('Your settings will be deleted.');
+      $('un-warn').textContent = w.join(' '); $('un-warn').hidden = !w.length;
+    };
+    $('un-data').addEventListener('change', warn); $('un-set').addEventListener('change', warn);
+    $('menu-uninstall').addEventListener('click', async () => {
+      $('menu').open = false;
+      $('un-err').hidden = true; $('un-say').value = ''; $('un-code').value = '';
+      $('un-data').checked = true; $('un-set').checked = true; warn();
+      try {
+        const v = await invoke('uninstall_view');
+        $('un-ws').textContent = v.workspace ? 'Workspace: ' + v.workspace : 'No workspace folder found.';
+        $('un-code-row').hidden = !v.vault;
+      } catch (err) { $('un-ws').textContent = String(err); }
+      d.showModal();
+    });
+    $('un-close').addEventListener('click', () => d.close());
+    $('un-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('un-err').hidden = true;
+      try {
+        await invoke('uninstall_run', { keepData: $('un-data').checked, keepSettings: $('un-set').checked, confirm: $('un-say').value, code: $('un-code').value.trim() });
+        $('un-warn').hidden = false; $('un-warn').textContent = 'Windows\' uninstaller is starting. The app closes now.';
+      } catch (err) { $('un-err').textContent = String(err); $('un-err').hidden = false; }
+    });
+  }
+  wireUninstall();
   function wireVault() {
     $('vault-open').addEventListener('click', openVault);
     $('vault-open-setup').addEventListener('click', openVault);
@@ -951,29 +1053,79 @@
       if (vBusy) return;
       vBusy = true; vError('');
       try {
-        const en = await invoke('vault_create', { pass: a });
-        drawQr(en.qr_size, en.qr);
-        $('v-secret').textContent = en.secret.replace(/(.{4})/g, '$1 ').trim();
-        vPane('v-enrol');
-        $('v-code-enrol').focus();
+        vEnrolShow(await invoke('vault_create', { pass: a }), false);
       } catch (err) { vError(err); }
       finally { vClear('v-pass1', 'v-pass2'); vBusy = false; }
     });
     $('v-enrol').addEventListener('submit', async (e) => {
       e.preventDefault();
       await vRun(() => invoke('vault_confirm', { code: $('v-code-enrol').value.trim() }), ['v-code-enrol']);
-      if ($('v-open').hidden === false) { $('v-qr').replaceChildren(); $('v-secret').textContent = ''; }
+      if ($('v-open').hidden === false) { $('v-qr').replaceChildren(); $('v-secret').textContent = ''; $('v-enrol-codes').replaceChildren(); }
     });
     $('v-unlock').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!$('v-pass').value) { vError('Type your passphrase, or use Windows Hello or your PIN.'); return; }
       vRun(() => invoke('vault_unlock', { pass: $('v-pass').value, code: $('v-code-unlock').value.trim() }), ['v-pass', 'v-code-unlock']);
     });
     $('v-add').addEventListener('submit', (e) => {
       e.preventDefault();
-      vRun(() => invoke('vault_set', { name: $('v-name').value.trim(), value: $('v-value').value, code: $('v-code').value.trim() }), ['v-value', 'v-code']).then(() => { if ($('v-error').hidden) vClear('v-name'); });
+      const pick = $('v-pick').value;
+      if (!pick) { vError('Pick a key first.'); return; }
+      const name = pick === 'custom' ? $('v-name').value.trim() : pick;
+      vRun(() => invoke('vault_set', { name, value: $('v-value').value, code: $('v-code').value.trim() }), ['v-value', 'v-code']).then(() => { if ($('v-error').hidden) { vClear('v-name'); $('v-pick').value = ''; vHow(); } });
+    });
+    $('v-pick').addEventListener('change', vHow);
+    vdlg.querySelectorAll('[data-pane]').forEach((b) => b.addEventListener('click', () => { vError(''); vPane(b.dataset.pane); }));
+    const unlockCode = () => $('v-code-unlock').value.trim();
+    $('v-open-hello').addEventListener('click', () => {
+      if (!/^\d{6}$/.test(unlockCode())) { vError('Type your 2FA Auth Code first, then press Open with Windows Hello.'); return; }
+      vRun(() => invoke('vault_open_hello', { code: unlockCode() }), ['v-code-unlock']);
+    });
+    $('v-open-pin').addEventListener('click', () => {
+      if (!/^\d{6}$/.test(unlockCode())) { vError('Type your 2FA Auth Code first, then your PIN.'); return; }
+      vRun(() => invoke('vault_open_pin', { pin: $('v-pin').value, code: unlockCode() }), ['v-pin', 'v-code-unlock']).then(vQuick);
+    });
+    $('v-reenrol').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (vBusy) return;
+      vBusy = true; vError('');
+      try { vEnrolShow(await invoke('vault_reenrol', { pass: $('v-re-pass').value, recovery: $('v-re-code').value }), true); }
+      catch (err) { vError(err); }
+      finally { vClear('v-re-pass', 'v-re-code'); vBusy = false; }
+    });
+    $('v-forget').addEventListener('submit', (e) => {
+      e.preventDefault();
+      vRun(() => invoke('vault_forget', { confirm: $('v-forget-say').value }), ['v-forget-say']).then(() => { if ($('v-error').hidden) vPane('v-create'); });
+    });
+    const setCode = () => $('v-code-set').value.trim();
+    const quickStep = (cmd, args, clear) => async () => {
+      if (vBusy) return;
+      vBusy = true; vError('');
+      try { await invoke(cmd, { ...args(), code: setCode() }); await vQuick(); }
+      catch (err) { vError(err); }
+      finally { vClear('v-code-set', ...clear); vBusy = false; }
+    };
+    $('v-hello-on').addEventListener('click', quickStep('vault_hello_on', () => ({}), []));
+    $('v-hello-off').addEventListener('click', quickStep('vault_quick_off', () => ({ which: 'hello' }), []));
+    $('v-pin-set').addEventListener('click', quickStep('vault_pin_set', () => ({ pin: $('v-pin-new').value }), ['v-pin-new']));
+    $('v-pin-off').addEventListener('click', quickStep('vault_quick_off', () => ({ which: 'pin' }), []));
+    $('v-cp-go').addEventListener('click', () => {
+      if ($('v-cp-new1').value !== $('v-cp-new2').value) { vClear('v-cp-new1', 'v-cp-new2'); vError('The two new passphrases are not the same.'); return; }
+      vRun(() => invoke('vault_change_pass', { old: $('v-cp-old').value, new: $('v-cp-new1').value, code: setCode() }), ['v-cp-old', 'v-cp-new1', 'v-cp-new2', 'v-code-set'])
+        .then(() => { if ($('v-error').hidden) vError('Passphrase changed. Quick unlock is off: turn it on again if you use it.'); });
+    });
+    $('v-rec-go').addEventListener('click', async () => {
+      if (vBusy) return;
+      vBusy = true; vError('');
+      try { vShowCodes($('v-rec-codes'), await invoke('vault_recovery_new', { code: setCode() })); $('v-rec-show').hidden = false; drawVault(await invoke('vault_status')); }
+      catch (err) { vError(err); }
+      finally { vClear('v-code-set'); vBusy = false; }
     });
     // Closing the window's dialog drops anything typed but not sent, and the half-made enrolment picture.
-    vdlg.addEventListener('close', () => { vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code'); vError(''); });
+    vdlg.addEventListener('close', () => {
+      vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code', 'v-pin', 'v-re-pass', 'v-re-code', 'v-forget-say', 'v-pin-new', 'v-code-set', 'v-cp-old', 'v-cp-new1', 'v-cp-new2');
+      vError(''); $('v-rec-codes').replaceChildren(); $('v-rec-show').hidden = true; $('v-enrol-codes').replaceChildren(); vPane('v-unlock');
+    });
   }
 
   // "SET IT UP" (Phase 1). The page sends only the four answers and the code; the app picks the folder, the program and
@@ -1500,7 +1652,7 @@
   function lsSetWay(way) {
     lsWay = way;
     document.querySelectorAll('.lockscreen__ways [role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.way === way)));
-    $('ls-label').textContent = way === 'secret' ? 'PIN or passcode' : way === 'code' ? 'Authenticator code' : 'Vault passphrase';
+    $('ls-label').textContent = way === 'secret' ? 'PIN or passcode' : way === 'code' ? '2FA Auth Code' : 'Vault passphrase';
     $('ls-value').inputMode = way === 'code' ? 'numeric' : 'text';
     $('ls-code-row').hidden = way !== 'vault'; $('ls-code').required = way === 'vault';
     $('ls-value').value = ''; $('ls-err').hidden = true; $('ls-value').focus();
@@ -2154,6 +2306,148 @@
       const [a, b] = pager($('sec-log-pg'), ev.length, logPg, log, 'events');
       $('sec-log').replaceChildren(...(ev.length ? ev.slice(a, b).map((e) => row(when(e.at), SVC[e.service] || e.service, e.what)) : [row('Nothing yet.', '', '')]));
     }
+    // HOW TO CONNECT (Goliath 2026-12-12): one popup, a tab per agent, each command built from the app's own path.
+    // Claude Code and Codex: their documented `mcp add <name> -- <command>`; Codex config.toml table; LM Studio follows
+    // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp).
+    function connectFill(cmd) {
+      const exe = String(cmd || '').replace(/\s+--mcp$/, '').replace(/^"|"$/g, '');
+      if (!exe) return;
+      $('cn-claude').textContent = 'claude mcp add --transport stdio --scope user dreamsuite-keys -- "' + exe + '" --mcp';
+      $('cn-codex').textContent = 'codex mcp add dreamsuite-keys -- "' + exe + '" --mcp';
+      $('cn-codex-toml').textContent = "[mcp_servers.dreamsuite-keys]\ncommand = '" + exe + "'\nargs = [\"--mcp\"]";
+      $('cn-desk').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
+      $('cn-lms').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
+    }
+    // CONNECT BUTTONS (Goliath 2026-12-12): a light per agent (grey not set up, green connected, red broken with the
+    // reason), one button that reads Connect, Disconnect or Reconnect, and Test connection with its result underneath.
+    const agentSaid = {};
+    async function agents() {
+      let list;
+      try { list = await invoke('agent_connect_view'); } catch (err) { $('sec-agents').textContent = String(err); return; }
+      $('sec-agents').replaceChildren(...list.map((a) => {
+        const row = document.createElement('div'); row.className = 'agent';
+        const dot = document.createElement('span'); dot.className = 'agent__dot'; dot.dataset.s = a.status;
+        dot.setAttribute('aria-label', a.status === 'on' ? 'Connected' : a.status === 'bad' ? 'Needs attention' : 'Not set up');
+        const name = document.createElement('strong'); name.textContent = a.title;
+        const why = document.createElement('span'); why.className = 'sub'; why.textContent = a.reason;
+        const said = document.createElement('p'); said.className = 'agent__said'; said.hidden = !agentSaid[a.id];
+        if (agentSaid[a.id]) { said.textContent = agentSaid[a.id][1]; said.dataset.ok = agentSaid[a.id][0]; }
+        const main = document.createElement('button'); main.type = 'button'; main.className = a.status === 'on' ? 'ghost' : 'go';
+        main.textContent = a.status === 'on' ? 'Disconnect' : a.status === 'bad' ? 'Reconnect' : 'Connect';
+        main.disabled = !a.installed;
+        const test = document.createElement('button'); test.type = 'button'; test.className = 'ghost'; test.textContent = 'Test connection';
+        test.disabled = a.status === 'off';
+        const go = async (cmd, args) => {
+          main.disabled = test.disabled = true;
+          if (cmd !== 'agent_test') { $('ag-code').value = ''; flow(a, cmd, args); return; }
+          try { agentSaid[a.id] = ['1', await invoke(cmd, args)]; }
+          catch (err) { agentSaid[a.id] = ['0', String(err)]; }
+          agents();
+        };
+        main.addEventListener('click', () => {
+          const code = $('ag-code').value.trim();
+          if (!/^\d{6}$/.test(code)) { agentSaid[a.id] = ['0', 'Type your 2FA Auth Code in the box below first. The key vault must be open.']; agents(); return; }
+          go(a.status === 'on' ? 'agent_disconnect' : 'agent_connect', { agent: a.id, code });
+        });
+        test.addEventListener('click', () => { said.hidden = false; said.dataset.ok = ''; said.textContent = 'Testing...'; go('agent_test', { agent: a.id }); });
+        const text = document.createElement('div'); text.className = 'agent__text'; text.append(name, why, said);
+        const btns = document.createElement('div'); btns.className = 'agent__btns'; btns.append(main, test);
+        row.append(dot, text, btns);
+        return row;
+      }));
+    }
+    // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
+    const RESTART = {
+      claude: ['Right-click the Claude icon by the clock (in the taskbar\'s hidden icons if you do not see it) and press Quit. Closing the window is not enough.', 'Open Claude again from the Start menu.'],
+      codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
+      lmstudio: ['Quit LM Studio fully (its icon by the clock, then Quit).', 'Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat\'s tools.'],
+    };
+    // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
+    function flowStep(text) {
+      const li = document.createElement('li'); li.dataset.s = 'work'; li.textContent = text; $('ag-flow').append(li);
+      return (state, more, whole) => { li.dataset.s = state; if (whole) li.textContent = whole; else if (more) li.textContent = text + ': ' + more; };
+    }
+    async function flow(a, cmd, args) {
+      const d = $('ag-restart');
+      const connect = cmd === 'agent_connect';
+      const verb = connect ? (a.status === 'bad' ? 'Reconnecting' : 'Connecting') : 'Disconnecting';
+      $('ag-restart-h').textContent = verb + ' ' + a.title;
+      $('ag-flow').replaceChildren(); $('ag-restart-box').hidden = true; $('ag-flow-end').hidden = true;
+      $('ag-restart-ok').hidden = true; $('ag-restart-later').textContent = 'Close';
+      const bot = window.Bot ? window.Bot.sit($('ag-bot'), 'wrench', 84) : null;
+      const pose = (p) => { if (bot && window.Bot) window.Bot.setPose(bot.img, p); };
+      d.showModal();
+      const s1 = flowStep('Checking your 2FA Auth Code and the key vault');
+      const s2 = flowStep((connect ? 'Adding dreamsuite-keys to ' : 'Removing dreamsuite-keys from ') + a.title + '\'s settings, keeping a backup');
+      let said;
+      try { said = await invoke(cmd, args); }
+      catch (err) {
+        const e = String(err);
+        const codeBad = /match|code|vault|wrong tries/i.test(e) && !/settings file|JSON|TOML|installed/i.test(e);
+        if (codeBad) { s1('bad', e); s2('skip'); } else { s1('ok'); s2('bad', e); }
+        agentSaid[a.id] = ['0', e]; pose('idle');
+        $('ag-flow-end').textContent = 'Nothing was changed. Fix what it says, then try again.'; $('ag-flow-end').dataset.ok = '0'; $('ag-flow-end').hidden = false;
+        agents(); return;
+      }
+      s1('ok'); s2('ok'); agentSaid[a.id] = ['1', said]; agents();
+      pose('thumb');
+      const s3 = flowStep('Ready: restart ' + a.title);
+      $('ag-restart-say').textContent = a.title + ' reads its settings only when it starts, so restart it now:';
+      $('ag-restart-steps').replaceChildren(...(RESTART[a.id] || []).concat('Come back here and press the button below.').map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+      $('ag-restart-box').hidden = false;
+      $('ag-restart-ok').hidden = false; $('ag-restart-later').textContent = 'Later';
+      $('ag-restart-ok').textContent = connect ? 'I restarted it: confirm and test' : 'I restarted it: confirm';
+      $('ag-restart-ok').onclick = async () => {
+        $('ag-restart-ok').hidden = true; $('ag-restart-box').hidden = true; s3('ok', '', a.title + ' restarted');
+        if (!connect) { pose('cheer'); $('ag-flow-end').textContent = a.title + ' is disconnected.'; $('ag-flow-end').dataset.ok = '1'; $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Done'; return; }
+        pose('scan');
+        const s4 = flowStep('Testing the connection');
+        try { const t = await invoke('agent_test', { agent: a.id }); s4('ok'); agentSaid[a.id] = ['1', t]; pose('cheer');
+          $('ag-flow-end').textContent = t; $('ag-flow-end').dataset.ok = '1'; }
+        catch (err) { s4('bad', String(err)); agentSaid[a.id] = ['0', String(err)]; pose('idle');
+          $('ag-flow-end').textContent = 'The test did not pass. Check what it says, then press Test connection again.'; $('ag-flow-end').dataset.ok = '0'; }
+        $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Done';
+        agents();
+      };
+      $('ag-restart-later').onclick = () => d.close();
+    }
+    $('ag-restart-later').onclick = () => $('ag-restart').close();
+    // A key's last failed use, read from the audit log, in plain words (Goliath: "display what the error is, like maybe
+    // the key expired"). Only the newest outcome per key counts: a later success clears it.
+    function keyHealth(audit, actions) {
+      const keyOf = Object.fromEntries((actions || []).map((a) => [a.id, a.key]));
+      const last = {};
+      (audit || []).slice().sort((x, y) => y.at - x.at).forEach((r) => { const k = keyOf[r.action]; if (k && !last[k] && r.outcome !== 'refused') last[k] = r; });
+      const words = (d) => /answered 401|Bad credentials|Authentication failed|403/i.test(d) ? 'The service refused the key: it may have expired, been deleted or lack a permission. Make a new one and Add or replace it in the key vault.'
+        : /Render answered 404/i.test(d) ? 'Render did not find the deploy hook: it may have been regenerated. Copy the new one into the key vault.'
+        : /not in the vault|no key/i.test(d) ? 'The key is not in the vault yet. Add it in the key vault.' : 'Read the detail, fix it, then ask again.';
+      const bad = Object.entries(last).filter(([, r]) => r.outcome === 'failed');
+      $('sec-key-health').replaceChildren(...bad.map(([k, r]) => {
+        const p = document.createElement('p'); p.className = 'agent__said'; p.dataset.ok = '0';
+        p.textContent = k + ': last use failed (' + when(r.at) + '). ' + words(r.detail) + ' Detail: ' + r.detail;
+        return p;
+      }));
+    }
+    function wireConnect() {
+      const d = $('connect-dlg');
+      $('sec-keys-how').addEventListener('click', () => { $('connect-say').textContent = ''; d.showModal(); });
+      $('connect-close').addEventListener('click', () => d.close());
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+      const tabs = [...$('connect-tabs').querySelectorAll('[role=tab]')];
+      tabs.forEach((t) => t.addEventListener('click', () => {
+        tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+        d.querySelectorAll('.connect__pane').forEach((p) => { p.hidden = p.dataset.agent !== t.dataset.agent; });
+      }));
+      d.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+        const pre = $(b.dataset.copy);
+        try { await navigator.clipboard.writeText(pre.textContent); $('connect-say').textContent = 'Copied. Paste it with Ctrl V.'; }
+        catch (err) {
+          const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+          $('connect-say').textContent = 'Selected. Press Ctrl C to copy it.';
+        }
+      }));
+    }
+    wireConnect();
     // AGENT KEYS (keyhand.rs): the fixed list, the command for an agent's config, paused agents, the test email's
     // addresses and the audit log.
     const keyPg = { page: 0, size: 20 };
@@ -2163,6 +2457,9 @@
       try { kv = await invoke('key_view'); } catch (err) { kv = null; $('sec-keys-acts').replaceChildren(row(String(err), '', '', '')); return; }
       $('sec-keys-acts').replaceChildren(...kv.actions.map((a) => row(a.title, a.key, a.confirm === 'code' ? 'Code each time' : 'Code, or 30 minutes for that agent', a.what)));
       $('sec-keys-cmd').textContent = kv.mcp_command;
+      connectFill(kv.mcp_command);
+      agents();
+      keyHealth(kv.audit, kv.actions);
       const pz = $('sec-keys-paused');
       pz.replaceChildren(...kv.paused.map((name) => {
         const p = document.createElement('p'); p.className = 'hint';

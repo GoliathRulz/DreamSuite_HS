@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-uninstall-view"
+description = "Enables the uninstall_view command without any pre-configured scope."
+commands.allow = ["uninstall_view"]
+
+[[permission]]
+identifier = "deny-uninstall-view"
+description = "Denies the uninstall_view command without any pre-configured scope."
+commands.deny = ["uninstall_view"]

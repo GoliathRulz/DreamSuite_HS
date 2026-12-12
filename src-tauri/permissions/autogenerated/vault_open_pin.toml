@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-open-pin"
+description = "Enables the vault_open_pin command without any pre-configured scope."
+commands.allow = ["vault_open_pin"]
+
+[[permission]]
+identifier = "deny-vault-open-pin"
+description = "Denies the vault_open_pin command without any pre-configured scope."
+commands.deny = ["vault_open_pin"]

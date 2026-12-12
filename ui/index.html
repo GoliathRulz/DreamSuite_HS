@@ -48,6 +48,7 @@
           <button type="button" role="menuitem" id="opt-change" aria-haspopup="dialog">Optional installs</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
+          <button type="button" role="menuitem" id="menu-uninstall" aria-haspopup="dialog">Uninstall</button>
         </div>
       </details>
     </div>
@@ -284,6 +285,17 @@
         <button type="button" id="sec-scan">Scan now</button>
       </div>
       <p class="error" id="sec-err" role="alert" hidden></p>
+      <ul class="shields" aria-label="How DreamSuite keeps you safe">
+        <li class="shield" title="Your keys are sealed with AES-256-GCM on this computer."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AES-256-GCM key vault</span></li>
+        <li class="shield" title="Your passphrase is stretched with Argon2id (64 MiB of memory, 3 passes), which makes guessing it slow."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Argon2id passphrase</span></li>
+        <li class="shield" title="Opening the vault, adding or removing a key and allowing an agent request need a fresh code from your authenticator app (two agent actions can be allowed for 30 minutes); no code works twice."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>2FA on every key change</span></li>
+        <li class="shield" title="Quick unlock still asks for your 2FA Auth Code every time."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Windows Hello or PIN, plus 2FA</span></li>
+        <li class="shield" title="Agents ask; the app uses the key itself and scrubs it from everything it sends back."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Keys never reach agents</span></li>
+        <li class="shield" title="App, Amazing3D and rules updates install only when the owner&#39;s signature and every file check out."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Signed updates only</span></li>
+        <li class="shield" title="The Admin and the agent bridge listen on this computer only (127.0.0.1)."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Local only</span></li>
+        <li class="shield" title="The window has no file system, shell or network access of its own and runs only a fixed list of commands."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Locked-down window</span></li>
+        <li class="shield" title="Every package the app is built from is checked against the OSV vulnerability database every 6 hours."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Open source, scanned</span></li>
+      </ul>
       <div class="tabs sec__tabs">
         <div class="tablist" role="tablist" aria-label="Security">
           <button type="button" role="tab" id="sec-t-over" aria-controls="sec-p-over" aria-selected="true" data-tab="over">Overview</button>
@@ -339,14 +351,21 @@
           <p class="hint">Your agents (Claude Code, Codex, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
           <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
           <h3 class="sec-rb__h">Connect an agent</h3>
-          <p class="hint">Add this command as an MCP server named dreamsuite-keys in your agent's own settings (for Claude Code: claude mcp add dreamsuite-keys -- followed by it). It starts a small copy of this app that only passes requests to this window.</p>
+          <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step.</p>
           <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
+          <div class="agents__go form">
+            <label>2FA Auth Code (for Connect, Disconnect and Reconnect)<input id="ag-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="button" class="ghost" id="sec-keys-how">How to connect by hand</button>
+          </div>
+          <div class="agents" id="sec-agents" aria-live="polite"></div>
+          <p class="hint">Connect adds only a dreamsuite-keys entry to that agent's own settings file and keeps a copy of the file as it was (<code>.dreamsuite-backup</code> beside it). Disconnect removes only that entry. Restart the agent after either. Test connection starts the entry's command the way the agent does and checks this app answers through it.</p>
+          <div id="sec-key-health"></div>
           <div id="sec-keys-paused"></div>
           <h3 class="sec-rb__h">Test email addresses</h3>
           <form class="keys-mail form" id="sec-keys-mail">
             <label>From<input id="km-from" type="email" maxlength="254" autocomplete="off" placeholder="you@your-domain.com"></label>
             <label>To<input id="km-to" type="email" maxlength="254" autocomplete="off" placeholder="you@example.com"></label>
-            <label>Authenticator code<input id="km-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <label>2FA Auth Code<input id="km-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
             <button type="submit" class="ghost">Save</button>
             <span class="sub" id="km-say" aria-live="polite"></span>
           </form>
@@ -591,7 +610,7 @@
               <label>New PIN or passcode<input id="lk-new" type="password" autocomplete="new-password" maxlength="256" required></label>
               <label>Type it again<input id="lk-new2" type="password" autocomplete="new-password" maxlength="256" required></label>
               <label id="lk-cur-row" hidden>Current PIN or passcode<input id="lk-cur" type="password" autocomplete="current-password" maxlength="256"></label>
-              <label id="lk-code-row" hidden>Authenticator code (your vault must be open)<input id="lk-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+              <label id="lk-code-row" hidden>2FA Auth Code (your vault must be open)<input id="lk-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
               <div class="lk-acts">
                 <button type="submit" class="go" id="lk-save">Turn the lock on</button>
                 <button type="button" class="ghost" id="lk-off" hidden>Turn it off</button>
@@ -699,6 +718,90 @@
     </div>
     <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
   </dialog>
+  <!-- Uninstall (Goliath, 2026-12-12: "put the person's machine back to proper working order", "keep data, keep
+       settings checkbox"). The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
+  <dialog class="about vault" id="un-dlg" aria-labelledby="un-h">
+    <div class="about__head"><h2 id="un-h">Uninstall DreamSuite</h2></div>
+    <p class="hint">This removes the app and puts your computer back as it was. The dreamsuite-keys entries the app added to your agents' settings (Claude, Codex, LM Studio) are always removed. Then choose what to keep:</p>
+    <form id="un-form" class="form">
+      <label class="check"><input type="checkbox" id="un-data" checked> Keep my data: the DreamSuite workspace folder (projects, runs, backups) and the encrypted key vault</label>
+      <p class="sub" id="un-ws"></p>
+      <label class="check"><input type="checkbox" id="un-set" checked> Keep my settings: screen lock, weather town and the app's other choices</label>
+      <p class="hint" id="un-warn" hidden></p>
+      <label id="un-code-row">2FA Auth Code<input id="un-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+      <label>Type UNINSTALL to confirm<input id="un-say" autocomplete="off" spellcheck="false" required></label>
+      <p class="error" id="un-err" role="alert" hidden></p>
+      <div class="about__actions"><button type="submit" class="bad">Uninstall</button><button type="button" class="ghost" id="un-close">Cancel</button></div>
+    </form>
+    <p class="hint">You can also uninstall from Windows Settings, Apps: it asks the same two questions. Updates never remove anything.</p>
+  </dialog>
+  <!-- Connect, Disconnect or Reconnect, step by step with the helper robot (Goliath, 2026-12-12): the steps, then
+       "restart it", then Confirm, which runs Test connection. -->
+  <dialog class="about vault agflow" id="ag-restart" aria-labelledby="ag-restart-h">
+    <div class="about__head"><h2 id="ag-restart-h">Connecting</h2></div>
+    <div class="agflow__row"><div class="agflow__bot" id="ag-bot"></div><ol class="agflow__steps" id="ag-flow" aria-live="polite"></ol></div>
+    <div id="ag-restart-box" hidden>
+      <p id="ag-restart-say"></p>
+      <ol class="connect__steps" id="ag-restart-steps"></ol>
+    </div>
+    <p class="agent__said" id="ag-flow-end" hidden></p>
+    <div class="about__actions"><button type="button" class="go" id="ag-restart-ok" hidden>I restarted it: confirm</button><button type="button" class="ghost" id="ag-restart-later">Close</button></div>
+  </dialog>
+  <!-- How to connect an agent (Goliath, 2026-12-12: "very clear instructions in a popup"). Every command is built from
+       the app's own path, which the app reports; nothing here is sent anywhere. -->
+  <dialog class="about vault connect" id="connect-dlg" aria-labelledby="connect-h">
+    <div class="about__head">
+      <h2 id="connect-h">Connect an agent</h2>
+    </div>
+    <p class="hint">Do this once per agent. After that, when the agent wants to push, open a pull request, deploy or send a test email, a card pops up here and you allow it with your 2FA Auth Code. The agent never sees a key.</p>
+    <div class="areas" role="tablist" aria-label="Agent" id="connect-tabs">
+      <button type="button" role="tab" data-agent="desk" aria-selected="true">Claude desktop app</button>
+      <button type="button" role="tab" data-agent="claude" aria-selected="false">Claude Code</button>
+      <button type="button" role="tab" data-agent="codex" aria-selected="false">Codex</button>
+      <button type="button" role="tab" data-agent="lms" aria-selected="false">LM Studio</button>
+    </div>
+    <div class="connect__pane" data-agent="desk">
+      <p class="hint">You never run the command yourself: the agent starts it. Typed into a terminal it only waits for an agent (press Ctrl C to stop it).</p>
+      <ol class="connect__steps">
+        <li>Open Claude's settings file in Notepad: press the Windows key and R together, paste <code>notepad "%APPDATA%\Claude\claude_desktop_config.json"</code> and press Enter (say Yes if Notepad offers to make it). In Claude itself the same file opens from Settings, Desktop app (Developer, Edit Config in older versions).</li>
+        <li>If the file is empty or only <code>{}</code>, replace it with this. If it already has <code>"mcpServers"</code>, copy only the <code>"dreamsuite-keys": {...}</code> part into it, with a comma after the entry before it:
+          <div class="connect__code"><pre id="cn-desk"></pre><button type="button" class="ghost" data-copy="cn-desk">Copy</button></div></li>
+        <li>Save the file. Quit Claude fully (right-click its icon by the clock, then <strong>Quit</strong>) and open it again.</li>
+        <li>In a new chat, press the <strong>+</strong> at the bottom left of the message box, then <strong>Connectors</strong>: <strong>dreamsuite-keys</strong> is listed. If not, the reason is in <code>%APPDATA%\Claude\logs\mcp-server-dreamsuite-keys.log</code>.</li>
+      </ol>
+    </div>
+    <div class="connect__pane" data-agent="claude" hidden>
+      <ol class="connect__steps">
+        <li>Claude Code is the terminal version of Claude. Open a terminal: press the Windows key, type <strong>PowerShell</strong> and press Enter. (If it says <code>claude</code> is not recognized, Claude Code is not installed: use the Claude desktop app tab.)</li>
+        <li>Copy this whole line and paste it into the terminal, then press Enter:
+          <div class="connect__code"><pre id="cn-claude"></pre><button type="button" class="ghost" data-copy="cn-claude">Copy</button></div>
+          It should print a line starting with <strong>Added</strong>. <code>--scope user</code> makes it work in every project.</li>
+        <li>Check it: type <code>claude mcp list</code> and press Enter. <strong>dreamsuite-keys</strong> should say <strong>Connected</strong>. Inside Claude Code, <code>/mcp</code> shows the same.</li>
+        <li>Ask Claude to push your branch or open a pull request. Its request pops up here.</li>
+      </ol>
+    </div>
+    <div class="connect__pane" data-agent="codex" hidden>
+      <ol class="connect__steps">
+        <li>Open a terminal: press the Windows key, type <strong>PowerShell</strong> and press Enter.</li>
+        <li>Copy this whole line and paste it into the terminal, then press Enter:
+          <div class="connect__code"><pre id="cn-codex"></pre><button type="button" class="ghost" data-copy="cn-codex">Copy</button></div></li>
+        <li>Or add it to Codex's settings file by hand (<code>%USERPROFILE%\.codex\config.toml</code>):
+          <div class="connect__code"><pre id="cn-codex-toml"></pre><button type="button" class="ghost" data-copy="cn-codex-toml">Copy</button></div></li>
+        <li>Check it: type <code>codex mcp list</code>. Inside Codex, <code>/mcp</code> shows the servers it started.</li>
+      </ol>
+    </div>
+    <div class="connect__pane" data-agent="lms" hidden>
+      <ol class="connect__steps">
+        <li>In LM Studio, open the <strong>Program</strong> tab in the right-hand sidebar, then <strong>Install</strong>, then <strong>Edit mcp.json</strong>.</li>
+        <li>Put this inside the file. If it already lists servers, copy only the <code>"dreamsuite-keys": {...}</code> part into its <code>"mcpServers"</code>:
+          <div class="connect__code"><pre id="cn-lms"></pre><button type="button" class="ghost" data-copy="cn-lms">Copy</button></div></li>
+        <li>Save the file. LM Studio starts the server; turn on <strong>dreamsuite-keys</strong> in the chat's tools if it is off.</li>
+      </ol>
+    </div>
+    <p class="hint"><strong>Every time it works:</strong> keep this app open and unlocked, and the key vault open. Pushing, deploying and email need your 2FA Auth Code each time; reporting a run and opening a pull request can be allowed for 30 minutes. If the agent says it cannot reach the app, open the app and the vault, then ask again.</p>
+    <p class="sub" id="connect-say" aria-live="polite"></p>
+    <div class="about__actions"><button type="button" class="ghost" id="connect-close">Close</button></div>
+  </dialog>
   <!-- The key vault (Phase 1). Key values go in and never come back to this window: it only ever sees names. -->
   <dialog class="about vault" id="vault-dlg" aria-labelledby="vault-h">
     <div class="about__head">
@@ -706,18 +809,25 @@
       <h2 id="vault-h">Key vault</h2>
       <span class="pill" id="vault-state" data-state="busy">Checking</span>
     </div>
+    <ul class="shields shields--vault" aria-label="How your vault is protected">
+      <li class="shield" title="Your keys are sealed with AES-256-GCM."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AES-256-GCM encrypted</span></li>
+      <li class="shield" title="Your passphrase is stretched with Argon2id (64 MiB of memory, 3 passes), which makes guessing it slow."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Argon2id passphrase</span></li>
+      <li class="shield" title="Opening the vault and adding or removing a key need a fresh code from your authenticator app; no code works twice."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>2FA on every change</span></li>
+      <li class="shield" title="The vault file never leaves this computer and is never in the workspace your agents read."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Stays on this computer</span></li>
+      <li class="shield" title="Agents ask; the app uses the key itself and scrubs it from everything it sends back."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Keys never reach agents</span></li>
+    </ul>
     <p class="hint">Your own keys (GitHub, Render, email and the rest), kept encrypted on this computer with your passphrase (Argon2id and AES-256-GCM). Opening it, adding a key and removing one each need a fresh code from your authenticator app. The vault shuts itself after 15 minutes without use. Your agents never see a key.</p>
 
     <form class="vault__pane" id="v-create" hidden>
       <h3>Make your vault</h3>
-      <label>Passphrase (12 or more characters)<input id="v-pass1" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <label>Passphrase<input id="v-pass1" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
       <label>Passphrase again<input id="v-pass2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
-      <p class="hint">There is no way to recover a forgotten passphrase. Write it down somewhere safe.</p>
+      <p class="hint">12 to 256 characters: letters, numbers, spaces and the symbols on a US keyboard, such as ! ? # - _ . (no emoji or accented letters, and no space at the start or end). Write it down somewhere safe. If you forget it, the only way on is a new, empty vault.</p>
       <button type="submit" class="go">Next: your authenticator app</button>
     </form>
 
     <form class="vault__pane" id="v-enrol" hidden>
-      <h3>Add DreamSuite to your authenticator app</h3>
+      <h3 id="v-enrol-h">Add DreamSuite to your authenticator app</h3>
       <div class="vault__qr-row">
         <svg id="v-qr" class="vault__qr" role="img" aria-label="QR code for your authenticator app"></svg>
         <div>
@@ -725,27 +835,101 @@
           <p class="vault__secret" id="v-secret"></p>
         </div>
       </div>
-      <label>The 6-digit code your app shows now<input id="v-code-enrol" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-      <button type="submit" class="go">Make the vault</button>
+      <div id="v-enrol-rec" hidden>
+        <h3>Your recovery codes</h3>
+        <p class="hint">If you ever lose your authenticator app (a new phone, the app removed), one of these and your passphrase set up a new one. Each works once. Write them down or print them and keep them away from this computer. They are shown only now.</p>
+        <div class="vault__codes" id="v-enrol-codes"></div>
+        <label class="check"><input type="checkbox" id="v-enrol-saved" required> I wrote my recovery codes down</label>
+      </div>
+      <label>2FA Auth Code (6 digits from your authenticator app)<input id="v-code-enrol" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button type="submit" class="go" id="v-enrol-go">Make the vault</button>
     </form>
 
     <form class="vault__pane" id="v-unlock" hidden>
       <h3>Open your vault</h3>
-      <label>Passphrase<input id="v-pass" type="password" autocomplete="current-password" maxlength="256" required></label>
-      <label>Authenticator code<input id="v-code-unlock" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-      <button type="submit" class="go">Open</button>
+      <label>2FA Auth Code (6 digits from your authenticator app)<input id="v-code-unlock" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <div class="vault__or" id="v-hello-row" hidden><button type="button" class="go" id="v-open-hello">Open with Windows Hello</button><span class="sub">Face, fingerprint or your Windows PIN</span></div>
+      <div class="vault__or" id="v-pin-row" hidden>
+        <label>Vault PIN<input id="v-pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off"></label>
+        <button type="button" class="go" id="v-open-pin">Open with PIN</button>
+      </div>
+      <p class="sub" id="v-or-pass" hidden>Or use your passphrase:</p>
+      <label>Passphrase<input id="v-pass" type="password" autocomplete="current-password" maxlength="256"></label>
+      <button type="submit" class="go">Open with passphrase</button>
+      <div class="vault__more">
+        <button type="button" class="linkish" data-pane="v-reenrol">Lost your authenticator app?</button>
+        <button type="button" class="linkish" data-pane="v-forget">Forgot your passphrase?</button>
+      </div>
+    </form>
+
+    <form class="vault__pane" id="v-reenrol" hidden>
+      <h3>Set up a new authenticator app</h3>
+      <p class="hint">Use this when your authenticator app is gone (a new phone, the app removed). You need your passphrase and one of the recovery codes you wrote down when you made the vault. Your keys stay as they are; the old authenticator stops working.</p>
+      <label>Passphrase<input id="v-re-pass" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <label>Recovery code<input id="v-re-code" placeholder="ABCD-EFGH-JKLM" maxlength="20" autocomplete="off" spellcheck="false" required></label>
+      <button type="submit" class="go">Next: your new authenticator app</button>
+      <div class="vault__more"><button type="button" class="linkish" data-pane="v-unlock">Back</button></div>
+    </form>
+
+    <form class="vault__pane" id="v-forget" hidden>
+      <h3>Forgot your passphrase?</h3>
+      <p class="hint">Nobody can open the vault without its passphrase, not even this app: that is what keeps your keys safe. The only way on is to delete this vault and make a new, empty one, then add your keys again. Each service can make you a new key (see the steps under Add a key).</p>
+      <label>Type DELETE MY VAULT to confirm<input id="v-forget-say" autocomplete="off" spellcheck="false" required></label>
+      <button type="submit" class="bad">Delete the vault</button>
+      <div class="vault__more"><button type="button" class="linkish" data-pane="v-unlock">Back</button></div>
     </form>
 
     <div class="vault__pane" id="v-open" hidden>
       <h3>Your keys <span class="sub" id="v-count"></span></h3>
       <ul class="vault__keys" id="v-keys"></ul>
+      <h3>Add a key</h3>
       <form id="v-add" class="vault__add">
-        <label>Name<input id="v-name" placeholder="GITHUB_TOKEN" pattern="[A-Z_][A-Z0-9_]{0,63}" maxlength="64" autocomplete="off" spellcheck="false" required></label>
+        <label>Key<select id="v-pick">
+          <option value="">Pick a key</option>
+          <option value="GITHUB_TOKEN">GITHUB_TOKEN (GitHub)</option>
+          <option value="RENDER_DEPLOY_HOOK">RENDER_DEPLOY_HOOK (Render)</option>
+          <option value="RESEND_API_KEY">RESEND_API_KEY (Resend email)</option>
+          <option value="HARNESS_KEY">HARNESS_KEY (your Admin)</option>
+          <option value="custom">Another key (type its name)</option>
+        </select></label>
+        <label id="v-name-row" hidden>Name<input id="v-name" placeholder="MY_KEY" pattern="[A-Z_][A-Z0-9_]{0,63}" maxlength="64" autocomplete="off" spellcheck="false"></label>
         <label>Value<input id="v-value" type="password" maxlength="16384" autocomplete="off" required></label>
-        <label>Code from your app<input id="v-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+        <label>2FA Auth Code (needed to save)<input id="v-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
         <button type="submit" class="go">Add or replace</button>
       </form>
-      <p class="hint">To remove a key, type a fresh code from your app above, then press its Remove.</p>
+      <div class="vault__how" id="v-how" hidden></div>
+      <p class="hint">Every add, replace or remove needs a fresh 2FA Auth Code from your authenticator app. Codes change every 30 seconds and each works once. To remove a key, type a code in the 2FA Auth Code box above, then press its Remove.</p>
+      <details class="vault__set" id="v-settings">
+        <summary>Vault settings: quick unlock, passphrase, recovery codes</summary>
+        <p class="hint">Every change here needs a fresh 2FA Auth Code. Type it first, then press the button.</p>
+        <label>2FA Auth Code (for the settings below)<input id="v-code-set" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+        <h3>Quick unlock</h3>
+        <p class="hint">Open the vault with Windows Hello or a vault PIN instead of typing the passphrase. Your 2FA Auth Code is still asked every time.</p>
+        <p class="sub" id="v-quick-state"></p>
+        <div class="vault__or">
+          <button type="button" class="ghost" id="v-hello-on">Turn on Windows Hello</button>
+          <button type="button" class="ghost" id="v-hello-off" hidden>Turn off Windows Hello</button>
+        </div>
+        <div class="vault__or">
+          <label>New vault PIN (6 to 12 digits)<input id="v-pin-new" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password"></label>
+          <button type="button" class="ghost" id="v-pin-set">Set the PIN</button>
+          <button type="button" class="ghost" id="v-pin-off" hidden>Turn off the PIN</button>
+        </div>
+        
+        <h3>Change your passphrase</h3>
+        <p class="hint">12 to 256 characters: letters, numbers, spaces and the symbols on a US keyboard, such as ! ? # - _ . (no emoji or accented letters, and no space at the start or end). Quick unlock turns off when the passphrase changes; turn it on again after.</p>
+        <label>Current passphrase<input id="v-cp-old" type="password" autocomplete="current-password" maxlength="256"></label>
+        <label>New passphrase<input id="v-cp-new1" type="password" autocomplete="new-password" maxlength="256"></label>
+        <label>New passphrase again<input id="v-cp-new2" type="password" autocomplete="new-password" maxlength="256"></label>
+        <p><button type="button" class="ghost" id="v-cp-go">Change the passphrase</button></p>
+        <h3>Recovery codes</h3>
+        <p class="hint"><span id="v-rec-left"></span> Making new ones stops the old ones.</p>
+        <p><button type="button" class="ghost" id="v-rec-go">Make new recovery codes</button></p>
+        <div id="v-rec-show" hidden>
+          <p class="hint">Write these down or print them, away from this computer. They are shown only now.</p>
+          <div class="vault__codes" id="v-rec-codes"></div>
+        </div>
+      </details>
     </div>
 
     <p class="error" id="v-error" role="alert" hidden></p>
@@ -804,7 +988,7 @@
       <h2 id="ka-h">An agent asks to use a key</h2>
       <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong>, with your <code id="ka-key"></code> key.</p>
       <p class="hint" id="ka-what"></p>
-      <label>Authenticator code<input id="ka-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <label>2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
       <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Let this agent do this again for 30 minutes without asking</label>
       <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
       <p class="hint">The agent never sees the key. Three refusals in a row pause it. <span id="ka-more"></span></p>
@@ -820,12 +1004,12 @@
       <p class="hint">Your runs keep going in the background.</p>
       <div class="lockscreen__ways" role="tablist" aria-label="How to open">
         <button type="button" role="tab" data-way="secret" aria-selected="true" id="ls-t-secret">PIN or passcode</button>
-        <button type="button" role="tab" data-way="code" aria-selected="false">Authenticator code</button>
+        <button type="button" role="tab" data-way="code" aria-selected="false">2FA Auth Code</button>
         <button type="button" role="tab" data-way="vault" aria-selected="false">Vault passphrase</button>
       </div>
       <form id="ls-form" class="form">
         <label><span id="ls-label">PIN or passcode</span><input id="ls-value" type="password" autocomplete="off" maxlength="256" required></label>
-        <label id="ls-code-row" hidden>Authenticator code<input id="ls-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+        <label id="ls-code-row" hidden>2FA Auth Code<input id="ls-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
         <button type="submit" class="go" id="ls-go">Open</button>
         <p class="error" id="ls-err" role="alert" hidden></p>
       </form>

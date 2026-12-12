@@ -375,6 +375,8 @@ fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
 }
 
 // ===== the --mcp copy: MCP over stdin/stdout, one JSON-RPC message a line =====
+/// Starts the note list_key_actions adds when the running app did not answer.
+pub const NOT_RUNNING: &str = "Note: DreamSuite did not answer:";
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 pub fn tools_json() -> serde_json::Value {
@@ -407,7 +409,11 @@ pub fn mcp_handle(msg: &serde_json::Value, agent: &mut String, ask: &dyn Fn(&str
         "tools/call" => {
             let name = msg.pointer("/params/name").and_then(|n| n.as_str()).unwrap_or("");
             match name {
-                "list_key_actions" => ok(text(list_text(), false)),
+                // Asks the running app, so an agent (and Test connection) learns at once whether the app is there.
+                "list_key_actions" => {
+                    let r = ask("list", "", agent);
+                    if r.ok { ok(text(r.text, false)) } else { ok(text(format!("{}\n\n{NOT_RUNNING} {}", list_text(), r.text), false)) }
+                }
                 "run_key_action" => {
                     let a = msg.pointer("/params/arguments/action").and_then(|n| n.as_str()).unwrap_or("");
                     if action(a).is_none() { return ok(text(format!("unknown action {:?}; ask list_key_actions", a.chars().take(40).collect::<String>()), true)); }

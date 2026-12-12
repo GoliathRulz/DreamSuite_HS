@@ -212,7 +212,8 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .vault__keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 220px; overflow: auto; }
 .vault__keys li { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 10px; background: rgba(8, 5, 30, .35); }
 .vault__keys li.hint { justify-content: flex-start; border-style: dashed; }
-.vault__add { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) auto; gap: 8px; align-items: end; }
+.vault__add { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end; }
+.vault__add select { width: 100%; min-width: 0; }
 .vault__add button { margin-top: 0; white-space: nowrap; }
 .vault__add input { width: 100%; min-width: 0; }
 .vault { overflow-x: hidden; }
@@ -830,7 +831,57 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 .keyask__session { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .keyask__go { display: flex; gap: 10px; }
 .keys-cmd { display: block; padding: 8px 12px; border-radius: 10px; background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); overflow-wrap: anywhere; user-select: all; }
+.connect { width: min(760px, 94vw); }
+.connect__steps { margin: 12px 0; padding-left: 22px; display: grid; gap: 12px; line-height: 1.5; }
+.connect__code { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.connect__code pre { flex: 1; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font-size: 13px; }
+.vault__how { margin: 6px 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(8, 5, 30, .45); border: 1px solid var(--edge); }
+.vault__how ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
+.vault__codes { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px 18px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; margin: 8px 0; user-select: all; }
+.vault__more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vault__or { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .keys-mail { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .keys-mail label { display: grid; gap: 4px; font-size: 13px; }
 .keys-mail input { font: inherit; font-size: 14px; color: var(--ink); background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; min-width: 200px; }
 .keyask__go button { min-width: 130px; border-radius: 999px; }
+button.bad { color: #fff; background: #b3324a; border: 1px solid #e86a7e; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+button.bad:hover { background: #c93c56; }
+label.check { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+details.vault__set { margin-top: 14px; border-top: 1px solid var(--edge); padding-top: 10px; }
+details.vault__set summary { cursor: pointer; font-weight: 600; }
+#v-add select { padding: 8px 10px; border-radius: 10px; background: rgba(8, 5, 30, .6); color: var(--ink); border: 1px solid var(--edge); font: inherit; }
+#connect-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+#connect-tabs [role=tab] { flex: 1 1 auto; margin: 0; padding: 6px 14px; border-radius: 999px; }
+#connect-tabs [role=tab][aria-selected=true] { background: var(--teal); color: #10082c; font-weight: 600; }
+.agents { display: grid; gap: 8px; margin: 10px 0; }
+.agent { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(8, 5, 30, .45); border: 1px solid var(--edge); }
+.agent__dot { width: 14px; height: 14px; border-radius: 50%; background: #8a86a0; box-shadow: 0 0 0 3px rgba(138, 134, 160, .2); }
+.agent__dot[data-s=on] { background: #3fd08a; box-shadow: 0 0 10px #3fd08a; }
+.agent__dot[data-s=bad] { background: #e8586e; box-shadow: 0 0 10px #e8586e; }
+.agent__text { display: grid; gap: 2px; min-width: 0; }
+.agent__btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.agent__btns button { margin: 0; }
+.agent__said { margin: 4px 0 0; font-size: 13px; }
+.agent__said[data-ok="1"] { color: #3fd08a; }
+.agent__said[data-ok="0"] { color: #ff8a9a; }
+.agents__go { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+@media (max-width: 640px) { .agent { grid-template-columns: auto 1fr; } .agent__btns { grid-column: 1 / -1; justify-content: flex-start; } }
+.agents__go label { display: grid; gap: 4px; } .agents__go input { width: 160px; }
+.agflow { width: min(640px, 94vw); }
+.agflow__row { display: flex; gap: 16px; align-items: flex-start; margin: 8px 0; }
+.agflow__bot { flex: 0 0 auto; }
+.agflow__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; flex: 1; }
+.agflow__steps li { position: relative; padding-left: 28px; line-height: 1.4; }
+.agflow__steps li::before { content: ''; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--edge); }
+.agflow__steps li[data-s=work]::before { border-color: var(--teal); border-right-color: transparent; animation: agspin .8s linear infinite; }
+.agflow__steps li[data-s=ok]::before { background: #3fd08a; border-color: #3fd08a; }
+.agflow__steps li[data-s=bad]::before { background: #e8586e; border-color: #e8586e; }
+.agflow__steps li[data-s=bad] { color: #ff8a9a; }
+.agflow__steps li[data-s=skip] { opacity: .5; }
+@keyframes agspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .agflow__steps li[data-s=work]::before { animation: none; border-right-color: var(--teal); } }
+.shields { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; padding: 0; }
+.shield { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #bff3e0; background: linear-gradient(135deg, rgba(47, 168, 200, .22), rgba(63, 208, 138, .18)); border: 1px solid rgba(63, 208, 138, .45); cursor: default; }
+.shield svg { width: 18px; height: 18px; color: #3fd08a; }
+.shield svg .fill { fill: rgba(63, 208, 138, .25); }
+.shields--vault { margin: 4px 0 10px; } .shields--vault .shield { font-size: 12px; padding: 4px 10px 4px 6px; }

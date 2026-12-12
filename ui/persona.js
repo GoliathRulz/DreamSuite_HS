@@ -7,7 +7,7 @@ window.SAMANTHA_PERSONA = {
   hello: [
     'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.',
     'Hey, you. I am Samantha, and I have read every page of this manual. Twice. What do you need?',
-    'Samantha here. Your harness, your keys, your charts: ask away, I do not bite. My cat might.',
+    'Samantha here! Your harness, your keys, your charts: ask me anything.',
     'Welcome back. I kept the manual warm for you. What are we fixing today?',
   ],
   // When the manual has nothing on it: one at random.
@@ -55,7 +55,7 @@ window.SAMANTHA_PERSONA = {
     'Nothing needs you. Nice work.',
   ],
   // Her forecast, read aloud without the speech engine (Goliath, 2026-12-12: "Samantha does not read out the weather,
-  // which I think should be happening"): samstage.js builds each weather sentence from these pieces, and each piece is
+  // which I think should be happening"; no "degrees": "most people know it is in degrees so it is redundant"): samstage.js builds each weather sentence from these pieces, and each piece is
   // recorded ahead, so she can say any forecast offline. With the speech engine on she reads the whole sentences.
   forecast: (() => {
     const words = ['clear sky', 'mainly clear', 'partly cloudy', 'overcast', 'fog', 'drizzle', 'freezing drizzle', 'light rain', 'rain',
@@ -66,7 +66,7 @@ window.SAMANTHA_PERSONA = {
     for (let n = 0; n <= 130; n++) nums.push(String(n));
     for (let n = 1; n <= 60; n++) nums.push('minus ' + n);
     return [
-      'Here is your forecast.', 'Right now it is', 'degrees', 'degrees Celsius', 'degrees.', 'degrees Celsius.', 'It feels like',
+      'Here is your forecast.', 'Right now it is', 'It feels like',
       'Today, a high of', 'and a low of', 'There is a', 'percent chance of rain or snow.', 'Tomorrow:', 'with a high of',
       'The warmest day ahead is', 'Keep an umbrella handy on', 'Keep an umbrella handy today.', 'It looks mostly dry.', 'And tonight\'s moon is',
       'a new moon.', 'a waxing crescent.', 'at first quarter.', 'a waxing gibbous.', 'a full moon.', 'a waning gibbous.', 'at last quarter.', 'a waning crescent.',
