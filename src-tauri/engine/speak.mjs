@@ -39,6 +39,18 @@ const rows = voice.length / 256;
 const session = await ort.InferenceSession.create(join(dir, 'kokoro-v1.0.onnx'), { executionProviders: ['cpu'] });
 const tokensName = session.inputNames.includes('input_ids') ? 'input_ids' : 'tokens';
 
+// EAR-START (the same block is in tools/samantha-voice.mjs; a test in speech.rs keeps the two equal)
+// Spell for the ear (the voice standard): only the copy sent to the voice changes, never the words on screen.
+// A word that starts with a lone "A" is joined with hyphens (A-I, not A I): spaced, Kokoro reads that A as the word "a".
+const EAR = [[/\bCtrl\s?K\b/g, 'Control K'], [/\bAmazing3D\b/gi, 'Amazing three D'], [/\b3D\b/g, 'three D'], [/\bRHE\b/g, 'R H E'],
+  [/\bAI\b/g, 'A-I'], [/\bVR\b/g, 'V R'], [/\bPC\b/g, 'P C'], [/\bCPU\b/g, 'C P U'], [/\bLM Studio\b/g, 'L M Studio'], [/\bDMN\b/g, 'D M N'],
+  [/\bNIST\b/g, 'nist'], [/\bAES\b/g, 'A-E-S'], [/\bGCM\b/g, 'G C M'], [/\bSHA\b/g, 'S H A'], [/\bTOTP\b/g, 'T O T P'], [/\bQR\b/g, 'Q R'],
+  [/\bOWASP\b/g, 'oh wasp'], [/\bArgon2id\b/g, 'Argon two I D'], [/\bArgon2\b/g, 'Argon two'], [/\bCI\b/g, 'C I'], [/\bOK\b/g, 'okay'],
+  [/\bSP\b/g, 'S P'], [/\bRFC\b/g, 'R F C'], [/\bIETF\b/g, 'I E T F'], [/\bPIN\b/g, 'pin'], [/\bUI\b/g, 'U I'], [/\bAPI\b/g, 'A-P-I'],
+  [/\b([A-Z]{3,})\b/g, (m) => m.toLowerCase()], [/\\/g, ' '], [/[_]/g, ' '], [/\s+/g, ' ']];
+const ear = (t) => EAR.reduce((s, [re, to]) => s.replace(re, to), t).trim();
+// EAR-END
+
 // --- words to phonemes: phonemizer 3.x with preserve_punctuation (marks kept, quotes and brackets read in context)
 const MARKS = /(\s*(?:[;:!?¡¿\u2014…"«»“”(){}\[\]]|(?<![0-9])[,.]|[,.](?![0-9]))+\s*)+/g;
 const INLINE = '"«»“”‘’„‹›()[]{}';
@@ -162,7 +174,7 @@ rl.on('line', (line) => {
     try {
       const job = JSON.parse(line);
       if (typeof job.text !== 'string' || !job.text.trim()) throw new Error('no text');
-      answer = { ok: true, rate: RATE, pcm: (await speak(job.text)).toString('base64') };
+      answer = { ok: true, rate: RATE, pcm: (await speak(ear(job.text))).toString('base64') };
     } catch (e) { answer = { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
     process.stdout.write(JSON.stringify(answer) + '\n');
   });

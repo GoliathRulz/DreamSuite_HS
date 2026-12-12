@@ -143,9 +143,9 @@ pub fn verify_tree(root: &Path, sums: &BTreeMap<String, String>) -> Result<usize
     Ok(seen)
 }
 
-/// The owner's public update key, base64 as `tauri signer generate` prints it. Empty until the owner sends it:
-/// while empty, nothing downloaded is installed (the check still runs).
-pub const UPDATE_PUBKEY: &str = "";
+/// The owner's public update key (minisign key id 0DD73B131FEE3564), base64 as `tauri signer generate` prints it.
+/// Its secret half lives only in GitHub secrets and on the owner's machine. Were this empty, nothing would install.
+pub const UPDATE_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBERDczQjEzMUZFRTM1NjQKUldSa05lNGZFenZYRFFvVGlkRkYwZEFIRTVxOUdmNExBVzFFZ3hydWVPT09wTlhrWkQrUk1lNFYK";
 
 /// Checks a minisign signature (base64 text as `tauri signer sign` writes it) over `data` with a base64 public key.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -291,8 +291,18 @@ mod tests {
 
     #[test]
     fn no_key_means_nothing_verifies() {
-        assert!(verify_sig(b"x", "", UPDATE_PUBKEY).unwrap_err().contains("not set"));
+        assert!(verify_sig(b"x", "", "").unwrap_err().contains("not set"));
         assert!(verify_sig(b"x", "!!!", "also-not-base64!!").is_err());
+    }
+    #[test]
+    fn the_owner_key_is_set_and_reads() {
+        use base64::Engine;
+        let text = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(UPDATE_PUBKEY).unwrap()).unwrap();
+        assert!(text.contains("minisign public key: 0DD73B131FEE3564"));
+        assert!(minisign_verify::PublicKey::decode(&text).is_ok());
+        // A good signature made by the throwaway test key (below) is refused under the owner's key.
+        let sig = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSM0V4TnVBNXhqVGp6SWtJZUJmdyt3SzZNSVBpQW9SNjBZTDNia215QTFnT1N0dG9lMHEwc0tTcVhIazg0K3gyVDIwNXpUYk5RVUdWcDVobWN5TDR2Y3AvUU4ybFJGN0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTk1MzkyCWZpbGU6ZGF0YS50eHQKTTRaNDQ1VDRxcUFQY0E0Z01MNHdXRVRnZnd6NkpjZlRMY1VGMnYwVmhrdlBJKzY0Mko1TUVXQWV3ekJvSWpLeU56dW95UTZWLzkzZEVLY0k3dy8rQXc9PQo=";
+        assert!(verify_sig(b"hello sums\n", sig, UPDATE_PUBKEY).is_err());
     }
     #[test]
     fn a_real_tauri_signature_verifies_and_a_changed_file_does_not() {

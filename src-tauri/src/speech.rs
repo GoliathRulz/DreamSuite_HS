@@ -348,6 +348,14 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn live_speech_spells_words_like_the_recorded_lines() {
+        let block = |s: &str| { let a = s.find("// EAR-START").unwrap(); let b = s.find("// EAR-END").unwrap(); s[a..b].lines().skip(1).collect::<Vec<_>>().join("\n") };
+        let tool = include_str!("../../tools/samantha-voice.mjs");
+        assert_eq!(block(super::SCRIPT), block(tool));
+        assert!(super::SCRIPT.contains("speak(ear(job.text))"));
+        assert!(block(tool).contains("'A-I'"));
+    }
     use super::*;
 
     #[test]

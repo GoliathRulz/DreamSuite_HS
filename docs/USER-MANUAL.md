@@ -290,8 +290,8 @@ that version until a newer one). For the app itself, **Get it** opens the downlo
 old one.
 
 **Install now** installs only when the release's file list carries the owner's signature and every file matches it.
-A progress bar shows each step, and the copy before is kept. Until the owner's signing key is set up, releases are
-unsigned and Install now refuses them, on purpose.
+A progress bar shows each step, and the copy before is kept. A release made before the owner's signing key was set
+up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
 
 ## 10. Your workspace folder
 
@@ -333,7 +333,7 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 | SmartScreen blocks the installer | Section 2: More info, Run anyway, only for the official release file |
 | "A kit file failed its check" | Reinstall from the release page. If it fails again, something on the computer is changing that file (a security tool or sync program) |
 | Setup lists "0 of 0 steps" | Update to the newest build; older builds had a Windows path bug |
-| Install now says the release is not signed | Expected until the owner's signing key is set up |
+| Install now says the release is not signed | Expected for a release made before the signing key was set up; wait for the next signed release |
 | The lock screen will not take my PIN | Use **Vault passphrase** with a code. After 3 wrong tries each waits longer |
 | The speech engine "did not start" | On Windows, install the Microsoft Visual C++ Redistributable (x64) from Microsoft, then press Hear her again |
 | Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
