@@ -165,6 +165,31 @@ pub fn place(store: &Path, id: &str, version: &str, sums: &[u8], sig: &str, arch
     Ok(final_dir)
 }
 
+/// The copy kept before the one in use, if any.
+pub fn previous(store: &Path, id: &str) -> Option<String> {
+    let v = fs::read_to_string(store.join(id).join("PREVIOUS")).ok()?;
+    updates::Version::parse(v.trim()).map(|v| v.to_string())
+}
+
+/// ROLL BACK (Goliath's list, 2026-12-12): puts the kept copy back in use. It is checked again first, as at install
+/// (its signed list's signature, then every file), so a copy changed on disk is never put back. The two swap, so a
+/// second roll back returns to the newer one. Returns (from, to).
+pub fn roll_back(store: &Path, id: &str, pubkey: &str) -> Result<(String, String), String> {
+    let dir = store.join(id);
+    let cur = current(store, id).ok_or("nothing is installed to roll back from")?;
+    let prev = previous(store, id).ok_or("there is no earlier copy to roll back to")?;
+    if prev == cur { return Err("the kept copy is the one in use".into()); }
+    let sums_dir = dir.join(format!("{prev}.sums"));
+    let sums = fs::read(sums_dir.join("SHA256SUMS")).map_err(|_| "the earlier copy has no signed file list")?;
+    let sig = fs::read_to_string(sums_dir.join("SHA256SUMS.sig")).map_err(|_| "the earlier copy has no signature")?;
+    updates::verify_sig(&sums, &sig, pubkey)?;
+    let list = updates::parse_sums(std::str::from_utf8(&sums).map_err(|_| "SHA256SUMS is not text")?)?;
+    updates::verify_tree(&dir.join(&prev), &list)?;
+    write_atomic(&dir.join("CURRENT"), &prev)?;
+    write_atomic(&dir.join("PREVIOUS"), &cur)?;
+    Ok((cur, prev))
+}
+
 fn prune(dir: &Path, keep: &[Option<String>]) {
     let keep: Vec<&str> = keep.iter().flatten().map(String::as_str).collect();
     if let Ok(rd) = fs::read_dir(dir) {
@@ -348,6 +373,36 @@ mod tests {
             let sig = minisign::sign(None, &sk, std::io::Cursor::new(data), None, None).unwrap();
             b.encode(sig.to_string())
         })
+    }
+
+    #[test]
+    fn roll_back_swaps_to_the_kept_copy_only_when_it_still_checks_out() {
+        let (pk, sign) = test_key();
+        let store = tmp("rollback");
+        let h = |d: &[u8]| hex::encode(Sha256::digest(d));
+        let put = |v: &str, body: &[u8]| {
+            let sums = format!("{}  a.txt\n", h(body));
+            let arc = tgz(&[(&format!("R-{v}/a.txt"), body), (&format!("R-{v}/SHA256SUMS"), sums.as_bytes())], None);
+            place(&store, "rules", v, sums.as_bytes(), &sign(sums.as_bytes()), &arc, &pk, &mut |_: &str| {}).unwrap();
+        };
+        assert!(roll_back(&store, "rules", &pk).is_err(), "nothing installed");
+        put("1.4.0", b"old");
+        assert!(roll_back(&store, "rules", &pk).unwrap_err().contains("no earlier copy"));
+        put("1.5.0", b"new");
+        assert_eq!(previous(&store, "rules").as_deref(), Some("1.4.0"));
+        assert_eq!(roll_back(&store, "rules", &pk).unwrap(), ("1.5.0".to_string(), "1.4.0".to_string()));
+        assert_eq!(current(&store, "rules").as_deref(), Some("1.4.0"));
+        assert_eq!(previous(&store, "rules").as_deref(), Some("1.5.0"));
+        // a changed file in the kept copy is refused, and nothing switches
+        fs::write(store.join("rules/1.5.0/a.txt"), "evil").unwrap();
+        assert!(roll_back(&store, "rules", &pk).is_err());
+        assert_eq!(current(&store, "rules").as_deref(), Some("1.4.0"));
+        // another key's signature is refused
+        fs::write(store.join("rules/1.5.0/a.txt"), "new").unwrap();
+        let (other_pk, _) = test_key();
+        assert!(roll_back(&store, "rules", &other_pk).is_err());
+        assert_eq!(roll_back(&store, "rules", &pk).unwrap().1, "1.5.0");
+        let _ = fs::remove_dir_all(&store);
     }
 
     #[test]

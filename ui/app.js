@@ -2090,12 +2090,38 @@
       }));
     }
     function self() {
+      rollbacks();
       const c = (view && view.last && view.last.checks) || [];
       $('sec-self').replaceChildren(...(c.length ? c.map((x) => {
         const p = document.createElement('span'); p.className = 'pill'; p.dataset.state = x.ok ? 'ok' : 'bad'; p.textContent = x.ok ? 'Pass' : 'Fail';
         const cell = document.createElement('td'); cell.append(p);
         return row(x.name, cell, x.files || '', x.detail);
       }) : [row('No scan yet', '', '', 'Press Scan now.')]));
+    }
+    // ROLL BACK: the installed Amazing3D and rules copies, with the kept one and a button to go back to it.
+    async function rollbacks() {
+      let list = [];
+      try { list = await invoke('updates_installed'); } catch (err) { list = []; }
+      const ul = $('sec-rb');
+      ul.replaceChildren(...list.map((c) => {
+        const li = document.createElement('li');
+        const n = document.createElement('strong'); n.textContent = c.name;
+        const v = document.createElement('span'); v.className = 'sub';
+        v.textContent = c.current ? 'In use: v' + c.current + (c.previous ? '. Kept: v' + c.previous : '. No earlier copy kept') : 'The built-in copy (no update installed)';
+        li.append(n, v);
+        if (c.current && c.previous) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost';
+          b.textContent = 'Roll back to v' + c.previous;
+          const say = document.createElement('span'); say.className = 'sub'; say.setAttribute('aria-live', 'polite');
+          b.addEventListener('click', async () => {
+            b.disabled = true; say.textContent = 'Checking the kept copy...';
+            try { const to = await invoke('updates_roll_back', { id: c.id }); say.textContent = 'Back on v' + to + '.'; setTimeout(rollbacks, 1500); }
+            catch (err) { say.textContent = String(err); b.disabled = false; }
+          });
+          li.append(b, say);
+        }
+        return li;
+      }));
     }
     function os() {
       const L = view && view.last;

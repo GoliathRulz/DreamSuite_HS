@@ -42,7 +42,7 @@
     "allow-security-scan",
     "allow-security-view",
     "allow-app-update-install",
-    "allow-auto-patch-set",
+    "allow-auto-patch-set", "allow-updates-installed", "allow-updates-roll-back",
     "allow-screens-list",
     "allow-optional-set",
     "allow-drive-space",

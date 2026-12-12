@@ -426,6 +426,12 @@ up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
 When an install finishes, its card closes itself into one line, "Update complete", in the same place. That line
 goes away as soon as you change screens.
 
+**Roll back.** Security > Itself lists the installed Amazing3D and rules package updates: the copy in use and the one
+kept before it. **Roll back to v...** puts the kept copy back in use, after checking its signature and every file
+again (a copy changed on disk is refused and nothing switches). The version you left is put off, so self-patching
+does not install it again; a newer release still comes. Press it again to go forward to the newer copy. The app
+itself rolls back by installing an older build from its Releases page.
+
 ## 10. Your workspace folder
 
 The workspace (default `Documents\DreamSuite`) holds your projects and the app's working folders. Change it from the

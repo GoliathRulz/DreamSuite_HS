@@ -583,6 +583,54 @@ async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<String, Str
     }
 }
 
+#[derive(Serialize)]
+struct InstalledCopy { id: String, name: String, current: Option<String>, previous: Option<String> }
+
+/// The installed Amazing3D and rules package copies: the one in use and the one kept for roll back. No argument.
+#[tauri::command]
+fn updates_installed(app: tauri::AppHandle) -> Result<Vec<InstalledCopy>, String> {
+    let store = content_dir(&app)?;
+    Ok(["amazing3d", "rules"].iter().filter_map(|id| updates::source(id)).map(|src| InstalledCopy {
+        id: src.id.into(), name: src.name.into(), current: install::current(&store, src.id), previous: install::previous(&store, src.id),
+    }).collect())
+}
+
+/// ROLL BACK: puts the kept copy of Amazing3D or the rules package back in use, after checking its signature and
+/// every file again; Amazing3D's live kit is rebuilt from it (or the bundled kit is used when it is as new). The
+/// version rolled back from is remembered as put off, so self-patching does not put it straight back; a newer
+/// release still comes. `id` is "amazing3d" or "rules".
+#[tauri::command]
+async fn updates_roll_back(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    if id != "amazing3d" && id != "rules" { return Err("not something that can be rolled back".into()); }
+    if updates::UPDATE_PUBKEY.is_empty() { return Err("the signing key is not set up".into()); }
+    {
+        let mut b = busy.lock().map_err(|_| "install state is broken")?;
+        if *b { return Err("An install is running; try again when it is done.".into()); }
+        *b = true;
+    }
+    let app2 = app.clone(); let id2 = id.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || -> Result<(String, String), String> {
+        let store = content_dir(&app2)?;
+        let (from, to) = install::roll_back(&store, &id2, updates::UPDATE_PUBKEY)?;
+        if id2 == "amazing3d" {
+            let placed = store.join("amazing3d").join(&to);
+            let sums_dir = store.join("amazing3d").join(format!("{to}.sums"));
+            install::build_live(&bundled_kit(&app2)?, &placed, &sums_dir, &live_dir(&app2)?, &to)?;
+            if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+        }
+        let file = settings_file(&app2)?;
+        let mut s = place::read(&file);
+        s.deferred.insert(id2.clone(), from.clone());
+        place::write(&file, &s)?;
+        Ok((from, to))
+    }).await.map_err(|e| format!("the roll back stopped: {e}"));
+    if let Ok(mut b) = busy.lock() { *b = false; }
+    let (from, to) = res??;
+    health_note(&app, "updates", &format!("rolled {id} back from {from} to {to}"));
+    Ok(to)
+}
+
 /// Later: remembers the version the user put off; the banner asks again only when a newer one is out.
 #[tauri::command]
 fn updates_later(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, last: tauri::State<'_, UpdatesState>, id: String) -> Result<(), String> {
@@ -1271,7 +1319,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,
