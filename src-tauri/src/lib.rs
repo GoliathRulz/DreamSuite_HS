@@ -786,6 +786,10 @@ fn heal_tick(app: &tauri::AppHandle, last_heal: &mut std::time::Instant) {
 static SCAN_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// How often the app scans by itself (and once, two minutes after it starts).
 const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+/// How often the app looks for updates (its own and its content): every 30 minutes, three small GitHub reads, well
+/// under GitHub's 60 an hour for a computer without a sign-in. Six hours was too slow: a release could sit unseen
+/// all evening (Goliath, 12-12).
+const PATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 fn security_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("security.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
@@ -1166,7 +1170,7 @@ pub fn run() {
                         if let Err(e) = tauri::async_runtime::block_on(security_run(watcher.clone())) { health_note(&watcher, "security", &format!("scan did not finish: {e}")); }
                     }
                     if std::time::Instant::now() >= next_patch {
-                        next_patch = std::time::Instant::now() + SCAN_EVERY;
+                        next_patch = std::time::Instant::now() + PATCH_EVERY;
                         tauri::async_runtime::block_on(self_patch(&watcher, first_patch));
                         first_patch = false;
                     }

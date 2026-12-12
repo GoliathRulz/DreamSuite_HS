@@ -1035,7 +1035,7 @@
 
   // UPDATES BANNER (Goliath, 2026-12-11: tell the person to install the update or defer it). The app asks GitHub
   // itself (fixed public repositories); the page gets versions only. At start, then every 6 hours.
-  const UPD_EVERY = 6 * 60 * 60 * 1000;
+  const UPD_EVERY = 30 * 60 * 1000;
   const UPD_NOTE = {
     app: 'Update now checks the owner\'s signature, installs and restarts the app. Anything running in the app pauses for about a minute. Otherwise it installs by itself when the screen is locked or at the next start.',
     amazing3d: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
@@ -2080,6 +2080,9 @@
     loadRules();
     loadDrive();
     loadUpdates(); setInterval(loadUpdates, UPD_EVERY);
+    // Coming back to the window after 10 minutes or more looks again, so a release made meanwhile shows at once.
+    let updAt = Date.now();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - updAt > 10 * 60 * 1000) { updAt = Date.now(); loadUpdates(); } });
     setInterval(loadDrive, 30000);
     $('enter').addEventListener('click', () => showStudio(true));
     $('enter-preview').addEventListener('click', () => showStudio(true));

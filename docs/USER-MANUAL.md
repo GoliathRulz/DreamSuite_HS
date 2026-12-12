@@ -244,7 +244,7 @@ The app scans by itself two minutes after it starts and every 6 hours, and check
 30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
 from its backup. The key vault is never repaired by the app, only reported. **Scan now** runs a scan at once.
 
-**Patch itself** (on to start with, on the Overview tab): every 6 hours, and 3 minutes after the app starts, a signed
+**Patch itself** (on to start with, on the Overview tab): every 30 minutes, and 3 minutes after the app starts, a signed
 Amazing3D or rules update installs by itself unless you put it off with **Later**, and a signed update of the app
 itself downloads and installs when the app is locked or at its next start, so it never closes under your hands. **Install
 the app update now** does it at once. Every update must carry the owner's signature; anything else is refused and the
@@ -345,7 +345,7 @@ computers already have.
 
 ## 9. Updates
 
-The app checks GitHub when it starts and every 6 hours for:
+The app checks GitHub when it starts, every 30 minutes, and when you come back to its window after 10 minutes away, for:
 
 | What | From |
 |---|---|
