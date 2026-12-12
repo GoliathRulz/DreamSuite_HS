@@ -79,12 +79,27 @@ same voice, still offline.
 
 ### Home
 
-**What needs you** lists setup steps still to do, updates ready to install and a vault still to make, each with Open.
-**Updates** lists what is ready (section 9). **The line** shows the stations every change travels: Ask, Contract,
-Build, Precheck, Gate, Merge, Deploy and Smoke. Each station is a planet or a star that pulses once the engine
-answers, and a little rocket flies from one to the next, lighting each as it lands, then starts over. It moves only
-while Home is showing; with reduced motion the rocket waits at Ask and nothing pulses. From Phase 2 each change moves
-along it as a card.
+Home reads top to bottom: The line, Right now, then What needs you beside Updates.
+
+**The line** shows the stations every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke,
+each a planet or a star that pulses. The rocket follows a real change: the next one after the last change that went
+live, read from your project's run log (the kit's own reader files every run under its change: our precheck, the pull
+request's gate, the default branch's gate, then the deploy your host reports). It flies one hop at a time (lifts off
+upright, turns, flies, turns upright, lands) to that change's station and waits there; when the change moves on, it
+follows, and a new change starts again from Ask. The line under the planets names the change and where it is; a planet
+glows red where the change failed a check. The run log has no record of Ask, Contract or Build, so the rocket waits at
+Ask until a change has a run. It moves only while Home is showing; with reduced motion it simply sits at the station.
+
+**Right now** has six tiles, all counted from the run log: active runs (running now), changes being fixed (a check
+failed on them), items that need action (the run log's own alerts), changes in flight (not live yet), the last change
+that went live, and the share of this week's runs that passed. Home reads them again every minute while it shows.
+
+**What needs you** lists setup steps still to do, updates ready to install, a vault still to make, and the run log's
+alerts (a failed gate on the default branch, a change not live 30 minutes after its gate passed, a run that never said
+how it ended, a flaky check, a change that passed our checks and then failed the gate), each with what to do and Open.
+
+**Updates** lists what is ready (section 9). When everything is current, the helper robot sits there with a line on
+what the line is doing and a new factoid every 40 seconds: your own numbers or a true tip about the app.
 
 ### Setup
 
@@ -276,6 +291,29 @@ the sound is. No AI runs for it and nothing leaves the computer. She has a perso
 different hello each time, and at most one extra line every few answers: a treat, a cat joke (she loves cats), or,
 after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time.
 
+**Talk to Samantha: her stage.** Click her round face at the bottom right of any screen (or Menu, Talk to Samantha,
+or the card on Help). She steps out full size onto a dream stage with a chat beside her: she waves hello, then
+presents her answers. Ask in your own words about three things:
+
+- **The manual.** She answers with the part of this manual that fits best and offers the whole section, as on the
+  Help page.
+- **Your project.** "How is my project going?" She reads the same summary as Home: how many runs are going, where the
+  change The Line follows is, the last thing that went live, this week's pass rate and what needs you. Read only.
+- **The weather.** "What is the weather?" The first time, she asks for your town; type it once and the app keeps
+  only that name, on this computer (Change town on the forecast replaces it). Nothing looks up where your computer is.
+  Then she presents the forecast like a weather presenter in front of a forecast wall: the weather now, a round
+  forecast map with your town in the middle and eight spots about 50 miles (80 km) out with their sky and
+  temperature over a colour field from cold blue to warm amber, and a 10-day strip with each day's high, low, chance
+  of rain or snow and the moon's phase. The map is a compass map around your town, not a drawn country map. The moon
+  phases are worked out in the app from the date (the mean lunar month, so a phase can be about a day off); tonight's
+  moon is named under the strip. The weather comes from
+  [Open-Meteo](https://open-meteo.com/) (free for non-commercial use; "Weather data by Open-Meteo.com", CC BY 4.0,
+  shown on the forecast): the app sends Open-Meteo only the town name, then that place's latitude and longitude.
+
+Fixed lines are spoken from her recorded clips; with the optional speech engine on, she also speaks the forecast and
+the project summary. Esc or the x closes the stage. If your computer asks for reduced motion, nothing on the stage
+moves. Hiding her tips (the small x by her bubble) keeps her face there to open the stage.
+
 **The helper robot.** A little robot shows up when the app does something by itself. He floats in at the bottom
 right, says one short line and floats away; press his x to send him off sooner. You see him when:
 
@@ -289,6 +327,11 @@ He comes now and then, not every time: the same kind of visit waits at least 90 
 When everything is up to date he sits in the Updates card on Home with a thumbs up. He floats, blinks and pops into
 each pose; if your computer asks for reduced motion he holds still. He is pictures only (`ui/bot/`), drawn ahead of
 time; nothing leaves the computer.
+
+He also pops into Gate health, Security, the Logic map and the Play tester with a one-line summary of what that
+screen shows, at most once in 10 minutes per screen. When he speaks he beeps and warbles: the app makes those sounds
+each time from plain sound waves, nothing recorded or copied. **Settings > The helper robot** turns them off, sets the
+volume and has **Hear him**.
 
 ## 7. The key vault
 

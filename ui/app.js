@@ -16,31 +16,173 @@
     });
   }
 
-  // The rocket's trip along the line (index.html #rocket): a stop at each station, a short hop between them, off the
-  // end after Smoke and back in at Ask. It runs only while Home shows and the window is in front.
-  function wireRocket() {
-    const r = $('rocket'); if (!r || !stations.length) return;
-    const at = (i) => { const img = stations[i].querySelector('img'); const box = r.parentElement.getBoundingClientRect(); const b = img.getBoundingClientRect(); return { x: b.left - box.left + b.width / 2 - 22, y: b.top - box.top - 30 }; };
-    const place = (x, y, fly) => { r.classList.toggle('fly', !!fly); r.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
-    let i = 0;
-    const park = () => { const p = at(0); r.style.transition = 'none'; place(p.x, p.y); void r.offsetWidth; r.style.transition = ''; };
-    if (reduced) { requestAnimationFrame(park); window.addEventListener('resize', park); return; }
-    function step() {
-      if (current !== 'home' || document.hidden) { setTimeout(step, 1500); return; }
-      if (i >= stations.length) {
-        // off the right edge, then back in from the left at Ask
-        const last = at(stations.length - 1); place(last.x + 90, last.y - 30, true); r.style.opacity = '0';
-        setTimeout(() => { const p = at(0); r.style.transition = 'none'; place(p.x - 90, p.y + 10); void r.offsetWidth; r.style.transition = ''; r.style.opacity = '1'; i = 0; setTimeout(step, 300); }, 1300);
-        return;
-      }
-      const p = at(i); place(p.x, p.y, true);
-      const li = stations[i];
-      setTimeout(() => { r.classList.remove('fly'); li.classList.remove('here'); void li.offsetWidth; li.classList.add('here'); }, 1200);
-      i += 1;
-      setTimeout(step, 2600);
+  // HOME'S SUMMARY (home_view): the "Right now" tiles, the rocket's change and the robot's lines. Read every minute
+  // while Home shows; nothing here is guessed: a count the run book cannot give is left out.
+  let home = null;
+  const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  function homeTiles(v) {
+    const ul = $('home-kpis'); ul.replaceChildren();
+    const need = v.needs.red + v.needs.amber;
+    const tiles = [
+      [String(v.active), 'active runs', 'running now', v.active ? 'ok' : ''],
+      [String(v.fixing), v.fixing === 1 ? 'change being fixed' : 'changes being fixed', 'a check failed on it', v.fixing ? 'bad' : 'ok'],
+      [String(need), need === 1 ? 'item needs action' : 'items need action', 'from the run log', v.needs.red ? 'bad' : need ? 'warn' : 'ok'],
+      [String(v.inFlight), 'in flight', 'not live yet', ''],
+      [v.lastLive ? ago(v.lastLive.at) : 'none yet', 'last live', v.lastLive ? v.lastLive.title : 'no deploy reported', ''],
+      [v.week.passRate == null ? 'no runs' : v.week.passRate + '%', 'passed this week', v.week.runs + (v.week.runs === 1 ? ' run' : ' runs'), v.week.passRate == null ? '' : v.week.passRate >= 90 ? 'ok' : v.week.passRate >= 70 ? 'warn' : 'bad'],
+    ];
+    tiles.forEach(([val, l, sub, state]) => {
+      const li = document.createElement('li'); if (state) li.dataset.state = state;
+      const a = document.createElement('span'); a.className = 'kpi__v'; a.textContent = val;
+      const b = document.createElement('span'); b.className = 'kpi__l'; b.textContent = l;
+      const c = document.createElement('span'); c.className = 'kpi__s'; c.textContent = sub;
+      li.append(a, b, c); ul.append(li);
+    });
+  }
+  async function loadHome() {
+    let v;
+    try { v = await invoke('home_view'); } catch (err) { $('line-focus').textContent = 'The line could not be read: ' + String(err); return; }
+    home = v; homeTiles(v); lineFocus(v); botStatus(); drawNeeds();
+  }
+  // THE ROBOT'S LINES in the Updates card: a status line from the summary, and a factoid every 40 seconds, the run
+  // book's own numbers first, then tips about the app and the harness. Every tip is true of this app as built.
+  const TIPS = [
+    'Every update is checked against the owner\'s signature before it installs. Unsigned is refused.',
+    'Press Ctrl K to search every section, rule and release.',
+    'The Security tab scans the open source inside me every 6 hours against the public vulnerability database.',
+    'If the Admin stops, I restart it, waiting a little longer each time. Five stops in ten minutes and I leave it for you.',
+    'A pull request runs the gate only once it has the ready-for-ci label.',
+    'Gate health shows how fast your checks run and how often they pass, day by day.',
+    'Charts open in 3D if you like; the flat view always has the exact numbers.',
+    'Your keys live in the vault, locked with your passphrase and a two-factor code. They never go in a chat.',
+    'Pop a chart out to its own window with the pop-out button, then move it to any screen.',
+    'Samantha has a cat joke for every occasion. Ask her about the harness and see.',
+    'The rocket on The line follows the next change after the last one that went live.',
+    'The Logic map shows which checks ran, which waited and how they tie together.',
+    'Locked screen? Work keeps running underneath. Unlock with your PIN, passcode or two-factor code.',
+    'Kit files are generated, never edited by hand. Every one is checked against its manifest when I start.',
+  ];
+  let factI = Math.floor(Math.random() * TIPS.length); let factTimer = 0; let factN = 0;
+  function botStatus() {
+    if (!home || $('upd-none').hidden) return;
+    const v = home; const bits = [];
+    if (v.active) bits.push(v.active + (v.active === 1 ? ' run going' : ' runs going'));
+    if (v.fixing) bits.push(v.fixing + (v.fixing === 1 ? ' change being fixed' : ' changes being fixed'));
+    if (v.inFlight) bits.push(v.inFlight + ' in flight');
+    $('upd-none').textContent = 'Everything is up to date.' + (bits.length ? ' On the line: ' + bits.join(', ') + '.' : v.found ? ' The line is quiet.' : '');
+  }
+  function botFact() {
+    const el = $('bot-fact'); if (!el || current !== 'home' || document.hidden || $('upd-ok').hidden) return;
+    const facts = [];
+    if (home && home.found) {
+      if (home.week.runs) facts.push('This week ' + home.week.runs + (home.week.runs === 1 ? ' run' : ' runs') + ' went through, and ' + home.week.passRate + '% passed.');
+      if (home.lastLive) facts.push('Last thing that went live: "' + home.lastLive.title + '", ' + ago(home.lastLive.at) + '.');
+      if (home.focus && home.focus.at !== 'smoke') facts.push('I am keeping an eye on ' + (home.focus.pr ? '#' + home.focus.pr : 'the next change') + '. It is at ' + home.focus.at + '.');
     }
-    requestAnimationFrame(() => { park(); setTimeout(step, 800); });
-    window.addEventListener('resize', () => { if (r.classList.contains('fly')) return; const p = at(Math.max(0, i - 1)); r.style.transition = 'none'; place(p.x, p.y); void r.offsetWidth; r.style.transition = ''; });
+    const useData = facts.length && factN % 3 === 0;
+    const text = useData ? facts[Math.floor(Math.random() * facts.length)] : TIPS[factI++ % TIPS.length];
+    factN++;
+    el.textContent = text; el.classList.remove('bot-fact--in'); void el.offsetWidth; el.classList.add('bot-fact--in');
+    const img = $('upd-bot').querySelector('.bot__img');
+    if (img && window.Bot) { window.Bot.setPose(img, useData ? 'scan' : (factN % 4 === 0 ? 'wave' : 'thumb')); if (factN % 3 === 1) window.Bot.chatter('short'); }
+  }
+  // He pops in on other screens with a one-line summary of what that screen shows, at most once in 10 minutes each.
+  const sumAt = {};
+  function botSum(view, pose, text) {
+    if (!window.Bot || current !== view || !text) return;
+    if (sumAt[view] && Date.now() - sumAt[view] < 600000) return;
+    sumAt[view] = Date.now();
+    window.Bot.come(pose, text, { kind: 'sum-' + view, always: true, from: 'wave' });
+  }
+  function wireHome() {
+    if (POP) return;
+    loadHome();
+    setInterval(() => { if (current === 'home' && !document.hidden) loadHome(); }, 60000);
+    document.addEventListener('linetab', (e) => { if (e.detail === 'home') { loadHome(); clearTimeout(factTimer); factTimer = setTimeout(botFact, 4000); } });
+    setInterval(botFact, 40000);
+    setTimeout(botFact, 5000);
+    // His voice settings
+    const snd = $('set-bot-sound'); const vol = $('set-bot-vol');
+    snd.checked = store.get('set.botsound') !== '0';
+    if (store.get('set.botvol') !== null) vol.value = store.get('set.botvol');
+    snd.addEventListener('change', () => store.set('set.botsound', snd.checked ? '1' : '0'));
+    vol.addEventListener('input', () => store.set('set.botvol', vol.value));
+    $('bot-try').addEventListener('click', () => window.Bot && window.Bot.chatter('', true));
+  }
+
+  // THE ROCKET follows a real change (Goliath, 12-12): the next one in line after the last one that went live, from
+  // the project's run book (home_view). It flies from Ask to that change's station one hop at a time: lift off
+  // upright, turn toward the next planet, fly, turn upright, land. When the change moves on, the rocket follows; a new
+  // change starts again from Ask. No change on the line: it waits at Ask. Reduced motion: it simply sits at the station.
+  const STATION_IDS = ['ask', 'contract', 'build', 'precheck', 'gate', 'merge', 'deploy', 'smoke'];
+  const rocket = { at: -1, busy: false, want: 0, key: null };
+  function rocketPos(i) {
+    const r = $('rocket'); const img = stations[i].querySelector('img');
+    const box = r.parentElement.getBoundingClientRect(); const b = img.getBoundingClientRect();
+    return { x: b.left - box.left + b.width / 2 - 22, y: b.top - box.top - 34 };
+  }
+  function rocketSet(x, y, turn, fly, ms) {
+    const r = $('rocket');
+    r.style.transitionDuration = (ms || 500) + 'ms';
+    r.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    r.querySelector('.rocket__hop').style.transform = turn ? 'rotate(0deg)' : 'rotate(-90deg)';
+    r.classList.toggle('fly', !!fly);
+  }
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function rocketHop(to) {
+    const from = rocketPos(rocket.at); const p = rocketPos(to);
+    rocketSet(from.x, from.y - 26, false, true); await wait(550);         // lift off, nose up
+    rocketSet(from.x, from.y - 26, true, true); await wait(380);          // turn toward the next planet
+    rocketSet(p.x, p.y - 26, true, true, 1100); await wait(1150);         // fly
+    rocketSet(p.x, p.y - 26, false, true); await wait(380);               // turn upright
+    rocketSet(p.x, p.y, false, false); await wait(560);                   // land
+    rocket.at = to;
+    const li = stations[to]; li.classList.remove('here'); void li.offsetWidth; li.classList.add('here');
+  }
+  function rocketPlace(i) {
+    const r = $('rocket'); const p = rocketPos(i);
+    r.style.transition = 'none'; r.querySelector('.rocket__hop').style.transition = 'none';
+    rocketSet(p.x, p.y, false, false); void r.offsetWidth;
+    r.style.transition = ''; r.querySelector('.rocket__hop').style.transition = '';
+    rocket.at = i;
+  }
+  async function rocketGo() {
+    if (rocket.busy) return; rocket.busy = true;
+    try {
+      while (rocket.at !== rocket.want) {
+        if (current !== 'home' || document.hidden) { await wait(1500); continue; }
+        if (rocket.want < rocket.at) { rocketPlace(0); await wait(300); continue; }
+        await rocketHop(rocket.at + 1);
+        await wait(250);
+      }
+    } finally { rocket.busy = false; }
+  }
+  function lineFocus(v) {
+    const cap = $('line-focus'); cap.replaceChildren();
+    stations.forEach((li) => li.classList.remove('trouble'));
+    const f = v && v.focus;
+    if (!f) {
+      cap.textContent = v && v.found ? 'No change is on the line right now. The rocket waits at Ask.' : 'No run on the line yet. Once your project runs its checks, the rocket follows the next change from Ask to live.';
+      rocket.want = 0;
+    } else {
+      const idx = Math.max(0, STATION_IDS.indexOf(f.at));
+      const key = (f.pr ? 'pr' + f.pr : '') + '|' + f.title;
+      // A new change starts its trip from Ask.
+      if (rocket.key !== null && rocket.key !== key && !rocket.busy) rocketPlace(0);
+      rocket.key = key; rocket.want = idx;
+      if (f.light === 'red') stations[idx].classList.add('trouble');
+      const b = document.createElement('strong'); b.textContent = (f.pr ? '#' + f.pr + ' ' : '') + f.title;
+      const WORDS = { pass: 'passed', fail: 'failed', running: 'running', live: 'is live', deploying: 'deploying', 'not-live': 'passed but is not live yet', 'not-told': 'passed; your host has not reported a deploy', waits: 'waiting', quiet: 'went quiet' };
+      const where = STATION_IDS[idx].charAt(0).toUpperCase() + STATION_IDS[idx].slice(1);
+      cap.append(b, document.createTextNode(f.at === 'smoke' ? ' went live; nothing is queued after it.' : ' is at ' + where + ', ' + (WORDS[f.word] || f.word) + '.'));
+    }
+    if (reduced) { rocketPlace(rocket.want); return; }
+    rocketGo();
+  }
+  function wireRocket() {
+    if (!$('rocket') || !stations.length) return;
+    requestAnimationFrame(() => rocketPlace(0));
+    window.addEventListener('resize', () => { if (!rocket.busy && rocket.at >= 0) rocketPlace(rocket.at); });
   }
 
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
@@ -172,10 +314,13 @@
     const slim = (on) => { document.body.classList.toggle('nav-slim', on); fold.setAttribute('aria-pressed', String(on)); fold.setAttribute('aria-label', on ? 'Widen the menu' : 'Narrow the menu'); };
     slim(store.get('slim') === '1');
     fold.addEventListener('click', () => { const on = !document.body.classList.contains('nav-slim'); slim(on); store.set('slim', on ? '1' : '0'); });
-    // Samantha's tips can be hidden, and come back from Help.
+    // Samantha's tips can be hidden; her face stays, to open her stage (samstage.js). Help's card and the menu open it too.
     const guide = $('guide');
-    guide.hidden = store.get('guide') === 'off';
-    $('guide-x').addEventListener('click', () => { guide.hidden = true; store.set('guide', 'off'); });
+    guide.classList.toggle('quiet', store.get('guide') === 'off');
+    $('guide-x').addEventListener('click', () => { guide.classList.add('quiet'); store.set('guide', 'off'); });
+    const talk = () => { if (window.SamStage) window.SamStage.open(); };
+    $('menu-sam').addEventListener('click', () => { $('menu').open = false; talk(); });
+    $('help-sam').addEventListener('click', talk);
     $('tb-updates').addEventListener('click', () => go('home', true));
     $('tb-vault').addEventListener('click', () => $('vault-open').click());
     $('keys-vault-open').addEventListener('click', () => $('vault-open').click());
@@ -248,10 +393,14 @@
     lastSteps.filter((x) => x.state === 'todo').slice(0, 4).forEach((x) => items.push({ t: 'Setup: ' + x.title, go: 'setup' }));
     homeUpdates.forEach((u) => items.push({ t: u.name + ' ' + u.latest + ' is ready to install', go: 'home' }));
     try { const v = await invoke('vault_status'); if (!v.exists) items.push({ t: 'Make your key vault', go: 'keys' }); } catch (e) { /* the vault shows its own error */ }
+    // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet runs.
+    if (home && home.items) home.items.forEach((x) => items.push({ t: x.title, tip: x.act, level: x.level, go: 'admin' }));
     if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('Nothing needs you right now.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
       const li = document.createElement('li'); const d = document.createElement('span'); d.className = 'dot';
       const t = document.createElement('span'); t.textContent = x.t;
+      if (x.level) li.dataset.level = x.level;
+      if (x.tip) { t.title = x.tip; const s = document.createElement('small'); s.className = 'needs__act'; s.textContent = x.tip; t.append(s); }
       li.append(d, t);
       if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open'; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
       return li;
@@ -665,6 +814,7 @@
   }
   function drawGate(g) {
     gate = g;
+    setTimeout(() => botSum('gate', 'scan', g.runs ? 'Gate check: ' + g.week.runs + (g.week.runs === 1 ? ' run' : ' runs') + ' this week' + (g.week.passRate == null ? '.' : ', ' + g.week.passRate + '% passed.') + (g.month.flaky ? ' ' + g.month.flaky + ' flaky, worth a look.' : '') : 'No gate runs in the book yet. Once your checks run, I chart them here.'), 1200);
     const pct = (v) => v == null ? 'none yet' : v + '%';
     const tiles = [
       [pct(g.week.passRate), 'passed, last 7 days (' + g.week.runs + ' runs)'],
@@ -1136,7 +1286,7 @@
     const badge = $('upd-badge'); badge.hidden = !n; badge.textContent = String(n);
     $('tb-updates').setAttribute('aria-label', n ? n + (n === 1 ? ' update ready' : ' updates ready') : 'Updates');
     const empty = $('upd-list').children.length === 0;
-    $('upd-ok').hidden = !empty; $('upd-none').hidden = !empty; $('upd-none').textContent = 'Everything is up to date.';
+    $('upd-ok').hidden = !empty; $('upd-none').hidden = !empty; $('upd-none').textContent = 'Everything is up to date.'; botStatus();
     if (empty && window.Bot) {
       const b = $('upd-bot').querySelector('.bot__img');
       if (!b) window.Bot.sit($('upd-bot'), 'thumb', 72); else if (b.dataset.pose !== 'thumb') window.Bot.setPose(b, 'thumb');
@@ -1637,6 +1787,7 @@
       [...new Set(pt.runs.map((r) => r[key]))].forEach((v) => sel.appendChild(new Option(v, v))); sel.value = was;
     }
     ptList();
+    setTimeout(() => botSum('play', 'scan', pt.runs.length + (pt.runs.length === 1 ? ' play test' : ' play tests') + ' on record. Pick one to see how it went.'), 1200);
     const pick = ptOpen && quiet ? ptOpen : (pt.latest || pt.runs[0]);
     if (pick) ptShow(pick.game, pick.runId, quiet);
   }
@@ -1792,6 +1943,7 @@
     $('lm-empty').hidden = lm.found; $('lm-on').hidden = !lm.found;
     if (!lm.found) { if (current === 'map') lmTimer = setTimeout(lmRead, 5000); return; }
     lmTop(); lmDraw(); lmDetail(); lmRows();
+    setTimeout(() => botSum('map', 'scan', lm.run && lm.run.state === 'running' ? 'A run is going right now' + (lm.run.running ? ': ' + lm.run.running : '') + '. I will keep the map moving.' : 'Here is how your checks tie together. Tap any one for its details.'), 1200);
     if (lm.run && lm.run.state === 'running' && current === 'map') lmTimer = setTimeout(lmRead, 2000);
   }
   function wireMap() {
@@ -1968,6 +2120,8 @@
       try { [view, health] = await Promise.all([invoke('security_view'), invoke('health_view')]); $('sec-err').hidden = true; }
       catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
       draw();
+      const t = view && view.last && view.last.totals;
+      if (t) botSum('sec', t.self_bad || t.critical || t.high || t.run_hits ? 'wrench' : 'thumb', t.self_ok + ' of ' + (t.self_ok + t.self_bad) + ' self checks pass, ' + (t.osv_error ? 'the open source check could not reach its database' : t.advisories + (t.advisories === 1 ? ' advisory' : ' advisories') + ' in ' + t.packages + ' packages') + ', ' + t.run_hits + (t.run_hits === 1 ? ' key found' : ' keys found') + ' in your runs.');
     }
     $('sec-os-q').addEventListener('input', () => { osPg.page = 0; os(); });
     $('sec-scan').addEventListener('click', async () => {
@@ -2035,7 +2189,7 @@
     wirePlay();
     wireMap();
     wireSec();
-    if (!POP) { wireBot(); wireRocket(); }
+    if (!POP) { wireBot(); wireRocket(); wireHome(); }
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });

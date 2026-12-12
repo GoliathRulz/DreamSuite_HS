@@ -189,4 +189,16 @@ mod tests {
             assert!(dir.join(name).is_file(), "ui/voice/{name} is missing");
         }
     }
+
+    /// Samantha's stage (ui/samstage.js) answers from ui/help-pack.js, the help page's sections packed by
+    /// tools/help-pack.mjs (the window cannot read help.html itself). When the help changes, the pack is behind.
+    #[test]
+    fn samanthas_stage_pack_matches_the_help_page() {
+        let help = String::from_utf8_lossy(include_bytes!("../../ui/help.html")).replace("\r\n", "\n");
+        let pack = include_str!("../../ui/help-pack.js");
+        assert!(
+            pack.contains(&format!("\"help_sha256\":\"{}\"", sha256_hex(help.as_bytes()))),
+            "ui/help.html changed after ui/help-pack.js was made: run node tools/help-pack.mjs"
+        );
+    }
 }

@@ -203,6 +203,19 @@ pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json:
     serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
 }
 
+const HOME_VIEW: &str = include_str!("../engine/home-view.mjs");
+
+/// Home's summary: where the next change after the last one that went live is on the line, and the counts (active
+/// runs, failing changes, changes in flight, what needs the owner), from the run book with the kit's own readers.
+pub fn home_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.resolve("projects")?;
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), HOME_VIEW.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the home summary gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the home summary could not be read: {e}"))
+}
+
 const DEVICES: &str = include_str!("../engine/devices.mjs");
 
 /// Device review: the project's last device size walk and headset pictures, as the kit's own reader gives them.
@@ -445,6 +458,21 @@ mod tests {
         let days = v["days"].as_array().unwrap();
         assert_eq!(days.len(), 14);
         assert!(days.iter().all(|d| d["runs"] == serde_json::json!(0)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Home's summary with no run book: found false, every count zero, no focus for the rocket.
+    #[test]
+    fn home_view_with_no_runs_has_no_focus() {
+        let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-home-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let v = home_view(&node, &kit, &ws).unwrap();
+        assert_eq!(v["found"], serde_json::json!(false));
+        for k in ["runs", "active", "inFlight", "fixing"] { assert_eq!(v[k], serde_json::json!(0), "{k}"); }
+        assert!(v["focus"].is_null());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

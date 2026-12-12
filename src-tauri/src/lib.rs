@@ -20,6 +20,7 @@ mod updates;
 mod install;
 mod lock;
 mod vault;
+mod weather;
 pub mod workspace;
 
 use serde::Serialize;
@@ -320,6 +321,43 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     })
     .await
     .map_err(|e| format!("the gate count stopped: {e}"))?
+}
+
+/// Samantha's weather town: the name as typed, checked, found on Open-Meteo's geocoding and kept in settings.
+#[tauri::command]
+async fn weather_place_set(app: tauri::AppHandle, town: String) -> Result<weather::Place, String> {
+    let p = weather::find(&town).await?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.weather_place = Some(p.clone());
+    place::write(&f, &st)?;
+    Ok(p)
+}
+
+/// Forgets the weather town.
+#[tauri::command]
+fn weather_place_clear(app: tauri::AppHandle) -> Result<(), String> {
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.weather_place = None;
+    place::write(&f, &st)
+}
+
+/// The weather now, the next ten days and the forecast map at the kept town; None when no town is kept yet. No argument.
+#[tauri::command]
+async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, String> {
+    let Some(p) = place::read(&settings_file(&app)?).weather_place else { return Ok(None) };
+    weather::now(&p).await.map(Some)
+}
+
+/// Home's summary (The Line's rocket and the summary tiles). No argument; read only.
+#[tauri::command]
+async fn home_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::home_view(&node, &kit, &ws) })
+        .await.map_err(|e| format!("the home summary stopped: {e}"))?
 }
 
 /// Device review (Studio 2 step 3): the project's last device size walk and headset pictures. No argument; read only.
@@ -1212,7 +1250,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

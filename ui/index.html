@@ -5,17 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="samantha.css">
   <script src="avatar.js" defer></script>
   <script src="robot.js" defer></script>
+  <script src="avalon/avalon.js" defer></script>
+  <script src="voice/lines.js" defer></script>
+  <script src="persona.js" defer></script>
+  <script src="help-pack.js" defer></script>
+  <script src="samstage.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="shell">
   <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
   <header class="toolbar">
     <div class="brand">
-      <img class="mark" src="mark.svg" alt="" width="34" height="34">
+      <span class="mark__orb"><img class="mark" src="mark.svg" alt="" width="34" height="34"></span>
       <div>
-        <h1>DreamSuite Harness Studio <span class="oss">Open Source</span></h1>
+        <h1 aria-label="DreamSuite Harness Studio, Open Source"><span class="brand__name">DreamSuite</span><span class="brand__sub">Harness Studio</span><span class="oss">Open Source</span></h1>
         <p class="sub" id="versions">Starting</p>
       </div>
     </div>
@@ -35,7 +41,7 @@
         <div class="menu__list" role="menu">
           <button type="button" role="menuitem" id="about-open" aria-haspopup="dialog">About DreamSuite Harness Studio</button>
           <a role="menuitem" href="help.html">Help and user's manual</a>
-          <a role="menuitem" href="help.html#samantha">Ask Samantha</a>
+          <button type="button" role="menuitem" id="menu-sam">Talk to Samantha</button>
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
           <a role="menuitem" href="help.html#h-road">What is coming next</a>
           <button type="button" role="menuitem" id="vault-open" aria-haspopup="dialog">Key vault</button>
@@ -106,6 +112,20 @@
       <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
         <h2 class="sr" id="home-h">Home</h2>
         <div class="home__grid">
+          <div class="card card--wide">
+<section class="line" aria-labelledby="line-h">
+            <h2 id="line-h">The line</h2>
+            <ol class="stations" id="stations">
+              <li data-p="ask"><img src="line/ask.webp" alt="" width="56" height="56">Ask</li><li data-p="contract"><img src="line/contract.webp" alt="" width="56" height="56">Contract</li><li data-p="build"><img src="line/build.webp" alt="" width="56" height="56">Build</li><li data-p="precheck"><img src="line/precheck.webp" alt="" width="56" height="56">Precheck</li><li data-p="gate"><img src="line/gate.webp" alt="" width="56" height="56">Gate</li><li data-p="merge"><img src="line/merge.webp" alt="" width="56" height="56">Merge</li><li data-p="deploy"><img src="line/deploy.webp" alt="" width="56" height="56">Deploy</li><li data-p="smoke"><img src="line/smoke.webp" alt="" width="56" height="56">Smoke</li>
+              <li class="rocket" id="rocket" aria-hidden="true"><span class="rocket__hop"><img src="line/rocket.webp" alt="" width="44" height="44"></span></li>
+            </ol>
+            <p class="hint line__focus" id="line-focus" aria-live="polite">Looking for the next change on the line...</p>
+          </section>
+          </div>
+          <div class="card card--wide">
+            <h3>Right now</h3>
+            <ul class="kpis kpis--home" id="home-kpis" aria-live="polite"></ul>
+          </div>
           <div class="card">
             <h3>What needs you</h3>
             <ul class="needs" id="needs"></ul>
@@ -114,18 +134,8 @@
             <h3>Updates</h3>
             <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
               <ul class="updates__list" id="upd-list"></ul>
-              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><p class="hint" id="upd-none">Everything is up to date.</p></div>
+              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><div class="upd-ok__say"><p class="hint" id="upd-none">Everything is up to date.</p><p class="bot-fact" id="bot-fact" aria-live="polite"></p></div></div>
             </div>
-          </div>
-          <div class="card card--wide">
-<section class="line" aria-labelledby="line-h">
-            <h2 id="line-h">The line</h2>
-            <ol class="stations" id="stations">
-              <li data-p="ask"><img src="line/ask.webp" alt="" width="56" height="56">Ask</li><li data-p="contract"><img src="line/contract.webp" alt="" width="56" height="56">Contract</li><li data-p="build"><img src="line/build.webp" alt="" width="56" height="56">Build</li><li data-p="precheck"><img src="line/precheck.webp" alt="" width="56" height="56">Precheck</li><li data-p="gate"><img src="line/gate.webp" alt="" width="56" height="56">Gate</li><li data-p="merge"><img src="line/merge.webp" alt="" width="56" height="56">Merge</li><li data-p="deploy"><img src="line/deploy.webp" alt="" width="56" height="56">Deploy</li><li data-p="smoke"><img src="line/smoke.webp" alt="" width="56" height="56">Smoke</li>
-              <li class="rocket" id="rocket" aria-hidden="true"><span class="rocket__hop"><img src="line/rocket.webp" alt="" width="44" height="44"></span></li>
-            </ol>
-            <p class="hint">Every change will travel this line as a card. In Phase 0 the line shows that the engine is alive.</p>
-          </section>
           </div>
         </div>
       </section>
@@ -575,13 +585,20 @@
             <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
             <p class="hint" id="vr-msg" role="status"></p>
           </div>
+          <div class="card form">
+            <h3>The helper robot</h3>
+            <label class="switch"><input type="checkbox" id="set-bot-sound" checked> His beeps and warbles</label>
+            <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
+            <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
+            <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
+          </div>
         </div>
       </section>
       <section class="view help" data-view="help" aria-labelledby="help-h" hidden>
         <h2 class="sr" id="help-h">Help</h2>
         <div class="home__grid">
           <a class="card card--link" href="help.html"><h3>User's manual</h3><p class="hint">Searchable, with flow charts you can click.</p></a>
-          <a class="card card--link" href="help.html#samantha"><h3>Ask Samantha</h3><p class="hint">Your guide. Works offline, with no AI key.</p></a>
+          <button type="button" class="card card--link" id="help-sam"><h3>Talk to Samantha</h3><p class="hint">Your guide: the manual, your project and the weather.</p></button>
           <a class="card card--link" href="help.html#he-what"><h3>Harness Engineering and RHE</h3><p class="hint">What the harness is and why it works.</p></a>
           <a class="card card--link" href="help.html#h-road"><h3>What is coming next</h3><p class="hint">The plan, phase by phase.</p></a>
         </div>
@@ -593,6 +610,25 @@
         <button type="button" class="guide__x" id="guide-x" aria-label="Hide Samantha's tips">×</button>
       </aside>
     </main>
+  </div>
+  <div class="ss" id="samstage" role="dialog" aria-modal="true" aria-labelledby="stage-h" data-mode="chat" hidden>
+    <div class="ss__sky" aria-hidden="true"><span class="ss__stars"></span><span class="ss__floor"></span></div>
+    <img class="ss__sam" id="stage-sam" src="sam/stand-wave.webp" alt="Samantha, standing" width="320" height="750">
+    <section class="ss__wall" id="stage-wall" aria-label="The forecast" hidden></section>
+    <section class="ss__chat" aria-labelledby="stage-h">
+      <header class="sam__head">
+        <img class="sam__face" data-sam src="sam/smirk-rest.webp" alt="" width="48" height="48">
+        <div><h2 id="stage-h">Samantha</h2><p class="sam__role"><span class="sam__dot"></span>Your guide, offline</p></div>
+        <div class="ss__tabs" role="group" aria-label="Show">
+          <button type="button" id="stage-tab-chat" aria-pressed="true">Chat</button>
+          <button type="button" id="stage-tab-fc" aria-pressed="false">Forecast</button>
+        </div>
+        <button type="button" class="sam__x sam__voice" id="stage-voice" aria-pressed="true" title="Voice on: click to mute" aria-label="Her voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="sam__waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sam__mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button type="button" class="sam__x" id="stage-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </header>
+      <ol class="sam__log" id="stage-log" aria-live="polite"></ol>
+      <form class="sam__ask" id="stage-form"><input id="stage-q" type="text" maxlength="300" autocomplete="off" placeholder="Ask about the manual, your project or the weather" aria-label="Ask Samantha"><button type="submit" class="btn">Ask</button></form>
+    </section>
   </div>
   <div class="pop-curtain" id="pop-curtain" hidden><p>The studio is locked. Open it in the main window to go on.</p></div>
   <footer class="statusbar" aria-label="Status">

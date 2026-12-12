@@ -78,3 +78,11 @@ downloads, and the licence of each part (see [docs/SPEECH.md](docs/SPEECH.md)):
 
 Every address, size and hash is pinned in `src-tauri/speech-pins.json` (written by `tools/speech-pins.mjs`). The Windows
 check is the `build` workflow started by hand with `speech` ticked.
+
+**Samantha's weather.** On her stage she gives the weather for one town the user types (kept by name only, in the
+app's settings; nothing looks up where the computer is). It comes from [Open-Meteo](https://open-meteo.com/): its
+geocoding (`geocoding-api.open-meteo.com`) finds the town and its forecast (`api.open-meteo.com`) gives the weather now,
+10 days and the nine points of her forecast map. Open-Meteo is free for non-commercial use; its data is CC BY 4.0, and
+the forecast shows "Weather data by Open-Meteo.com". The moon phases are worked out in the app from the date.
+Samantha's stage answers from `ui/help-pack.js`, the help page's sections packed by `tools/help-pack.mjs`; `npm test`
+fails when the help changes and the pack is behind.

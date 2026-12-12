@@ -72,7 +72,7 @@
     };
     shut.addEventListener('click', leave);
     // He waves in, then strikes the pose for the job.
-    const tPose = setTimeout(() => setPose(f.img, pose), reduced() ? 0 : 700);
+    const tPose = setTimeout(() => { setPose(f.img, pose); chatter(pose === 'cheer' ? 'cheer' : ''); }, reduced() ? 0 : 700);
     const tGo = setTimeout(leave, o.hold || 6500);
     visit = { leave };
   }
@@ -88,5 +88,37 @@
     return f;
   }
 
-  window.Bot = { POSES, come, sit, setPose };
+  // HIS VOICE (Goliath, 12-12: "cool robot talking sounds"): our own beeps and warbles, made each time from plain
+  // sine and triangle waves with quick pitch slides; nothing recorded, nothing copied. Settings: on or off and a
+  // volume (ds.set.botsound, ds.set.botvol). Quiet when the window is hidden.
+  let ctx = null;
+  const soundOn = () => { try { return localStorage.getItem('ds.set.botsound') !== '0'; } catch (e) { return true; } };
+  const volume = () => { try { const v = Number(localStorage.getItem('ds.set.botvol')); return Number.isFinite(v) && localStorage.getItem('ds.set.botvol') !== null ? v / 100 : 0.35; } catch (e) { return 0.35; } };
+  function chatter(mood, force) {
+    if ((!soundOn() && !force) || document.hidden) return;
+    const v = volume(); if (v <= 0) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      const out = ctx.createGain(); out.gain.value = 0.18 * v; out.connect(ctx.destination);
+      const n = mood === 'cheer' ? 7 : mood === 'short' ? 3 : 4 + Math.floor(Math.random() * 3);
+      let t = ctx.currentTime + 0.02;
+      for (let i = 0; i < n; i++) {
+        const len = 0.05 + Math.random() * 0.08;
+        const o = ctx.createOscillator(); o.type = Math.random() < 0.7 ? 'sine' : 'triangle';
+        const base = mood === 'cheer' ? 900 + i * 160 : 700 + Math.random() * 1400;
+        o.frequency.setValueAtTime(base, t);
+        const glide = Math.random();
+        if (glide < 0.4) o.frequency.exponentialRampToValueAtTime(base * (1.4 + Math.random()), t + len);
+        else if (glide < 0.7) o.frequency.exponentialRampToValueAtTime(base * (0.5 + Math.random() * 0.3), t + len);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        // a little warble on some notes
+        if (Math.random() < 0.35) { const lfo = ctx.createOscillator(); const lg = ctx.createGain(); lfo.frequency.value = 18 + Math.random() * 20; lg.gain.value = base * 0.08; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + len); }
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.01);
+        t += len + 0.015 + Math.random() * 0.05;
+      }
+    } catch (e) { /* no sound here: he stays quiet */ }
+  }
+
+  window.Bot = { POSES, come, sit, setPose, chatter };
 })();

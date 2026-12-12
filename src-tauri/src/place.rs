@@ -28,6 +28,9 @@ pub struct Settings {
     /// An app update found while the user was busy: it installs when the app is locked or at the next start.
     #[serde(default)]
     pub app_update_waiting: Option<String>,
+    /// Samantha's weather town (weather.rs): typed once by the user, kept here only.
+    #[serde(default)]
+    pub weather_place: Option<crate::weather::Place>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

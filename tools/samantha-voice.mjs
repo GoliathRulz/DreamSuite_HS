@@ -39,7 +39,7 @@ const personaBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'persona.js'), 'utf8'), personaBox);
 const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 export const PHRASES = [
-  ...PERSONA.hello, ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...PERSONA.cats,
+  ...PERSONA.hello, ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...PERSONA.cats, ...(PERSONA.stage || []),
   'You might also like:',
 ];
 const intro = (title) => `Here is what the manual says in "${title}":`;

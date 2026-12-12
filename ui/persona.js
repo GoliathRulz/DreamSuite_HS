@@ -44,4 +44,13 @@ window.SAMANTHA_PERSONA = {
     'I asked my cat to watch the gate. She watched it. That is all she did.',
     'Cats and good harnesses have one thing in common: they always land on their feet.',
   ],
+  // Her stage's fixed lines (samstage.js): recorded too, so she says them without the speech engine.
+  stage: [
+    'I can also tell you how your project is going, and give you the weather.',
+    'Tell me your town once and I will keep it here for next time. Which town?',
+    'Sure. Which town should I forecast?',
+    'There are no runs in your project yet. Once your agents start working through the harness, I can tell you how it is going.',
+    'Nothing is running right now.',
+    'Nothing needs you. Nice work.',
+  ],
 };
