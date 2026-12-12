@@ -46,3 +46,8 @@
 @keyframes sam-breathe { 0%, 100% { box-shadow: 0 0 0 3px rgba(143, 240, 228, .25), 0 0 18px rgba(185, 163, 255, .5); } 50% { box-shadow: 0 0 0 3px rgba(255, 158, 216, .35), 0 0 30px rgba(143, 240, 228, .7); } }
 @keyframes sam-dots { from { background-position: 0 50%; } to { background-position: 12px 50%; } }
 @media (prefers-reduced-motion: reduce) { .sam, .sam__msg, .sam-launch img, .sam__face, .sam__typing { animation: none; } }
+
+img[data-sam] { transition: opacity .25s ease; }
+img[data-sam].sam-fade { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { img[data-sam] { transition: none; } }
+.sam__cocky { font-style: italic; color: #f0d8ff; }

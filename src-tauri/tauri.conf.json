@@ -22,17 +22,47 @@
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "freezePrototype": true,
-      "capabilities": ["main-window", "popout-windows"]
+      "capabilities": [
+        "main-window",
+        "popout-windows"
+      ]
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "appimage"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.png", "icons/icon.ico"],
-    "externalBin": ["binaries/node"],
-    "resources": { "../kit/": "kit/" },
+    "targets": [
+      "nsis",
+      "deb",
+      "appimage"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/node"
+    ],
+    "resources": {
+      "../kit/": "kit/"
+    },
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBERDczQjEzMUZFRTM1NjQKUldSa05lNGZFenZYRFFvVGlkRkYwZEFIRTVxOUdmNExBVzFFZ3hydWVPT09wTlhrWkQrUk1lNFYK",
+      "endpoints": [
+        "https://github.com/GoliathRulz/DreamSuite_HS/releases/download/updater/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

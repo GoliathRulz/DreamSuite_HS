@@ -101,6 +101,7 @@
     map: ['Logic map', 'Your checks as a map, live: what runs, what passed, and how they tie together.', 'night', 'Click a node for its details. Red is a failed check; its links show what else reads the same files.'],
     devices: ['Device review', 'Your pages as phones, tablets, laptops and desktops, from the last check.', 'dawn', 'Red means something blocks people on that device. Press a picture to see it full size.'],
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
+    sec: ['Security', 'The app checks itself, its open source and every run, and heals what stops.', 'night', 'Red on Itself or Runs needs you. Advisories are fixed by the next signed release.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
     keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
     settings: ['Settings', 'The screen lock, and soon 3D and VR.', 'night', 'Turn on the screen lock if others can reach this computer. Your runs keep going while it is locked.'],
@@ -1334,8 +1335,10 @@
         const b = await invoke('speech_say', { text: 'Hi, I am Samantha. This is my voice, made right here on your computer, with no network at all.' });
         const ctx = new AudioContext();
         const buf = await ctx.decodeAudioData(b instanceof ArrayBuffer ? b : new Uint8Array(b).buffer);
-        const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
-        src.onended = () => { $('sp-try').disabled = false; ctx.close(); };
+        const SA = window.SamAvatar;
+        const src = ctx.createBufferSource(); src.buffer = buf; src.connect(SA ? SA.input(ctx) : ctx.destination);
+        src.onended = () => { $('sp-try').disabled = false; if (SA) SA.stop(); ctx.close(); };
+        if (SA) SA.start();
         src.start();
       } catch (x) { spErr(x); $('sp-try').disabled = false; }
     });
@@ -1722,6 +1725,178 @@
   const vrOn = () => store.get('set.vr') === '1';
   function vrApply() { document.body.classList.toggle('vr', vrOn()); }
 
+  // SECURITY (Goliath, 2026-12-11: "self healing", "a security tab for self scanning all runs and itself", "cool charts
+  // and subtabs with organized data"). health_view: services and the health log; security_view / security_scan: the
+  // three scans (security.rs). Text only; every number comes from the app.
+  function wireSec() {
+    const SEV = [['ch', 'Critical or high', (a) => a.severity === 'critical' || a.severity === 'high'], ['m', 'Medium', (a) => a.severity === 'medium'],
+      ['l', 'Low', (a) => a.severity === 'low'], ['o', 'Not rated', (a) => !['critical', 'high', 'medium', 'low'].includes(a.severity)]];
+    const SVC = { admin: 'The Admin', speech: 'Samantha\'s speech engine' };
+    const STATE = { ok: ['Running', 'ok'], restarting: ['Restarting', 'busy'], stopped: ['Not running', ''], gaveup: ['Stopped: needs you', 'bad'] };
+    let tab = 'over', view = null, health = null, timer = null;
+    const osPg = { page: 0, size: 10 }, runPg = { page: 0, size: 10 }, logPg = { page: 0, size: 20 };
+    let osShow = 'adv', logShow = 'all';
+    const td = (t) => { const c = document.createElement('td'); c.textContent = t == null ? '' : String(t); return c; };
+    const row = (...cells) => { const r = document.createElement('tr'); r.append(...cells.map((c) => c instanceof Node ? c : td(c))); return r; };
+    const when = (at) => at ? new Date(at * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    function setTab(t, focus) {
+      tab = t;
+      document.querySelectorAll('.sec__tabs [role="tab"]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+      document.querySelectorAll('.sec__tabs [role="tabpanel"]').forEach((p) => { p.hidden = p.id !== 'sec-p-' + t; });
+      store.set('sec.tab', t);
+      draw();
+    }
+    document.querySelectorAll('.sec__tabs [role="tab"]').forEach((b, i, all) => {
+      b.addEventListener('click', () => setTab(b.dataset.tab));
+      b.addEventListener('keydown', (e) => {
+        const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (k) { e.preventDefault(); setTab(all[(i + k + all.length) % all.length].dataset.tab, true); }
+      });
+    });
+    function chips(box, items, cur, pick) {
+      box.replaceChildren(...items.map(([v, label]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'area'; b.textContent = label;
+        b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => pick(v)); return b;
+      }));
+    }
+    function kpis() {
+      const t = view && view.last && view.last.totals;
+      const ch = t ? t.critical + t.high : 0;
+      const items = t ? [
+        [t.self_ok + ' of ' + (t.self_ok + t.self_bad), 'self checks pass', t.self_bad ? 'bad' : 'ok'],
+        [t.osv_error ? 'not checked' : String(t.advisories), 'open source advisories', t.osv_error ? '' : (ch ? 'bad' : 'ok')],
+        [String(ch), 'critical or high', ch ? 'bad' : 'ok'],
+        [String(t.packages), 'open source packages checked', ''],
+        [String(t.run_files), 'run files scanned', ''],
+        [String(t.run_hits), 'keys found in runs', t.run_hits ? 'bad' : 'ok'],
+      ] : [['none yet', 'scans', '']];
+      $('sec-kpis').replaceChildren(...items.map(([v, l, st]) => {
+        const li = document.createElement('li'); if (st) li.dataset.state = st;
+        const a = document.createElement('span'); a.className = 'kpi__v'; a.textContent = v;
+        const b = document.createElement('span'); b.className = 'kpi__l'; b.textContent = l;
+        li.append(a, b); return li;
+      }));
+    }
+    function charts() {
+      const hist = ((view && view.history) || []).slice(-12);
+      const days = hist.map((h) => ({ day: new Date(h.at * 1000).toISOString().slice(0, 10), h }));
+      const layers = [
+        { cls: 'sev-ch', value: (d) => d.h.critical + d.h.high }, { cls: 'sev-m', value: (d) => d.h.medium },
+        { cls: 'sev-l', value: (d) => d.h.low }, { cls: 'sev-o', value: (d) => d.h.other },
+      ];
+      if (days.length) {
+        bars($('sec-trend'), days, layers, (d) => d.h.advisories + ' advisories (' + (d.h.critical + d.h.high) + ' critical or high), ' + when(d.h.at));
+        feed3d('sec-trend', days.map((d) => ({ label: when(d.h.at), parts: [
+          { v: d.h.critical + d.h.high, color: '#e86a7e' }, { v: d.h.medium, color: '#c08a30' }, { v: d.h.low, color: '#9a86f5' }, { v: d.h.other, color: '#2fa8c8' }] })));
+      }
+      const ev = (health && health.events) || [];
+      const today = new Date(); const out = [];
+      for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); out.push({ day: d.toISOString().slice(0, 10), n: 0 }); }
+      for (const e of ev) {
+        if (!/restarted|came back|repaired|started again|built-in kit/.test(e.what)) continue;
+        const k = new Date(e.at * 1000).toISOString().slice(0, 10); const hit = out.find((x) => x.day === k); if (hit) hit.n += 1;
+      }
+      const total = out.reduce((t, d) => t + d.n, 0);
+      $('sec-heal-now').textContent = total ? total + ' in 14 days' : 'none in 14 days';
+      bars($('sec-heal'), out, [{ cls: 'sev-l', value: (d) => d.n }], (d) => d.n + ' restarts or repairs');
+      feed3d('sec-heal', out.map((d) => ({ label: shortDay(d.day), parts: [{ v: d.n, color: '#9a86f5' }] })));
+    }
+    function services() {
+      const list = (health && health.services) || [];
+      $('sec-svc').replaceChildren(...list.map((s) => {
+        const li = document.createElement('li');
+        const n = document.createElement('strong'); n.textContent = SVC[s.name] || s.name;
+        const [label, st] = STATE[s.state] || [s.state, ''];
+        const p = document.createElement('span'); p.className = 'pill'; if (st) p.dataset.state = st; p.textContent = label;
+        const r = document.createElement('span'); r.className = 'sub'; r.textContent = s.restarts === 1 ? 'Restarted once by the app' : 'Restarted ' + s.restarts + ' times by the app';
+        li.append(n, p, r); return li;
+      }));
+    }
+    function self() {
+      const c = (view && view.last && view.last.checks) || [];
+      $('sec-self').replaceChildren(...(c.length ? c.map((x) => {
+        const p = document.createElement('span'); p.className = 'pill'; p.dataset.state = x.ok ? 'ok' : 'bad'; p.textContent = x.ok ? 'Pass' : 'Fail';
+        const cell = document.createElement('td'); cell.append(p);
+        return row(x.name, cell, x.files || '', x.detail);
+      }) : [row('No scan yet', '', '', 'Press Scan now.')]));
+    }
+    function os() {
+      const L = view && view.last;
+      const adv = (L && L.advisories) || [], pk = (L && L.packages) || [];
+      $('sec-os-sum').textContent = !L ? 'No scan yet.' : L.osv_error ? 'The open source check could not reach OSV: ' + L.osv_error + '. The other scans ran.' :
+        adv.length + (adv.length === 1 ? ' advisory affects ' : ' advisories affect ') + 'the ' + pk.length + ' open source packages the app is built from.';
+      chips($('sec-os-f'), [['adv', 'Advisories (' + adv.length + ')'], ['all', 'All packages (' + pk.length + ')']], osShow, (v) => { osShow = v; osPg.page = 0; os(); });
+      const q = $('sec-os-q').value.trim().toLowerCase();
+      const hit = (x) => !q || [x.name, x.version, x.from, x.id || '', x.summary || ''].join(' ').toLowerCase().includes(q);
+      const rows = osShow === 'adv' ? adv.filter(hit) : pk.filter(hit).map((p) => ({ ...p, ids: adv.filter((a) => a.name === p.name && a.version === p.version) }));
+      const [a, b] = pager($('sec-os-pg'), rows.length, osPg, os, 'packages');
+      $('sec-os').replaceChildren(...rows.slice(a, b).map((x) => {
+        const list = osShow === 'adv' ? [x] : x.ids;
+        const sev = document.createElement('td');
+        list.slice(0, 1).forEach((v) => { const t = document.createElement('span'); const k = SEV.find(([, , f]) => f(v)); t.className = 'sevtag sev-' + k[0]; t.textContent = k[1]; sev.append(t); });
+        return row(x.name, x.version, x.from, list.map((v) => v.id + (v.summary ? ': ' + v.summary : '')).join('; ') || 'none', sev, list.map((v) => v.fixed).filter(Boolean).join(', '));
+      }));
+      if (!rows.length) $('sec-os').replaceChildren(row(osShow === 'adv' && L && !L.osv_error ? 'None: no advisory affects these versions.' : 'Nothing to show.', '', '', '', '', ''));
+    }
+    function runs() {
+      const L = view && view.last; const r = (L && L.runs) || [];
+      $('sec-runs-sum').textContent = !L ? 'No scan yet.' : L.totals.run_files + ' run files read' + (L.vault_checked ? ', vault keys included' : ' (open the vault before a scan to look for your own keys too)') + ': ' + (r.length ? r.length + ' findings.' : 'no keys found.');
+      const [a, b] = pager($('sec-runs-pg'), r.length, runPg, runs, 'findings');
+      $('sec-runs').replaceChildren(...(r.length ? r.slice(a, b).map((x) => row(x.project, x.file, x.line, x.kind)) : [row('Nothing found.', '', '', '')]));
+    }
+    function log() {
+      const ev = ((health && health.events) || []).filter((e) => logShow === 'all' || e.service === logShow);
+      const parts = [...new Set(((health && health.events) || []).map((e) => e.service))].sort();
+      chips($('sec-log-f'), [['all', 'All'], ...parts.map((p) => [p, SVC[p] || p[0].toUpperCase() + p.slice(1)])], logShow, (v) => { logShow = v; logPg.page = 0; log(); });
+      const [a, b] = pager($('sec-log-pg'), ev.length, logPg, log, 'events');
+      $('sec-log').replaceChildren(...(ev.length ? ev.slice(a, b).map((e) => row(when(e.at), SVC[e.service] || e.service, e.what)) : [row('Nothing yet.', '', '')]));
+    }
+    function patch() {
+      if (!view) return;
+      $('sec-patch').checked = !!view.auto_patch;
+      $('sec-app-up').textContent = view.app_update_waiting ? 'App ' + view.app_update_waiting + ' is ready to install.' : '';
+      $('sec-app-now').hidden = !view.app_update_waiting;
+    }
+    $('sec-patch').addEventListener('change', async () => {
+      try { await invoke('auto_patch_set', { on: $('sec-patch').checked }); $('sec-err').hidden = true; } catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
+      read();
+    });
+    $('sec-app-now').addEventListener('click', async () => {
+      $('sec-app-now').disabled = true; $('sec-app-up').textContent = 'Downloading and checking the signature... the app restarts when it is done.';
+      try { const v = await invoke('app_update_install'); if (!v) $('sec-app-up').textContent = 'No newer app is out.'; } catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
+      $('sec-app-now').disabled = false;
+    });
+    function head() {
+      patch();
+      const t = view && view.last && view.last.totals;
+      const busy = view && view.running;
+      const bad = t && (t.self_bad || t.run_hits || t.critical + t.high);
+      $('sec-state').dataset.state = busy ? 'busy' : !t ? 'busy' : bad ? 'bad' : 'ok';
+      $('sec-state').textContent = busy ? 'Scanning...' : !t ? 'Not scanned yet' : bad ? 'Needs you' : 'All clear';
+      $('sec-when').textContent = t ? 'Last scan ' + when(t.at) : '';
+      $('sec-scan').disabled = !!busy;
+    }
+    function draw() {
+      head();
+      if (tab === 'over') { kpis(); charts(); } else if (tab === 'svc') services(); else if (tab === 'self') self();
+      else if (tab === 'os') os(); else if (tab === 'runs') runs(); else log();
+    }
+    async function read() {
+      try { [view, health] = await Promise.all([invoke('security_view'), invoke('health_view')]); $('sec-err').hidden = true; }
+      catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
+      draw();
+    }
+    $('sec-os-q').addEventListener('input', () => { osPg.page = 0; os(); });
+    $('sec-scan').addEventListener('click', async () => {
+      $('sec-scan').disabled = true; $('sec-state').dataset.state = 'busy'; $('sec-state').textContent = 'Scanning...';
+      try { await invoke('security_scan'); $('sec-err').hidden = true; } catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
+      read();
+    });
+    document.addEventListener('linetab', (e) => { clearInterval(timer); if (e.detail === 'sec') { read(); timer = setInterval(read, 10000); } });
+    const saved = store.get('sec.tab');
+    setTab(['over', 'svc', 'self', 'os', 'runs', 'log'].includes(saved) ? saved : 'over');
+  }
+
   async function startPop(view) {
     document.body.classList.add('pop');
     vrApply();
@@ -1775,6 +1950,7 @@
     wireDevices();
     wirePlay();
     wireMap();
+    wireSec();
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });

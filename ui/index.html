@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
+  <script src="avatar.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="shell">
@@ -79,6 +80,7 @@
         <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
         <button type="button" class="nav__b" data-go="a3d" data-tone="gold" title="Amazing3D"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2l9 5-9 5-9-5z"/><path d="M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7"/></svg></span><span class="nav__l">Amazing3D</span><span class="nav__soon">soon</span></button>
         <button type="button" class="nav__b" data-go="pc" data-tone="gold" title="This machine"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 5h18v11H3z"/><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span class="nav__l">This machine</span></button>
+        <button type="button" class="nav__b" data-go="sec" data-tone="gold" title="Security"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg></span><span class="nav__l">Security</span></button>
         <button type="button" class="nav__b" data-go="keys" data-tone="gold" title="Keys and vault"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z"/></svg></span><span class="nav__l">Keys and vault</span></button>
         <button type="button" class="nav__b" data-go="settings" data-tone="lav" title="Settings"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.7 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.7-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.7-1l.3-2h4l.3 2a7 7 0 0 1 1.7 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z"/></svg></span><span class="nav__l">Settings</span></button>
         <button type="button" class="nav__b" data-go="help" data-tone="gold" title="Help"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg></span><span class="nav__l">Help</span></button>
@@ -244,6 +246,68 @@
       <table class="procs"><thead><tr><th scope="col">Program</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col"><span class="sr">Part of</span></th></tr></thead><tbody id="pc-procs"></tbody></table>
       <p class="hint" id="pc-facts"></p>
       <p class="hint">"The harness" is this app and every program it started (its Node engine, git, your checks). Network traffic has no per-program counter, so it shows the whole machine only. Nothing here leaves your computer.</p>
+    </section>
+      <section class="view sec" id="sec" data-view="sec" aria-labelledby="sec-h" hidden>
+      <div class="engine-head">
+        <h2 id="sec-h" class="sr">Security</h2>
+        <span class="pill" id="sec-state" data-state="busy">Not scanned yet</span>
+        <span class="sub" id="sec-when"></span>
+        <button type="button" id="sec-scan">Scan now</button>
+      </div>
+      <p class="error" id="sec-err" role="alert" hidden></p>
+      <div class="tabs sec__tabs">
+        <div class="tablist" role="tablist" aria-label="Security">
+          <button type="button" role="tab" id="sec-t-over" aria-controls="sec-p-over" aria-selected="true" data-tab="over">Overview</button>
+          <button type="button" role="tab" id="sec-t-svc" aria-controls="sec-p-svc" aria-selected="false" tabindex="-1" data-tab="svc">Services</button>
+          <button type="button" role="tab" id="sec-t-self" aria-controls="sec-p-self" aria-selected="false" tabindex="-1" data-tab="self">Itself</button>
+          <button type="button" role="tab" id="sec-t-os" aria-controls="sec-p-os" aria-selected="false" tabindex="-1" data-tab="os">Open source</button>
+          <button type="button" role="tab" id="sec-t-runs" aria-controls="sec-p-runs" aria-selected="false" tabindex="-1" data-tab="runs">Runs</button>
+          <button type="button" role="tab" id="sec-t-log" aria-controls="sec-p-log" aria-selected="false" tabindex="-1" data-tab="log">Log</button>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-over" aria-labelledby="sec-t-over" tabindex="0">
+          <ul class="kpis" id="sec-kpis"></ul>
+          <figure class="chart">
+            <figcaption class="chart__head"><strong>Open source advisories at each scan</strong><span class="legend"><span class="key sev-ch"></span>Critical or high <span class="key sev-m"></span>Medium <span class="key sev-l"></span>Low <span class="key sev-o"></span>Not rated</span></figcaption>
+            <svg id="sec-trend" viewBox="0 0 400 132" role="img" aria-labelledby="sec-trend-t"><title id="sec-trend-t">Advisories that affect the app's open source, by severity, at each of the last scans</title></svg>
+          </figure>
+          <figure class="chart">
+            <figcaption class="chart__head"><strong>Restarts and repairs, last 14 days</strong><span id="sec-heal-now"></span></figcaption>
+            <svg id="sec-heal" viewBox="0 0 400 132" role="img" aria-labelledby="sec-heal-t"><title id="sec-heal-t">Services restarted and files repaired by the app, per day</title></svg>
+          </figure>
+          <div class="patch">
+            <label class="switch"><input type="checkbox" id="sec-patch" checked> Patch itself: signed updates install by themselves</label>
+            <span class="sub" id="sec-app-up"></span>
+            <button type="button" class="ghost" id="sec-app-now" hidden>Install the app update now</button>
+          </div>
+          <p class="hint">The app scans by itself two minutes after it starts and every 6 hours. Nothing in a scan changes your files. With Patch itself on, a signed Amazing3D or rules update installs by itself (one you put off with Later stays put off), and a signed update of the app installs when the app is locked or at its next start, so it never closes under your hands.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-svc" aria-labelledby="sec-t-svc" tabindex="0" hidden>
+          <ul class="svc" id="sec-svc"></ul>
+          <p class="hint">A service that stops by itself is started again after 1, 2, 4 ... up to 60 seconds. After 5 stops in 10 minutes the app stops trying, says so here, and tries again when you start it yourself. The key vault is never repaired by the app: a problem with it is only shown.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-self" aria-labelledby="sec-t-self" tabindex="0" hidden>
+          <table class="procs"><thead><tr><th scope="col">Part</th><th scope="col">Result</th><th scope="col">Files</th><th scope="col">Detail</th></tr></thead><tbody id="sec-self"></tbody></table>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-os" aria-labelledby="sec-t-os" tabindex="0" hidden>
+          <p class="hint" id="sec-os-sum"></p>
+          <div class="rsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="sec-os-q" type="search" placeholder="Search packages and advisories" aria-label="Search packages and advisories" autocomplete="off" spellcheck="false"></div>
+          <div class="areas" id="sec-os-f" aria-label="Show"></div>
+          <table class="procs"><thead><tr><th scope="col">Package</th><th scope="col">Version</th><th scope="col">Used by</th><th scope="col">Advisory</th><th scope="col">Severity</th><th scope="col">Fixed in</th></tr></thead><tbody id="sec-os"></tbody></table>
+          <nav class="pager" id="sec-os-pg" aria-label="Pages of packages"></nav>
+          <p class="hint">Checked against OSV, the free open source vulnerability database (api.osv.dev). Only package names and versions are sent. A fix comes as a new signed release of the app.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-runs" aria-labelledby="sec-t-runs" tabindex="0" hidden>
+          <p class="hint" id="sec-runs-sum"></p>
+          <table class="procs"><thead><tr><th scope="col">Project</th><th scope="col">File</th><th scope="col">Line</th><th scope="col">What was found</th></tr></thead><tbody id="sec-runs"></tbody></table>
+          <nav class="pager" id="sec-runs-pg" aria-label="Pages of findings"></nav>
+          <p class="hint">Every file your harness writes in its projects' .harness folders is read for key shapes (GitHub, AWS, Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the place, never the key. Rotate a found key at its service, then delete the file.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-log" aria-labelledby="sec-t-log" tabindex="0" hidden>
+          <div class="areas" id="sec-log-f" aria-label="Show"></div>
+          <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Part</th><th scope="col">What happened</th></tr></thead><tbody id="sec-log"></tbody></table>
+          <nav class="pager" id="sec-log-pg" aria-label="Pages of the log"></nav>
+        </div>
+      </div>
     </section>
       <section class="view rules" id="rules" data-view="rules" aria-labelledby="rules-h" hidden>
       <div class="engine-head">
@@ -523,7 +587,7 @@
       </div>
       <aside class="guide" id="guide" aria-label="Samantha, your guide">
         <p class="guide__say"><strong>Samantha</strong><span id="guide-tip"></span></p>
-        <img src="samantha.webp" alt="Samantha" width="56" height="56">
+        <img data-sam src="sam/smirk-rest.webp" alt="Samantha" width="56" height="56">
         <button type="button" class="guide__x" id="guide-x" aria-label="Hide Samantha's tips">×</button>
       </aside>
     </main>

@@ -612,3 +612,30 @@ body.vr button, body.vr .tiny, body.vr select, body.vr input { min-height: 40px;
 body.vr .hint, body.vr .chart__head, body.vr .statusbar { font-size: 1em; }
 body.vr a, body.vr button { outline-offset: 3px; }
 body.vr :focus-visible { outline: 3px solid #f0d8ff; }
+
+/* SECURITY (self-healing and scans). Severity colours checked with the palette validator on the dark surface; the
+   legend and the 2px gaps carry them too. */
+.sec .engine-head button { margin-left: auto; }
+.sec__tabs { margin-top: 8px; }
+.sev-ch { background: #e86a7e; fill: #e86a7e; } .sev-m { background: #c08a30; fill: #c08a30; }
+.sev-l { background: #9a86f5; fill: #9a86f5; } .sev-o { background: #2fa8c8; fill: #2fa8c8; }
+.svc { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.svc li { padding: 12px; border-radius: 10px; background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); }
+.svc strong { display: block; font-size: 16px; margin-bottom: 6px; }
+.svc .sub { display: block; margin-top: 6px; }
+.sevtag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: #120c33; font-weight: 700; }
+.sec .areas { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.sec .areas .area { display: inline-flex; padding: 6px 12px; }
+.sec .kpis li[data-state="bad"] .kpi__v { color: var(--bad); }
+.sec .kpis li[data-state="ok"] .kpi__v { color: var(--good); }
+.sec .procs td:nth-child(4) { white-space: normal; }
+.sec .chart .bar.sev-ch { fill: #e86a7e; } .sec .chart .bar.sev-m { fill: #c08a30; }
+.sec .chart .bar.sev-l { fill: #9a86f5; } .sec .chart .bar.sev-o { fill: #2fa8c8; }
+.sec .chart .bar:hover { fill: var(--teal); }
+.sec .engine-head { flex-wrap: wrap; gap: 6px 14px; justify-content: flex-start; }
+
+/* Samantha's avatar takes turns between her four looks (avatar.js): a short fade between them */
+img[data-sam] { transition: opacity .25s ease; }
+img[data-sam].sam-fade { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { img[data-sam] { transition: none; } }
+.sec .patch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }

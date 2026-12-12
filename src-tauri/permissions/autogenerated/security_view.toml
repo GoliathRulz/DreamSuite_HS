@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-security-view"
+description = "Enables the security_view command without any pre-configured scope."
+commands.allow = ["security_view"]
+
+[[permission]]
+identifier = "deny-security-view"
+description = "Denies the security_view command without any pre-configured scope."
+commands.deny = ["security_view"]

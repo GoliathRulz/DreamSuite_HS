@@ -11,6 +11,8 @@
   <script src="avalon/avalon.js" defer></script>
   <script src="avalon/avalon-ask.js" defer></script>
   <script src="voice/lines.js" defer></script>
+  <script src="persona.js" defer></script>
+  <script src="avatar.js" defer></script>
   <script src="help.js" defer></script>
   <!--
     THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
@@ -113,7 +115,7 @@
           <dt>The stage (middle)</dt><dd>One section at a time, under a dreamland banner with its name and what it is for.</dd>
           <dt>The status bar (bottom)</dt><dd>The engine and the kit's check, your workspace, whether the vault is open, whether the screen lock is on, and the app and kit versions.</dd>
         </dl>
-        <p><strong>Samantha</strong> sits at the bottom right with a tip for the section you are in. Close her tip with the small x; she comes back from Help. To chat with her, open Help and press her picture.</p>
+        <p><strong>Samantha</strong> sits at the bottom right with a tip for the section you are in. Close her tip with the small x; she comes back from Help. To chat with her, open Help and press her picture. Her picture takes turns between her four looks every 20 seconds (it stays put if your computer asks for reduced motion), and while she speaks her mouth moves with her voice, picked from five mouth pictures by how loud and how bright the sound is. No AI runs for it. She has a personality: a different hello each time, now and then a treat after an answer, a cat joke (she loves cats), or, when she is sure of an answer, a reminder that her logic is undeniable.</p>
       </section>
 
       <section id="m-find" data-words="search find ctrl k keyboard pages pagination page size next previous filter filters areas chips clear">
@@ -131,6 +133,7 @@
           <dt>Gate health</dt><dd>How your checks are doing, from your project's own run book: the share of runs that passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median time a gate run takes, the reds your own prechecks caught before the gate, and flaky checks (ones that passed and failed on the same code). Charts of runs passed and failed each day and of gate time each day (last 14 days), and the five slowest checks. Point at a bar for its numbers. Until your harness reports a run, it says so and shows no made-up numbers.</dd>
           <dt>Releases</dt><dd>Every Harness Kit release: tiles (kit in this app, releases in the last 30 and 7 days, major, minor and patch counts, how many need steps by hand and how many of those say how to roll back, rule ids named), a chart of releases per week, and the list. Search reads every word of every release; Kind, Upgrade and When narrow it. Open a release for every change and by-hand step. All read from the kit's own change log, after the kit passes its check.</dd>
           <dt>Rules</dt><dd>Every rule in your harness, by area (working with AI agents, the pipeline, writing checks, security, docs, where work runs). Search reads every word of every rule and marks what it found; the area buttons narrow the list; open a rule to read all of it. Under the list is the "Before you call it done" checklist. From Phase 2 the rules studio lets you send feedback on a rule to your AI or change it yourself as a reviewed change.</dd>
+          <dt>Security</dt><dd>The app looks after itself. <strong>Overview</strong> has six totals from the last scan and charts of advisories by severity and of restarts and repairs. <strong>Services</strong> shows the Admin and Samantha's speech engine: one that stops by itself is started again after 1, 2, 4 and up to 60 seconds, and after 5 stops in 10 minutes the app stops trying and says it needs you. <strong>Itself</strong> checks the built-in kit file for file, an installed update against the owner's signature, the speech files and the settings. <strong>Open source</strong> checks every package the app is built from against OSV, the free open source vulnerability database; only names and versions are sent. <strong>Runs</strong> reads what your harness writes for keys, and for your own vault keys while the vault is open; a finding names the place, never the key. <strong>Log</strong> lists everything the app restarted, repaired or scanned. The app scans by itself two minutes after it starts and every 6 hours; <strong>Scan now</strong> runs one at once. The key vault is never repaired by the app, only reported. <strong>Patch itself</strong> (on to start with): a signed Amazing3D or rules update installs by itself, unless you put it off with Later, and a signed update of the app itself installs when the app is locked or at its next start, so it never closes under your hands. An update whose signature does not match the owner's key is refused.</dd>
           <dt>This machine</dt><dd>What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk reads and writes, network, programs running and the workspace drive. Each bar has a pink slice for the harness (this app and every program it started) and a lavender slice for the rest. Charts of the last 2 minutes, a bar per processor core, every drive (yellow under 10% free, red under 5%) and the busiest programs. Network has no per-program counter, so it shows the whole machine. Nothing here leaves your computer.</dd>
           <dt>Play tester</dt><dd>Your game played on this computer by the kit's play tester: every screen it can reach, every control pressed, every move picked here with no AI and no key, at phone and computer sizes. It keeps what went wrong and your game's own numbers (whatever your project's play script reads, such as coins or health). Run it in your project with <code>npm run playtest</code>; runs show here while they play, a green dot marks one playing now, and its screen is read again every 2 seconds. Pick a run for its counts, its numbers over time, what it found, its moves and its screens. <strong>3D view</strong> shows each number as a glowing wall in its own lane (drag to turn, scroll to zoom); <strong>Flat view</strong> gives exact values. The app only reads the reports; it starts no run.</dd>
           <dt>Logic map</dt><dd>Your project's checks as a map, live: each suite a node coloured and named by its state (running, waiting, passed, failed, kept because nothing it read changed, skipped; grey is not in this run). An arrow means one suite feeds on another; a dashed line means two suites read many of the same files, so a change to them reaches both. It reads the precheck your project is running now, or ran last, on this computer (<code>npm run harness:check</code>), and never shows a file name. While a run goes it is read every 2 seconds. <strong>3D view</strong>: drag to turn, scroll to zoom, click a node for its details. <strong>Flat view</strong> draws it on a page. <strong>Show</strong> narrows it to this run or to the failed suites and their links.</dd>
@@ -189,7 +192,7 @@
         </dl>
       </section>
 
-      <section id="m-safety" data-words="safe safety security fingerprint hash manifest tamper verify check stopped csp commands">
+      <section id="m-safety" data-words="safe safety security scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>
         <p>Before the kit runs, the app checks every one of its files against the fingerprint list made when the kit was packed. One changed, added or linked file and the kit does not start. The Node it runs is checked the same way when the app is built. The window itself may load nothing from outside and may call only the app's short fixed list of commands, none of which takes a file path or a command line from the page.</p>
         <figure class="fig">
@@ -542,11 +545,11 @@
        and have her have a cool look"). She answers from this manual with the offline Avalon engine: no network, no key,
        nothing kept. -->
   <button type="button" class="sam-launch" id="sam-launch" aria-controls="sam" aria-expanded="false">
-    <img src="samantha.webp" alt="" width="44" height="44"><span>Ask Samantha</span>
+    <img data-sam src="sam/smirk-rest.webp" alt="" width="44" height="44"><span>Ask Samantha</span>
   </button>
   <section class="sam" id="sam" aria-labelledby="sam-name" hidden>
     <header class="sam__head">
-      <img class="sam__face" src="samantha.webp" alt="" width="48" height="48">
+      <img class="sam__face" data-sam src="sam/smirk-rest.webp" alt="" width="48" height="48">
       <div>
         <h2 id="sam-name">Samantha</h2>
         <p class="sam__role"><span class="sam__dot" aria-hidden="true"></span>Your DreamSuite guide</p>

@@ -123,7 +123,14 @@
     const k = vKeys.find((x) => x.startsWith(s));
     return k ? V[k] : null;
   }
+  // her mouth moves with the sound (avatar.js): every clip and made sentence plays through its meter
+  const SA = window.SamAvatar;
+  let mouth = false;
+  const mouthOn = () => { if (SA && !mouth) { mouth = true; SA.start(); } };
+  const mouthOff = () => { if (SA && mouth) { mouth = false; SA.stop(); } };
+  const out = () => (SA ? SA.input(ctx) : ctx.destination);
   function hush() {
+    mouthOff();
     gen++; queue = [];
     if (player) { player.onended = null; player.pause(); player = null; }
     if (src) { src.onended = null; try { src.stop(); } catch (e) { /* already stopped */ } src = null; }
@@ -139,19 +146,23 @@
   function next() {
     const my = gen;
     const item = queue.shift();
-    if (!item) { player = null; return; }
+    if (!item) { player = null; mouthOff(); return; }
     if (item.text) made(item);
     if (queue[0] && queue[0].text) made(queue[0]);
     if (item.clip) {
+      ctx = ctx || new AudioContext();
       player = new Audio('voice/' + item.clip);
+      try { ctx.createMediaElementSource(player).connect(out()); } catch (e) { /* plays without the meter */ }
       player.onended = next;
-      player.play().catch(() => { player = null; queue = []; });
+      mouthOn();
+      player.play().catch(() => { player = null; queue = []; mouthOff(); });
       return;
     }
     made(item).then((buf) => {
       if (my !== gen) return;
-      src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+      src = ctx.createBufferSource(); src.buffer = buf; src.connect(out());
       src.onended = () => { src = null; if (my === gen) next(); };
+      mouthOn();
       src.start();
     }).catch(() => { if (my === gen) next(); });
   }
@@ -193,16 +204,37 @@
     return b;
   }
   function chips(list) { const d = document.createElement('div'); d.className = 'sam__chips'; list.forEach((c) => d.append(c)); return d; }
+  // her personality (persona.js): hellos, lost lines, the cocky line, treats and cat jokes, all recorded ahead
+  const P = window.SAMANTHA_PERSONA || { hello: [], lost: [], cocky: [], treats: [], cats: [] };
+  const pick = (list, fallback) => list.length ? list[Math.floor(Math.random() * list.length)] : fallback;
+  const LOST0 = 'I could not find that in the manual. Try other words, or pick one of these:';
+  const HELLO0 = 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.';
+  let sinceCocky = 3; let lastExtra = '';
   function answer(question) {
     const found = A.ask(pack, question, { limit: 3 });
     if (!found.length) {
-      say(['I could not find that in the manual. Try other words, or pick one of these:']);
-      return [para('I could not find that in the manual. Try other words, or pick one of these:'),
+      const lost = pick(P.lost, LOST0);
+      say([lost]);
+      return [para(lost),
         chips(['Where do my keys go?', 'Set it up', 'Gate health', 'Move my workspace'].map((t) => chip(t)))];
     }
     const top = found[0];
-    say(['Here is what the manual says in "' + top.entry.title + '":', top.snippet].concat(found.length > 1 ? ['You might also like:'] : []));
+    // Now and then, when the answer is clear cut (the best match well ahead of the next), she gets a little cocky
+    // (Goliath, 2026-12-11: "every once in a while after an answer she needs to say 'My logic is undeniable.'").
+    sinceCocky += 1;
+    const clear = found.length === 1 || (top.matched > found[1].matched) || top.score >= found[1].score * 1.5;
+    // at most one extra line every few answers: the cocky line after a clear-cut answer, else a treat or a cat joke
+    let extra = '';
+    if (sinceCocky >= 3) {
+      const r = Math.random();
+      if (clear && r < 0.2) extra = pick(P.cocky, '');
+      else if (r < 0.32) extra = pick(Math.random() < 0.5 ? P.cats : P.treats, '');
+      if (extra === lastExtra) extra = '';
+      if (extra) { sinceCocky = 0; lastExtra = extra; }
+    }
+    say(['Here is what the manual says in "' + top.entry.title + '":', top.snippet].concat(found.length > 1 ? ['You might also like:'] : []).concat(extra ? [extra] : []));
     const out = [para('Here is what the manual says in "' + top.entry.title + '":'), para(top.snippet)];
+    if (extra) { const c = para(extra); c.classList.add('sam__cocky'); out.push(c); }
     const read = document.createElement('button');
     read.type = 'button'; read.className = 'sam__read'; read.textContent = 'Read the whole section';
     read.addEventListener('click', () => open(top.entry));
@@ -223,8 +255,9 @@
     launch.hidden = on;
     launch.setAttribute('aria-expanded', String(on));
     if (on) {
-      if (!log.children.length) say(['Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.']);
-      if (!log.children.length) bubble('her', [para('Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.'),
+      const hi = pick(P.hello, HELLO0);
+      if (!log.children.length) say([hi]);
+      if (!log.children.length) bubble('her', [para(hi),
         chips(['How do I set it up?', 'Where do my keys go?', 'What is RHE?'].map((t) => chip(t)))]);
       q.focus();
     } else { hush(); launch.focus(); }

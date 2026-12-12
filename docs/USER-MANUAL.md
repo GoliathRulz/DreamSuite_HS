@@ -217,6 +217,36 @@ It runs only when your project's copy of the kit matches the kit this app carrie
 computer only, and its window cannot call the app or go to any other address. If your project has another kit
 version, the page says so: upgrade the project's kit first.
 
+### Security
+
+The app looks after itself and says what it did. Six tabs:
+
+- **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
+  run files read, keys found in runs), a chart of advisories at each scan by severity, and a chart of restarts and
+  repairs over 14 days. Both charts have a 3D view.
+- **Services:** the Admin and Samantha's speech engine. One that stops by itself is started again after 1, 2, 4 ... up
+  to 60 seconds. After 5 stops in 10 minutes the app stops trying and shows **Stopped: needs you**; starting it
+  yourself clears the count.
+- **Itself:** the built-in kit file for file against its manifest, an installed update against the owner's signature,
+  the speech engine's files against their hashes, and the settings file.
+- **Open source:** every open source package the app is built from (its Rust crates, the speech engine's packages,
+  three.js), checked against OSV, the free open source vulnerability database at api.osv.dev. Only names and versions
+  are sent. Search, switch between advisories and all packages, and page through. A fix comes as a new signed release.
+- **Runs:** every file your harness writes in its projects' `.harness` folders, read for key shapes (GitHub, AWS,
+  Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the project,
+  file and line, never the key. Rotate a found key at its service, then delete the file.
+- **Log:** everything the app restarted, repaired or scanned, newest first, filtered by part.
+
+The app scans by itself two minutes after it starts and every 6 hours, and checks the kit and the settings again every
+30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
+from its backup. The key vault is never repaired by the app, only reported. **Scan now** runs a scan at once.
+
+**Patch itself** (on to start with, on the Overview tab): every 6 hours, and 3 minutes after the app starts, a signed
+Amazing3D or rules update installs by itself unless you put it off with **Later**, and a signed update of the app
+itself downloads and installs when the app is locked or at its next start, so it never closes under your hands. **Install
+the app update now** does it at once. Every update must carry the owner's signature; anything else is refused and the
+copy you had stays.
+
 ### Keys and vault
 
 Whether your key vault is made and open. See section 7.
@@ -235,6 +265,13 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
 ### Help
 
 The searchable manual with clickable flow charts, Samantha, and the Harness Engineering and RHE write-up.
+
+Samantha's round picture takes turns between her four looks (the smirk, the wink, the glance and the visor slide)
+every 20 seconds, and holds still if your computer asks for reduced motion. While she speaks, her mouth moves with
+her voice: the app's sound meter picks one of five mouth pictures about 15 times a second from how loud and how bright
+the sound is. No AI runs for it and nothing leaves the computer. She has a personality, kept in `ui/persona.js`: a
+different hello each time, and at most one extra line every few answers: a treat, a cat joke (she loves cats), or,
+after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time.
 
 ## 7. The key vault
 
@@ -332,6 +369,8 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 - Every kit file is checked against a list built into the app before every run.
 - Keys stay in the vault; agents never read them.
 - Updates install only with the owner's signature.
+- The app restarts a stopped service by itself, re-checks its files every 30 minutes and scans itself, its open
+  source and its runs every 6 hours (the Security section).
 - The full list, with what each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## 12. Updating and uninstalling

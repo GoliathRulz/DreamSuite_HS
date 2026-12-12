@@ -6,6 +6,7 @@
 
 mod admin;
 mod health;
+mod security;
 pub mod engine;
 pub mod manifest;
 mod machine;
@@ -465,10 +466,19 @@ type InstallBusy = std::sync::Arc<std::sync::Mutex<bool>>;
 /// Install now, for Amazing3D or the rules package: downloads the version the user saw from its fixed repository,
 /// checks the signature and every file, keeps the copy before it. Progress goes to the window as `update-progress`.
 #[tauri::command]
-async fn updates_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, last: tauri::State<'_, UpdatesState>, busy: tauri::State<'_, InstallBusy>, id: String) -> Result<String, String> {
+async fn updates_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<String, String> {
     unlocked(&lk)?;
+    install_content(&app, &id).await
+}
+
+/// Downloads, checks and installs a signed Amazing3D or rules update the last check found (updates_install, and the
+/// self-patching watcher). Nothing is placed unless the signature and every file check out; the copy before is kept.
+async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<String, String> {
     use tauri::Emitter;
-    if id == "app" { return Err("The app installs through its own installer for now: use Get it.".into()); }
+    let id = id.to_string();
+    if id == "app" { return Err("The app updates itself through its own signed updater.".into()); }
+    let last = app.state::<UpdatesState>();
+    let busy = app.state::<InstallBusy>();
     let (src, version) = seen(last.inner(), &id)?;
     if updates::UPDATE_PUBKEY.is_empty() {
         return Err("Updates install only when signed, and the signing key is not set up yet.".into());
@@ -490,7 +500,7 @@ async fn updates_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>,
         let sig = String::from_utf8(sig).map_err(|_| "the signature is not text")?;
         say("Downloading", Some(0), false, None);
         let archive = install::download(&client, &arc_url, install::MAX_ARCHIVE, |p| say("Downloading", p, false, None)).await?;
-        let store = content_dir(&app)?;
+        let store = content_dir(app)?;
         let (app2, id2, v2) = (app.clone(), id.clone(), version.clone());
         tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
             let mut step = |s: &str| { let _ = app2.emit("update-progress", install::Progress { id: id2.clone(), step: s.into(), pct: None, done: false, error: None }); };
@@ -772,6 +782,157 @@ fn heal_tick(app: &tauri::AppHandle, last_heal: &mut std::time::Instant) {
     }
 }
 
+// THE SECURITY TAB'S SCANS (security.rs): itself, its open source, its runs.
+static SCAN_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How often the app scans by itself (and once, two minutes after it starts).
+const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+fn security_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("security.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+async fn security_run(app: tauri::AppHandle) -> Result<security::Report, String> {
+    if SCAN_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return Err("A scan is already running.".into()); }
+    struct Done; impl Drop for Done { fn drop(&mut self) { SCAN_BUSY.store(false, std::sync::atomic::Ordering::SeqCst); } }
+    let _done = Done;
+    let a2 = app.clone();
+    let (checks, run_files, runs, vault_checked) = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let app = a2;
+        let mut checks = Vec::new();
+        let bundled = bundled_kit(&app)?;
+        checks.push(match manifest::verify(&bundled) {
+            Ok(src) => security::Check { name: "Built-in kit".into(), ok: true, detail: format!("version {}, every file matches its manifest", src.version), files: src.files.len() as u64 },
+            Err(e) => security::Check { name: "Built-in kit".into(), ok: false, detail: e, files: 0 },
+        });
+        if let Ok(live) = live_dir(&app) { if live.join("CURRENT").exists() {
+            checks.push(match install::check_live(&bundled, &live, updates::UPDATE_PUBKEY) {
+                Ok(_) => security::Check { name: "Installed update".into(), ok: true, detail: "signed by the owner's key, every file matches".into(), files: 0 },
+                Err(e) => security::Check { name: "Installed update".into(), ok: false, detail: format!("{e}; the built-in kit is used"), files: 0 },
+            });
+        } }
+        if let Ok(root) = speech_root(&app) { if speech::installed(&root) {
+            let p = speech::pins();
+            let want = speech::files(&p)?;
+            checks.push(match speech::verify(&speech::version_dir(&root, &p), want) {
+                Ok(()) => security::Check { name: "Speech engine".into(), ok: true, detail: "every file matches its pinned hash".into(), files: want.len() as u64 },
+                Err(e) => security::Check { name: "Speech engine".into(), ok: false, detail: e, files: want.len() as u64 },
+            });
+        } }
+        let sf = settings_file(&app)?;
+        let readable = !sf.exists() || std::fs::read_to_string(&sf).ok().is_some_and(|t| serde_json::from_str::<serde_json::Value>(&t).is_ok());
+        checks.push(security::Check { name: "Settings".into(), ok: readable, detail: if readable { "readable".into() } else { "damaged; the backup is used at the next check".into() }, files: 1 });
+        // the vault's values, only while it is open, only to look for them in run output
+        let mut secrets: Vec<(String, String)> = Vec::new();
+        let mut vault_checked = false;
+        if let Some(v) = app.try_state::<VaultState>() { if let Ok(mut g) = v.lock() {
+            let st = g.status();
+            if st.open { vault_checked = true; for n in st.names { if let Some(val) = g.with_key(&n, |x| x.to_string()) { secrets.push((n, val)); } } }
+        } }
+        let (run_files, runs) = match chosen_root(&app).and_then(|r| workspace::Workspace::open(&r)?.resolve("projects")) {
+            Ok(p) => security::scan_runs(&p, &secrets),
+            Err(_) => (0, Vec::new()),
+        };
+        for (_, v) in secrets.iter_mut() { zeroize::Zeroize::zeroize(v); }
+        Ok((checks, run_files, runs, vault_checked))
+    }).await.map_err(|e| format!("the scan stopped: {e}"))??;
+    let packages = security::inventory();
+    let (advisories, osv_error) = match security::osv(&packages).await { Ok(a) => (a, None), Err(e) => (Vec::new(), Some(e)) };
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let totals = security::totals(at, &checks, packages.len(), &advisories, osv_error.is_some(), run_files, runs.len());
+    let report = security::Report { totals, checks, packages, advisories, osv_error, runs, vault_checked };
+    security::save(&security_file(&app)?, report.clone())?;
+    let t = &report.totals;
+    health_note(&app, "security", &format!("scan: {} of {} self checks pass, {} advisories in {} packages, {} key findings in {} run files",
+        t.self_ok, t.self_ok + t.self_bad, t.advisories, t.packages, t.run_hits, t.run_files));
+    Ok(report)
+}
+
+/// Runs the three scans now. Takes nothing from the page.
+#[tauri::command]
+async fn security_scan(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<security::Report, String> {
+    unlocked(lk.inner())?;
+    security_run(app).await
+}
+
+// SELF-PATCHING (Goliath, 2026-12-11: "self patching", "no assistance"). Every 6 hours, and 3 minutes after start:
+// a signed Amazing3D or rules update the user did not put off installs by itself (nothing is placed unless the
+// signature and every file check out; the copy before is kept). A signed app update downloads and installs when the
+// app is locked, or at the next start, so it never closes the app under the user's hands.
+fn auto_patch_on(app: &tauri::AppHandle) -> bool {
+    settings_file(app).map(|f| place::read(&f).auto_patch.unwrap_or(true)).unwrap_or(true)
+}
+
+async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
+    if !auto_patch_on(app) { return; }
+    let have = installed_versions(app);
+    let deferred = settings_file(app).map(|f| place::read(&f).deferred).unwrap_or_default();
+    match updates::check(&have, &deferred).await {
+        Ok(items) => {
+            if let Ok(mut l) = app.state::<UpdatesState>().lock() { *l = items.clone(); }
+            for i in items.iter().filter(|i| i.newer && !i.deferred && i.error.is_none() && i.id != "app") {
+                match install_content(app, &i.id).await {
+                    Ok(v) => health_note(app, "updates", &format!("{} {v} installed by itself (signed, every file checked)", i.name)),
+                    Err(e) => health_note(app, "updates", &format!("{} update not installed: {e}; the copy before stays", i.name)),
+                }
+            }
+        }
+        Err(e) => health_note(app, "updates", &format!("could not check for updates: {e}")),
+    }
+    let _ = app_update(app, at_start, false).await;
+}
+
+/// Checks for a signed app update; installs it now when `now`, or when the app is locked, or at start when one was
+/// waiting; otherwise marks it waiting. Returns the version found.
+async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let up = app.updater().map_err(|e| format!("the updater is not ready: {e}"))?;
+    let found = match up.check().await { Ok(f) => f, Err(e) => { health_note(app, "updates", &format!("could not check for an app update: {e}")); return Err(e.to_string()); } };
+    let Some(update) = found else { return Ok(None) };
+    let v = update.version.clone();
+    let file = settings_file(app)?;
+    let mut st = place::read(&file);
+    let locked = app.try_state::<LockState>().map(|l| l.lock().map(|g| g.is_locked()).unwrap_or(false)).unwrap_or(false);
+    let waiting = st.app_update_waiting.as_deref() == Some(v.as_str());
+    if now || locked || (at_start && waiting) {
+        health_note(app, "updates", &format!("installing app {v} (signed by the owner's key); the app restarts"));
+        st.app_update_waiting = None; let _ = place::write(&file, &st);
+        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| { health_note(app, "updates", &format!("app {v} not installed: {e}")); e.to_string() })?;
+        app.restart();
+    }
+    if !waiting { st.app_update_waiting = Some(v.clone()); let _ = place::write(&file, &st); health_note(app, "updates", &format!("app {v} is ready; it installs when the app is locked or at the next start")); }
+    Ok(Some(v))
+}
+
+/// Install now, for the app itself (Security tab): the signed update, then a restart.
+#[tauri::command]
+async fn app_update_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<Option<String>, String> {
+    unlocked(&lk)?;
+    app_update(&app, false, true).await
+}
+
+/// Turns self-patching on or off (on unless the user turns it off).
+#[tauri::command]
+fn auto_patch_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<(), String> {
+    unlocked(&lk)?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.auto_patch = Some(on);
+    place::write(&f, &st)?;
+    health_note(&app, "updates", if on { "self-patching turned on" } else { "self-patching turned off" });
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct SecurityView { last: Option<security::Report>, history: Vec<security::Totals>, running: bool, auto_patch: bool, app_update_waiting: Option<String> }
+
+/// The last scan and the totals of earlier ones.
+#[tauri::command]
+fn security_view(app: tauri::AppHandle) -> Result<SecurityView, String> {
+    let s = security::read_store(&security_file(&app)?);
+    let st = place::read(&settings_file(&app)?);
+    Ok(SecurityView { last: s.last, history: s.history, running: SCAN_BUSY.load(std::sync::atomic::Ordering::SeqCst), auto_patch: st.auto_patch.unwrap_or(true), app_update_waiting: st.app_update_waiting })
+}
+
 #[derive(Serialize)]
 struct HealthView { services: Vec<health::ServiceView>, events: Vec<health::Event> }
 
@@ -980,6 +1141,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
         .plugin(tauri_plugin_dialog::init())
+        // The app's own updates: signed with the owner's key (tauri.conf.json plugins.updater.pubkey, the same key as
+        // UPDATE_PUBKEY), from one fixed address. Used from Rust only; the window holds no updater permission.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
             let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
@@ -989,8 +1153,24 @@ pub fn run() {
             app.manage(hs);
             let watcher = app.handle().clone();
             std::thread::spawn(move || {
-                let mut last_heal = std::time::Instant::now();
-                loop { std::thread::sleep(std::time::Duration::from_secs(3)); heal_tick(&watcher, &mut last_heal); }
+                let started = std::time::Instant::now();
+                let mut last_heal = started;
+                let mut next_scan = started + std::time::Duration::from_secs(120);
+                let mut next_patch = started + std::time::Duration::from_secs(180);
+                let mut first_patch = true;
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    heal_tick(&watcher, &mut last_heal);
+                    if std::time::Instant::now() >= next_scan {
+                        next_scan = std::time::Instant::now() + SCAN_EVERY;
+                        if let Err(e) = tauri::async_runtime::block_on(security_run(watcher.clone())) { health_note(&watcher, "security", &format!("scan did not finish: {e}")); }
+                    }
+                    if std::time::Instant::now() >= next_patch {
+                        next_patch = std::time::Instant::now() + SCAN_EVERY;
+                        tauri::async_runtime::block_on(self_patch(&watcher, first_patch));
+                        first_patch = false;
+                    }
+                }
             });
             app.manage(state);
             let pending: PendingPlace = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -1028,7 +1208,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

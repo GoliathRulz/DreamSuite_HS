@@ -11,6 +11,7 @@
 // ui/voice/lines.js, which records the help page's sha256 so `npm test` fails when the help changes and the voice
 // is behind.
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -33,9 +34,12 @@ for (const [f, want] of Object.entries(SHA)) {
 }
 
 // What Samantha says besides the help's sentences (ui/help.js uses the same words).
+// Her personality lines live in ui/persona.js (a plain script for the page); read here without running the page.
+const personaBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'persona.js'), 'utf8'), personaBox);
+const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 export const PHRASES = [
-  'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.',
-  'I could not find that in the manual. Try other words, or pick one of these:',
+  ...PERSONA.hello, ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...PERSONA.cats,
   'You might also like:',
 ];
 const intro = (title) => `Here is what the manual says in "${title}":`;

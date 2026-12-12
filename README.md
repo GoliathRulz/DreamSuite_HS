@@ -31,6 +31,15 @@ npm run dev                # run the app
 npm run build              # the installer (unsigned until signing is set up, docs/PHASE-0.md)
 ```
 
+## Keeping it patched
+
+The app restarts its own services, re-checks its files every 30 minutes and scans itself, its open source (against
+OSV) and its runs every 6 hours (Security section). Signed Amazing3D and rules updates install by themselves, and the
+app updates itself from the signed feed on the `updater` release (latest.json, signed by the build with the owner's
+key from the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). In this
+repository, Dependabot (`.github/dependabot.yml`) opens a pull request every week for each newer Rust crate, npm
+package and GitHub action; nothing merges by itself.
+
 ## Layout
 
 | Path | What |
@@ -50,7 +59,7 @@ Every bundled part must carry an OSI-approved licence for free signing (docs/PLA
 ## Art
 
 The landscape banners in `ui/art-*.webp` were made for this app with Google's Gemini image model at the owner's
-request, and so were Samantha's portrait (`ui/samantha.webp`), her poses (`docs/manual/img/samantha-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.
+request, and so were Samantha's portrait (`ui/samantha.webp`) and her four avatar looks with their mouth pictures (`ui/sam/`), her poses (`docs/manual/img/samantha-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.
 
 Samantha's voice is Kokoro 82M v1.0 (open weights, Apache 2.0), voice `af_heart` at speed 0.94, run offline with
 `kokoro-onnx` 0.6.1. Every line she can say in the chat was recorded ahead of time by `tools/samantha-voice.mjs` into

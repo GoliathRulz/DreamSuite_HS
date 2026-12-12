@@ -22,6 +22,12 @@ pub struct Settings {
     /// Where each popped-out section's window was last (Studio 2 step 7), by section id.
     #[serde(default)]
     pub windows: std::collections::BTreeMap<String, crate::popout::Place>,
+    /// Self-patching (Goliath, 2026-12-11): signed updates install by themselves. None means on; the user can turn it off.
+    #[serde(default)]
+    pub auto_patch: Option<bool>,
+    /// An app update found while the user was busy: it installs when the app is locked or at the next start.
+    #[serde(default)]
+    pub app_update_waiting: Option<String>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

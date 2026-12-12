@@ -295,6 +295,15 @@ mod tests {
         assert!(verify_sig(b"x", "!!!", "also-not-base64!!").is_err());
     }
     #[test]
+    fn the_app_updater_uses_the_same_key_and_one_fixed_address() {
+        let c: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(c.pointer("/plugins/updater/pubkey").and_then(|v| v.as_str()), Some(UPDATE_PUBKEY));
+        let ends = c.pointer("/plugins/updater/endpoints").and_then(|v| v.as_array()).unwrap();
+        assert_eq!(ends.len(), 1);
+        assert_eq!(ends[0].as_str(), Some("https://github.com/GoliathRulz/DreamSuite_HS/releases/download/updater/latest.json"));
+        assert_eq!(c.pointer("/bundle/createUpdaterArtifacts").and_then(|v| v.as_bool()), Some(true));
+    }
+    #[test]
     fn the_owner_key_is_set_and_reads() {
         use base64::Engine;
         let text = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(UPDATE_PUBKEY).unwrap()).unwrap();
