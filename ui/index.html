@@ -291,6 +291,7 @@
           <button type="button" role="tab" id="sec-t-self" aria-controls="sec-p-self" aria-selected="false" tabindex="-1" data-tab="self">Itself</button>
           <button type="button" role="tab" id="sec-t-os" aria-controls="sec-p-os" aria-selected="false" tabindex="-1" data-tab="os">Open source</button>
           <button type="button" role="tab" id="sec-t-runs" aria-controls="sec-p-runs" aria-selected="false" tabindex="-1" data-tab="runs">Runs</button>
+          <button type="button" role="tab" id="sec-t-keys" aria-controls="sec-p-keys" aria-selected="false" tabindex="-1" data-tab="keys">Agent keys</button>
           <button type="button" role="tab" id="sec-t-log" aria-controls="sec-p-log" aria-selected="false" tabindex="-1" data-tab="log">Log</button>
         </div>
         <div class="card" role="tabpanel" id="sec-p-over" aria-labelledby="sec-t-over" tabindex="0">
@@ -333,6 +334,25 @@
           <table class="procs"><thead><tr><th scope="col">Project</th><th scope="col">File</th><th scope="col">Line</th><th scope="col">What was found</th></tr></thead><tbody id="sec-runs"></tbody></table>
           <nav class="pager" id="sec-runs-pg" aria-label="Pages of findings"></nav>
           <p class="hint">Every file your harness writes in its projects' .harness folders is read for key shapes (GitHub, AWS, Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the place, never the key. Rotate a found key at its service, then delete the file.</p>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-keys" aria-labelledby="sec-t-keys" tabindex="0" hidden>
+          <p class="hint">Your agents (Claude Code, Codex, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
+          <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
+          <h3 class="sec-rb__h">Connect an agent</h3>
+          <p class="hint">Add this command as an MCP server named dreamsuite-keys in your agent's own settings (for Claude Code: claude mcp add dreamsuite-keys -- followed by it). It starts a small copy of this app that only passes requests to this window.</p>
+          <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
+          <div id="sec-keys-paused"></div>
+          <h3 class="sec-rb__h">Test email addresses</h3>
+          <form class="keys-mail form" id="sec-keys-mail">
+            <label>From<input id="km-from" type="email" maxlength="254" autocomplete="off" placeholder="you@your-domain.com"></label>
+            <label>To<input id="km-to" type="email" maxlength="254" autocomplete="off" placeholder="you@example.com"></label>
+            <label>Authenticator code<input id="km-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="submit" class="ghost">Save</button>
+            <span class="sub" id="km-say" aria-live="polite"></span>
+          </form>
+          <h3 class="sec-rb__h">Audit log</h3>
+          <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Agent</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">Detail</th></tr></thead><tbody id="sec-keys-log"></tbody></table>
+          <nav class="pager" id="sec-keys-pg" aria-label="Pages of the audit log"></nav>
         </div>
         <div class="card" role="tabpanel" id="sec-p-log" aria-labelledby="sec-t-log" tabindex="0" hidden>
           <div class="areas" id="sec-log-f" aria-label="Show"></div>
@@ -778,6 +798,19 @@
     </form>
     <p class="error" id="opt-error" role="alert" hidden></p>
   </dialog>
+  <div class="keyask" id="keyask" role="dialog" aria-modal="true" aria-labelledby="ka-h" hidden>
+    <form class="keyask__card form" id="ka-form">
+      <img class="lockscreen__mark" src="mark.svg" alt="">
+      <h2 id="ka-h">An agent asks to use a key</h2>
+      <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong>, with your <code id="ka-key"></code> key.</p>
+      <p class="hint" id="ka-what"></p>
+      <label>Authenticator code<input id="ka-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Let this agent do this again for 30 minutes without asking</label>
+      <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
+      <p class="hint">The agent never sees the key. Three refusals in a row pause it. <span id="ka-more"></span></p>
+      <p class="error" id="ka-err" role="alert" hidden></p>
+    </form>
+  </div>
   <div class="lockscreen" id="lockscreen" role="dialog" aria-modal="true" aria-labelledby="ls-h" hidden>
     <img class="lockscreen__art" src="art-night.webp" alt="">
     <div class="lockscreen__card">

@@ -2154,6 +2154,40 @@
       const [a, b] = pager($('sec-log-pg'), ev.length, logPg, log, 'events');
       $('sec-log').replaceChildren(...(ev.length ? ev.slice(a, b).map((e) => row(when(e.at), SVC[e.service] || e.service, e.what)) : [row('Nothing yet.', '', '')]));
     }
+    // AGENT KEYS (keyhand.rs): the fixed list, the command for an agent's config, paused agents, the test email's
+    // addresses and the audit log.
+    const keyPg = { page: 0, size: 20 };
+    let kv = null;
+    const OUT = { done: ['Done', 'ok'], failed: ['Failed', 'bad'], refused: ['Refused', ''] };
+    async function keys() {
+      try { kv = await invoke('key_view'); } catch (err) { kv = null; $('sec-keys-acts').replaceChildren(row(String(err), '', '', '')); return; }
+      $('sec-keys-acts').replaceChildren(...kv.actions.map((a) => row(a.title, a.key, a.confirm === 'code' ? 'Code each time' : 'Code, or 30 minutes for that agent', a.what)));
+      $('sec-keys-cmd').textContent = kv.mcp_command;
+      const pz = $('sec-keys-paused');
+      pz.replaceChildren(...kv.paused.map((name) => {
+        const p = document.createElement('p'); p.className = 'hint';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = 'Resume ' + name;
+        b.addEventListener('click', async () => { try { await invoke('key_resume', { agent: name }); keys(); } catch (err) { p.append(' ' + String(err)); } });
+        p.append(name + ' is paused after three refusals in a row. ', b);
+        return p;
+      }));
+      if (kv.mail && !$('km-from').value) { $('km-from').value = kv.mail[0]; $('km-to').value = kv.mail[1]; }
+      const rows = kv.audit;
+      const [a, b] = pager($('sec-keys-pg'), rows.length, keyPg, keys, 'requests');
+      $('sec-keys-log').replaceChildren(...(rows.length ? rows.slice(a, b).map((r) => {
+        const [label, st] = OUT[r.outcome] || [r.outcome, ''];
+        const p = document.createElement('span'); p.className = 'pill'; if (st) p.dataset.state = st; p.textContent = label;
+        const c = document.createElement('td'); c.append(p);
+        const act = (kv.actions.find((x) => x.id === r.action) || {}).title || r.action;
+        return row(when(r.at), r.agent, act, c, r.detail);
+      }) : [row('No agent has asked yet.', '', '', '', '')]));
+    }
+    $('sec-keys-mail').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const say = $('km-say');
+      try { await invoke('key_mail_set', { from: $('km-from').value, to: $('km-to').value, code: $('km-code').value }); say.textContent = 'Saved.'; $('km-code').value = ''; }
+      catch (err) { say.textContent = String(err); }
+    });
     function patch() {
       if (!view) return;
       $('sec-patch').checked = !!view.auto_patch;
@@ -2182,7 +2216,7 @@
     function draw() {
       head();
       if (tab === 'over') { kpis(); charts(); } else if (tab === 'svc') services(); else if (tab === 'self') self();
-      else if (tab === 'os') os(); else if (tab === 'runs') runs(); else log();
+      else if (tab === 'os') os(); else if (tab === 'runs') runs(); else if (tab === 'keys') keys(); else log();
     }
     async function read() {
       try { [view, health] = await Promise.all([invoke('security_view'), invoke('health_view')]); $('sec-err').hidden = true; }
@@ -2264,6 +2298,29 @@
     });
     // input in a popped window counts as being here, for the screen lock's quiet time
     if (listen) listen('ds-input', () => { lastInput = Date.now(); });
+    // AN AGENT ASKS TO USE A KEY (keyhand.rs): the card shows the oldest waiting request; a yes needs a fresh code.
+    const ka = $('keyask');
+    let kaNow = null;
+    async function kaShow() {
+      let asks = [];
+      try { asks = await invoke('key_asks'); } catch (err) { asks = []; }
+      kaNow = asks[0] || null;
+      if (!kaNow) { ka.hidden = true; return; }
+      $('ka-agent').textContent = kaNow.agent; $('ka-title').textContent = kaNow.title.charAt(0).toLowerCase() + kaNow.title.slice(1);
+      $('ka-key').textContent = kaNow.key; $('ka-what').textContent = kaNow.what;
+      $('ka-session-row').hidden = kaNow.confirm !== 'session'; $('ka-session').checked = false;
+      $('ka-more').textContent = asks.length > 1 ? (asks.length - 1) + ' more waiting.' : '';
+      $('ka-err').hidden = true; $('ka-code').value = '';
+      ka.hidden = false; $('ka-code').focus();
+    }
+    async function kaAnswer(yes) {
+      if (!kaNow) return;
+      try { await invoke('key_answer', { id: kaNow.id, yes, session: yes && $('ka-session').checked, code: yes ? $('ka-code').value : '' }); kaShow(); }
+      catch (err) { $('ka-err').textContent = String(err); $('ka-err').hidden = false; }
+    }
+    $('ka-form').addEventListener('submit', (e) => { e.preventDefault(); kaAnswer(true); });
+    $('ka-no').addEventListener('click', () => kaAnswer(false));
+    if (listen) listen('key-ask', kaShow);
     $('set-3d').checked = c3On();
     $('set-3d').addEventListener('change', () => {
       const on = $('set-3d').checked;

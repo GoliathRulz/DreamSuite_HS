@@ -9,7 +9,7 @@ fn main() {
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules",
                 "vault_status", "vault_create", "vault_confirm", "vault_unlock", "vault_close", "vault_set", "vault_remove", "setup_run",
-                "workspace_pick", "workspace_set", "workspace_reset", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
+                "workspace_pick", "workspace_set", "workspace_reset", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "key_asks", "key_answer", "key_view", "key_resume", "key_mail_set", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
                 "updates_check", "updates_later", "updates_open", "updates_install",
                 "lock_status", "lock_now", "lock_open", "lock_set", "lock_off",
                 "admin_status", "admin_open", "admin_stop",

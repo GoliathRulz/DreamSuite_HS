@@ -21,6 +21,7 @@ mod install;
 mod lock;
 mod vault;
 mod weather;
+mod keyhand;
 pub mod workspace;
 
 use serde::Serialize;
@@ -202,7 +203,8 @@ async fn vault_unlock(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vault
 }
 
 #[tauri::command]
-async fn vault_close(v: tauri::State<'_, VaultState>) -> Result<vault::Status, String> {
+async fn vault_close(v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>) -> Result<vault::Status, String> {
+    if let Ok(mut g) = g.lock() { g.close_all("the key vault was closed"); }
     vault_job(v, |v| { v.lock(); Ok(v.status()) }).await
 }
 
@@ -361,6 +363,117 @@ fn weather_place_pick(app: tauri::AppHandle, index: usize) -> Result<weather::Pl
     keep_weather_place(&app, &p)?;
     list.clear();
     Ok(p)
+}
+
+// ===== AGENT KEY HANDOFF (keyhand.rs) =====
+type KeyGate = std::sync::Arc<std::sync::Mutex<keyhand::Gate>>;
+
+fn key_gate(g: &KeyGate) -> Result<std::sync::MutexGuard<'_, keyhand::Gate>, String> { g.lock().map_err(|_| "the key gate is unavailable".to_string()) }
+
+fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join(keyhand::AUDIT_FILE)).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// One request from an agent, through the bridge. Runs on the bridge's own thread.
+fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
+    let no = |t: String| keyhand::Reply { ok: false, text: t };
+    if q.op == "list" { return keyhand::Reply { ok: true, text: keyhand::list_text() }; }
+    if q.op != "run" { return no("unknown request".into()); }
+    let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
+    let agent = keyhand::agent_name(&q.agent);
+    let log = |outcome: &str, detail: &str| if let Ok(f) = audit_file(app) {
+        keyhand::audit(&f, &keyhand::Row { at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+            agent: agent.clone(), action: a.id.into(), outcome: outcome.into(), detail: detail.chars().take(300).collect() });
+    };
+    let refuse = |why: &str| { log("refused", why); no(format!("refused: {why}")) };
+    let blocked = || -> Option<String> {
+        if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) { return Some("the app is locked".into()); }
+        if !app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false) { return Some("the key vault is closed".into()); }
+        None
+    };
+    if let Some(why) = blocked() { return refuse(&why); }
+    let gate = app.state::<KeyGate>().inner().clone();
+    let rx = {
+        let Ok(mut g) = gate.lock() else { return no("the key gate is unavailable".into()) };
+        if g.paused.contains(&agent) { drop(g); return refuse("this agent is paused after three refusals; resume it in Security, Agent keys"); }
+        if a.confirm == keyhand::Confirm::Session && g.session_ok(&agent) { None } else { Some(g.open_ask(&agent, a)) }
+    };
+    if let Some((id, rx)) = rx {
+        use tauri::Emitter;
+        if let Some(w) = app.get_webview_window("main") { let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational)); }
+        let _ = app.emit("key-ask", id);
+        match rx.recv_timeout(keyhand::ASK_WAIT) {
+            Ok(keyhand::Answer::Yes) => {}
+            Ok(keyhand::Answer::No(why)) => return refuse(&why),
+            Err(_) => { if let Ok(mut g) = gate.lock() { g.drop_ask(id); } let _ = app.emit("key-ask", 0); return refuse("no answer in the app within 5 minutes"); }
+        }
+    }
+    if let Some(why) = blocked() { return refuse(&why); }
+    let ctx = (|| -> Result<keyhand::Ctx, String> {
+        let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+        let admin_port = app.state::<AdminState>().lock().ok().and_then(|mut g| g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }));
+        let st = place::read(&settings_file(app)?);
+        Ok(keyhand::Ctx { project: ws.resolve("projects")?, node: engine::node_path()?, admin_port, mail: st.key_mail })
+    })();
+    let ctx = match ctx { Ok(c) => c, Err(e) => return refuse(&e) };
+    // the one key, read in this process for this call only
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(a.key, |k| zeroize::Zeroizing::new(k.to_string())));
+    let Some(key) = key else { return refuse(&format!("the vault has no {} key; add it in the Key vault", a.key)) };
+    let res = tauri::async_runtime::block_on(keyhand::run(a, &key, &ctx));
+    let secrets = vec![key.to_string()];
+    drop(key);
+    match res {
+        Ok(out) => { let out = keyhand::scrub(&out, &secrets); log("done", out.lines().next().unwrap_or("")); keyhand::Reply { ok: true, text: out } }
+        Err(e) => { let e = keyhand::scrub(&e, &secrets); log("failed", e.lines().next().unwrap_or("")); no(e) }
+    }
+}
+
+/// The requests waiting for the user's answer.
+#[tauri::command]
+fn key_asks(g: tauri::State<'_, KeyGate>) -> Result<Vec<keyhand::Ask>, String> { Ok(key_gate(&g)?.asks.clone()) }
+
+/// The user's answer to one request. A yes needs the app open, the vault open and a fresh authenticator code;
+/// `session` (session-kind actions only) lets this agent repeat it for 30 minutes without asking.
+#[tauri::command]
+async fn key_answer(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>, id: u64, yes: bool, session: bool, code: String) -> Result<(), String> {
+    if yes {
+        unlocked(&lk)?;
+        vault_job(v, move |v| v.step_up(&code)).await?;
+    }
+    key_gate(&g)?.answer(id, yes, session)
+}
+
+#[derive(serde::Serialize)]
+struct KeyView { actions: Vec<keyhand::Action>, paused: Vec<String>, audit: Vec<keyhand::Row>, mail: Option<(String, String)>, mcp_command: String }
+
+/// Security, Agent keys: the fixed list, paused agents, the newest 200 audit rows, the saved test-email addresses and
+/// the command an agent's config starts. No argument.
+#[tauri::command]
+fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> Result<KeyView, String> {
+    let exe = std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).unwrap_or_default();
+    Ok(KeyView { actions: keyhand::ACTIONS.to_vec(), paused: key_gate(&g)?.paused.clone(), audit: keyhand::audit_read(&audit_file(&app)?, 200),
+        mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp") })
+}
+
+/// Lets a paused agent ask again.
+#[tauri::command]
+fn key_resume(lk: tauri::State<'_, LockState>, g: tauri::State<'_, KeyGate>, agent: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    key_gate(&g)?.resume(&agent);
+    Ok(())
+}
+
+/// The test email's from and to addresses, checked; changing them needs an authenticator code.
+#[tauri::command]
+async fn key_mail_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, from: String, to: String, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    let (from, to) = (from.trim().to_string(), to.trim().to_string());
+    if !keyhand::email_ok(&from) || !keyhand::email_ok(&to) { return Err("type two plain email addresses, like you@example.com".into()); }
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.key_mail = Some((from, to));
+    place::write(&f, &st)
 }
 
 /// Forgets the weather town.
@@ -705,7 +818,7 @@ async fn lock_status(lk: tauri::State<'_, LockState>) -> Result<lock::Status, St
 #[tauri::command]
 async fn lock_now(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
     let st = lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await?;
-    if st.locked { popouts_shown(&app, false); }
+    if st.locked { popouts_shown(&app, false); if let Some(g) = app.try_state::<KeyGate>() { if let Ok(mut g) = g.lock() { g.close_all("the app was locked"); } } }
     Ok(st)
 }
 
@@ -1277,6 +1390,8 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
 }
 
 pub fn run() {
+    // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
+    if std::env::args().any(|a| a == "--mcp") { std::process::exit(keyhand::mcp_main()); }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
@@ -1322,6 +1437,10 @@ pub fn run() {
             let busy: InstallBusy = std::sync::Arc::new(std::sync::Mutex::new(false));
             app.manage(busy);
             app.manage(WeatherChoices::default());
+            let kg: KeyGate = std::sync::Arc::new(std::sync::Mutex::new(keyhand::Gate::default()));
+            app.manage(kg);
+            let kh = app.handle().clone();
+            if let Err(e) = keyhand::listen(&dir, std::sync::Arc::new(move |q| key_request(&kh, q))) { health_note(app.handle(), "agents", &e); }
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -1349,7 +1468,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

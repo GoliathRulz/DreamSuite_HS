@@ -31,6 +31,9 @@ pub struct Settings {
     /// Samantha's weather town (weather.rs): typed once by the user, kept here only.
     #[serde(default)]
     pub weather_place: Option<crate::weather::Place>,
+    /// The test email's from and to addresses (keyhand.rs, Send a test email), typed by the user.
+    #[serde(default)]
+    pub key_mail: Option<(String, String)>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

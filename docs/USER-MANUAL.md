@@ -271,6 +271,8 @@ The app looks after itself and says what it did. Six tabs:
 - **Runs:** every file your harness writes in its projects' `.harness` folders, read for key shapes (GitHub, AWS,
   Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the project,
   file and line, never the key. Rotate a found key at its service, then delete the file.
+- **Agent keys:** the five things your agents may ask to do with your keys, the command that connects an agent, any
+  agent paused after three refusals, the test email's addresses and the audit log of every request (section 7b).
 - **Log:** everything the app restarted, repaired or scanned, newest first, filtered by part.
 
 The app scans by itself two minutes after it starts and every 6 hours, and checks the kit and the settings again every
@@ -371,6 +373,43 @@ Your keys (GitHub, Render, AI providers) are sealed in one file on your computer
 - **Wrong tries:** after 3, each try waits longer, up to 5 minutes.
 - **How it is sealed:** Argon2id (64 MiB, 3 passes, 4 lanes) turns the passphrase into a key; AES-256-GCM seals the
   contents. Lose the passphrase and the keys cannot be recovered: keep it in your password manager.
+
+## 7b. Letting your agents use your keys
+
+Your agents (Claude Code, Codex, LM Studio) can push a branch, open a pull request, deploy or report a run with your
+keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
+
+**The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
+sends a command, a file path, an address or a key.
+
+| Action | Key in your vault | You confirm |
+|---|---|---|
+| Report a run to your Admin (runs your project's precheck and sends the run to the Admin in this app) | `HARNESS_KEY` | A code, or yes for 30 minutes for that agent |
+| Push a branch to GitHub (never main, master, the default branch or a protected branch; never a force push) | `GITHUB_TOKEN` | A code every time |
+| Open a pull request (from the current branch into the default branch, titled with the last commit) | `GITHUB_TOKEN` | A code, or yes for 30 minutes for that agent |
+| Deploy to Render (the deploy hook you saved, which starts https://api.render.com/deploy/) | `RENDER_DEPLOY_HOOK` | A code every time |
+| Send a test email (from and to the two addresses you save in Security, Agent keys) | `RESEND_API_KEY` | A code every time |
+
+They work on your workspace's projects folder (the project Set it up makes), on its current branch.
+
+**Connecting an agent.** Security, Agent keys shows a command that starts a small copy of this app with `--mcp`. Add it
+to your agent as an MCP server named dreamsuite-keys: in Claude Code, `claude mcp add dreamsuite-keys --` followed by
+the command; Codex and LM Studio take the same command in their own MCP settings. The agent then sees two tools,
+list_key_actions and run_key_action.
+
+**When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
+your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
+again for 30 minutes" to skip the card for that agent until then. The app must be open and unlocked and the vault open;
+otherwise the request is refused at once. A request nobody answers in 5 minutes is refused. Refusing the same agent
+three times in a row pauses it until you press Resume in Security, Agent keys. Locking the app or closing the vault
+refuses everything waiting and ends every 30-minute yes.
+
+**What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
+that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
+fixed address. Everything the agent gets back has the key and anything shaped like a key taken out first.
+
+**The audit log.** Security, Agent keys lists every request: when, which agent, what, and whether it was done, failed
+or refused, with a short note. The app only adds lines to it, never changes them.
 
 ## 8. The screen lock
 

@@ -91,7 +91,7 @@ fn random<const N: usize>() -> Result<[u8; N], String> {
     Ok(b)
 }
 
-fn valid_name(n: &str) -> bool {
+pub(crate) fn valid_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 64 && n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
         && !n.starts_with(|c: char| c.is_ascii_digit())
 }
