@@ -47,10 +47,33 @@ window.SAMANTHA_PERSONA = {
   // Her stage's fixed lines (samstage.js): recorded too, so she says them without the speech engine.
   stage: [
     'I can also tell you how your project is going, and give you the weather.',
-    'Tell me your town once and I will keep it here for next time. Which town?',
+    'Tell me your town or zip code once and I will keep it here for next time. Where are you?',
     'Sure. Which town should I forecast?',
+    'I found a few places by that name. Which one is yours?',
     'There are no runs in your project yet. Once your agents start working through the harness, I can tell you how it is going.',
     'Nothing is running right now.',
     'Nothing needs you. Nice work.',
   ],
+  // Her forecast, read aloud without the speech engine (Goliath, 2026-12-12: "Samantha does not read out the weather,
+  // which I think should be happening"): samstage.js builds each weather sentence from these pieces, and each piece is
+  // recorded ahead, so she can say any forecast offline. With the speech engine on she reads the whole sentences.
+  forecast: (() => {
+    const words = ['clear sky', 'mainly clear', 'partly cloudy', 'overcast', 'fog', 'drizzle', 'freezing drizzle', 'light rain', 'rain',
+      'heavy rain', 'freezing rain', 'light snow', 'snow', 'heavy snow', 'snow grains', 'rain showers', 'snow showers', 'thunderstorms',
+      'thunderstorms with hail', 'unsettled weather'];
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const nums = [];
+    for (let n = 0; n <= 130; n++) nums.push(String(n));
+    for (let n = 1; n <= 60; n++) nums.push('minus ' + n);
+    return [
+      'Here is your forecast.', 'Right now it is', 'degrees', 'degrees Celsius', 'degrees.', 'degrees Celsius.', 'It feels like',
+      'Today, a high of', 'and a low of', 'There is a', 'percent chance of rain or snow.', 'Tomorrow:', 'with a high of',
+      'The warmest day ahead is', 'Keep an umbrella handy on', 'Keep an umbrella handy today.', 'It looks mostly dry.', 'And tonight\'s moon is',
+      'a new moon.', 'a waxing crescent.', 'at first quarter.', 'a waxing gibbous.', 'a full moon.', 'a waning gibbous.', 'at last quarter.', 'a waning crescent.',
+      'today,', 'tomorrow,',
+      ...words.map((w) => 'with ' + w + '.'), ...words.map((w) => w + ','),
+      ...days.map((d) => d + ','), ...days.map((d) => d + '.'),
+      ...nums,
+    ];
+  })(),
 };

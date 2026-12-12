@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-weather-place-pick"
+description = "Enables the weather_place_pick command without any pre-configured scope."
+commands.allow = ["weather_place_pick"]
+
+[[permission]]
+identifier = "deny-weather-place-pick"
+description = "Denies the weather_place_pick command without any pre-configured scope."
+commands.deny = ["weather_place_pick"]

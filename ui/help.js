@@ -210,6 +210,16 @@
   const LOST0 = 'I could not find that in the manual. Try other words, or pick one of these:';
   const HELLO0 = 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.';
   let sinceCocky = 3; let lastExtra = '';
+  // Cat jokes are rare so they stay special (Goliath, 2026-12-12: "I want jokes to be infrequent so they are
+  // special"): at most one a chat, only after a few answers, and none within 30 minutes of the last one.
+  let answers = 0; let jokedHere = false;
+  const JOKE_GAP_MS = 30 * 60 * 1000;
+  const jokeDue = () => {
+    if (jokedHere || answers < 4) return false;
+    let last = 0; try { last = Number(localStorage.getItem('samantha.jokeAt')) || 0; } catch (e) { /* storage off: one a chat */ }
+    return Date.now() - last > JOKE_GAP_MS;
+  };
+  const jokeTold = () => { jokedHere = true; try { localStorage.setItem('samantha.jokeAt', String(Date.now())); } catch (e) { /* storage off */ } };
   function answer(question) {
     const found = A.ask(pack, question, { limit: 3 });
     if (!found.length) {
@@ -221,14 +231,15 @@
     const top = found[0];
     // Now and then, when the answer is clear cut (the best match well ahead of the next), she gets a little cocky
     // (Goliath, 2026-12-11: "every once in a while after an answer she needs to say 'My logic is undeniable.'").
-    sinceCocky += 1;
+    sinceCocky += 1; answers += 1;
     const clear = found.length === 1 || (top.matched > found[1].matched) || top.score >= found[1].score * 1.5;
     // at most one extra line every few answers: the cocky line after a clear-cut answer, else a treat or a cat joke
     let extra = '';
     if (sinceCocky >= 3) {
       const r = Math.random();
       if (clear && r < 0.2) extra = pick(P.cocky, '');
-      else if (r < 0.32) extra = pick(Math.random() < 0.5 ? P.cats : P.treats, '');
+      else if (r < 0.3) extra = pick(P.treats, '');
+      else if (jokeDue() && r < 0.4) { extra = pick(P.cats, ''); if (extra) jokeTold(); }
       if (extra === lastExtra) extra = '';
       if (extra) { sinceCocky = 0; lastExtra = extra; }
     }

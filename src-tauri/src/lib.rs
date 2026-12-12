@@ -323,14 +323,43 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     .map_err(|e| format!("the gate count stopped: {e}"))?
 }
 
-/// Samantha's weather town: the name as typed, checked, found on Open-Meteo's geocoding and kept in settings.
-#[tauri::command]
-async fn weather_place_set(app: tauri::AppHandle, town: String) -> Result<weather::Place, String> {
-    let p = weather::find(&town).await?;
-    let f = settings_file(&app)?;
+/// The matches of Samantha's last town search, kept here so the page picks one by its number, never by coordinates.
+#[derive(Default)]
+struct WeatherChoices(std::sync::Mutex<Vec<weather::Place>>);
+
+#[derive(serde::Serialize)]
+struct WeatherFind { saved: Option<weather::Place>, choices: Vec<weather::Place> }
+
+fn keep_weather_place(app: &tauri::AppHandle, p: &weather::Place) -> Result<(), String> {
+    let f = settings_file(app)?;
     let mut st = place::read(&f);
     st.weather_place = Some(p.clone());
-    place::write(&f, &st)?;
+    place::write(&f, &st)
+}
+
+/// Samantha's weather town: what was typed (a town, a zip code, or "Town, State"), checked and looked up on
+/// Open-Meteo's geocoding. One match is kept at once; several are kept here and listed, for weather_place_pick.
+#[tauri::command]
+async fn weather_place_find(app: tauri::AppHandle, town: String) -> Result<WeatherFind, String> {
+    let found = weather::find(&town).await?;
+    let keep = app.state::<WeatherChoices>();
+    if found.len() == 1 {
+        keep_weather_place(&app, &found[0])?;
+        keep.0.lock().map_err(|_| "the town list is unavailable")?.clear();
+        return Ok(WeatherFind { saved: found.into_iter().next(), choices: Vec::new() });
+    }
+    *keep.0.lock().map_err(|_| "the town list is unavailable")? = found.clone();
+    Ok(WeatherFind { saved: None, choices: found })
+}
+
+/// Keeps one of the matches weather_place_find listed, by its number in that list.
+#[tauri::command]
+fn weather_place_pick(app: tauri::AppHandle, index: usize) -> Result<weather::Place, String> {
+    let keep = app.state::<WeatherChoices>();
+    let mut list = keep.0.lock().map_err(|_| "the town list is unavailable")?;
+    let p = list.get(index).cloned().ok_or("that town is not in the list; search again")?;
+    keep_weather_place(&app, &p)?;
+    list.clear();
     Ok(p)
 }
 
@@ -1292,6 +1321,7 @@ pub fn run() {
             app.manage(upd);
             let busy: InstallBusy = std::sync::Arc::new(std::sync::Mutex::new(false));
             app.manage(busy);
+            app.manage(WeatherChoices::default());
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -1319,7 +1349,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_set, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

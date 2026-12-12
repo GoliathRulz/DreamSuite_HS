@@ -740,6 +740,9 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 .ss__town { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .ss__town input { flex: 1 1 180px; font: inherit; font-size: 14px; color: var(--ink); background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); border-radius: 999px; padding: 7px 12px; }
 .ss__town .hint { flex-basis: 100%; margin: 0; font-size: 13px; }
+.ss__picks { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ss__picks:empty { display: none; }
+.ss__pick { text-align: left; }
 .sam__cocky { color: #ffd68a; font-style: italic; }
 @keyframes sam-sway { from { transform: translateY(0) rotate(-.4deg); } to { transform: translateY(-6px) rotate(.4deg); } }
 /* breathing: a slow rise of the chest, from her feet, under the sway */

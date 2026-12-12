@@ -307,7 +307,9 @@ every 20 seconds, and holds still if your computer asks for reduced motion. Whil
 her voice: the app's sound meter picks one of five mouth pictures about 15 times a second from how loud and how bright
 the sound is. No AI runs for it and nothing leaves the computer. She has a personality, kept in `ui/persona.js`: a
 different hello each time, and at most one extra line every few answers: a treat, a cat joke (she loves cats), or,
-after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time.
+after a clear-cut answer, "My logic is undeniable." Every line is recorded in her voice ahead of time. Cat jokes are
+rare so they stay special: at most one a chat, only after a few answers, and none within 30 minutes of the last. She
+tells them with timing: the setup a little slower, a short pause, then the punchline slower still, in her own voice.
 
 **Talk to Samantha: her stage.** Click her round face at the bottom right of any screen (or Menu, Talk to Samantha,
 or the card on Help). She steps out full size onto a dream stage with a chat beside her: she waves hello, then
@@ -318,19 +320,24 @@ picture made from that pose, changed only around the eyes. Ask in your own words
   Help page.
 - **Your project.** "How is my project going?" She reads the same summary as Home: how many runs are going, where the
   change The Line follows is, the last thing that went live, this week's pass rate and what needs you. Read only.
-- **The weather.** "What is the weather?" The first time, she asks for your town; type it once and the app keeps
-  only that name, on this computer (Change town on the forecast replaces it). Nothing looks up where your computer is.
-  Then she presents the forecast like a weather presenter in front of a forecast wall: the weather now, a round
+- **The weather.** "What is the weather?" The first time, she asks where you are: type a town, a zip or postal code,
+  or a town and state ("Columbus, Ohio" or "Columbus, OH"; a country works too). When more than one place matches,
+  she lists up to eight with their county, state and country (and a zip code where Open-Meteo has one) and you pick
+  yours. The app keeps only the place you picked, on this computer (Change town on the forecast replaces it). Nothing
+  looks up where your computer is. Then she reads the forecast aloud and presents the forecast like a weather presenter in front of a forecast wall: the weather now, a round
   forecast map with your town in the middle and eight spots about 50 miles (80 km) out with their sky and
   temperature over a colour field from cold blue to warm amber, and a 10-day strip with each day's high, low, chance
   of rain or snow and the moon's phase. The map is a compass map around your town, not a drawn country map. The moon
   phases are worked out in the app from the date (the mean lunar month, so a phase can be about a day off); tonight's
   moon is named under the strip. The weather comes from
   [Open-Meteo](https://open-meteo.com/) (free for non-commercial use; "Weather data by Open-Meteo.com", CC BY 4.0,
-  shown on the forecast): the app sends Open-Meteo only the town name, then that place's latitude and longitude.
+  shown on the forecast): the app sends Open-Meteo only the name or code you typed (the part before a comma; the rest narrows the matches on
+  your computer), then the picked place's latitude and longitude.
 
-Fixed lines are spoken from her recorded clips; with the optional speech engine on, she also speaks the forecast and
-the project summary. Esc or the x closes the stage. If your computer asks for reduced motion, nothing on the stage
+Fixed lines are spoken from her recorded clips. She reads the forecast aloud either way: with the optional speech
+engine on she reads it whole; without it she builds each sentence from short recorded pieces (the numbers, the kinds
+of weather, the days and the moon phases), loaded together so they run on, and leaves out the town's name, which has
+no recording. With the speech engine on she also speaks the project summary. Esc or the x closes the stage. If your computer asks for reduced motion, nothing on the stage
 moves. Hiding her tips (the small x by her bubble) keeps her face there to open the stage.
 
 **The helper robot.** A little robot shows up when the app does something by itself. He floats in at the bottom

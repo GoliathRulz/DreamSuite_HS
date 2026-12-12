@@ -80,6 +80,38 @@
     });
     next();
   }
+  // HER FORECAST, ALOUD (Goliath, 2026-12-12: "Samantha does not read out the weather ... This will test her ability
+  // to answer on the fly"). A weather sentence is made of pieces (persona.js forecast), each recorded ahead: with the
+  // speech engine she reads the whole sentences; without it she plays the pieces back to back, each loaded before the
+  // first plays so they run together, with a short breath between sentences.
+  function sayPieces(sentences, whole) {
+    if (engine) { say(whole); return; }
+    hush();
+    if (!speak) return;
+    const my = gen;
+    ctx = ctx || new AudioContext();
+    const list = [];
+    sentences.forEach((s, i) => s.forEach((piece, j) => { if (V[piece]) list.push({ clip: V[piece], pause: i > 0 && j === 0 }); }));
+    if (!list.length) return;
+    const ready = list.map((it) => new Promise((ok) => {
+      const a = new Audio('voice/' + it.clip); a.preload = 'auto'; it.a = a;
+      try { ctx.createMediaElementSource(a).connect(out()); } catch (e) { /* plays without the meter */ }
+      a.addEventListener('canplaythrough', ok, { once: true }); a.addEventListener('error', ok, { once: true });
+      setTimeout(ok, 3000);
+    }));
+    Promise.all(ready).then(() => {
+      if (my !== gen) return;
+      let k = 0;
+      const step = () => {
+        if (my !== gen) return;
+        const it = list[k++];
+        if (!it) { player = null; mouthOff(); return; }
+        const go = () => { if (my !== gen) return; player = it.a; it.a.onended = step; it.a.play().catch(step); };
+        if (it.pause) setTimeout(go, 280); else go();
+      };
+      mouthOn(); step();
+    });
+  }
   const vBtn = $('stage-voice');
   vBtn.addEventListener('click', () => {
     speak = !speak;
@@ -345,22 +377,43 @@
     return tonight;
   }
 
+  // The town: a name, a zip code, or "Town, State" (Goliath, 2026-12-12: "if you have more than one with that same
+  // name it could pick the wrong one. So, it needs to validate the location, or ask for the zip code"). One match is
+  // kept at once and named in full; several are listed to pick from, by their place in the app's own list.
+  const placeName = (p) => [p.name, p.area, p.region, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ');
   function askTown(lead) {
     pose('present');
     say([lead]);
     const f = el('form', 'ss__town');
-    const inp = el('input'); inp.type = 'text'; inp.maxLength = 80; inp.placeholder = 'Your town, for example Columbus'; inp.setAttribute('aria-label', 'Your town');
-    const b = el('button', 'btn', 'Use this town'); b.type = 'submit';
-    const msg = el('p', 'hint', 'I keep only the town name, on this computer, and ask Open-Meteo for its weather. Nothing looks up where you are.');
-    f.append(inp, b, msg);
+    const inp = el('input'); inp.type = 'text'; inp.maxLength = 80; inp.placeholder = 'Town, zip code, or Town, State'; inp.setAttribute('aria-label', 'Your town, zip code, or town and state');
+    const b = el('button', 'btn', 'Find it'); b.type = 'submit';
+    const msg = el('p', 'hint', 'For example 43215, or Columbus, Ohio. I keep only the place you pick, on this computer, and ask Open-Meteo for its weather. Nothing looks up where you are.');
+    const list = el('div', 'ss__picks');
+    f.append(inp, b, msg, list);
+    const done = (p) => {
+      msg.textContent = 'Got it: ' + placeName(p) + '.';
+      list.replaceChildren();
+      f.querySelectorAll('input,button').forEach((n) => { n.disabled = true; });
+      weather();
+    };
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      b.disabled = true; msg.textContent = 'Looking for it...';
+      b.disabled = true; msg.textContent = 'Looking for it...'; list.replaceChildren();
       try {
-        const p = await invoke('weather_place_set', { town: inp.value });
-        msg.textContent = 'Got it: ' + p.name + (p.region ? ', ' + p.region : '') + ', ' + p.country + '.';
-        f.querySelectorAll('input,button').forEach((n) => { n.disabled = true; });
-        weather();
+        const r = await invoke('weather_place_find', { town: inp.value });
+        if (r.saved) { done(r.saved); return; }
+        b.disabled = false;
+        const t = 'I found ' + r.choices.length + ' places by that name. Which one is yours?';
+        say(['I found a few places by that name. Which one is yours?']);
+        msg.textContent = t + ' Or add the state or a zip code.';
+        r.choices.forEach((p, i) => {
+          const c = el('button', 'sam__chip ss__pick', placeName(p) + (p.postcode ? ' (' + p.postcode + ')' : '')); c.type = 'button';
+          c.addEventListener('click', async () => {
+            list.querySelectorAll('button').forEach((n) => { n.disabled = true; });
+            try { done(await invoke('weather_place_pick', { index: i })); } catch (err) { msg.textContent = String(err); list.querySelectorAll('button').forEach((n) => { n.disabled = false; }); }
+          });
+          list.append(c);
+        });
       } catch (err) { b.disabled = false; msg.textContent = String(err); }
     });
     bubble('her', [para(lead), f]);
@@ -376,23 +429,34 @@
       say([t]); bubble('her', [para(t)]); return;
     }
     typing.remove();
-    if (!r) { askTown('Tell me your town once and I will keep it here for next time. Which town?'); return; }
+    if (!r) { askTown('Tell me your town or zip code once and I will keep it here for next time. Where are you?'); return; }
     mode('forecast');
     pose('present');
     const tonight = forecastWall(r);
-    const unit = r.unit === '°F' ? 'degrees' : 'degrees Celsius';
-    const lines = ['Here is your forecast for ' + r.place.name + '.',
-      'Right now it is ' + Math.round(r.temp) + ' ' + unit + ' with ' + r.words + (isFinite(r.feels) && Math.abs(r.feels - r.temp) >= 3 ? ', and it feels like ' + Math.round(r.feels) : '') + '.',
-      'Today: a high of ' + Math.round(r.today.high) + ' and a low of ' + Math.round(r.today.low) + (r.today.rain_chance != null && r.today.rain_chance >= 30 ? ', with a ' + Math.round(r.today.rain_chance) + ' percent chance of rain or snow' : '') + '.'];
-    if (r.tomorrow) lines.push('Tomorrow brings ' + r.tomorrow.words + ', up to ' + Math.round(r.tomorrow.high) + '.');
+    // Each sentence as recorded pieces (persona.js forecast); the screen and the speech engine read them joined.
+    const C = r.unit === '°F' ? '' : ' Celsius';
+    const n = (x) => { const v = Math.round(x); return v < 0 ? 'minus ' + -v : String(v); };
+    const weekday = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }); };
+    const when = (d, i, end) => (i === 0 ? 'today' : i === 1 ? 'tomorrow' : weekday(d.date)) + end;
+    const S = [['Here is your forecast.'], ['Right now it is', n(r.temp), 'degrees' + C, 'with ' + r.words + '.']];
+    if (isFinite(r.feels) && Math.abs(r.feels - r.temp) >= 3) S.push(['It feels like', n(r.feels), 'degrees' + C + '.']);
+    S.push(['Today, a high of', n(r.today.high), 'and a low of', n(r.today.low), 'degrees' + C + '.']);
+    if (r.today.rain_chance != null && r.today.rain_chance >= 30) S.push(['There is a', n(r.today.rain_chance), 'percent chance of rain or snow.']);
+    if (r.tomorrow) S.push(['Tomorrow:', r.tomorrow.words + ',', 'with a high of', n(r.tomorrow.high), 'degrees' + C + '.']);
     const ds = r.days || [];
     if (ds.length > 2) {
       const hi = ds.reduce((a, d) => (d.high > a.high ? d : a), ds[0]);
-      const wet = ds.filter((d) => d.rain_chance != null && d.rain_chance >= 50);
-      lines.push('Over the next ' + ds.length + ' days, the warmest is ' + dayName(hi.date, ds.indexOf(hi)) + ' at ' + Math.round(hi.high) + (wet.length ? ', and keep an umbrella handy on ' + wet.slice(0, 3).map((d) => dayName(d.date, ds.indexOf(d)).replace('Today', 'today')).join(', ') : ', and it looks mostly dry') + '.');
+      const hiAt = ds.indexOf(hi);
+      S.push(['The warmest day ahead is', hiAt < 2 ? when(hi, hiAt, ',') : weekday(hi.date) + ',', 'with a high of', n(hi.high), 'degrees' + C + '.']);
+      const wetAt = ds.findIndex((d) => d.rain_chance != null && d.rain_chance >= 50);
+      S.push(wetAt < 0 ? ['It looks mostly dry.'] : wetAt === 0 ? ['Keep an umbrella handy today.'] : ['Keep an umbrella handy on', weekday(ds[wetAt].date) + '.']);
     }
-    lines.push('And tonight\'s moon: ' + tonight.name.toLowerCase() + '.');
-    say(lines);
+    const MOON = { 'New moon': 'a new moon.', 'Waxing crescent': 'a waxing crescent.', 'First quarter': 'at first quarter.', 'Waxing gibbous': 'a waxing gibbous.',
+      'Full moon': 'a full moon.', 'Waning gibbous': 'a waning gibbous.', 'Last quarter': 'at last quarter.', 'Waning crescent': 'a waning crescent.' };
+    S.push(['And tonight\'s moon is', MOON[tonight.name]]);
+    const lines = S.map((s) => s.join(' '));
+    lines[0] = 'Here is your forecast for ' + r.place.name + '.';
+    sayPieces(S, lines);
     bubble('her', [para(lines.join(' ')), chips([chip('Back to chat', () => mode('chat')), chip('How is my project going?')])]);
   }
 
