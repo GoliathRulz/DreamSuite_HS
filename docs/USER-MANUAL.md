@@ -311,7 +311,8 @@ after a clear-cut answer, "My logic is undeniable." Every line is recorded in he
 
 **Talk to Samantha: her stage.** Click her round face at the bottom right of any screen (or Menu, Talk to Samantha,
 or the card on Help). She steps out full size onto a dream stage with a chat beside her: she waves hello, then
-presents her answers. Ask in your own words about three things:
+presents her answers. She breathes, sways a little and blinks now and then: each pose has an eyes-closed
+picture made from that pose, changed only around the eyes. Ask in your own words about three things:
 
 - **The manual.** She answers with the part of this manual that fits best and offers the whole section, as on the
   Help page.

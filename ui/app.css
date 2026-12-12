@@ -742,6 +742,9 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 .ss__town .hint { flex-basis: 100%; margin: 0; font-size: 13px; }
 .sam__cocky { color: #ffd68a; font-style: italic; }
 @keyframes sam-sway { from { transform: translateY(0) rotate(-.4deg); } to { transform: translateY(-6px) rotate(.4deg); } }
+/* breathing: a slow rise of the chest, from her feet, under the sway */
+.ss__sam { transform-origin: 50% 100%; animation: sam-sway 6s ease-in-out infinite alternate, sam-breath 4.2s ease-in-out infinite; }
+@keyframes sam-breath { 0%, 100% { scale: 1 1; } 45% { scale: 1.004 1.009; } }
 @keyframes twinkle { from { opacity: .55; } to { opacity: 1; } }
 
 /* the forecast wall */

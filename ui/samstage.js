@@ -90,13 +90,27 @@
   invoke('speech_status').then((s) => { engine = !!(s && s.chosen && s.installed); }).catch(() => {});
 
   // ===== her poses: wave hello, present while answering, the confident one for the cocky line =====
+  // She blinks now and then (Goliath, 2026-12-12: the app's Samantha is her own art, animated): each pose has an
+  // eyes-closed picture edited from that pose, changed only around the eyes; she breathes and sways in the CSS.
+  let posed = 'wave';
+  const POSES = ['wave', 'present', 'confident'];
+  POSES.forEach((p) => { [p, p + '-blink'].forEach((n) => { const i = new Image(); i.src = 'sam/stand-' + n + '.webp'; }); });
   function pose(p) {
+    posed = p;
     const s = 'sam/stand-' + p + '.webp';
     if (body.getAttribute('src') === s) return;
     if (reduced()) { body.setAttribute('src', s); return; }
     body.classList.add('swap');
     setTimeout(() => { body.setAttribute('src', s); body.classList.remove('swap'); }, 180);
   }
+  function blink() {
+    const again = () => setTimeout(blink, 2600 + Math.random() * 3800);
+    if (stage.hidden || reduced() || body.classList.contains('swap')) { again(); return; }
+    const p = posed;
+    body.setAttribute('src', 'sam/stand-' + p + '-blink.webp');
+    setTimeout(() => { if (posed === p) body.setAttribute('src', 'sam/stand-' + p + '.webp'); again(); }, 130);
+  }
+  setTimeout(blink, 3000);
 
   // ===== the chat =====
   function bubble(who, parts) {
