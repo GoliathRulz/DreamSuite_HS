@@ -823,6 +823,7 @@
       [g.month.gateMedian == null ? 'none yet' : minsOf(g.month.gateMedian) + ' min', 'median gate run'],
       [String(g.month.caught), 'reds caught before the gate, 30 days'],
       [String(g.month.flaky), g.month.flaky === 1 ? 'flaky check' : 'flaky checks'],
+      [g.flow && g.flow.counts ? String(g.flow.counts.open) : 'none yet', 'flow faults open (' + (g.flow && g.flow.counts ? g.flow.counts.fixed + ' fixed' : 'Flow log') + ')'],
     ];
     const ul = $('kpis');
     ul.replaceChildren();
@@ -842,6 +843,7 @@
       (d) => d.gateMedian == null ? 'no gate run' : minsOf(d.gateMedian) + ' min median gate run' + (d.precheckMedian != null ? ', ' + minsOf(d.precheckMedian) + ' min precheck' : ''));
     feed3d('qc-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: d.pass, color: '#2fa8c8' }, { v: d.fail, color: '#e86a7e' }] })));
     feed3d('speed-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: minsOf(d.gateMedian) || 0, color: '#b9a3ff' }] })));
+    drawFlow(g.flow);
     const ol = $('slow-list');
     ol.replaceChildren();
     g.slowest.forEach((s) => {
@@ -849,6 +851,30 @@
       const c = document.createElement('code'); c.textContent = s.s;
       const t = document.createElement('span'); t.textContent = ' ' + minsOf(s.median) + ' min, ' + s.runs + ' runs';
       li.append(c, t); ol.append(li);
+    });
+  }
+  // THE FLOW LOG (kit 2.10.0, P-42; Goliath, 2026-12-12: "self measure and self correct for bad checks; flaky checks
+  // and other issues in the flow"): each record, its state and its last step, from the kit's own flow.mjs.
+  const FLOW_KIND = { flaky: 'Flaky check', escape: 'Let through by the precheck', 'main-red': 'Main went red', quiet: 'A run went quiet', machine: 'Machine fault' };
+  const FLOW_STATE = { open: 'Open', tightened: 'Tightened', fixed: 'Fixed', reopened: 'Came back' };
+  function drawFlow(f) {
+    const ul = $('flow-list');
+    ul.replaceChildren();
+    const say = (t) => { const li = document.createElement('li'); li.className = 'flow-none'; li.textContent = t; ul.append(li); };
+    if (!f) return say('This kit has no Flow log yet.');
+    if (!f.records.length) return say('Nothing found in the flow. Good.');
+    f.records.forEach((r) => {
+      const li = document.createElement('li');
+      li.className = 'flow-row flow-row--' + r.state;
+      const st = document.createElement('span'); st.className = 'flow-state'; st.textContent = FLOW_STATE[r.state] || r.state;
+      const what = document.createElement('span'); what.className = 'flow-what';
+      what.textContent = (FLOW_KIND[r.kind] || r.kind) + (r.suite ? ': ' : '');
+      if (r.suite) { const c = document.createElement('code'); c.textContent = r.suite; what.append(c); }
+      const last = r.actions[r.actions.length - 1];
+      const note = document.createElement('span'); note.className = 'flow-note';
+      note.textContent = (last ? last.did + ': ' + last.note : '') + (r.before && r.after && r.after.percent != null ? '. Failed ' + (r.before.percent == null ? '?' : r.before.percent) + '% before, ' + r.after.percent + '% since' : '');
+      li.append(st, what, note);
+      ul.append(li);
     });
   }
   let gateW = 0;

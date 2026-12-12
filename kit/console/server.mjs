@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import * as A from './auth.mjs';
 import * as B from './book.mjs';
 import * as SP from './speed.mjs';
+import * as FL from './flow.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, 'public');
@@ -256,6 +257,8 @@ export function createConsole(opts) {
         return json(req, res, 200, { ok: true, gz: m.gz, at: m.at, run: m.run });
       } catch (err) { return fail(req, res, 404, 'no-map'); }
     }
+    // the Flow log's force list (LESSONS.md P-42): what every precheck must run now; a read, like the map
+    if (pathname === '/api/harness/flow' && req.method === 'GET') return json(req, res, 200, { ok: true, force: FL.flowLog(book.runs, now(), branch).force });
     if (req.method !== 'POST') return fail(req, res, 405, 'method', { Allow: 'POST' });
     if (overRate(key)) return fail(req, res, 429, 'rate');
     const body = await readBody(req, pathname === '/api/harness/map' ? MAX_MAP_BODY : MAX_RUN_BODY);
@@ -396,11 +399,12 @@ export function createConsole(opts) {
       let map = null;
       try { const m = JSON.parse(fs.readFileSync(mapFile, 'utf8')); map = { at: m.at, run: m.run, suites: m.suites, keys: m.keys }; } catch (err) { map = null; }
       const sp = SP.speed(runs, list, t, limits, branch);
-      const needs = B.insights(runs, list, st, book.keys, t).concat(sp.needs);
+      const flow = FL.flowLog(runs, t, branch);
+      const needs = B.insights(runs, list, st, book.keys, t).concat(sp.needs, FL.flowNeeds(flow, t));
       delete sp.needs;
       return json(req, res, 200, {
         ok: true, project, branch, at: new Date(t).toISOString(),
-        builds: list, stats: st, needs, speed: sp, letThrough: SP.letThrough(runs, list, t, branch).slice(0, 30),
+        builds: list, stats: st, needs, speed: sp, flow, letThrough: SP.letThrough(runs, list, t, branch).slice(0, 30),
         runs: runs.slice(-300).reverse().map(B.summary),
         keys: book.keys.map(keyView), deploys: book.deploys.slice(-20).reverse(), map,
       });

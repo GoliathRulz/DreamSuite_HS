@@ -290,6 +290,18 @@ export async function idleCores(ms = IDLE_SAMPLE_MS) {
   const b = cpuTimes(), all = b.all - a.all;
   return all > 0 ? (b.idle - a.idle) / all * os.cpus().length : os.cpus().length;
 }
+/**
+ * THE STRESS A NEEDS-IDLE SUITE GETS (rule T-37): a stress run proves a suite under the load the gate can give it. The gate
+ * starts a needs-idle suite only once idleNeed() cores are idle, so beside it there is at most cores - idleNeed() of
+ * other work; a stress of every core but one measured a frame budget no gate run ever asks of it (casino-vr: 40 ms a
+ * frame under 27 busy processes, 2.6 ms idle). Such a suite gets min(n, cores - idleNeed(cores)), at least 1; every
+ * other suite gets n. Nothing is cut: every check still runs and a frame budget is still a must.
+ */
+export function stressFor(suite, n, needsIdle = [], cores = os.cpus().length) {
+  if (!n || !needsIdle.includes(suite)) return n;
+  return Math.max(1, Math.min(n, cores - idleNeed(cores)));
+}
+
 /** The suites in a needs-idle list ({ "suites": [...] }, or a plain array), or [] when there is none. */
 export function needsIdleOf(text) {
   if (!text) return [];
@@ -297,15 +309,45 @@ export function needsIdleOf(text) {
 }
 /** Waits until `need` cores are idle (or `maxMs` passes): { idle, waitedMs, gaveUp }. `sample` is for the selftest. */
 const spanOf = (ms) => (ms >= 120000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s');
-export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now } = {}) {
+export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false } = {}) {
   const t0 = now();
   let told = false, idle = 0;
   for (;;) {
     idle = await sample();
     if (idle >= need) { if (told) say(`${suite} starts: ${idle.toFixed(1)} cores idle after ${Math.round((now() - t0) / 1000)} s`); return { idle, waitedMs: now() - t0, gaveUp: false }; }
-    if (now() - t0 >= maxMs) { say(`${suite} starts after ${spanOf(maxMs)} with only ${idle.toFixed(1)} of ${need} cores idle: what it times may read the machine (it says so if it does)`); return { idle, waitedMs: now() - t0, gaveUp: true }; }
+    if (now() - t0 >= maxMs) {
+      say(strict ? `${suite} does not run: after ${spanOf(maxMs)} only ${idle.toFixed(1)} of ${need} cores are idle, so what it times would read other work (not run, not a pass)`
+        : `${suite} starts after ${spanOf(maxMs)} with only ${idle.toFixed(1)} of ${need} cores idle: what it times may read the machine (it says so if it does)`);
+      return { idle, waitedMs: now() - t0, gaveUp: true };
+    }
     if (!told) { say(`${suite} times its own work, so it waits for ${need} idle cores (${idle.toFixed(1)} now; at most ${spanOf(maxMs)})`); told = true; }
   }
+}
+/**
+ * THE STRICT IDLE WAIT (rule T-37): past maxMs a strict wait does not hand the suite to a busy machine; it gives up
+ * and the caller records the suite as not run (red, never a pass). `need` counts the load the run adds itself: a stress
+ * run that will start `load` busy processes waits for idleNeed() + load idle cores first, so the gate's share is what is
+ * left beside the suite, not the share less someone else's job.
+ */
+export const strictNeed = (load = 0, cores = os.cpus().length) => Math.max(1, Math.min(cores - 1, idleNeed(cores) + (load || 0)));
+/**
+ * Watches the machine while a needs-idle suite runs: every `everyMs` it samples idle cores, and a run of two samples
+ * under `floor` (half of what the suite's own load leaves) means other work arrived mid-run (a gate job that took the
+ * runner, another precheck). stop() returns { busy, worst, samples }. A failed suite with busy true proved nothing.
+ */
+export const busyFloor = (load = 0, cores = os.cpus().length) => Math.max(1, Math.floor((cores - (load || 0)) / 2));
+export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores } = {}) {
+  let on = true, low = 0, busy = false, worst = Infinity, samples = 0;
+  const loop = (async () => {
+    while (on) {
+      const idle = await sample(everyMs);
+      if (!on) break;
+      samples++; worst = Math.min(worst, idle);
+      low = idle < floor ? low + 1 : 0;
+      if (low >= 2) busy = true;
+    }
+  })();
+  return { async stop() { on = false; await loop; return { busy, worst: Number.isFinite(worst) ? Math.round(worst * 10) / 10 : null, samples }; } };
 }
 export function releaseSuite(suite, dir = SLOT_DIR) {
   let names = [];

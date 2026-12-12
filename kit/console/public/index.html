@@ -127,6 +127,13 @@
       </section>
     </div>
 
+    <section class="card" id="flow-card">
+      <h2>Flow log: what the harness corrected</h2>
+      <p class="muted small" id="flow-sub">Flaky checks, checks our precheck let through, a red default branch, runs that went quiet and machine faults: each one found, what the harness did, and whether it held. It only ever makes checks stricter; loosening one is your call (LESSONS.md P-42).</p>
+      <div id="flow-meters" class="flow-meters"></div>
+      <div class="table-wrap"><table id="flow" class="grid"><thead><tr><th>State</th><th>What</th><th>Done</th><th>Fail share before / after</th><th>Opened</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
     <section class="card">
       <h2>Runs</h2>
       <div class="table-wrap"><table id="runs" class="grid"><thead><tr><th>Result</th><th>Kind</th><th>Where</th><th>Branch</th><th>Suites</th><th>Time</th><th>Started</th></tr></thead><tbody></tbody></table></div>

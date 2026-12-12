@@ -622,6 +622,9 @@ Do not fix anything yet; ask me first. Mark anything you did not check as NOT RU
 
 The preparation panel uses viewport-bounded grid tracks, five art previews without a horizontal scroller, and compact challenge controls. Narrative details remain in Help. The normal `check:gate-skirmish` preparation flow includes 956 x 440 iPhone 16 Pro Max, iPhone 14, SE and desktop; every action must fit without scrolling at default text size. Enlarged text retains an accessible overflow fallback. Existing safe-area and bottom navigation clearance remain in force.
 
+### The Gate Deckbuilder, December 5, 2026
+At 740 CSS pixels and above on tablets and computers, live balance and legality occupy the right sidebar beside editable cards. This includes iPad portrait. Phones retain a compact live meter strip; its details expand over the editor without reducing card space. The same detail nodes update with every edit, and expansion persists. Sparring decks use a top-bar select. The normal Gate focus flow covers iPad portrait/landscape, phone and desktop placement, inspector edits and readable enlarged text. No device detection or shared breakpoints changed.
+
 
 ---
 

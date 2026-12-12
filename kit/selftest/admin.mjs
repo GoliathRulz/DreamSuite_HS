@@ -228,7 +228,7 @@ export async function adminSelftest(check, temp) {
     check('logic map: none yet says so', r.status === 200 && r.json.found === false && r.json.nodes.length === 0);
     fs.mkdirSync(path.join(root, '.harness'), { recursive: true });
     fs.writeFileSync(path.join(root, '.harness', 'local-map.json'), JSON.stringify({ v: 1, suites: {
-      'check:a': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/three.js': 'z' }, deps: [] },
+      'check:a': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/third.js': 'z' }, deps: [] },
       'check:b': { result: 'fail', at: '2026-01-01T00:00:00Z', inputs: { 'r src/one.js': 'x', 'r src/two.js': 'y', 'r src/four.js': 'w' }, deps: ['check:a'] },
       'check:c': { result: 'pass', at: '2026-01-01T00:00:00Z', inputs: { 'r lone.js': 'q' }, deps: [] },
       '<img src=x>': { result: 'pass', inputs: {} } } }));

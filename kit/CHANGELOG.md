@@ -7,7 +7,86 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
-## 2.6.0, 2026-12-11
+## 2.10.0, 2026-12-12
+
+Files: sha256 a2aebbd130e601cfcff89e71bbdd96833bcac3c1e068dc6e4ffff58889ec2b1c
+
+What changed:
+- The Flow log (`console/flow.mjs`, LESSONS.md P-42): the harness measures its own checks and corrects what it safely
+  can. From the console's runs it keeps a record of each flaky suite, each suite the precheck let through, each red on
+  the default branch, each run that went quiet and each machine fault, with what it did, when, and the failure share
+  before and after. A suite the precheck let through runs in every precheck for 14 days (`GET /api/harness/flow`,
+  read by `bin/precheck.mjs`, never kept from an older pass); a flaky suite is cleared after 10 passes on 3 trees and
+  reopened if it flips again. It never skips or loosens a check on its own. The console shows it as a card with its
+  meters, and What needs you names a correction that did not hold. Rule P-42, 150 rules.
+
+By hand:
+- Nothing to set. Roll back by keeping 2.9.0; nothing is stored, so nothing to migrate.
+
+## 2.9.0, 2026-12-12
+
+Files: sha256 967b4841b9b96052e60fc9959abace13a773f82a61ff48990bf7d9b2390b841b
+
+What changed:
+- The precheck runs suites side by side, as the gate does (`bin/precheck.mjs`, LESSONS.md P-41): up to 4 at once on a
+  machine of 16 threads or more, each lane in its own worktree of the commit beside the checkout, heavy suites by
+  machine slot, a needs-idle suite alone, rows in the picked order, each suite's output in its log. `--lanes=N` or
+  `HARNESS_LANES` sets the count; a checkout with uncommitted work runs one lane. The live file's `running` names every
+  suite running now Rule P-41, 149 rules.
+
+By hand:
+- Nothing to set. Suites must already be safe side by side (P-33). Roll back with `HARNESS_LANES=1`.
+
+## 2.8.0, 2026-12-12
+
+Files: sha256 9778d6958594f52c63222e3c9484f0f352812f2f9678e6c8934204b127a13db7
+
+What changed:
+- Amazing3D's self-run loop keeps a recipe book (`amazing3d/selfrun.mjs`): every build that passes is learned as a whole
+  recipe with its winning settings, `--learn` takes a recipe built by hand, a chain of steps two models of a family
+  passed with is promoted, and `--draft` writes a new model's recipe from its family's best with its own id, views and
+  start and a list of the files it must make of its own. Rig kit `kit` steps (recipe.py L1072) are tuned by their own
+  name, and a kit step that runs `tools/layover.py` is the build's layover.
+- `adaptive/ADAPTIVE-FRAMEWORK.md` takes this project's PH-19 and PH-20 safe-area rows and the Gate Deckbuilder
+  section in its place above the sign-off (synced by `tools/kit-adaptive.mjs`, carrier AH).
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.8.0).
+## 2.7.0, 2026-12-12
+
+Files: sha256 cf20a742e785444265f869face55e95ca42a2261dd4f25e0534749e83acad442
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit c4a1a66 (2.2.0 took them at 505d56e): 984 rules kept, 61
+  left out because they name this project's own characters or places. New among them: several shape runs are scored
+  against the art and only the best are shown (L1066, `shapepick.py`); an arm a shape model fused to the hips swings
+  free of them (L1067); a partial redo takes out one region and moves nothing else (L1068, `regionredo.py`); a cap is
+  built round from the art, not trimmed out of a shape model (L1069); any model is stood in the kit's frame before it
+  is rigged, and turned there, never mirrored (L1070, L1073); a finer head run is joined to a body run by wrapping
+  (L1074); a shape fitted to the art runs through the carve's own tools (L1075); long hair swings, lags and settles on
+  bone chains (L1076); a hairline is fine hair growing, with pale roots and fanned ends (L1077).
+  `amazing3d/rules.json`, `amazing3d/source.json`, `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js`
+  are rebuilt; the moves stay at 186a8e3.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.7.0).
+## 2.6.1, 2026-12-12
+
+Files: sha256 91a55cea95c0531782e49cf5ffe1f4c280689f3bcac4533a5f29563c469ca035
+
+What changed:
+- `bin/suite-cost.mjs` (T-37): `waitIdle` takes `strict: true`, which past its wait gives up instead of running anyway;
+  `strictNeed(load)` is the idle cores to wait for when the run adds `load` busy processes itself (idleNeed + load);
+  `watchIdle({ floor: busyFloor(load) })` samples idle cores while a suite runs and says when other work arrived
+  mid-run (two low samples in a row). A precheck uses them so a suite that times its own work never runs on a busy
+  machine, and a fail while a gate job took the machine is run once more instead of counted.
+
+By hand:
+- A precheck with needs-idle suites: wait with `strict: true` and `need: strictNeed(load)`, record a suite that could not
+  start as not run (red), run `watchIdle` beside it, and run a fail once more when the watch saw other work. To roll
+  back, drop `strict` and the watch.
+
+## 2.6.0, 2026-12-12
 
 Files: sha256 a3cf4a9f9f6465f962fff7ca653a449159106eb57bf332c78d8a042a935b1d4f
 
@@ -27,7 +106,7 @@ By hand:
 - Nothing: replace `harness/` as usual. The Logic map tile is on unless listed in `admin.tiles.json` `off`, and it
   fills in after the next precheck on that machine. `.harness/` is already kept out of git.
 
-## 2.5.0, 2026-12-11
+## 2.5.0, 2026-12-12
 
 Files: sha256 3d4e876b8c32ab9de7b957cb51482e7ef54e4b49538fdebd3c48cef53b634afb
 
@@ -54,7 +133,7 @@ By hand:
   `.gitignore`. Playwright's Chromium is needed, as for the size walk. The Play tests tile is on unless listed in
   `admin.tiles.json` `off`.
 
-## 2.4.0, 2026-12-11
+## 2.4.0, 2026-12-12
 
 Files: sha256 45090ec8127924298b953b02fda558a1b425431e0ea09ee3c67e2ebea6e543ef
 
@@ -95,6 +174,19 @@ By hand:
 - To review devices: copy `adaptive/adaptive.config.example.mjs` to `adaptive.config.mjs`, describe your pages, and add
   the `check:devices` suite (`adaptive/README.md`). Set `speed` or `releases` in `harness.config.json` only to change their defaults. An `admin.tiles.json` that
   lists `off` tiles keeps them off; the two new tiles are on unless listed there.
+## 2.3.1, 2026-12-12
+
+Files: sha256 81e78d34312c5d295458fe3b94dc07615c120bf5bd2ab97f090bf239548f024a
+
+What changed:
+- `bin/suite-cost.mjs` has `stressFor(suite, n, needsIdle, cores)` (T-37): under a stress run, a suite that waits for
+  idle cores gets at most the load the gate lets beside it, the cores less `idleNeed(cores)` (14 of 28), and every
+  other suite gets all of it. A frame-time check measured beside every core but one failed for a load no gate run
+  gives it (40 ms a frame against 2.6 ms quiet). Nothing is cut: every check still runs and must pass.
+
+By hand:
+- A precheck with a stress mode calls `stressFor` for each suite's busy-process count and records it in the suite's
+  row. To roll back, give every suite the whole count again.
 
 ## 2.3.0, 2026-12-11
 

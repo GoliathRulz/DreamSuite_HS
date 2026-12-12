@@ -136,7 +136,13 @@ project already has its own `serve.mjs`, it stops and says so. The choice is kep
 How your checks are doing, from your project's own run book: runs passed in the last 7 days, the gate's pass rate and
 first-try pass rate over 30 days, the median gate time, reds your prechecks caught before the gate, and flaky checks
 (passed and failed on the same code). Charts of runs passed and failed per day and gate time per day (14 days), and the
-slowest checks. Until your harness has reported a run, it says so and shows no made-up numbers.
+slowest checks. Below them is the **Flow log** (kit rule P-42): every flaky check, every check your precheck let
+through, a red main branch, a run that went quiet and a machine fault, each with what the harness did about it and
+whether it held (the failure share before and since). The harness corrects its own flow only by making checks
+stricter: a check your precheck let through runs in every precheck for 14 days, and a flaky check is cleared only after
+10 clean passes on 3 different versions of the code, then reopened if it flips again. It never skips, switches off or
+loosens a check by itself: that is always your call. Until your harness has reported a run, it says so and shows no
+made-up numbers.
 
 ![Gate health (sample data)](manual/img/gate.jpg)
 

@@ -13,6 +13,9 @@ import { pathToFileURL } from 'node:url';
 
 const [kit, target] = process.argv.slice(1);
 const { cleanRun, stats } = await import(pathToFileURL(path.join(kit, 'console', 'book.mjs')).href);
+// The Flow log (kit 2.10.0, rule P-42): what the harness found in its own flow and corrected, only ever stricter.
+let flowLog = null;
+try { ({ flowLog } = await import(pathToFileURL(path.join(kit, 'console', 'flow.mjs')).href)); } catch (err) { flowLog = null; }
 const file = path.join(target, '.harness-console', 'console.json');
 let raw = [];
 let found = false;
@@ -50,4 +53,5 @@ process.stdout.write(JSON.stringify({
   median: s.median,
   days,
   slowest: s.slowest.slice(0, 5),
+  flow: flowLog ? (({ records, counts, never }) => ({ records: records.slice(0, 40), counts, never }))(flowLog(runs, now, 'main')) : null,
 }) + '\n');

@@ -33,6 +33,7 @@ import * as B from '../console/book.mjs';
 import { createConsole } from '../console/server.mjs';
 import { plan, upgradeInfo } from '../install.mjs';
 import { pick, skipLines, costsHere } from '../bin/precheck.mjs';
+import * as PC from '../bin/precheck.mjs';
 import { adminSelftest, tilesSelftest, peopleSelftest } from './admin.mjs';
 import { aiSelftest } from './ai.mjs';
 import { partsSelftest } from './parts.mjs';
@@ -44,6 +45,7 @@ import { scopeSkipSelftest } from './scope-skip.mjs';
 import { harnessAskSelftest } from './harness-ask.mjs';
 import { speechSelftest } from './speech.mjs';
 import { speedSelftest } from './speed.mjs';
+import { flowSelftest } from './flow.mjs';
 import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
@@ -62,6 +64,7 @@ try {
   harnessAskSelftest(check);
   await speechSelftest(check);
   await speedSelftest(check);
+  flowSelftest(check);
   await playtestSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
@@ -396,9 +399,22 @@ try {
   sh(repo, 'git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '-A']);
   sh(repo, 'git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'harness']);
   sh(repo, 'git', ['branch', 'base']);
+  {
+    // LANES (P-41): on a clean checkout two suites run side by side, one in a worktree of the commit, rows in picked
+    // order, the worktrees gone after; HARNESS_LANES picks the count, and 1 stays 1.
+    const lr = path.join(temp, 'repo-lanes');
+    sh(temp, 'git', ['clone', '-q', repo, lr]);
+    const lp = spawnSync(process.execPath, [path.join(lr, 'harness', 'bin', 'precheck.mjs'), '--no-send', 'check:unit', 'check:other'], { cwd: lr, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '2' }) });
+    const lrun = (() => { try { return JSON.parse(fs.readFileSync(path.join(lr, '.harness', 'runs.jsonl'), 'utf8').trim().split('\n').pop()); } catch (err) { return {}; } })();
+    check('lanes: two suites side by side on a clean checkout, rows in picked order, the lane worktrees gone after (P-41)', lp.status === 0 && /lanes: up to 2 suites at once/.test(lp.stdout) && /starts in lane 1/.test(lp.stdout)
+      && lrun.lanes === 2 && (lrun.suites || []).map((x) => x.s + ' ' + x.r).join() === 'check:unit pass,check:other pass' && !fs.existsSync(PC.laneHome(lr)) && sh(lr, 'git', ['worktree', 'list']).trim().split('\n').length === 1, lp.stdout.slice(-800) + lp.stderr.slice(-300));
+    check('lanes: 4 on 16 threads or more, 1 below that and on Windows, --lanes then HARNESS_LANES (P-41)', PC.laneCount({}, 28, {}, 'linux') === 4 && PC.laneCount({}, 8, {}, 'linux') === 1 && PC.laneCount({}, 28, {}, 'win32') === 1
+      && PC.laneCount({ lanes: 2 }, 28, { HARNESS_LANES: '1' }, 'linux') === 2 && PC.laneCount({}, 28, { HARNESS_LANES: '1' }, 'linux') === 1 && PC.laneCount({}, 28, { HARNESS_LANES: '9' }, 'linux') === 4);
+    fs.rmSync(lr, { recursive: true, force: true });
+  }
   // Keep a real candidate delta: selection must still include unit before testing proof reuse.
   fs.appendFileSync(path.join(repo, 'src', 'a.js'), '\n// candidate delta\n');
-  const pre = (args, env) => spawnSync(process.execPath, [path.join(repo, 'harness', 'bin', 'precheck.mjs'), '--no-send', '--base', 'base'].concat(args || []), { cwd: repo, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '' }, env || {}) });
+  const pre = (args, env) => spawnSync(process.execPath, [path.join(repo, 'harness', 'bin', 'precheck.mjs'), '--no-send', '--base', 'base'].concat(args || []), { cwd: repo, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '1' }, env || {}) });
   fs.mkdirSync(path.join(repo, 'data'));
   fs.writeFileSync(path.join(repo, 'data', 'mine.txt'), 'local state');
   let p = pre();
@@ -526,6 +542,11 @@ try {
     // its most it starts anyway and says so; it is never skipped
     {
       let t = 0; const seq = [0.4, 0.8, 2.6], said = [];
+      ok(C.strictNeed(14, 28) === 27 && C.strictNeed(0, 28) === 14 && C.busyFloor(14, 28) === 7 && C.busyFloor(0, 28) === 14,
+        'a strict idle wait counts the run\'s own load, and a mid-run watch knows what its own load leaves idle');
+      ok(C.stressFor('vr', 27, ['vr'], 28) === 14 && C.stressFor('other', 27, ['vr'], 28) === 27 && C.stressFor('vr', 5, ['vr'], 28) === 5
+        && C.stressFor('vr', 3, ['vr'], 4) === 2 && C.stressFor('vr', 1, ['vr'], 2) === 1 && C.stressFor('vr', 0, ['vr'], 28) === 0,
+        'a needs-idle suite under stress gets at most the load the gate lets beside it (28 threads, 27 asked: 14); others get all of it');
       ok(C.idleNeed(28) === 14 && C.idleNeed(4) === 2 && C.idleNeed(2) === 1 && C.idleNeed(1) === 1, 'the idle wait needs half the machine, not a fixed 2 (28 threads: 14; 4: 2; 2: 1)');
       const w = await C.waitIdle('check:vr', { need: 2, maxMs: 60000, now: () => t, sample: async () => { t += 3000; return seq.shift(); }, say: (m) => said.push(m) });
       ok(!w.gaveUp && w.idle === 2.6 && w.waitedMs === 9000 && said.length === 2 && /waits for 2 idle cores/.test(said[0]) && /starts/.test(said[1]), 'a needs-idle suite waits for its idle cores, says once what it waits for, and starts when they come: ' + JSON.stringify(w));

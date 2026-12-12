@@ -4,6 +4,39 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.10.0: the Flow log
+
+Replace `harness/` as usual. The console gains a Flow log card and a runner-key read, `GET /api/harness/flow`; the
+precheck reads it and runs every suite the precheck let through lately, until its date (P-42). Nothing to set: with no
+console the precheck uses its last list in `.harness/flow-force.json`, or none. Prove it with
+`npm run harness:selftest`. To roll back, keep the 2.9.0 `harness/` (the book is unchanged; the log is computed from
+the runs, so nothing is stored or migrated).
+
+## Version 2.9.0: the precheck runs suites side by side
+
+Replace `harness/` as usual: `bin/precheck.mjs` now runs up to 4 suites at once on a machine of 16 threads or more
+(P-41), each in its own worktree of the commit beside the checkout (`.<checkout>-lanes/`, removed when the run ends).
+Your suites must be safe side by side, as the gate's lanes already need (P-33): no fixed port shared by two suites, no
+file outside the checkout written by two. Prove it with `npm run harness:selftest`, then one `npm run harness:check --
+--all` on a clean checkout. To roll back, set `HARNESS_LANES=1` (or pass `--lanes=1`); no file to restore.
+## Version 2.8.0: the self-run recipe book
+
+Copy `amazing3d/selfrun.mjs`. Nothing you keep changes: the learned book stays where it is, and its old lines are read
+as before. Teach it a recipe built by hand with `--learn <recipe.json>`, and start a new model with `--draft <piece>
+--family <family> --front .. --side .. --back .. --out <recipe.json>` (`amazing3d/SELF-RUN.md`). Kit steps need a Character
+Rig Kit with recipe.py's `kit` step (L1072). Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`amazing3d/selfrun.mjs`; recipe lines in the book are then ignored.
+## Version 2.7.0: Amazing3D's rules from rig kit c4a1a66
+
+Replace `harness/` as usual. Only Amazing3D's rule copies change (`amazing3d/rules.json`, `amazing3d/source.json`,
+`amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`); nothing you keep is touched. Prove it by opening the
+rules desk: it names rig kit commit c4a1a66 and holds 984 rules.
+## Version 2.6.1: a suite that times its own work never runs on a busy machine
+
+Replace `harness/` as usual. `bin/suite-cost.mjs` gains the strict idle wait (`strict`, `strictNeed`) and the mid-run
+watch (`watchIdle`, `busyFloor`); nothing you keep changes until your precheck calls them (T-37). Prove it with
+`npm run harness:selftest`. To roll back, call `waitIdle` without `strict` and drop the watch.
+
 ## Version 2.6.0: the logic map
 
 Replace `harness/` as usual: the precheck now writes `.harness/live.json` as it runs, and the Admin has a new tile,
@@ -32,6 +65,11 @@ The new `harness/adaptive/` (the device size walk) does nothing until you use it
 `npm run harness:setup` and take the Device review step (or copy `harness/adaptive/adaptive.config.example.mjs` to
 `adaptive.config.mjs`, describe your pages and add the `check:devices` suite by hand, `harness/adaptive/README.md`).
 Playwright's Chromium is needed, as for the VR checks. The Admin's Device review tile then shows the pictures.
+## Version 2.3.1: a stress run gives a suite that waits for idle cores only the gate's load
+
+Replace `harness/` as usual. `bin/suite-cost.mjs` gains `stressFor`; a precheck with a stress mode uses it for each
+suite's busy-process count (T-37). Nothing you keep changes. Prove it with `npm run harness:selftest`. To roll back,
+give every suite the whole stress count again.
 
 ## Version 2.3.0: Speech
 

@@ -171,6 +171,11 @@ authenticator app.
 - **Meters:** runs and pass rate this week; minutes on our machines and on the hosted CI, with what ours would have
   cost there (an estimate, labelled as one); reds caught before CI; passes kept and the minutes they saved; the median
   run; the slowest and the flaky suites.
+- **Flow log** (P-42): what the harness found in its own flow (flaky suites, suites the precheck let through, a red
+  default branch, quiet runs, machine faults), what it did about each, and whether that held: the failure share
+  before and after, Fixed once the next runs stay clean, Came back when it happens again. It only makes checks
+  stricter on its own: a suite the precheck let through runs in every precheck for 14 days (the precheck reads that
+  list with its runner key, `GET /api/harness/flow`). Loosening any check is the owner's call.
 - **Runner keys:** one per machine or CI secret. A key is shown once, kept as a hash, sends 240 runs an hour at most,
   and can only add runs, deploys and the read map. Making or cancelling one takes a fresh code.
 - **Keeping** (W-14): runs 400 days and 3,000 at most, a red suite's last lines 30 days, prechecks 90 days, deploys 400.

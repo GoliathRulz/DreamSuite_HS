@@ -386,6 +386,28 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   fix. A suite that failed the gate after our precheck passed it, or never ran it, is listed as let through. Neither
   is ever met by cutting a check. *Holds it:* `console/speed.mjs` and its selftest.
 
+- **P-41. The precheck runs suites side by side, as the gate does.** One suite at a time left most of a 28-thread
+  machine idle for hours while the gate ran four lanes (P-33). Up to N suites now run at once, each lane in its own
+  worktree of the same commit (lane 0 is the checkout), so no suite sees another's `resetPaths` or files; a heavy suite
+  still takes a machine slot, a needs-idle suite (T-37) runs alone, and the rows come back in the picked order. N is
+  `--lanes=N`, else `HARNESS_LANES`, else 4 on 16 threads or more and 1 below that or on Windows; a checkout with
+  uncommitted work runs one lane, since a lane is a copy of the last commit. Lane worktrees sit beside the checkout,
+  never inside it or in the temp folder, and go when the run ends. `HARNESS_LANES=1` is the rollback. *Holds it:*
+  `bin/precheck.mjs` and its selftest. *Measures:* a full precheck's minutes.
+
+- **P-42. The harness measures its own checks and corrects what it safely can, on a Flow log.** From the console's
+  runs alone (`console/flow.mjs`), each fault in the flow becomes a record: a flaky suite (passed and failed on the same
+  code with the same tools), an escape (the precheck was green on a commit and the gate failed a suite on it), a red
+  default branch, a run that went quiet, a machine fault. Each record carries what the harness did, when and why, and
+  the suite's failure share before and after, so it says whether the correction helped. The harness acts on its own
+  only to make checks STRICTER or keep them as they are: an escaped suite runs in every precheck for 14 days
+  (`force`, never kept from an older pass); a flaky suite keeps running and blocking and is cleared only after 10
+  passes on 3 trees with no flip, reopened when it flips again; a red default branch holds deploys. It NEVER skips,
+  switches off, quarantines or loosens a check (a longer timeout, a lower bar, a suite left out): that is the owner's
+  call, asked with what it costs. Security suites are never touched. Flake is still not a root cause (T-3): a record
+  open more than a day, or one that came back, is under What needs you. *Holds it:* `console/flow.mjs` and its
+  selftest (every action it can take is listed and none loosens). *Measures:* open, fixed and came-back records.
+
 ## T. Writing checks that hold
 
 - **T-1. Never wait a fixed time.** Poll for the state, with a deadline sized for the slowest CI machine, and print
@@ -551,7 +573,11 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
 - **T-37. A suite that times its own work starts only once the machine has cores to spare.** Under load a VR suite's
   frame time measured the cores other suites held, not the page. A suite named as timing its own work takes a heavy
   slot and then waits until half the machine's cores sit idle (at least two), at most 15 minutes, before it runs;
-  past that it runs anyway and says so. A fixed count is not enough: two idle cores is always true on a big machine. Nothing is skipped or cut, and a pass means what it did: the suite only starts later.
+  past that it runs anyway and says so. A fixed count is not enough: two idle cores is always true on a big machine. Nothing is skipped or cut, and a pass means what it did: the suite only starts later. A stress run gives such a suite
+  only the load the gate lets beside it (`stressFor` in `bin/suite-cost.mjs`: the cores less those it waits to find
+  idle), never every core but one, and says what it gave. In a precheck such a suite never runs on a busy machine
+  (`waitIdle(..., { strict: true, need: strictNeed(load) })`: past the wait it is not run), and `watchIdle` beside it
+  turns a fail while other work arrived mid-run into one more run on an idle machine.
 - **T-38. A test that presses something names what the press landed on, and one miss fails only its own case.** A
   browser test that presses reads `document.elementFromPoint` at the press spot just before pressing, and a miss says
   that element and where the target is now. A test that keeps a running count across cases counts what the page

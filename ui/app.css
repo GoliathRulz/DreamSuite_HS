@@ -885,3 +885,12 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .shield svg { width: 18px; height: 18px; color: #3fd08a; }
 .shield svg .fill { fill: rgba(63, 208, 138, .25); }
 .shields--vault { margin: 4px 0 10px; } .shields--vault .shield { font-size: 12px; padding: 4px 10px 4px 6px; }
+
+/* The Flow log on Gate health (kit P-42) */
+.flow-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.flow-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); border-left: 3px solid #9a86f5; }
+.flow-row--fixed { border-left-color: #2fa8c8; }
+.flow-row--reopened, .flow-row--open { border-left-color: #e86a7e; }
+.flow-state { font-weight: 600; grid-row: span 2; }
+.flow-note { grid-column: 2; opacity: .8; font-size: .92em; }
+.flow-none { opacity: .8; }

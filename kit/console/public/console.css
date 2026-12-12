@@ -167,3 +167,10 @@ h2 { font-size: 18px; margin: 0 0 10px; }
 .speed-dot.fail { fill: var(--amber); }
 .speed-dot.out { fill: var(--red); }
 .big { font: 700 22px var(--sans); margin: 6px 0 10px; }
+
+/* The Flow log (P-42) */
+.flow-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.flow-state { font-weight: 600; white-space: nowrap; }
+.flow-state.fixed { color: var(--signal); }
+.flow-state.reopened { color: var(--red); }
+.flow-state.open, .flow-state.tightened { color: var(--amber); }
