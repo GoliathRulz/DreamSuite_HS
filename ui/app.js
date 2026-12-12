@@ -1718,8 +1718,14 @@
     document.addEventListener('linetab', (e) => { clearTimeout(lmTimer); if (e.detail === 'map') lmRead(); });
   }
 
+  // VR mode: a look (bigger text and targets) kept in this computer's settings, shared by popped windows
+  const vrOn = () => store.get('set.vr') === '1';
+  function vrApply() { document.body.classList.toggle('vr', vrOn()); }
+
   async function startPop(view) {
     document.body.classList.add('pop');
+    vrApply();
+    window.addEventListener('storage', (e) => { if (e.key === 'ds.set.vr') vrApply(); });
     document.title = 'DreamSuite: ' + VIEWS[view][0];
     wireDevices(); wirePlay(); wireMap();
     if (view === 'rel') loadReleases();
@@ -1785,6 +1791,23 @@
       ptFlat = !on; lmFlat = !on;
       if (ptOpen) ptCharts(ptOpen);
       if (lm) lmDraw();
+    });
+    vrApply();
+    $('set-vr').checked = vrOn();
+    $('vr-spread').hidden = !vrOn();
+    $('set-vr').addEventListener('change', () => {
+      const on = $('set-vr').checked;
+      store.set('set.vr', on ? '1' : '0');
+      vrApply();
+      $('vr-spread').hidden = !on;
+      $('vr-msg').textContent = '';
+      // VR turns the 3D views on (the 3D switch can turn them off again)
+      if (on && !$('set-3d').checked) { $('set-3d').checked = true; $('set-3d').dispatchEvent(new Event('change')); }
+    });
+    $('vr-spread').addEventListener('click', async () => {
+      $('vr-msg').textContent = 'Opening...';
+      try { const n = await invoke('vr_spread'); $('vr-msg').textContent = n + ' windows placed. Drag any of them to another screen, or use its Screen list.'; }
+      catch (err) { $('vr-msg').textContent = String(err); }
     });
     if (info) { $('sb-versions').textContent = $('versions').textContent; $('sb-ws').textContent = 'Workspace: ' + info.workspace; }
     wireVault();

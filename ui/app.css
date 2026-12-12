@@ -605,3 +605,10 @@ body.pop .toolbar, body.pop .sidenav, body.pop .statusbar, body.pop #guide { dis
 body.pop .banner { height: 96px; }
 .pop-curtain { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(10, 6, 40, .92); backdrop-filter: blur(14px); color: var(--ink); font-size: 18px; }
 .pop-curtain[hidden] { display: none; }
+
+/* VR mode (Studio 2 step 8): read in a headset, aimed with a controller's pointer */
+body.vr { font-size: 118%; }
+body.vr button, body.vr .tiny, body.vr select, body.vr input { min-height: 40px; font-size: 1em; }
+body.vr .hint, body.vr .chart__head, body.vr .statusbar { font-size: 1em; }
+body.vr a, body.vr button { outline-offset: 3px; }
+body.vr :focus-visible { outline: 3px solid #f0d8ff; }

@@ -168,6 +168,20 @@ window at most (pressing Pop out again brings it forward), and the app remembers
 there next time if that screen is still connected. A Meta Quest 3 connected through Windows Mixed Reality Link gives
 Windows extra screens, and the same windows go onto those.
 
+### VR mode
+
+For a Meta Quest 3 showing this computer through Windows Mixed Reality Link (Windows 11 22H2 or newer; the
+Mixed Reality Link app from the Microsoft Store on the PC). Windows treats the headset's virtual screens as real
+screens, so every window of the app can go there. Turn on **VR mode** in Settings, under 3D and VR:
+
+- Text and buttons get bigger, for reading in the headset and aiming with the controller's pointer.
+- The 3D views come on (the 3D switch can still turn them off). Drag a 3D chart to spin it.
+- **Spread to screens** opens Gate health, the Logic map and the Play tester and sends each to a screen of its own,
+  the screens the main window is not on first. Move any of them after with its **Screen** list or by dragging.
+
+Popped windows take the VR look too. The app does not yet notice a headset by itself; that comes once it is checked on
+a real Quest 3 (section 14).
+
 Popped windows only show things: keys, setup, Settings and the Admin stay in the main window. When the studio locks,
 every popped window hides and comes back when you open the lock. Closing the main window closes them all. Working in a
 popped window counts as being at the computer for the idle lock.
@@ -216,7 +230,7 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
   walls and the Logic map its cloud. Each chart has its own **3D** and **Flat** buttons, remembered on this computer,
   and the flat chart always has the exact numbers. Turning the switch off (or on) sets every chart at once. A computer
   with no 3D graphics (WebGL) keeps every chart flat and says why on the 3D button.
-- **VR mode** stays off and greyed out until VR mode is built (section 14).
+- **VR mode**: see [VR mode](#vr-mode) above.
 
 ### Help
 
@@ -341,8 +355,8 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 ## 14. Coming next
 
 Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
-Reactor and the VR test yard); and optional VR with a Meta Quest 3 (a VR mode for the PC's screens in the headset
-through Mixed Reality Link, later room-scale through Meta Horizon Link).
+Reactor and the VR test yard); for VR, the app noticing a connected headset and showing the VR switch up front, and later a room-scale
+view through Meta Horizon Link.
 
 ## Credits
 

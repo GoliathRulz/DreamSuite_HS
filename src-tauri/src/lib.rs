@@ -5,6 +5,7 @@
 //! file's place is fixed by the app. See docs/THREAT-MODEL.md.
 
 mod admin;
+mod health;
 pub mod engine;
 pub mod manifest;
 mod machine;
@@ -677,6 +678,23 @@ async fn popout_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, vie
     Ok(())
 }
 
+/// VR mode's spread: opens the fixed spread sections and sends each to its own screen (popout::spread_plan).
+#[tauri::command]
+async fn vr_spread(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<u32, String> {
+    unlocked(lk.inner())?;
+    let screens = screens_of(&app);
+    let main_on = app.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()).and_then(|m| {
+        screens.iter().find(|s| s.x == m.position().x && s.y == m.position().y).map(|s| s.index)
+    });
+    let plan = popout::spread_plan(&screens, main_on);
+    if plan.is_empty() { return Err("Windows shows no screens right now.".into()); }
+    for (view, screen) in &plan {
+        popout_open(app.clone(), lk.clone(), view.to_string()).await?;
+        popout_place(app.clone(), view.to_string(), *screen)?;
+    }
+    Ok(plan.len() as u32)
+}
+
 /// The screens Windows has now (a Meta Quest's virtual screens through Mixed Reality Link count as screens).
 #[tauri::command]
 fn screens_list(app: tauri::AppHandle) -> Vec<popout::Screen> { screens_of(&app) }
@@ -699,6 +717,71 @@ fn popouts_shown(app: &tauri::AppHandle, shown: bool) {
     for (label, w) in app.webview_windows() {
         if label.starts_with("pop-") { let _ = if shown { w.show() } else { w.hide() }; }
     }
+}
+
+// SELF-HEALING (health.rs): services restarted when they stop, kit and settings re-checked.
+type HealthState = std::sync::Arc<std::sync::Mutex<health::Health>>;
+/// The Admin's port while the user wants it running (set by admin_open, cleared by admin_stop).
+static ADMIN_WANT: std::sync::Mutex<Option<u16>> = std::sync::Mutex::new(None);
+/// How often the kit and the settings are checked again.
+const HEAL_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+fn health_note(app: &tauri::AppHandle, service: &str, what: &str) {
+    if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.note(service, what); } }
+}
+
+/// One pass of the watcher: restarts the Admin when it stopped by itself and is due; every HEAL_EVERY, checks the
+/// live kit again (falling back to the built-in kit) and the settings file.
+fn heal_tick(app: &tauri::AppHandle, last_heal: &mut std::time::Instant) {
+    let now = std::time::Instant::now();
+    let (Some(h), Some(a)) = (app.try_state::<HealthState>(), app.try_state::<AdminState>()) else { return };
+    let want = ADMIN_WANT.lock().ok().and_then(|g| *g);
+    if let Some(port) = want {
+        let alive = a.lock().ok().map(|mut g| g.as_mut().map(|r| r.alive()).unwrap_or(false)).unwrap_or(true);
+        if !alive {
+            let mut hg = match h.lock() { Ok(g) => g, Err(_) => return };
+            if !hg.waiting("admin") { if let Ok(mut g) = a.lock() { *g = None; } hg.stopped("admin", now); }
+            else if hg.due("admin", now) {
+                drop(hg);
+                let run = (|| -> Result<admin::Running, String> {
+                    let kit = kit_dir(app)?; let root = chosen_root(app)?; let node = engine::node_path()?;
+                    let ws = workspace::Workspace::open(&root)?; let p = ws.resolve("projects")?;
+                    admin::start(&node, &kit, &p, Some(port))
+                })();
+                let ok = match run {
+                    Ok(r) => {
+                        let moved = r.port != port;
+                        if moved { if let Ok(mut w) = ADMIN_WANT.lock() { *w = Some(r.port); } if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); } }
+                        if let Ok(mut g) = a.lock() { *g = Some(r); }
+                        Ok(())
+                    }
+                    Err(e) => Err(e),
+                };
+                if let Ok(mut hg) = h.lock() { hg.restarted("admin", ok); }
+            }
+        }
+    }
+    if now.duration_since(*last_heal) >= HEAL_EVERY {
+        *last_heal = now;
+        if let Ok(f) = settings_file(app) { if let Some(what) = health::heal_settings(&f) { health_note(app, "settings", &what); } }
+        let was_live = LIVE_KIT.lock().ok().and_then(|g| g.clone()).flatten().is_some();
+        if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+        let bundled = bundled_kit(app).ok();
+        let now_live = kit_dir(app).ok().zip(bundled).is_some_and(|(k, b)| k != b);
+        if was_live && !now_live { health_note(app, "kit", "the installed kit update failed its check; using the built-in kit"); }
+    }
+}
+
+#[derive(Serialize)]
+struct HealthView { services: Vec<health::ServiceView>, events: Vec<health::Event> }
+
+/// The services' state and the health log, newest first.
+#[tauri::command]
+fn health_view(h: tauri::State<'_, HealthState>, a: tauri::State<'_, AdminState>, sp: tauri::State<'_, SpeechState>) -> Result<HealthView, String> {
+    let admin_up = a.lock().ok().map(|mut g| g.as_mut().map(|r| r.alive()).unwrap_or(false)).unwrap_or(false);
+    let speech_up = sp.lock().ok().map(|mut g| g.engine.as_mut().map(|e| e.alive()).unwrap_or(false)).unwrap_or(false);
+    let g = h.lock().map_err(|_| "health state is broken")?;
+    Ok(HealthView { services: g.view(&["admin", "speech"], &|n| if n == "admin" { admin_up } else { speech_up }), events: g.events() })
 }
 
 // THE ADMIN (admin.rs): the kit's generic ActionHub, for the workspace's project, in a window of its own.
@@ -738,13 +821,15 @@ async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: t
             let run = tauri::async_runtime::spawn_blocking(move || {
                 let ws = workspace::Workspace::open(&root)?;
                 let p = ws.resolve("projects")?;
-                admin::start(&node, &kit, &p)
+                admin::start(&node, &kit, &p, None)
             }).await.map_err(|e| format!("the Admin start stopped: {e}"))??;
             let port = run.port;
             *admin_lock(a.inner())? = Some(run);
             port
         }
     };
+    if let Ok(mut w) = ADMIN_WANT.lock() { *w = Some(port); }
+    if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.reset("admin"); } }
     let url = format!("http://127.0.0.1:{port}/");
     if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
     let target: tauri::Url = url.parse().map_err(|e| format!("bad Admin address: {e}"))?;
@@ -761,6 +846,7 @@ async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: t
 #[tauri::command]
 async fn admin_stop(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
     if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    if let Ok(mut w) = ADMIN_WANT.lock() { *w = None; }
     if let Some(mut r) = admin_lock(a.inner())?.take() { r.stop(); }
     Ok(AdminInfo { running: false, ready: true, reason: None, kit: None, setup_code: None })
 }
@@ -872,12 +958,16 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
     if !speech::installed(&root) { return Err("Samantha's speech engine is not installed.".into()); }
     let node = engine::node_path()?;
     let st = st.inner().clone();
+    let app2 = app.clone();
     let pcm = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
         let mut g = st.lock().map_err(|_| "speech state is broken")?;
         let p = speech::pins();
         let dir = speech::version_dir(&root, &p);
         if !g.checked { speech::verify(&dir, speech::files(&p)?)?; g.checked = true; }
+        let died = g.engine.as_mut().is_some_and(|e| !e.alive());
+        if died { g.engine = None; }
         if g.engine.is_none() { g.engine = Some(speech::Engine::start(&node, &dir)?); }
+        if died { health_note(&app2, "speech", "had stopped; started again"); }
         let r = g.engine.as_mut().ok_or("the speech engine did not start")?.say(&text);
         if r.is_err() { g.engine = None; }
         r
@@ -893,6 +983,15 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
             let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
+            let _ = std::fs::create_dir_all(&dir);
+            let hs: HealthState = std::sync::Arc::new(std::sync::Mutex::new(health::Health::new(Some(dir.join("health.log")))));
+            if let Some(what) = health::heal_settings(&dir.join("settings.json")) { if let Ok(mut h) = hs.lock() { h.note("settings", &what); } }
+            app.manage(hs);
+            let watcher = app.handle().clone();
+            std::thread::spawn(move || {
+                let mut last_heal = std::time::Instant::now();
+                loop { std::thread::sleep(std::time::Duration::from_secs(3)); heal_tick(&watcher, &mut last_heal); }
+            });
             app.manage(state);
             let pending: PendingPlace = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(pending);
@@ -929,7 +1028,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, gate_stats, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

@@ -292,6 +292,9 @@ impl Drop for Engine {
 struct Answer { ok: bool, #[serde(default)] pcm: String, #[serde(default)] error: String }
 
 impl Engine {
+    /// Whether the engine's process is still running.
+    pub fn alive(&mut self) -> bool { matches!(self.child.try_wait(), Ok(None)) }
+
     /// Starts the engine on a checked folder: the bundled Node, the compiled-in script, Node's permission model
     /// (read only the speech folder, no writes, no child processes, no workers; native add-ons allowed because ONNX
     /// Runtime is one), the same short list of variables as every engine run, no window.

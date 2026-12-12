@@ -81,11 +81,12 @@ impl Running {
 
 impl Drop for Running { fn drop(&mut self) { self.stop(); } }
 
-/// Starts the project's Admin on 127.0.0.1 and waits until it answers.
-pub fn start(node: &Path, kit: &Path, project: &Path) -> Result<Running, String> {
+/// Starts the project's Admin on 127.0.0.1 and waits until it answers. A restart asks for the port it had, so an
+/// open Admin window keeps working; another free port is taken when that one is gone.
+pub fn start(node: &Path, kit: &Path, project: &Path, want_port: Option<u16>) -> Result<Running, String> {
     let harness = project.join("harness");
     verify_install(kit, &harness)?;
-    let port = free_port()?;
+    let port = match want_port.filter(|p| TcpListener::bind(("127.0.0.1", *p)).is_ok()) { Some(p) => p, None => free_port()? };
     let mut cmd = Command::new(node);
     cmd.arg(harness.join("admin").join("server.mjs")).current_dir(project).env_clear()
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -193,7 +194,7 @@ mod tests {
         std::fs::write(p.join("package.json"), r#"{"name":"t","private":true}"#).unwrap();
         if !Command::new("git").args(["init", "-q"]).current_dir(&p).status().map(|s| s.success()).unwrap_or(false) { return; }
         assert!(Command::new(&node).arg(kit().join("install.mjs")).arg("--target").arg(&p).output().unwrap().status.success());
-        let mut r = start(&node, &kit(), &p).expect("starts");
+        let mut r = start(&node, &kit(), &p, None).expect("starts");
         assert!(r.alive());
         std::thread::sleep(Duration::from_millis(300));
         assert!(r.setup_code().is_some(), "a new Admin with no owner shows its setup code");

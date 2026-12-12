@@ -504,8 +504,10 @@
             <h3>3D and VR</h3>
             <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
             <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
-            <label class="switch"><input type="checkbox" id="set-vr" disabled> VR mode</label>
-            <p class="hint">Off. VR mode is being built: the app's windows on the screens a Meta Quest 3 shows through Windows Mixed Reality Link. This switch goes live with it, and shows up front when a headset is connected.</p>
+            <label class="switch"><input type="checkbox" id="set-vr"> VR mode</label>
+            <p class="hint">For a Meta Quest 3 showing this computer through Windows Mixed Reality Link, whose virtual screens Windows treats as real screens. On: bigger text and buttons for reading in the headset, charts open in 3D (drag to spin them with the mouse or the controller's pointer), and <strong>Spread to screens</strong> sends Gate health, the Logic map and the Play tester to a screen each. Off: the normal desk layout.</p>
+            <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
+            <p class="hint" id="vr-msg" role="status"></p>
           </div>
         </div>
       </section>

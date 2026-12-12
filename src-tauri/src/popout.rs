@@ -26,6 +26,19 @@ pub fn title(view: &str) -> String {
     format!("DreamSuite: {name}")
 }
 
+/// VR mode's spread (Studio 2 step 8): the sections that go out, one to a screen, when the user asks. Fixed here, so
+/// the page only asks for "the spread", never names windows or places.
+pub const SPREAD: [&str; 3] = ["gate", "map", "play"];
+
+/// Which screen each spread section goes to: the screens other than the one the main window is on first (in a headset
+/// these are Mixed Reality Link's virtual screens), then round again. Nothing when there are no screens.
+pub fn spread_plan(screens: &[Screen], main_on: Option<u32>) -> Vec<(&'static str, u32)> {
+    let mut order: Vec<u32> = screens.iter().filter(|s| Some(s.index) != main_on).map(|s| s.index).collect();
+    if let Some(m) = main_on.filter(|m| screens.iter().any(|s| s.index == *m)) { order.push(m); }
+    if order.is_empty() { return Vec::new(); }
+    SPREAD.iter().enumerate().map(|(i, v)| (*v, order[i % order.len()])).collect()
+}
+
 /// A window's last place, in physical pixels.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Place { pub x: i32, pub y: i32, pub w: u32, pub h: u32, #[serde(default)] pub max: bool }
@@ -51,6 +64,19 @@ pub fn own_page(u: &tauri::Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scr(i: u32, x: i32) -> Screen { Screen { index: i, name: format!("s{i}"), x, y: 0, width: 1920, height: 1080, primary: i == 0 } }
+
+    #[test]
+    fn the_spread_fills_the_other_screens_first() {
+        let three = [scr(0, 0), scr(1, 1920), scr(2, 3840)];
+        assert_eq!(spread_plan(&three, Some(0)), vec![("gate", 1), ("map", 2), ("play", 0)]);
+        let four = [scr(0, 0), scr(1, 1920), scr(2, 3840), scr(3, 5760)];
+        assert_eq!(spread_plan(&four, Some(2)), vec![("gate", 0), ("map", 1), ("play", 3)]);
+        assert_eq!(spread_plan(&[scr(0, 0)], Some(0)), vec![("gate", 0), ("map", 0), ("play", 0)]);
+        assert!(spread_plan(&[], None).is_empty());
+        assert!(SPREAD.iter().all(|v| label(v).is_ok()));
+    }
 
     #[test]
     fn only_listed_sections_pop_out() {

@@ -33,6 +33,8 @@
     "allow-logicmap-view",
     "allow-popout-open",
     "allow-popout-place",
+    "allow-vr-spread",
+    "allow-health-view",
     "allow-screens-list",
     "allow-optional-set",
     "allow-drive-space",
