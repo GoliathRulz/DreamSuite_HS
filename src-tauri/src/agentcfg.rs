@@ -7,6 +7,9 @@
 //!    with `command` and `args`.
 //!  - LM Studio: %USERPROFILE%\.lmstudio\mcp.json (LM Studio docs as quoted in lmstudio-bug-tracker issue 1371), JSON
 //!    `mcpServers` in Cursor's notation.
+//!  - Gemini CLI: ~/.gemini/settings.json, the user scope (google-gemini/gemini-cli docs/tools/mcp-server.md), JSON
+//!    `mcpServers` with command and args; its other settings are kept as they are. No `trust`: Gemini asks before each
+//!    tool call, as its default.
 //! Safety: the agent's folder must already exist (the agent is installed); the file, if there, must parse, must not be a
 //! link and must be under 1 MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the
 //! old file is kept beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
@@ -16,19 +19,20 @@ pub const NAME: &str = "dreamsuite-keys";
 const MAX: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Agent { Claude, Codex, LmStudio }
+pub enum Agent { Claude, Codex, Gemini, LmStudio }
 
 impl Agent {
     pub fn from_id(id: &str) -> Option<Agent> {
-        match id { "claude" => Some(Agent::Claude), "codex" => Some(Agent::Codex), "lmstudio" => Some(Agent::LmStudio), _ => None }
+        match id { "claude" => Some(Agent::Claude), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "lmstudio" => Some(Agent::LmStudio), _ => None }
     }
-    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::LmStudio => "lmstudio" } }
-    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::LmStudio => "LM Studio" } }
+    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
+    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
     /// The agent's folder and settings file, from the OS's own folders (never from the page).
     pub fn place(self) -> Option<(PathBuf, PathBuf)> {
         let (dir, file) = match self {
             Agent::Claude => (dirs::config_dir()?.join("Claude"), "claude_desktop_config.json"),
             Agent::Codex => (dirs::home_dir()?.join(".codex"), "config.toml"),
+            Agent::Gemini => (dirs::home_dir()?.join(".gemini"), "settings.json"),
             Agent::LmStudio => (dirs::home_dir()?.join(".lmstudio"), "mcp.json"),
         };
         let f = dir.join(file);
@@ -54,7 +58,7 @@ fn read_small(f: &Path) -> Result<Option<String>, String> {
 /// The new text of the settings file with our entry set (or None when it is already exactly ours).
 pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::LmStudio => {
+        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
             let mut v: serde_json::Value = match old.map(str::trim).filter(|t| !t.is_empty()) {
                 Some(t) => serde_json::from_str(t).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone. Fix it or use Copy instead.".to_string())?,
                 None => serde_json::json!({}),
@@ -86,7 +90,7 @@ pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<Strin
 /// The command our entry starts, when the file has one.
 pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::LmStudio => {
+        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
             let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "its settings file is not valid JSON".to_string())?;
             Ok(v.get("mcpServers").and_then(|m| m.get(NAME)).map(|e| e.get("command").and_then(|c| c.as_str()).unwrap_or("").to_string()))
         }
@@ -121,7 +125,7 @@ pub fn state(agent: Agent, exe: &str) -> State {
 /// The file's text without our entry (or None when it has none). Everything else is kept.
 pub fn without(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::LmStudio => {
+        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
             let mut v: serde_json::Value = serde_json::from_str(text).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone.".to_string())?;
             let Some(m) = v.get_mut("mcpServers").and_then(|m| m.as_object_mut()) else { return Ok(None) };
             if m.remove(NAME).is_none() { return Ok(None); }
@@ -234,6 +238,9 @@ mod tests {
         assert!(without(Agent::Claude, &back).unwrap().is_none());
         assert!(merged(Agent::Claude, Some(&new), EXE).unwrap().is_none(), "a second press changes nothing");
         assert!(merged(Agent::LmStudio, None, EXE).unwrap().unwrap().contains(NAME));
+        let g = merged(Agent::Gemini, Some(r#"{"theme":"Dracula","mcpServers":{}}"#), EXE).unwrap().unwrap();
+        let gv: serde_json::Value = serde_json::from_str(&g).unwrap();
+        assert!(gv["theme"] == "Dracula" && gv["mcpServers"][NAME]["command"] == EXE && gv["mcpServers"][NAME].get("trust").is_none());
         assert!(merged(Agent::Claude, Some("{not json"), EXE).is_err());
         assert!(merged(Agent::Claude, Some("[1]"), EXE).is_err());
     }
@@ -255,7 +262,7 @@ mod tests {
 
     #[test]
     fn agents_are_a_fixed_list() {
-        for id in ["claude", "codex", "lmstudio"] { assert_eq!(Agent::from_id(id).unwrap().id(), id); }
+        for id in ["claude", "codex", "gemini", "lmstudio"] { assert_eq!(Agent::from_id(id).unwrap().id(), id); }
         assert!(Agent::from_id("../x").is_none());
     }
 }

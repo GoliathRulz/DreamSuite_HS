@@ -599,11 +599,11 @@ fn app_exe() -> Result<String, String> {
     std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).map_err(|e| format!("cannot find the app's own path: {e}"))
 }
 
-/// Connect buttons: for each of the three agents, whether it looks installed and already has dreamsuite-keys. No argument.
+/// Connect buttons: for each of the four agents, whether it looks installed and already has dreamsuite-keys. No argument.
 #[tauri::command]
 fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
     let exe = app_exe()?;
-    Ok([agentcfg::Agent::Claude, agentcfg::Agent::Codex, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
+    Ok([agentcfg::Agent::Claude, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
 }
 
 /// Adds dreamsuite-keys to one agent's own settings file (agentcfg.rs): the page names the agent from a fixed list;

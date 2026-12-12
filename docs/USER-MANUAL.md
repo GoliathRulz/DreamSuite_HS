@@ -416,7 +416,7 @@ it at once.
 
 ## 7b. Letting your agents use your keys
 
-Your agents (Claude Code, Codex, LM Studio) can push a branch, open a pull request, deploy or report a run with your
+Your agents (Claude Code, Codex, Gemini CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
 
 **The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
@@ -432,11 +432,11 @@ sends a command, a file path, an address or a key.
 
 They work on your workspace's projects folder (the project Set it up makes), on its current branch.
 
-**Connecting an agent.** Security, Agent keys lists the Claude desktop app, Codex and LM Studio, each with a light:
+**Connecting an agent.** Security, Agent keys lists the Claude desktop app, Codex, Gemini CLI and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
 starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.codex\config.toml`,
-`%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
+`%USERPROFILE%\.gemini\settings.json`, `%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
 everything else in it alone. **Disconnect** removes only that entry; **Reconnect** points a broken entry back at this
 app. Restart the agent after either. **Test connection** starts the entry's command the way the agent does, does the
 MCP handshake, lists the tools and checks this app answers through it, then says "Test confirmed, operational" or which

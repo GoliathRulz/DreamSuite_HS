@@ -351,7 +351,7 @@
           <p class="hint">Every file your harness writes in its projects' .harness folders is read for key shapes (GitHub, AWS, Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the place, never the key. Rotate a found key at its service, then delete the file.</p>
         </div>
         <div class="card" role="tabpanel" id="sec-p-keys" aria-labelledby="sec-t-keys" tabindex="0" hidden>
-          <p class="hint">Your agents (Claude Code, Codex, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
+          <p class="hint">Your agents (Claude Code, Codex, Gemini CLI, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
           <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
           <h3 class="sec-rb__h">Connect an agent</h3>
           <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step.</p>
@@ -725,7 +725,7 @@
        settings checkbox"). The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
   <dialog class="about vault" id="un-dlg" aria-labelledby="un-h">
     <div class="about__head"><h2 id="un-h">Uninstall DreamSuite</h2></div>
-    <p class="hint">This removes the app and puts your computer back as it was. The dreamsuite-keys entries the app added to your agents' settings (Claude, Codex, LM Studio) are always removed. Then choose what to keep:</p>
+    <p class="hint">This removes the app and puts your computer back as it was. The dreamsuite-keys entries the app added to your agents' settings (Claude, Codex, Gemini CLI, LM Studio) are always removed. Then choose what to keep:</p>
     <form id="un-form" class="form">
       <label class="check"><input type="checkbox" id="un-data" checked> Keep my data: the DreamSuite workspace folder (projects, runs, backups) and the encrypted key vault</label>
       <p class="sub" id="un-ws"></p>
@@ -761,6 +761,7 @@
       <button type="button" role="tab" data-agent="desk" aria-selected="true">Claude desktop app</button>
       <button type="button" role="tab" data-agent="claude" aria-selected="false">Claude Code</button>
       <button type="button" role="tab" data-agent="codex" aria-selected="false">Codex</button>
+      <button type="button" role="tab" data-agent="gemini" aria-selected="false">Gemini CLI</button>
       <button type="button" role="tab" data-agent="lms" aria-selected="false">LM Studio</button>
     </div>
     <div class="connect__pane" data-agent="desk">
@@ -791,6 +792,17 @@
         <li>Or add it to Codex's settings file by hand (<code>%USERPROFILE%\.codex\config.toml</code>):
           <div class="connect__code"><pre id="cn-codex-toml"></pre><button type="button" class="ghost" data-copy="cn-codex-toml">Copy</button></div></li>
         <li>Check it: type <code>codex mcp list</code>. Inside Codex, <code>/mcp</code> shows the servers it started.</li>
+      </ol>
+    </div>
+    <div class="connect__pane" data-agent="gemini" hidden>
+      <ol class="connect__steps">
+        <li>Open a terminal: press the Windows key, type <strong>PowerShell</strong> and press Enter.</li>
+        <li>Copy this whole line and paste it into the terminal, then press Enter:
+          <div class="connect__code"><pre id="cn-gemini"></pre><button type="button" class="ghost" data-copy="cn-gemini">Copy</button></div>
+          <code>-s user</code> makes it work in every project.</li>
+        <li>Or add it to Gemini CLI's settings file by hand (<code>%USERPROFILE%\.gemini\settings.json</code>). If it already has <code>"mcpServers"</code>, copy only the <code>"dreamsuite-keys": {...}</code> part into it:
+          <div class="connect__code"><pre id="cn-gemini-json"></pre><button type="button" class="ghost" data-copy="cn-gemini-json">Copy</button></div></li>
+        <li>Start <code>gemini</code> again. Inside it, <code>/mcp</code> lists <strong>dreamsuite-keys</strong>. Gemini CLI asks you before each tool call; leave it that way.</li>
       </ol>
     </div>
     <div class="connect__pane" data-agent="lms" hidden>

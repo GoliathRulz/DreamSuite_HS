@@ -2334,7 +2334,8 @@
     }
     // HOW TO CONNECT (Goliath 2026-12-12): one popup, a tab per agent, each command built from the app's own path.
     // Claude Code and Codex: their documented `mcp add <name> -- <command>`; Codex config.toml table; LM Studio follows
-    // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp).
+    // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp); Gemini CLI `gemini mcp add -s user <name> <command> [args]`
+    // and its settings.json mcpServers (google-gemini/gemini-cli docs/tools/mcp-server.md), no `trust`, so it still asks.
     function connectFill(cmd) {
       const exe = String(cmd || '').replace(/\s+--mcp$/, '').replace(/^"|"$/g, '');
       if (!exe) return;
@@ -2342,6 +2343,8 @@
       $('cn-codex').textContent = 'codex mcp add dreamsuite-keys -- "' + exe + '" --mcp';
       $('cn-codex-toml').textContent = "[mcp_servers.dreamsuite-keys]\ncommand = '" + exe + "'\nargs = [\"--mcp\"]";
       $('cn-desk').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
+      $('cn-gemini').textContent = 'gemini mcp add -s user dreamsuite-keys "' + exe + '" --mcp';
+      $('cn-gemini-json').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
       $('cn-lms').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
     }
     // CONNECT BUTTONS (Goliath 2026-12-12): a light per agent (grey not set up, green connected, red broken with the
@@ -2386,6 +2389,7 @@
     const RESTART = {
       claude: ['Right-click the Claude icon by the clock (in the taskbar\'s hidden icons if you do not see it) and press Quit. Closing the window is not enough.', 'Open Claude again from the Start menu.'],
       codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
+      gemini: ['Close every Gemini CLI session that is running (type /quit, or close its terminal).', 'Start gemini again. Type /mcp: dreamsuite-keys should be listed.'],
       lmstudio: ['Quit LM Studio fully (its icon by the clock, then Quit).', 'Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat\'s tools.'],
     };
     // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
