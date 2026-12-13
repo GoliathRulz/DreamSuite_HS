@@ -53,7 +53,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); the **mission picker**; **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the **Menu**. The engine's state lives in one place, the status bar at the bottom |
-| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Catalogue, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
+| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Catalogue, Data, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -661,7 +661,20 @@ The nine built-in pages stay.
 newest first, read from its `.git` folder with nothing run. With a GitHub repository linked, each opens its release
 page on github.com. Mission Control and Gate health already show the mission on board, from its own run book.
 
-Ports and backups come in the next steps of Missions.
+### Data and backups
+
+**Data** (Workspace in the side menu) shows what the mission on board keeps:
+
+- **Run book:** the mission's `.harness-console/console.json`, read only. Counts of runs, passes, fails, gate runs and
+  deploys (runner keys counted, never shown), and its runs 25 a page, newest first, filtered by kind, result, where it
+  ran, or a search of branch, title, pull request, commit or check name.
+- **Backups:** **Back it up now** copies the mission folder into `backups/<mission-id>/` with a SHA-256 for every file
+  (node_modules, target, dist, .harness-local and links left out); the newest five are kept. **Test restore** unpacks
+  one beside it, checks every file and removes it again, and records the result. **Restore into quarantine** needs a
+  2FA Auth Code and never overwrites: it unpacks into `quarantine/restored/` for you to copy back what you need.
+- **The app's own data:** the app data folder's files and folders by name and size only; the vault is never read.
+
+A block of ports for each mission comes next.
 
 ## 11. How the app keeps you safe
 

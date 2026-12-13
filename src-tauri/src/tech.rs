@@ -56,7 +56,9 @@ pub struct Page {
 }
 
 /// Reads one page's front matter (`key: value` lines between two `---` lines) and its body.
+/// A Windows checkout may turn the line ends into CRLF, so they are made plain first.
 fn parse(text: &str, origin: &str) -> Option<Page> {
+    let text = text.replace("\r\n", "\n");
     let rest = text.strip_prefix("---\n")?;
     let (head, body) = rest.split_once("\n---\n")?;
     let get = |k: &str| head.lines().find_map(|l| l.strip_prefix(&format!("{k}: "))).unwrap_or("").trim().to_string();
@@ -246,6 +248,7 @@ mod tests {
         assert!(ask(&f, "Express", "pip", "express", "4.19.2", "MIT", "x", "m1").is_err());
         assert!(ask(&f, "Express", "npm", "express; rm", "4.19.2", "MIT", "x", "m1").is_err());
         let r = ask(&f, "Express", "npm", "express", "4.19.2", "MIT", "A small web server", "m1").unwrap();
+        assert!(parse("---\r\nid: x\r\nname: X\r\n---\r\nbody\r\n", "built in").is_some(), "CRLF pages read too");
         assert_eq!(r.id, "express");
         // No threat model row yet: the check fails and approval is refused.
         let c = run_checks(&r, &d.join("m"), Ok(vec![]));

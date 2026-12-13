@@ -17,6 +17,7 @@
   <script src="app.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="tech.js" defer></script>
+  <script src="data.js" defer></script>
   <script src="briefings.js" defer></script>
   <script src="brief.js" defer></script>
 </head>
@@ -82,6 +83,7 @@
       <div class="nav__items" id="grp-work">
         <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
         <button type="button" class="nav__b" data-go="tech" data-tone="lav" title="Catalogue"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l9 5-9 5-9-5z"/><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></span><span class="nav__l">Catalogue</span></button>
+        <button type="button" class="nav__b" data-go="data" data-tone="teal" title="Data"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/><path d="M4 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="nav__l">Data</span></button>
         <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
         <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
       </div>
@@ -622,6 +624,37 @@
             <p class="hint">Connect adds only a dreamsuite-keys entry to that agent's own settings file and keeps a copy of the file as it was (<code>.dreamsuite-backup</code> beside it). Disconnect removes only that entry. Restart the agent after either. Test connection starts the entry's command the way the agent does and checks this app answers through it.</p>
             <div id="sec-key-health"></div>
           </div>
+        </div>
+      </section>
+      <!-- DATA (Missions plan step 5): what the mission's run book holds, a read-only look at its runs, its backups
+           (make, test restore, restore into quarantine) and the app's own data folder by name and size. -->
+      <section class="view data" data-view="data" aria-labelledby="data-h" hidden>
+        <h2 class="sr" id="data-h">Data</h2>
+        <section class="card tech__intro" aria-labelledby="dt-book-h">
+          <div class="launch__head"><h3 id="dt-book-h">Run book</h3><span class="launch__n" id="dt-book-n"></span></div>
+          <p class="hint" id="dt-book-where"></p>
+          <ul class="dt__kpis" id="dt-kpis"></ul>
+          <form class="form dt__q" id="dt-q">
+            <label>Kind <select id="dt-kind"><option value="all">All</option><option value="precheck">Precheck</option><option value="gate">Gate</option></select></label>
+            <label>Result <select id="dt-result"><option value="all">All</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="running">Running</option><option value="cancelled">Cancelled</option><option value="skipped">Skipped</option></select></label>
+            <label>Where <select id="dt-place"><option value="all">All</option><option value="local">This PC</option><option value="own-runner">Own runner</option><option value="cloud">Cloud</option><option value="hosted">Hosted</option></select></label>
+            <label>Search <input id="dt-text" maxlength="60" placeholder="branch, title, PR, commit or check"></label>
+          </form>
+          <div class="dt__wrap"><table class="dt__table" id="dt-table"><thead><tr><th>Started</th><th>Kind</th><th>Where</th><th>Result</th><th>Time</th><th>Change</th><th>Failed checks</th></tr></thead><tbody id="dt-rows"></tbody></table></div>
+          <div class="pager dt__pager"><button type="button" class="ghost" id="dt-prev">Back a page</button><span id="dt-page"></span><button type="button" class="ghost" id="dt-next">Next page</button></div>
+        </section>
+        <div class="dt__two">
+          <section class="card tech__intro" aria-labelledby="dt-bk-h">
+            <div class="launch__head"><h3 id="dt-bk-h">Backups</h3><span class="launch__n" id="dt-bk-n"></span><button type="button" id="dt-bk-make">Back it up now</button></div>
+            <p class="hint" id="dt-bk-rule"></p>
+            <ul class="tech__reqs" id="dt-bk-list"></ul>
+            <p class="hint" id="dt-bk-msg" role="status"></p>
+          </section>
+          <section class="card tech__intro" aria-labelledby="dt-app-h">
+            <div class="launch__head"><h3 id="dt-app-h">The app's own data</h3></div>
+            <p class="hint" id="dt-app-where"></p>
+            <ul class="dt__app" id="dt-app"></ul>
+          </section>
         </div>
       </section>
       <!-- CATALOGUE (Missions plan step 3): the tech every mission may use, one page each, and the one path new tech

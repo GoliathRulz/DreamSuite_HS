@@ -33,6 +33,7 @@ mod quick;
 mod missions;
 mod stack;
 mod tech;
+mod backup;
 pub mod workspace;
 
 use serde::Serialize;
@@ -716,6 +717,88 @@ async fn mission_release_open(app: tauri::AppHandle, lk: tauri::State<'_, LockSt
         missions::release_link(&ws, &id, &tag)
     }).await.map_err(|e| format!("the link stopped: {e}"))??;
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// One file or folder of the app's own data, by name and size only; contents are never read here.
+#[derive(Serialize)]
+struct AppDataItem { name: String, kind: String, bytes: u64 }
+
+#[derive(Serialize)]
+struct DataView { mission: Option<String>, book: serde_json::Value, backups: Vec<backup::Entry>, keep: usize, skip: Vec<String>, app: Vec<AppDataItem>, app_dir: String }
+
+/// Size of a folder's plain files, links left out, at most 100,000 entries looked at.
+fn dir_bytes(p: &std::path::Path) -> u64 {
+    let (mut total, mut seen, mut stack) = (0u64, 0usize, vec![p.to_path_buf()]);
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            seen += 1; if seen > 100_000 { return total; }
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() { stack.push(e.path()); } else if t.is_file() { total += e.metadata().map(|m| m.len()).unwrap_or(0); }
+        }
+    }
+    total
+}
+
+/// The Data page (Missions plan step 5): the picked mission's run book (counts and one filtered page of runs), its
+/// backups, and the app's own data folder by name and size. Read only; the query is checked before it is used.
+#[tauri::command]
+async fn data_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, query: engine::DataQuery) -> Result<DataView, String> {
+    unlocked(&lk)?;
+    query.check()?;
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    let data_dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let book = engine::data_view(&node, &kit, &ws, &query)?;
+        let mission = workspace::mission();
+        let backups = match &mission { Some(id) => backup::list(&ws, id)?, None => vec![] };
+        let mut items = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&data_dir) {
+            for e in rd.flatten() {
+                let Ok(t) = e.file_type() else { continue };
+                if t.is_symlink() { continue; }
+                let name = e.file_name().to_string_lossy().into_owned();
+                if t.is_dir() { items.push(AppDataItem { bytes: dir_bytes(&e.path()), name, kind: "folder".into() }); }
+                else { items.push(AppDataItem { bytes: e.metadata().map(|m| m.len()).unwrap_or(0), name, kind: "file".into() }); }
+            }
+        }
+        items.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(DataView { mission, book, backups, keep: backup::KEEP, skip: backup::SKIP.iter().map(|s| s.to_string()).collect(), app: items, app_dir: data_dir.display().to_string() })
+    }).await.map_err(|e| format!("the data read stopped: {e}"))?
+}
+
+/// The mission on board, or a plain refusal when none is picked.
+fn on_board() -> Result<String, String> { workspace::mission().ok_or_else(|| "Board a mission first (Missions).".to_string()) }
+
+/// Makes a backup of the mission on board now.
+#[tauri::command]
+async fn backup_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<backup::Entry, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    tauri::async_runtime::spawn_blocking(move || backup::make(&workspace::Workspace::open(&chosen_root(&app)?)?, &id))
+        .await.map_err(|e| format!("the backup stopped: {e}"))?
+}
+
+/// Test-restores one of the mission's backups into a scratch folder, checks every file and removes the folder.
+#[tauri::command]
+async fn backup_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, name: String) -> Result<backup::Entry, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    tauri::async_runtime::spawn_blocking(move || backup::test(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name))
+        .await.map_err(|e| format!("the test restore stopped: {e}"))?
+}
+
+/// Restores a backup into quarantine/restored/, never over the mission, after a fresh 2FA Auth Code.
+#[tauri::command]
+async fn backup_restore(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || backup::restore(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name))
+        .await.map_err(|e| format!("the restore stopped: {e}"))?
 }
 
 /// Gate health for the dashboard: pass and fail per day, speed per day and the KPIs, from the project's own run book.
@@ -2016,7 +2099,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

@@ -358,6 +358,7 @@
   const VIEWS = {
     home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
     missions: ['Missions', 'Your projects as ships in the hangar: board one and every screen shows it.', 'hangar', 'Each mission has its own folder and card. Board a ship to switch every screen to it.'],
+    data: ['Data', 'What the mission keeps: its run book, its backups and the app\'s own data.', 'hangar', 'Test-restore a backup now and then: a backup only counts once it has come back whole.'],
     tech: ['Catalogue', 'The tech every mission may use, and the one path new tech takes in.', 'hangar', 'New tech gets a page, passes its checks and waits for your 2FA Auth Code.'],
     run: ['Failed run', 'The newest failed run: which checks failed, their last lines and the rules they name.', 'sea', 'Read the last lines first; a rule named there opens in Rules.'],
     brief: ['Mission Briefing', 'Every release: what it does, what changed, how it was validated and quality checked.', 'night', 'The newest release is on top. Known hazards lists anything that shipped with a known limit.'],

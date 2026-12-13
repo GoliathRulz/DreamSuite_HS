@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-view"
+description = "Enables the data_view command without any pre-configured scope."
+commands.allow = ["data_view"]
+
+[[permission]]
+identifier = "deny-data-view"
+description = "Denies the data_view command without any pre-configured scope."
+commands.deny = ["data_view"]

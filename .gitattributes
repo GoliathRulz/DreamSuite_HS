@@ -2,3 +2,4 @@
 # (a Windows checkout with core.autocrlf would, and the manifest check then refuses every file).
 kit/** -text
 ui/vendor/** -text
+src-tauri/tech/** -text

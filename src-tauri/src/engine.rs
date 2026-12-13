@@ -6,7 +6,7 @@
 
 use crate::manifest;
 use crate::workspace::Workspace;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -209,6 +209,48 @@ pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json:
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), GATE_STATS.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the gate count gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
+}
+
+const DATA_VIEW: &str = include_str!("../engine/data-view.mjs");
+
+/// The Data page's query: fixed words for kind, result and place, a short search text and a page number.
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct DataQuery {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub result: String,
+    #[serde(default)]
+    pub place: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub page: u32,
+}
+
+impl DataQuery {
+    /// Checks every field against its fixed words or limits before the script sees the query.
+    pub fn check(&self) -> Result<(), String> {
+        let one = |v: &str, ok: &[&str], what: &str| if v.is_empty() || ok.contains(&v) { Ok(()) } else { Err(format!("pick a {what} from the list")) };
+        one(&self.kind, &["all", "precheck", "gate"], "kind")?;
+        one(&self.result, &["all", "pass", "fail", "cancelled", "skipped", "running"], "result")?;
+        one(&self.place, &["all", "local", "cloud", "own-runner", "hosted"], "place")?;
+        if self.text.chars().count() > 60 || self.text.chars().any(|c| c.is_control()) { return Err("the search is too long or holds control characters".into()); }
+        if self.page > 10_000 { return Err("that page is past the end".into()); }
+        Ok(())
+    }
+}
+
+/// The Data page: counts of what the mission's run book holds and one page of its runs, filtered. Read only.
+pub fn data_view(node: &Path, kit: &Path, ws: &Workspace, q: &DataQuery) -> Result<serde_json::Value, String> {
+    q.check()?;
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.project()?;
+    let qj = serde_json::to_string(q).map_err(|e| e.to_string())?;
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), DATA_VIEW.as_ref(), kit.as_os_str(), target.as_os_str(), qj.as_ref()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the data read gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the data read could not be read: {e}"))
 }
 
 const HOME_VIEW: &str = include_str!("../engine/home-view.mjs");
@@ -507,6 +549,15 @@ mod tests {
 
     /// Home's summary with no run book: found false, every count zero, no focus for the rocket.
     #[test]
+    fn data_queries_take_only_fixed_words() {
+        let ok = DataQuery { kind: "gate".into(), result: "fail".into(), place: "all".into(), text: "export".into(), page: 2 };
+        assert!(ok.check().is_ok());
+        for bad in [DataQuery { kind: "--eval".into(), ..ok.clone() }, DataQuery { result: "x".into(), ..ok.clone() }, DataQuery { text: "a\nb".into(), ..ok.clone() }, DataQuery { page: 99_999, ..ok.clone() }] {
+            assert!(bad.check().is_err());
+        }
+    }
+
+    #[test]
     fn home_view_with_no_runs_has_no_focus() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
         let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
@@ -517,6 +568,10 @@ mod tests {
         assert_eq!(v["found"], serde_json::json!(false));
         for k in ["runs", "active", "inFlight", "fixing"] { assert_eq!(v[k], serde_json::json!(0), "{k}"); }
         assert!(v["focus"].is_null());
+        let d = data_view(&node, &kit, &ws, &DataQuery { kind: "all".into(), result: "fail".into(), place: String::new(), text: "x".into(), page: 0 }).unwrap();
+        assert_eq!(d["found"], serde_json::json!(false));
+        assert_eq!(d["runs"], serde_json::json!(0));
+        assert_eq!(d["pages"], serde_json::json!(1));
         let _ = std::fs::remove_dir_all(&root);
     }
 }
