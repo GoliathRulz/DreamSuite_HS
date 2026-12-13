@@ -190,6 +190,8 @@
     });
     $('mi-train').addEventListener('click', () => { if (window.SamStage && window.SamStage.train) window.SamStage.train('m-mtrain'); });
     document.addEventListener('linetab', (e) => { if (e.detail === 'missions') load(); });
+    // Set it up can make the first mission itself; the toolbar picker reloads when it does.
+    document.addEventListener('missions-changed', load);
     load();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();

@@ -65,11 +65,27 @@ const active = runs.filter((r) => r.result === 'running' && t - Date.parse(r.sta
 const inFlight = after.length;
 const fixing = list.filter((b) => b.light === 'red').length;
 const lastLive = liveIdx === -1 ? null : { title: String(list[liveIdx].title).slice(0, 120), at: list[liveIdx].stages.live.at || list[liveIdx].at };
+// THE FAILED-RUN JOURNEY (usability review, 2026-12-12: "a user sees a failed gate on Home, opens the failed check,
+// reads the relevant log lines, and follows the cited rule"): the newest failed run, its failed suites with their last
+// lines (as the book keeps them, 30 days) and the rule ids those lines name. Key shapes are masked here, before the
+// window ever sees them (the same shapes the Security scan looks for, plus private key blocks).
+const KEYS = [/\bgh[pos]_[A-Za-z0-9]{36}\b/g, /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g, /\bAKIA[0-9A-Z]{16}\b/g, /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, /\bsk-[A-Za-z0-9_-]{20,}\b/g, /\bre_[A-Za-z0-9_]{20,}\b/g, /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g];
+// Masks anything shaped like a key in one log line.
+const mask = (line) => KEYS.reduce((l, re) => l.replace(re, '[hidden: looks like a key]'), String(line));
+const RULE_ID = /\b[A-Z]{1,3}-\d{1,4}\b/g;
+const failRun = runs.filter((r) => r.result === 'fail').sort((a, b) => Date.parse(b.started) - Date.parse(a.started))[0] || null;
+const lastFail = failRun ? (() => {
+  const suites = (failRun.suites || []).filter((x) => x.r === 'fail').slice(0, 8).map((x) => ({ s: x.s, sec: x.sec ?? null, tail: (x.tail || []).slice(-30).map(mask) }));
+  const rules = [...new Set(suites.flatMap((x) => x.tail.join('\n').match(RULE_ID) || []))].slice(0, 12);
+  return { kind: failRun.kind, started: failRun.started, seconds: failRun.seconds ?? null, why: failRun.why || '', branch: failRun.git.branch, commit: failRun.git.commit ? String(failRun.git.commit).slice(0, 7) : null,
+    subject: failRun.git.subject, pr: failRun.git.pr ?? null, machine: failRun.where.machine, suites, rules };
+})() : null;
 process.stdout.write(JSON.stringify({
   found, runs: runs.length,
   active, inFlight, fixing,
   needs: { red: needs.filter((n) => n.level === 'red').length, amber: needs.filter((n) => n.level === 'amber').length, all: needs.length },
   items: needs.filter((n) => n.level !== 'grey').slice(0, 5).map((n) => ({ level: n.level, title: String(n.title).slice(0, 200), act: String(n.act).slice(0, 300) })),
   week: { runs: st.week.runs, passRate: st.week.passRate },
-  lastLive, focus, flights, main, shipped,
+  lastLive, focus, flights, main, shipped, lastFail,
 }) + '\n');

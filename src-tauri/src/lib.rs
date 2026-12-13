@@ -80,8 +80,15 @@ fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let bundled = bundled_kit(app)?;
     let mut cache = LIVE_KIT.lock().map_err(|_| "kit state is broken")?;
     if cache.is_none() {
-        let live = live_dir(app).ok().filter(|d| d.join("CURRENT").exists())
-            .and_then(|d| install::check_live(&bundled, &d, updates::UPDATE_PUBKEY).ok());
+        // After an app update the live kit may sit on the old built-in kit: refresh_live rebuilds it on the new one
+        // from the installed, re-checked release, or falls back to the built-in kit.
+        let live = match (live_dir(app).ok().filter(|d| d.join("CURRENT").exists()), content_dir(app).ok()) {
+            (Some(d), Some(store)) => match install::refresh_live(&bundled, &store, &d, updates::UPDATE_PUBKEY) {
+                Ok(install::Refresh::Fine(k)) | Ok(install::Refresh::Rebuilt(k)) => Some(k),
+                _ => None,
+            },
+            _ => None,
+        };
         *cache = Some(live);
     }
     Ok(cache.clone().flatten().unwrap_or(bundled))
@@ -343,15 +350,21 @@ async fn vault_recovery_new(lk: tauri::State<'_, LockState>, v: tauri::State<'_,
 /// "Set it up" (Phase 1): does the kit's setup steps for the user. It writes into their project, so it needs the vault
 /// open and a fresh authenticator code; the code is checked first, then the vault is let go while the steps run.
 #[tauri::command]
-async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
+async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, a: tauri::State<'_, AdminState>, job: engine::SetupJob, code: String) -> Result<engine::SetupResult, String> {
     unlocked(&lk)?;
     job.check()?;
+    if workspace::mission().is_none() { admin_idle(a.inner())?; }
     vault_job(v, move |v| v.step_up(&code)).await?;
     let kit = kit_dir(&app)?;
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&root)?;
+        // No mission picked: setup makes (or reuses) one named after the project, so git starts in projects/<id>.
+        if workspace::mission().is_none() {
+            let c = missions::for_setup(&ws, &job.project)?;
+            mission_save(&app, &c.id)?;
+        }
         engine::setup(&node, &kit, &ws, &job)
     })
     .await
@@ -1440,8 +1453,14 @@ async fn security_run(app: tauri::AppHandle) -> Result<security::Report, String>
             Err(e) => security::Check { name: "Built-in kit".into(), ok: false, detail: e, files: 0 },
         });
         if let Ok(live) = live_dir(&app) { if live.join("CURRENT").exists() {
-            checks.push(match install::check_live(&bundled, &live, updates::UPDATE_PUBKEY) {
-                Ok(_) => security::Check { name: "Installed update".into(), ok: true, detail: "signed by the owner's key, every file matches".into(), files: 0 },
+            let store = content_dir(&app)?;
+            checks.push(match install::refresh_live(&bundled, &store, &live, updates::UPDATE_PUBKEY) {
+                Ok(install::Refresh::Fine(_)) => security::Check { name: "Installed update".into(), ok: true, detail: "signed by the owner's key, every file matches".into(), files: 0 },
+                Ok(install::Refresh::Rebuilt(_)) => {
+                    if let Ok(mut c) = LIVE_KIT.lock() { *c = None; }
+                    security::Check { name: "Installed update".into(), ok: true, detail: "rebuilt on the app's new built-in kit after the app update; signed by the owner's key, every file matches".into(), files: 0 }
+                }
+                Ok(install::Refresh::Superseded) => security::Check { name: "Installed update".into(), ok: true, detail: "the app's built-in kit now carries an Amazing3D as new as the installed update, so the built-in one is used".into(), files: 0 },
                 Err(e) => security::Check { name: "Installed update".into(), ok: false, detail: format!("{e}; the built-in kit is used"), files: 0 },
             });
         } }

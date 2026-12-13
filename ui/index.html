@@ -40,11 +40,11 @@
       <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
       <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
-      <span class="pill" id="engine-state" data-state="busy">Checking</span>
       <details class="menu" id="menu">
         <summary class="menu__btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</summary>
         <div class="menu__list" role="menu">
           <button type="button" role="menuitem" id="about-open" aria-haspopup="dialog">About DreamSuite Harness Studio</button>
+          <button type="button" role="menuitem" id="menu-updates">Check for updates</button>
           <a role="menuitem" href="help.html">Help and user's manual</a>
           <button type="button" role="menuitem" id="menu-sam">Talk to Samantha</button>
           <a role="menuitem" href="help.html#he-what">Harness Engineering and RHE</a>
@@ -61,31 +61,37 @@
   <div class="frame">
     <nav class="sidenav" id="sidenav" aria-label="Sections">
       <div class="nav__top"><button type="button" class="nav__fold" id="nav-fold" aria-label="Narrow the menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-over" data-grp="over"><span>Overview</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <div class="nav__items" id="grp-over">
+      <!-- Home, Runs, Quality, Workspace, System (usability review, 2026-12-12; Goliath's card "regroup later", built
+           2026-12-13 on his word "implement the rest"), with Settings and Help at the bottom. -->
+      <div class="nav__items nav__solo">
         <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
-        <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
-        <button type="button" class="nav__b" data-go="brief" data-tone="teal" title="Mission Briefing"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h12v18H6z"/><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3M15 16l1.5 1.5L19 15"/></svg></span><span class="nav__l">Mission Briefing</span></button>
-        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
       </div>
-      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs and the line</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-runs">
-        <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
+        <button type="button" class="nav__b" data-go="map" data-tone="teal" title="Logic map"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="12" cy="6" r="2.5"/><path d="M12 8.5v3M10 13l-3.5 3M14 13l3.5 3"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="13" r="1.8"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/></svg></span><span class="nav__l">Logic map</span></button>
         <button type="button" class="nav__b" data-go="devices" data-tone="teal" title="Device review"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 6h12v10H3zM17 9h4v10h-4z"/><path d="M3 6h12v10H3zM7 20h4M9 16v4M17 9h4v10h-4zM19 16h.01"/></svg></span><span class="nav__l">Device review</span></button>
         <button type="button" class="nav__b" data-go="play" data-tone="teal" title="Play tester"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3z"/><path d="M6 8h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5.2 2L14 14h-4l-1.8 2A3 3 0 0 1 3 14v-3a3 3 0 0 1 3-3zM8 10v3M6.5 11.5h3M15.5 11h.01M17.5 12.5h.01"/></svg></span><span class="nav__l">Play tester</span></button>
-        <button type="button" class="nav__b" data-go="map" data-tone="teal" title="Logic map"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="12" cy="6" r="2.5"/><path d="M12 8.5v3M10 13l-3.5 3M14 13l3.5 3"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="13" r="1.8"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/></svg></span><span class="nav__l">Logic map</span></button>
       </div>
-      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-rules" data-grp="rules"><span>Rules</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <div class="nav__items" id="grp-rules">
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-quality" data-grp="quality"><span>Quality</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-quality">
+        <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
         <button type="button" class="nav__b" data-go="rules" data-tone="lav" title="Rules"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h9l3 3v15H6z"/><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4"/></svg></span><span class="nav__l">Rules</span></button>
-        <button type="button" class="nav__b" data-go="rel" data-tone="lav" title="Releases"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 8l8-4 8 4-8 4z"/><path d="M4 8l8-4 8 4-8 4zM4 13l8 4 8-4M4 18l8 4 8-4"/></svg></span><span class="nav__l">Releases</span></button>
       </div>
-      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-tools" data-grp="tools"><span>Tools</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <div class="nav__items" id="grp-tools">
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-work" data-grp="work"><span>Workspace</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-work">
+        <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
+        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
         <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
+      </div>
+      <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-system" data-grp="system"><span>System</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-system">
         <button type="button" class="nav__b" data-go="pc" data-tone="gold" title="This machine"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 5h18v11H3z"/><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span class="nav__l">This machine</span></button>
         <button type="button" class="nav__b" data-go="sec" data-tone="gold" title="Security"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg></span><span class="nav__l">Security</span></button>
         <button type="button" class="nav__b" data-go="keys" data-tone="gold" title="Keys and vault"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M15 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z"/></svg></span><span class="nav__l">Keys and vault</span></button>
+        <button type="button" class="nav__b" data-go="rel" data-tone="lav" title="Kit releases"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 8l8-4 8 4-8 4z"/><path d="M4 8l8-4 8 4-8 4zM4 13l8 4 8-4M4 18l8 4 8-4"/></svg></span><span class="nav__l">Kit releases</span></button>
+        <button type="button" class="nav__b" data-go="brief" data-tone="teal" title="Mission Briefing"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h12v18H6z"/><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3M15 16l1.5 1.5L19 15"/></svg></span><span class="nav__l">Mission Briefing</span></button>
+      </div>
+      <div class="nav__items nav__solo nav__foot">
         <button type="button" class="nav__b" data-go="settings" data-tone="lav" title="Settings"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.7 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.7-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.7-1l.3-2h4l.3 2a7 7 0 0 1 1.7 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z"/></svg></span><span class="nav__l">Settings</span></button>
         <button type="button" class="nav__b" data-go="help" data-tone="gold" title="Help"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg></span><span class="nav__l">Help</span></button>
       </div>
@@ -151,11 +157,14 @@
           </div>
         </div>
         <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
+        <!-- One next action, picked from where setup stands (usability review, 2026-12-12; built 2026-12-13). -->
+        <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
         <dl class="facts">
           <dt>Kit</dt><dd id="kit">...</dd>
           <dt>Node</dt><dd id="node">...</dd>
           <dt>Workspace</dt><dd class="ws-row"><span id="workspace">...</span> <button type="button" class="linkish" id="ws-change" aria-haspopup="dialog">Change</button></dd>
         </dl>
+        <p class="warn-line" id="ws-onedrive" hidden>Your workspace is inside OneDrive. OneDrive syncs every file git writes while it works, which can cause sync conflicts in a project. A folder outside OneDrive, such as one on a data drive, is safer. <button type="button" class="linkish" id="ws-onedrive-change">Choose another folder</button></p>
         <p class="error" id="error" hidden></p>
         <div class="setup-actions">
           <button type="button" id="recheck">Check again</button>
@@ -167,9 +176,10 @@
              every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
         <form class="auto" id="auto" hidden>
           <h3>Let the app do it</h3>
-          <p class="auto__lead">Step 1: open your key vault. Step 2: answer four questions. Step 3: press Set it up. The app does six of the nine steps below for you.</p>
+          <p class="auto__lead">The app has filled in the answers for you. Type your 2FA Auth Code and press Set it up: it does six of the nine steps below by itself and then tells you the few that need you.</p>
           <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
-          <p class="hint">Answer these and press <strong>Set it up</strong>: the app makes the project folder, installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
+          <p class="hint">Set it up makes the project folder (a git repository), installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
+          <details class="auto__answers" id="a-answers"><summary>The answers, filled in for you: <span id="a-sum"></span> (change them)</summary>
           <div class="auto__grid">
             <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
             <label>Main branch<input id="a-branch" maxlength="100" value="main" pattern="[A-Za-z0-9._/-]{1,100}" autocomplete="off" spellcheck="false" required></label>
@@ -181,8 +191,9 @@
             </select></label>
           </div>
           <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, about 20 seconds)</label>
+          </details>
           <div class="auto__go">
-            <label>Code from your authenticator app<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+            <label>2FA Auth Code<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
             <button type="submit" class="go" id="a-run">Set it up</button>
           </div>
         </form>
@@ -217,12 +228,12 @@
       <p class="hint" id="gate-empty" hidden>No runs yet. Once your harness reports its prechecks and gate runs, this shows the pass rate, the speed and the slowest checks, day by day.</p>
       <div id="gate-charts" hidden>
         <figure class="chart">
-          <figcaption class="chart__head"><strong>Passed and failed runs, per day, last 14 days</strong>
+          <figcaption class="chart__head"><strong>Passed and failed runs, per day, last 14 days</strong> <span class="chart__scope" id="qc-scope"></span>
             <span class="legend"><span class="key key--pass"></span>Passed <span class="key key--fail"></span>Failed</span></figcaption>
           <svg id="qc-chart" viewBox="0 0 400 132" role="img" aria-labelledby="qc-t"><title id="qc-t">Runs that passed and failed each day, last 14 days</title></svg>
         </figure>
         <figure class="chart">
-          <figcaption class="chart__head"><strong>Speed: median minutes a gate run takes, per day, last 14 days</strong> <span class="legend"><span class="key key--gap"></span>No gate run that day</span></figcaption>
+          <figcaption class="chart__head"><strong>Speed: median minutes a gate run takes, per day, last 14 days</strong> <span class="chart__scope" id="speed-scope"></span> <span class="legend"><span class="key key--gap"></span>No gate run that day</span></figcaption>
           <svg id="speed-chart" viewBox="0 0 400 132" role="img" aria-labelledby="speed-t"><title id="speed-t">Median minutes per gate run each day, last 14 days</title></svg>
         </figure>
         <h3>Slowest checks (median, 30 days)</h3>
@@ -663,6 +674,18 @@
           </form>
         </div>
       </section>
+      <!-- THE FAILED RUN (usability review, 2026-12-12): Home's red item opens the newest failed run here, at its failed
+           checks and their last lines; a rule a line names opens in Rules; Back returns to where you came from. -->
+      <section class="view runx" data-view="run" aria-labelledby="runx-h" hidden>
+        <div class="card runx__card">
+          <div class="runx__top"><h3 id="runx-h">The newest failed run</h3><button type="button" class="ghost" id="runx-back">Back</button></div>
+          <p class="hint" id="runx-none" hidden>No failed run in the run book. Good.</p>
+          <dl class="runx__facts" id="runx-facts"></dl>
+          <div id="runx-suites"></div>
+          <div class="runx__rules" id="runx-rules" hidden><h4>Rules these lines name</h4><div class="runx__chips" id="runx-chips"></div></div>
+          <p class="hint">Lines that look like a key are hidden before they reach this window. The full run is in the Admin Console.</p>
+        </div>
+      </section>
       <section class="view brief-view" data-view="brief" aria-labelledby="brief-h" hidden>
         <h2 class="sr" id="brief-h">Mission Briefing</h2>
         <div class="brief">
@@ -1040,8 +1063,9 @@
     <p class="hint" id="p-onedrive" hidden>This place is inside OneDrive, which copies everything in it to the cloud and back. A folder outside OneDrive (another drive, like D:) is usually better for a workspace.</p>
     <form id="p-form" class="vault__pane">
       <button type="button" id="p-pick">Pick a folder...</button>
-      <label id="p-code-row" hidden>Code from your authenticator app<input id="p-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
-      <p class="hint" id="p-vault-note" hidden>Your key vault guards this: open it first (Menu, Key vault), then come back.</p>
+      <label id="p-code-row" hidden>2FA Auth Code<input id="p-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+      <p class="warn-line" id="p-vault-note" hidden>Your key vault is shut, and it guards this move. Open it, then this box carries on where you left it. <button type="button" class="linkish" id="p-vault-open">Open the key vault</button></p>
+      <p class="hint" id="p-status" role="status" hidden></p>
       <div class="about__actions">
         <button type="submit" class="go" id="p-move" disabled>Move the workspace</button>
         <button type="button" class="ghost" id="p-reset">Back to Documents</button>

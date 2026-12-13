@@ -1,42 +1,42 @@
 ---
 version: next
 date: 2026-12-13
-codename: Hangar Doors
-base: f8d4ceeac42e746970abce072f808b16a28f2fac
+codename: Clear Path
+base: 1dabf229b617166b3aeaad02491e1f0ddf9d0177
 ---
 ## Summary
-DreamSuite now holds many projects, called Missions, each a ship in its own bay of a hangar, with its GitHub repository a click away. Every new mission starts from a proper start-up pack and a launch checklist, three starter missions let you learn the system on something fun, and Samantha can train you through your first mission. Every release now comes with a briefing like this one, shown on the new Mission Briefing screen, and every release must have one before it can be published.
+The app is easier to find your way around. The side menu now follows the work: Home, then Runs, Quality, Workspace and System. A failed run on Home now opens straight to the failed checks and their last lines, and setup shows one clear next step.
 
 ## What's new
-- Missions: a hangar of numbered bays, one ship per project, the helper robot as deck chief, and an open bay to launch a new mission.
-- A mission picker in the toolbar shows which mission every screen is on; Board another ship to switch.
-- Dock your project: a project made before Missions moves, as it is, into its first mission folder, only when you press the button.
-- Each mission shows its GitHub repository as a link that opens it; the app finds it in the project's git settings or you type it in.
-- Mission Briefing: every release's summary, what changed, how it was validated and how it was quality checked.
-- Start-up pack: every new mission gets its AI rules, a start-up checklist, documents to fill in, security basics, the code comment standard and a briefings folder, so the AI never starts from a blank box.
-- Launch checklist: eight steps per mission, ticked from what is really in its folder, ending with your approval by 2FA Auth Code.
-- Three starter missions: Hello Harness (learn the steps), Captain's Log (a private journal app on your PC) and Asteroid Run (a space dodge game), each with working code, tests, filled documents and a first briefing.
-- Mission training: Samantha walks you through your first mission in eight steps, with examples.
-- Code comment standard: every file of the app now says what it is for, its flow and what it works with, and every function says what it does; a checker holds it on every test run.
+- Check for updates in the Menu: checks at once instead of waiting for the next check, and the helper robot says what it found.
+- Setup fills in its answers for you (the mission's name, branch main, checks on GitHub's machines, the proof on), so a fresh install only asks for your 2FA Auth Code.
+- A workspace inside OneDrive gets a warning and a button to choose another folder.
+- Failed run: from What needs you on Home, Inspect the failed run opens the newest failed run at its failed checks, with the last lines each printed and the rules those lines name. Back returns you to where you were.
+- Setup's next action: one button names what moves setup on, whether that's making or unlocking the key vault, going to Set it up, or showing how to do a step by hand.
+- Chart scope: Gate health's charts show the period, how many runs they count and how many days had a timed gate run.
 
 ## Changes to earlier features
-- Screens that worked on the whole `projects` folder now work on the mission you picked. Until you dock your project, they keep working as before.
-- Mission Control's station is named after the mission rather than its folder.
-- Connect an agent: the steps to fully quit the Claude desktop app are corrected (its menu, File, Exit, or End task in Task Manager); there is no Quit on its tray icon.
+- The first setup step says in plain words when your project folder is not a git repository yet, and that Set it up makes it one.
+- The side menu is regrouped: Home on top; Runs (Logic map, Device review, Play tester); Quality (Gate health, Rules); Workspace (Missions, Setup, Admin); System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); then Settings and Help at the bottom.
+- Releases in the menu is now called Kit releases, so it is not mixed up with the app's own Mission Briefing.
+- The engine's state now lives in one place, the status bar, instead of also in the toolbar.
+- Setup lists the steps still to do first; the done ones fold into one line. After the key vault opens you come back to setup with your answers kept.
+- Gate health's tiles wrap so the last row fills the width, with no empty hole.
+- The setup form's code box is labelled 2FA Auth Code, like every other code box.
+- Set it up with no mission picked makes one named after your project (its own folder inside projects, with its own git repository) and picks it, instead of pointing at the whole projects folder. The first step says so in plain words. A project still loose in the projects folder is refused until you move it into a mission.
+- After an app update, Security's Installed update no longer shows a red Fail because the app brought a newer built-in kit: the installed Amazing3D update is checked again in full (signature and every file) and rebuilt on the new kit by itself, at start and at each scan. Any other mismatch still fails as before.
+- Move the workspace no longer does nothing when the key vault is shut: it says so, an Open the key vault button opens it on top and brings you back, and the button reads Moving with a status line while it works. Its code box is labelled 2FA Auth Code too.
 
 ## How it was validated
-- All Rust tests passed, including new ones for each starter mission arriving complete (code, filled documents, first briefing, no placeholder left), unknown starters refused, approval waiting for the start-up steps, mission names, docking (with everything moving back when a move fails), linked folders refused as missions, and GitHub addresses (look-alike sites refused).
-- The Missions screen was rendered with no missions, one loose project and three missions, at 900 and 1440 pixels wide, and checked for empty space.
-- The code comment checker passed over every file of the app (about 460 comments and headers were added to bring older code up to the standard).
-- Each starter's own tests pass in its folder (Hello Harness 6, Captain's Log 7, Asteroid Run 6).
-- Samantha's training was rendered and stepped through, and every sentence she says is recorded in her voice.
-- The release check refused to publish without this briefing.
+- All Rust tests passed, the code comment check passed on every file, and the briefing and starter checks passed.
+- The new failed-run summary was run against a test run log with a failed check: it picked the newest failed run, kept the last lines, found the rule ids and hid a key-shaped line.
+- Home, Failed run, Setup (with steps to do, a OneDrive workspace and all done) and Gate health were rendered at 1280 pixels wide and checked for empty space.
 
 ## Quality check
-- Your project files are moved only when you press Dock, inside your workspace, and never copied or deleted; a failed move puts everything back.
-- The app opens only github.com addresses it builds itself, so a mistyped or fake address cannot send you to another site.
-- Not yet tried on your Windows desktop; the GitHub repository is not yet checked to exist or be reachable by your account.
+- A key printed in a failed check's output is hidden by the engine before it reaches the window, using the same shapes the Security scan looks for and more.
+- Nothing new writes anything: the failed-run screen only reads your run log.
+- Not yet tried on your Windows desktop.
 
 ## Known issues
-- A mission's stack, ports, releases and backups come in the next Missions steps.
-- Only the content markers of the start-up documents are checked, not how good the writing is; that is your approval.
+- The failed-run screen shows the newest failed run only; a full, filterable run history is still to come.
+- Key shapes outside the known list are not hidden; the Security scan reports run logs separately.

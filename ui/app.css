@@ -91,6 +91,12 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
 .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .steps > li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(14, 10, 46, .7); opacity: 0; transform: translateY(6px); animation: rise .45s ease forwards; }
 .steps .state { font-size: 13px; font-weight: 600; text-transform: uppercase; }
+.steps > li.steps__done { display: block; grid-template-columns: none; background: rgba(14, 10, 46, .45); }
+.steps__done summary { cursor: pointer; color: var(--quiet); font-size: 13px; }
+.steps__done .steps { margin-top: 6px; }
+.next-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0; padding: 10px 14px; border: 1px solid rgba(143, 240, 228, .45); border-radius: 12px; background: rgba(143, 240, 228, .07); }
+.next-act__t { margin: 0; flex: 1 1 260px; }
+.next-act[hidden] { display: none; }
 .steps .done { color: var(--good); } .steps .todo { color: var(--warn); } .steps .later { color: var(--later); }
 .steps .title { font-weight: 600; } .steps .detail { color: var(--quiet); font-size: 13px; }
 button { margin-top: 16px; background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; }
@@ -253,6 +259,9 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .kpis { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpis li { padding: 10px 12px; border-radius: 10px; background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); }
+/* Gate health has 7 tiles: they wrap and the last row stretches, so no hole is left beside the last one. */
+#kpis { display: flex; flex-wrap: wrap; }
+#kpis li { flex: 1 1 220px; }
 .kpi__v { display: block; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .kpi__l { display: block; font-size: 13px; color: var(--quiet); }
 .kpi__s { display: block; font-size: 12px; color: var(--quiet); opacity: .8; }
@@ -269,6 +278,7 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .bot-fact--in { animation: fact-in .5s ease-out; }
 @keyframes fact-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .chart__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--ink); margin-bottom: 4px; }
+.chart__scope { color: var(--quiet); font-size: 12px; margin-right: auto; }
 .legend { color: var(--quiet); display: inline-flex; align-items: center; gap: 6px; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .key--pass, .gate .bar--pass { background: #2fa8c8; fill: #2fa8c8; }
@@ -445,6 +455,8 @@ body.shell { margin: 0; padding: 0; height: 100vh; overflow: hidden; display: gr
 .nav__grp[aria-expanded="false"] .chev { transform: rotate(-90deg); }
 .nav__items { display: flex; flex-direction: column; gap: 2px; }
 .nav__items[hidden] { display: none; }
+.nav__solo { margin: 6px 0 2px; }
+.nav__foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--edge); }
 .nav__b { margin: 0; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-size: 14px; text-align: left; position: relative; }
 .nav__b:hover { background: rgba(185, 163, 255, .12); }
 .nav__b[aria-current="page"] { background: linear-gradient(90deg, rgba(143, 240, 228, .18), rgba(185, 163, 255, .12)); color: var(--teal); font-weight: 600; }
@@ -1088,3 +1100,22 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .launch__purpose input { width: 300px; max-width: 100%; }
 .launch__approve input { width: 110px; }
 .launch__acts button { margin: 0; }
+/* The failed run (usability review, 2026-12-12) */
+.runx__card { display: grid; gap: 10px; }
+.runx__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.runx__top h3 { margin: 0; }
+.runx__facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.runx__facts dt { color: var(--quiet); }
+.runx__facts dd { margin: 0; overflow-wrap: anywhere; }
+.runx__suite { border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; background: rgba(14, 10, 46, .55); }
+.runx__suite + .runx__suite { margin-top: 8px; }
+.runx__suite summary { cursor: pointer; }
+.runx__tail { margin: 8px 0 0; max-height: 320px; overflow: auto; padding: 10px; border-radius: 8px; background: rgba(4, 2, 18, .8); font: 12px/1.5 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.runx__rules h4 { margin: 0 0 6px; }
+.runx__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* A workspace inside OneDrive (Goliath's Tower, 2026-12-13) */
+.warn-line { margin: 8px 0; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 214, 138, .5); background: rgba(255, 214, 138, .08); color: #ffe3ad; }
+.warn-line[hidden] { display: none; }
+.auto__answers { margin: 6px 0 10px; }
+.auto__answers > summary { cursor: pointer; color: var(--quiet); }
+.auto__answers[open] > summary { margin-bottom: 8px; }

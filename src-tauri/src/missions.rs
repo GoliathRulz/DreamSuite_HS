@@ -425,9 +425,35 @@ pub fn adopt(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<Ca
     Ok(c)
 }
 
+/// The mission Set it up works on when none is picked yet (Goliath, 2026-12-13: setup pointed at the whole projects
+/// folder). It reuses the mission named like the project, or makes a blank one, so setup never turns `projects`
+/// itself into one git repository. A loose old project is refused: the owner moves it into a mission first.
+pub fn for_setup(ws: &Workspace, name: &str) -> Result<Card, String> {
+    if !legacy_entries(ws)?.is_empty() {
+        return Err("Your old project still sits loose in the projects folder. Open Missions and move it into a mission first, then press Set it up again.".into());
+    }
+    let id = slug(name.trim());
+    if let Some(c) = cards(ws)?.into_iter().find(|c| c.id == id) { return Ok(c); }
+    create(ws, name, "", "", "blank")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn setup_makes_its_own_mission_never_the_projects_folder() {
+        let (d, ws) = temp("forsetup");
+        let c = for_setup(&ws, "My Game").unwrap();
+        assert_eq!(c.id, "my-game");
+        assert!(d.join("projects/my-game/.dreamsuite/mission.json").is_file());
+        // A second run reuses it instead of failing on the existing folder.
+        assert_eq!(for_setup(&ws, "My Game").unwrap().id, "my-game");
+        // A loose old project is refused, never adopted silently.
+        fs::write(d.join("projects/loose.txt"), "x").unwrap();
+        assert!(for_setup(&ws, "Other").unwrap_err().contains("move it into a mission"));
+        let _ = fs::remove_dir_all(&d);
+    }
 
     fn temp(name: &str) -> (PathBuf, Workspace) {
         let d = std::env::temp_dir().join(format!("hs-mi-{name}-{}", std::process::id()));

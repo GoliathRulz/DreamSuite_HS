@@ -121,7 +121,7 @@
     if (POP) return;
     loadHome();
     setInterval(() => { if (current === 'home' && !document.hidden) loadHome(); }, 60000);
-    document.addEventListener('linetab', (e) => { if (e.detail === 'home') { loadHome(); clearTimeout(factTimer); factTimer = setTimeout(botFact, 4000); } });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'run') drawRun(); if (e.detail === 'home') { loadHome(); clearTimeout(factTimer); factTimer = setTimeout(botFact, 4000); } });
     setInterval(botFact, 40000);
     setTimeout(botFact, 5000);
     // His voice settings
@@ -218,8 +218,8 @@
     window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { mcKey = ''; if (mcLast !== null) missionDraw(mcLast); }, 200); });
   }
 
-  // Sets the engine state pill's colour and words.
-  function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
+  // One home for the engine's state: the status bar at the bottom (usability review, 2026-12-12).
+  function setState(kind, words) { const p = $('sb-engine'); if (!p) return; p.className = kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : ''; p.textContent = 'Engine: ' + words.toLowerCase(); }
 
   const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'];
   // The kit's own instructions for the steps the app cannot do yet (kit setup/setup.js, version 2.0.0), shortened.
@@ -240,11 +240,33 @@
       'Variables: add HARNESS_URL, the https address where your Admin answers.',
       'Then mark it done on the kit\'s setup page (npm run harness:setup, GitHub\'s settings, I set all four).'],
   };
+  // Says a kit step's detail in plain words where the kit's own words are technical (Goliath, 2026-12-13: "The first
+  // ToDo I don't understand what it is saying").
+  function plainDetail(s) {
+    const t = String(s.detail || '');
+    if (s.id === 'machine' && /is not the top of a git repository/.test(t)) {
+      return /[\\/]projects$/.test(t.split(', ').pop().replace(/ is not the top of a git repository$/, ''))
+        ? 'Node and git are ready. Your project needs a folder of its own with git: Set it up makes one, named after your project, inside projects.'
+        : 'Node and git are ready. Your project folder is not a git repository yet: Set it up makes it one for you.';
+    }
+    return t;
+  }
   // Draws the setup steps with their states and buttons.
   function drawSteps(steps) {
     const ul = $('steps');
     ul.replaceChildren();
-    steps.forEach((s, i) => {
+    // Steps still to do first; the done ones fold into one line that opens to show them (usability review).
+    const todo = steps.filter((s) => s.state !== 'done'); const done = steps.filter((s) => s.state === 'done');
+    let doneBox = null;
+    if (done.length && todo.length) {
+      const li = document.createElement('li'); li.className = 'steps__done';
+      doneBox = document.createElement('details');
+      const sm = document.createElement('summary'); sm.textContent = (done.length === 1 ? '1 step' : done.length + ' steps') + ' done: show them';
+      const inner = document.createElement('ul'); inner.className = 'steps';
+      doneBox.append(sm, inner); li.append(doneBox);
+    }
+    todo.concat(doneBox ? [] : done).concat(doneBox ? done : []).forEach((s, i) => {
+      const into = doneBox && s.state === 'done' ? doneBox.lastChild : ul;
       const li = document.createElement('li');
       li.style.animationDelay = reduced ? '0s' : (i * 70) + 'ms';
       const state = document.createElement('span');
@@ -252,7 +274,7 @@
       state.textContent = s.state;
       const body = document.createElement('div');
       const t = document.createElement('div'); t.className = 'title'; t.textContent = s.title;
-      const d = document.createElement('div'); d.className = 'detail'; d.textContent = s.detail;
+      const d = document.createElement('div'); d.className = 'detail'; d.textContent = plainDetail(s);
       body.append(t, d);
       // Goliath, 2026-12-11: "Shouldn't I have a button that allows me to complete the tasks for each step". A step the
       // app can do points at Let the app do it; one it cannot do yet opens the kit's own how-to for it.
@@ -275,8 +297,54 @@
         }
       }
       li.append(state, body);
-      ul.append(li);
+      into.append(li);
     });
+    if (doneBox) ul.append(doneBox.parentNode);
+  }
+
+  // FILLED IN FOR YOU (Goliath, 2026-12-13: a fresh install "proceeds on its own and gets the install done"): the
+  // project name comes from the mission (or the workspace folder), the branch is main, checks run on GitHub's machines,
+  // and the proof runs. Only the 2FA Auth Code is asked, because setup writes into the project. Typed answers are kept.
+  // Fills the setup answers the user has not typed, from the mission or workspace, and shows them in one line.
+  async function prefillAuto(ws) {
+    const p = $('a-project');
+    if (!p.value) {
+      let name = '';
+      try { const l = await invoke('missions_list'); const m = l && l.missions.find((x) => x.id === l.current); if (m) name = m.name; } catch (e) { /* no missions yet */ }
+      if (!name) name = String(ws || '').split(/[\\/]/).filter(Boolean).pop() || 'My project';
+      p.value = name.slice(0, 80);
+    }
+    const runner = $('a-runner'); const where = runner.options[runner.selectedIndex] ? runner.options[runner.selectedIndex].text : '';
+    $('a-sum').textContent = p.value + ', branch ' + ($('a-branch').value || 'main') + ', checks on ' + where.replace(/ \(.*\)$/, '') + ($('a-proof').checked ? ', proof on' : '');
+  }
+
+  // THE NEXT ACTION (usability review, 2026-12-12): one button that moves setup on from where it stands, so the user
+  // never has to guess between Check again, the vault and the form. Answers typed in the form stay when the vault opens.
+  let setupWaitsVault = false;
+  // Picks and shows the one next action for setup from its steps and the vault's state.
+  async function setupNext(steps, all, autoLeft) {
+    const box = $('setup-next'); const t = $('setup-next-t'); const b = $('setup-next-b');
+    const show = (text, label, act) => { t.textContent = text; b.textContent = label; b.onclick = act; box.hidden = false; };
+    if (all) { box.hidden = true; return; } // Open the studio is the one action left.
+    if (autoLeft) {
+      let v = { exists: false, open: false }; try { v = await invoke('vault_status'); } catch (e) { /* treated as no vault */ }
+      if (!v.open) {
+        return show(v.exists ? 'Next: open your key vault. The app needs its 2FA code to set up your project; your answers below stay.' : 'Next: make your key vault. It holds the 2FA code that guards setup; your answers below stay.',
+          v.exists ? 'Unlock the vault and continue' : 'Create the vault and continue', () => { setupWaitsVault = true; openVault(); });
+      }
+      return show('Ready: the answers are filled in for you. Type your 2FA Auth Code and the app does every step it can by itself.', 'Type the code and set it up', () => {
+        $('auto').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        if (!$('a-project').value) $('a-answers').open = true;
+        (!$('a-project').value ? $('a-project') : $('a-code')).focus({ preventScroll: true });
+      });
+    }
+    const manual = steps.find((x) => x.state === 'todo');
+    if (manual) return show('Next: ' + manual.title + '. The app cannot do this one for you yet.', 'Show me how', () => {
+      const li = [...$('steps').children].find((x) => x.querySelector('.title') && x.querySelector('.title').textContent === manual.title);
+      const how = li && li.querySelector('details'); if (how) how.open = true;
+      if (li) li.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    });
+    box.hidden = true;
   }
 
   // SETUP FIRST (Goliath, 2026-12-11: "Setup should be a screen before you get into the live app and goes away once all
@@ -290,6 +358,7 @@
   const VIEWS = {
     home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
     missions: ['Missions', 'Your projects as ships in the hangar: board one and every screen shows it.', 'hangar', 'Each mission has its own folder and card. Board a ship to switch every screen to it.'],
+    run: ['Failed run', 'The newest failed run: which checks failed, their last lines and the rules they name.', 'sea', 'Read the last lines first; a rule named there opens in Rules.'],
     brief: ['Mission Briefing', 'Every release: what it does, what changed, how it was validated and quality checked.', 'night', 'The newest release is on top. Known hazards lists anything that shipped with a known limit.'],
     setup: ['Setup', 'The steps that make your harness, most of them done for you.', 'dawn', 'Press Do it for me on a step, or answer the four questions and let the app do them all.'],
     gate: ['Gate health', 'How often a change passes the gate, and how long it takes.', 'sea', 'The slowest checks are listed under the charts. Speeding up the top one helps most.'],
@@ -301,7 +370,7 @@
     chan: ['Channels', 'Your words in, the AI drafts, you decide.', 'dawn', 'This section is being built, into the kit first.'],
     rules: ['Rules', 'Every rule in your harness, searchable and filtered by area.', 'night', 'Search any word, or pick areas. Open a rule to read all of it.'],
     reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
-    rel: ['Releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
+    rel: ['Kit releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
     admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
     play: ['Play tester', 'Your game played on this computer: every screen, what went wrong, your numbers live.', 'aurora', 'A green dot means a run is playing now: its numbers move as it plays. Drag the 3D view to turn it.'],
     map: ['Logic map', 'Your checks as a map, live: what runs, what passed, and how they tie together.', 'night', 'Click a node for its details. Red is a failed check; its links show what else reads the same files.'],
@@ -325,6 +394,9 @@
   // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
     if (!VIEWS[view]) view = 'home';
+    // Opening the failed run remembers where it was opened from and how far down, so Back returns to that place.
+    const from = { view: current || 'home', top: $('stage').scrollTop };
+    if (view === 'run' && current !== 'run') runBack = from;
     current = view;
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== view; });
     document.querySelectorAll('.nav__b').forEach((b) => { if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -436,7 +508,7 @@
   }
   // HOME: what needs you, from the setup steps, the vault and the updates. Each button names where it goes (Codex
   // interface audit): a run-book finding opens the Admin Console, which holds the run, until runs have a screen here.
-  const GO_SAYS = { admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
+  const GO_SAYS = { run: 'Inspect the failed run', admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
   let homeUpdates = [];
   // Beyond setup (Goliath, 2026-12-12: "covers stuff in the future"): security findings, paused agents, flow faults
   // that are open or came back, and a filling drive, each read from the app's own records and kept 10 minutes.
@@ -463,7 +535,10 @@
     homeUpdates.forEach((u) => items.push({ t: u.name + ' ' + u.latest + ' is ready to install', go: 'home' }));
     try { const v = await invoke('vault_status'); if (!v.exists) items.push({ t: 'Make your key vault', go: 'keys' }); } catch (e) { /* the vault shows its own error */ }
     // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet runs.
-    if (home && home.items) home.items.forEach((x) => items.push({ t: x.title, tip: x.act, level: x.level, go: 'admin' }));
+    if (home && home.items) home.items.forEach((x) => items.push({ t: x.title, tip: x.act, level: x.level, go: home.lastFail && /failed/.test(x.title) ? 'run' : 'admin' }));
+    if (home && home.lastFail && !(home.items || []).some((x) => /failed/.test(x.title))) {
+      const f = home.lastFail; items.push({ t: 'A ' + f.kind + ' run failed: "' + (f.subject || f.branch) + '"', tip: (f.suites.length === 1 ? '1 check' : f.suites.length + ' checks') + ' failed. Read their last lines.', level: 'amber', go: 'run' });
+    }
     (await needsMore()).forEach((x) => items.push(x));
     if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('All clear. Anything that needs you, now or later, shows up here: setup, updates, security findings, paused agents, failing checks and a filling drive.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
@@ -475,6 +550,33 @@
       if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
       return li;
     }));
+  }
+
+  // THE FAILED RUN: draws home.lastFail (home-view.mjs). Text only, never HTML; key shapes were masked by the engine.
+  let runBack = { view: 'home', top: 0 };
+  // Draws the newest failed run: facts, failed checks with their last lines, and the rules they name.
+  function drawRun() {
+    const f = home && home.lastFail;
+    $('runx-none').hidden = !!f; $('runx-facts').replaceChildren(); $('runx-suites').replaceChildren(); $('runx-chips').replaceChildren();
+    $('runx-rules').hidden = true;
+    if (!f) return;
+    const fact = (k, v) => { if (v == null || v === '') return; const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = String(v); $('runx-facts').append(dt, dd); };
+    fact('Change', f.subject); fact('Branch', f.branch); fact('Commit', f.commit); fact('Pull request', f.pr ? '#' + f.pr : null);
+    fact('Run', f.kind + ' on ' + (f.machine || 'a machine') + ', ' + new Date(f.started).toLocaleString() + (f.seconds != null ? ', ' + Math.round(f.seconds / 6) / 10 + ' min' : ''));
+    fact('Why', f.why);
+    if (!f.suites.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'The run failed before any check reported (no failed check in the book). Its log is in the Admin Console.'; $('runx-suites').append(p); }
+    f.suites.forEach((x, i) => {
+      const d = document.createElement('details'); d.className = 'runx__suite'; d.open = i === 0;
+      const sm = document.createElement('summary'); const c = document.createElement('code'); c.textContent = x.s; sm.append(c, document.createTextNode(' failed' + (x.sec != null ? ' after ' + x.sec + ' s' : '')));
+      const pre = document.createElement('pre'); pre.className = 'runx__tail'; pre.tabIndex = 0;
+      pre.textContent = x.tail.length ? x.tail.join('\n') : 'No lines kept for this check (the book keeps a failed check\'s last lines for 30 days).';
+      d.append(sm, pre); $('runx-suites').append(d);
+    });
+    if (f.rules.length) {
+      $('runx-rules').hidden = false;
+      f.rules.forEach((id) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'area'; b.textContent = id;
+        b.addEventListener('click', () => { go('rules'); $('rule-q').value = id; $('rule-q').dispatchEvent(new Event('input')); }); $('runx-chips').append(b); });
+    }
   }
 
   // Asks the engine for its status again and redraws setup.
@@ -489,7 +591,9 @@
       $('kit').textContent = s.kit_version + ' (manifest verified)';
       $('node').textContent = s.node_version;
       $('workspace').textContent = s.workspace; $('sb-ws').textContent = 'Workspace: ' + s.workspace;
+      $('ws-onedrive').hidden = !/[\\/]OneDrive( - [^\\/]+)?[\\/]/i.test(s.workspace + '\\');
       drawSteps(s.steps);
+      prefillAuto(s.workspace);
       loadGate();
       setState('ok', 'Engine running');
       const done = s.steps.filter((x) => x.state === 'done').length;
@@ -501,7 +605,9 @@
       const autoIds = AUTO_IDS;
       const autoLeft = s.steps.some((x) => autoIds.includes(x.id) && x.state === 'todo');
       $('auto').hidden = !autoLeft;
-      if (autoLeft) vaultOpen().then((o) => { $('a-vault-note').hidden = o; });
+      // The next action above names the vault step, so the form's own vault line stays hidden until the form is used.
+      $('a-vault-note').hidden = true;
+      setupNext(s.steps, all, autoLeft);
       const left = s.steps.filter((x) => x.state === 'todo' && !autoIds.includes(x.id)).map((x) => x.title);
       $('setup-note').textContent = all ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');
@@ -939,7 +1045,12 @@
     bars($('speed-chart'), g.days, [{ cls: 'bar--speed', value: (d) => minsOf(d.gateMedian) }],
       (d) => d.gateMedian == null ? 'no gate run' : minsOf(d.gateMedian) + ' min median gate run' + (d.precheckMedian != null ? ', ' + minsOf(d.precheckMedian) + ' min precheck' : ''));
     feed3d('qc-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: d.pass, color: '#2fa8c8' }, { v: d.fail, color: '#e86a7e' }] })));
-    feed3d('speed-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: minsOf(d.gateMedian) || 0, color: '#b9a3ff' }] })));
+    feed3d('speed-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: minsOf(d.gateMedian), color: '#b9a3ff' }] })));
+    // The scope beside each chart title: its period, who is counted and how many samples (usability review, 2026-12-12).
+    const sum = (k) => g.days.reduce((t, d) => t + (d[k] || 0), 0);
+    const timed = g.days.filter((d) => d.gateMedian != null).length;
+    $('qc-scope').textContent = '\u00b7 ' + (sum('pass') + sum('fail')) + ' runs in these ' + g.days.length + ' days, ' + sum('pass') + ' passed, ' + sum('fail') + ' failed';
+    $('speed-scope').textContent = '\u00b7 ' + timed + ' of ' + g.days.length + ' days had a timed gate run';
     drawFlow(g.flow);
     const ol = $('slow-list');
     ol.replaceChildren();
@@ -1107,6 +1218,11 @@
   // Draws the vault screen for its state: none, shut or open.
   function drawVault(st) {
     $('v-shut').hidden = !st.open;
+    // Back to setup's next step once the vault it waited for is open (usability review: return to the pending step).
+    // Goliath, 2026-12-13: Move the workspace did nothing with the vault shut. The popup now opens the vault on top
+    // and carries on here once it is open.
+    if (st.open && placeWaitsVault) { const f = placeWaitsVault; placeWaitsVault = null; vdlg.close(); f(); }
+    if (st.open && setupWaitsVault) { setupWaitsVault = false; if (current === 'setup') { $('a-vault-note').hidden = true; setupNext(lastSteps, false, true); } }
     if (st.open) {
       vState('ok', 'Open');
       vPane('v-open');
@@ -1314,6 +1430,8 @@
   // Hooks up the Let the app do it setup buttons.
   function wireAuto() {
     $('a-vault').addEventListener('click', openVault);
+    ['a-project', 'a-branch', 'a-runner', 'a-proof'].forEach((id) => $(id).addEventListener('change', () => prefillAuto('')));
+    $('ws-onedrive-change').addEventListener('click', () => $('ws-change').click());
     $('auto').addEventListener('focusin', async () => { $('a-vault-note').hidden = await vaultOpen(); });
     $('auto').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1341,6 +1459,7 @@
           li.append(t, document.createTextNode(d.what));
           ol.append(li);
         });
+        document.dispatchEvent(new Event('missions-changed'));
         await check();
       } catch (err) {
         $('error').textContent = String(err);
@@ -1356,6 +1475,8 @@
   // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
   let placeOpen = null;
   let afterPlace = null;
+  // Set by the workspace popup while it waits for the vault; drawVault calls it once the vault is open.
+  let placeWaitsVault = null;
   // Hooks up the workspace folder buttons.
   function wirePlace() {
     const dlg = $('place-dlg');
@@ -1368,7 +1489,21 @@
       $('p-vault-note').hidden = st.open;
       return !st.open;
     }
+    // Shows one plain status line under the buttons, or hides it.
+    const say = (t) => { $('p-status').textContent = t || ''; $('p-status').hidden = !t; };
     $('ws-change').addEventListener('click', () => openPlace(false));
+    // Opens the vault over this popup; once it is open, comes back here and asks for a fresh code.
+    $('p-vault-open').addEventListener('click', () => {
+      placeWaitsVault = async () => {
+        await needVault();
+        err('');
+        $('p-code-row').hidden = !needsCode;
+        say('The vault is open. Type a fresh 2FA Auth Code and press ' + $('p-move').textContent + '.');
+        $('p-code').focus();
+      };
+      openVault();
+    });
+    $('vault-dlg').addEventListener('close', () => { placeWaitsVault = null; });
     let picked = false;
     // Opens the workspace popup, first run or from the menu.
     async function openPlace(firstRun) {
@@ -1390,6 +1525,7 @@
       $('p-reset').hidden = firstRun;
       $('p-code-row').hidden = true;
       $('p-vault-note').hidden = true;
+      say('');
       try { needsCode = (await invoke('vault_status')).exists; } catch (e) { needsCode = true; }
       $('p-onedrive').hidden = !/onedrive/i.test($('p-now').textContent);
       dlg.showModal();
@@ -1416,11 +1552,17 @@
     });
     // Runs a workspace command, with a vault code when one is needed.
     async function guarded(cmd) {
-      err('');
-      if (await needVault()) return;
+      err(''); say('');
+      // Every press answers: a shut vault, a missing code or a failed move each say so here.
+      if (await needVault()) { err('Nothing moved: the key vault is shut. Press Open the key vault, unlock it, then press ' + $('p-move').textContent + ' again.'); $('p-vault-open').focus(); return; }
       const code = $('p-code').value.trim();
-      if (needsCode && !/^[0-9]{6}$/.test(code)) { $('p-code-row').hidden = false; err('Type the 6-digit code from your authenticator app.'); $('p-code').focus(); return; }
+      if (needsCode && !/^[0-9]{6}$/.test(code)) { $('p-code-row').hidden = false; err('Type the 6-digit 2FA Auth Code from your authenticator app.'); $('p-code').focus(); return; }
       $('p-code').value = '';
+      const label = $('p-move').textContent;
+      $('p-move').disabled = true; $('p-reset').disabled = true; $('p-pick').disabled = true;
+      $('p-move').textContent = 'Moving...';
+      say('Checking the code and setting up the new folder...');
+      dlg.setAttribute('aria-busy', 'true');
       try {
         const now = await invoke(cmd, { code });
         $('workspace').textContent = now; $('sb-ws').textContent = 'Workspace: ' + now;
@@ -1431,7 +1573,8 @@
         dlg.dataset.first = '';
         dlg.close();
         if (first && afterPlace) { const f = afterPlace; afterPlace = null; f(); } else check();
-      } catch (e) { err(e); }
+      } catch (e) { say(''); err(e); $('p-move').disabled = false; $('p-move').textContent = label; }
+      finally { $('p-reset').disabled = false; $('p-pick').disabled = false; dlg.removeAttribute('aria-busy'); }
     }
     $('p-form').addEventListener('submit', (e) => { e.preventDefault(); guarded(picked ? 'workspace_set' : 'workspace_reset'); });
     $('p-reset').addEventListener('click', () => { $('p-code-row').hidden = !needsCode; guarded('workspace_reset'); });
@@ -1545,6 +1688,7 @@
       if (p.done) { m.removeAttribute('data-unknown'); if (!p.error) m.firstChild.style.width = '100%'; }
     });
   }
+  let lastDue = null;
   // Checks for updates and draws the updates banner.
   async function loadUpdates() {
     const list = $('upd-list');
@@ -1555,6 +1699,7 @@
       return;
     }
     const due = items.filter((i) => i.newer && !i.deferred && !i.error);
+    lastDue = due;
     homeUpdates = due; drawNeeds();
     list.textContent = '';
     for (const i of due) {
@@ -2849,6 +2994,7 @@
       chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }
     $('recheck').addEventListener('click', check);
+    $('runx-back').addEventListener('click', () => { const b = runBack; go(b.view, true); requestAnimationFrame(() => { $('stage').scrollTop = b.top; }); });
     wireShell();
     wireLock();
     wireSpeech();
@@ -2941,6 +3087,18 @@
     const menu = $('menu');
     $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
     $('menu-setup').addEventListener('click', () => { menu.open = false; showSetup(); });
+    // Check for updates now (Goliath, 2026-12-13: the app found 0.1.45 only after a restart): the same signed check
+    // the app runs every 30 minutes, shown in Home's Updates card, with the robot saying what it found.
+    $('menu-updates').addEventListener('click', async () => {
+      menu.open = false; go('home');
+      if (window.Bot) window.Bot.come('scan', 'Checking for updates now.', { kind: 'updates', always: true });
+      lastDue = null; await loadUpdates();
+      if (!window.Bot) return;
+      if (lastDue === null) window.Bot.come('idle', 'Updates could not be checked just now. The Updates card says why.', { kind: 'updates', always: true });
+      else if (!lastDue.length) window.Bot.come('thumb', 'You are up to date.', { kind: 'updates', always: true });
+      else window.Bot.come('cheer', lastDue.map((i) => i.name + ' ' + i.latest).join(', ') + ' ready. Install it from the Updates card.', { kind: 'updates', always: true });
+      const card = $('upd-list'); if (card) card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    });
     $('menu-play').addEventListener('click', () => { menu.open = false; $('play-game').click(); });
     // The menu closes on Escape and on a click outside it, as a menu should.
     document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });

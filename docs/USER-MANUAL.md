@@ -37,7 +37,8 @@ Before the app makes anything on your computer it asks two questions:
 1. **Where your workspace goes.** Pick any drive and folder in Windows' own folder window (the app makes a `DreamSuite`
     folder inside it; system folders such as Windows or Program Files are refused), or use the default,
     `Documents\DreamSuite`. A folder outside OneDrive, such as one on D:, keeps OneDrive from copying every run to the
-    cloud.
+    cloud. To move it later (Change beside Workspace), a vault owner needs the vault open and a 2FA
+    Auth Code; a shut vault is named in the box, with an Open the key vault button that returns you to it.
 2. **Which optional parts you want**: the Amazing3D design studio, email through Resend, AI roles, a local model lane
     (LM Studio), VR checks and a runner of your own. Nothing installs until you switch it on, and each installs only
     when its phase is built. Change these later from **Menu, Optional installs**.
@@ -51,8 +52,8 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 
 | Part | What it holds |
 |---|---|
-| **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
-| **Side menu** (left) | Every working section in four groups: Overview, Runs and the line, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
+| **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); the **mission picker**; **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the **Menu**. The engine's state lives in one place, the status bar at the bottom |
+| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -108,10 +109,16 @@ your line lately.
 
 ### Setup
 
-The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. **Let the
+The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. Steps to
+do come first and the done ones fold into one line. One **next action** button under the bar names what moves setup on
+(make or unlock the key vault, go to Set it up, or show how to do a step by hand); after the vault opens you come back
+to setup with your answers kept. The answers are filled in for you (the mission's name, main, GitHub's machines, the
+proof on), so a fresh install asks only for the 2FA Auth Code. A workspace inside OneDrive gets a warning and a
+**Choose another folder** button (OneDrive syncs git's files as they change, which can cause sync conflicts). **Let the
 app do it** asks for a project name, the main branch, an optional production marker (a variable set only on your live
-server, so the checks refuse to run there) and where the checks run, then a code from your authenticator app. It needs
-the key vault open. It makes the project folder (a new git repository in your workspace's projects folder), installs
+server, so the checks refuse to run there) and where the checks run, then a 2FA Auth Code. It needs
+the key vault open. With no mission picked, it first makes one named after the project (its own folder inside
+projects, so the projects folder itself never becomes a repository). It makes that folder a new git repository, installs
 the kit, names the project, switches on the Admin's tiles, records where checks run and runs the kit's selftest. Each
 step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
 preview.
@@ -136,6 +143,14 @@ project already has its own `serve.mjs`, it stops and says so. The choice is kep
 
 ![Setup](manual/img/setup.jpg)
 
+### Failed run
+
+Opened from **What needs you** on Home (**Inspect the failed run**): the newest failed run in the run log, with its
+change, branch, commit, pull request and machine; each failed check with the last lines it printed (the run log keeps
+them 30 days); and the rules those lines name, each a button that opens it in **Rules**. Anything shaped like a key
+(GitHub, AWS, Google, Slack, OpenAI-style and Resend keys, private key blocks) is hidden by the engine before the window
+sees it. **Back** returns to the screen and scroll place you came from. The whole run is in the Admin Console.
+
 ### Mission Briefing
 
 Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the
@@ -159,7 +174,7 @@ made-up numbers.
 
 ![Gate health (sample data)](manual/img/gate.jpg)
 
-### Releases
+### Kit releases
 
 Every Harness Kit release, read from the kit's own change log after the kit passes its check: summary tiles, releases
 per week, and the list. Search reads every word; **Kind**, **Upgrade** and **When** narrow it. Each release says
@@ -288,6 +303,9 @@ The app looks after itself and says what it did. Six tabs:
   the built-in kit means installing DreamSuite again from its newest release; an installed update means rolling back
   (listed below it) or installing it again; the speech engine has a **Reinstall the speech engine** button; damaged
   settings come back from their last good copy at the next scan (**Scan now**).
+  After an app update brings a newer built-in kit, an installed Amazing3D update is rebuilt on it by itself (its
+  signature and every file checked again first) and shows as a pass; if the built-in kit already carries an Amazing3D as
+  new, the built-in one is used and that passes too.
 - **Open source:** every open source package the app is built from (its Rust crates, the speech engine's packages,
   three.js), checked against OSV, the free open source vulnerability database at api.osv.dev. Only names and versions
   are sent. Search, switch between advisories and all packages, and page through. A fix comes as a new signed release.
@@ -446,7 +464,7 @@ sends a command, a file path, an address or a key.
 | Deploy to Render (the deploy hook you saved, which starts https://api.render.com/deploy/) | `RENDER_DEPLOY_HOOK` | A code every time |
 | Send a test email (from and to the two addresses you save in Security, Agent keys) | `RESEND_API_KEY` | A code every time |
 
-They work on your workspace's projects folder (the project Set it up makes), on its current branch.
+They work on the picked mission's folder (the one Set it up makes when none is picked), on its current branch.
 
 **Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Codex, Gemini CLI and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
@@ -530,6 +548,9 @@ computers already have.
 
 ## 9. Updates
 
+**Check for updates** in the Menu checks at once (otherwise the app checks when it starts and then every 30 minutes),
+opens Home and has the helper robot say whether you are up to date. Only signed updates install.
+
 The app checks GitHub when it starts, every 30 minutes, and when you come back to its window after 10 minutes away, for:
 
 | What | From |
@@ -576,7 +597,7 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 
 ### Missions: many projects
 
-Each project is a mission, shown as a ship in its own bay in the **Missions** hangar (Overview in the side menu). A
+Each project is a mission, shown as a ship in its own bay in the **Missions** hangar (Workspace in the side menu). A
 mission has its own folder, `projects/<id>`, with its card in `.dreamsuite/mission.json` and a `MISSION.md` page the
 app writes from it. The id comes from the name (Notes API becomes `notes-api`): lower case letters, digits and dashes.
 

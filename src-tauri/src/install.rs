@@ -269,6 +269,37 @@ pub fn build_live(bundled: &Path, release: &Path, sums_dir: &Path, live: &Path, 
     Ok(final_dir.join("kit"))
 }
 
+/// check_live's answer when an app update brought a new built-in kit: the installed Amazing3D was built on the old one.
+pub const STALE: &str = "the live kit was built on another kit";
+/// check_live's answer when the built-in kit already carries an Amazing3D as new as the installed one.
+pub const SUPERSEDED: &str = "the bundled Amazing3D is as new";
+
+/// What happened to the live kit after an app update (Goliath, 2026-12-13: a red Fail after updating the app).
+pub enum Refresh { Fine(PathBuf), Rebuilt(PathBuf), Superseded }
+
+/// Runs check_live, and when the live kit only went stale because the app brought a newer built-in kit, rebuilds it
+/// from the installed release after checking that release again in full (signature and every file, nothing extra),
+/// then runs the whole check_live once more. Nothing is loosened: any other failure is returned as it was.
+pub fn refresh_live(bundled: &Path, store: &Path, live: &Path, pubkey: &str) -> Result<Refresh, String> {
+    match check_live(bundled, live, pubkey) {
+        Ok(k) => Ok(Refresh::Fine(k)),
+        Err(e) if e == SUPERSEDED => Ok(Refresh::Superseded),
+        Err(e) if e == STALE => {
+            let v = current(store, "amazing3d").ok_or("the installed Amazing3D copy is missing; install it again from the updates banner")?;
+            let rel = store.join("amazing3d").join(&v);
+            let sums_dir = store.join("amazing3d").join(format!("{v}.sums"));
+            let sums = fs::read(sums_dir.join("SHA256SUMS")).map_err(|_| "the installed Amazing3D has no SHA256SUMS")?;
+            let sig = fs::read_to_string(sums_dir.join("SHA256SUMS.sig")).map_err(|_| "the installed Amazing3D has no signature")?;
+            updates::verify_sig(&sums, &sig, pubkey)?;
+            let list = updates::parse_sums(std::str::from_utf8(&sums).map_err(|_| "SHA256SUMS is not text")?)?;
+            updates::verify_tree(&rel, &list)?;
+            build_live(bundled, &rel, &sums_dir, live, &v)?;
+            check_live(bundled, live, pubkey).map(Refresh::Rebuilt)
+        }
+        Err(e) => Err(e),
+    }
+}
+
 /// The full check of the live kit: newer than the bundled Amazing3D, built on this app's bundled kit, signature good,
 /// every Amazing3D file against the signed list, every other file against the bundled manifest, nothing extra.
 pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, String> {
@@ -276,7 +307,7 @@ pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, 
     let v = updates::Version::parse(v.trim()).ok_or("the live kit's version cannot be read")?;
     let src = manifest::verify(bundled)?;
     if let Some(b) = src.amazing3d.as_ref().and_then(|p| updates::Version::parse(&p.version)) {
-        if v <= b { return Err("the bundled Amazing3D is as new".into()); }
+        if v <= b { return Err(SUPERSEDED.into()); }
     }
     let root = live.join(v.to_string());
     let sums = fs::read(root.join("SHA256SUMS")).map_err(|_| "the live kit has no SHA256SUMS")?;
@@ -285,7 +316,7 @@ pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, 
     let list = updates::parse_sums(std::str::from_utf8(&sums).map_err(|_| "SHA256SUMS is not text")?)?;
     let kit = root.join("kit");
     let live_src = manifest::verify(&kit)?;
-    if live_src.version != src.version || live_src.sotc_commit != src.sotc_commit { return Err("the live kit was built on another kit".into()); }
+    if live_src.version != src.version || live_src.sotc_commit != src.sotc_commit { return Err(STALE.into()); }
     let want = |rel: &str| -> Option<String> {
         match rel {
             "AMAZING3D-LICENSE.txt" => list.get("LICENSE").cloned(),
@@ -454,6 +485,18 @@ mod tests {
         assert!(!kit.join("checks").exists());
         assert_eq!(check_live(&bundled, &live, &pk).unwrap(), kit);
         assert_eq!(manifest::verify(&kit).unwrap().amazing3d.unwrap().version, "1.0.1");
+        // An app update with a new built-in kit makes the live kit stale; refresh_live rebuilds it on the new kit.
+        let mut rec2 = rec.clone(); rec2["version"] = serde_json::json!("9.9.9");
+        fs::write(bundled.join(manifest::SOURCE_FILE), rec2.to_string()).unwrap();
+        assert_eq!(check_live(&bundled, &live, &pk).unwrap_err(), STALE);
+        assert!(matches!(refresh_live(&bundled, &store, &live, &pk).unwrap(), Refresh::Rebuilt(_)));
+        assert!(matches!(refresh_live(&bundled, &store, &live, &pk).unwrap(), Refresh::Fine(_)));
+        // A stale live kit whose stored release was tampered with is never rebuilt.
+        fs::write(bundled.join(manifest::SOURCE_FILE), rec.to_string()).unwrap();
+        fs::write(rel.join("amazing3d/studio/a.js"), "evil").unwrap();
+        assert!(refresh_live(&bundled, &store, &live, &pk).is_err());
+        fs::write(rel.join("amazing3d/studio/a.js"), "js").unwrap();
+        build_live(&bundled, &rel, &store.join("amazing3d/1.0.1.sums"), &live, "1.0.1").unwrap();
         // Tampering with an Amazing3D file and its manifest line together is still caught by the signed list.
         fs::write(kit.join("amazing3d/rules.json"), "evil").unwrap();
         let mut m: serde_json::Value = serde_json::from_str(&fs::read_to_string(kit.join(manifest::SOURCE_FILE)).unwrap()).unwrap();
