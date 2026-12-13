@@ -661,6 +661,28 @@ The nine built-in pages stay.
 for it through New tech), tech that is not on the mission card (save the stack again), or a version other than the one
 the card pins.
 
+### Contracts and the communication board
+
+The Missions screen has three tabs: **Hangar** (the ships), **Contracts** and **Communication board**. A number on a tab,
+on Missions in the side menu and in the window title says how many things wait on you.
+
+**Contracts** are work that cannot be built without you: a choice, a key, an approval or an account. Each says what you
+must give or decide, the scope, what done means, the checks and what it waits on, and lives in the mission's
+`.dreamsuite/contracts.json`. **Write a contract** to add one; **Agree** (with your answer), **Mark done**, **Drop** or
+**Reopen** it. Every save needs a 2FA Auth Code and adds a line to its history, which is never rewritten. Under it,
+**From your agents** lists Team board items that wait on you; answer those in the Admin.
+
+**Windows notifications:** when something new waits on you and the app is minimized, hidden or behind another window,
+Windows shows "DreamSuite needs you" with the mission's name and a count, never the words of the contract. Turn them off
+in **Settings**.
+
+The **Communication board** shows how your agents work together: the kit Admin's Team board for the mission on board,
+read only here. Summary bullets at the top (open items, how many wait on you, how many are between agents, tier 1
+emergencies, what moved in the last 24 hours, the oldest open item, the busiest pair and agents quiet for 24 hours),
+a who-talks-to-whom table, then every item with its kind, tier, status, evidence and the whole conversation. Search,
+status, who, kind and Waiting on you narrow the list; it shows 20 a page and refreshes every 30 seconds while open.
+**Answer in the Admin** opens the Admin, where replies and go-aheads are made behind its own sign-in and code.
+
 ### Mission releases
 
 **Releases** (on the Missions screen, under the stack) lists the mission's own git tags named `<mission-id>-vX.Y.Z`,

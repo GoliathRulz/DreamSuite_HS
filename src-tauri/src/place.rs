@@ -44,6 +44,10 @@ pub struct Settings {
     /// The picked mission's id (missions.rs); None = the old single-project layout or nothing picked yet.
     #[serde(default)]
     pub mission: Option<String>,
+    /// Windows notifications when a mission needs the operator and the app is not in front (Goliath, 2026-12-13).
+    /// None means on; the user can turn them off in Settings.
+    #[serde(default)]
+    pub notify: Option<bool>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

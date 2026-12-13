@@ -16,7 +16,7 @@ fn main() {
                 "workspace_pick", "workspace_set", "workspace_reset", "missions_list", "mission_pick", "mission_create", "mission_adopt", "mission_repo_set", "mission_repo_open", "mission_starter", "mission_purpose_set", "mission_approve", "mission_stack_view", "mission_stack_save", "tech_view", "tech_request", "tech_check", "tech_approve", "tech_remove", "mission_releases", "mission_release_open", "data_view", "backup_make", "backup_test", "backup_restore", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "key_asks", "key_answer", "key_view", "key_resume", "key_mail_set", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
                 "updates_check", "updates_later", "updates_open", "updates_install",
                 "lock_status", "lock_now", "lock_open", "lock_set", "lock_off",
-                "admin_status", "admin_open", "admin_stop",
+                "admin_status", "admin_open", "admin_stop", "needs_view", "notify_set", "contract_list", "contract_add", "contract_act", "comms_view",
                 "speech_status", "speech_install", "speech_remove", "speech_say"])),
     )
     .expect("failed to run tauri-build");

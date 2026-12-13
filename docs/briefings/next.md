@@ -1,33 +1,32 @@
 ---
 version: next
 date: 2026-12-13
-codename: Sealed Bay
-base: e287bcc12b919f5aad403002d4efd58d501a48f9
+codename: Open Channel
+base: 4b649be9be3d1c4cbe6f6bc1ce9fd3bb3a1bb1b8
 ---
 ## Summary
-The harness now holds each mission to its approved stack, backups are now sealed with a key kept in your vault, each mission has its own block of local ports, the Data screen shows every precheck run on this machine, and every Windows build now runs a real harness run from Set it up to a caught failure before an installer is made.
+Each mission now has contracts for work that cannot be built without you, flags that light wherever something waits on you, Windows notifications when the app is minimized or behind another window, and a communication board that shows how your agents work together.
 
 ## What's new
-- Sealed backups: each new backup and its file list are sealed with AES-256-GCM in 64 KiB chunks under a backup key the app makes once and keeps inside the vault. The vault must be open to make, test or restore one; a copy of the backups folder shows no file names or contents.
-- Port blocks: every mission holds ten local ports of its own (49160 to 49169 for the first, then the next ten, in the dynamic range 49152 to 65535). The launch checklist and MISSION.md show them; How it runs locally offers the first and refuses any other.
-- check:stack: saving a mission's stack now writes a stack check into the mission and adds it as the suite check:stack, so every precheck and gate fails on tech outside the catalogue, tech not on the mission card, or a version other than the pinned one.
-- The full run test: every Windows build sets up the hello-harness sample in a fresh workspace through the app's own setup script with the Node it ships, runs a real precheck that passes, breaks the code, checks the precheck catches it, and reads both runs back through the Data and Logic map screens. No installer is built unless it passes.
+- Contracts: a Missions tab that lists work needing your choice, key, approval or account, with what you must give, the scope, what done means, the checks and what it waits on. Agree, Mark done, Drop or Reopen, each with a 2FA Auth Code and a history line that is never rewritten. Kept in the mission's .dreamsuite/contracts.json.
+- Needs-you flags: a count on the Contracts and Communication board tabs, on Missions in the side menu and in the window title; Home's What needs you lists each mission with something waiting.
+- Windows notifications: when the count goes up and the app is minimized, hidden or not focused, Windows shows DreamSuite needs you with the mission's name and a count only. Settings, Notifications turns them off.
+- Communication board: the kit Admin's Team board for the mission on board, read only, with summary bullets (open, waiting on you, between agents, tier 1, moved in 24 hours, oldest open, busiest pair, quiet agents), a who-talks-to-whom table, search and filters, 20 a page, and each item's evidence and whole conversation. Answer in the Admin opens the Admin for replies.
 
 ## Changes to earlier features
-- Data: the run book also reads this machine's own run log (.harness/runs.jsonl), so prechecks that were never sent to a console show, each run once.
-- Backups made before this release stay unsealed and still restore; their line says so.
-- Test restore with the vault shut refuses a sealed backup instead of recording a failed test.
+- The Missions screen now has three tabs: Hangar (as before), Contracts and Communication board.
+- Settings has a Notifications card.
 
 ## How it was validated
-- cargo test: sealed chunk round trip at 0, 1, 64 KiB and odd sizes; a cut, swapped or changed chunk and a wrong key fail; an old plain backup still restores; port blocks given in order, a copied card moved, a full range refused.
-- check:stack: its reading matches stack.rs detect() on a project naming every kind of tech; it passes on a saved card and fails on a changed pin, tech outside the catalogue, and approved tech not yet on the card.
-- The full run test passed in the cloud on Linux with the shipped Node 26 (setup, pass, caught failure, Data and Logic map).
+- cargo test: a contract waits for the operator, done only after agreed, history kept, needs counted; the board read with bullets, pairs, waiting-on-you and agents; a board that is not a plain file is refused; dates parsed and written without a date library.
+- every_registered_command_is_allowed covers the six new commands.
+- Screens checked with mock data at 1280 px (contracts and board).
 - npm test (code standard, help pack, Samantha voice re-recorded for the changed help).
 
 ## Quality check
-- Security: the backup key never leaves the vault and is never a command; restore still needs a fresh 2FA Auth Code; port blocks only narrow what How it runs locally accepts.
+- Security: contracts change only through 2FA-gated commands; the board is read only and names come from Admin keys, never the text; notifications carry no contract words, keys or paths, and the window has no notification permission.
 - Comments: every new function carries its comment (tools/check-code-docs.mjs).
 
 ## Known issues
-- Losing the vault loses the key to its sealed backups (recovery codes and a passphrase change keep it).
-- The new screens have not yet been checked on Windows by hand.
+- Notifications on Windows show only for the installed app (Tauri's notification plugin); not yet checked on Windows by hand.
+- Anyone who can write the mission folder can edit contracts.json; the history records the app's own changes only.

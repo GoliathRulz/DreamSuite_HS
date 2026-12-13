@@ -16,6 +16,7 @@
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
   <script src="missions.js" defer></script>
+  <script src="comms.js" defer></script>
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
   <script src="briefings.js" defer></script>
@@ -685,8 +686,14 @@
       </section>
       <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
         <h2 class="sr" id="missions-h">Missions</h2>
-        <!-- MISSIONS (Goliath, 2026-12-13): each project is a ship docked in its own bay; the robot guides. -->
-        <div class="hangar">
+        <!-- MISSIONS (Goliath, 2026-12-13): each project is a ship docked in its own bay; the robot guides. The tabs add the
+             mission's contracts and its communication board ("a subtab of the missions"), each with a needs-you count. -->
+        <div class="tablist mi-tabs" role="tablist" aria-label="Missions">
+          <button type="button" role="tab" id="mi-t-hangar" aria-controls="mi-p-hangar" aria-selected="true" data-tab="hangar">Hangar</button>
+          <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
+          <button type="button" role="tab" id="mi-t-comms" aria-controls="mi-p-comms" aria-selected="false" tabindex="-1" data-tab="comms">Communication board <span class="tabn" id="mi-n-comms" hidden></span></button>
+        </div>
+        <div class="hangar" role="tabpanel" id="mi-p-hangar" aria-labelledby="mi-t-hangar">
           <div class="hangar__bot" id="mi-bot">
             <span class="hangar__robot" id="mi-robot"></span>
             <div class="hangar__say" role="status" aria-live="polite">
@@ -763,6 +770,53 @@
             <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
           </form>
         </div>
+        <!-- CONTRACTS (Goliath, 2026-12-13; RHE W-14): work an agent cannot finish without you. Kept in the mission's
+             .dreamsuite/contracts.json; every answer needs a 2FA Auth Code and stays in its history. -->
+        <div class="card comms" role="tabpanel" id="mi-p-contracts" aria-labelledby="mi-t-contracts" tabindex="0" hidden>
+          <div class="launch__head"><h3>Contracts for <span id="ct-mission">this mission</span></h3><span class="launch__n" id="ct-n"></span></div>
+          <p class="hint">A contract is work that cannot be built without you: a choice, a key, an approval, an account. It says what you must give, the scope, what done means, the checks and what it waits on. Agents ask on the Team board (below, From your agents); you write the contract here and answer it with a 2FA Auth Code. A flag lights on Missions and Home while one waits, and Windows tells you when the app is minimized or behind another window.</p>
+          <div class="comms__filters" role="group" aria-label="Show">
+            <button type="button" class="fchip" data-ct="needs-you" aria-pressed="true">Needs you</button>
+            <button type="button" class="fchip" data-ct="agreed" aria-pressed="false">Agreed</button>
+            <button type="button" class="fchip" data-ct="done" aria-pressed="false">Done</button>
+            <button type="button" class="fchip" data-ct="dropped" aria-pressed="false">Dropped</button>
+            <button type="button" class="ghost" id="ct-new-open">Write a contract</button>
+          </div>
+          <form class="form ct-new" id="ct-new" hidden>
+            <label>Title<input id="ct-title" maxlength="140" required placeholder="Pick where the API is hosted"></label>
+            <label>What you must give or decide<input id="ct-need" maxlength="600" required placeholder="Choose Render or Fly.io and make the account"></label>
+            <label>Scope<input id="ct-scope" maxlength="600" placeholder="Deploy settings only; no code changes"></label>
+            <label>Done means<input id="ct-done" maxlength="600" placeholder="The service answers on its address"></label>
+            <label>Checks<input id="ct-checks" maxlength="600" placeholder="check:smoke against the live address"></label>
+            <label>Waits on<input id="ct-waits" maxlength="300" placeholder="Your account"></label>
+            <div class="row"><label>2FA Auth Code <input id="ct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Save the contract</button><button type="button" class="ghost" id="ct-new-cancel">Cancel</button></div>
+          </form>
+          <ol class="ct-list" id="ct-list"></ol>
+          <nav class="pager" id="ct-pager" aria-label="Contract pages"></nav>
+          <h4>From your agents</h4>
+          <p class="hint" id="ct-agents-none">Nothing on the Team board waits on you.</p>
+          <ul class="ct-asks" id="ct-asks"></ul>
+          <p class="hint" role="status" id="ct-msg"></p>
+        </div>
+        <!-- THE COMMUNICATION BOARD (Goliath, 2026-12-13: "Same as ActionHub but better with more details and also summary
+             bullets"): the kit Admin's Team board, read only here; answers go in the Admin behind its own sign-in. -->
+        <div class="card comms" role="tabpanel" id="mi-p-comms" aria-labelledby="mi-t-comms" tabindex="0" hidden>
+          <div class="launch__head"><h3>Communication board</h3><span class="launch__n" id="cb-n"></span><button type="button" class="ghost" id="cb-admin">Answer in the Admin</button></div>
+          <div class="cb-top">
+          <div><h4>Summary</h4><ul class="cb-bullets" id="cb-bullets"></ul></div>
+          <div class="cb-pairs" id="cb-pairs-wrap"><h4>Who talks to whom</h4><table class="cb-pairs__t"><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Items</th><th scope="col">Open</th></tr></thead><tbody id="cb-pairs"></tbody></table></div>
+          </div>
+          <div class="comms__filters" role="group" aria-label="Filter">
+            <label>Search <input id="cb-q" maxlength="80" placeholder="Title, words or agent"></label>
+            <label>Status <select id="cb-status"><option value="open">Open</option><option value="">Any</option><option value="new">New</option><option value="acknowledged">Acknowledged</option><option value="working">Working</option><option value="ready">Ready for review</option><option value="resolved">Resolved</option></select></label>
+            <label>Who <select id="cb-who"><option value="">Anyone</option></select></label>
+            <label>Kind <select id="cb-kind"><option value="">Any</option><option>handoff</option><option>question</option><option>dependency</option><option>decision</option><option>review</option><option>work</option></select></label>
+            <button type="button" class="fchip" id="cb-mine" aria-pressed="false">Waiting on you</button>
+          </div>
+          <ol class="cb-list" id="cb-list"></ol>
+          <nav class="pager" id="cb-pager" aria-label="Board pages"></nav>
+          <p class="hint" id="cb-none" hidden>No Team board yet. It starts when the Admin runs for this mission and an agent or you post the first item. Agents post with the keys you make in the Admin.</p>
+        </div>
       </section>
       <!-- THE FAILED RUN (usability review, 2026-12-12): Home's red item opens the newest failed run here, at its failed
            checks and their last lines; a rule a line names opens in Rules; Back returns to where you came from. -->
@@ -810,6 +864,12 @@
               <p class="error" id="lk-err" role="alert" hidden></p>
             </form>
             <p class="hint">Also opens with your vault's authenticator code while the vault is open, or with the vault's passphrase and a code if you forget the PIN.</p>
+          </div>
+          <div class="card form">
+            <h3>Notifications</h3>
+            <p class="hint">When a contract or an agent's ask on the Team board waits on you and the app is minimized or behind another window, Windows tells you. It names the mission and a count only, never the words.</p>
+            <label class="switch"><input type="checkbox" id="nt-on" checked> Windows notifications when something needs you</label>
+            <p class="hint" id="nt-msg" role="status"></p>
           </div>
           </div>
           <div class="set-col">

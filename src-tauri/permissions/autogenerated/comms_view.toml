@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comms-view"
+description = "Enables the comms_view command without any pre-configured scope."
+commands.allow = ["comms_view"]
+
+[[permission]]
+identifier = "deny-comms-view"
+description = "Denies the comms_view command without any pre-configured scope."
+commands.deny = ["comms_view"]

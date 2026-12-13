@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-contract-list"
+description = "Enables the contract_list command without any pre-configured scope."
+commands.allow = ["contract_list"]
+
+[[permission]]
+identifier = "deny-contract-list"
+description = "Denies the contract_list command without any pre-configured scope."
+commands.deny = ["contract_list"]

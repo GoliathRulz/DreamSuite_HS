@@ -106,6 +106,12 @@
     "allow-speech-remove",
     "allow-speech-say",
     "allow-admin-open",
-    "allow-admin-stop"
+    "allow-admin-stop",
+    "allow-needs-view",
+    "allow-notify-set",
+    "allow-contract-list",
+    "allow-contract-add",
+    "allow-contract-act",
+    "allow-comms-view"
   ]
 }

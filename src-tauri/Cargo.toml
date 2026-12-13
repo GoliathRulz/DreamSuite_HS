@@ -36,6 +36,8 @@ dunce = "1"
 tauri-plugin-dialog = "2"
 # The app updates itself: signed by the owner's key (the same UPDATE_PUBKEY), checked by the plugin before install.
 tauri-plugin-updater = "2"
+# Windows notifications when a mission needs the operator, sent from Rust only (comms.rs, lib.rs needs_notify).
+tauri-plugin-notification = "2"
 # Update checks and downloads (src/updates.rs, src/install.rs): GitHub over HTTPS only, rustls with aws-lc-rs
 # (post-quantum key exchange), the system's certificate store.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy"] }

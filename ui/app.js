@@ -508,9 +508,10 @@
     nav.replaceChildren(...kids);
     return [state.page * state.size, to];
   }
+  window.DS_PAGER = pager;
   // HOME: what needs you, from the setup steps, the vault and the updates. Each button names where it goes (Codex
   // interface audit): a run-book finding opens the Admin Console, which holds the run, until runs have a screen here.
-  const GO_SAYS = { run: 'Inspect the failed run', admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
+  const GO_SAYS = { contracts: 'Open Contracts', run: 'Inspect the failed run', admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
   let homeUpdates = [];
   // Beyond setup (Goliath, 2026-12-12: "covers stuff in the future"): security findings, paused agents, flow faults
   // that are open or came back, and a filling drive, each read from the app's own records and kept 10 minutes.
@@ -541,6 +542,11 @@
     if (home && home.lastFail && !(home.items || []).some((x) => /failed/.test(x.title))) {
       const f = home.lastFail; items.push({ t: 'A ' + f.kind + ' run failed: "' + (f.subject || f.branch) + '"', tip: (f.suites.length === 1 ? '1 check' : f.suites.length + ' checks') + ' failed. Read their last lines.', level: 'amber', go: 'run' });
     }
+    // Contracts and Team board items waiting on the operator, in every mission (comms.rs, the needs watcher).
+    try {
+      const n = await invoke('needs_view');
+      Object.keys(n.by_mission).forEach((id) => { const [c, b] = n.by_mission[id]; if (c + b) items.push({ t: id + ': ' + (c ? c + (c === 1 ? ' contract needs' : ' contracts need') + ' you' : '') + (c && b ? ', ' : '') + (b ? b + ' from your agents' : ''), tip: 'Missions, Contracts: answer with a 2FA Auth Code.', level: 'amber', go: 'contracts' }); });
+    } catch (e) { /* locked or no workspace */ }
     (await needsMore()).forEach((x) => items.push(x));
     if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('All clear. Anything that needs you, now or later, shows up here: setup, updates, security findings, paused agents, failing checks and a filling drive.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
@@ -549,7 +555,7 @@
       if (x.level) li.dataset.level = x.level;
       if (x.tip) { t.title = x.tip; const s = document.createElement('small'); s.className = 'needs__act'; s.textContent = x.tip; t.append(s); }
       li.append(d, t);
-      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
+      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => { if (x.go === 'contracts') { go('missions', true); document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'contracts' })); } else go(x.go, true); }); li.append(b); }
       return li;
     }));
   }

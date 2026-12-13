@@ -34,6 +34,7 @@ mod missions;
 mod stack;
 mod tech;
 mod backup;
+mod comms;
 pub mod workspace;
 
 use serde::Serialize;
@@ -2053,6 +2054,128 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
     Ok(tauri::ipc::Response::new(speech::wav(&pcm)))
 }
 
+// ---- contracts, the communication board and the needs-you flags (comms.rs; Goliath, 2026-12-13) ----
+
+/// How often the needs watcher counts.
+const NEEDS_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What needs the operator, by mission id: (open contracts, board items waiting on them). Kept by the needs watcher.
+type NeedsState = std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<String, (usize, usize)>>>;
+
+/// Now, in milliseconds since 1970.
+fn now_ms() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0) }
+
+/// A short random id for a contract.
+fn new_id() -> Result<String, String> {
+    let mut b = [0u8; 6];
+    getrandom::fill(&mut b).map_err(|e| format!("no secure random numbers: {e}"))?;
+    Ok(format!("c{}", b.iter().map(|x| format!("{x:02x}")).collect::<String>()))
+}
+
+/// The folder of a mission of this workspace, by its checked id.
+fn mission_dir(app: &tauri::AppHandle, id: &str) -> Result<PathBuf, String> {
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    missions::dir_of(&ws, id)
+}
+
+/// Counts what needs the operator in every mission, keeps it for the flags, and says which missions went up.
+fn needs_scan(app: &tauri::AppHandle) -> Vec<(String, usize)> {
+    let Some(ns) = app.try_state::<NeedsState>() else { return vec![] };
+    let Ok(root) = chosen_root(app) else { return vec![] };
+    let Ok(ws) = workspace::Workspace::open(&root) else { return vec![] };
+    let Ok(cards) = missions::cards(&ws) else { return vec![] };
+    let t = now_ms();
+    let mut fresh = std::collections::BTreeMap::new();
+    for c in cards { if let Ok(d) = missions::dir_of(&ws, &c.id) { fresh.insert(c.id.clone(), comms::needs(&d, t)); } }
+    let Ok(mut g) = ns.lock() else { return vec![] };
+    let names: std::collections::BTreeMap<String, String> = missions::cards(&ws).unwrap_or_default().into_iter().map(|c| (c.id, c.name)).collect();
+    let went_up = fresh.iter().filter(|(id, n)| { let before = g.get(*id).map(|b| b.0 + b.1).unwrap_or(0); n.0 + n.1 > before })
+        .map(|(id, n)| (names.get(id).cloned().unwrap_or_else(|| id.clone()), n.0 + n.1)).collect();
+    *g = fresh;
+    went_up
+}
+
+/// Is the main window in front of the operator? Minimized, hidden or not focused means no.
+fn app_in_front(app: &tauri::AppHandle) -> bool {
+    app.get_webview_window("main").map(|w| w.is_focused().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && w.is_visible().unwrap_or(true)).unwrap_or(false)
+}
+
+/// Sends a Windows notification for each mission whose needs went up, unless the app is in front or the user turned
+/// them off. It names the mission and a count only: never a contract's words, a key or a path.
+fn needs_notify(app: &tauri::AppHandle, went_up: &[(String, usize)]) {
+    use tauri_plugin_notification::NotificationExt;
+    if went_up.is_empty() || app_in_front(app) { return; }
+    if settings_file(app).map(|f| place::read(&f).notify == Some(false)).unwrap_or(false) { return; }
+    for (name, n) in went_up.iter().take(3) {
+        let body = format!("{} thing{} on {} need{} you.", n, if *n == 1 { "" } else { "s" }, comms::text(name, 60), if *n == 1 { "s" } else { "" });
+        if let Err(e) = app.notification().builder().title("DreamSuite needs you").body(body).show() { health_note(app, "notify", &format!("a notification did not show: {e}")); }
+    }
+}
+
+#[derive(Serialize)]
+struct NeedsView { by_mission: std::collections::BTreeMap<String, (usize, usize)>, total: usize, notify: bool }
+
+/// The needs-you counts for the flags (nav, Missions tabs, each bay), with no argument.
+#[tauri::command]
+fn needs_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, ns: tauri::State<'_, NeedsState>) -> Result<NeedsView, String> {
+    unlocked(&lk)?;
+    let by_mission = ns.lock().map_err(|_| "the needs count stopped after an error".to_string())?.clone();
+    let total = by_mission.values().map(|v| v.0 + v.1).sum();
+    Ok(NeedsView { by_mission, total, notify: place::read(&settings_file(&app)?).notify != Some(false) })
+}
+
+/// Turns the Windows notifications on or off.
+#[tauri::command]
+fn notify_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<(), String> {
+    unlocked(&lk)?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.notify = Some(on);
+    place::write(&f, &st)?;
+    health_note(&app, "notify", if on { "notifications turned on" } else { "notifications turned off" });
+    Ok(())
+}
+
+/// A mission's contracts, oldest first.
+#[tauri::command]
+async fn contract_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<Vec<comms::Contract>, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || comms::list(&mission_dir(&app, &id)?)).await.map_err(|e| format!("the contracts read stopped: {e}"))?
+}
+
+/// Writes a new contract on a mission, behind a 2FA Auth Code (once the vault exists).
+#[tauri::command]
+async fn contract_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, draft: comms::Draft, code: String) -> Result<Vec<comms::Contract>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let d = mission_dir(&app, &id)?;
+        let r = comms::add(&d, &draft, &comms::iso(now_ms()), &new_id()?);
+        let _ = needs_scan(&app);
+        r
+    }).await.map_err(|e| format!("the contract save stopped: {e}"))?;
+    out
+}
+
+/// The operator's answer on a contract (agreed, done, dropped or needs-you again), behind a 2FA Auth Code.
+#[tauri::command]
+async fn contract_act(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, contract: String, to: String, words: String, code: String) -> Result<Vec<comms::Contract>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = comms::act(&mission_dir(&app, &id)?, &contract, &to, &words, &comms::iso(now_ms()));
+        let _ = needs_scan(&app);
+        r
+    }).await.map_err(|e| format!("the contract answer stopped: {e}"))?
+}
+
+/// A mission's communication board: the kit Admin's Team board, read only, with summary bullets.
+#[tauri::command]
+async fn comms_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<comms::Board, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || comms::board(&mission_dir(&app, &id)?, now_ms())).await.map_err(|e| format!("the board read stopped: {e}"))?
+}
+
 /// Builds and starts the app: plugins, shared states, background jobs and the command list.
 pub fn run() {
     // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
@@ -2066,6 +2189,8 @@ pub fn run() {
         // The app's own updates: signed with the owner's key (tauri.conf.json plugins.updater.pubkey, the same key as
         // UPDATE_PUBKEY), from one fixed address. Used from Rust only; the window holds no updater permission.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Notifications are sent from Rust only (needs_notify); the window holds no notification permission.
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
             let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
@@ -2074,6 +2199,8 @@ pub fn run() {
             if let Some(what) = health::heal_settings(&dir.join("settings.json")) { if let Ok(mut h) = hs.lock() { h.note("settings", &what); } }
             let _ = mission_sync(app.handle());
             app.manage(hs);
+            let ns: NeedsState = Default::default();
+            app.manage(ns);
             let watcher = app.handle().clone();
             std::thread::spawn(move || {
                 let started = std::time::Instant::now();
@@ -2081,9 +2208,18 @@ pub fn run() {
                 let mut next_scan = started + std::time::Duration::from_secs(120);
                 let mut next_patch = started + std::time::Duration::from_secs(180);
                 let mut first_patch = true;
+                // The needs watcher: every 30 s it counts open contracts and board items waiting on the operator. The
+                // first count only sets the flags, so a start never fires old news as notifications.
+                let _ = needs_scan(&watcher);
+                let mut next_needs = started + NEEDS_EVERY;
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(3));
                     heal_tick(&watcher, &mut last_heal);
+                    if std::time::Instant::now() >= next_needs {
+                        next_needs = std::time::Instant::now() + NEEDS_EVERY;
+                        let up = needs_scan(&watcher);
+                        needs_notify(&watcher, &up);
+                    }
                     if std::time::Instant::now() >= next_scan {
                         next_scan = std::time::Instant::now() + SCAN_EVERY;
                         if let Err(e) = tauri::async_runtime::block_on(security_run(watcher.clone())) { health_note(&watcher, "security", &format!("scan did not finish: {e}")); }
@@ -2140,6 +2276,7 @@ pub fn run() {
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,
+            needs_view, notify_set, contract_list, contract_add, contract_act, comms_view,
             speech_status, speech_install, speech_remove, speech_say
         ])
         .build(tauri::generate_context!())
