@@ -184,6 +184,11 @@ made-up numbers.
 
 > **In short:** the kit Console's screens, in the app: every run, each change's stations, every check's record, and the line's pace.
 
+Each of these screens opens with a row of chart panels under its number tiles: columns per day or per station (with
+a **3D** / **Flat** switch), rings with the total in the middle, and bars for the slowest or busiest. Colours keep one
+meaning everywhere: teal passed, pink failed, lavender kept or waiting, amber other; every panel has a legend, its
+totals are written on the marks, and hovering a mark gives its numbers.
+
 Read from the mission's own run book (`.harness-console/console.json`) and this computer's run log
 (`.harness/runs.jsonl`), counted by the kit's own code so the app and the Admin always agree. Each screen opens with an
 In short line and number tiles, then a filter row and a list 20 to a page; press a row for its drawer of details.
@@ -300,10 +305,18 @@ suites read many of the same files, so a change to those files reaches both. The
 precheck (`npm run harness:check`) is doing now, or did last, on this computer, and from its record of the files each
 suite read; it never shows a file name.
 
-While a run is going, a green dot shows by the title and the map is read again every 2 seconds. **3D view** shows the
-suites as a glowing cloud: drag to turn it, scroll to zoom, click a node for its details (its state, why it runs, its
-seconds, its last result and what it is tied to; click a name there to jump to it). **Flat view** draws the same map
-on a page. **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
+While a run is going, a green dot shows by the title and the map is read again every 2 seconds. **Space view** draws
+the run as a solar system: the run is the star in the middle, each suite a planet whose glow and ring wear its state's
+colour (the legend, the table and the details still name every state), each feed a lit space lane with ships flying
+towards the suite that feeds on the other, and shared files faint lanes with slow freighters, among comets, an asteroid
+belt and a nebula. Drag to turn it, scroll to zoom, click a planet to fly to it and see its details (its state, why it
+runs, its seconds, its last result and what it is tied to; click a name there to jump to it); double click or press
+Escape to fly back out. **Full screen** fills the screen, or a headset's virtual screen through Windows Mixed Reality
+Link. **Enter VR** shows only when this window can reach a headset through WebXR: the system floats in front of you;
+point and pull the trigger to pick a planet, squeeze and sweep to turn it. With reduced motion nothing flies or spins.
+**Flat view** draws the same map on a page.
+
+![The Logic map's space view](manual/img/space-view.jpg) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
 links** to see only the arrows. The table lists every suite, failed and running first, 15 at a time.
 
 ### Pop-out windows

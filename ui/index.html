@@ -540,11 +540,11 @@
               <label>Show <select id="lm-only"><option value="">Every suite</option><option value="run">This run only</option><option value="fail">Failed, with their links</option></select></label>
               <label class="dv-only"><input type="checkbox" id="lm-shares" checked> Shared files links</label>
             </div>
-            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">3D view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button></div>
+            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">Space view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button><button type="button" class="ghost" id="lm-full">Full screen</button><button type="button" class="ghost" id="lm-vr" hidden>Enter VR</button></div>
           </div>
           <ul class="pt-legend" id="lm-legend"></ul>
           <div class="pt-3d lm-3d" id="lm-3d-box">
-            <canvas id="lm-canvas" aria-label="The suites as glowing nodes, linked by how they tie together. Drag to turn, scroll to zoom, click a node for its details. The table below lists every suite."></canvas>
+            <canvas id="lm-canvas" tabindex="0" aria-label="The run as a solar system: each suite is a planet whose glow and ring show its state, linked by space lanes with ships flying along each feed. Drag to turn, scroll to zoom, click a planet to fly to it and see its details, double click or Escape to fly back. The table below lists every suite."></canvas>
           </div>
           <div class="lm-flat" id="lm-flat-box" hidden><svg id="lm-svg" role="img" aria-label="The suites of the run and how they tie together"></svg></div>
           <div class="lm-detail" id="lm-detail" hidden>

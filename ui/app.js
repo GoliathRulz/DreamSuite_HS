@@ -2366,7 +2366,7 @@
 
   // THE LOGIC MAP (Studio 2 step 5): the project's precheck run as suites, coloured and named by state, linked by how
   // they tie together (the kit's admin/logicmap.mjs through the app). Read every 2 s while a run is going. A 3D cloud
-  // (map3d.js) or a flat map, the same fixed layout start each time so a node stays put. Every state has its name
+  // (space.js, a solar system) or a flat map, the same fixed layout start each time so a node stays put. Every state has its name
   // beside its colour (legend, table, details).
   const LM_STATE = {
     running: ['#338ced', 'Running'], waiting: ['#8a8fa3', 'Waiting'], pass: ['#0aac23', 'Passed'], fail: ['#e24d4d', 'Failed'],
@@ -2440,13 +2440,16 @@
   async function lmDraw() {
     const g = lmShown();
     $('lm-3d').setAttribute('aria-pressed', String(!lmFlat)); $('lm-flat').setAttribute('aria-pressed', String(lmFlat));
-    $('lm-3d-box').hidden = lmFlat; $('lm-flat-box').hidden = !lmFlat;
+    $('lm-3d-box').hidden = lmFlat; $('lm-flat-box').hidden = !lmFlat; $('lm-full').hidden = lmFlat;
     if (lmFlat) { lmFlatDraw(g); return; }
     const colors = Object.fromEntries(Object.entries(LM_STATE).map(([k, v]) => [k, v[0]]));
     try {
       if (!lmMap) {
-        const m = await import('./map3d.js');
-        lmMap = await m.graph($('lm-canvas'), { nodes: g.nodes, links: g.links, colors, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, onPick: (id) => lmChoose(id) });
+        const m = await import('./space.js');
+        lmMap = await m.cosmos($('lm-canvas'), { nodes: g.nodes, links: g.links, colors, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, onPick: (id) => { if (id !== lmPick) lmChoose(id); } });
+        // Enter VR shows only when this window can reach a headset (WebXR immersive-vr); full screen always works,
+        // including on a headset's virtual monitor.
+        if (await m.xrSupported()) $('lm-vr').hidden = false;
       } else lmMap.update(g.nodes, g.links);
       lmMap.select(lmPick);
     } catch (err) {
@@ -2525,6 +2528,13 @@
     $('lm-shares').addEventListener('change', () => lmDraw());
     $('lm-prev').addEventListener('click', () => { lmAt = Math.max(0, lmAt - 1); lmRows(); });
     $('lm-next').addEventListener('click', () => { lmAt += 1; lmRows(); });
+    // Full screen: the space view fills the screen (or the headset's virtual monitor); Esc leaves.
+    $('lm-full').addEventListener('click', () => { const b = $('lm-3d-box'); if (document.fullscreenElement) document.exitFullscreen(); else if (b.requestFullscreen) b.requestFullscreen().catch((e) => { $('lm-err').hidden = false; $('lm-err').textContent = 'Full screen was refused: ' + String(e); }); });
+    // Enter VR: opens the system in the headset; the robot says how to steer it there.
+    $('lm-vr').addEventListener('click', async () => {
+      try { await lmMap.enterVR(); if (window.Bot) window.Bot.come('wave', 'Look around: you are among the planets. Point and pull the trigger to pick one, squeeze and sweep to turn the system.', { kind: 'lm-vr', always: true, from: 'map' }); }
+      catch (e) { $('lm-err').hidden = false; $('lm-err').textContent = 'VR could not start: ' + String((e && e.message) || e); }
+    });
     $('lm-3d').addEventListener('click', () => { lmFlat = false; store.set('lm.flat', '0'); if (lm) lmDraw(); });
     $('lm-flat').addEventListener('click', () => { lmFlat = true; store.set('lm.flat', '1'); if (lm) lmDraw(); });
     document.addEventListener('linetab', (e) => { clearTimeout(lmTimer); if (e.detail === 'map') lmRead(); });
