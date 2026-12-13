@@ -22,9 +22,10 @@ function copy(rel) {
   fs.copyFileSync(path.join(ROOT, rel), to);
 }
 
-// Lists the files of one folder of the project that the game needs, by extension.
+// Lists the files of one folder of the project that the game needs, by extension, as page paths with / (the page
+// names them so; path.join gave a backslash path on Windows and the check said the script was not packed).
 function files(dir, exts) {
-  return fs.readdirSync(path.join(ROOT, dir)).filter((f) => exts.includes(path.extname(f))).map((f) => path.join(dir, f));
+  return fs.readdirSync(path.join(ROOT, dir)).filter((f) => exts.includes(path.extname(f))).map((f) => dir + '/' + f);
 }
 
 // Packs every file the game needs and returns the list.

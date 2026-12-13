@@ -19,6 +19,7 @@ One button sets up the test project: Initiate Setup Project asks about scope, th
 - Training lesson 10, help and Samantha's lines for it.
 
 ## Changes to earlier features
+- Dream Street's desktop check (`check:desktop`) now compares page paths with `/`, so it passes on Windows (it failed only there: the first release try of this build, run 49181084160).
 - A starter may now carry .ico pictures (byte for byte, like .webp and .png).
 - The desktop workflow writes the repository it runs in as the app's one update address, so a copy built from a fork updates only from that fork.
 
