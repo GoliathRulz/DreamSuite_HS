@@ -291,6 +291,24 @@ pub fn local_serve(node: &Path, ws: &Workspace, set: Option<(&str, u16)>) -> Res
     serde_json::from_str(line).map_err(|e| format!("the local server step could not be read: {e}"))
 }
 
+/// The mission's stack check (engine/stack-check.mjs), written into each mission as .dreamsuite/stack-check.mjs.
+pub const STACK_CHECK: &str = include_str!("../engine/stack-check.mjs");
+
+/// Writes the stack check and the allowed list (the catalogue plus approved tech) into the mission's .dreamsuite
+/// folder, then has the check add itself as check:stack to the project's package.json and harness.config.json, when
+/// those exist. Returns the files it changed. Writes only inside the mission folder.
+pub fn stack_check_install(node: &Path, dir: &Path, allowed: &[String]) -> Result<Vec<String>, String> {
+    let cd = dir.join(".dreamsuite");
+    std::fs::create_dir_all(&cd).map_err(|e| format!("cannot make .dreamsuite: {e}"))?;
+    std::fs::write(cd.join("stack-check.mjs"), STACK_CHECK).map_err(|e| format!("cannot write the stack check: {e}"))?;
+    let cat = serde_json::json!({ "allowed": allowed, "note": "Written by DreamSuite from its catalogue and approved new tech. Change it in the app, not here." });
+    std::fs::write(cd.join("catalogue.json"), serde_json::to_string_pretty(&cat).map_err(|e| e.to_string())? + "\n").map_err(|e| format!("cannot write the catalogue list: {e}"))?;
+    let out = run(node, &[".dreamsuite/stack-check.mjs".as_ref(), "--install".as_ref()], dir)?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the stack check gave no answer")?;
+    let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the stack check's answer could not be read: {e}"))?;
+    Ok(v["did"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default())
+}
+
 const DEVICES: &str = include_str!("../engine/devices.mjs");
 
 /// Device review: the project's last device size walk and headset pictures, as the kit's own reader gives them.
@@ -426,6 +444,140 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The Node the app ships (tools/fetch-node.mjs puts it in src-tauri/binaries), else the one on PATH, else none.
+    fn shipped_node() -> Option<PathBuf> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let found = std::fs::read_dir(&dir).ok().and_then(|d| d.flatten().map(|e| e.path()).find(|p| p.file_name().map(|n| n.to_string_lossy().starts_with("node-")).unwrap_or(false)));
+        let node = found.unwrap_or_else(|| PathBuf::from("node"));
+        match std::process::Command::new(&node).arg("--version").output() { Ok(o) if o.status.success() => Some(node), _ => None }
+    }
+
+    /// Runs git in the project as a throwaway author, and fails the test when git fails.
+    fn git(dir: &Path, args: &[&str]) {
+        let o = std::process::Command::new("git").args(["-c", "user.name=DreamSuite test", "-c", "user.email=test@invalid", "-c", "core.autocrlf=false"]).args(args).current_dir(dir).output().unwrap();
+        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+
+    /// Runs the kit's precheck in the project the way a user's machine does (a short, plain environment, nothing sent)
+    /// and says whether it passed.
+    fn precheck(node: &Path, dir: &Path) -> bool {
+        let mut c = std::process::Command::new(node);
+        c.args(["harness/bin/precheck.mjs", "--base", "main", "--no-keep"]).current_dir(dir).env_clear();
+        for k in KEEP_ENV { if let Some(v) = std::env::var_os(k) { c.env(k, v); } }
+        let o = c.output().unwrap();
+        o.status.success()
+    }
+
+    /// THE FULL RUN (Goliath, 2026-12-13: "when will an actual run go through it as a test?"): a fresh workspace, the
+    /// training sample hello-harness as the project, Set it up through the app's own setup script with the real kit and
+    /// the Node the app ships, then real prechecks on a branch: a good change passes, a broken change is caught, and the
+    /// app's Data and Logic map screens read both runs back. Runs in every Windows build (cargo test), so no release goes
+    /// out unless it passes there. Skipped only where there is no Node or git.
+    #[test]
+    fn a_real_run_goes_through_the_app_from_setup_to_a_caught_failure() {
+        let Some(node) = shipped_node() else { return };
+        if std::process::Command::new("git").arg("--version").output().is_err() { return; }
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("samples").join("hello-harness");
+        let root = std::env::temp_dir().join(format!("ds-fullrun-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.project().unwrap();
+        // The sample, copied out so it stays clean (samples/README.md).
+        let mut stack = vec![sample.clone()];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let to = target.join(e.path().strip_prefix(&sample).unwrap());
+                if e.file_type().unwrap().is_dir() { std::fs::create_dir_all(&to).unwrap(); stack.push(e.path()); }
+                else { std::fs::create_dir_all(to.parent().unwrap()).unwrap(); std::fs::write(&to, std::fs::read(e.path()).unwrap().into_iter().filter(|b| *b != b'\r').collect::<Vec<u8>>()).unwrap(); }
+            }
+        }
+        // 1 Set it up, as the button does: every step it does comes back done.
+        let job = SetupJob { project: "Hello Harness".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false };
+        let r = setup(&node, &kit, &ws, &job).unwrap();
+        assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
+        for id in ["machine", "install", "project", "tiles", "runner"] {
+            assert_eq!(r.steps.iter().find(|s| s.id == id).map(|s| s.state.as_str()), Some("done"), "{id}: {:?}", r.steps);
+        }
+        assert!(std::fs::read_to_string(target.join("package.json")).unwrap().contains("harness:check"));
+        // 2 A first change on a branch: the precheck picks the suite and it passes.
+        git(&target, &["add", "-A"]);
+        git(&target, &["commit", "-q", "-m", "the sample, set up"]);
+        git(&target, &["checkout", "-q", "-b", "first-change"]);
+        let greet = target.join("src").join("greet.js");
+        let good = std::fs::read_to_string(&greet).unwrap();
+        std::fs::write(&greet, format!("{good}\n// A harmless note: the precheck still passes.\n")).unwrap();
+        assert!(precheck(&node, &target), "a good change must pass the precheck");
+        // 3 A broken change: the precheck must catch it.
+        std::fs::write(&greet, good.replace("Hello, ${who}!", "Goodbye, ${who}!")).unwrap();
+        assert!(!precheck(&node, &target), "a broken change must fail the precheck");
+        // 4 The app reads both runs back: the Data screen and the Logic map.
+        let d = data_view(&node, &kit, &ws, &DataQuery { kind: "all".into(), result: "all".into(), place: "all".into(), text: String::new(), page: 0 }).unwrap();
+        assert_eq!(d["runs"], serde_json::json!(2), "{d}");
+        assert_eq!(d["byResult"]["pass"], serde_json::json!(1), "{d}");
+        assert_eq!(d["byResult"]["fail"], serde_json::json!(1), "{d}");
+        assert_eq!(d["rows"][0]["failed"][0], serde_json::json!("check:unit"), "{d}");
+        let m = logicmap_view(&node, &kit, &ws).unwrap();
+        assert_eq!(m["run"]["result"], serde_json::json!("fail"), "{m}");
+        assert!(m["nodes"].as_array().unwrap().iter().any(|n| n["id"] == "check:unit" && n["state"] == "fail"), "{m}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The stack check reads the files exactly as stack.rs detect() does, and holds the card: tech outside the
+    /// catalogue, tech not on the card and a version other than the pinned one each fail it.
+    #[test]
+    fn the_stack_check_matches_detect_and_holds_the_card() {
+        let Some(node) = shipped_node() else { return };
+        let d = std::env::temp_dir().join(format!("ds-stackcheck-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join(".github/workflows")).unwrap();
+        std::fs::create_dir_all(d.join("src-tauri")).unwrap();
+        std::fs::write(d.join("package.json"), "{\n    \"name\": \"x\",\n    \"engines\": {\"node\": \">=22\"},\n    \"dependencies\": {\"three\": \"^0.187.0\", \"pg\": \"8.11.0\"}\n}\n").unwrap();
+        std::fs::write(d.join("src-tauri/Cargo.toml"), "[dependencies]\ntauri = { version = \"2.13\" }\n").unwrap();
+        std::fs::write(d.join("requirements.txt"), "Flask==3\npsycopg[binary]\n").unwrap();
+        std::fs::write(d.join("go.mod"), "module x\r\ngo 1.23\r\n").unwrap();
+        std::fs::write(d.join("Dockerfile"), "FROM node:22-alpine\n").unwrap();
+        std::fs::write(d.join("render.yaml"), "services: []\n").unwrap();
+        std::fs::write(d.join("harness.config.json"), "{\n  \"suites\": [\"check:unit\"]\n}\n").unwrap();
+        // Same findings, in the same order, as the app's own reader.
+        std::fs::create_dir_all(d.join(".dreamsuite")).unwrap();
+        std::fs::write(d.join(".dreamsuite/stack-check.mjs"), STACK_CHECK).unwrap();
+        let js = run(&node, &[".dreamsuite/stack-check.mjs".as_ref(), "--list".as_ref()], &d).unwrap();
+        let js: Vec<serde_json::Value> = serde_json::from_str(js.trim()).unwrap();
+        let rs = crate::stack::detect(&d, &[]);
+        assert_eq!(js.len(), rs.len(), "{js:?} vs {rs:?}");
+        for (a, b) in js.iter().zip(&rs) {
+            assert_eq!((a["id"].as_str().unwrap(), a["version"].as_str().unwrap(), a["found_in"].as_str().unwrap()), (b.id.as_str(), b.version.as_str(), b.found_in.as_str()));
+        }
+        // Install adds the suite once, keeping the file's own indent.
+        let allowed: Vec<String> = crate::stack::CATALOGUE.iter().map(|(id, _)| id.to_string()).collect();
+        assert_eq!(stack_check_install(&node, &d, &allowed).unwrap(), vec!["package.json", "harness.config.json"]);
+        assert!(stack_check_install(&node, &d, &allowed).unwrap().is_empty(), "a second install changes nothing");
+        let pkg = std::fs::read_to_string(d.join("package.json")).unwrap();
+        assert!(pkg.contains("\n    \"scripts\": {\n        \"check:stack\": \"node .dreamsuite/stack-check.mjs\""), "{pkg}");
+        assert!(std::fs::read_to_string(d.join("harness.config.json")).unwrap().contains("check:stack"));
+        let check = |d: &Path| { let o = std::process::Command::new(&node).arg(".dreamsuite/stack-check.mjs").current_dir(d).output().unwrap(); (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string()) };
+        // Only the catalogue part of the project, written on the card as the app saves it.
+        for f in ["src-tauri/Cargo.toml", "requirements.txt", "go.mod", "Dockerfile"] { std::fs::remove_file(d.join(f)).unwrap(); }
+        let items: Vec<serde_json::Value> = crate::stack::detect(&d, &[]).iter().map(|f| serde_json::json!({ "id": f.id, "name": f.name, "version": f.version, "source": "found" })).collect();
+        std::fs::write(d.join(".dreamsuite/mission.json"), serde_json::json!({ "id": "x", "name": "X", "stack": items }).to_string()).unwrap();
+        let (ok, out) = check(&d);
+        assert!(ok, "{out}");
+        // A version other than the pinned one fails.
+        std::fs::write(d.join("package.json"), std::fs::read_to_string(d.join("package.json")).unwrap().replace("^0.187.0", "^0.190.0")).unwrap();
+        let (ok, out) = check(&d);
+        assert!(!ok && out.contains("pinned at ^0.187.0"), "{out}");
+        // Tech outside the catalogue fails until it is approved, then fails again until it is on the card.
+        std::fs::write(d.join("package.json"), std::fs::read_to_string(d.join("package.json")).unwrap().replace("^0.190.0", "^0.187.0").replace("\"pg\"", "\"express\": \"4\", \"pg\"")).unwrap();
+        let (ok, out) = check(&d);
+        assert!(!ok && out.contains("Express (named in package.json) is outside the catalogue"), "{out}");
+        let mut more = allowed.clone(); more.push("express".into());
+        stack_check_install(&node, &d, &more).unwrap();
+        let (ok, out) = check(&d);
+        assert!(!ok && out.contains("is not on the mission card"), "{out}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// A project with pages gets device review on its first Set it up (Goliath, 2026-12-11: automatic for any project

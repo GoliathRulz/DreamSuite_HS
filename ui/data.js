@@ -25,7 +25,7 @@
   // Draws the run book's counts and its page of runs.
   function drawBook(b) {
     $('dt-book-n').textContent = b.found ? b.runs + ' runs' : 'no run book yet';
-    $('dt-book-where').textContent = b.found ? 'From .harness-console/console.json in the mission folder (' + size(b.bytes) + '), runs from ' + when(b.oldest) + ' to ' + when(b.newest) + '. Read only.' + (b.dropped ? ' ' + b.dropped + ' records did not match the run shape and are left out.' : '') : 'The run book starts with the mission\'s first harness run.';
+    $('dt-book-where').textContent = b.found ? 'From .harness-console/console.json in the mission folder (' + size(b.bytes) + ')' + (b.local ? ' and this machine\'s own run log, .harness/runs.jsonl (' + b.local + ' runs not sent to a console)' : '') + ', runs from ' + when(b.oldest) + ' to ' + when(b.newest) + '. Read only.' + (b.dropped ? ' ' + b.dropped + ' records did not match the run shape and are left out.' : '') : 'The run book starts with the mission\'s first harness run.';
     const ul = $('dt-kpis'); ul.textContent = '';
     kpi(ul, 'runs', b.runs); kpi(ul, 'passed', (b.byResult || {}).pass || 0); kpi(ul, 'failed', (b.byResult || {}).fail || 0);
     kpi(ul, 'gate runs', (b.byKind || {}).gate || 0); kpi(ul, 'deploys', b.deploys); kpi(ul, 'runner keys (count only)', b.keys);
@@ -46,13 +46,13 @@
   function drawBackups(v) {
     $('dt-bk-make').disabled = !v.mission;
     $('dt-bk-n').textContent = v.mission ? v.backups.length + ' of ' + v.keep + ' kept' : 'board a mission first';
-    $('dt-bk-rule').textContent = 'A backup copies the mission folder into backups/' + (v.mission || '<mission>') + '/ in your workspace, with a SHA-256 for every file. ' + v.skip.join(', ') + ' are left out, since they are rebuilt from the project\'s own files. The newest ' + v.keep + ' are kept. Test restore unpacks one beside it, checks every file and removes it again. Restore never overwrites: it unpacks into quarantine/restored/ for you to copy back what you need.';
+    $('dt-bk-rule').textContent = 'A backup copies the mission folder into backups/' + (v.mission || '<mission>') + '/ in your workspace, with a SHA-256 for every file, sealed with AES-256-GCM under a backup key kept in your vault: the vault must be open to make, test or restore one, and a copy of the folder alone shows no file names or contents. ' + v.skip.join(', ') + ' are left out, since they are rebuilt from the project\'s own files. The newest ' + v.keep + ' are kept. Test restore unpacks one beside it, checks every file and removes it again. Restore never overwrites: it unpacks into quarantine/restored/ for you to copy back what you need.';
     const ul = $('dt-bk-list'); ul.textContent = '';
     if (v.mission && !v.backups.length) ul.append(el('li', 'stackp__none', 'No backups yet. Press Back it up now.'));
     v.backups.forEach((b) => {
       const li = el('li', 'tech__req');
       const head = el('div', 'tech__head');
-      head.append(el('strong', '', when(b.at)), el('span', 'tech__area', b.files + ' files, ' + size(b.bytes)),
+      head.append(el('strong', '', when(b.at)), el('span', 'tech__area', b.files + ' files, ' + size(b.bytes) + (b.sealed ? ', sealed' : ', not sealed (made before 0.1.49)')),
         el('span', 'tech__origin' + (b.test_ok ? ' tech__origin--new' : ''), b.test_ok == null ? 'not tested' : b.test_ok ? 'restores' : 'test failed'));
       li.append(head);
       if (b.tested_at) li.append(el('p', 'hint', 'Last test restore ' + when(b.tested_at) + ': ' + b.test_note));

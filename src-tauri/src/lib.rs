@@ -368,7 +368,12 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
             let c = missions::for_setup(&ws, &job.project)?;
             mission_save(&app, &c.id)?;
         }
-        engine::setup(&node, &kit, &ws, &job)
+        let r = engine::setup(&node, &kit, &ws, &job)?;
+        // The kit's install writes harness.config.json; a mission whose stack check is already in place gets
+        // check:stack into its suites now too (adding it again changes nothing).
+        let target = ws.project()?;
+        if target.join(".dreamsuite").join("stack-check.mjs").is_file() { engine::stack_check_install(&node, &target, &allowed_tech(&app)?)?; }
+        Ok(r)
     })
     .await
     .map_err(|e| format!("the setup stopped: {e}"))?
@@ -507,6 +512,8 @@ async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         let c = missions::create(&ws, &name, &purpose, &repo, &kind)?;
         mission_save(&app, &c.id)?;
+        // A starter arrives with its stack read from its files, so the harness holds it from the first precheck.
+        if !c.stack.is_empty() { engine::stack_check_install(&engine::node_path()?, &missions::dir_of(&ws, &c.id)?, &allowed_tech(&app)?)?; }
         mission_sync(&app)
     }).await.map_err(|e| format!("the new mission stopped: {e}"))?
 }
@@ -598,8 +605,16 @@ async fn mission_stack_save(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         let (_, outside) = missions::set_stack(&ws, &id, &from, &tech::approved_ids(&tech_file(&app)?))?;
+        // The harness holds the card from now on: check:stack fails on tech outside the catalogue, off the card or at
+        // another version (Missions doc, new-tech path step 4).
+        engine::stack_check_install(&engine::node_path()?, &missions::dir_of(&ws, &id)?, &allowed_tech(&app)?)?;
         Ok(StackSaved { list: mission_sync(&app)?, outside })
     }).await.map_err(|e| format!("the stack save stopped: {e}"))?
+}
+
+/// What a mission may use: the catalogue plus tech approved through the new-tech path, by id.
+fn allowed_tech(app: &tauri::AppHandle) -> Result<Vec<String>, String> {
+    Ok(stack::CATALOGUE.iter().map(|(c, _)| c.to_string()).chain(tech::approved_ids(&tech_file(app)?)).collect())
 }
 
 /// The app data file that holds new-tech requests and approved tech.
@@ -775,19 +790,23 @@ fn on_board() -> Result<String, String> { workspace::mission().ok_or_else(|| "Bo
 
 /// Makes a backup of the mission on board now.
 #[tauri::command]
-async fn backup_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<backup::Entry, String> {
+/// The backup is sealed with the vault's backup key, so the vault must be open.
+async fn backup_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>) -> Result<backup::Entry, String> {
     unlocked(&lk)?;
     let id = on_board()?;
-    tauri::async_runtime::spawn_blocking(move || backup::make(&workspace::Workspace::open(&chosen_root(&app)?)?, &id))
+    let key = vault_job(v, |v| v.backup_key()).await?;
+    tauri::async_runtime::spawn_blocking(move || backup::make(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &key))
         .await.map_err(|e| format!("the backup stopped: {e}"))?
 }
 
 /// Test-restores one of the mission's backups into a scratch folder, checks every file and removes the folder.
 #[tauri::command]
-async fn backup_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, name: String) -> Result<backup::Entry, String> {
+/// A sealed backup is opened with the vault's backup key when the vault is open; a shut vault reads plain ones only.
+async fn backup_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String) -> Result<backup::Entry, String> {
     unlocked(&lk)?;
     let id = on_board()?;
-    tauri::async_runtime::spawn_blocking(move || backup::test(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name))
+    let key = vault_job(v, |v| Ok(v.backup_key().ok())).await?;
+    tauri::async_runtime::spawn_blocking(move || backup::test(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name, key.as_deref()))
         .await.map_err(|e| format!("the test restore stopped: {e}"))?
 }
 
@@ -796,8 +815,8 @@ async fn backup_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, nam
 async fn backup_restore(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<String, String> {
     unlocked(&lk)?;
     let id = on_board()?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
-    tauri::async_runtime::spawn_blocking(move || backup::restore(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name))
+    let key = vault_job(v, move |v| if v.status().exists { v.step_up(&code)?; v.backup_key().map(Some) } else { Ok(None) }).await?;
+    tauri::async_runtime::spawn_blocking(move || backup::restore(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name, key.as_deref()))
         .await.map_err(|e| format!("the restore stopped: {e}"))?
 }
 
@@ -1092,11 +1111,21 @@ async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, S
 async fn local_server_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
-    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, None) })
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let mut v = engine::local_serve(&node, &ws, None)?;
+        // The mission's own ports (Missions doc "Ports"): the page offers the first and checks the rest.
+        if let (Some(id), Some(o)) = (workspace::mission(), v.as_object_mut()) {
+            let (a, b) = missions::ports_for(&ws, &id)?;
+            o.insert("block".into(), serde_json::json!([a, b]));
+        }
+        Ok(v)
+    })
         .await.map_err(|e| format!("the local server step stopped: {e}"))?
 }
 
-/// Sets how the project runs on this computer: `how` one of node, dev, apache, nginx (checked), `port` 1024 to 65535.
+/// Sets how the project runs on this computer: `how` one of node, dev, apache, nginx (checked), `port` 1024 to 65535,
+/// and inside the boarded mission's own port block.
 /// Writes a server script, an npm script or a config file inside the project only; changes no installed server.
 #[tauri::command]
 async fn local_server_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, how: String, port: u16) -> Result<serde_json::Value, String> {
@@ -1104,7 +1133,15 @@ async fn local_server_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>
     engine::local_job_ok(&how, port)?;
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
-    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::local_serve(&node, &ws, Some((&how, port))) })
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        // A mission on board may use only its own ten ports, so two missions never fight over one.
+        if let Some(id) = workspace::mission() {
+            let block = missions::ports_for(&ws, &id)?;
+            if !missions::in_block(port, block) { return Err(format!("This mission's ports are {} to {}. Pick one of those.", block.0, block.1)); }
+        }
+        engine::local_serve(&node, &ws, Some((&how, port)))
+    })
         .await.map_err(|e| format!("the local server step stopped: {e}"))?
 }
 

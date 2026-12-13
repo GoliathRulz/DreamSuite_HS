@@ -42,12 +42,15 @@ struct File { format: String, v: u32, kdf: Kdf, salt: String, nonce: String, ct:
 #[derive(Serialize, Deserialize, Default)]
 struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, String>,
     /// SHA-256 of each unused recovery code (Goliath, 2026-12-12: "a way to re-establish 2FA if something broke").
-    #[serde(default)] recovery: Vec<String> }
+    #[serde(default)] recovery: Vec<String>,
+    /// The key that seals this workspace's backups (backup.rs), hex; made on the first backup, never shown.
+    #[serde(default)] backup: String }
 
 impl Drop for Data {
     /// Wipes the open vault's keys from memory when it is dropped.
     fn drop(&mut self) {
         self.totp.zeroize();
+        self.backup.zeroize();
         for v in self.keys.values_mut() { v.zeroize(); }
     }
 }
@@ -211,7 +214,7 @@ impl Vault {
         let b32 = base32::encode(base32::Alphabet::Rfc4648 { padding: false }, secret.as_ref());
         let (shown, kept) = recovery_codes()?;
         let en = enrol_for(&b32, account, shown)?;
-        let data = Data { totp: b32, totp_last: None, keys: BTreeMap::new(), recovery: kept };
+        let data = Data { totp: b32, totp_last: None, keys: BTreeMap::new(), recovery: kept, backup: String::new() };
         self.pending = Some(Open { key, kdf: self.kdf, salt, data, last: Instant::now() });
         Ok(en)
     }
@@ -391,6 +394,27 @@ impl Vault {
         r
     }
 
+    /// The backup key, for backup.rs to seal and open backups: only while the vault is open, made and saved the first
+    /// time it is asked for. A random key of its own (not the passphrase key), so a passphrase change or a 2FA
+    /// re-enrol keeps old backups readable. Never a command the window can call.
+    pub fn backup_key(&mut self) -> Result<Zeroizing<[u8; 32]>, String> {
+        self.idle_check();
+        let o = self.open.as_mut().ok_or("Open the vault first: backups are sealed with a key kept in it.")?;
+        o.last = Instant::now();
+        if o.data.backup.is_empty() {
+            let k = Zeroizing::new(random::<32>()?);
+            o.data.backup = hex::encode(k.as_ref());
+            let o = self.open.take().unwrap();
+            let r = self.save(&o);
+            self.open = Some(o);
+            r?;
+        }
+        let o = self.open.as_ref().unwrap();
+        let raw = Zeroizing::new(hex::decode(&o.data.backup).map_err(|_| "The vault's backup key is damaged.")?);
+        let arr: [u8; 32] = raw.as_slice().try_into().map_err(|_| "The vault's backup key is damaged.")?;
+        Ok(Zeroizing::new(arr))
+    }
+
     /// For the app's own use on the user's behalf (later phases): never a command the window can call.
     #[allow(dead_code)]
     pub fn with_key<T>(&mut self, name: &str, f: impl FnOnce(&str) -> T) -> Option<T> {
@@ -483,6 +507,31 @@ mod tests {
         x.forget().unwrap();
         assert!(!p.exists() && !x.status().exists);
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn the_backup_key_is_made_once_kept_sealed_and_survives_a_passphrase_change() {
+        let p = tmp("bkey");
+        let mut v = Vault::with_kdf(p.clone(), FAST);
+        assert!(v.backup_key().is_err(), "no vault, no backup key");
+        let e = v.create("correct horse battery", "me").unwrap();
+        v.confirm(&code_now(&e.secret, 0)).unwrap();
+        let k = v.backup_key().unwrap();
+        assert_eq!(*v.backup_key().unwrap(), *k, "made once, then the same");
+        assert!(!std::fs::read_to_string(&p).unwrap().contains(&hex::encode(k.as_ref())), "sealed in the file");
+        v.change_pass("correct horse battery", "new staple battery 9", &code_now(&e.secret, 1)).unwrap();
+        assert_eq!(*v.backup_key().unwrap(), *k, "a new passphrase keeps old backups readable");
+        // Read back from the file under the new passphrase: the same key was sealed again.
+        let raw = std::fs::read_to_string(&p).unwrap();
+        let f: File = serde_json::from_str(&raw).unwrap();
+        let salt: [u8; 16] = hex::decode(&f.salt).unwrap().try_into().unwrap();
+        let key = derive("new staple battery 9", &salt, f.kdf).unwrap();
+        let plain = Aes256Gcm::new_from_slice(key.as_ref()).unwrap().decrypt(&Nonce::from(<[u8; 12]>::try_from(hex::decode(&f.nonce).unwrap().as_slice()).unwrap()), Payload { msg: &hex::decode(&f.ct).unwrap(), aad: &aad(f.kdf, &f.salt) }).unwrap();
+        let data: Data = serde_json::from_slice(&plain).unwrap();
+        assert_eq!(data.backup, hex::encode(k.as_ref()));
+        v.lock();
+        assert!(v.backup_key().is_err(), "a shut vault gives no key");
+        let _ = std::fs::remove_file(&p);
     }
 
     #[test]

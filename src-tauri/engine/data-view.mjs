@@ -1,6 +1,7 @@
 // data-view.mjs - DreamSuite's Data page (Missions plan step 5): what the mission's run book holds and a read-only look
-// at its runs. Read only: it reads the project's run book (.harness-console/console.json) and cleans every run with the
-// kit's own cleanRun, then counts and filters. Compiled into the app; run with the bundled Node after the kit passes its
+// at its runs. Read only: it reads the project's run book (.harness-console/console.json) and this machine's own run
+// log (.harness/runs.jsonl, every precheck writes a line there even when nothing is sent to a console), cleans every
+// run with the kit's own cleanRun, drops a local line the book already holds (same ref), then counts and filters. Compiled into the app; run with the bundled Node after the kit passes its
 // manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> <query JSON>
@@ -27,6 +28,22 @@ try {
 } catch (err) { /* no book yet */ }
 const runs = []; let dropped = 0;
 for (const r of book.runs) { const c = B.cleanRun(r); if (c.ok) runs.push(c.run); else dropped += 1; }
+// This machine's own log: the newest 2,000 lines of at most 8 MB; a run the book already holds is counted once.
+const seen = new Set(book.runs.map((r) => r && r.ref).filter(Boolean));
+let local = 0;
+try {
+  const lf = path.join(target, '.harness', 'runs.jsonl');
+  const st = fs.lstatSync(lf);
+  if (st.isFile() && st.size <= 8 * 1024 * 1024) {
+    for (const line of fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean).slice(-2000)) {
+      let r = null;
+      try { r = JSON.parse(line); } catch (err) { dropped += 1; continue; }
+      if (r && r.ref && seen.has(r.ref)) continue;
+      const c = B.cleanRun(r);
+      if (c.ok) { runs.push(c.run); local += 1; found = true; } else dropped += 1;
+    }
+  }
+} catch (err) { /* no local log yet */ }
 runs.sort((a, b) => String(b.started).localeCompare(String(a.started)));
 
 // Counts one field's values across the runs.
@@ -45,7 +62,7 @@ const rows = hits.slice(page * per, page * per + per).map((r) => ({
   suites: r.suites.length, failed: r.suites.filter((s) => s.r === 'fail').map((s) => s.s).slice(0, 8),
 }));
 console.log(JSON.stringify({
-  found, bytes, runs: runs.length, dropped, deploys: book.deploys.length, keys: book.keys.length,
+  found, bytes, runs: runs.length, local, dropped, deploys: book.deploys.length, keys: book.keys.length,
   oldest: runs.length ? runs[runs.length - 1].started : null, newest: runs.length ? runs[0].started : null,
   byKind: count('kind'), byResult: count('result'), byPlace: count('place'),
   matches: hits.length, page, pages: Math.max(1, Math.ceil(hits.length / per)), rows,

@@ -97,7 +97,7 @@
     focus = m.id;
     $('mi-launch-h').textContent = 'Launch checklist: ' + m.name;
     const steps = m.startup || []; const done = steps.filter((x) => x.done).length;
-    $('mi-launch-n').textContent = done + ' of ' + steps.length + ' done';
+    $('mi-launch-n').textContent = done + ' of ' + steps.length + ' done' + (m.ports ? ' · ports ' + m.ports + ' to ' + (m.ports + 9) : '');
     const ol = $('mi-steps'); ol.textContent = '';
     steps.forEach((st) => {
       const li = el('li', 'launch__step' + (st.done ? ' launch__step--ok' : ''));

@@ -1405,6 +1405,13 @@
   async function localLoad() {
     try {
       const v = await invoke('local_server_view');
+      // The mission's own block: the port box keeps to it and starts on its first port.
+      if (v && v.block) {
+        const p = $('local-port');
+        p.min = v.block[0]; p.max = v.block[1];
+        if (!v.chosen) p.value = v.block[0];
+        $('local-block').textContent = 'This mission\'s ports: ' + v.block[0] + ' to ' + v.block[1] + ', on 127.0.0.1 only.';
+      }
       if (v && v.chosen) {
         const r = document.querySelector('input[name="local-how"][value="' + v.chosen.how + '"]');
         if (r) r.checked = true;

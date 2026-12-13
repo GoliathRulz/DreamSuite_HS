@@ -45,7 +45,48 @@ pub struct Card {
     /// When the stack was last saved (seconds since 1970).
     #[serde(default)]
     pub stack_at: u64,
+    /// The first of the mission's own ten local ports (Missions doc "Ports"; 0 until one is given): each mission
+    /// reserves a block of ten in the dynamic range 49152 to 65535 (RFC 6335), so no two missions clash.
+    #[serde(default)]
+    pub ports: u16,
 }
+
+/// The first block starts here (a round number inside the dynamic range, RFC 6335 section 6).
+pub const PORT_FIRST: u16 = 49160;
+/// Ports per mission.
+pub const PORT_BLOCK: u16 = 10;
+/// The last block that still ends at or below 65535.
+const PORT_LAST_START: u16 = 65520;
+
+/// The lowest block start that no other mission's card holds.
+fn free_block(taken: &[u16]) -> Result<u16, String> {
+    let mut p = PORT_FIRST;
+    while p <= PORT_LAST_START {
+        if !taken.contains(&p) { return Ok(p); }
+        p += PORT_BLOCK;
+    }
+    Err("every port block from 49160 to 65529 is taken by a mission".into())
+}
+
+/// True when `start` is a block this app would give: in range and on a block boundary.
+fn block_ok(start: u16) -> bool { (PORT_FIRST..=PORT_LAST_START).contains(&start) && (start - PORT_FIRST) % PORT_BLOCK == 0 }
+
+/// The mission's port block as (first, last), giving it one when it has none, or a new one when its card's block is
+/// not a valid block or clashes with a mission made earlier (a copied card, say). The card is saved when it changes.
+pub fn ports_for(ws: &Workspace, id: &str) -> Result<(u16, u16), String> {
+    let all = cards(ws)?;
+    let mut c = all.iter().find(|c| c.id == id).cloned().ok_or("no mission by that id")?;
+    let clash = all.iter().any(|o| o.id != c.id && o.ports == c.ports && (o.created, &o.id) < (c.created, &c.id));
+    if !block_ok(c.ports) || clash {
+        let taken: Vec<u16> = all.iter().filter(|o| o.id != c.id).map(|o| o.ports).collect();
+        c.ports = free_block(&taken)?;
+        write_card(&dir_of(ws, id)?, &c)?;
+    }
+    Ok((c.ports, c.ports + PORT_BLOCK - 1))
+}
+
+/// True when `port` lies in the block (first, last).
+pub fn in_block(port: u16, block: (u16, u16)) -> bool { port >= block.0 && port <= block.1 }
 
 /// One step of a mission's start-up checklist (the starter pack's docs/STARTUP.md), as the bay shows it.
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -244,6 +285,8 @@ fn legacy_entries(ws: &Workspace) -> Result<Vec<PathBuf>, String> {
 /// any loose old project.
 pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
     let root = projects(ws)?;
+    // Every mission holds its own port block, older cards included (given here once, then kept on the card).
+    for c in cards(ws)? { ports_for(ws, &c.id)?; }
     let missions: Vec<Shown> = cards(ws)?.into_iter().map(|c| {
         let dir = root.join(&c.id);
         let repo_found = if c.repo.is_none() { repo_in_git(&dir) } else { None };
@@ -419,10 +462,11 @@ fn write_card(dir: &Path, c: &Card) -> Result<(), String> {
     let stack = if c.stack.is_empty() { "not picked yet".to_string() } else {
         c.stack.iter().map(|i| if i.version.is_empty() { i.name.clone() } else { format!("{} {}", i.name, i.version) }).collect::<Vec<_>>().join(", ")
     };
+    let ports = if c.ports == 0 { "not given yet".to_string() } else { format!("{} to {} on 127.0.0.1", c.ports, c.ports + PORT_BLOCK - 1) };
     let md = format!(
-        "# {}\n\n{}\n\n- Id: `{}`\n- Status: {}\n- GitHub: {}\n- Stack: {}\n\nDreamSuite writes this page from `.dreamsuite/mission.json`; change the card in the app.\n",
+        "# {}\n\n{}\n\n- Id: `{}`\n- Status: {}\n- GitHub: {}\n- Stack: {}\n- Local ports: {}\n\nDreamSuite writes this page from `.dreamsuite/mission.json`; change the card in the app.\n",
         c.name, purpose, c.id, c.status,
-        c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into()), stack
+        c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into()), stack, ports
     );
     fs::write(dir.join("MISSION.md"), md).map_err(|e| format!("cannot write MISSION.md: {e}"))
 }
@@ -439,7 +483,9 @@ fn new_card(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<(Ca
     let repo = if repo.trim().is_empty() { None } else {
         Some(repo_of(repo).ok_or("give a github.com repository, such as owner/name or https://github.com/owner/name")?)
     };
-    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0 }, dir))
+    let taken: Vec<u16> = cards(ws)?.iter().map(|c| c.ports).collect();
+    let ports = free_block(&taken)?;
+    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0, ports }, dir))
 }
 
 /// The files of one starter project, or None for "blank" (and for a kind that does not exist).
@@ -520,6 +566,33 @@ pub fn for_setup(ws: &Workspace, name: &str) -> Result<Card, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_mission_gets_its_own_port_block_and_a_copied_card_is_moved() {
+        let (d, ws) = temp("ports");
+        let a = create(&ws, "Alpha", "", "", "blank").unwrap();
+        let b = create(&ws, "Beta", "", "", "blank").unwrap();
+        assert_eq!(a.ports, PORT_FIRST);
+        assert_eq!(b.ports, PORT_FIRST + PORT_BLOCK);
+        assert_eq!(ports_for(&ws, "alpha").unwrap(), (49160, 49169));
+        assert!(fs::read_to_string(d.join("projects/alpha/MISSION.md")).unwrap().contains("49160 to 49169 on 127.0.0.1"));
+        // Beta's card copied with Alpha's block: the later one gets a free block, the earlier keeps its own.
+        let f = d.join("projects/beta/.dreamsuite/mission.json");
+        let mut card: Card = serde_json::from_str(&fs::read_to_string(&f).unwrap()).unwrap();
+        card.ports = PORT_FIRST;
+        fs::write(&f, serde_json::to_string(&card).unwrap()).unwrap();
+        assert_eq!(ports_for(&ws, "alpha").unwrap().0, PORT_FIRST);
+        assert_eq!(ports_for(&ws, "beta").unwrap().0, PORT_FIRST + PORT_BLOCK, "the lowest block no other mission holds");
+        // A card from before blocks (0) or with a hand-typed odd number gets a proper one.
+        card.ports = 50001;
+        fs::write(&f, serde_json::to_string(&card).unwrap()).unwrap();
+        assert!(block_ok(ports_for(&ws, "beta").unwrap().0));
+        assert!(in_block(49165, (49160, 49169)) && !in_block(49170, (49160, 49169)));
+        assert_eq!(free_block(&[]).unwrap(), 49160);
+        let all: Vec<u16> = (0..).map(|i| PORT_FIRST + i * PORT_BLOCK).take_while(|p| *p <= PORT_LAST_START).collect();
+        assert!(free_block(&all).is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn setup_makes_its_own_mission_never_the_projects_folder() {

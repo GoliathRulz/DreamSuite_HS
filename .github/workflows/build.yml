@@ -44,6 +44,9 @@ jobs:
           node tools/briefing-pack.mjs --release "$sha"
       - run: npm ci
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
+      # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
+      # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
+      # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       # Every build gets its own version, 0.1.<run number>, so the installer replaces an older install instead of
       # stopping at "already installed" (Goliath, 2026-12-11: a same-version reinstall left the old app in place).

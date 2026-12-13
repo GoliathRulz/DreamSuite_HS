@@ -655,6 +655,12 @@ New tech comes in through one path:
 **Remove from the catalogue** is the same path in reverse: only once no mission's card uses it, with a 2FA Auth Code.
 The nine built-in pages stay.
 
+**Held by the harness:** saving a mission's stack (and making a starter mission) also writes `.dreamsuite/stack-check.mjs` and
+`.dreamsuite/catalogue.json` into the mission and adds the suite `check:stack` to its `package.json` and
+`harness.config.json`. Every precheck and gate then fails when the project's files name tech outside the catalogue (ask
+for it through New tech), tech that is not on the mission card (save the stack again), or a version other than the one
+the card pins.
+
 ### Mission releases
 
 **Releases** (on the Missions screen, under the stack) lists the mission's own git tags named `<mission-id>-vX.Y.Z`,
@@ -665,16 +671,23 @@ page on github.com. Mission Control and Gate health already show the mission on 
 
 **Data** (Workspace in the side menu) shows what the mission on board keeps:
 
-- **Run book:** the mission's `.harness-console/console.json`, read only. Counts of runs, passes, fails, gate runs and
+- **Run book:** the mission's `.harness-console/console.json` plus this machine's own run log, `.harness/runs.jsonl`
+  (prechecks never sent to a console show too, each run once), read only. Counts of runs, passes, fails, gate runs and
   deploys (runner keys counted, never shown), and its runs 25 a page, newest first, filtered by kind, result, where it
   ran, or a search of branch, title, pull request, commit or check name.
 - **Backups:** **Back it up now** copies the mission folder into `backups/<mission-id>/` with a SHA-256 for every file
-  (node_modules, target, dist, .harness-local and links left out); the newest five are kept. **Test restore** unpacks
+  (node_modules, target, dist, .harness-local and links left out); the newest five are kept. Each backup and its file
+  list are sealed with AES-256-GCM under a backup key kept inside your vault, so the vault must be open to make, test
+  or restore one, and a copy of the folder alone shows no names or contents. A new passphrase or a new 2FA setup keeps
+  the same key; losing the vault itself loses its sealed backups. Backups made before 0.1.49 are not sealed and still
+  restore. **Test restore** unpacks
   one beside it, checks every file and removes it again, and records the result. **Restore into quarantine** needs a
   2FA Auth Code and never overwrites: it unpacks into `quarantine/restored/` for you to copy back what you need.
 - **The app's own data:** the app data folder's files and folders by name and size only; the vault is never read.
 
-A block of ports for each mission comes next.
+**Ports:** every mission holds its own block of ten local ports in the dynamic range (49152 to 65535, RFC 6335),
+starting at 49160 and given in order, so two missions never clash. The block shows on the launch checklist and in
+MISSION.md; How it runs locally offers its first port and refuses any port outside it. Everything binds to 127.0.0.1.
 
 ## 11. How the app keeps you safe
 
