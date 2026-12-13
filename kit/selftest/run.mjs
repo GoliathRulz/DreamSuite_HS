@@ -46,6 +46,7 @@ import { harnessAskSelftest } from './harness-ask.mjs';
 import { speechSelftest } from './speech.mjs';
 import { speedSelftest } from './speed.mjs';
 import { flowSelftest } from './flow.mjs';
+import { carrierSelftest } from './carrier.mjs';
 import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
@@ -65,6 +66,7 @@ try {
   await speechSelftest(check);
   await speedSelftest(check);
   flowSelftest(check);
+  carrierSelftest(check);
   await playtestSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
@@ -553,6 +555,15 @@ try {
       t = 0; const said2 = [];
       const g = await C.waitIdle('check:vr', { need: 2, maxMs: 10000, now: () => t, sample: async () => { t += 3000; return 0.1; }, say: (m) => said2.push(m) });
       ok(g.gaveUp && g.waitedMs >= 10000 && /starts after/.test(said2[said2.length - 1]), 'past its most it starts anyway and says the machine stayed busy');
+      {
+        // the run's own tree is never other work (P-36): 3 idle of 28 with the run using 25 is quiet; using 14, busy
+        const fake = (mine) => { let t = 0, ticks = 0; return { now: () => t, own: () => ticks, sample: async () => { await new Promise((r) => setTimeout(r, 2)); t += 1000; ticks += mine * 100; return 3; } }; };
+        const a = fake(25), b = fake(14);
+        const wa = C.watchIdle({ floor: 7, everyMs: 1, cores: 28, ...a }), wb = C.watchIdle({ floor: 7, everyMs: 1, cores: 28, ...b });
+        await new Promise((r) => setTimeout(r, 30));
+        const sa = await wa.stop(), sb = await wb.stop();
+        ok(!sa.busy && sa.other === 0 && sb.busy && sb.other === 11, 'a mid-run watch counts only work outside the run\'s own tree (its suite and its stress) as other work: ' + JSON.stringify([sa, sb]));
+      }
       ok(C.needsIdleOf('{"suites":["check:a"]}').join() === 'check:a' && C.needsIdleOf('["check:b"]').join() === 'check:b' && C.needsIdleOf('nonsense').length === 0 && C.needsIdleOf(null).length === 0, 'the needs-idle list reads as an object or a list, and nothing from nonsense');
     }
     ok(C.WATCH_MS <= 250 && C.WATCH_MS < C.SAMPLE_MS, 'the watcher reads the running suite at least four times a second, so a short suite is metered');

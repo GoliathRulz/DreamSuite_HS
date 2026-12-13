@@ -527,7 +527,7 @@
       if (t && (t.critical || t.high)) out.push({ t: 'Security: ' + (t.critical + t.high) + ' serious advisories in the open source', tip: 'The next signed release fixes them; Security, Open source lists each.', level: 'amber', go: 'sec' });
     } catch (e) { /* not scanned yet */ }
     try { (await invoke('key_view')).paused.forEach((a) => out.push({ t: 'Agent ' + a + ' is paused after three refusals', tip: 'Resume it on the Security screen, Agent keys, if you expect its requests.', level: 'amber', go: 'sec' })); } catch (e) { /* no vault yet */ }
-    try { const g = await invoke('gate_stats'); const c = g && g.flow && g.flow.counts; if (c && (c.open || c.reopened)) out.push({ t: (c.open + c.reopened) + ' flow ' + (c.open + c.reopened === 1 ? 'fault' : 'faults') + ' open' + (c.reopened ? ', ' + c.reopened + ' came back' : ''), tip: 'Gate health, Flow log, shows each one and what the harness did.', level: c.reopened ? 'red' : 'amber', go: 'gate' }); } catch (e) { /* no run book */ }
+    try { const g = await invoke('gate_stats'); ((g && g.value && g.value.needs) || []).forEach((n) => out.push({ t: n.title, tip: n.act, level: n.level, go: 'gate' })); const c = g && g.flow && g.flow.counts; if (c && (c.open || c.reopened)) out.push({ t: (c.open + c.reopened) + ' flow ' + (c.open + c.reopened === 1 ? 'fault' : 'faults') + ' open' + (c.reopened ? ', ' + c.reopened + ' came back' : ''), tip: 'Gate health, Flow log, shows each one and what the harness did.', level: c.reopened ? 'red' : 'amber', go: 'gate' }); } catch (e) { /* no run book */ }
     try { const d = await invoke('drive_space'); if (d.drive && d.drive.level !== 'ok') out.push({ t: 'Your workspace drive is ' + (d.drive.level === 'critical' ? 'under 5% free' : 'under 10% free'), tip: 'Free space on ' + d.drive.mount + ' before runs start to fail.', level: d.drive.level === 'critical' ? 'red' : 'amber', go: 'pc' }); } catch (e) { /* no drive */ }
     moreList = out; return out;
   }
@@ -1105,9 +1105,28 @@
     const w = Math.round($('qc-chart').getBoundingClientRect().width);
     if (gate && gate.runs && w && w !== gateW) { gateW = w; drawGate(gate); }
   }).observe($('gate-charts'));
-  // Reads the gate numbers and draws Gate health.
+  // Draws the five measures: value, change on the week before, target, and the state as a word and a colour.
+  function drawFive(v) {
+    const box = $('five');
+    box.hidden = !v || !v.measures;
+    if (box.hidden) return;
+    const SAY = { ok: 'On target', watch: 'Watch', act: 'Act', none: 'No data yet' };
+    const acts = v.measures.filter((m) => m.state === 'act').length; const watch = v.measures.filter((m) => m.state === 'watch').length;
+    $('five-n').textContent = acts ? acts + ' to act on' : watch ? watch + ' to watch' : 'All on target';
+    $('five-list').replaceChildren(...v.measures.map((m) => {
+      const li = document.createElement('li'); li.dataset.state = m.state;
+      const val = document.createElement('span'); val.className = 'kpi__v'; val.textContent = m.value == null ? 'none yet' : m.value + '%';
+      const name = document.createElement('span'); name.className = 'kpi__l'; name.textContent = m.name;
+      const st = document.createElement('span'); st.className = 'five__st'; st.textContent = SAY[m.state] || m.state;
+      const sub = document.createElement('span'); sub.className = 'kpi__s';
+      sub.textContent = 'target ' + m.target + '%' + (m.change == null ? '' : ', ' + (m.change > 0 ? '+' : '') + m.change + ' on last week') + ', ' + m.counted;
+      li.append(name, val, st, sub); return li;
+    }));
+    $('five-needs').replaceChildren(...(v.needs || []).map((n) => { const li = document.createElement('li'); li.dataset.level = n.level; const b = document.createElement('strong'); b.textContent = n.title; li.append(b, document.createTextNode('. ' + n.act)); return li; }));
+  }
+  // Reads the gate numbers, the five measures and the Flow log, and draws Gate health.
   async function loadGate() {
-    try { drawGate(await invoke('gate_stats')); }
+    try { const g = await invoke('gate_stats'); drawGate(g); drawFive(g.value); }
     catch (err) { $('gate-sub').textContent = ''; $('gate-empty').hidden = false; $('gate-empty').textContent = 'Gate health could not be read: ' + String(err); }
   }
 

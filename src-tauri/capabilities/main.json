@@ -112,6 +112,7 @@
     "allow-contract-list",
     "allow-contract-add",
     "allow-contract-act",
-    "allow-comms-view"
+    "allow-comms-view",
+    "allow-carrier-run"
   ]
 }

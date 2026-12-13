@@ -53,6 +53,7 @@ const SCRIPTS = {
   'harness:selfrun': 'node harness/amazing3d/selfrun.mjs',
   'harness:ask': 'node harness/bin/harness-ask.mjs',
   'harness:speech': 'node harness/speech/cli.mjs',
+  'harness:carrier': 'node harness/bin/carrier.mjs',
 };
 // What harness:ask searches in a new install (W-20). The project adds its own docs; a missing file is skipped.
 export const ASK_SOURCES = {

@@ -7,6 +7,68 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.11.0, 2026-12-13
+
+Files: sha256 b26a4475f97d5bd09e9da1debc05b2e1150fb304419685c65c399594dce86a09
+
+What changed:
+- Carriers (`bin/carrier.mjs`, `npm run harness:carrier`, LESSONS.md P-43): `plan <pull requests in order>` trial
+  merges each onto the default branch in memory, finds the stacks and the files more than one changes, and lays out
+  the carriers the rules allow (up to `carrier.batchMax`, 5), each with its next name (Carrier A, B ... Z, AA, AB), and
+  each pull request that must go alone with its reason; `verify <carrier> <pull requests>` says TIGHT or LOOSE before
+  a label; `name` gives the next carrier's name. It reads git only and pushes nothing.
+- The five measures (`console/value.mjs`, LESSONS.md P-44): efficiency, speed to release, accuracy, quality and
+  security from the console's runs, this week against last, each ok, watch or act, and a measure bought with another
+  named. New settings in harness.config.json: `carrier` and `value` (both optional, checked by `bin/config.mjs`).
+- 152 rules (P-43, P-44).
+
+By hand:
+- Optional: add `"carrier": { "batchMax": 5, "settledOnce": ["CHANGELOG.md"] }` and `"value": { "targets": { ... } }`
+  to harness.config.json; left out, the starting values hold. Add the script `"harness:carrier": "node
+  harness/bin/carrier.mjs"` to package.json (the installer adds it to a new install). Roll back by restoring the
+  previous kit; nothing else reads the new files.
+
+## 2.10.3, 2026-12-13
+
+Files: sha256 a23d9bf2b200834db97da38648abc5a4ae65d57d9bba49c6788f049243f58b71
+
+What changed:
+- Under a stress run's load a VR page's frame time over budget is measured, not judged (`vr/run.mjs`, LESSONS.md
+  T-37): the runner that started busy processes beside the suite sets `HARNESS_STRESS_LOAD` to their count, and the
+  frame-time check then records status `load` (printed, counted in the summary as `underLoad`, never a fail). It must
+  pass on the quiet run of the same commit. Draw calls and triangles are judged as always, and a CI job
+  (`GITHUB_ACTIONS=true`) never takes the load, so the gate always judges frame time.
+
+By hand:
+- If your precheck has a stress mode, set `HARNESS_STRESS_LOAD` in each suite's environment to the busy processes
+  beside it (empty otherwise), and keep a quiet pass of the same commit in your receipt. Roll back by restoring the
+  previous `vr/run.mjs`.
+
+## 2.10.2, 2026-12-13
+
+Files: sha256 b507d7f0b1880c639480ed2d34686df15e70ba1eb3bbe364ecc9d7bcc9c513f0
+
+What changed:
+- The mid-run watch beside a needs-idle suite (`watchIdle` in `bin/suite-cost.mjs`, LESSONS.md T-37) counts as other
+  work only what is busy outside the run's own process tree (`ownTicks`, from /proc on Linux): the suite itself and the
+  stress load beside it never count. Before, a VR suite's own renderer beside its stress read as other work, so a real
+  frame-time fail was run again and recorded as not proven. Off Linux it reads idle cores alone, as before.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/suite-cost.mjs`.
+
+## 2.10.1, 2026-12-13
+
+Files: sha256 a9959191cc2b31a563d627b65835f6b9d34ec70af76eca243473549b1c984f9a
+
+What changed:
+- The green receipt counts a flaky suite's kept row in a load run on the tree as a pass under load
+  (`bin/green-receipt.mjs`, LESSONS.md P-36): a pass made under the same load with every file it read unchanged, kept as
+  a plain pass is. A kept row in a plain run still does not count.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/green-receipt.mjs`.
+
 ## 2.10.0, 2026-12-12
 
 Files: sha256 a2aebbd130e601cfcff89e71bbdd96833bcac3c1e068dc6e4ffff58889ec2b1c

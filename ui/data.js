@@ -4,7 +4,7 @@
 // data folder by name and size, never its contents.
 // Flow: load() asks data_view with the filter and draws; the backup buttons call backup_make, backup_test and
 // backup_restore and draw again. Everything is written with textContent.
-// Works with: src-tauri/src/lib.rs (data_view, backup_*), src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs.
+// Works with: src-tauri/src/lib.rs (data_view, backup_*), src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -58,7 +58,7 @@
       if (b.tested_at) li.append(el('p', 'hint', 'Last test restore ' + when(b.tested_at) + ': ' + b.test_note));
       const row = el('div', 'row tech__acts'); const msg = el('span', 'hint'); msg.setAttribute('role', 'status');
       const t = el('button', 'ghost', 'Test restore'); t.type = 'button';
-      t.addEventListener('click', async () => { t.disabled = true; msg.textContent = 'Unpacking and checking every file.'; try { await invoke('backup_test', { name: b.name }); await load(); } catch (e) { msg.textContent = String(e); t.disabled = false; } });
+      t.addEventListener('click', async () => { t.disabled = true; msg.textContent = 'Unpacking and checking every file.'; try { await invoke('backup_test', { name: b.name }); await load(); if (window.Bot) window.Bot.come('thumb', 'Test restore done. Check its line for the result.', { kind: 'backup', always: true }); } catch (e) { msg.textContent = String(e); t.disabled = false; } });
       const code = el('input'); code.inputMode = 'numeric'; code.maxLength = 6; code.autocomplete = 'one-time-code'; code.placeholder = '123456';
       const lab = el('label', 'tech__code', '2FA Auth Code '); lab.append(code);
       const r = el('button', 'ghost', 'Restore into quarantine'); r.type = 'button';
@@ -96,7 +96,7 @@
     $('dt-next').addEventListener('click', () => { if (page < pages - 1) { page += 1; load(); } });
     $('dt-bk-make').addEventListener('click', async () => {
       const b = $('dt-bk-make'); b.disabled = true; $('dt-bk-msg').textContent = 'Backing up the mission folder.';
-      try { const e = await invoke('backup_make'); $('dt-bk-msg').textContent = 'Backed up ' + e.files + ' files. Press Test restore to prove it comes back whole.'; await load(); }
+      try { const e = await invoke('backup_make'); $('dt-bk-msg').textContent = 'Backed up ' + e.files + ' files. Press Test restore to prove it comes back whole.'; await load(); if (window.Bot) window.Bot.come('cheer', 'Backed up and sealed: ' + e.files + ' files. A test restore proves it.', { kind: 'backup', always: true }); }
       catch (e) { $('dt-bk-msg').textContent = String(e); } finally { b.disabled = false; }
     });
     document.addEventListener('linetab', (e) => { if (e.detail === 'data') load(); });

@@ -1,0 +1,122 @@
+{
+  "PC": {
+    "01_Casual": {
+      "triangles": 19992,
+      "dressed_total": 59992,
+      "pieces": {
+        "Crew_Tee": 7048,
+        "Denim_Jeans": 12776,
+        "Jeans_Waistband": 168
+      },
+      "embedded_images": 3,
+      "bytes": 2873960
+    },
+    "02_Athletic": {
+      "triangles": 19987,
+      "dressed_total": 59987,
+      "pieces": {
+        "Training_Top": 6313,
+        "High_Waist_Leggings": 12933,
+        "Mint_Waistband": 175,
+        "Mint_Ankle_Cuffs": 566
+      },
+      "embedded_images": 3,
+      "bytes": 2776976
+    },
+    "03_Explorer": {
+      "triangles": 19991,
+      "dressed_total": 59991,
+      "pieces": {
+        "Field_Tunic": 8080,
+        "Cargo_Trousers": 11752,
+        "Utility_Belt": 159
+      },
+      "embedded_images": 3,
+      "bytes": 2757280
+    },
+    "04_Evening": {
+      "triangles": 8427,
+      "dressed_total": 48427,
+      "pieces": {
+        "Dress_Bodice": 6699,
+        "A_Line_Skirt": 1536,
+        "Silver_Sash": 192
+      },
+      "embedded_images": 2,
+      "bytes": 1636692
+    },
+    "05_Futuristic": {
+      "triangles": 19983,
+      "dressed_total": 59983,
+      "pieces": {
+        "Flight_Suit_Torso": 8060,
+        "Flight_Suit_Legs": 10573,
+        "Violet_Waist_Panel": 139,
+        "Cyan_Wrist_Cuffs": 570,
+        "Cyan_Ankle_Cuffs": 641
+      },
+      "embedded_images": 3,
+      "bytes": 2776440
+    }
+  },
+  "Phone": {
+    "01_Casual": {
+      "triangles": 5992,
+      "dressed_total": 19992,
+      "pieces": {
+        "Crew_Tee": 2113,
+        "Denim_Jeans": 3831,
+        "Jeans_Waistband": 48
+      },
+      "embedded_images": 3,
+      "bytes": 2477112
+    },
+    "02_Athletic": {
+      "triangles": 5988,
+      "dressed_total": 19988,
+      "pieces": {
+        "Training_Top": 1892,
+        "High_Waist_Leggings": 3877,
+        "Mint_Waistband": 51,
+        "Mint_Ankle_Cuffs": 168
+      },
+      "embedded_images": 3,
+      "bytes": 2376556
+    },
+    "03_Explorer": {
+      "triangles": 5992,
+      "dressed_total": 19992,
+      "pieces": {
+        "Field_Tunic": 2422,
+        "Cargo_Trousers": 3524,
+        "Utility_Belt": 46
+      },
+      "embedded_images": 3,
+      "bytes": 2360520
+    },
+    "04_Evening": {
+      "triangles": 5990,
+      "dressed_total": 19990,
+      "pieces": {
+        "Dress_Bodice": 4766,
+        "A_Line_Skirt": 1091,
+        "Silver_Sash": 133
+      },
+      "embedded_images": 2,
+      "bytes": 1561784
+    },
+    "05_Futuristic": {
+      "triangles": 5987,
+      "dressed_total": 19987,
+      "pieces": {
+        "Flight_Suit_Torso": 2417,
+        "Flight_Suit_Legs": 3171,
+        "Violet_Waist_Panel": 40,
+        "Cyan_Wrist_Cuffs": 168,
+        "Cyan_Ankle_Cuffs": 191
+      },
+      "embedded_images": 3,
+      "bytes": 2377592
+    }
+  }
+}

@@ -352,7 +352,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   answers only from the precheck log: the newest finished run on this exact tree, from a clean checkout, that ran every
   suite or the changed-files set against today's merge base, with nothing failed, skipped or stopped. An environment
   red counts only from a listed entry with the owner's go-ahead, proof that the gate passes it and an expiry; a suite
-  flaky on the gate needs a pass under load on that tree. Any new commit, fold or merge changes the tree, so the
+  flaky on the gate needs a pass under load on that tree; a load run that kept the suite (a pass under the same load,
+  every file it read unchanged, as a plain pass is kept) counts, a kept row in a plain run does not. Any new commit, fold or merge changes the tree, so the
   receipt goes stale by itself. The verdict is one block that starts and ends with GREEN or RED. Call it from the step
   that applies the label and from the batch check. *Measures:* gate runs per merged pull request, and labels refused.
 - **P-37. A feature's slow suites run only when the change touches what launches that feature.** Suites that test one
@@ -407,6 +408,28 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   call, asked with what it costs. Security suites are never touched. Flake is still not a root cause (T-3): a record
   open more than a day, or one that came back, is under What needs you. *Holds it:* `console/flow.mjs` and its
   selftest (every action it can take is listed and none loosens). *Measures:* open, fixed and came-back records.
+
+- **P-43. Ready pull requests land together as a carrier, named in order, with their conflicts settled when it is
+  made.** Pull requests that sit next to each other in the line land as one carrier (Carrier A, B ... Z, then AA, AB),
+  up to `carrier.batchMax` (5), with one gate run and one deploy. A pull request goes alone only for a stated reason:
+  it changes how the gate runs (the key files, P-4; package.json outside its scripts), it conflicts with the default
+  branch, or the owner asked. Two may change the same file when their trial merge, one after another onto the default
+  branch, is clean; the files settled once per carrier (`carrier.settledOnce`) are settled by hand. The carrier is made
+  at once, its conflicts first: it merges the newest default branch and each carried head in order, fixes every
+  conflict with no newer work lost on either side, then runs the full precheck on the combined head. Before its label
+  it is TIGHT: the newest default branch and every carried pull request's current head are inside it, no conflict
+  markers were added and no new file is added twice. A pull request that is not ready waits for the next carrier, and
+  once a carrier is in its final pass nothing more is folded in. *Holds it:* `bin/carrier.mjs` (`plan`, `verify`,
+  `name`) and its selftest. *Measures:* pull requests per gate run, carriers that went red and why.
+- **P-44. Five measures are balanced, watched every week, and a slide is named before it becomes a miss.**
+  Efficiency (kept passes), speed to release (runs inside the speed allowance, P-40), accuracy (pull requests with no
+  flake and no escape), quality (the default branch's gate runs green) and security (security suites green) are
+  counted from the console's runs alone (`console/value.mjs`), this week against last. Under its target a measure
+  says act; at or over it but down 5 points or more, or within 3 of the target and falling, it says watch, so the AI
+  and the owner act before it slips under. A gain bought with another measure is not a gain: a measure that rose while
+  another fell is named. Targets are the project's own (`value.targets`); security and quality misses are red. It only
+  measures and names: no check is loosened or skipped to lift a number (P-42). *Holds it:* `console/value.mjs` and its
+  selftest. *Measures:* weeks with every measure ok.
 
 ## T. Writing checks that hold
 
@@ -577,7 +600,11 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   only the load the gate lets beside it (`stressFor` in `bin/suite-cost.mjs`: the cores less those it waits to find
   idle), never every core but one, and says what it gave. In a precheck such a suite never runs on a busy machine
   (`waitIdle(..., { strict: true, need: strictNeed(load) })`: past the wait it is not run), and `watchIdle` beside it
-  turns a fail while other work arrived mid-run into one more run on an idle machine.
+  turns a fail while other work arrived mid-run into one more run on an idle machine. Other work is what is busy
+  outside the run's own process tree (`ownTicks`): the suite and its stress are never other work, so a fail under its
+  own load stays a fail. Under a stress run's load a VR frame time over budget is measured, not judged (`vr/run.mjs`
+  status `load`, from `HARNESS_STRESS_LOAD`, never in a CI job): beside busy processes it reads the machine, not the
+  page, and the quiet run of the same commit is where it must pass. Draw calls and triangles are judged as always.
 - **T-38. A test that presses something names what the press landed on, and one miss fails only its own case.** A
   browser test that presses reads `document.elementFromPoint` at the press spot just before pressing, and a miss says
   that element and where the target is now. A test that keeps a running count across cases counts what the page

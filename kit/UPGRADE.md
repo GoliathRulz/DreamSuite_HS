@@ -4,6 +4,25 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.10.3: frame time under load is measured, not judged
+
+Replace `harness/` as usual: `vr/run.mjs` reads `HARNESS_STRESS_LOAD` (T-37). If your precheck has a stress mode, set
+it in each suite's environment to the busy processes beside it, and keep a quiet pass of the same commit in your
+receipt; without it nothing changes. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`vr/run.mjs`.
+
+## Version 2.10.2: the run's own work is never other work
+
+Replace `harness/` as usual: `bin/suite-cost.mjs`'s mid-run watch counts only work outside the run's own process tree
+as other work (T-37). Nothing to set. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`bin/suite-cost.mjs`.
+
+## Version 2.10.1: a pass under load counts when it was kept
+
+Replace `harness/` as usual: `bin/green-receipt.mjs` counts a flaky suite's kept row in a load run on the tree as a
+pass under load (P-36). Nothing to set. It matters only if your precheck keeps passes in its load runs (by the load in
+its identity). Prove it with `npm run harness:selftest`. To roll back, restore the previous `bin/green-receipt.mjs`.
+
 ## Version 2.10.0: the Flow log
 
 Replace `harness/` as usual. The console gains a Flow log card and a runner-key read, `GET /api/harness/flow`; the

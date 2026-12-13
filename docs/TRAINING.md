@@ -1,6 +1,6 @@
 # DreamSuite Harness Studio: Training Course
 
-Five lessons, about two hours in all, from a first look at the studio to watching the harness catch a broken change
+Six lessons, about two and a half hours in all, from a first look at the studio to watching the harness catch a broken change
 and pick only the checks a change can reach. Two sample projects come with the repository, in `samples/`. Every
 command and every output quoted here was run on the samples with the kit this app carries (December 2026); where your
 output differs in a small way (times, dates, run ids), that is expected.
@@ -175,10 +175,29 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     asks" to "lesson, rule and check".
 3. Ask Samantha (Help, her picture): "what does the precheck do" and "how do I open the lock if I forget my PIN".
 
+## Lesson 6: Contracts, the board and carriers (20 minutes)
+
+> **In short:** answer a contract, read the communication board summary, then plan and verify a carrier.
+
+1. Open **Missions**, board a mission, and open **Contracts**. Press **Train with Samantha** for the guided lesson, or
+    go on by hand.
+2. Press **Write a contract**: title "Give the deploy hook", what you must give "RENDER_DEPLOY_HOOK in the key vault",
+    done means "a test deploy works". Save it with your 2FA Auth Code. The Contracts tab, Missions in the side menu and
+    the window title now show a count, and Home lists it under **What needs you**.
+3. Type an answer under **Your words**, a fresh code, and press **Agree**; then **Mark done**. Open its history: every
+    save is a line, never rewritten.
+4. Open **Communication board**. Read the summary bullets first, then **Who talks to whom**. With no Admin Team board
+    for the mission yet, it says so: it starts when the Admin runs for the mission and the first item is posted.
+5. Open **Carriers**. In a mission with open pull requests, type them in the line's order and press **Plan carriers**:
+    each carrier shows as one pack, with any conflicts in red. Settle a conflict on its own branch, then plan again.
+6. Merge the carried pull requests onto a carrier branch, run its full precheck, then type the branch under **Verify**.
+    **TIGHT** means ready for its label.
+7. Open **Gate health** and read **The five measures**: each against its target, with Watch and Act also on Home.
+
 ## Finished
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
-each check, and turn a failure into a lesson. Next: the Harness Kit's own guides in a project's `harness/` folder,
+each check, turn a failure into a lesson, answer what waits on you and land pull requests as carriers. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## A note for cloud machines

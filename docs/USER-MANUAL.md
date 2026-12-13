@@ -48,6 +48,8 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 
 ## 4. The studio at a glance
 
+> **In short:** Toolbar on top, side menu on the left, one section at a time in the middle, status bar at the bottom; Samantha and the helper robot help along the way.
+
 ![The studio: toolbar, side menu, stage and status bar](manual/img/home.jpg)
 
 | Part | What it holds |
@@ -80,6 +82,8 @@ same voice, still offline.
 
 ### Home
 
+> **In short:** Mission Control shows every change in flight, Right now gives six numbers, and What needs you lists what to do next, each with a button.
+
 Home reads top to bottom: Mission Control, Right now, then What needs you beside Updates.
 
 **Mission Control** is the overview of your line, with the full detail a click away (**Full line in the Admin Console**
@@ -108,6 +112,8 @@ build, the kit, Amazing3D and the rules package, with the version a roll back wo
 your line lately.
 
 ### Setup
+
+> **In short:** The app does most setup for you: type your 2FA Auth Code, press Set it up, and it lists each step's outcome.
 
 The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. Steps to
 do come first and the done ones fold into one line. One **next action** button under the bar names what moves setup on
@@ -215,6 +221,8 @@ small chart per number with exact values. The app only reads the play tester's r
 
 ### Logic map
 
+> **In short:** Your checks as a live map: each suite a node, coloured by its state, linked to the suites it feeds.
+
 Your project's checks as a map, live. Each suite (a check, such as `check:auth`) is a node, coloured and named by its
 state: running, waiting, passed, failed, kept (every file it read is unchanged since it passed, so it did not need to
 run) or skipped; grey ones were not picked for this run and show their last result. Links show how suites tie
@@ -289,6 +297,8 @@ version, the page says so: upgrade the project's kit first.
 
 ### Security
 
+> **In short:** The app scans itself, its open source and your runs every 6 hours, restarts stopped services and installs only signed updates.
+
 The app looks after itself and says what it did. Six tabs:
 
 - **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
@@ -342,6 +352,8 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
 - **VR mode**: see [VR mode](#vr-mode) above.
 
 ### Help
+
+> **In short:** Search the manual, ask Samantha in your own words, or open the Harness Engineering and RHE write-up.
 
 The searchable manual with clickable flow charts, Samantha, and the Harness Engineering and RHE write-up.
 
@@ -397,12 +409,14 @@ When everything is up to date he sits in the Updates card on Home with a thumbs 
 each pose; if your computer asks for reduced motion he holds still. He is pictures only (`ui/bot/`), drawn ahead of
 time; nothing leaves the computer.
 
-He also pops into Gate health, Security, the Logic map and the Play tester with a one-line summary of what that
+He also pops into Gate health, Security, the Logic map, the Play tester and the Communication board with a one-line summary of what that
 screen shows, at most once in 10 minutes per screen. When he speaks he beeps and warbles: the app makes those sounds
 each time from plain sound waves, nothing recorded or copied. **Settings > The helper robot** turns them off, sets the
-volume and has **Hear him**.
+volume and has **Hear him**. He gives a thumbs up when a contract is saved, cheers a planned carrier, a tight carrier and a sealed backup, and holds his wrench when a carrier has conflicts to settle.
 
 ## 7. The key vault
+
+> **In short:** Your keys, sealed on this computer with your passphrase; opening it and every change need a fresh 2FA Auth Code.
 
 Your keys (GitHub, Render, email, your Admin) are sealed in one file on your computer, `vault.json` in the app's data
 folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits your authenticator app shows now.
@@ -449,6 +463,8 @@ Agent keys.
 it at once.
 
 ## 7b. Letting your agents use your keys
+
+> **In short:** Agents ask for one of five fixed actions, you allow it with a code, and the app uses the key so they never see it.
 
 Your agents (Claude Code, Codex, Gemini CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
@@ -548,6 +564,8 @@ computers already have.
 
 ## 9. Updates
 
+> **In short:** The app checks for updates by itself; only signed updates install, and the copy before is kept so you can roll back.
+
 **Check for updates** in the Menu checks at once (otherwise the app checks when it starts and then every 30 minutes),
 opens Home and has the helper robot say whether you are up to date. Only signed updates install.
 
@@ -597,6 +615,8 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 
 ### Missions: many projects
 
+> **In short:** One mission is one project with its own folder, ship and GitHub repository; launch one from the open bay or start from a starter.
+
 Each project is a mission, shown as a ship in its own bay in the **Missions** hangar (Workspace in the side menu). A
 mission has its own folder, `projects/<id>`, with its card in `.dreamsuite/mission.json` and a `MISSION.md` page the
 app writes from it. The id comes from the name (Notes API becomes `notes-api`): lower case letters, digits and dashes.
@@ -616,6 +636,9 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   `docs/STARTUP.md` first.
 - **Training:** **Train with Samantha** on the launch checklist (or ask her about mission training) walks through
   a mission in eight short steps with examples from the starters.
+- **Training on contracts and carriers:** **Train with Samantha** on the Contracts or Carriers tab (or ask her to
+  train you on contracts) walks through contracts, the communication board, carriers and the five measures in eight
+  steps, with examples.
 - **An older project:** before Missions the whole `projects` folder was one project. The helper robot asks you to dock
   it: name it and press **Dock it as a mission**. The app renames (moves) each item into the new mission folder;
   nothing is copied or changed, and if one item cannot move, every item already moved goes back. Close editors,
@@ -637,6 +660,8 @@ into the card and `MISSION.md`. A starter mission reads its stack from its files
 you, and the launch checklist's first step stays open until it has a stack.
 
 ### Catalogue
+
+> **In short:** The tech every mission may use; new tech comes in only by asking, three checks and your approval.
 
 **Catalogue** (Workspace in the side menu) lists the tech every mission may use: Node.js, three.js, PostgreSQL, Render,
 GitHub, GitHub Actions, Resend, Tauri 2 and LM Studio. Each page gives what it is, its licence, the pinned version,
@@ -663,7 +688,9 @@ the card pins.
 
 ### Contracts and the communication board
 
-The Missions screen has three tabs: **Hangar** (the ships), **Contracts** and **Communication board**. A number on a tab,
+> **In short:** Contracts are work that needs you; flags and Windows notifications tell you when; the board shows how your agents work together.
+
+The Missions screen has four tabs: **Hangar** (the ships), **Contracts**, **Communication board** and **Carriers**. A number on a tab,
 on Missions in the side menu and in the window title says how many things wait on you.
 
 **Contracts** are work that cannot be built without you: a choice, a key, an approval or an account. Each says what you
@@ -683,6 +710,26 @@ a who-talks-to-whom table, then every item with its kind, tier, status, evidence
 status, who, kind and Waiting on you narrow the list; it shows 20 a page and refreshes every 30 seconds while open.
 **Answer in the Admin** opens the Admin, where replies and go-aheads are made behind its own sign-in and code.
 
+### Carriers
+
+The fourth Missions tab, **Carriers**, groups ready pull requests into carriers named in order (Carrier A, B ... Z,
+then AA), with every conflict settled when the carrier is made. Type the pull requests in the line's order (and any that
+must go **Alone**) and press **Plan carriers**: the mission's own kit fetches their heads and trial-merges them with git,
+changing no branch. Each carrier shows as one pack; under it are the trial merge of each pull request onto the default
+branch and the files more than one of them change. A pull request that changes how the gate runs lands alone. Merge the
+carried heads in order on a carrier branch, run its full precheck, then type the branch and its pull requests under
+**Verify**: TIGHT means the newest default branch and every carried head are inside it with no conflict markers.
+
+### The five measures
+
+**Gate health** opens with the five measures for the last 7 days: efficiency (checks kept because nothing they read
+changed), speed (runs inside their time allowance), accuracy (pull requests with no flaky check and no escape), quality
+(default branch gate runs that passed) and security (security suite results that passed). Each shows its value, the
+change on the week before and its target (50, 90, 95, 95 and 100 by default; set your own under `value` in
+`harness.config.json`). **Watch** means it fell 5 points or more, or is falling within 3 points of its target; **Act**
+means it is under target. Both also show on Home under What needs you, with what to do. A gain bought with another
+measure is called out too.
+
 ### Mission releases
 
 **Releases** (on the Missions screen, under the stack) lists the mission's own git tags named `<mission-id>-vX.Y.Z`,
@@ -690,6 +737,8 @@ newest first, read from its `.git` folder with nothing run. With a GitHub reposi
 page on github.com. Mission Control and Gate health already show the mission on board, from its own run book.
 
 ### Data and backups
+
+> **In short:** See the mission's run book, make sealed backups and prove each one with Test restore.
 
 **Data** (Workspace in the side menu) shows what the mission on board keeps:
 
@@ -712,6 +761,8 @@ starting at 49160 and given in order, so two missions never clash. The block sho
 MISSION.md; How it runs locally offers its first port and refuses any port outside it. Everything binds to 127.0.0.1.
 
 ## 11. How the app keeps you safe
+
+> **In short:** Keys sealed, a fresh code for every sensitive step, agents that never see a key, nothing listening beyond this computer, signed updates only.
 
 Security is a key part of DreamSuite, not an add-on. The shields at the top of the Security section and the Key vault
 sum it up; here is what each part does. Every claim here is what the app really does today; the full list, with what
@@ -758,6 +809,8 @@ each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 - Every deploy and push needs your 2FA Auth Code at the moment it happens.
 
 ### Security badges
+
+> **In short:** Each badge on Security stands for one way the app keeps you safe; press one and Samantha reads it.
 
 At the bottom of the Security section, a badge stands for each thing DreamSuite does to keep you safe. Press one and
 Samantha shows it in her chat, says its name, then reads what that area of security does; Ctrl K finds them too. The words are the same everywhere (ui/badges.js, held equal to Help by a test).

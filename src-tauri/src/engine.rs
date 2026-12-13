@@ -49,6 +49,13 @@ fn run(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path) -> Result<String, 
 
 /// Runs a program with fixed arguments, a short safe environment and a time limit.
 fn run_for(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duration) -> Result<String, String> {
+    let (ok, out, err, status) = run_out(program, args, cwd, limit)?;
+    if !ok { return Err(format!("the engine stopped with {status}: {}", err.trim())); }
+    Ok(out)
+}
+
+/// Runs a program like run_for, but hands back its output whether it passed or not: (passed, stdout, stderr, status).
+fn run_out(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duration) -> Result<(bool, String, String, String), String> {
     let mut cmd = Command::new(program);
     cmd.args(args).current_dir(cwd).env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     for k in KEEP_ENV {
@@ -71,14 +78,11 @@ fn run_for(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duratio
                 if let Some(mut s) = child.stdout.take() {
                     s.read_to_string(&mut out).map_err(|e| e.to_string())?;
                 }
-                if !status.success() {
-                    let mut err = String::new();
-                    if let Some(mut s) = child.stderr.take() {
-                        let _ = s.read_to_string(&mut err);
-                    }
-                    return Err(format!("the engine stopped with {status}: {}", err.trim()));
+                let mut err = String::new();
+                if let Some(mut s) = child.stderr.take() {
+                    let _ = s.read_to_string(&mut err);
                 }
-                return Ok(out);
+                return Ok((status.success(), out, err, status.to_string()));
             }
             None if started.elapsed() > limit => {
                 let _ = child.kill();
@@ -390,8 +394,74 @@ pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_js
     serde_json::from_str(line).map_err(|e| format!("the logic map could not be read: {e}"))
 }
 
+
+/// A carrier ask the page may make: plan the pull requests named, verify a carrier branch holds them, or name the next.
+#[derive(serde::Deserialize, Debug)]
+pub struct CarrierAsk { pub what: String, #[serde(default)] pub prs: Vec<u32>, #[serde(default)] pub alone: Vec<u32>, #[serde(default)] pub branch: String }
+
+impl CarrierAsk {
+    /// Checks the ask before anything runs: a known verb, 1 to 30 pull request numbers, and a branch name that cannot be
+    /// read as a flag or a path out of the repository. Returns the kit's arguments.
+    pub fn args(&self) -> Result<Vec<String>, String> {
+        let ok_n = |n: &u32| *n >= 1 && *n <= 9_999_999;
+        if !self.prs.iter().all(ok_n) || !self.alone.iter().all(ok_n) { return Err("A pull request number is out of range.".into()); }
+        if self.prs.len() > 30 { return Err("Plan at most 30 pull requests at once.".into()); }
+        let mut a: Vec<String> = vec![self.what.clone()];
+        match self.what.as_str() {
+            "name" => {}
+            "plan" => {
+                if self.prs.is_empty() { return Err("Name the pull requests, in the line's order.".into()); }
+                a.extend(self.prs.iter().map(u32::to_string));
+                for n in &self.alone { if !self.prs.contains(n) { return Err(format!("#{n} is not in the list.")); } a.push("--alone".into()); a.push(n.to_string()); }
+            }
+            "verify" => {
+                let b = &self.branch;
+                let shape = !b.is_empty() && b.len() <= 200 && !b.starts_with('-') && !b.contains("..") && !b.starts_with('/')
+                    && b.chars().all(|c| c.is_ascii_alphanumeric() || "._/-".contains(c));
+                if !shape { return Err("Give the carrier's branch name: letters, digits, dots, dashes and slashes.".into()); }
+                if self.prs.is_empty() { return Err("Name the pull requests the carrier holds.".into()); }
+                a.push(b.clone());
+                a.extend(self.prs.iter().map(u32::to_string));
+            }
+            _ => return Err("not a carrier step".into()),
+        }
+        a.push("--json".into());
+        Ok(a)
+    }
+}
+
+/// Runs the mission's own kit carrier tool (harness/bin/carrier.mjs, kit P-43) and returns its JSON answer. It reads
+/// git only: it fetches the pull requests' heads into refs/carrier/pr/N and merges nothing onto a branch.
+pub fn carrier(node: &Path, mission: &Path, ask: &CarrierAsk) -> Result<serde_json::Value, String> {
+    let args = ask.args()?;
+    let tool = mission.join("harness").join("bin").join("carrier.mjs");
+    let meta = std::fs::symlink_metadata(&tool).map_err(|_| "This mission's harness has no carrier tool yet: run Set it up again to bring its kit up to 2.11.0.".to_string())?;
+    if !meta.is_file() || meta.file_type().is_symlink() { return Err("the mission's carrier tool is not a plain file".into()); }
+    let mut all: Vec<&std::ffi::OsStr> = vec![tool.as_os_str()];
+    all.extend(args.iter().map(|x| std::ffi::OsStr::new(x.as_str())));
+    let (_, out, err, _) = run_out(node, &all, mission, Duration::from_secs(300))?;
+    match out.lines().rev().find(|l| l.starts_with('{')) {
+        Some(line) => serde_json::from_str(line).map_err(|e| format!("the carrier answer could not be read: {e}")),
+        None => Err(err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("the carrier tool gave no answer").chars().take(300).collect()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_carrier_ask_takes_numbers_and_a_branch_name_never_a_flag() {
+        let ask = |what: &str, prs: Vec<u32>, alone: Vec<u32>, branch: &str| CarrierAsk { what: what.into(), prs, alone, branch: branch.into() };
+        assert_eq!(ask("plan", vec![12, 14], vec![14], "").args().unwrap(), vec!["plan", "12", "14", "--alone", "14", "--json"]);
+        assert_eq!(ask("name", vec![], vec![], "").args().unwrap(), vec!["name", "--json"]);
+        assert_eq!(ask("verify", vec![3], vec![], "carrier-b").args().unwrap(), vec!["verify", "carrier-b", "3", "--json"]);
+        assert!(ask("plan", vec![], vec![], "").args().is_err());
+        assert!(ask("plan", vec![0], vec![], "").args().is_err());
+        assert!(ask("plan", vec![1], vec![2], "").args().is_err());
+        assert!(ask("plan", (1..=31).collect(), vec![], "").args().is_err());
+        assert!(ask("rm", vec![1], vec![], "").args().is_err());
+        for bad in ["--upload-pack=x", "-x", "../etc", "/abs", "a b", "a;b", ""] { assert!(ask("verify", vec![1], vec![], bad).args().is_err(), "{bad}"); }
+    }
 
     #[test]
     fn local_server_choices_are_checked() {
@@ -522,6 +592,12 @@ mod tests {
         let m = logicmap_view(&node, &kit, &ws).unwrap();
         assert_eq!(m["run"]["result"], serde_json::json!("fail"), "{m}");
         assert!(m["nodes"].as_array().unwrap().iter().any(|n| n["id"] == "check:unit" && n["state"] == "fail"), "{m}");
+        // The five measures come back with Gate health (kit P-44), each with its target.
+        let g = gate_stats(&node, &kit, &ws).unwrap();
+        assert_eq!(g["value"]["measures"].as_array().map(|a| a.len()), Some(5), "{g}");
+        // 5 The mission's own carrier tool answers through the app (no remote here, so the first carrier is A).
+        let c = carrier(&node, &target, &CarrierAsk { what: "name".into(), prs: vec![], alone: vec![], branch: String::new() }).unwrap();
+        assert_eq!(c["next"], serde_json::json!("A"), "{c}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

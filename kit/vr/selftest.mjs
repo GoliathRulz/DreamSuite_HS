@@ -9,7 +9,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runVr, worstFlashes } from './run.mjs';
+import { runVr, worstFlashes, frameTimeUnderLoad } from './run.mjs';
 import { CHECKS, pageConfig } from './checks.mjs';
 import { fileFor, serve } from './serve.mjs';
 import { findChrome, NO_CHROME, launch } from './chrome.mjs';
@@ -30,6 +30,8 @@ console.log('\nThe small parts');
   const strobe = at(Array.from({ length: 120 }, (_, i) => (Math.floor(i / 3) % 2 ? 0.9 : 0.05)));
   check('a white and black strobe at 10 a second counts as more than three flashes a second', worstFlashes(strobe) > 3, 'counted ' + worstFlashes(strobe));
   check('a slow fade and small flicker count as none', worstFlashes(at(Array.from({ length: 120 }, (_, i) => 0.2 + 0.3 * i / 120 + (i % 2) * 0.05))) === 0);
+  check('a frame time over budget fails, and under a stress run\'s load is measured, not judged (T-37); within budget it passes either way',
+    frameTimeUnderLoad(12.1, 11.1, 0) === 'over' && frameTimeUnderLoad(12.1, 11.1, 14) === 'load' && frameTimeUnderLoad(3.6, 11.1, 0) === null && frameTimeUnderLoad(3.6, 11.1, 14) === null);
   check('two flashes a second stay under the limit', worstFlashes(at(Array.from({ length: 120 }, (_, i) => (Math.floor(i / 15) % 2 ? 0.9 : 0.05)))) <= 3);
   const root = path.join(os.tmpdir(), 'no-such-site');
   check('the file server serves inside its folder', fileFor(root, '/js/app.js?v=1') === path.join(root, 'js', 'app.js'));

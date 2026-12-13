@@ -3,9 +3,9 @@
 // a service, scans, sets a project up), says one short line, and floats away. He also sits in the Updates card with a
 // thumbs up when everything is current. Pictures only (ui/bot/*.webp); no network, no data. Reduced motion: no float,
 // no slide, no blinking; he simply appears and goes.
-// Flow: app.js and missions.js call come, sit and setPose; he flies in, says one line with an optional chirp and
-// flies away.
-// Works with: ui/app.js, ui/missions.js, ui/bot/ (his pictures).
+// Flow: app.js, missions.js, comms.js, carriers.js, data.js and tech.js call come, sit and setPose; he flies in, says
+// one line with an optional chirp and flies away.
+// Works with: ui/app.js, ui/missions.js, ui/comms.js, ui/carriers.js, ui/data.js, ui/tech.js, ui/bot/ (his pictures).
 (function () {
   'use strict';
   const POSES = ['idle', 'thumb', 'wave', 'wrench', 'cheer', 'scan'];

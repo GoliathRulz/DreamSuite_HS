@@ -6,7 +6,7 @@
 // contract_list, contract_add and contract_act; the board calls comms_view; Answer in the Admin calls admin_open;
 // the Settings switch calls notify_set.
 // Works with: src-tauri/src/comms.rs and lib.rs (the commands and the needs watcher), ui/missions.js (the hangar),
-// ui/app.js (window.DS_PAGER, Home's What needs you), ui/index.html (the Missions view).
+// ui/app.js (window.DS_PAGER, Home's What needs you), ui/index.html (the Missions view), ui/robot.js (his visits).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -23,7 +23,8 @@
   function setTab(t, focus) {
     tab = t;
     document.querySelectorAll('.mi-tabs [role="tab"]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    $('mi-p-hangar').hidden = t !== 'hangar'; $('mi-p-contracts').hidden = t !== 'contracts'; $('mi-p-comms').hidden = t !== 'comms';
+    $('mi-p-hangar').hidden = t !== 'hangar'; $('mi-p-contracts').hidden = t !== 'contracts'; $('mi-p-comms').hidden = t !== 'comms'; $('mi-p-carriers').hidden = t !== 'carriers';
+    if (t === 'carriers') document.dispatchEvent(new CustomEvent('carriers-open'));
     if (t === 'contracts') loadContracts(); else if (t === 'comms') loadBoard();
   }
 
@@ -90,7 +91,7 @@
       const b = el('button', i ? 'ghost' : '', label); b.type = 'button';
       b.addEventListener('click', async () => {
         $('ct-msg').textContent = 'Saving.';
-        try { contracts = await invoke('contract_act', { id: mission, contract: c.id, to, words: words.value, code: code.value }); $('ct-msg').textContent = label + ': saved.'; drawContracts(); flags(); }
+        try { contracts = await invoke('contract_act', { id: mission, contract: c.id, to, words: words.value, code: code.value }); $('ct-msg').textContent = label + ': saved.'; drawContracts(); flags(); bot(to === 'done' ? 'cheer' : 'thumb', to === 'done' ? 'Contract done. I added it to its history.' : label + ': saved in the contract\'s history.'); }
         catch (e) { code.value = ''; $('ct-msg').textContent = String(e); }
       });
       f.append(b);
@@ -116,12 +117,22 @@
     try { await invoke('admin_open'); } catch (e) { const m = tab === 'comms' ? $('cb-n') : $('ct-msg'); m.textContent = String(e); }
   }
 
+  // The helper robot sums up a tab at most once in 10 minutes, and cheers a saved step.
+  const botAt = {};
+  // Sends the robot in with one line, holding back a summary seen in the last ten minutes.
+  function bot(pose, text, kind) {
+    if (!window.Bot || !text) return;
+    if (kind) { if (botAt[kind] && Date.now() - botAt[kind] < 600000) return; botAt[kind] = Date.now(); }
+    window.Bot.come(pose, text, { kind: kind || 'comms-step', always: true, from: 'wave' });
+  }
+
   // Loads the mission's Team board and draws the bullets, pairs and items.
   async function loadBoard() {
     mission = current();
     if (!mission) { board = null; drawBoard(); return; }
     try { board = await invoke('comms_view', { id: mission }); } catch (e) { board = null; $('cb-n').textContent = String(e); }
     drawBoard();
+    if (board && board.found && board.bullets.length && !$('mi-p-comms').hidden) bot('scan', 'Board check: ' + board.bullets[0], 'sum-comms');
   }
 
   // Draws the communication board: bullets, who talks to whom, and the filtered, paged items with their history.
@@ -164,12 +175,13 @@
     try {
       contracts = await invoke('contract_add', { id: mission, draft, code: $('ct-code').value });
       $('ct-new').reset(); $('ct-new').hidden = true; $('ct-msg').textContent = 'Contract saved. It waits for your answer under Needs you.';
-      ctShow.add('needs-you'); drawContracts(); flags();
+      ctShow.add('needs-you'); drawContracts(); flags(); bot('thumb', 'Contract written. It waits for your answer under Needs you.');
     } catch (err) { $('ct-code').value = ''; $('ct-msg').textContent = String(err); }
   }
 
   // Hooks up the tabs, filters and forms once the page has loaded, and starts the 30 second flag refresh.
   function wire() {
+    document.querySelectorAll('.ct-train').forEach((b) => b.addEventListener('click', () => { if (window.SamStage && window.SamStage.train) window.SamStage.train(b.dataset.train); }));
     if (!$('mi-p-contracts')) return;
     const tabs = [...document.querySelectorAll('.mi-tabs [role="tab"]')];
     tabs.forEach((b, i) => {

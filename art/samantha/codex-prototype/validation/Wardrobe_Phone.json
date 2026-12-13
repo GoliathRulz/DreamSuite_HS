@@ -1,0 +1,46 @@
+{
+  "file": "Samantha_Wardrobe_Phone.glb",
+  "bytes": 3960148,
+  "glb_version": 2,
+  "triangles": 14000,
+  "bounds_m": [
+    [
+      -0.3632015287876129,
+      0.0,
+      -0.1901729851961136
+    ],
+    [
+      0.3628031611442566,
+      1.6799999475479126,
+      0.18807056546211243
+    ]
+  ],
+  "height_m": 1.6799999475479126,
+  "embedded_images": 2,
+  "skins": 0,
+  "mesh_details": [
+    {
+      "name": "Samantha_Body_Swimsuit",
+      "triangles": 8500,
+      "geometry_vertices": 4252,
+      "exported_vertices": 25500,
+      "texture": [
+        2048,
+        1024
+      ]
+    },
+    {
+      "name": "Samantha_Hair",
+      "triangles": 5500,
+      "geometry_vertices": 2752,
+      "exported_vertices": 16500,
+      "texture": [
+        2048,
+        512
+      ]
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_materials_unlit"
+  ]
+}

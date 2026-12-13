@@ -2176,6 +2176,15 @@ async fn comms_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: 
     tauri::async_runtime::spawn_blocking(move || comms::board(&mission_dir(&app, &id)?, now_ms())).await.map_err(|e| format!("the board read stopped: {e}"))?
 }
 
+/// Plans, verifies or names a carrier for a mission's pull requests with the mission's own kit (P-43). Reads git only.
+#[tauri::command]
+async fn carrier_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, ask: engine::CarrierAsk) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    ask.args()?;
+    tauri::async_runtime::spawn_blocking(move || engine::carrier(&engine::node_path()?, &mission_dir(&app, &id)?, &ask))
+        .await.map_err(|e| format!("the carrier step stopped: {e}"))?
+}
+
 /// Builds and starts the app: plugins, shared states, background jobs and the command list.
 pub fn run() {
     // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
@@ -2276,7 +2285,7 @@ pub fn run() {
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,
-            needs_view, notify_set, contract_list, contract_add, contract_act, comms_view,
+            needs_view, notify_set, contract_list, contract_add, contract_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])
         .build(tauri::generate_context!())

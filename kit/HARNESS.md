@@ -37,6 +37,8 @@ is done when all four are green.
 | The tripwire | `harness/bin/gate-loosen.mjs` (`--base origin/main`) | Names every change on a branch that loosens a gate, before its label (P-29) |
 | The trail | `harness/bin/decision-log.mjs` | One row per decision for long or unattended work, audited instead of the whole session (W-18) |
 | The Reactor | `harness/bin/reactor.mjs` (`next`, `lint`, `init`), `harness/REACTOR.md` | Reactive Harness Engineering: the mechanical rules as small decision tables; says what applies to a change and why, marks a person's decisions, changes nothing (P-35) |
+| Carriers | `harness/bin/carrier.mjs` (`plan`, `verify`, `name`) | Plans which ready pull requests land together as Carrier A, B ... (trial merges, stacks, shared files, the ones that go alone and why), checks a carrier TIGHT before its label, and names the next one (P-43) |
+| The five measures | `harness/console/value.mjs` | Efficiency, speed to release, accuracy, quality and security from the console's runs, this week against last, each ok, watch or act, so a slide is named before it is a miss (P-44) |
 | Requirements channels | `harness/CHANNELS.md` | One channel per goal: the owner's seed, a contract an AI drafts and the owner approves, then the work's pull requests and deployments until the owner closes it. Work started anywhere else joins a channel before it builds. The routes that let a console start an AI, with their requirements and limits. |
 | The frame cap | `harness/bin/frame-cap.mjs` | Caps a browser check's page at 15 frames a second (`SUITE_FPS`), for checks that draw 3D (P-26) |
 | The sender | `harness/bin/send-run.mjs` | Tells the console about runs, deploys and the read map |

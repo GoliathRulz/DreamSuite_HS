@@ -295,7 +295,8 @@ export async function idleCores(ms = IDLE_SAMPLE_MS) {
  * starts a needs-idle suite only once idleNeed() cores are idle, so beside it there is at most cores - idleNeed() of
  * other work; a stress of every core but one measured a frame budget no gate run ever asks of it (casino-vr: 40 ms a
  * frame under 27 busy processes, 2.6 ms idle). Such a suite gets min(n, cores - idleNeed(cores)), at least 1; every
- * other suite gets n. Nothing is cut: every check still runs and a frame budget is still a must.
+ * other suite gets n. Nothing is cut: every check still runs; a frame time over budget under this load is measured, not judged, and must pass
+ * on the quiet run of the same tree (the kit's vr/run.mjs reads HARNESS_STRESS_LOAD).
  */
 export function stressFor(suite, n, needsIdle = [], cores = os.cpus().length) {
   if (!n || !needsIdle.includes(suite)) return n;
@@ -332,22 +333,44 @@ export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_COR
 export const strictNeed = (load = 0, cores = os.cpus().length) => Math.max(1, Math.min(cores - 1, idleNeed(cores) + (load || 0)));
 /**
  * Watches the machine while a needs-idle suite runs: every `everyMs` it samples idle cores, and a run of two samples
- * under `floor` (half of what the suite's own load leaves) means other work arrived mid-run (a gate job that took the
- * runner, another precheck). stop() returns { busy, worst, samples }. A failed suite with busy true proved nothing.
+ * where other work held more than `floor` cores (half of what the suite's own load leaves) means other work arrived
+ * mid-run (a gate job that took the runner, another precheck). Other work is what is busy outside this run's own
+ * process tree (`own`: the cumulative CPU ticks of the runner, its suite and its stress, read from /proc on Linux):
+ * the suite and the load the run put beside it are never other work (rule T-37: a stress pass called a VR suite's own
+ * renderer, 11 cores beside 14 busy processes, other work, and wrote a real red down as not proven). Where the tree
+ * cannot be read (`own` null) the watch reads idle cores alone, as before: busy when fewer than `floor` sit idle.
+ * stop() returns { busy, worst, other, samples }: worst idle cores and most cores of other work. A failed suite with
+ * busy true proved nothing.
  */
 export const busyFloor = (load = 0, cores = os.cpus().length) => Math.max(1, Math.floor((cores - (load || 0)) / 2));
-export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores } = {}) {
-  let on = true, low = 0, busy = false, worst = Infinity, samples = 0;
+/** The CPU ticks this run's own process tree (root among it) has used so far, reaped children included; null off Linux. */
+export function ownTicks(root = process.pid, read = procTable) {
+  const table = read();
+  if (!table || !table.has(root)) return null;
+  let n = 0;
+  for (const pid of treeOf(table, root)) { const x = table.get(pid); n += x.cpu + (x.kids || 0); }
+  return n;
+}
+const ownDefault = () => (process.platform === 'linux' ? ownTicks() : null);
+export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores, own = ownDefault, cores = os.cpus().length, now = Date.now } = {}) {
+  let on = true, low = 0, busy = false, worst = Infinity, most = 0, samples = 0;
   const loop = (async () => {
     while (on) {
+      const o0 = own ? own() : null, t0 = now();
       const idle = await sample(everyMs);
       if (!on) break;
+      const o1 = own ? own() : null, sec = (now() - t0) / 1000;
       samples++; worst = Math.min(worst, idle);
-      low = idle < floor ? low + 1 : 0;
+      // the run's own cores over the same window; other work is what is busy beyond them
+      const mine = o0 !== null && o1 !== null && sec > 0 ? Math.max(0, o1 - o0) / TICK / sec : null;
+      const other = mine === null ? null : Math.max(0, cores - idle - mine);
+      if (other !== null) most = Math.max(most, other);
+      low = (other === null ? idle < floor : other > floor) ? low + 1 : 0;
       if (low >= 2) busy = true;
     }
   })();
-  return { async stop() { on = false; await loop; return { busy, worst: Number.isFinite(worst) ? Math.round(worst * 10) / 10 : null, samples }; } };
+  const r1 = (x) => Math.round(x * 10) / 10;
+  return { async stop() { on = false; await loop; return { busy, worst: Number.isFinite(worst) ? r1(worst) : null, other: r1(most), samples }; } };
 }
 export function releaseSuite(suite, dir = SLOT_DIR) {
   let names = [];

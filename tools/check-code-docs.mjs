@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const SKIP = [/^kit\//, /^ui\/vendor\//, /^ui\/avalon\//, /^ui\/help-pack\.js$/, /^ui\/voice\//, /^samples\//, /^node_modules\//];
+const SKIP = [/^kit\//, /^ui\/vendor\//, /^ui\/avalon\//, /^ui\/help-pack\.js$/, /^ui\/voice\//, /^samples\//, /^node_modules\//, /^art\/samantha\/codex-prototype\//];   // the last: another agent's scripts, kept as it handed them in
 const MIN_WORDS = 5;
 const SECRET = [/ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/, /\bsk-[A-Za-z0-9]{20,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bre_[A-Za-z0-9]{20,}/];
 

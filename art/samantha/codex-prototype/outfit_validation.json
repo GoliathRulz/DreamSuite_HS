@@ -1,0 +1,125 @@
+{
+  "01_Casual": {
+    "file": "01_Casual.glb",
+    "triangles": 22582,
+    "character_plus_outfit_triangles": 78082,
+    "pieces": {
+      "Crew_Tee": 7962,
+      "Denim_Jeans": 14428,
+      "Jeans_Waistband": 192
+    },
+    "embedded_images": 3,
+    "bounds_m": [
+      [
+        -0.22382961213588715,
+        0.08403519541025162,
+        -0.0971904844045639
+      ],
+      [
+        0.22383014857769012,
+        1.3955374956130981,
+        0.17854325473308563
+      ]
+    ],
+    "bytes": 2954800
+  },
+  "02_Athletic": {
+    "file": "02_Athletic.glb",
+    "triangles": 21525,
+    "character_plus_outfit_triangles": 77025,
+    "pieces": {
+      "Training_Top": 6797,
+      "High_Waist_Leggings": 13923,
+      "Mint_Waistband": 192,
+      "Mint_Ankle_Cuffs": 613
+    },
+    "embedded_images": 3,
+    "bounds_m": [
+      [
+        -0.19712643325328827,
+        0.14111049473285675,
+        -0.09144806116819382
+      ],
+      [
+        0.19712544977664948,
+        1.3905417919158936,
+        0.17568625509738922
+      ]
+    ],
+    "bytes": 2827596
+  },
+  "03_Explorer": {
+    "file": "03_Explorer.glb",
+    "triangles": 23768,
+    "character_plus_outfit_triangles": 79268,
+    "pieces": {
+      "Field_Tunic": 9606,
+      "Cargo_Trousers": 13970,
+      "Utility_Belt": 192
+    },
+    "embedded_images": 3,
+    "bounds_m": [
+      [
+        -0.24922432005405426,
+        0.1053907498717308,
+        -0.10004903376102448
+      ],
+      [
+        0.24922171235084534,
+        1.4005346298217773,
+        0.18282875418663025
+      ]
+    ],
+    "bytes": 2870872
+  },
+  "04_Evening": {
+    "file": "04_Evening.glb",
+    "triangles": 8427,
+    "character_plus_outfit_triangles": 63927,
+    "pieces": {
+      "Dress_Bodice": 6699,
+      "A_Line_Skirt": 1536,
+      "Silver_Sash": 192
+    },
+    "embedded_images": 2,
+    "bounds_m": [
+      [
+        -0.29196667671203613,
+        0.5126447081565857,
+        -0.14171989262104034
+      ],
+      [
+        0.29196667671203613,
+        1.3897764682769775,
+        0.20746639370918274
+      ]
+    ],
+    "bytes": 1636560
+  },
+  "05_Futuristic": {
+    "file": "05_Futuristic.glb",
+    "triangles": 27014,
+    "character_plus_outfit_triangles": 82514,
+    "pieces": {
+      "Flight_Suit_Torso": 10893,
+      "Flight_Suit_Legs": 14286,
+      "Violet_Waist_Panel": 192,
+      "Cyan_Wrist_Cuffs": 773,
+      "Cyan_Ankle_Cuffs": 870
+    },
+    "embedded_images": 3,
+    "bounds_m": [
+      [
+        -0.3565499484539032,
+        0.0985986590385437,
+        -0.09430578351020813
+      ],
+      [
+        0.356571763753891,
+        1.405746579170227,
+        0.17711475491523743
+      ]
+    ],
+    "bytes": 2986536
+  }
+}

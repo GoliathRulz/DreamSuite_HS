@@ -26,6 +26,11 @@ const HEADSET = fs.readFileSync(path.join(HERE, 'headset.js'), 'utf8');
 const UA = { quest3: /QUEST3 = \{[\s\S]*?userAgent: '([^']+)'/.exec(HEADSET)[1], visionpro: /VISIONPRO = \{[\s\S]*?userAgent: '([^']+)'/.exec(HEADSET)[1] };
 const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The busy processes a stress run put beside this suite (rule T-37), 0 in a gate or plain run: frame time is then measured,
+// not judged. A CI job (GITHUB_ACTIONS) never takes it, whatever its machine's environment holds: the gate always judges.
+const LOAD = process.env.GITHUB_ACTIONS === 'true' ? 0 : Number(process.env.HARNESS_STRESS_LOAD) || 0;
+/** A frame time against its budget (rule T-37): null within it, 'over' over it, 'load' over it under a stress run's load. */
+export const frameTimeUnderLoad = (p95, budget, load = LOAD) => (p95 <= budget ? null : load > 0 ? 'load' : 'over');
 async function until(fn, ms) { const t0 = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t0 > ms) return null; await sleep(40); } }
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
@@ -88,8 +93,8 @@ export async function runVr(opts) {
           if ((only && !only.has(c.id)) || !playedOn(c, h) || (c.once && k > 0)) continue;
           const r = res.get(c.id) || { status: 'skip', detail: 'not reached' };
           results.push({ page: pg.name, headset: h, id: c.id, level: c.level, status: r.status, detail: r.detail });
-          const word = { ok: '  ok  ', fail: '  FAIL', warn: '  warn', skip: '  skip' }[r.status];
-          out(word + ' ' + c.id + ': ' + c.name + (r.detail ? (r.status === 'fail' || r.status === 'warn' ? '\n         ' + r.detail : ' - ' + r.detail) : ''));
+          const word = { ok: '  ok  ', fail: '  FAIL', warn: '  warn', skip: '  skip', load: '  load' }[r.status];
+          out(word + ' ' + c.id + ': ' + c.name + (r.detail ? (r.status === 'fail' || r.status === 'warn' || r.status === 'load' ? '\n         ' + r.detail : ' - ' + r.detail) : ''));
         }
       }
     }
@@ -98,8 +103,8 @@ export async function runVr(opts) {
     if (server) await server.close();
   }
   const count = (s) => results.filter((r) => r.status === s).length;
-  const summary = { passed: count('ok'), failed: count('fail'), warned: count('warn'), skipped: count('skip') };
-  out('\n' + summary.passed + ' passed, ' + summary.failed + ' failed, ' + summary.warned + ' warned, ' + summary.skipped + ' skipped');
+  const summary = { passed: count('ok'), failed: count('fail'), warned: count('warn'), skipped: count('skip'), underLoad: count('load') };
+  out('\n' + summary.passed + ' passed, ' + summary.failed + ' failed, ' + summary.warned + ' warned, ' + summary.skipped + ' skipped' + (summary.underLoad ? ', ' + summary.underLoad + ' frame time(s) measured under load, not judged' : ''));
   return { results, summary };
 }
 
@@ -220,9 +225,16 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
     const work = win.map((x) => x.work), budget = pg.budget.frameMs || 1000 / rate;
     const dc = mean(win.map((x) => x.left + x.right)), tris = mean(win.map((x) => x.tris));
     const over = [];
-    if (pct(work, 0.95) > budget) over.push('95% of frames took up to ' + f1(pct(work, 0.95)) + ' ms of work, over ' + f1(budget) + ' ms (' + rate + ' Hz)');
+    // UNDER A STRESS RUN'S LOAD THE FRAME TIME IS MEASURED, NOT JUDGED (rule T-37): beside busy processes it reads the
+    // machine, not the page (one VR page: 3.5 ms of an 11.1 ms budget quiet, 7.8 to 21.7 ms under half load on the same
+    // tree). A run that started busy processes beside the suite says how many in HARNESS_STRESS_LOAD; then a frame time
+    // over budget is recorded as 'load', and the quiet pass of the same tree is where it must pass. Draw calls and
+    // triangles do not move with load and are judged as always. A gate run never sets it.
+    const slow = frameTimeUnderLoad(pct(work, 0.95), budget, LOAD);
+    if (slow === 'over') over.push('95% of frames took up to ' + f1(pct(work, 0.95)) + ' ms of work, over ' + f1(budget) + ' ms (' + rate + ' Hz)');
     if (pg.budget.drawCalls && dc > pg.budget.drawCalls) over.push(f1(dc) + ' draw calls a frame, over the budget of ' + pg.budget.drawCalls);
     if (pg.budget.triangles && tris > pg.budget.triangles) over.push(Math.round(tris) + ' triangles a frame, over the budget of ' + pg.budget.triangles);
+    if (slow === 'load' && !over.length) put('frame-time', 'load', 'under load (' + LOAD + ' busy processes beside it) 95% of frames took up to ' + f1(pct(work, 0.95)) + ' ms of work, over ' + f1(budget) + ' ms (' + rate + ' Hz): measured, not judged; it must pass on the quiet run of this tree');
     judge('frame-time', !over.length, 'work ' + f1(pct(work, 0.5)) + ' ms typical, ' + f1(pct(work, 0.95)) + ' ms at 95% (budget ' + f1(budget) + ' ms at ' + rate + ' Hz); ' + f1(dc) + ' draws, ' + Math.round(tris) + ' triangles a frame', over.join('; '));
     const flashes = Math.max(...[0, 1].map((e) => worstFlashes(win.filter((x) => x.lum).map((x) => ({ t: x.t, lum: x.lum[e] })))));
     judge('flashes', flashes <= 3, 'at most ' + flashes + ' in any second', flashes + ' flashes in one second (WCAG 2.3.1 allows 3)');

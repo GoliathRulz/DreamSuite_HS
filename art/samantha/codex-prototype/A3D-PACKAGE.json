@@ -1,0 +1,431 @@
+{
+ "tool": "a3dpack",
+ "at": "2026-12-13T16:07:58.168Z",
+ "folder": "codex-prototype-2026-12-13",
+ "verdict": "PROTOTYPE: fails",
+ "files": [
+  {
+   "file": "characters/Samantha_High.glb",
+   "role": "body",
+   "tier": "original",
+   "sha256": "fe15515fb477363dd727ad9feddcc3f33f98372783e95a76fa3d47788f5de359",
+   "bytes": 28842956,
+   "triangles": 170000,
+   "vertices": 510000,
+   "size": [
+    0.727,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S111 image 0 is 4096x4096 (2048 px at most, SOTC VR-8)",
+    "S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S127 510000 vertices for 170000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": [
+    "S113 170000 triangles is over the 60000 budget for a character (a starting number: give --tris N once the owner sets one)"
+   ]
+  },
+  {
+   "file": "characters/Samantha_PC.glb",
+   "role": "body",
+   "tier": "pc",
+   "sha256": "7254873c204f3e74c25c10c23b5edc6d582509d75b39c1f2fbfeb6224964452f",
+   "bytes": 15337320,
+   "triangles": 60000,
+   "vertices": 180000,
+   "size": [
+    0.726,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S127 180000 vertices for 60000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": []
+  },
+  {
+   "file": "characters/Samantha_Phone.glb",
+   "role": "body",
+   "tier": "phone",
+   "sha256": "272288c4acf114ef47a948ab7cce3a3b30268dd91103d5a8e049d65fcb764a7a",
+   "bytes": 4793080,
+   "triangles": 20000,
+   "vertices": 60000,
+   "size": [
+    0.726,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S127 60000 vertices for 20000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": []
+  },
+  {
+   "file": "characters/Samantha_Wardrobe_PC.glb",
+   "role": "body",
+   "tier": "pc",
+   "sha256": "9149531a161e48e985a535b87662f74848e1ddf3cf7e7a14eda93516c5ee804f",
+   "bytes": 12654244,
+   "triangles": 40000,
+   "vertices": 120000,
+   "size": [
+    0.726,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S127 120000 vertices for 40000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": []
+  },
+  {
+   "file": "characters/Samantha_Wardrobe_Phone.glb",
+   "role": "body",
+   "tier": "phone",
+   "sha256": "a6d93cc513519f5dc256a5f591cd2349f7ee03d984490a8993af326f8754018d",
+   "bytes": 3960148,
+   "triangles": 14000,
+   "vertices": 42000,
+   "size": [
+    0.726,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S127 42000 vertices for 14000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": []
+  },
+  {
+   "file": "outfits/01_Casual.glb",
+   "role": "outfit",
+   "tier": "original",
+   "sha256": "50a4e0596c6485234463f37eba865131c54364db5123bdcc43942df5b303a409",
+   "bytes": 2954800,
+   "triangles": 22582,
+   "vertices": 11810,
+   "size": [
+    0.448,
+    1.312,
+    0.276
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/02_Athletic.glb",
+   "role": "outfit",
+   "tier": "original",
+   "sha256": "9ef67974606d22e1a2f5af56816ee9f2f4464e6bdb87fd90060f1cee8ba07e3d",
+   "bytes": 2827596,
+   "triangles": 21525,
+   "vertices": 11419,
+   "size": [
+    0.394,
+    1.249,
+    0.267
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/03_Explorer.glb",
+   "role": "outfit",
+   "tier": "original",
+   "sha256": "cd0efa3e3c4b881529ce7df87731f9e63bdd05fa6893cf1ee1ffb8b9e2eb6f27",
+   "bytes": 2870872,
+   "triangles": 23768,
+   "vertices": 12375,
+   "size": [
+    0.498,
+    1.295,
+    0.283
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/04_Evening.glb",
+   "role": "outfit",
+   "tier": "original",
+   "sha256": "5cbfd51e909e975a4485a3f676de9e23704ed39c00d4751213c01da6697f0b62",
+   "bytes": 1636560,
+   "triangles": 8427,
+   "vertices": 4645,
+   "size": [
+    0.584,
+    0.877,
+    0.349
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/05_Futuristic.glb",
+   "role": "outfit",
+   "tier": "original",
+   "sha256": "c8c59d8b0fc89932d28f657694374e25db0777fb6987eaedb0d298e302c26d15",
+   "bytes": 2986536,
+   "triangles": 27014,
+   "vertices": 14303,
+   "size": [
+    0.713,
+    1.307,
+    0.271
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/PC/01_Casual.glb",
+   "role": "outfit",
+   "tier": "pc",
+   "sha256": "c402a98b24f2eebd4ec2df35dbe336d2bac41fb2ff1c703bc11850958b44ce56",
+   "bytes": 2873960,
+   "triangles": 19992,
+   "vertices": 10255,
+   "size": [
+    0.448,
+    1.311,
+    0.276
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/PC/02_Athletic.glb",
+   "role": "outfit",
+   "tier": "pc",
+   "sha256": "141c74a198ced4411582fee61d815513a43f651b7f9035c737a5faf84337bc51",
+   "bytes": 2776976,
+   "triangles": 19987,
+   "vertices": 10414,
+   "size": [
+    0.394,
+    1.249,
+    0.267
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/PC/03_Explorer.glb",
+   "role": "outfit",
+   "tier": "pc",
+   "sha256": "154161d091dad68fb0e36458c9bf7eae23813cd35c774ce89f8da6fa1e609e96",
+   "bytes": 2757280,
+   "triangles": 19991,
+   "vertices": 10242,
+   "size": [
+    0.498,
+    1.295,
+    0.283
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/PC/04_Evening.glb",
+   "role": "outfit",
+   "tier": "pc",
+   "sha256": "8691d67e06116b2986794e57e99f3db4174cb85e32627905d83f06229b294112",
+   "bytes": 1636692,
+   "triangles": 8427,
+   "vertices": 4645,
+   "size": [
+    0.584,
+    0.877,
+    0.349
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/PC/05_Futuristic.glb",
+   "role": "outfit",
+   "tier": "pc",
+   "sha256": "39553447b164ec560ddf59f90d77043a0a7da5e01ffbfd8f740b47792ecd4937",
+   "bytes": 2776440,
+   "triangles": 19983,
+   "vertices": 10374,
+   "size": [
+    0.713,
+    1.307,
+    0.271
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/Phone/01_Casual.glb",
+   "role": "outfit",
+   "tier": "phone",
+   "sha256": "749827642ff9a72aab84eb96a1b2ad972a84305b4da124d78185e26359b45edb",
+   "bytes": 2477112,
+   "triangles": 5992,
+   "vertices": 3104,
+   "size": [
+    0.448,
+    1.311,
+    0.276
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/Phone/02_Athletic.glb",
+   "role": "outfit",
+   "tier": "phone",
+   "sha256": "84ad5cf673753694e494797fd6cced6f667eae519c6b15028c9612713f6b3ef7",
+   "bytes": 2376556,
+   "triangles": 5988,
+   "vertices": 3151,
+   "size": [
+    0.395,
+    1.249,
+    0.267
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/Phone/03_Explorer.glb",
+   "role": "outfit",
+   "tier": "phone",
+   "sha256": "30c19964c73f6d4fe63a1ab3b367873a76c86090a8f81afd7e58b60215c9774d",
+   "bytes": 2360520,
+   "triangles": 5992,
+   "vertices": 3093,
+   "size": [
+    0.498,
+    1.295,
+    0.283
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/Phone/04_Evening.glb",
+   "role": "outfit",
+   "tier": "phone",
+   "sha256": "cca64b7ce7d6a43f5a2ca62242c3e57731ef59b5c0118890e57eae8fa01e35ff",
+   "bytes": 1561784,
+   "triangles": 5990,
+   "vertices": 3222,
+   "size": [
+    0.584,
+    0.877,
+    0.349
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "outfits/Phone/05_Futuristic.glb",
+   "role": "outfit",
+   "tier": "phone",
+   "sha256": "a6f43fc36953a0b570cb1908d718b31ebede30cdcae2aba7592b1ef47219c4c0",
+   "bytes": 2377592,
+   "triangles": 5987,
+   "vertices": 3159,
+   "size": [
+    0.713,
+    1.307,
+    0.272
+   ],
+   "fails": [],
+   "warns": []
+  },
+  {
+   "file": "source/Samantha_Prototype.glb",
+   "role": "body",
+   "tier": "original",
+   "sha256": "a0f56628db0d88cda3163c263849c052144ac9eac79116fce267b367dfe465d5",
+   "bytes": 14806740,
+   "triangles": 55500,
+   "vertices": 166500,
+   "size": [
+    0.726,
+    1.68,
+    0.378
+   ],
+   "fails": [
+    "S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+    "S127 166500 vertices for 55500 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+    "S112 a character with no skeleton: every character can move (AGENTS.md rule 7)"
+   ],
+   "warns": []
+  }
+ ],
+ "tiers": {
+  "original": {
+   "bodies": 2,
+   "outfits": 5,
+   "heaviestBody": 170000,
+   "heaviestOutfit": 27014,
+   "dressed": 197014,
+   "cap": null
+  },
+  "pc": {
+   "bodies": 2,
+   "outfits": 5,
+   "heaviestBody": 60000,
+   "heaviestOutfit": 19992,
+   "dressed": 79992,
+   "cap": 60000
+  },
+  "phone": {
+   "bodies": 2,
+   "outfits": 5,
+   "heaviestBody": 20000,
+   "heaviestOutfit": 5992,
+   "dressed": 25992,
+   "cap": 20000
+  }
+ },
+ "checksRan": [
+  "tools/glbcheck.mjs on every file (incl. S111 picture size, S112 rig, S113 budget, S127 shared vertices)",
+  "dressed budget per version"
+ ],
+ "checksNotRun": [
+  "face likeness on front, both three-quarters and side, and a clay head beside the art (tools/facelike.py, L1109, L1110)",
+  "Khronos glTF validator",
+  "opened in the game and on a real phone and headset (S126)"
+ ],
+ "fails": [
+  "characters/Samantha_High.glb: S111 image 0 is 4096x4096 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_High.glb: S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_High.glb: S127 510000 vertices for 170000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "characters/Samantha_High.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "characters/Samantha_PC.glb: S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_PC.glb: S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_PC.glb: S127 180000 vertices for 60000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "characters/Samantha_PC.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "characters/Samantha_Phone.glb: S127 60000 vertices for 20000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "characters/Samantha_Phone.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "characters/Samantha_Wardrobe_PC.glb: S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_Wardrobe_PC.glb: S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "characters/Samantha_Wardrobe_PC.glb: S127 120000 vertices for 40000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "characters/Samantha_Wardrobe_PC.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "characters/Samantha_Wardrobe_Phone.glb: S127 42000 vertices for 14000 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "characters/Samantha_Wardrobe_Phone.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "source/Samantha_Prototype.glb: S111 image 0 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "source/Samantha_Prototype.glb: S111 image 1 is 4096x2048 (2048 px at most, SOTC VR-8)",
+  "source/Samantha_Prototype.glb: S127 166500 vertices for 55500 triangles (3.00 a triangle): a triangle soup; share vertices and use charted UVs",
+  "source/Samantha_Prototype.glb: S112 a character with no skeleton: every character can move (AGENTS.md rule 7)",
+  "pc: dressed figure 79992 triangles (heaviest body 60000 + heaviest outfit 19992) is over the 60000 cap (S113, S46)",
+  "phone: dressed figure 25992 triangles (heaviest body 20000 + heaviest outfit 5992) is over the 20000 cap (S113, S46)"
+ ]
+}

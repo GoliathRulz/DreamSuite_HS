@@ -17,6 +17,7 @@
   <script src="app.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="comms.js" defer></script>
+  <script src="carriers.js" defer></script>
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
   <script src="briefings.js" defer></script>
@@ -231,6 +232,14 @@
         <span class="sub" id="gate-sub"></span>
       </div>
       <ul class="kpis" id="kpis"></ul>
+      <!-- THE FIVE MEASURES (Goliath, 2026-12-13; kit P-44, RHE P-18): balanced together, each against its target, with an
+           early warning while there is still time to act. -->
+      <section class="card five" id="five" aria-labelledby="five-h" hidden>
+        <div class="launch__head"><h3 id="five-h">The five measures, last 7 days</h3><span class="launch__n" id="five-n"></span></div>
+        <p class="hint">Efficiency, speed to release, accuracy, quality and security are weighed together: a gain bought with another measure is not a gain. Each shows this week against the week before and its target. Watch means it is falling toward its target; Act means it is under.</p>
+        <ul class="five__list" id="five-list"></ul>
+        <ul class="five__needs" id="five-needs"></ul>
+      </section>
       <p class="hint" id="gate-empty" hidden>No runs yet. Once your harness reports its prechecks and gate runs, this shows the pass rate, the speed and the slowest checks, day by day.</p>
       <div id="gate-charts" hidden>
         <figure class="chart">
@@ -345,6 +354,7 @@
             <span class="sub" id="sec-app-up"></span>
             <button type="button" class="ghost" id="sec-app-now" hidden>Install the app update now</button>
           </div>
+          <p class="tl">In short: scans run by themselves every 6 hours and never change your files.</p>
           <p class="hint">The app scans by itself two minutes after it starts and every 6 hours. Nothing in a scan changes your files. With Patch itself on, a signed Amazing3D or rules update installs by itself (one you put off with Later stays put off), and a signed update of the app installs when the app is locked or at its next start, so it never closes under your hands.</p>
         </div>
         <div class="card" role="tabpanel" id="sec-p-svc" aria-labelledby="sec-t-svc" tabindex="0" hidden>
@@ -372,6 +382,7 @@
           <p class="hint">Every file your harness writes in its projects' .harness folders is read for key shapes (GitHub, AWS, Google, Slack, private keys) and, while the vault is open, for any key you keep in it. A finding names the place, never the key. Rotate a found key at its service, then delete the file.</p>
         </div>
         <div class="card" role="tabpanel" id="sec-p-keys" aria-labelledby="sec-t-keys" tabindex="0" hidden>
+          <p class="tl">In short: agents ask, you allow with a code, and the app uses the key so they never see it.</p>
           <p class="hint">Your agents (Claude Code, Codex, Gemini CLI, LM Studio) can ask the app to do these with your keys. They never see a key: you confirm each one here with your authenticator code, the vault opens that one key for that one run, and the agent gets the outcome with any key removed. The app must be open and unlocked, and the vault open.</p>
           <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
           <p class="hint">Connecting an agent is on the <button type="button" class="link" data-goto="keys">Keys and vault</button> screen.</p>
@@ -453,7 +464,7 @@
       </section>
       <section class="view devices" data-view="devices" aria-labelledby="h-devices" hidden>
         <h2 class="sr" id="h-devices">Device review</h2>
-        <p class="hint" id="dv-empty" hidden>No device review yet. A project with pages gets it from Set it up: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
+        <p class="hint" id="dv-empty" hidden><strong class="tl">In short: once set up, every check shows your pages on phones, tablets and desktops here.</strong> No device review yet. A project with pages gets it from Set it up: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
         <p class="error" id="dv-err" role="alert" hidden></p>
         <div id="dv-list" hidden>
           <p class="sub" id="dv-from"></p>
@@ -471,7 +482,7 @@
       </section>
       <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
         <h2 class="sr" id="h-play">Play tester</h2>
-        <p class="hint" id="pt-empty" hidden>No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set it up; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
+        <p class="hint" id="pt-empty" hidden><strong class="tl">In short: run npm run playtest in your project and its play runs show here.</strong> No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set it up; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
         <p class="error" id="pt-err" role="alert" hidden></p>
         <div id="pt-list" hidden>
           <div class="dv-filters">
@@ -569,6 +580,7 @@
         <div class="home__grid">
           <div class="card">
             <h3>Your project's Admin</h3>
+            <p class="tl">In short: the kit's Admin (your ActionHub) opens in its own window, on this computer only.</p>
             <p class="hint">The kit's own Admin, the ActionHub of your project, opens in a window of its own. It holds the Console (the four lights, the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors, Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.</p>
             <p><span class="pill" id="adm-state" data-state="busy">Checking</span></p>
             <div class="adm-code" id="adm-code-box" hidden>
@@ -616,6 +628,7 @@
           </div>
           <div class="card card--wide">
           <h3>Agent connections</h3>
+            <p class="tl">In short: press Connect for each agent, then restart that agent.</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
             <div class="agents__go form">
@@ -623,6 +636,7 @@
               <button type="button" class="ghost" id="sec-keys-how">How to connect by hand</button>
             </div>
             <div class="agents" id="sec-agents" aria-live="polite"></div>
+            <p class="tl">In short: Connect and Disconnect change only DreamSuite's own entry, and keep a copy first.</p>
             <p class="hint">Connect adds only a dreamsuite-keys entry to that agent's own settings file and keeps a copy of the file as it was (<code>.dreamsuite-backup</code> beside it). Disconnect removes only that entry. Restart the agent after either. Test connection starts the entry's command the way the agent does and checks this app answers through it.</p>
             <div id="sec-key-health"></div>
           </div>
@@ -692,6 +706,7 @@
           <button type="button" role="tab" id="mi-t-hangar" aria-controls="mi-p-hangar" aria-selected="true" data-tab="hangar">Hangar</button>
           <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
           <button type="button" role="tab" id="mi-t-comms" aria-controls="mi-p-comms" aria-selected="false" tabindex="-1" data-tab="comms">Communication board <span class="tabn" id="mi-n-comms" hidden></span></button>
+          <button type="button" role="tab" id="mi-t-carriers" aria-controls="mi-p-carriers" aria-selected="false" tabindex="-1" data-tab="carriers">Carriers</button>
         </div>
         <div class="hangar" role="tabpanel" id="mi-p-hangar" aria-labelledby="mi-t-hangar">
           <div class="hangar__bot" id="mi-bot">
@@ -773,7 +788,8 @@
         <!-- CONTRACTS (Goliath, 2026-12-13; RHE W-14): work an agent cannot finish without you. Kept in the mission's
              .dreamsuite/contracts.json; every answer needs a 2FA Auth Code and stays in its history. -->
         <div class="card comms" role="tabpanel" id="mi-p-contracts" aria-labelledby="mi-t-contracts" tabindex="0" hidden>
-          <div class="launch__head"><h3>Contracts for <span id="ct-mission">this mission</span></h3><span class="launch__n" id="ct-n"></span></div>
+          <div class="launch__head"><h3>Contracts for <span id="ct-mission">this mission</span></h3><span class="launch__n" id="ct-n"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
+          <p class="tl">In short: work that needs you, a choice, key, approval or account, with what done means.</p>
           <p class="hint">A contract is work that cannot be built without you: a choice, a key, an approval, an account. It says what you must give, the scope, what done means, the checks and what it waits on. Agents ask on the Team board (below, From your agents); you write the contract here and answer it with a 2FA Auth Code. A flag lights on Missions and Home while one waits, and Windows tells you when the app is minimized or behind another window.</p>
           <div class="comms__filters" role="group" aria-label="Show">
             <button type="button" class="fchip" data-ct="needs-you" aria-pressed="true">Needs you</button>
@@ -816,6 +832,33 @@
           <ol class="cb-list" id="cb-list"></ol>
           <nav class="pager" id="cb-pager" aria-label="Board pages"></nav>
           <p class="hint" id="cb-none" hidden>No Team board yet. It starts when the Admin runs for this mission and an agent or you post the first item. Agents post with the keys you make in the Admin.</p>
+        </div>
+        <!-- CARRIERS (Goliath, 2026-12-13: "proper grouping of PRs and conflict management/resolution ... as a standard";
+             kit P-43, RHE P-17): the mission's own kit plans carriers A, B ... from its pull requests, reading git only. -->
+        <div class="card comms" role="tabpanel" id="mi-p-carriers" aria-labelledby="mi-t-carriers" tabindex="0" hidden>
+          <div class="launch__head"><h3>Carriers</h3><span class="launch__n" id="cr-next"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
+          <p class="tl">In short: ready pull requests land together as one carrier, conflicts settled first.</p>
+          <p class="hint">Pull requests that are ready land together as one carrier, named in order (Carrier A, B ... Z, then AA). Every conflict is settled when the carrier is made, not when its turn comes; one that changes how the gate runs, or that you mark alone, lands alone. The mission's own kit does the trial merges with git and changes no branch. Then merge the carried heads in order on a carrier branch, run its full precheck, and Verify it here before its label.</p>
+          <form class="form comms__filters" id="cr-plan">
+            <label>Pull requests, in the line's order <input id="cr-prs" maxlength="200" placeholder="12 14 15 18" inputmode="numeric"></label>
+            <label>Alone <input id="cr-alone" maxlength="60" placeholder="14" inputmode="numeric"></label>
+            <button type="submit">Plan carriers</button>
+          </form>
+          <div id="cr-out" hidden>
+            <h4>Carriers</h4>
+            <ol class="cr-list" id="cr-list"></ol>
+            <div class="cb-top">
+              <div><h4>Trial merges onto the default branch</h4><ul class="cr-prs" id="cr-trials"></ul></div>
+              <div><h4>Files more than one changes</h4><ul class="cr-prs" id="cr-shared"></ul></div>
+            </div>
+          </div>
+          <form class="form comms__filters" id="cr-verify">
+            <label>Carrier branch <input id="cr-branch" maxlength="200" placeholder="carrier-b"></label>
+            <label>Pull requests it holds <input id="cr-vprs" maxlength="200" placeholder="12 15 18" inputmode="numeric"></label>
+            <button type="submit" class="ghost">Verify</button>
+          </form>
+          <ul class="cr-prs" id="cr-verdict"></ul>
+          <p class="hint" role="status" id="cr-msg"></p>
         </div>
       </section>
       <!-- THE FAILED RUN (usability review, 2026-12-12): Home's red item opens the newest failed run here, at its failed
@@ -904,6 +947,7 @@
             <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
             <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
             <label class="switch"><input type="checkbox" id="set-vr"> VR mode</label>
+            <p class="tl">In short: a headset layout for Meta Quest 3 through Windows Mixed Reality Link.</p>
             <p class="hint">For a Meta Quest 3 showing this computer through Windows Mixed Reality Link, whose virtual screens Windows treats as real screens. On: bigger text and buttons for reading in the headset, charts open in 3D (drag to spin them with the mouse or the controller's pointer), and <strong>Spread to screens</strong> sends Gate health, the Logic map and the Play tester to a screen each. Off: the normal desk layout.</p>
             <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
             <p class="hint" id="vr-msg" role="status"></p>
@@ -965,6 +1009,7 @@
       <img src="mark.svg" alt="" width="44" height="44">
       <h2 id="about-h">About DreamSuite Harness Studio</h2>
     </div>
+    <p class="tl">In short: your whole AI coding harness in one desktop app; it checks itself, does most setup for you and keeps your keys sealed.</p>
     <p><strong>What it is.</strong> DreamSuite Harness Studio is the whole Harness Kit as one desktop app on your own computer: the rules your AI coding agents follow, the checks every change must pass, the gate before users see it and the lessons learned from every failure. Free and open source.</p>
     <p><strong>What it does.</strong> It checks every kit file before it runs, keeps all its work in one workspace folder, and shows your delivery line, the kit's releases and its setup steps. It does most of the setup for you and keeps your keys in an encrypted vault guarded by your authenticator app. Coming next: Claude Code, Codex and LM Studio connected through one guarded doorway, a live view of each run with the rules being checked, a rules studio and project context from your own material.</p>
     <p><strong>Where it comes from.</strong> It was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in it was earned shipping that game. See the results and try it for yourself.</p>
@@ -1066,6 +1111,7 @@
         <li>Save the file. LM Studio starts the server; turn on <strong>dreamsuite-keys</strong> in the chat's tools if it is off.</li>
       </ol>
     </div>
+    <p class="tl">In short: keep the app open and unlocked with the vault open; you allow each action.</p>
     <p class="hint"><strong>Every time it works:</strong> keep this app open and unlocked, and the key vault open. Pushing, deploying and email need your 2FA Auth Code each time; reporting a run and opening a pull request can be allowed for 30 minutes. If the agent says it cannot reach the app, open the app and the vault, then ask again.</p>
     <p class="sub" id="connect-say" aria-live="polite"></p>
     <div class="about__actions"><button type="button" class="ghost" id="connect-close">Close</button></div>
@@ -1084,6 +1130,7 @@
       <li class="shield" title="The vault file never leaves this computer and is never in the workspace your agents read."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Stays on this computer</span></li>
       <li class="shield" title="Agents ask; the app uses the key itself and scrubs it from everything it sends back."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Keys never reach agents</span></li>
     </ul>
+    <p class="tl">In short: your keys, sealed on this computer; every change needs a fresh code.</p>
     <p class="hint">Your own keys (GitHub, Render, email and the rest), kept encrypted on this computer with your passphrase (Argon2id and AES-256-GCM). Opening it, adding a key and removing one each need a fresh code from your authenticator app. The vault shuts itself after 15 minutes without use. Your agents never see a key.</p>
 
     <form class="vault__pane" id="v-create" hidden>
@@ -1205,6 +1252,7 @@
       <h2 id="place-h">Where your workspace goes</h2>
       <span class="pill" id="place-step" hidden>Step 1 of 2</span>
     </div>
+    <p class="tl">In short: pick one folder for all your work; the app never writes outside it.</p>
     <p class="hint">Your projects, runs and backups live in one DreamSuite folder. Pick any drive and folder: the app makes a DreamSuite folder inside it (or uses the one you pick if it is already called DreamSuite). System folders are refused. What is in the old folder stays where it is; move it yourself if you want it in the new place.</p>
     <dl class="facts place__facts">
       <dt id="p-now-l">Now</dt><dd id="p-now">...</dd>

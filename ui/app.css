@@ -1225,3 +1225,27 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .comms__filters input, .comms__filters select { height: 32px; padding: 0 8px; background: rgba(18, 12, 56, .9); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; font: inherit; font-size: 13px; }
 .comms__filters input { min-width: 220px; }
 .ct[data-late="true"] { border-left-color: var(--bad); } .ct[data-late="true"] .pill:first-child { color: var(--bad); border-color: var(--bad); }
+/* The five measures on Gate health (drawFive). */
+.five { margin: 0 0 12px; }
+.five__list { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1100px) { .five__list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.five__list li { padding: 10px 12px; border-radius: 10px; background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); border-top: 3px solid var(--edge); }
+.five__list li[data-state="ok"] { border-top-color: var(--good); }
+.five__list li[data-state="watch"] { border-top-color: var(--warn); }
+.five__list li[data-state="act"] { border-top-color: var(--bad); }
+.five__st { display: inline-block; margin: 2px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--quiet); }
+.five__list li[data-state="ok"] .five__st { color: var(--good); } .five__list li[data-state="watch"] .five__st { color: var(--warn); } .five__list li[data-state="act"] .five__st { color: var(--bad); }
+.five__needs { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; }
+.five__needs li[data-level="red"] strong { color: var(--bad); } .five__needs li[data-level="amber"] strong { color: var(--warn); }
+/* Carriers (ui/carriers.js): each carrier as one pack, trial merges and the verdict. */
+.cr-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.cr { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--teal); background: rgba(143, 240, 228, .06); }
+.cr strong { color: var(--teal); }
+.cr--alone { border-color: var(--edge); background: rgba(14, 10, 46, .7); }
+.cr--alone strong { color: var(--ink); }
+.cr-prs { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; }
+.cr-prs li.ok { color: var(--good); } .cr-prs li.bad { color: var(--bad); }
+
+/* "In short" lines: a one-line summary above every long block of text, for the quick read. */
+.tl { margin: 10px 0 4px; padding-left: 10px; border-left: 3px solid var(--accent); color: inherit; font-weight: 600; }
+strong.tl { display: block; margin: 0 0 6px; }
