@@ -8,6 +8,10 @@
 //  - the weather: weather_now (Open-Meteo, the town the user typed once; nothing looks up where the computer is).
 // Her voice: clips recorded ahead for fixed lines, the optional offline speech engine for the rest; her round face's
 // mouth follows the sound (avatar.js). The moon phases are worked out here from the date (no service).
+// Flow: her face (or a badge, or Train with Samantha) opens the stage; ask() sends each question to the weather, the
+// project summary, training or the manual search, draws her bubble and plays her recorded voice.
+// Works with: ui/help-pack.js (the manual), ui/voice/lines.js (her clips), ui/persona.js (her lines), ui/avatar.js,
+// src-tauri/src/lib.rs (home_view, weather_*, speech_*).
 'use strict';
 (() => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -37,11 +41,13 @@
   const mouthOn = () => { if (SA && !mouth) { mouth = true; SA.start(); } };
   const mouthOff = () => { if (SA && mouth) { mouth = false; SA.stop(); } };
   const out = () => (SA ? SA.input(ctx) : ctx.destination);
+  // Stops her voice now and empties what she was going to say.
   function hush() {
     mouthOff(); gen++; queue = [];
     if (player) { player.onended = null; player.pause(); player = null; }
     if (src) { src.onended = null; try { src.stop(); } catch (e) { /* already stopped */ } src = null; }
   }
+  // Asks the speech engine for one sentence's audio, once.
   function made(item) {
     if (!item.p) {
       ctx = ctx || new AudioContext();
@@ -50,6 +56,7 @@
     }
     return item.p;
   }
+  // Plays the next clip or spoken sentence in her queue.
   function next() {
     const my = gen; const item = queue.shift();
     if (!item) { player = null; mouthOff(); return; }
@@ -70,6 +77,7 @@
       mouthOn(); src.start();
     }).catch(() => { if (my === gen) next(); });
   }
+  // Says some lines, using recorded clips and the engine for the rest.
   function say(texts) {
     hush();
     if (!speak) return;
@@ -127,6 +135,7 @@
   let posed = 'wave';
   const POSES = ['wave', 'present', 'confident'];
   POSES.forEach((p) => { [p, p + '-blink'].forEach((n) => { const i = new Image(); i.src = 'sam/stand-' + n + '.webp'; }); });
+  // Changes her standing pose with a short fade.
   function pose(p) {
     posed = p;
     const s = 'sam/stand-' + p + '.webp';
@@ -135,6 +144,7 @@
     body.classList.add('swap');
     setTimeout(() => { body.setAttribute('src', s); body.classList.remove('swap'); }, 180);
   }
+  // Makes her blink now and then while the stage is open.
   function blink() {
     const again = () => setTimeout(blink, 2600 + Math.random() * 3800);
     if (stage.hidden || reduced() || body.classList.contains('swap')) { again(); return; }
@@ -145,6 +155,7 @@
   setTimeout(blink, 3000);
 
   // ===== the chat =====
+  // Adds one chat bubble, hers or the user's, and scrolls to it.
   function bubble(who, parts) {
     const li = el('li', 'sam__msg sam__msg--' + who);
     parts.forEach((p) => li.append(p));
@@ -152,6 +163,7 @@
     return li;
   }
   const para = (t) => el('p', null, t);
+  // Makes a reply chip that asks a question or runs an action.
   function chip(title, act) {
     const b = el('button', 'sam__chip', title); b.type = 'button';
     b.addEventListener('click', act || (() => ask(title)));
@@ -163,6 +175,7 @@
   const PROJECT = /\b(project|projects|work|working|progress|going|status|line|build|builds|runs?|gate|deploy|live|ship|shipping|how.s it)\b/i;
   let sinceCocky = 3;
 
+  // Answers from the manual with the best matching help section.
   function manual(t) {
     const found = pack ? A.ask(pack, t, { limit: 3 }) : [];
     if (!found.length) {
@@ -189,6 +202,7 @@
 
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const STATION = { precheck: 'at the precheck', gate: 'at the gate', merge: 'waiting to merge', deploy: 'deploying', smoke: 'live and in the smoke test' };
+  // Answers how the project is going from the home summary.
   async function project() {
     pose('present');
     let v;
@@ -232,6 +246,7 @@
     if (code >= 95) return 'storm';
     return 'cloud';
   }
+  // Draws a weather picture for a WMO weather code.
   function icon(code, size) {
     const k = kind(code);
     const s = svg('svg', { viewBox: '0 0 48 48', width: size, height: size, class: 'wx wx--' + k, 'aria-hidden': 'true' });
@@ -256,6 +271,7 @@
   // THE MOON, from the date: days since a known new moon (2000-01-06 18:14 UTC, Julian day 2451550.1) over the mean
   // synodic month (29.530588853 days). The mean month, so a phase can be up to about a day off; the name says roughly.
   const NAMES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  // Works out the moon's phase and how lit it is on a date.
   function moon(dateStr) {
     const [y, m, d] = String(dateStr).split('-').map(Number);
     const jd = Date.UTC(y, (m || 1) - 1, d || 1, 12) / 86400000 + 2440587.5;
@@ -263,6 +279,7 @@
     const lit = (1 - Math.cos(2 * Math.PI * p)) / 2;
     return { p, lit, name: NAMES[Math.floor(p * 8 + 0.5) % 8] };
   }
+  // Draws the moon's phase as a small picture.
   function moonIcon(mo, size) {
     const s = svg('svg', { viewBox: '0 0 24 24', width: size, height: size, class: 'moon', 'aria-hidden': 'true' });
     const r = 10; const c = 12;
@@ -288,6 +305,7 @@
   // colour field blended between them (cold blue to warm amber). A compass map, not a country map: nothing names the
   // places out there, so the spots are named by direction and distance.
   const ANG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+  // Picks a colour for a temperature on the forecast map.
   function tempColor(t, f) {
     const c = f ? (t - 32) / 1.8 : t;
     const x = Math.max(0, Math.min(1, (c + 15) / 50));
@@ -296,6 +314,7 @@
     const u = x * (stops.length - 1) - i;
     return stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * u));
   }
+  // Paints the forecast map's temperature field around the town.
   function drawField(canvas, spots, f) {
     const w = canvas.width; const h = canvas.height; const g = canvas.getContext('2d');
     const img = g.createImageData(w, h);
@@ -316,6 +335,7 @@
     g.putImageData(img, 0, 0);
   }
 
+  // Draws the forecast wall: today, the map and ten days.
   function forecastWall(r) {
     wall.replaceChildren();
     const unit = r.unit || '°';
@@ -381,6 +401,7 @@
   // name it could pick the wrong one. So, it needs to validate the location, or ask for the zip code"). One match is
   // kept at once and named in full; several are listed to pick from, by their place in the app's own list.
   const placeName = (p) => [p.name, p.area, p.region, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ');
+  // Asks for the user's town, with the choices the geocoder found.
   function askTown(lead) {
     pose('present');
     say([lead]);
@@ -420,6 +441,7 @@
     setTimeout(() => inp.focus(), 50);
   }
 
+  // Reads the weather and gives her forecast, or asks the town first.
   async function weather() {
     let r;
     const typing = bubble('her', [el('span', 'sam__typing', '')]);
@@ -459,18 +481,51 @@
     bubble('her', [para(lines.join(' ')), chips([chip('Back to chat', () => mode('chat')), chip('How is my project going?')])]);
   }
 
+  // ===== training (Goliath, 2026-12-13: "have Samantha do some mission training with examples for the user") =====
+  // A help section with <h3> steps (tools/help-pack.mjs gives them as steps) becomes a lesson: one step at a time, with
+  // Back, Next and Stop. She says each step's question and its answer, sentences from the help page, so every one is
+  // recorded ahead in her voice.
+  const TRAIN = /\b(train|training|teach|lesson|tutorial|first mission|walk me through)\b/i;
+  // Runs one help section with steps as a lesson, one step at a time.
+  function train(id) {
+    const entry = H && H.entries.find((e) => e.id === id && e.steps && e.steps.length);
+    if (!entry) return;
+    if (stage.hidden) { opener = document.activeElement; stage.hidden = false; document.body.classList.add('stage-on'); }
+    mode('chat'); pose('present');
+    let row = null;
+    const show = (i) => {
+      if (row) row.remove();
+      const st = entry.steps[i];
+      const n = el('p', 'sam__step', 'Step ' + (i + 1) + ' of ' + entry.steps.length + ': ' + st.title);
+      const list = [];
+      if (i > 0) list.push(chip('Back', () => show(i - 1)));
+      if (i < entry.steps.length - 1) list.push(chip('Next', () => show(i + 1)));
+      else list.push(chip('Open Missions', () => { close(); const b = document.querySelector('[data-go="missions"]'); if (b) b.click(); }));
+      list.push(chip('Stop the lesson', () => { hush(); mode('chat'); }));
+      row = chips(list);
+      bubble('her', [n, para(st.text), row]);
+      say([st.title, st.text]);
+    };
+    bubble('her', [para(entry.title)]);
+    show(0);
+    q.focus();
+  }
+
   // ===== asking =====
+  // Takes one question and sends it to the right kind of answer.
   async function ask(text) {
     const t = String(text || '').trim().slice(0, 300);
     if (!t) return;
     bubble('me', [para(t)]);
     if (WEATHER.test(t)) { weather(); return; }
+    if (TRAIN.test(t) && /\bmissions?\b|\bproject|\bstart|first/i.test(t)) { train('m-mtrain'); return; }
     const typing = bubble('her', [el('span', 'sam__typing', '')]);
     typing.setAttribute('aria-label', 'Samantha is typing');
     const parts = PROJECT.test(t) && !/\b(how do i|what is|where)\b/i.test(t) ? await project() : manual(t);
     setTimeout(() => { typing.remove(); bubble('her', parts); }, reduced() ? 0 : 400);
   }
 
+  // Switches the stage between chat and the forecast wall.
   function mode(m) {
     stage.dataset.mode = m;
     wall.hidden = m !== 'forecast';
@@ -490,6 +545,7 @@
     try { localStorage.setItem('ds.sam.hi', hi); } catch (e) { /* private */ }
     return hi;
   }
+  // Gives her greeting and quick catch-up when the stage first opens.
   async function intro() {
     const hi = greeting();
     let since = 0; try { since = Number(localStorage.getItem('ds.sam.seen') || 0); localStorage.setItem('ds.sam.seen', String(Date.now())); } catch (e) { /* private */ }
@@ -515,10 +571,11 @@
     sayPieces(S, lines);
     const act = offer.startsWith('Want me to walk') || offer.startsWith('Want the details') ? chip('Yes, please', () => ask('How is my project going?')) : offer.startsWith('Want the weather') ? chip('Yes, the weather', () => ask('What is the weather?')) : chip('How is my project going?');
     bubble('her', [para(lines[0]), ...(lines.length > 2 ? [para(lines.slice(1, -1).join(' '))] : []), para(offer),
-      chips([act, chip('How do I set it up?')])]);
+      chips([act, chip('How do I set it up?'), chip('Train me on missions', () => train('m-mtrain'))])]);
   }
 
   let opener = null;
+  // Opens the stage with her wave and greeting.
   function open() {
     opener = document.activeElement;
     stage.hidden = false;
@@ -529,6 +586,7 @@
     setTimeout(() => { pose('present'); }, reduced() ? 0 : 2600);
     q.focus();
   }
+  // Closes the stage and puts focus back where it was.
   function close() {
     hush();
     stage.hidden = true;
@@ -548,7 +606,7 @@
     say([lead, b.text, b.more]);
     q.focus();
   }
-  window.SamStage = { open, close, present };
+  window.SamStage = { open, close, present, train };
   $('stage-x').addEventListener('click', close);
   $('stage-tab-chat').addEventListener('click', () => mode('chat'));
   $('stage-tab-fc').addEventListener('click', () => { if (!wall.childElementCount) weather(); else mode('forecast'); });

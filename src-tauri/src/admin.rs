@@ -11,6 +11,9 @@
 //! - Its window is a plain web page: no app command can be called from it (the capability names the main window only).
 //! - The Admin keeps its own owner sign-in (password and authenticator); the app does not sign in for the person.
 //! - One Admin at a time; it is stopped with the app.
+//! Flow: admin_open checks the mission's harness against the app's kit, starts the kit Admin on 127.0.0.1 with a
+//! per-start token, and opens it in its own window; health.rs restarts it if it stops unasked.
+//! Works with: lib.rs (admin_* commands), manifest.rs, health.rs, kit/ (the Admin).
 
 use crate::manifest;
 use std::io::{BufRead, BufReader};
@@ -49,6 +52,7 @@ pub fn verify_install(kit: &Path, harness: &Path) -> Result<String, String> {
     Ok(source.version)
 }
 
+/// Lists every file under a folder, for the file-for-file match with the app's kit.
 fn list(dir: &Path) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -64,6 +68,7 @@ fn list(dir: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Picks a free local port for the Admin to listen on.
 fn free_port() -> Result<u16, String> {
     let l = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("no free port on this computer: {e}"))?;
     l.local_addr().map(|a| a.port()).map_err(|e| e.to_string())
@@ -72,10 +77,12 @@ fn free_port() -> Result<u16, String> {
 pub struct Running { child: Child, pub port: u16, setup: Arc<Mutex<Option<String>>> }
 
 impl Running {
+    /// True while the Admin process is still running.
     pub fn alive(&mut self) -> bool { matches!(self.child.try_wait(), Ok(None)) }
     /// The Admin's one-time owner setup code, while it has no owner: the Admin prints it only to its own log, and
     /// this app is that log's reader. In memory only, never written anywhere.
     pub fn setup_code(&self) -> Option<String> { self.setup.lock().ok().and_then(|g| g.clone()) }
+    /// Stops the Admin process and waits for it.
     pub fn stop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
 }
 

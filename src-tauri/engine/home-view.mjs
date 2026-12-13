@@ -8,6 +8,8 @@
 //   node --input-type=module -e <this file> <kit folder> <project folder>
 //
 // Prints one line of JSON. No book or no run is an honest empty answer (found false, every count zero, no focus).
+// Flow: lib.rs runs it with the bundled Node in the mission folder; it prints Home's summary as JSON.
+// Works with: lib.rs (home_view), ui/app.js (Home, Mission Control), ui/samstage.js (her catch-up).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

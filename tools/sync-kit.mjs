@@ -9,6 +9,9 @@
 // the checkout must sit at the pinned commit, say the pinned version in its SOURCE.json, pass every line of its
 // SHA256SUMS and hold no file those sums leave out. Its amazing3d/ then replaces kit/amazing3d/ whole, and its LICENSE
 // and NOTICE go beside it (Apache 2.0 asks for both). Nothing in it is edited here.
+// Flow: copy the kit from a SOTC checkout (or Amazing3D from its pinned tag), hash every file and write
+// KIT-SOURCE.json, which the app checks before every run.
+// Works with: kit/, src-tauri/src/manifest.rs, tools/amazing3d.lock.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -36,6 +39,7 @@ const changelog = fs.readFileSync(path.join(src, 'CHANGELOG.md'), 'utf8');
 const m = /^## (\d+\.\d+\.\d+), \d{4}-\d{2}-\d{2}\s*$/m.exec(changelog);
 if (!m) { console.error('cannot read the kit version from CHANGELOG.md'); process.exit(2); }
 
+// Lists every file under a folder, refusing links.
 function walk(dir, rel = '') {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

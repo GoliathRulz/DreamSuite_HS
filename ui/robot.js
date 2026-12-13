@@ -3,6 +3,9 @@
 // a service, scans, sets a project up), says one short line, and floats away. He also sits in the Updates card with a
 // thumbs up when everything is current. Pictures only (ui/bot/*.webp); no network, no data. Reduced motion: no float,
 // no slide, no blinking; he simply appears and goes.
+// Flow: app.js and missions.js call come, sit and setPose; he flies in, says one line with an optional chirp and
+// flies away.
+// Works with: ui/app.js, ui/missions.js, ui/bot/ (his pictures).
 (function () {
   'use strict';
   const POSES = ['idle', 'thumb', 'wave', 'wrench', 'cheer', 'scan'];
@@ -14,6 +17,7 @@
   // Load every frame once so a pose change never flashes.
   POSES.concat(Object.values(BLINKS)).forEach((f) => { const i = new Image(); i.src = src(f); });
 
+  // Makes a robot picture in a pose at a size.
   function figure(pose, size) {
     const wrap = document.createElement('span'); wrap.className = 'bot'; wrap.style.setProperty('--bot', size + 'px');
     const glow = document.createElement('span'); glow.className = 'bot__glow'; glow.setAttribute('aria-hidden', 'true');
@@ -22,6 +26,7 @@
     wrap.append(glow, img);
     return { wrap, img };
   }
+  // Changes a robot picture's pose.
   function setPose(img, pose) {
     if (!POSES.includes(pose)) pose = 'idle';
     img.dataset.pose = pose; img.src = src(pose); img.alt = 'Helper robot: ' + altOf(pose).toLowerCase();
@@ -49,6 +54,7 @@
   // thing waits 90 s after the last one; a finished install always gets one.
   const last = {};
   let visit = null; let queue = [];
+  // Flies the robot in with a pose and one line, then away.
   function come(pose, text, opts) {
     const o = opts || {};
     const kind = o.kind || pose;
@@ -94,6 +100,7 @@
   let ctx = null;
   const soundOn = () => { try { return localStorage.getItem('ds.set.botsound') !== '0'; } catch (e) { return true; } };
   const volume = () => { try { const v = Number(localStorage.getItem('ds.set.botvol')); return Number.isFinite(v) && localStorage.getItem('ds.set.botvol') !== null ? v / 100 : 0.35; } catch (e) { return 0.35; } };
+  // Plays his short chirp when sound is on.
   function chatter(mood, force) {
     if ((!soundOn() && !force) || document.hidden) return;
     const v = volume(); if (v <= 0) return;

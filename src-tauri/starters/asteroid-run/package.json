@@ -1,0 +1,13 @@
+{
+  "name": "asteroid-run",
+  "version": "0.1.0",
+  "description": "A DreamSuite starter mission: a small arcade game where you fly a ship through an asteroid field.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "check:unit": "node --test",
+    "serve": "node serve.mjs"
+  },
+  "license": "Apache-2.0"
+}

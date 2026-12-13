@@ -1,0 +1,573 @@
+//! Missions: many projects under one workspace (Goliath, 2026-12-13, plan "DreamSuite Missions"). A mission is a
+//! folder `projects/<id>/` that holds `.dreamsuite/mission.json` (its card) and a readable `MISSION.md`. Before
+//! missions, the whole `projects` folder was one project: `adopt` moves that project into its first mission, and only
+//! when the owner presses the button. Ids are names, never paths: lower case letters, digits and dashes.
+//! Flow: the Missions screen calls a command in lib.rs, which calls list, create, adopt, set_repo, add_starter, set_purpose or
+//! approve here; each reads or writes only inside `projects/<id>` and returns the fresh list for the screen.
+//! Works with: lib.rs (the mission_* commands), workspace.rs (the chosen mission), starters_gen.rs and src-tauri/starter/
+//! (the start-up pack), ui/missions.js (the hangar).
+
+use crate::workspace::Workspace;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const CARD_DIR: &str = ".dreamsuite";
+pub const CARD: &str = "mission.json";
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Card {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub purpose: String,
+    /// active, paused or archived.
+    #[serde(default = "active")]
+    pub status: String,
+    /// Seconds since 1970 (UTC) when the mission was made.
+    #[serde(default)]
+    pub created: u64,
+    /// Its GitHub repository as "owner/name" (Goliath, 2026-12-13: "make sure that we get the GitHub location
+    /// established for the project and the user is provided a link to that repository directly"). Only github.com.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// The owner approved the start-up (docs/STARTUP.md step 7), and when (seconds since 1970).
+    #[serde(default)]
+    pub approved: bool,
+    #[serde(default)]
+    pub approved_at: u64,
+}
+
+/// One step of a mission's start-up checklist (the starter pack's docs/STARTUP.md), as the bay shows it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Step {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub done: bool,
+    /// What is still missing, in plain words; empty when done.
+    pub why: String,
+}
+
+/// The starter pack every new mission is launched with (Goliath, 2026-12-13: "every mission started up in a good
+/// space and not just a free-for-all that the AI gets a blank box to fill in"): the AI's rules, the start-up
+/// checklist, the documents it must fill in and the security basics. Path in the mission, then the template.
+const STARTER: [(&str, &str); 11] = [
+    ("AGENTS.md", include_str!("../starter/AGENTS.md")),
+    ("CLAUDE.md", include_str!("../starter/CLAUDE.md")),
+    ("README.md", include_str!("../starter/README.md")),
+    ("SECURITY.md", include_str!("../starter/SECURITY.md")),
+    (".gitignore", include_str!("../starter/gitignore.txt")),
+    ("docs/STARTUP.md", include_str!("../starter/docs/STARTUP.md")),
+    ("docs/ARCHITECTURE.md", include_str!("../starter/docs/ARCHITECTURE.md")),
+    ("docs/CI-CD.md", include_str!("../starter/docs/CI-CD.md")),
+    ("docs/THREAT-MODEL.md", include_str!("../starter/docs/THREAT-MODEL.md")),
+    ("docs/CODE-STANDARD.md", include_str!("../starter/docs/CODE-STANDARD.md")),
+    ("docs/briefings/README.md", include_str!("../starter/docs/briefings/README.md")),
+];
+
+/// The documents the AI must fill in during start-up: none may keep a `<!-- FILL` marker.
+const FILLED: [&str; 5] = ["README.md", "docs/ARCHITECTURE.md", "docs/CI-CD.md", "docs/THREAT-MODEL.md", "SECURITY.md"];
+
+/// Fills a template's {{NAME}}, {{ID}}, {{PURPOSE}} and {{REPO_URL}} from the card.
+fn fill(t: &str, c: &Card) -> String {
+    let purpose = if c.purpose.is_empty() { "<!-- FILL: what this project is for, in a sentence or two. -->".to_string() } else { c.purpose.clone() };
+    let repo = c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet (link it on the mission's bay in DreamSuite)".into());
+    t.replace("{{NAME}}", &c.name).replace("{{ID}}", &c.id).replace("{{PURPOSE}}", &purpose).replace("{{REPO_URL}}", &repo)
+}
+
+/// Writes every starter file the mission does not have yet and returns their paths. An existing file is never
+/// changed, so an adopted project keeps its own AGENTS.md, README and the rest.
+fn write_starter(dir: &Path, c: &Card) -> Result<Vec<String>, String> {
+    let mut added = Vec::new();
+    for (rel, t) in STARTER {
+        let f = dir.join(rel);
+        if fs::symlink_metadata(&f).is_ok() { continue; }
+        if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
+        fs::write(&f, fill(t, c)).map_err(|e| format!("cannot write {rel}: {e}"))?;
+        added.push(rel.to_string());
+    }
+    Ok(added)
+}
+
+/// Reads a small text file inside the mission, or None when it is missing, a link or too big.
+fn small_text(f: &Path) -> Option<String> {
+    let m = fs::symlink_metadata(f).ok()?;
+    if !m.file_type().is_file() || m.len() > 512 * 1024 { return None; }
+    fs::read_to_string(f).ok()
+}
+
+/// The start-up checklist for one mission, from what is really in its folder (docs/STARTUP.md, steps 1 to 7).
+pub fn startup(dir: &Path, c: &Card) -> Vec<Step> {
+    let has = |rel: &str| small_text(&dir.join(rel)).is_some();
+    let missing = |list: &[&str]| list.iter().filter(|r| !has(r)).map(|r| r.to_string()).collect::<Vec<_>>();
+    let unfilled: Vec<String> = FILLED.iter().filter(|r| small_text(&dir.join(r)).map(|t| t.contains("<!-- FILL")).unwrap_or(true)).map(|r| r.to_string()).collect();
+    let arch_parts = small_text(&dir.join("docs/ARCHITECTURE.md")).map(|t| !t.contains("<!-- FILL: each part")).unwrap_or(false);
+    let repo = c.repo.clone().or_else(|| repo_in_git(dir));
+    let git = fs::symlink_metadata(dir.join(".git")).map(|m| m.is_dir()).unwrap_or(false);
+    let rules = missing(&["AGENTS.md", "docs/STARTUP.md", "docs/CODE-STANDARD.md"]);
+    let ignore = small_text(&dir.join(".gitignore")).map(|t| t.lines().any(|l| l.trim() == ".env")).unwrap_or(false);
+    let harness = fs::symlink_metadata(dir.join("harness")).map(|m| m.is_dir()).unwrap_or(false);
+    let briefing = fs::read_dir(dir.join("docs/briefings")).map(|r| r.flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().into_owned();
+        n == "next.md" || (n.starts_with('v') && n.ends_with(".md"))
+    })).unwrap_or(false);
+    let step = |id, title, done: bool, why: String| Step { id, title, done, why: if done { String::new() } else { why } };
+    let mut steps = vec![
+        step("card", "Mission card: purpose and stack", !c.purpose.is_empty() && arch_parts,
+            match (c.purpose.is_empty(), arch_parts) { (true, _) => "Write its purpose on the card.".into(), _ => "List the stack under Parts in docs/ARCHITECTURE.md.".into() }),
+        step("rules", "The AI's rules and start-up checklist", rules.is_empty(), format!("Missing: {}. Press Add the starter pack.", rules.join(", "))),
+        step("repo", "GitHub repository linked", repo.is_some() && git,
+            if repo.is_none() { "Link its github.com repository on the bay.".into() } else { "Make the folder a git repository pushed to it (git init).".into() }),
+        step("docs", "Start-up documents filled in", unfilled.is_empty(), format!("Still to fill in: {}.", unfilled.join(", "))),
+        step("security", "Security basics", ignore && has("SECURITY.md") && has("docs/THREAT-MODEL.md"),
+            "Needs SECURITY.md, docs/THREAT-MODEL.md and a .gitignore that keeps .env files out.".into()),
+        step("checks", "Harness checks set up", harness, "Run Setup on this mission so its checks run on every change.".into()),
+        step("briefing", "First release briefing written", briefing, "Write docs/briefings/next.md with the six sections.".into()),
+    ];
+    let ready = steps.iter().all(|s| s.done);
+    steps.push(step("approved", "Owner approved the start-up", c.approved,
+        if ready { "Review it and press Approve start-up.".into() } else { "Comes after every step above is done.".into() }));
+    steps
+}
+
+/// One mission as the page sees it: its card, plus the repository found in its own git settings when the card has
+/// none yet (shown so the owner can save it).
+#[derive(Serialize, Debug)]
+pub struct Shown {
+    #[serde(flatten)]
+    pub card: Card,
+    pub repo_found: Option<String>,
+    pub startup: Vec<Step>,
+}
+
+/// The status a new mission starts with, also used when an old card has none.
+fn active() -> String { "active".into() }
+
+#[derive(Serialize, Debug)]
+pub struct List {
+    pub current: Option<String>,
+    /// The `projects` folder still holds a project of its own that is not in a mission yet.
+    pub legacy: bool,
+    /// What that project holds, for the move question (first 8 names).
+    pub legacy_items: Vec<String>,
+    pub missions: Vec<Shown>,
+}
+
+/// 2 to 32 characters: lower case letters, digits and single dashes, starting with a letter or digit.
+pub fn valid_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    (2..=32).contains(&b.len())
+        && b[0].is_ascii_alphanumeric()
+        && !s.ends_with('-')
+        && !s.contains("--")
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+
+/// The id a name makes: "Shadows of the Corn" -> "shadows-of-the-corn" (cut to 32).
+pub fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+        if out.len() >= 32 { break; }
+    }
+    out.trim_end_matches('-').to_string()
+}
+
+/// Trims a typed name or purpose and refuses control characters or text longer than max.
+fn clean(s: &str, max: usize, what: &str) -> Result<String, String> {
+    let t = s.trim();
+    if t.chars().any(|c| c.is_control()) { return Err(format!("the {what} may not hold control characters")); }
+    if t.chars().count() > max { return Err(format!("the {what} is longer than {max} characters")); }
+    Ok(t.to_string())
+}
+
+/// The workspace's projects folder, where every mission folder lives.
+fn projects(ws: &Workspace) -> Result<PathBuf, String> { ws.resolve("projects") }
+
+/// True only for a real folder, never a link that points somewhere else.
+fn is_real_dir(p: &Path) -> bool {
+    fs::symlink_metadata(p).map(|m| m.file_type().is_dir()).unwrap_or(false)
+}
+
+/// The card in `dir`, when it is a mission folder whose card names the folder.
+fn card_in(dir: &Path) -> Option<Card> {
+    let name = dir.file_name()?.to_str()?;
+    if !valid_id(name) || !is_real_dir(dir) { return None; }
+    let f = dir.join(CARD_DIR).join(CARD);
+    let meta = fs::symlink_metadata(&f).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 64 * 1024 { return None; }
+    let c: Card = serde_json::from_str(&fs::read_to_string(&f).ok()?).ok()?;
+    (c.id == name).then_some(c)
+}
+
+/// Reads every mission card in the projects folder, skipping folders that are not real missions.
+pub fn cards(ws: &Workspace) -> Result<Vec<Card>, String> {
+    let mut out: Vec<Card> = fs::read_dir(projects(ws)?)
+        .map_err(|e| format!("cannot read the projects folder: {e}"))?
+        .flatten()
+        .filter_map(|e| card_in(&e.path()))
+        .collect();
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(out)
+}
+
+/// Everything in `projects` that is not a mission folder: the old single project.
+fn legacy_entries(ws: &Workspace) -> Result<Vec<PathBuf>, String> {
+    let mut out: Vec<PathBuf> = fs::read_dir(projects(ws)?)
+        .map_err(|e| format!("cannot read the projects folder: {e}"))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| card_in(p).is_none())
+        .collect();
+    out.sort();
+    Ok(out)
+}
+
+/// Builds what the Missions screen shows: every mission with its repository and start-up steps, the current pick and
+/// any loose old project.
+pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
+    let root = projects(ws)?;
+    let missions: Vec<Shown> = cards(ws)?.into_iter().map(|c| {
+        let dir = root.join(&c.id);
+        let repo_found = if c.repo.is_none() { repo_in_git(&dir) } else { None };
+        let startup = startup(&dir, &c);
+        Shown { card: c, repo_found, startup }
+    }).collect();
+    let current = current.filter(|c| missions.iter().any(|m| m.card.id == *c)).map(str::to_string);
+    let legacy = legacy_entries(ws)?;
+    let legacy_items = legacy.iter().take(8).filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
+    Ok(List { current, legacy: !legacy.is_empty(), legacy_items, missions })
+}
+
+/// Turns what the owner typed or git holds into "owner/name" when it is a github.com repository, else None. Takes
+/// `owner/name`, `https://github.com/owner/name`, `github.com/owner/name` and `git@github.com:owner/name`, with or
+/// without `.git` and a trailing slash. Any other host is refused, so a look-alike address cannot get in.
+pub fn repo_of(input: &str) -> Option<String> {
+    let t = input.trim().trim_end_matches('/');
+    let rest = if let Some(r) = t.strip_prefix("https://github.com/") { r }
+        else if let Some(r) = t.strip_prefix("http://github.com/") { r }
+        else if let Some(r) = t.strip_prefix("github.com/") { r }
+        else if let Some(r) = t.strip_prefix("git@github.com:") { r }
+        else if let Some(r) = t.strip_prefix("ssh://git@github.com/") { r }
+        else if !t.contains(':') && !t.contains("//") { t } else { return None };
+    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let (owner, name) = rest.split_once('/')?;
+    let owner_ok = (1..=39).contains(&owner.len()) && !owner.starts_with('-') && !owner.ends_with('-')
+        && owner.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-');
+    let name_ok = (1..=100).contains(&name.len()) && name != "." && name != ".."
+        && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_' || c == b'.');
+    (owner_ok && name_ok).then(|| format!("{owner}/{name}"))
+}
+
+/// The address the link opens, built here from a checked "owner/name", never taken from the page.
+pub fn repo_url(repo: &str) -> Option<String> {
+    repo_of(repo).map(|r| format!("https://github.com/{r}"))
+}
+
+/// The github.com repository named by the mission's own `.git/config` remote "origin", when there is one.
+pub fn repo_in_git(dir: &Path) -> Option<String> {
+    let f = dir.join(".git").join("config");
+    let meta = fs::symlink_metadata(&f).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 64 * 1024 { return None; }
+    let text = fs::read_to_string(&f).ok()?;
+    let mut in_origin = false;
+    for line in text.lines() {
+        let l = line.trim();
+        if l.starts_with('[') { in_origin = l == "[remote \"origin\"]"; continue; }
+        if in_origin {
+            if let Some(v) = l.strip_prefix("url").map(str::trim_start).and_then(|v| v.strip_prefix('=')) { return repo_of(v); }
+        }
+    }
+    None
+}
+
+/// Saves (or clears, with an empty text) a mission's repository on its card after checking it is github.com.
+pub fn set_repo(ws: &Workspace, id: &str, repo: &str) -> Result<Card, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    c.repo = if repo.trim().is_empty() { None } else {
+        Some(repo_of(repo).ok_or("give a github.com repository, such as owner/name or https://github.com/owner/name")?)
+    };
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
+/// Adds the starter files a mission is missing (never changing one it has) and returns what was added.
+pub fn add_starter(ws: &Workspace, id: &str) -> Result<Vec<String>, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    write_starter(&dir, &c)
+}
+
+/// Saves a mission's purpose (shown on its card and in MISSION.md).
+pub fn set_purpose(ws: &Workspace, id: &str, purpose: &str) -> Result<Card, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    c.purpose = clean(purpose, 200, "purpose")?;
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
+/// Records the owner's approval of the start-up, only once every other start-up step is done.
+pub fn approve(ws: &Workspace, id: &str) -> Result<Card, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    let open: Vec<&str> = startup(&dir, &c).into_iter().filter(|s| !s.done && s.id != "approved").map(|s| s.title).collect();
+    if !open.is_empty() { return Err(format!("not ready yet: {}", open.join("; "))); }
+    c.approved = true;
+    c.approved_at = now();
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
+/// The link of a mission's repository: the card's, else the one its git settings name.
+pub fn repo_link(ws: &Workspace, id: &str) -> Result<String, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    c.repo.or_else(|| repo_in_git(&dir)).and_then(|r| repo_url(&r)).ok_or_else(|| "this mission has no GitHub repository yet".to_string())
+}
+
+/// The current time in seconds since 1970, for card dates.
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Saves a mission card as .dreamsuite/mission.json and rewrites its readable MISSION.md page from it.
+fn write_card(dir: &Path, c: &Card) -> Result<(), String> {
+    let cd = dir.join(CARD_DIR);
+    fs::create_dir_all(&cd).map_err(|e| format!("cannot make the mission card folder: {e}"))?;
+    let json = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
+    fs::write(cd.join(CARD), json + "\n").map_err(|e| format!("cannot write the mission card: {e}"))?;
+    let purpose = if c.purpose.is_empty() { "No purpose written yet.".to_string() } else { c.purpose.clone() };
+    let md = format!(
+        "# {}\n\n{}\n\n- Id: `{}`\n- Status: {}\n- GitHub: {}\n\nDreamSuite writes this page from `.dreamsuite/mission.json`; change the card in the app.\n",
+        c.name, purpose, c.id, c.status,
+        c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into())
+    );
+    fs::write(dir.join("MISSION.md"), md).map_err(|e| format!("cannot write MISSION.md: {e}"))
+}
+
+/// Checks the name, purpose and repository and makes the new card and its folder path, refusing a folder that already
+/// exists.
+fn new_card(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<(Card, PathBuf), String> {
+    let name = clean(name, 60, "name")?;
+    let purpose = clean(purpose, 200, "purpose")?;
+    let id = slug(&name);
+    if !valid_id(&id) { return Err("give the mission a name with at least two letters or digits".into()); }
+    let dir = projects(ws)?.join(&id);
+    if fs::symlink_metadata(&dir).is_ok() { return Err(format!("there is already a folder named {id} in projects")); }
+    let repo = if repo.trim().is_empty() { None } else {
+        Some(repo_of(repo).ok_or("give a github.com repository, such as owner/name or https://github.com/owner/name")?)
+    };
+    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0 }, dir))
+}
+
+/// The files of one starter project, or None for "blank" (and for a kind that does not exist).
+fn starter_files(kind: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    crate::starters_gen::STARTERS.iter().find(|(k, _)| *k == kind).map(|(_, f)| *f)
+}
+
+/// Writes a starter project's own files (code, tests and its filled-in docs), then the generic start-up pack fills
+/// whatever the starter does not carry (AGENTS.md, docs/STARTUP.md and the rest).
+fn write_kind(dir: &Path, c: &Card, kind: &str) -> Result<(), String> {
+    if let Some(list) = starter_files(kind) {
+        for (rel, t) in list {
+            let f = dir.join(rel);
+            if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
+            fs::write(&f, fill(t, c)).map_err(|e| format!("cannot write {rel}: {e}"))?;
+        }
+    }
+    write_starter(dir, c).map(|_| ())
+}
+
+/// Makes a new mission: "blank" gets the start-up pack only, a starter kind (hello-harness, captains-log,
+/// asteroid-run) gets a small working project too. Anything else is refused before a folder is made.
+pub fn create(ws: &Workspace, name: &str, purpose: &str, repo: &str, kind: &str) -> Result<Card, String> {
+    if kind != "blank" && starter_files(kind).is_none() { return Err("pick Blank or one of the three starter missions".into()); }
+    let (c, dir) = new_card(ws, name, purpose, repo)?;
+    fs::create_dir(&dir).map_err(|e| format!("cannot make the mission folder: {e}"))?;
+    if let Err(e) = write_card(&dir, &c).and_then(|_| write_kind(&dir, &c, kind)) { let _ = fs::remove_dir_all(&dir); return Err(e); }
+    Ok(c)
+}
+
+/// Moves the old single project (everything in `projects` that is not a mission) into a new mission. Each entry is
+/// renamed, never copied; if one move fails, every entry already moved goes back and the new folder is removed.
+pub fn adopt(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<Card, String> {
+    let entries = legacy_entries(ws)?;
+    if entries.is_empty() { return Err("there is no project in the projects folder to move".into()); }
+    let (mut c, dir) = new_card(ws, name, purpose, repo)?;
+    fs::create_dir(&dir).map_err(|e| format!("cannot make the mission folder: {e}"))?;
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for from in entries {
+        let Some(n) = from.file_name() else { continue };
+        let to = dir.join(n);
+        if let Err(e) = fs::rename(&from, &to) {
+            for (a, b) in moved.iter().rev() { let _ = fs::rename(b, a); }
+            let _ = fs::remove_dir(&dir);
+            return Err(format!(
+                "could not move {} ({e}); nothing was moved. Close anything using the project (an editor, a terminal, a run) and try again.",
+                n.to_string_lossy()
+            ));
+        }
+        moved.push((from, to));
+    }
+    if c.repo.is_none() { c.repo = repo_in_git(&dir); }
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> (PathBuf, Workspace) {
+        let d = std::env::temp_dir().join(format!("hs-mi-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let ws = Workspace::open(&d).unwrap();
+        (d, ws)
+    }
+
+    #[test]
+    fn ids_are_names_never_paths() {
+        assert!(valid_id("sotc") && valid_id("dream-suite-2"));
+        for bad in ["", "a", "../x", "A", "x/y", "-x", "x-", "a--b", "a b", &"x".repeat(33)] { assert!(!valid_id(bad), "{bad}"); }
+        assert_eq!(slug("Shadows of the Corn!"), "shadows-of-the-corn");
+        assert_eq!(slug("  ../../etc  "), "etc");
+        assert_eq!(slug("..."), "");
+    }
+
+    #[test]
+    fn create_lists_and_refuses_a_twin() {
+        let (d, ws) = temp("create");
+        let c = create(&ws, "Notes API", "A small API", "", "blank").unwrap();
+        assert_eq!(c.id, "notes-api");
+        assert!(ws.root().join("projects/notes-api/MISSION.md").is_file());
+        for f in ["AGENTS.md", "CLAUDE.md", ".gitignore", "docs/STARTUP.md", "docs/THREAT-MODEL.md", "docs/briefings/README.md"] {
+            assert!(ws.root().join("projects/notes-api").join(f).is_file(), "starter {f}");
+        }
+        let agents = fs::read_to_string(ws.root().join("projects/notes-api/AGENTS.md")).unwrap();
+        assert!(agents.contains("Notes API") && !agents.contains("{{"), "templates filled");
+        let l = list(&ws, Some("notes-api")).unwrap();
+        assert_eq!(l.current.as_deref(), Some("notes-api"));
+        assert!(!l.legacy);
+        assert_eq!(l.missions.len(), 1);
+        assert!(create(&ws, "notes api", "", "", "blank").is_err(), "same id twice");
+        assert!(create(&ws, "x\u{7}y", "", "", "blank").is_err(), "control characters");
+        assert_eq!(list(&ws, Some("gone")).unwrap().current, None, "a pick that is not a mission is dropped");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn adopt_moves_the_old_project_in_whole() {
+        let (d, ws) = temp("adopt");
+        let p = ws.root().join("projects");
+        fs::create_dir_all(p.join("harness")).unwrap();
+        fs::write(p.join("harness/a.txt"), "a").unwrap();
+        fs::write(p.join("README.md"), "r").unwrap();
+        fs::create_dir_all(p.join(".git")).unwrap();
+        fs::write(p.join(".git/config"), "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:GoliathRulz/Shadows_of_the_Corn.git\n").unwrap();
+        create(&ws, "Other", "", "", "blank").unwrap();
+        let l = list(&ws, None).unwrap();
+        assert!(l.legacy);
+        assert_eq!(l.legacy_items, vec![".git".to_string(), "README.md".to_string(), "harness".to_string()]);
+        let c = adopt(&ws, "Shadows of the Corn", "Browser game", "").unwrap();
+        assert!(p.join("shadows-of-the-corn/harness/a.txt").is_file());
+        assert!(p.join("shadows-of-the-corn/README.md").is_file());
+        assert_eq!(c.repo.as_deref(), Some("GoliathRulz/Shadows_of_the_Corn"), "found in its git settings");
+        assert_eq!(repo_link(&ws, &c.id).unwrap(), "https://github.com/GoliathRulz/Shadows_of_the_Corn");
+        assert!(p.join("other/MISSION.md").is_file(), "another mission is left where it is");
+        assert!(!p.join("harness").exists());
+        let l = list(&ws, Some(&c.id)).unwrap();
+        assert!(!l.legacy);
+        assert_eq!(l.missions.len(), 2);
+        assert!(adopt(&ws, "Again", "", "").is_err(), "nothing left to move");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn startup_follows_the_folder_and_approval_waits_for_it() {
+        let (d, ws) = temp("startup");
+        let c = create(&ws, "Lab", "A test lab", "o/lab", "blank").unwrap();
+        let dir = ws.root().join("projects/lab");
+        let st = |ws: &Workspace| list(ws, None).unwrap().missions.into_iter().next().unwrap().startup;
+        let s = st(&ws);
+        assert!(s.iter().find(|x| x.id == "rules").unwrap().done, "starter pack is in");
+        assert!(!s.iter().find(|x| x.id == "docs").unwrap().done, "FILL markers still there");
+        assert!(approve(&ws, &c.id).is_err(), "not before the steps are done");
+        for f in FILLED { let p = dir.join(f); let t = fs::read_to_string(&p).unwrap(); fs::write(&p, t.replace("<!-- FILL", "filled <!-- done")).unwrap(); }
+        fs::create_dir_all(dir.join(".git")).unwrap();
+        fs::create_dir_all(dir.join("harness")).unwrap();
+        fs::write(dir.join("docs/briefings/next.md"), "x").unwrap();
+        assert!(st(&ws).iter().filter(|x| x.id != "approved").all(|x| x.done), "{:?}", st(&ws));
+        approve(&ws, &c.id).unwrap();
+        assert!(st(&ws).iter().all(|x| x.done));
+        fs::write(dir.join("AGENTS.md"), "my own rules").unwrap();
+        assert!(add_starter(&ws, &c.id).unwrap().is_empty(), "nothing missing, nothing written");
+        assert_eq!(fs::read_to_string(dir.join("AGENTS.md")).unwrap(), "my own rules", "never overwritten");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn only_github_repositories_are_taken() {
+        for ok in ["a/b", "https://github.com/a-b/c.d_e.git", "github.com/a/b/", "git@github.com:a/b.git", "ssh://git@github.com/a/b"] {
+            assert!(repo_of(ok).is_some(), "{ok}");
+        }
+        for bad in ["https://gitlab.com/a/b", "https://github.com.evil.io/a/b", "https://evil.io/github.com/a/b", "a", "a/b/c", "-a/b", "a/..", "a/b c", "javascript:alert(1)", "file:///a/b"] {
+            assert!(repo_of(bad).is_none(), "{bad}");
+        }
+        assert_eq!(repo_url("https://github.com/o/r.git").as_deref(), Some("https://github.com/o/r"));
+        let (d, ws) = temp("repo");
+        create(&ws, "Notes", "", "", "blank").unwrap();
+        assert!(repo_link(&ws, "notes").is_err());
+        assert!(set_repo(&ws, "notes", "https://gitlab.com/x/y").is_err());
+        set_repo(&ws, "notes", "x/y").unwrap();
+        assert_eq!(repo_link(&ws, "notes").unwrap(), "https://github.com/x/y");
+        assert!(fs::read_to_string(ws.root().join("projects/notes/MISSION.md")).unwrap().contains("https://github.com/x/y"));
+        assert!(set_repo(&ws, "../x", "x/y").is_err());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_is_never_a_mission() {
+        let (d, ws) = temp("link");
+        let other = std::env::temp_dir().join(format!("hs-mi-out-{}", std::process::id()));
+        fs::create_dir_all(other.join(CARD_DIR)).unwrap();
+        fs::write(other.join(CARD_DIR).join(CARD), r#"{"id":"evil","name":"Evil"}"#).unwrap();
+        std::os::unix::fs::symlink(&other, ws.root().join("projects/evil")).unwrap();
+        assert!(cards(&ws).unwrap().is_empty());
+        fs::remove_dir_all(&d).unwrap();
+        fs::remove_dir_all(&other).unwrap();
+    }
+
+    #[test]
+    fn each_starter_mission_arrives_working_and_documented() {
+        let (d, ws) = temp("kinds");
+        assert!(create(&ws, "Bad", "", "", "../etc").is_err(), "unknown kind");
+        assert!(fs::symlink_metadata(d.join("projects/bad")).is_err(), "nothing made for a refused kind");
+        for (kind, must) in [("hello-harness", "src/greet.js"), ("captains-log", "src/server.js"), ("asteroid-run", "src/logic.js")] {
+            let c = create(&ws, &format!("Try {kind}"), "Learning", "", kind).unwrap();
+            let dir = d.join("projects").join(&c.id);
+            assert!(dir.join(must).is_file(), "{kind}: {must}");
+            assert!(dir.join("AGENTS.md").is_file() && dir.join("docs/STARTUP.md").is_file(), "{kind}: generic pack fills the gaps");
+            let steps = startup(&dir, &c);
+            let docs = steps.iter().find(|s| s.id == "docs").unwrap();
+            assert!(docs.done, "{kind}: docs already filled: {}", docs.why);
+            assert!(steps.iter().find(|s| s.id == "briefing").unwrap().done, "{kind}: first briefing");
+            for (rel, _) in starter_files(kind).unwrap() {
+                let t = fs::read_to_string(dir.join(rel)).unwrap();
+                assert!(!t.contains("{{"), "{kind}: {rel} keeps a placeholder");
+            }
+        }
+        let _ = fs::remove_dir_all(&d);
+    }
+}

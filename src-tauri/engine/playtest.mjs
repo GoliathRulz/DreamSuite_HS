@@ -8,6 +8,8 @@
 //   node --input-type=module -e <this file> <kit folder> <project folder> shot <game> <run id> <number>
 //
 // Prints one line of JSON: the view, { run } (null when there is no such run) or { jpg: <base64> } (or null).
+// Flow: lib.rs runs it with the bundled Node in the mission folder; it prints the play test numbers as JSON.
+// Works with: engine.rs (playtest_line), kit admin/playtest.mjs, ui/app.js (Play tester).
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 

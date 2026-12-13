@@ -1,6 +1,10 @@
 // The window's main script. The engine, kit and game commands take no arguments, so nothing here can steer the engine.
 // The vault commands take only a passphrase, a code, a key's name and its value; key values never come back.
 // Text is set with textContent only (never HTML).
+// Flow: start() reads app_info and the engine status, then shows setup or the studio; go() switches views; each view's
+// wire*/load* function asks its fixed command (home_view, gate_stats, security_view and the rest) and draws the answer.
+// Works with: ui/index.html (the views), ui/app.css, src-tauri/src/lib.rs (the commands), ui/missions.js, ui/brief.js,
+// ui/samstage.js, ui/robot.js, ui/chart3d.js.
 'use strict';
 (() => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -8,6 +12,7 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stations = Array.from(document.querySelectorAll('#stations li:not(.rocket)'));
 
+  // Lights The Line's stations up to where the followed change is.
   function lightLine(on) {
     stations.forEach((li, i) => {
       if (!on) { li.classList.remove('lit'); return; }
@@ -20,6 +25,7 @@
   // while Home shows; nothing here is guessed: a count the run book cannot give is left out.
   let home = null;
   const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  // Draws Home's number tiles from the home summary.
   function homeTiles(v) {
     const ul = $('home-kpis'); ul.replaceChildren();
     const need = v.needs.red + v.needs.amber;
@@ -39,6 +45,7 @@
       li.append(a, b, c); ul.append(li);
     });
   }
+  // Reads the home summary and redraws Home, The Line and Mission Control.
   async function loadHome() {
     let v;
     try { v = await invoke('home_view'); } catch (err) { $('line-focus').textContent = 'Mission Control could not read the run book: ' + String(err); return; }
@@ -63,6 +70,7 @@
     'Kit files are generated, never edited by hand. Every one is checked against its manifest when I start.',
   ];
   let factI = Math.floor(Math.random() * TIPS.length); let factTimer = 0; let factN = 0;
+  // Builds the helper robot's status line from the home summary.
   function botStatus() {
     if (!home || $('upd-none').hidden) return;
     const v = home; const bits = [];
@@ -83,6 +91,7 @@
     const sh = (v && v.shipped) || [];
     $('upd-live').replaceChildren(...(sh.length ? sh.map((s) => li((s.pr ? '#' + s.pr + ' ' : '') + s.title, ago(s.at))) : [li('Nothing yet', v && v.found ? 'no deploy reported in the run book' : 'once your project deploys, it shows here')]));
   }
+  // Shows the robot's next rotating fact on Home.
   function botFact() {
     const el = $('bot-fact'); if (!el || current !== 'home' || document.hidden || $('upd-ok').hidden) return;
     const facts = [];
@@ -100,12 +109,14 @@
   }
   // He pops in on other screens with a one-line summary of what that screen shows, at most once in 10 minutes each.
   const sumAt = {};
+  // Has the robot sum up a view once every ten minutes at most.
   function botSum(view, pose, text) {
     if (!window.Bot || current !== view || !text) return;
     if (sumAt[view] && Date.now() - sumAt[view] < 600000) return;
     sumAt[view] = Date.now();
     window.Bot.come(pose, text, { kind: 'sum-' + view, always: true, from: 'wave' });
   }
+  // Hooks up Home's buttons, tips and refresh timer.
   function wireHome() {
     if (POP) return;
     loadHome();
@@ -135,6 +146,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   const sv = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
   let mcLast = null; let mcKey = '';
+  // Draws Mission Control's gates and ships from the home summary.
   function missionDraw(v) {
     mcLast = v;
     const box = $('mc-scene'); if (!box) return;
@@ -199,12 +211,14 @@
     else if (!flights.length) cap.textContent = 'Nothing in flight. ' + (v.lastLive ? 'Last to dock: "' + v.lastLive.title + '", ' + ago(v.lastLive.at) + '.' : 'Your next change launches from the pad.');
     else { const red = flights.filter((f) => f.light === 'red').length; cap.textContent = flights.length + (flights.length === 1 ? ' change in flight' : ' changes in flight') + (red ? ', ' + red + ' held by a failed check (red lane)' : '') + '. Point at a ship for where it is.'; }
   }
+  // Hooks up Mission Control's controls once.
   function wireMission() {
     if (!$('mc-scene')) return;
     let t = 0;
     window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { mcKey = ''; if (mcLast !== null) missionDraw(mcLast); }, 200); });
   }
 
+  // Sets the engine state pill's colour and words.
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
 
   const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'];
@@ -226,6 +240,7 @@
       'Variables: add HARNESS_URL, the https address where your Admin answers.',
       'Then mark it done on the kit\'s setup page (npm run harness:setup, GitHub\'s settings, I set all four).'],
   };
+  // Draws the setup steps with their states and buttons.
   function drawSteps(steps) {
     const ul = $('steps');
     ul.replaceChildren();
@@ -274,6 +289,8 @@
   // a tick once every step is done; the app opens on Setup until then, on Home after.
   const VIEWS = {
     home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
+    missions: ['Missions', 'Your projects as ships in the hangar: board one and every screen shows it.', 'hangar', 'Each mission has its own folder and card. Board a ship to switch every screen to it.'],
+    brief: ['Mission Briefing', 'Every release: what it does, what changed, how it was validated and quality checked.', 'night', 'The newest release is on top. Known hazards lists anything that shipped with a known limit.'],
     setup: ['Setup', 'The steps that make your harness, most of them done for you.', 'dawn', 'Press Do it for me on a step, or answer the four questions and let the app do them all.'],
     gate: ['Gate health', 'How often a change passes the gate, and how long it takes.', 'sea', 'The slowest checks are listed under the charts. Speeding up the top one helps most.'],
     runs: ['Runs', 'Every build and run, filtered and paged.', 'sea', 'This section is being built. It will read your run record from the kit.'],
@@ -305,6 +322,7 @@
   const SOON = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'a3d'];
   const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
+  // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
     if (!VIEWS[view]) view = 'home';
     current = view;
@@ -321,8 +339,11 @@
     document.dispatchEvent(new CustomEvent('linetab', { detail: view }));
     if (focus) $('view-title').focus();
   }
+  // Shows the studio when setup is done, else the setup screen.
   function showStudio(on) { if (on) go(current && current !== 'setup' ? current : 'home'); else go('setup'); }
+  // Switches to the setup screen.
   function showSetup() { go('setup'); }
+  // Hooks up the side menu, toolbar and view buttons.
   function wireShell() {
     $('view-title').tabIndex = -1;
     document.querySelectorAll('.nav__b').forEach((b) => b.addEventListener('click', () => go(b.dataset.go, true)));
@@ -352,9 +373,11 @@
   }
   // SEARCH (Ctrl K): sections, rules and releases in one list. Arrow keys move, Enter opens, Esc closes.
   let findRules = []; let findRels = [];
+  // Hooks up the Ctrl K search over sections, rules and releases.
   function wireFind() {
     const dlg = $('find-dlg'); const q = $('find-q'); const list = $('find-list');
     let hits = []; let at = 0;
+    // Draws the search results for the words typed so far.
     function draw() {
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
       const all = Object.keys(VIEWS).filter((v) => !SOON.includes(v)).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
@@ -418,6 +441,7 @@
   // Beyond setup (Goliath, 2026-12-12: "covers stuff in the future"): security findings, paused agents, flow faults
   // that are open or came back, and a filling drive, each read from the app's own records and kept 10 minutes.
   let moreAt = 0; let moreList = [];
+  // Lists extra things that need the user, checked at most every ten minutes.
   async function needsMore() {
     if (Date.now() - moreAt < 600000) return moreList;
     moreAt = Date.now(); const out = [];
@@ -432,6 +456,7 @@
     try { const d = await invoke('drive_space'); if (d.drive && d.drive.level !== 'ok') out.push({ t: 'Your workspace drive is ' + (d.drive.level === 'critical' ? 'under 5% free' : 'under 10% free'), tip: 'Free space on ' + d.drive.mount + ' before runs start to fail.', level: d.drive.level === 'critical' ? 'red' : 'amber', go: 'pc' }); } catch (e) { /* no drive */ }
     moreList = out; return out;
   }
+  // Draws the What needs you list from setup steps and checks.
   async function drawNeeds() {
     const ul = $('needs'); const items = [];
     lastSteps.filter((x) => x.state === 'todo').slice(0, 4).forEach((x) => items.push({ t: 'Setup: ' + x.title, go: 'setup' }));
@@ -452,6 +477,7 @@
     }));
   }
 
+  // Asks the engine for its status again and redraws setup.
   async function check() {
     const btn = $('recheck');
     btn.disabled = true;
@@ -530,6 +556,7 @@
       box.append(b);
       return { b, n, a };
     });
+    // Wraps the searched words in marks inside a piece of text.
     function marked(text, words) {
       const frag = document.createDocumentFragment();
       if (!words.length) { frag.append(text); return frag; }
@@ -545,6 +572,7 @@
       }
       return frag;
     }
+    // Draws the rules list filtered by the search words and chips.
     function render() {
       const words = $('rule-q').value.toLowerCase().split(/\s+/).filter(Boolean);
       const byWords = all.filter((x) => words.every((w) => x.hay.includes(w)));
@@ -587,6 +615,7 @@
     dl.replaceChildren();
     r.done_checklist.forEach((x) => { const li = document.createElement('li'); li.textContent = x; dl.append(li); });
   }
+  // Reads the kit's rules and draws the Rules screen.
   async function loadRules() {
     try { drawRules(await invoke('kit_rules')); }
     catch (err) { $('rules-count').textContent = 'The rules could not be read: ' + String(err); }
@@ -595,6 +624,7 @@
   // KIT RELEASES (2026-12-11): the chart and the newest five, from the kit's own change log (the app checks the kit
   // against its manifest before it reads it). The chart is drawn with DOM calls, never HTML strings.
   const SVG = 'http://www.w3.org/2000/svg';
+  // Makes an element with attributes and text, never HTML.
   function el(name, attrs, text) {
     const n = document.createElementNS(SVG, name);
     for (const k in attrs) n.setAttribute(k, attrs[k]);
@@ -608,7 +638,9 @@
   const c3 = {};
   const c3On = () => store.get('set.3d') !== '0';
   const c3Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // True when a chart should show in 3D, by its own switch or the global one.
   function c3Mode(id) { const m = store.get('c3.' + id); return m ? m === '3d' : c3On(); }
+  // Finds or makes the 3D slot that sits beside one flat chart.
   function c3Slot(id) {
     if (c3[id]) return c3[id];
     const svg = $(id), fig = svg.closest('figure');
@@ -626,6 +658,7 @@
     bf.addEventListener('click', () => { store.set('c3.' + id, 'flat'); c3Show(id); });
     return s;
   }
+  // Shows or hides one chart's 3D view and draws it.
   async function c3Show(id) {
     const s = c3[id];
     const want = c3Mode(id) && !s.failed && !!s.bars;
@@ -641,8 +674,11 @@
       s.b3.setAttribute('aria-pressed', 'false'); s.bf.setAttribute('aria-pressed', 'true');
     }
   }
+  // Gives a chart's bars to its 3D view and redraws it.
   function feed3d(id, bars) { c3Slot(id).bars = bars; c3Show(id); }
+  // The Monday that starts the week of a date.
   function weekStart(d) { const t = new Date(d + 'T00:00:00Z'); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day); return t; }
+  // Draws the releases charts from the kit's release list.
   function drawReleases(list) {
     $('rel-count').textContent = list.length + ' releases since ' + (list.length ? list[list.length - 1].date : '');
     const WEEKS = 8;
@@ -689,6 +725,7 @@
   // every change line, what an upgrade needs by hand, whether the by-hand part says how to roll back, and the rule ids
   // it names. Text only, built with DOM calls.
   const KIND = { major: 'Major', minor: 'Minor', patch: 'Patch', first: 'First release' };
+  // Makes one number tile with its label and note.
   function tile(n, label, sub) {
     const li = document.createElement('li');
     const v = document.createElement('span'); v.className = 'kpi__v'; v.textContent = n;
@@ -697,6 +734,7 @@
     if (sub) { const s2 = document.createElement('span'); s2.className = 'kpi__s'; s2.textContent = sub; li.append(s2); }
     return li;
   }
+  // Draws the number tiles above the releases list.
   function drawRelKpis(list) {
     const now = list.length ? new Date(list[0].date + 'T00:00:00Z') : new Date();
     const since = (days) => list.filter((r) => (now - new Date(r.date + 'T00:00:00Z')) / 864e5 < days).length;
@@ -710,11 +748,13 @@
       tile(hand ? Math.round((back / hand) * 100) + '%' : '-', 'Hand steps with a way back', back + ' of ' + hand + ' say how to roll back'),
       tile(String(new Set(list.flatMap((r) => r.rules)).size), 'Rules named', 'across every release'));
   }
+  // Makes a small coloured tag with a hover title.
   function tag(text, cls, title) {
     const t = document.createElement('span'); t.className = 'tag ' + cls; t.textContent = text;
     if (title) t.title = title;
     return t;
   }
+  // Like marked, for release text, keeping the line breaks.
   function withMarks(text, words) {
     const frag = document.createDocumentFragment();
     if (!words.length) { frag.append(text); return frag; }
@@ -730,6 +770,7 @@
     return frag;
   }
   let relWired = false;
+  // Builds the releases filter chips and hooks them up.
   function wireRelFilters(list) {
     const groups = [
       { name: 'Kind', key: 'kind', opts: [['major', 'Major'], ['minor', 'Minor'], ['patch', 'Patch']], test: (r, v) => r.kind === v },
@@ -763,9 +804,11 @@
     const hay = list.map((r) => [r.version, r.date, KIND[r.kind] || '', r.current ? 'in this app current bundled' : '',
       r.changes.join(' '), r.by_hand.join(' '), r.rules.join(' '), r.nothing_by_hand ? 'nothing by hand' : 'steps by hand',
       r.rollback ? 'roll back rollback restore' : ''].join(' ').toLowerCase());
+    // True when a release passes every filter except the one named.
     function passes(r, except) {
       return groups.every((g) => g.key === except || !picked[g.key].size || [...picked[g.key]].some((v) => g.test(r, v)));
     }
+    // Draws the releases list filtered by the search words and chips.
     function render() {
       const words = $('rel-q').value.toLowerCase().split(/\s+/).filter(Boolean);
       const byWords = list.filter((r, i) => words.every((w) => hay[i].includes(w)));
@@ -828,6 +871,7 @@
   let gate = null;
   const shortDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const minsOf = (sec) => sec == null ? null : Math.round(sec / 6) / 10;
+  // Draws stacked day bars into an SVG with 2px gaps and labels.
   function bars(svg, days, layers, fmt) {
     while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
     const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 400), H = 132, top = 18, h = 82;
@@ -864,6 +908,7 @@
       if (i % 2 === (n - 1) % 2) svg.append(el('text', { class: 'axis', x: (x + bw / 2).toFixed(1), y: top + h + 20, 'text-anchor': 'middle' }, shortDay(d.day)));
     });
   }
+  // Draws Gate health's tiles and charts from the gate numbers.
   function drawGate(g) {
     gate = g;
     setTimeout(() => botSum('gate', 'scan', g.runs ? 'Gate check: ' + g.week.runs + (g.week.runs === 1 ? ' run' : ' runs') + ' this week' + (g.week.passRate == null ? '.' : ', ' + g.week.passRate + '% passed.') + (g.month.flaky ? ' ' + g.month.flaky + ' flaky, worth a look.' : '') : 'No gate runs in the book yet. Once your checks run, I chart them here.'), 1200);
@@ -912,6 +957,7 @@
   // Open and reopened faults first, then the rest in the kit's order, 5 a page (Codex interface audit).
   const FLOW_RANK = { reopened: 0, open: 1, tightened: 2, fixed: 3 };
   const flowPg = { page: 0, size: 5 }; let flowLast = null;
+  // Draws the Flow log of found and fixed check faults.
   function drawFlow(f) {
     flowLast = f;
     const ul = $('flow-list');
@@ -940,6 +986,7 @@
     const w = Math.round($('qc-chart').getBoundingClientRect().width);
     if (gate && gate.runs && w && w !== gateW) { gateW = w; drawGate(gate); }
   }).observe($('gate-charts'));
+  // Reads the gate numbers and draws Gate health.
   async function loadGate() {
     try { drawGate(await invoke('gate_stats')); }
     catch (err) { $('gate-sub').textContent = ''; $('gate-empty').hidden = false; $('gate-empty').textContent = 'Gate health could not be read: ' + String(err); }
@@ -952,6 +999,7 @@
     const w = Math.round($('rel-chart').getBoundingClientRect().width);
     if (releases && w && w !== relWidth) { relWidth = w; drawReleases(releases); }
   }).observe($('rel-chart'));
+  // Reads the kit's releases and draws the Releases screen.
   async function loadReleases() {
     try { releases = await invoke('kit_releases'); drawReleases(releases); }
     catch (err) { $('rel-count').textContent = ''; $('rel-cap').textContent = 'The release log could not be read: ' + String(err); }
@@ -962,13 +1010,18 @@
   const SVGNS = 'http://www.w3.org/2000/svg';
   const vdlg = $('vault-dlg');
   const panes = ['v-create', 'v-enrol', 'v-unlock', 'v-reenrol', 'v-forget', 'v-open'];
+  // Shows one vault pane and hides the others.
   function vPane(id) { panes.forEach((p) => { $(p).hidden = p !== id; }); }
+  // Shows or clears the vault's error line.
   function vError(err) { const e = $('v-error'); e.textContent = err ? String(err) : ''; e.hidden = !err; }
+  // Clears the named vault input boxes.
   function vClear(...ids) { ids.forEach((id) => { $(id).value = ''; }); }
+  // Sets the vault state pill's colour and words.
   function vState(kind, words) {
     [$('vault-state'), $('keys-vault-state')].forEach((p) => { p.dataset.state = kind; p.textContent = 'Status: ' + words; });
     $('sb-vault').textContent = 'Vault: ' + words.toLowerCase();
   }
+  // Draws the 2FA QR code from its bits into a canvas.
   function drawQr(size, bits) {
     const svg = $('v-qr');
     const q = 2; // the quiet zone around the code, in modules
@@ -1010,6 +1063,7 @@
       'Copy the key at once: it is shown only once. Paste it in Value above.']],
     custom: ['Any other key: type its name in capitals, letters, numbers and _ only, for example MY_SERVICE_KEY.', []],
   };
+  // Shows how to get the picked key, with its link and steps.
   function vHow() {
     const v = $('v-pick').value, box = $('v-how');
     $('v-name-row').hidden = v !== 'custom';
@@ -1023,6 +1077,7 @@
     box.replaceChildren(p, ...(h[1].length ? [ol] : []));
   }
   let vq = null;
+  // Opens the vault with Windows Hello when it is set up.
   async function vQuick() {
     try { vq = await invoke('vault_quick_status'); } catch (err) { vq = null; }
     const q = vq || {};
@@ -1032,9 +1087,11 @@
     $('v-hello-off').hidden = !q.hello_on;
     $('v-quick-state').textContent = q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).';
   }
+  // Shows recovery codes in a box, one per line.
   function vShowCodes(box, codes) {
     box.replaceChildren(...codes.map((c) => { const s = document.createElement('span'); s.textContent = c; return s; }));
   }
+  // Shows the 2FA enrolment: QR code, secret and recovery codes.
   function vEnrolShow(en, again) {
     drawQr(en.qr_size, en.qr);
     $('v-secret').textContent = en.secret.replace(/(.{4})/g, '$1 ').trim();
@@ -1047,6 +1104,7 @@
     vPane('v-enrol');
     $('v-code-enrol').focus();
   }
+  // Draws the vault screen for its state: none, shut or open.
   function drawVault(st) {
     $('v-shut').hidden = !st.open;
     if (st.open) {
@@ -1073,6 +1131,7 @@
     if (st.wait_s > 0) vError('Too many wrong tries. Try again in ' + st.wait_s + ' s.');
   }
   let vBusy = false;
+  // Runs one vault step, showing its error, and clears the boxes after.
   async function vRun(step, clear) {
     if (vBusy) return;
     vBusy = true;
@@ -1082,6 +1141,7 @@
     catch (err) { vError(err); }
     finally { vClear(...clear); vBusy = false; vdlg.removeAttribute('aria-busy'); }
   }
+  // Opens the vault popup, trying Windows Hello first.
   async function openVault() {
     $('menu').open = false;
     vError('');
@@ -1120,6 +1180,7 @@
     });
   }
   wireUninstall();
+  // Hooks up every vault form and button.
   function wireVault() {
     $('vault-open').addEventListener('click', openVault);
     $('vault-open-setup').addEventListener('click', openVault);
@@ -1208,6 +1269,7 @@
   // HOW IT RUNS LOCALLY (local-serve.mjs through local_server_view / local_server_set): the user picks a web server
   // and a port; the app writes the setup into the project folder and says how to start it.
   const LOCAL_NAMES = { node: 'Node.js', dev: 'your framework\'s dev server', apache: 'Apache', nginx: 'nginx' };
+  // Shows what the local run setting did, in words.
   function localSay(v, did) {
     const box = $('local-now');
     box.replaceChildren();
@@ -1221,6 +1283,7 @@
     box.append(head, how);
     if (did && did.length) { const d = document.createElement('small'); d.textContent = 'Done: ' + did.join('; ') + '.'; box.append(d); }
   }
+  // Reads how the project runs locally and draws it.
   async function localLoad() {
     try {
       const v = await invoke('local_server_view');
@@ -1232,6 +1295,7 @@
       localSay(v);
     } catch (err) { $('local-now').textContent = 'Set up the project first; then pick how it runs here.'; }
   }
+  // Hooks up the Run it locally form.
   function wireLocal() {
     $('local').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1247,6 +1311,7 @@
     });
     localLoad();
   }
+  // Hooks up the Let the app do it setup buttons.
   function wireAuto() {
     $('a-vault').addEventListener('click', openVault);
     $('auto').addEventListener('focusin', async () => { $('a-vault-note').hidden = await vaultOpen(); });
@@ -1291,10 +1356,12 @@
   // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
   let placeOpen = null;
   let afterPlace = null;
+  // Hooks up the workspace folder buttons.
   function wirePlace() {
     const dlg = $('place-dlg');
     let needsCode = false;
     const err = (e) => { $('p-error').textContent = e ? String(e) : ''; $('p-error').hidden = !e; };
+    // True when a vault exists and must be open for this step.
     async function needVault() {
       if (!needsCode) return false;
       const st = await invoke('vault_status');
@@ -1303,6 +1370,7 @@
     }
     $('ws-change').addEventListener('click', () => openPlace(false));
     let picked = false;
+    // Opens the workspace popup, first run or from the menu.
     async function openPlace(firstRun) {
       err('');
       $('place-step').hidden = !firstRun;
@@ -1346,6 +1414,7 @@
         await needVault();
       } catch (e) { err(e); }
     });
+    // Runs a workspace command, with a vault code when one is needed.
     async function guarded(cmd) {
       err('');
       if (await needVault()) return;
@@ -1383,6 +1452,7 @@
   ];
   let chosen = [];
   let afterOpt = null;
+  // Opens the optional installs popup.
   function openOptional(firstRun) {
     const ul = $('opt-list');
     ul.replaceChildren();
@@ -1404,6 +1474,7 @@
     $('opt-dlg').dataset.first = firstRun ? '1' : '';
     $('opt-dlg').showModal();
   }
+  // Hooks up the optional installs boxes and button.
   function wireOptional() {
     const dlg = $('opt-dlg');
     $('opt-change').addEventListener('click', () => openOptional(false));
@@ -1424,6 +1495,7 @@
 
   // MACHINE (Goliath, 2026-12-11). Both commands take nothing and only read the operating system's counters.
   const GB = 1024 ** 3;
+  // Writes a byte count in B, KB, MB, GB or TB.
   function bytes(n) {
     if (n == null) return '-';
     const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; let v = n;
@@ -1473,6 +1545,7 @@
       if (p.done) { m.removeAttribute('data-unknown'); if (!p.error) m.firstChild.style.width = '100%'; }
     });
   }
+  // Checks for updates and draws the updates banner.
   async function loadUpdates() {
     const list = $('upd-list');
     let items;
@@ -1573,6 +1646,7 @@
     if (!window.Bot) return;
     let seen = Math.floor(Date.now() / 1000);
     const NAMES = { admin: 'the Admin', speech: "Samantha's voice" };
+    // Reads the health log and tells the user when a service restarted.
     async function look() {
       if (document.hidden) return;
       let v; try { v = await invoke('health_view'); } catch (e) { return; }
@@ -1592,6 +1666,7 @@
   const HIST = 60;
   const hist = [];
   let pcTimer = null; let pcBusy = false;
+  // Draws a stacked bar of harness and other use with 2px gaps.
   function stackBar(parts) {
     // parts: [{cls, share 0..100, label}], drawn left to right with 2px gaps; the rest of the track is free.
     const bar = document.createElement('div'); bar.className = 'sbar';
@@ -1602,6 +1677,7 @@
     });
     return bar;
   }
+  // Makes one This machine gauge with its bar and lines.
   function gauge(title, big, parts, lines) {
     const li = document.createElement('li');
     const h = document.createElement('span'); h.className = 'kpi__l'; h.textContent = title;
@@ -1610,6 +1686,7 @@
     lines.forEach((t) => { const x = document.createElement('span'); x.className = 'kpi__s'; x.textContent = t; li.append(x); });
     return li;
   }
+  // Draws stacked use bars over time into an SVG.
   function timeline(svg, series, maxOf, fmt) {
     // series: [{h, o}] per reading; stacked bars, harness at the bottom, rest on top, 2px apart.
     while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
@@ -1631,7 +1708,9 @@
     svg.append(el('text', { class: 'axis', x: W, y: H - 4, 'text-anchor': 'end' }, 'now'));
     svg.append(el('text', { class: 'axis', x: 0, y: top + 10 }, 'top ' + fmt({ h: 0, o: max, top: true })));
   }
+  // Writes an uptime in days, hours and minutes.
   function uptime(s) { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return (d ? d + ' d ' : '') + h + ' h ' + m + ' min'; }
+  // Draws This machine's gauges and drives from a reading.
   function drawPc(m) {
     const memPct = pct(m.mem_used, m.mem_total), memH = pct(m.mem_harness, m.mem_total);
     const io = m.disk_read + m.disk_write, ioH = Math.min(io, m.disk_read_harness + m.disk_write_harness);
@@ -1683,6 +1762,7 @@
     }));
     $('pc-facts').textContent = [m.os, m.host ? 'computer name ' + m.host : '', 'readings every 2 s'].filter(Boolean).join(' · ');
   }
+  // Draws This machine's timeline charts from kept readings.
   function drawPcCharts() {
     if ($('pc').hidden || !hist.length) return;
     timeline($('cpu-chart'), hist.map((x) => ({ h: x.cpuH, o: x.cpuO })), 100, (x) => x.top ? '100%' : 'The harness ' + x.h.toFixed(1) + '%, rest ' + x.o.toFixed(1) + '%');
@@ -1691,6 +1771,7 @@
     for (const [id, h, o] of [['cpu-chart', 'cpuH', 'cpuO'], ['mem-chart', 'memH', 'memO'], ['io-chart', 'ioH', 'ioO']])
       feed3d(id, hist.map((x) => ({ parts: [{ v: x[h], color: '#e8689f' }, { v: x[o], color: '#9a86f5' }] })));
   }
+  // Reads the machine's health and redraws This machine.
   async function readPc() {
     if (pcBusy || document.hidden || $('pc').hidden) return;
     pcBusy = true;
@@ -1708,6 +1789,7 @@
   // though"). The app keeps the lock and checks every way in (lock.rs); this page only notices the quiet time, asks the
   // app to lock, and shows the dreamy screen. Fields that held a secret are cleared as soon as a step ends.
   let lockOn = false; let lockMin = 30; let lastInput = Date.now(); let lsWay = 'secret'; let lsClock = null;
+  // Shows or hides the lock screen.
   function lsShow(on) {
     const ls = $('lockscreen');
     if (on === !ls.hidden) return;
@@ -1723,6 +1805,7 @@
       $('ls-value').focus();
     }
   }
+  // Picks how the lock screen opens: PIN or passcode, code or vault.
   function lsSetWay(way) {
     lsWay = way;
     document.querySelectorAll('.lockscreen__ways [role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.way === way)));
@@ -1731,6 +1814,7 @@
     $('ls-code-row').hidden = way !== 'vault'; $('ls-code').required = way === 'vault';
     $('ls-value').value = ''; $('ls-err').hidden = true; $('ls-value').focus();
   }
+  // Draws the screen lock settings card from its state.
   function lkDraw(st) {
     lockOn = st.on; lockMin = st.idle_min;
     $('lk-min').textContent = String(st.idle_min);
@@ -1741,9 +1825,11 @@
     $('sb-lock') && ($('sb-lock').textContent = st.on ? 'Lock: on' : 'Lock: off');
     lsShow(st.locked);
   }
+  // Shows the code row only when a vault exists.
   async function lkCodeRow() {
     try { const v = await invoke('vault_status'); $('lk-code-row').hidden = !v.exists; } catch (e) { $('lk-code-row').hidden = false; }
   }
+  // Hooks up the screen lock settings, idle timer and lock screen.
   function wireLock() {
     ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
     setInterval(async () => {
@@ -1783,6 +1869,7 @@
   // SAMANTHA'S SPEECH ENGINE (Settings; Goliath, 2026-12-11: "let's go full"). Install turns the part on, then the app
   // downloads the pinned files itself (nothing comes from the page) and reports each step as `speech-progress`.
   let spInfo = null;
+  // Draws the speech engine card from its state.
   function spDraw(s, busy) {
     spInfo = s;
     const st = $('sp-state');
@@ -1799,8 +1886,11 @@
     $('sp-remove').hidden = !(s.chosen || s.installed) || installing;
     $('sp-prog').hidden = !installing;
   }
+  // Shows or clears the speech card's error line.
   function spErr(x) { $('sp-err').textContent = x ? String(x) : ''; $('sp-err').hidden = !x; }
+  // Reads the speech engine's state and draws its card.
   async function spLoad() { try { spDraw(await invoke('speech_status')); } catch (x) { $('sp-state').textContent = 'Could not be read'; } }
+  // Hooks up the speech engine buttons.
   function wireSpeech() {
     if (!$('sp-card')) return;
     if (listen) listen('speech-progress', (e) => {
@@ -1858,7 +1948,9 @@
     $('adm-stop').hidden = !st.running;
     $('adm-code-box').hidden = !st.setup_code; $('adm-code').textContent = st.setup_code || '';
   }
+  // Reads the Admin Console's state and draws its card.
   async function admRead() { try { admDraw(await invoke('admin_status')); } catch (err) { admDraw({ running: false, ready: false, reason: String(err) }); } }
+  // Hooks up the Admin Console buttons.
   function wireAdmin() {
     $('adm-open').addEventListener('click', async () => {
       $('adm-open').disabled = true; const p = $('adm-state'); p.dataset.state = 'busy'; p.textContent = 'Starting';
@@ -1872,10 +1964,12 @@
   // DEVICE REVIEW (Studio 2 step 3): the project's last device size walk, read through the kit. Pictures by number.
   const DV_PAGE = 12;
   let dv = null, dvAt = 0;
+  // The device review rows that pass the group, screen and only-problems filters.
   function dvRows() {
     const g = $('dv-group').value, s = $('dv-screen').value, only = $('dv-only').checked;
     return dv.rows.filter((r) => (!g || r.group === g) && (!s || r.screen === s) && (!only || r.p1 + r.p2 + r.p3 > 0));
   }
+  // Loads one device picture into its frame on demand.
   async function dvPicture(kind, i, alt, into) {
     try {
       const b = await invoke('devices_shot', { kind, i });
@@ -1885,6 +1979,7 @@
       into.prepend(img);
     } catch (err) { /* the card keeps its words */ }
   }
+  // Draws the device review table and pager.
   function dvDraw() {
     const rows = dvRows();
     const pages = Math.max(1, Math.ceil(rows.length / DV_PAGE)); dvAt = Math.min(dvAt, pages - 1);
@@ -1905,6 +2000,7 @@
     $('dv-page').textContent = 'Page ' + (dvAt + 1) + ' of ' + pages;
     $('dv-prev').disabled = dvAt === 0; $('dv-next').disabled = dvAt >= pages - 1;
   }
+  // Reads the project's device review and draws it.
   async function dvRead() {
     $('dv-err').hidden = true;
     try { dv = await invoke('devices_view'); } catch (err) { $('dv-err').textContent = String(err); $('dv-err').hidden = false; return; }
@@ -1923,6 +2019,7 @@
     if (!dv.vr.length && dv.vrOn) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'VR is on in this project: its headset checks keep pictures here when run with --shots vr-report.'; vr.appendChild(p); }
     dv.vr.forEach((v) => { const c = document.createElement('article'); c.className = 'dv-card'; const h = document.createElement('h4'); h.textContent = v.name; c.appendChild(h); vr.appendChild(c); dvPicture('vr', v.i, v.name, c); });
   }
+  // Hooks up the device review filters and pager.
   function wireDevices() {
     ['dv-group', 'dv-screen', 'dv-only'].forEach((id) => $(id).addEventListener('change', () => { dvAt = 0; dvDraw(); }));
     $('dv-prev').addEventListener('click', () => { dvAt = Math.max(0, dvAt - 1); dvDraw(); });
@@ -1937,10 +2034,12 @@
   const PT_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
   let pt = null, ptAt = 0, ptOpen = null, ptTimer = 0, ptChart = null, ptFlat = store.get('pt.flat') ? store.get('pt.flat') === '1' : store.get('set.3d') === '0';
   const ptWhen = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+  // The play test runs that pass the game and verdict filters.
   function ptRows() {
     const g = $('pt-game').value, v = $('pt-verdict').value;
     return pt.runs.filter((r) => (!g || r.game === g) && (!v || r.verdict === v));
   }
+  // Draws one page of the play test runs list.
   function ptList() {
     const rows = ptRows(), pages = Math.max(1, Math.ceil(rows.length / PT_PAGE));
     ptAt = Math.min(ptAt, pages - 1);
@@ -1967,6 +2066,7 @@
     const mine = r.metrics.map((m) => ({ name: m, points: r.series.filter((p) => m in p.m).map((p) => ({ t: p.t, v: p.m[m] })) }));
     return own.concat(mine).slice(0, PT_COLORS.length).map((x, i) => Object.assign(x, { color: PT_COLORS[i] }));
   }
+  // Draws a small sparkline of one stat for a run.
   function ptSmall(sr) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
@@ -1985,6 +2085,7 @@
     fig.appendChild(svg);
     return fig;
   }
+  // Draws a run's charts, flat and in 3D.
   async function ptCharts(r) {
     const sr = ptSeries(r);
     $('pt-3d').setAttribute('aria-pressed', String(!ptFlat)); $('pt-flat').setAttribute('aria-pressed', String(ptFlat));
@@ -2003,6 +2104,7 @@
       $('pt-3d-box').hidden = true; $('pt-flat-box').hidden = false;
     }
   }
+  // Draws one play test run's numbers and verdict.
   function ptDraw(r) {
     $('pt-run').hidden = false;
     const t = $('pt-title'); t.replaceChildren();
@@ -2021,6 +2123,7 @@
     const mv = $('pt-moves'); mv.replaceChildren();
     r.moveList.forEach((x) => { const tr = document.createElement('tr'); [x.name.replace(/_/g, ' '), x.tried, x.worked, x.failed, x.ms].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); }); mv.appendChild(tr); });
   }
+  // Loads a run's pictures into the gallery.
   async function ptPictures(r) {
     const box = $('pt-shots'); box.replaceChildren();
     $('pt-shots-h').hidden = !r.shots;
@@ -2035,6 +2138,7 @@
       } catch (err) { /* the card stays empty */ }
     }
   }
+  // Shows one game run in the detail panel.
   async function ptShow(game, runId, quiet) {
     clearTimeout(ptTimer);
     let r = null;
@@ -2045,6 +2149,7 @@
     if (changed || !quiet) ptPictures(r);
     if (r.state === 'playing' && current === 'play') ptTimer = setTimeout(() => ptRead(true), 2000);
   }
+  // Reads the play tester's runs and draws them.
   async function ptRead(quiet) {
     $('pt-err').hidden = true;
     try { pt = await invoke('playtest_view'); } catch (err) { $('pt-err').textContent = String(err); $('pt-err').hidden = false; return; }
@@ -2059,6 +2164,7 @@
     const pick = ptOpen && quiet ? ptOpen : (pt.latest || pt.runs[0]);
     if (pick) ptShow(pick.game, pick.runId, quiet);
   }
+  // Hooks up the play tester's filters and buttons.
   function wirePlay() {
     ['pt-game', 'pt-verdict'].forEach((id) => $(id).addEventListener('change', () => { ptAt = 0; ptList(); }));
     $('pt-prev').addEventListener('click', () => { ptAt = Math.max(0, ptAt - 1); ptList(); });
@@ -2079,6 +2185,7 @@
   const LM_PAGE = 15;
   let lm = null, lmAt = 0, lmPick = null, lmTimer = 0, lmMap = null, lmPos = {}, lmFlat = store.get('lm.flat') ? store.get('lm.flat') === '1' : store.get('set.3d') === '0';
   const lmSt = (n) => LM_STATE[n.state] || LM_STATE.idle;
+  // The logic map nodes and links left after the state filter.
   function lmShown() {
     const only = $('lm-only').value;
     let nodes = lm.nodes;
@@ -2092,6 +2199,7 @@
     const have = new Set(nodes.map((n) => n.id));
     return { nodes, links: links.filter((l) => have.has(l.from) && have.has(l.to)) };
   }
+  // Places the logic map's nodes in layers by how they link.
   function lmLayout(nodes, links, W, H) {
     const ids = nodes.map((n) => n.id).sort(), p = {};
     ids.forEach((id, i) => { if (lmPos[id]) { p[id] = { ...lmPos[id] }; return; } const a = i * 2.39996, r = 28 * Math.sqrt(i + 1); p[id] = { x: W / 2 + r * Math.cos(a), y: H / 2 + r * Math.sin(a) }; });
@@ -2114,6 +2222,7 @@
     }
     lmPos = p;
   }
+  // Draws the flat logic map into its SVG.
   function lmFlatDraw(g) {
     const NS = 'http://www.w3.org/2000/svg', W = 960, H = 520;
     const el = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
@@ -2137,6 +2246,7 @@
       svg.appendChild(one);
     });
   }
+  // Draws the logic map, flat or in 3D.
   async function lmDraw() {
     const g = lmShown();
     $('lm-3d').setAttribute('aria-pressed', String(!lmFlat)); $('lm-flat').setAttribute('aria-pressed', String(lmFlat));
@@ -2154,7 +2264,9 @@
       lmDraw();
     }
   }
+  // Picks or unpicks one node and redraws its details.
   function lmChoose(id) { lmPick = lmPick === id ? null : id; lmDraw(); lmDetail(); lmRows(); }
+  // Shows the picked node's details.
   function lmDetail() {
     const n = lmPick && lm.nodes.find((x) => x.id === lmPick);
     $('lm-detail').hidden = !n; if (!n) return;
@@ -2171,6 +2283,7 @@
     });
     if (!l.children.length) { const li = document.createElement('li'); li.textContent = 'No links: it stands alone.'; l.appendChild(li); }
   }
+  // Draws the logic map's table of nodes.
   function lmRows() {
     const rank = (n) => (n.state === 'fail' ? 0 : n.state === 'running' ? 1 : 2);
     const list = lmShown().nodes.slice().sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
@@ -2191,6 +2304,7 @@
     $('lm-page').textContent = 'Page ' + (lmAt + 1) + ' of ' + pages;
     $('lm-prev').disabled = lmAt === 0; $('lm-next').disabled = lmAt >= pages - 1;
   }
+  // Draws the logic map's title line and counts.
   function lmTop() {
     const r = lm.run, c = lm.counts;
     const t = $('lm-title'); t.replaceChildren();
@@ -2204,6 +2318,7 @@
     Object.values(LM_STATE).forEach(([col, name]) => { const li = document.createElement('li'); const sw = document.createElement('span'); sw.className = 'lm-sw'; sw.style.background = col; li.append(sw, name); lg.appendChild(li); });
     [['feeds', 'Feeds on (arrow)'], ['shares', 'Reads the same files']].forEach(([k2, name]) => { const li = document.createElement('li'); const sw = document.createElement('span'); sw.className = 'lm-key ' + k2; li.append(sw, name); lg.appendChild(li); });
   }
+  // Reads the run's logic map and draws it.
   async function lmRead() {
     clearTimeout(lmTimer);
     $('lm-err').hidden = true;
@@ -2214,6 +2329,7 @@
     setTimeout(() => botSum('map', 'scan', lm.run && lm.run.state === 'running' ? 'A run is going right now' + (lm.run.running ? ': ' + lm.run.running : '') + '. I will keep the map moving.' : 'Here is how your checks tie together. Tap any one for its details.'), 1200);
     if (lm.run && lm.run.state === 'running' && current === 'map') lmTimer = setTimeout(lmRead, 2000);
   }
+  // Hooks up the logic map's filter and refresh.
   function wireMap() {
     $('lm-only').addEventListener('change', () => { lmAt = 0; lmDraw(); lmRows(); });
     $('lm-shares').addEventListener('change', () => lmDraw());
@@ -2226,6 +2342,7 @@
 
   // VR mode: a look (bigger text and targets) kept in this computer's settings, shared by popped windows
   const vrOn = () => store.get('set.vr') === '1';
+  // Turns VR mode's larger controls on or off.
   function vrApply() { document.body.classList.toggle('vr', vrOn()); }
 
   // SECURITY (Goliath, 2026-12-11: "self healing", "a security tab for self scanning all runs and itself", "cool charts
@@ -2242,6 +2359,7 @@
     const td = (t) => { const c = document.createElement('td'); c.textContent = t == null ? '' : String(t); return c; };
     const row = (...cells) => { const r = document.createElement('tr'); r.append(...cells.map((c) => c instanceof Node ? c : td(c))); return r; };
     const when = (at) => at ? new Date(at * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    // Switches the Security tab and draws it.
     function setTab(t, focus) {
       tab = t;
       document.querySelectorAll('.sec__tabs [role="tab"]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
@@ -2256,6 +2374,7 @@
         if (k) { e.preventDefault(); setTab(all[(i + k + all.length) % all.length].dataset.tab, true); }
       });
     });
+    // Draws a row of filter chips and marks the current one.
     function chips(box, items, cur, pick) {
       box.replaceChildren(...items.map(([v, label]) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'area'; b.textContent = label;
@@ -2266,6 +2385,7 @@
     // number takes you to the tab that shows it, and a failed check there says what to do, with a button where the app
     // can do it.
     function issueTab(t) { return !t ? null : t.self_bad ? 'self' : t.run_hits ? 'runs' : (t.critical + t.high) ? 'os' : null; }
+    // Draws the Security tab's number tiles.
     function kpis() {
       const t = view && view.last && view.last.totals;
       const ch = t ? t.critical + t.high : 0;
@@ -2289,6 +2409,7 @@
         return li;
       }));
     }
+    // Draws Security's charts over time.
     function charts() {
       const hist = ((view && view.history) || []).slice(-12);
       const days = hist.map((h) => ({ day: new Date(h.at * 1000).toISOString().slice(0, 10), h }));
@@ -2313,6 +2434,7 @@
       bars($('sec-heal'), out, [{ cls: 'sev-l', value: (d) => d.n }], (d) => d.n + ' restarts or repairs');
       feed3d('sec-heal', out.map((d) => ({ label: shortDay(d.day), parts: [{ v: d.n, color: '#9a86f5' }] })));
     }
+    // Draws Security's watched services table.
     function services() {
       const list = (health && health.services) || [];
       $('sec-svc').replaceChildren(...list.map((s) => {
@@ -2332,6 +2454,7 @@
         act: async () => { await invoke('speech_remove'); await invoke('speech_install'); } },
       'Settings': { say: 'The settings file could not be read. The app puts back its last good copy by itself at the next check: press Scan now.', label: 'Scan now', act: async () => {} },
     };
+    // Draws Security's self check list and roll back buttons.
     function self() {
       rollbacks();
       const c = (view && view.last && view.last.checks) || [];
@@ -2378,6 +2501,7 @@
         return li;
       }));
     }
+    // Draws Security's package advisories and package list.
     function os() {
       const L = view && view.last;
       const adv = (L && L.advisories) || [], pk = (L && L.packages) || [];
@@ -2396,12 +2520,14 @@
       }));
       if (!rows.length) $('sec-os').replaceChildren(row(osShow === 'adv' && L && !L.osv_error ? 'None: no advisory affects these versions.' : 'Nothing to show.', '', '', '', '', ''));
     }
+    // Draws Security's run log key findings.
     function runs() {
       const L = view && view.last; const r = (L && L.runs) || [];
       $('sec-runs-sum').textContent = !L ? 'No scan yet.' : L.totals.run_files + ' run files read' + (L.vault_checked ? ', vault keys included' : ' (open the vault before a scan to look for your own keys too)') + ': ' + (r.length ? r.length + ' findings.' : 'no keys found.');
       const [a, b] = pager($('sec-runs-pg'), r.length, runPg, runs, 'findings');
       $('sec-runs').replaceChildren(...(r.length ? r.slice(a, b).map((x) => row(x.project, x.file, x.line, x.kind)) : [row('Nothing found.', '', '', '')]));
     }
+    // Draws Security's event log with its filter.
     function log() {
       const ev = ((health && health.events) || []).filter((e) => logShow === 'all' || e.service === logShow);
       const parts = [...new Set(((health && health.events) || []).map((e) => e.service))].sort();
@@ -2436,6 +2562,7 @@
       agentSaid[a.id] = open ? ['1', 'The vault is open. Type your NEXT 2FA Auth Code (the one you used to open it will not work twice), then press the button again.'] : ['0', 'The vault is still closed, so nothing was changed.'];
       agents(); $('ag-code').focus();
     });
+    // Runs an action that needs the vault open and a code.
     async function withCode(a, run) {
       let open = false; try { open = (await invoke('vault_status')).open; } catch (e) { /* shown below */ }
       if (!open) { afterVault = a; openVault(); return; }
@@ -2443,6 +2570,7 @@
       if (!/^\d{6}$/.test(code)) { agentSaid[a.id] = ['0', 'Type your 2FA Auth Code in the box above first.']; agents(); $('ag-code').focus(); return; }
       run(code);
     }
+    // Draws the agent connection cards with their lights.
     async function agents() {
       let list;
       try { list = await invoke('agent_connect_view'); } catch (err) { $('sec-agents').textContent = String(err); return; }
@@ -2485,7 +2613,7 @@
     }
     // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
     const RESTART = {
-      claude: ['Right-click the Claude icon by the clock (in the taskbar\'s hidden icons if you do not see it) and press Quit. Closing the window is not enough.', 'Open Claude again from the Start menu.'],
+      claude: ['Quit Claude fully: in its window open the menu at the top left, then File, then Exit. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press End task. Closing the window is not enough.', 'Open Claude again from the Start menu.'],
       codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
       gemini: ['Close every Gemini CLI session that is running (type /quit, or close its terminal).', 'Start gemini again. Type /mcp: dreamsuite-keys should be listed.'],
       lmstudio: ['Quit LM Studio fully (its icon by the clock, then Quit).', 'Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat\'s tools.'],
@@ -2495,6 +2623,7 @@
       const li = document.createElement('li'); li.dataset.s = 'work'; li.textContent = text; $('ag-flow').append(li);
       return (state, more, whole) => { li.dataset.s = state; if (whole) li.textContent = whole; else if (more) li.textContent = text + ': ' + more; };
     }
+    // Runs Connect, Disconnect or Test for one agent with its robot flow.
     async function flow(a, cmd, args) {
       const d = $('ag-restart');
       const connect = cmd === 'agent_connect';
@@ -2556,6 +2685,7 @@
         return p;
       }));
     }
+    // Hooks up the agent connection buttons.
     function wireConnect() {
       const d = $('connect-dlg');
       $('sec-keys-how').addEventListener('click', () => { $('connect-say').textContent = ''; d.showModal(); });
@@ -2582,6 +2712,7 @@
     let kv = null;
     const OUT = { done: ['Done', 'ok'], failed: ['Failed', 'bad'], refused: ['Refused', ''] };
     document.addEventListener('linetab', (e) => { if (e.detail === 'keys') keys(); });
+    // Draws Keys and vault's actions, paused agents and audit log.
     async function keys() {
       try { kv = await invoke('key_view'); } catch (err) { kv = null; $('sec-keys-acts').replaceChildren(row(String(err), '', '', '')); return; }
       $('sec-keys-acts').replaceChildren(...kv.actions.map((a) => row(a.title, a.key, a.confirm === 'code' ? 'Code each time' : 'Code, or 30 minutes for that agent', a.what)));
@@ -2614,6 +2745,7 @@
       try { await invoke('key_mail_set', { from: $('km-from').value, to: $('km-to').value, code: $('km-code').value }); say.textContent = 'Saved.'; $('km-code').value = ''; }
       catch (err) { say.textContent = String(err); }
     });
+    // Draws the auto patch switch and update list.
     function patch() {
       if (!view) return;
       $('sec-patch').checked = !!view.auto_patch;
@@ -2629,6 +2761,7 @@
       try { const v = await invoke('app_update_install'); if (!v) $('sec-app-up').textContent = 'No newer app is out.'; } catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
       $('sec-app-now').disabled = false;
     });
+    // Draws Security's header shields and last scan line.
     function head() {
       patch();
       const t = view && view.last && view.last.totals;
@@ -2640,11 +2773,13 @@
       $('sec-when').textContent = t ? 'Last scan ' + when(t.at) : '';
       $('sec-scan').disabled = !!busy;
     }
+    // Draws the Security screen's current tab.
     function draw() {
       head();
       if (tab === 'over') { kpis(); charts(); } else if (tab === 'svc') services(); else if (tab === 'self') self();
       else if (tab === 'os') os(); else if (tab === 'runs') runs(); else if (tab === 'keys') keys(); else log();
     }
+    // Reads the security and health views and redraws Security.
     async function read() {
       try { [view, health] = await Promise.all([invoke('security_view'), invoke('health_view')]); $('sec-err').hidden = true; }
       catch (err) { $('sec-err').textContent = String(err); $('sec-err').hidden = false; }
@@ -2665,6 +2800,7 @@
     setTab(['over', 'svc', 'self', 'os', 'runs', 'log'].includes(saved) ? saved : 'over');
   }
 
+  // Starts a popped out window showing just one view.
   async function startPop(view) {
     document.body.classList.add('pop');
     vrApply();
@@ -2677,6 +2813,7 @@
     go(view);
     $('popbar').hidden = false;
     const sel = $('pop-screen');
+    // Lists the screens for the pop out window picker.
     async function screens() {
       try {
         const list = await invoke('screens_list');
@@ -2700,6 +2837,7 @@
     curtain(); setInterval(curtain, 5000);
   }
 
+  // Starts the window: reads app info, wires every view, shows setup or the studio.
   async function start() {
     if (!invoke) { setState('bad', 'No app bridge'); return; }
     if (POP) { startPop(POP); return; }
@@ -2729,6 +2867,7 @@
     // AN AGENT ASKS TO USE A KEY (keyhand.rs): the card shows the oldest waiting request; a yes needs a fresh code.
     const ka = $('keyask');
     let kaNow = null;
+    // Shows the next waiting agent key ask, if any.
     async function kaShow() {
       let asks = [];
       try { asks = await invoke('key_asks'); } catch (err) { asks = []; }
@@ -2741,6 +2880,7 @@
       $('ka-err').hidden = true; $('ka-code').value = '';
       ka.hidden = false; $('ka-code').focus();
     }
+    // Answers the shown key ask yes or no, with a code where needed.
     async function kaAnswer(yes) {
       if (!kaNow) return;
       try { await invoke('key_answer', { id: kaNow.id, yes, session: yes && $('ka-session').checked, code: yes ? $('ka-code').value : '' }); kaShow(); }

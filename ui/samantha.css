@@ -34,6 +34,7 @@
 .sam__msg--me { align-self: flex-end; background: linear-gradient(135deg, #ffd9f1, #d9ccff 55%, #c2fff6); color: #1a1040; border-top-right-radius: 4px; }
 .sam__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .sam__chip, .sam__read { margin: 0; padding: 5px 10px; font-size: 13px; border-radius: 999px; border: 1px solid rgba(143, 240, 228, .55); color: var(--teal); background: rgba(143, 240, 228, .06); }
+.sam__step { margin: 0 0 4px; font: 700 13px/1.4 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .03em; color: var(--teal); }
 .sam__read { margin-top: 4px; border-color: rgba(255, 214, 138, .6); color: #ffd68a; background: rgba(255, 214, 138, .06); }
 .sam__typing { display: inline-block; width: 36px; height: 14px; background: radial-gradient(circle 3px, var(--quiet) 98%, transparent) 0 50% / 12px 14px repeat-x; animation: sam-dots 1s linear infinite; }
 .sam__ask { display: flex; gap: 8px; padding: 12px 14px 6px; border-top: 1px solid var(--edge); }

@@ -15,6 +15,9 @@
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="missions.js" defer></script>
+  <script src="briefings.js" defer></script>
+  <script src="brief.js" defer></script>
 </head>
 <body class="shell">
   <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
@@ -27,6 +30,7 @@
       </div>
     </div>
     <button type="button" class="tb__search" id="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search sections, rules, releases</span><kbd>Ctrl K</kbd></button>
+    <label class="tb__mission" id="tb-mission" hidden title="The mission every screen shows"><span class="tb__mission-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="sr">Mission</span><select id="mission-pick"></select></label>
     <div class="drivebar" id="drivebar" data-level="busy" hidden>
       <div class="drivebar__head"><span class="drivebar__t">Drive storage</span><span class="drivebar__m" id="drive-mount"></span><span class="drivebar__state" id="drive-state"></span></div>
       <div class="drivebar__track" role="meter" id="drive-meter" aria-label="Free space on the workspace's drive" aria-valuemin="0" aria-valuemax="100"><span id="drive-fill"></span></div>
@@ -60,6 +64,8 @@
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-over" data-grp="over"><span>Overview</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-over">
         <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
+        <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
+        <button type="button" class="nav__b" data-go="brief" data-tone="teal" title="Mission Briefing"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h12v18H6z"/><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3M15 16l1.5 1.5L19 15"/></svg></span><span class="nav__l">Mission Briefing</span></button>
         <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs and the line</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -605,6 +611,65 @@
           </div>
         </div>
       </section>
+      <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
+        <h2 class="sr" id="missions-h">Missions</h2>
+        <!-- MISSIONS (Goliath, 2026-12-13): each project is a ship docked in its own bay; the robot guides. -->
+        <div class="hangar">
+          <div class="hangar__bot" id="mi-bot">
+            <span class="hangar__robot" id="mi-robot"></span>
+            <div class="hangar__say" role="status" aria-live="polite">
+              <p class="hangar__line" id="mi-say">Checking the hangar.</p>
+            </div>
+          </div>
+          <form class="card form dock" id="mi-adopt" hidden>
+            <h3>Dock your project as its first mission</h3>
+            <p>Your project sits loose in the workspace's <code>projects</code> folder: <span id="mi-loose"></span>. Name it and I move it, as it is, into a mission folder of its own. Nothing is copied or changed, and if any part cannot move, everything goes back.</p>
+            <div class="dock__row">
+              <label>Mission name <input id="mi-adopt-name" maxlength="60" required placeholder="Shadows of the Corn"></label>
+              <label>What it is for <input id="mi-adopt-purpose" maxlength="200" placeholder="Browser game with a server"></label>
+              <label>GitHub repository <input id="mi-adopt-repo" maxlength="200" placeholder="Found from the project's git settings, or owner/name"></label>
+            </div>
+            <p class="hint">Close any editor, terminal or run that has the project open first. The Admin Console must be stopped.</p>
+            <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
+          </form>
+          <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
+          <section class="card launch" id="mi-launch" aria-labelledby="mi-launch-h" hidden>
+            <div class="launch__head">
+              <h3 id="mi-launch-h">Launch checklist</h3>
+              <span class="launch__n" id="mi-launch-n"></span>
+              <button type="button" class="ghost" id="mi-train">Train with Samantha</button>
+            </div>
+            <p class="hint">Every mission starts from DreamSuite's starter pack: the AI's rules (<code>AGENTS.md</code>), its start-up checklist (<code>docs/STARTUP.md</code>), the documents to fill in and the security basics. Point your AI agent at <code>docs/STARTUP.md</code>; this list follows what is really in the folder.</p>
+            <ol class="launch__steps" id="mi-steps"></ol>
+            <div class="launch__acts">
+              <form class="form launch__purpose" id="mi-purpose"><label>Purpose <input id="mi-purpose-in" maxlength="200" placeholder="What this mission is for"></label><button type="submit" class="ghost">Save</button></form>
+              <button type="button" class="ghost" id="mi-starter">Add the starter pack</button>
+              <form class="form launch__approve" id="mi-approve"><label>2FA Auth Code <input id="mi-approve-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Approve start-up</button></form>
+            </div>
+          </section>
+          <form class="card form dock dock--new" id="mi-new">
+            <div class="dock__head"><img class="dock__pad" src="mc/pad.webp" alt=""><h3 class="bay__name">Launch a new mission</h3></div>
+            <label class="dock__f"><span>Start</span><select id="mi-new-kind">
+              <option value="blank">Blank</option>
+              <option value="hello-harness">Hello Harness</option>
+              <option value="captains-log">Captain's Log</option>
+              <option value="asteroid-run">Asteroid Run</option>
+            </select></label>
+            <p class="hint dock__kind" id="mi-new-kind-hint">Your own project. The AI fills in the start-up docs with you before any code.</p>
+            <label class="dock__f"><span>Name</span><input id="mi-new-name" maxlength="60" required placeholder="Notes API"></label>
+            <label class="dock__f"><span>For</span><input id="mi-new-purpose" maxlength="200" placeholder="A small web API"></label>
+            <label class="dock__f"><span>GitHub</span><input id="mi-new-repo" maxlength="200" placeholder="owner/name"></label>
+            <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
+          </form>
+        </div>
+      </section>
+      <section class="view brief-view" data-view="brief" aria-labelledby="brief-h" hidden>
+        <h2 class="sr" id="brief-h">Mission Briefing</h2>
+        <div class="brief">
+          <nav class="brief__list" id="brief-list" aria-label="Releases"></nav>
+          <article class="brief__doc" id="brief-doc" aria-live="polite"></article>
+        </div>
+      </section>
       <section class="view settings" data-view="settings" aria-labelledby="settings-h" hidden>
         <h2 class="sr" id="settings-h">Settings</h2>
         <!-- Two columns that stack on their own, so a short card never leaves a hole beside a tall one (Goliath,
@@ -785,7 +850,7 @@
         <li>Open Claude's settings file in Notepad: press the Windows key and R together, paste <code>notepad "%APPDATA%\Claude\claude_desktop_config.json"</code> and press Enter (say Yes if Notepad offers to make it). In Claude itself the same file opens from Settings, Desktop app (Developer, Edit Config in older versions).</li>
         <li>If the file is empty or only <code>{}</code>, replace it with this. If it already has <code>"mcpServers"</code>, copy only the <code>"dreamsuite-keys": {...}</code> part into it, with a comma after the entry before it:
           <div class="connect__code"><pre id="cn-desk"></pre><button type="button" class="ghost" data-copy="cn-desk">Copy</button></div></li>
-        <li>Save the file. Quit Claude fully (right-click its icon by the clock, then <strong>Quit</strong>) and open it again.</li>
+        <li>Save the file. Quit Claude fully: in its window open the &#9776; menu at the top left, then <strong>File</strong>, <strong>Exit</strong>. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press <strong>End task</strong>. Then open it again from the Start menu.</li>
         <li>In a new chat, press the <strong>+</strong> at the bottom left of the message box, then <strong>Connectors</strong>: <strong>dreamsuite-keys</strong> is listed. If not, the reason is in <code>%APPDATA%\Claude\logs\mcp-server-dreamsuite-keys.log</code>.</li>
       </ol>
     </div>

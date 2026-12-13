@@ -10,6 +10,9 @@
 //! the authenticator code guards the app's doors (opening the vault, saving or removing a key, and every sensitive step
 //! later phases add). Codes are never accepted twice. After 3 wrong tries each new try waits longer (up to 5 minutes).
 //! An open vault locks itself after 15 minutes without use. Keys and the derived key are wiped from memory on lock.
+//! Flow: lib.rs vault_* commands call status, create, unlock, set, remove and lock here; every change seals the whole file
+//! again with a fresh nonce; keyhand.rs borrows one key at a time for one agent action.
+//! Works with: lib.rs (commands), totp.rs (2FA codes), quick.rs (Windows Hello unlock), keyhand.rs (agent actions).
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -42,6 +45,7 @@ struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, Strin
     #[serde(default)] recovery: Vec<String> }
 
 impl Drop for Data {
+    /// Wipes the open vault's keys from memory when it is dropped.
     fn drop(&mut self) {
         self.totp.zeroize();
         for v in self.keys.values_mut() { v.zeroize(); }
@@ -74,6 +78,7 @@ pub struct Enrol {
     #[serde(default)] pub recovery: Vec<String>,
 }
 
+/// The current time in seconds since 1970, for unlock waits and stamps.
 fn now_unix() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
 /// A new passphrase (Goliath, 2026-12-12: "a way to prevent from the weird special character from being allowed"):
@@ -106,12 +111,14 @@ fn recovery_codes() -> Result<(Vec<String>, Vec<String>), String> {
     Ok((shown, kept))
 }
 
+/// Hashes a recovery code so the file never holds the code itself.
 fn recovery_hash(c: &str) -> String {
     use sha2::{Digest, Sha256};
     let norm: String = c.chars().filter(|x| x.is_ascii_alphanumeric()).map(|x| x.to_ascii_uppercase()).collect();
     hex::encode(Sha256::digest(norm.as_bytes()))
 }
 
+/// Makes the 2FA enrolment (secret, QR text and hashed recovery codes) for a new or reset vault.
 fn enrol_for(b32: &str, account: &str, recovery: Vec<String>) -> Result<Enrol, String> {
     let uri = totp::uri(b32, account);
     let qr = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| format!("QR code: {e}"))?;
@@ -120,6 +127,7 @@ fn enrol_for(b32: &str, account: &str, recovery: Vec<String>) -> Result<Enrol, S
     Ok(Enrol { secret: b32.to_string(), uri, qr_size, qr: modules, recovery })
 }
 
+/// Stretches the passphrase with Argon2id into the 32-byte key that seals the vault.
 pub(crate) fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
     let params = Params::new(kdf.m_kib, kdf.t, kdf.p, Some(32)).map_err(|e| format!("vault settings: {e}"))?;
     let mut out = Zeroizing::new([0u8; 32]);
@@ -129,34 +137,42 @@ pub(crate) fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<
     Ok(out)
 }
 
+/// The extra sealed data that binds the header settings and salt to the sealed body.
 fn aad(kdf: Kdf, salt_hex: &str) -> Vec<u8> {
     format!("{FORMAT}|1|argon2id|{}|{}|{}|{salt_hex}", kdf.m_kib, kdf.t, kdf.p).into_bytes()
 }
 
+/// Fills an array with random bytes from the operating system, or fails clearly.
 fn random<const N: usize>() -> Result<[u8; N], String> {
     let mut b = [0u8; N];
     getrandom::fill(&mut b).map_err(|e| format!("no secure random numbers: {e}"))?;
     Ok(b)
 }
 
+/// True when a key name is safe: capital letters, digits and underscores only.
 pub(crate) fn valid_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 64 && n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
         && !n.starts_with(|c: char| c.is_ascii_digit())
 }
 
 impl Vault {
+    /// Makes a vault handle for this file with the standard Argon2id settings.
     pub fn new(path: PathBuf) -> Self { Self::with_kdf(path, KDF) }
     /// Where quick unlock (quick.rs) keeps its wrapped copies: beside the vault file.
     pub fn quick_path(&self) -> PathBuf { self.path.with_file_name(crate::quick::FILE) }
+    /// Makes a vault handle with chosen Argon2id settings (smaller ones only in tests).
     pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self { Vault { path, kdf, open: None, pending: None, fails: 0, wait_until: None } }
 
+    /// Locks the vault when it has been idle longer than the idle limit.
     fn idle_check(&mut self) { if self.open.as_ref().map(|o| o.last.elapsed() > IDLE).unwrap_or(false) { self.lock(); } }
 
+    /// Seconds left before another unlock try is allowed after failed tries.
     fn waiting(&self) -> u64 {
         // Rounded up: a wait of 0.4 s still says 1 s, so a short wait is never reported as none.
         self.wait_until.map(|w| { let d = w.saturating_duration_since(Instant::now()); d.as_secs() + u64::from(d.subsec_nanos() > 0) }).unwrap_or(0)
     }
 
+    /// Counts a failed try, sets the next wait and returns the message to show.
     fn failed(&mut self) -> String {
         self.fails += 1;
         if self.fails >= 3 {
@@ -166,11 +182,13 @@ impl Vault {
         } else { "That did not match.".to_string() }
     }
 
+    /// Refuses an unlock while the wait after failed tries is still running.
     fn gate(&self) -> Result<(), String> {
         let w = self.waiting();
         if w > 0 { Err(format!("Too many wrong tries. Try again in {w} s.")) } else { Ok(()) }
     }
 
+    /// What the screen shows about the vault: exists, open, key names and any wait.
     pub fn status(&mut self) -> Status {
         self.idle_check();
         Status {
@@ -213,6 +231,7 @@ impl Vault {
         Ok(())
     }
 
+    /// Opens the vault file and reads its salt, refusing a file that is too short.
     fn read_file(&self) -> Result<(File, [u8; 16]), String> {
         let raw = std::fs::read_to_string(&self.path).map_err(|_| "No vault yet. Make one first.".to_string())?;
         let f: File = serde_json::from_str(&raw).map_err(|_| "The vault file is damaged.".to_string())?;
@@ -222,6 +241,7 @@ impl Vault {
         Ok((f, salt))
     }
 
+    /// Opens the vault with the passphrase and a fresh 2FA Auth Code.
     pub fn unlock(&mut self, pass: &str, code: &str) -> Result<(), String> {
         self.gate()?;
         let (f, salt) = self.read_file()?;
@@ -243,6 +263,7 @@ impl Vault {
         self.open.as_ref().map(|o| Zeroizing::new(*o.key))
     }
 
+    /// Unseals the vault with a derived key and checks the 2FA code before keeping it open.
     fn open_with(&mut self, f: File, salt: [u8; 16], key: Zeroizing<[u8; 32]>, code: &str) -> Result<(), String> {
         let nonce = hex::decode(&f.nonce).map_err(|_| "The vault file is damaged.")?;
         let ct = hex::decode(&f.ct).map_err(|_| "The vault file is damaged.")?;
@@ -331,6 +352,7 @@ impl Vault {
         match std::fs::remove_file(&self.path) { Ok(()) => Ok(()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(e) => Err(format!("cannot delete the vault: {e}")) }
     }
 
+    /// Shuts the vault and wipes its keys from memory.
     pub fn lock(&mut self) { self.open = None; self.pending = None; }
 
     /// A sensitive step: the vault must be open and a fresh authenticator code must match.
@@ -345,6 +367,7 @@ impl Vault {
         }
     }
 
+    /// Adds or changes one key, after a fresh 2FA Auth Code, and saves the vault.
     pub fn set(&mut self, name: &str, value: &str, code: &str) -> Result<(), String> {
         if !valid_name(name) { return Err("A key's name is capitals, digits and _ (like GITHUB_TOKEN), up to 64.".into()); }
         if value.is_empty() || value.len() > VALUE_MAX { return Err("A key's value must be 1 to 16,384 bytes.".into()); }
@@ -357,6 +380,7 @@ impl Vault {
         r
     }
 
+    /// Removes one key, after a fresh 2FA Auth Code, and saves the vault.
     pub fn remove(&mut self, name: &str, code: &str) -> Result<(), String> {
         self.step_up(code)?;
         let o = self.open.as_mut().expect("open after step_up");
@@ -376,6 +400,7 @@ impl Vault {
         o.data.keys.get(name).map(|v| f(v))
     }
 
+    /// Seals the whole vault again under a fresh nonce and writes it atomically.
     fn save(&self, o: &Open) -> Result<(), String> {
         let salt_hex = hex::encode(o.salt);
         let nonce: [u8; 12] = random()?;

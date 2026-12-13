@@ -10,6 +10,9 @@
 // platform the app ships on.
 //
 //   node tools/speech-pins.mjs [--cache DIR]
+// Flow: download each speech file once into a cache, hash it (and every file inside a package), then write the pins
+// file the app checks every download against.
+// Works with: src-tauri/speech-pins.json, src-tauri/src/speech.rs.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -88,6 +91,7 @@ const args = process.argv.slice(2);
 const cache = args.includes('--cache') ? path.resolve(args[args.indexOf('--cache') + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), 'speech-pins-'));
 fs.mkdirSync(cache, { recursive: true });
 
+// Downloads one speech file into the cache unless it is already there.
 async function fetchOnce(src) {
   const file = path.join(cache, path.basename(new URL(src.url).pathname));
   if (!fs.existsSync(file)) {
@@ -104,6 +108,7 @@ async function fetchOnce(src) {
   return { file, buf };
 }
 
+// Lists every file inside a downloaded npm package with its hash.
 function tgzFiles(file) {
   const dir = fs.mkdtempSync(path.join(cache, 'x-'));
   execFileSync('tar', ['xzf', file, '-C', dir]);

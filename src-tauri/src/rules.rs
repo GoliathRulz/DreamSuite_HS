@@ -2,6 +2,9 @@
 //! Read from the bundled kit's LESSONS.md (its areas and every rule's id and title) and the "Before you call it done"
 //! checklist, only after the whole kit passes its manifest check. Read only: changing a rule is the Rules studio's job
 //! (Phase 2), as a reviewed change.
+//! Flow: kit_rules in lib.rs reads the checked kit's LESSONS.md here and returns areas, rules and the done list for
+//! the Rules screen.
+//! Works with: lib.rs (kit_rules), manifest.rs, ui/app.js (Rules).
 
 use serde::Serialize;
 use std::path::Path;
@@ -16,6 +19,7 @@ pub struct Area { pub letter: String, pub title: String, pub rules: Vec<Rule> }
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Rules { pub areas: Vec<Area>, pub done_checklist: Vec<String> }
 
+/// Reads the lessons file's areas, rule ids and titles and the done checklist.
 pub fn parse(text: &str) -> Rules {
     let mut areas: Vec<Area> = Vec::new();
     let mut done: Vec<String> = Vec::new();
@@ -85,6 +89,7 @@ pub fn parse(text: &str) -> Rules {
     Rules { areas, done_checklist: done }
 }
 
+/// Reads and parses the kit's lessons file.
 pub fn read(kit: &Path) -> Result<Rules, String> {
     crate::manifest::verify(kit)?;
     let text = std::fs::read_to_string(kit.join("LESSONS.md")).map_err(|e| format!("cannot read the kit's LESSONS.md: {e}"))?;

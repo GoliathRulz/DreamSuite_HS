@@ -1,3 +1,5 @@
+# Flow: check the model hashes, then speak each line of the script with af_heart at 0.94 into a WAV file.
+# Works with: tools/samantha-voice.mjs.
 """Narration in the standard voice (docs/VOICE-STANDARD.md).
 
 Reads a plain text script (paragraphs separated by a blank line), speaks each paragraph with Kokoro

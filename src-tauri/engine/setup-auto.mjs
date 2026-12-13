@@ -7,6 +7,9 @@
 //
 // It listens on nothing: the kit's handler is called in this process with requests built here. It never asks for,
 // writes or prints a password, a key or a token. Prints one line of JSON: { did: [...], steps: [...] }.
+// Flow: lib.rs runs it with the bundled Node; it calls the kit's setup handler step by step and prints what it did
+// and the steps' states as JSON.
+// Works with: lib.rs (setup_run), kit start.mjs createSetup, ui/app.js (Set it up).
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -22,6 +25,7 @@ const PORT = 1; // never listened on: only the Host header the kit's handler exp
 const app = createSetup({ target, port: PORT });
 let cookie = '';
 
+// Sends one request to the kit's setup handler in this process and returns its answer.
 function call(method, url, body) {
   return new Promise((resolve) => {
     const req = new EventEmitter();
@@ -86,6 +90,7 @@ if (job.proof) {
 }
 finish();
 
+// Prints what was done and every step's state as JSON, then exits.
 function finish() {
   let list = [];
   try { list = steps(target); } catch (err) { list = []; }

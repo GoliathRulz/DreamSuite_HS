@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>{{NAME}}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>{{NAME}}</h1>
+    <p class="how">Arrow keys or WASD to fly, tap a side on a phone. Dodge the asteroids: each one that passes scores 10.</p>
+    <canvas id="sky" width="480" height="640" aria-label="The asteroid field"></canvas>
+    <p id="score" role="status">Score 0</p>
+  </main>
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>

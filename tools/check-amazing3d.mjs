@@ -2,6 +2,8 @@
 // pins (tools/amazing3d.lock.json), so a new Amazing3D version is never missed. Reads the tags only (git ls-remote).
 //
 //   node tools/check-amazing3d.mjs
+// Flow: read the pinned tag, list the public repository's tags, fail when a newer plain vX.Y.Z exists.
+// Works with: tools/amazing3d.lock.json, tools/sync-kit.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

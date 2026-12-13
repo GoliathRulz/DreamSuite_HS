@@ -9,6 +9,9 @@
 //! What is checked before anything downloaded is used (install comes in its own change):
 //! every file must be in the release's `SHA256SUMS` and match it, nothing extra, and (once the owner's key is set)
 //! `SHA256SUMS` itself must carry a minisign signature from that key.
+//! Flow: check asks the GitHub API for each fixed source's newest plain vX.Y.Z tag, compares it with what is
+//! installed and with Later choices, and returns the items the banner shows; install.rs does the install.
+//! Works with: lib.rs (updates_check and friends), install.rs, ui/app.js (the updates banner).
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -31,6 +34,7 @@ pub const SOURCES: [Source; 3] = [
     Source { id: "rules", name: "Rules package (RHE)", repo: "GoliathRulz/Reactive_Harness_Engineering", kind: "tags" },
 ];
 
+/// Finds one of the fixed update sources by its id.
 pub fn source(id: &str) -> Option<&'static Source> {
     SOURCES.iter().find(|s| s.id == id)
 }
@@ -40,6 +44,7 @@ pub fn source(id: &str) -> Option<&'static Source> {
 pub struct Version(pub u64, pub u64, pub u64);
 
 impl Version {
+    /// Reads a plain X.Y.Z or vX.Y.Z version, refusing anything else.
     pub fn parse(text: &str) -> Option<Version> {
         let t = text.trim();
         let t = t.strip_prefix('v').unwrap_or(t);
@@ -56,6 +61,7 @@ impl Version {
 }
 
 impl std::fmt::Display for Version {
+    /// Writes the version as X.Y.Z.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}.{}.{}", self.0, self.1, self.2) }
 }
 
@@ -78,6 +84,7 @@ pub struct Item {
     pub error: Option<String>,
 }
 
+/// Builds one banner item from what is installed, the latest version and any Later choice.
 pub fn item(src: &Source, installed: Option<Version>, latest: Option<Version>, deferred: Option<&str>, error: Option<String>) -> Item {
     let newer = match (installed, latest) {
         (Some(i), Some(l)) => l > i,
@@ -163,6 +170,7 @@ pub fn verify_sig(data: &[u8], sig_b64: &str, pubkey_b64: &str) -> Result<(), St
 /// Largest answer read from GitHub for a check.
 const MAX_BODY: usize = 1 << 20;
 
+/// Calls a fixed GitHub API address and returns its JSON, with a size cap.
 async fn get_json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
     let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
     if !res.status().is_success() { return Err(format!("GitHub answered {}", res.status().as_u16())); }
@@ -189,6 +197,7 @@ async fn published(client: &reqwest::Client, src: &Source) -> Result<Vec<String>
         .collect())
 }
 
+/// The HTTPS client used for update checks, with fixed time limits.
 pub fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("DreamSuite-Harness-Studio")

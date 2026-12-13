@@ -11,6 +11,9 @@
 //! the installed release. The app checks the live kit fully the first time it is used in a run (signature again,
 //! every Amazing3D file against the signed list, every other file against the bundled kit's own manifest) and falls
 //! back to the bundled kit on any failure.
+//! Flow: download SHA256SUMS and its signature, check the signature, download the archive, unpack it into a new
+//! version folder, check every file against the signed list, then flip CURRENT and keep PREVIOUS for roll back.
+//! Works with: updates.rs (sources, key, versions), lib.rs (updates_* commands), manifest.rs (kit checks).
 
 use crate::manifest;
 use crate::updates::{self, Source};
@@ -39,6 +42,7 @@ pub struct Progress {
     pub error: Option<String>,
 }
 
+/// The HTTPS client used for content downloads, with fixed time limits.
 pub fn client() -> Result<reqwest::Client, String> {
     let policy = reqwest::redirect::Policy::custom(|a| {
         let ok = a.url().scheme() == "https" && a.url().host_str().map(|h| HOSTS.contains(&h)).unwrap_or(false);
@@ -54,6 +58,7 @@ pub fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("cannot start the download: {e}"))
 }
 
+/// Downloads one file up to a size cap, reporting progress as it goes.
 pub async fn download(client: &reqwest::Client, url: &str, max: usize, mut tick: impl FnMut(Option<u8>)) -> Result<Vec<u8>, String> {
     let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
     if !res.status().is_success() { return Err(format!("GitHub answered {} for {}", res.status().as_u16(), url)); }
@@ -70,6 +75,7 @@ pub async fn download(client: &reqwest::Client, url: &str, max: usize, mut tick:
     Ok(body)
 }
 
+/// The fixed GitHub addresses of a release's archive, sums file and signature.
 pub fn urls(src: &Source, version: &str) -> (String, String, String) {
     let tag = format!("v{version}");
     (
@@ -125,6 +131,7 @@ pub fn current(store: &Path, id: &str) -> Option<String> {
     updates::Version::parse(v.trim()).map(|v| v.to_string())
 }
 
+/// Writes a small text file through a temp file and rename, so it is never half written.
 fn write_atomic(file: &Path, text: &str) -> Result<(), String> {
     let tmp = file.with_extension("tmp");
     fs::write(&tmp, text).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
@@ -190,6 +197,7 @@ pub fn roll_back(store: &Path, id: &str, pubkey: &str) -> Result<(String, String
     Ok((cur, prev))
 }
 
+/// Removes old installed versions except the ones still kept.
 fn prune(dir: &Path, keep: &[Option<String>]) {
     let keep: Vec<&str> = keep.iter().flatten().map(String::as_str).collect();
     if let Ok(rd) = fs::read_dir(dir) {
@@ -201,15 +209,18 @@ fn prune(dir: &Path, keep: &[Option<String>]) {
     }
 }
 
+/// The sha256 of one installed file.
 fn sha(p: &Path) -> Result<String, String> {
     fs::read(p).map(|b| hex::encode(Sha256::digest(&b))).map_err(|e| format!("cannot read {}: {e}", p.display()))
 }
 
+/// Copies one file, making its folder first.
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(d) = to.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     fs::copy(from, to).map(|_| ()).map_err(|e| format!("cannot copy {}: {e}", from.display()))
 }
 
+/// True for the files that come from the Amazing3D release rather than the kit.
 fn is_a3d(rel: &str) -> bool { rel.starts_with("amazing3d/") || rel == "AMAZING3D-LICENSE.txt" || rel == "AMAZING3D-NOTICE.txt" }
 
 /// Builds the live kit `live/<version>/kit/` from the bundled kit and the installed Amazing3D release, with a

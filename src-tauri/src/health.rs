@@ -4,6 +4,9 @@
 //! gives up on that service until it is started by hand, and says so on the Security tab, so a broken service
 //! never spins. Every stop, restart and repair is kept in a short health log in the app's data folder: what happened
 //! and when, never a key, a path from a project or a run's output.
+//! Flow: a service that stops unasked is restarted after a growing wait; each stop and restart is logged as an event;
+//! the Security tab reads view and events.
+//! Works with: lib.rs (health_view, health_note), admin.rs and speech.rs (the watched services).
 
 use serde::Serialize;
 use std::collections::{BTreeMap, VecDeque};
@@ -34,9 +37,11 @@ pub struct ServiceView { pub name: String, pub state: State, pub restarts: u64 }
 
 pub struct Health { file: Option<PathBuf>, events: VecDeque<Event>, services: BTreeMap<String, Service> }
 
+/// The current time in seconds since 1970, for event stamps.
 fn now_s() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
 impl Health {
+    /// Makes the health tracker, loading recent events from its log file.
     pub fn new(file: Option<PathBuf>) -> Self {
         let events = file.as_deref().map(read_log).unwrap_or_default();
         Health { file, events, services: BTreeMap::new() }
@@ -84,6 +89,7 @@ impl Health {
         self.services.get(name).is_some_and(|s| s.gave_up || s.next_try.is_some())
     }
 
+    /// Records the result of an automatic restart of one service.
     pub fn restarted(&mut self, name: &str, ok: Result<(), String>) {
         let s = self.services.entry(name.to_string()).or_default();
         match ok {
@@ -99,6 +105,7 @@ impl Health {
     /// Started or stopped by hand: the count starts again.
     pub fn reset(&mut self, name: &str) { self.services.remove(name); }
 
+    /// What the Security tab shows for each watched service: state and restart count.
     pub fn view(&self, names: &[&str], running: &dyn Fn(&str) -> bool) -> Vec<ServiceView> {
         names.iter().map(|n| {
             let s = self.services.get(*n);
@@ -112,9 +119,11 @@ impl Health {
         }).collect()
     }
 
+    /// Every recent event, newest first.
     pub fn events(&self) -> Vec<Event> { self.events.iter().rev().cloned().collect() }
 }
 
+/// Reads the health log file, keeping only the newest events.
 fn read_log(f: &Path) -> VecDeque<Event> {
     #[derive(serde::Deserialize)]
     struct E { at: u64, service: String, what: String }
@@ -125,6 +134,7 @@ fn read_log(f: &Path) -> VecDeque<Event> {
     out
 }
 
+/// Cuts the health log file down so it never grows without end.
 fn trim_log(f: &Path) {
     let Ok(text) = std::fs::read_to_string(f) else { return };
     let lines: Vec<&str> = text.lines().collect();

@@ -1,6 +1,9 @@
 //! Where the workspace lives (Goliath, 2026-12-11: "the ability to change the drive and folder location for the
 //! workspace"). The choice is a folder the user picks in the system's own folder dialog, opened by the app; the page
 //! never sends a path. It is kept in `settings.json` in the app's data folder.
+//! Flow: lib.rs reads settings at start and writes them after a pick (workspace, mission, optional parts, deferred
+//! updates); the file sits in the app's own data folder.
+//! Works with: lib.rs (workspace_*, optional_set, mission_pick), workspace.rs.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -38,11 +41,15 @@ pub struct Settings {
     /// to where the installation is"), by agent id. Picked in the OS folder window and checked by agentcfg::check_dir.
     #[serde(default)]
     pub agent_dirs: std::collections::BTreeMap<String, PathBuf>,
+    /// The picked mission's id (missions.rs); None = the old single-project layout or nothing picked yet.
+    #[serde(default)]
+    pub mission: Option<String>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.
 pub const OPTIONAL: [&str; 7] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner", "speech"];
 
+/// Keeps only known optional part ids, each once, refusing anything else.
 pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for id in ids {
@@ -52,10 +59,12 @@ pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Reads the settings file, or default settings when it is missing or broken.
 pub fn read(file: &Path) -> Settings {
     std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
+/// Writes the settings file through a temp file and rename.
 pub fn write(file: &Path, s: &Settings) -> Result<(), String> {
     if let Some(dir) = file.parent() { std::fs::create_dir_all(dir).map_err(|e| format!("cannot make the app's data folder: {e}"))?; }
     let tmp = file.with_extension("json.tmp");

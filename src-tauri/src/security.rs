@@ -11,6 +11,9 @@
 //!    kind of key, never the text.
 //!
 //! Each scan's totals are kept (the last 60) for the tab's charts.
+//! Flow: a scan runs the self checks, asks OSV about every package version, and looks for keys in run logs; the
+//! report is saved with totals history for the Security charts.
+//! Works with: lib.rs (security_scan, security_view), manifest.rs, install.rs, ui/app.js (the Security tab).
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -70,6 +73,7 @@ fn npm_of(url: &str) -> Option<Pkg> {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Advisory { pub id: String, pub eco: String, pub name: String, pub version: String, pub from: String, pub severity: String, pub summary: String, pub fixed: Option<String> }
 
+/// The HTTPS client used to ask OSV about packages, with fixed time limits.
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("DreamSuite-Harness-Studio")
@@ -80,6 +84,7 @@ fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("cannot start the open source check: {e}"))
 }
 
+/// Reads an answer's JSON up to a size cap, so a huge reply cannot fill memory.
 async fn read_capped(mut res: reqwest::Response) -> Result<serde_json::Value, String> {
     if !res.status().is_success() { return Err(format!("OSV answered {}", res.status().as_u16())); }
     let mut body = Vec::new();
@@ -150,6 +155,7 @@ const SHAPES: [(&str, &str, usize); 7] = [
     ("AWS access key", "AKIA", 16), ("Google API key", "AIza", 35), ("Slack token", "xoxb-", 20),
 ];
 
+/// True when the rest of a possible key looks like that kind of key, to cut false finds.
 fn rest_ok(kind: &str, b: &[u8]) -> bool {
     if kind == "AWS access key" { b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) }
     else { b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_' || *c == b'-') }
@@ -218,6 +224,7 @@ pub struct Report {
     pub vault_checked: bool,
 }
 
+/// Adds up a scan's findings into the totals the charts show.
 pub fn totals(at: u64, checks: &[Check], pkgs: usize, adv: &[Advisory], osv_error: bool, run_files: u64, runs: usize) -> Totals {
     let count = |s: &str| adv.iter().filter(|a| a.severity == s).count() as u32;
     let (critical, high, medium, low) = (count("critical"), count("high"), count("medium"), count("low"));
@@ -231,8 +238,10 @@ pub fn totals(at: u64, checks: &[Check], pkgs: usize, adv: &[Advisory], osv_erro
 #[derive(Serialize, Deserialize, Default)]
 pub struct Store { pub last: Option<Report>, pub history: Vec<Totals> }
 
+/// Reads the saved scan history, or an empty one.
 pub fn read_store(f: &Path) -> Store { std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 
+/// Saves a scan report and its totals in the history, keeping it bounded.
 pub fn save(f: &Path, report: Report) -> Result<(), String> {
     let mut s = read_store(f);
     s.history.push(report.totals.clone());

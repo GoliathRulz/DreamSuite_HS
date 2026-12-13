@@ -7,13 +7,18 @@
 //! Data = the key vault (vault.json, vault-quick.json), the agent audit log and the workspace folder. Settings = every
 //! other file in the app's data folders. Agent entries the app added are always removed: they would start a program
 //! that is gone. Nothing outside these places is touched.
+//! Flow: the Uninstall screen (or the installer's hook) removes the app's data folders, keeping data or settings if
+//! the boxes are ticked, then starts the Windows uninstaller.
+//! Works with: lib.rs (uninstall_*), windows/hooks.nsh.
 use crate::agentcfg;
 use crate::keyhand::IDENTIFIER;
 use std::path::{Path, PathBuf};
 
 const DATA_FILES: [&str; 3] = ["vault.json", "vault-quick.json", crate::keyhand::AUDIT_FILE];
 
+/// The app's roaming data folder.
 fn roaming() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(IDENTIFIER)) }
+/// The app's local data folder.
 fn local() -> Option<PathBuf> { dirs::data_local_dir().map(|d| d.join(IDENTIFIER)) }
 
 /// The workspace folder the app made: the saved one, or Documents\DreamSuite. Only a real folder named DreamSuite
@@ -33,6 +38,7 @@ pub fn disconnect_all() -> Vec<String> {
         .map(|a| agentcfg::disconnect(a).unwrap_or_else(|e| format!("{}: {e}", a.title()))).collect()
 }
 
+/// Removes one file or folder and notes what was removed.
 fn remove(p: &Path, said: &mut Vec<String>) {
     let Ok(m) = std::fs::symlink_metadata(p) else { return };
     let r = if m.is_dir() && !m.file_type().is_symlink() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };

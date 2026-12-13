@@ -13,6 +13,9 @@
 //!  - The vault PIN that used to be here is gone (Goliath's pick, 2026-12-12): its 5-try limit was kept by this app, not by
 //!    hardware, so a program running as the user could guess a short PIN offline. Windows Hello's own PIN is the quick
 //!    way, with the security chip enforcing its lockout. A PIN copy left by an older version is deleted (drop_old_pin).
+//! Flow: after a vault unlock, hello_wrap seals the vault key under a Windows Hello signature; at the next unlock,
+//! hello_unwrap asks Windows Hello to sign again and unseals it; nothing opens without the vault's 2FA rules.
+//! Works with: vault.rs (the key it wraps), lib.rs (vault_quick_* commands).
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use serde::{Deserialize, Serialize};
@@ -36,6 +39,7 @@ pub struct Hello { pub challenge: String, pub nonce: String, pub ct: String }
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Status { pub hello_here: bool, pub hello_on: bool }
 
+/// Reads the quick unlock settings file, or empty settings when it is missing or unreadable.
 pub fn read(f: &Path) -> Quick { std::fs::read(f).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
 
 /// Deletes a vault PIN copy an older version left (Windows Hello's copy stays). Returns whether there was one.
@@ -46,13 +50,16 @@ pub fn drop_old_pin(f: &Path) -> bool {
     true
 }
 
+/// Writes the quick unlock settings file atomically.
 pub fn write(f: &Path, q: &Quick) -> Result<(), String> {
     if q.hello.is_none() { let _ = std::fs::remove_file(f); return Ok(()); }
     std::fs::write(f, serde_json::to_vec(q).map_err(|e| e.to_string())?).map_err(|e| format!("cannot save quick unlock: {e}"))
 }
 
+/// Fills an array with random bytes from the operating system.
 fn random<const N: usize>() -> Result<[u8; N], String> { let mut b = [0u8; N]; getrandom::fill(&mut b).map_err(|_| "no random numbers".to_string())?; Ok(b) }
 
+/// Seals bytes with AES-256-GCM under the wrap key and returns nonce and sealed text.
 fn seal(wrap: &[u8; 32], plain: &[u8], aad: &[u8]) -> Result<(String, String), String> {
     let nonce: [u8; 12] = random()?;
     let c = Aes256Gcm::new_from_slice(wrap).map_err(|_| "wrap key")?;
@@ -60,6 +67,7 @@ fn seal(wrap: &[u8; 32], plain: &[u8], aad: &[u8]) -> Result<(String, String), S
     Ok((hex::encode(nonce), hex::encode(ct)))
 }
 
+/// Unseals bytes sealed by seal, or None when anything was changed.
 fn open(wrap: &[u8; 32], nonce: &str, ct: &str, aad: &[u8]) -> Option<Zeroizing<[u8; 32]>> {
     let n: [u8; 12] = hex::decode(nonce).ok()?.try_into().ok()?;
     let c = Aes256Gcm::new_from_slice(wrap).ok()?;
@@ -69,6 +77,7 @@ fn open(wrap: &[u8; 32], nonce: &str, ct: &str, aad: &[u8]) -> Option<Zeroizing<
 }
 
 // ===== Windows Hello =====
+/// Seals the vault key under a key made from a fresh Windows Hello signature.
 pub fn hello_wrap(vault_key: &[u8; 32]) -> Result<Hello, String> {
     let challenge: [u8; 32] = random()?;
     let a = hello_sign(&challenge, true)?;
@@ -79,6 +88,7 @@ pub fn hello_wrap(vault_key: &[u8; 32]) -> Result<Hello, String> {
     Ok(Hello { challenge: hex::encode(challenge), nonce, ct })
 }
 
+/// Asks Windows Hello to sign again and unseals the vault key with the result.
 pub fn hello_unwrap(h: &Hello) -> Result<Zeroizing<[u8; 32]>, String> {
     let challenge = hex::decode(&h.challenge).map_err(|_| "The quick unlock file is damaged.")?;
     let sig = hello_sign(&challenge, false)?;
@@ -89,6 +99,7 @@ pub fn hello_unwrap(h: &Hello) -> Result<Zeroizing<[u8; 32]>, String> {
 #[cfg(windows)]
 const HELLO_NAME: &str = "DreamSuite vault";
 
+/// True when Windows Hello is set up and usable on this computer.
 #[cfg(windows)]
 pub fn hello_here() -> bool {
     use windows::Security::Credentials::KeyCredentialManager;
@@ -123,9 +134,11 @@ fn hello_sign(data: &[u8], create: bool) -> Result<Zeroizing<Vec<u8>>, String> {
 // Elsewhere (Linux and macOS builds, and the tests): no Hello yet.
 #[cfg(not(windows))]
 pub fn hello_here() -> bool { false }
+/// Stand-in on other systems: Windows Hello is only on Windows.
 #[cfg(not(windows))]
 fn hello_sign(_data: &[u8], _create: bool) -> Result<Zeroizing<Vec<u8>>, String> { Err("Windows Hello is only on Windows.".into()) }
 
+/// What the screen shows about quick unlock: available here and switched on.
 pub fn status(q: &Quick) -> Status {
     Status { hello_here: hello_here(), hello_on: q.hello.is_some() }
 }

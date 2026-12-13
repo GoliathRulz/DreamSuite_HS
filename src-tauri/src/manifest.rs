@@ -1,5 +1,8 @@
 //! The bundled kit is checked against `kit/KIT-SOURCE.json` before the engine runs: every listed file must exist with
 //! its recorded SHA-256, no other file may be present, and no file may be a link. A kit that fails is never run.
+//! Flow: before the engine starts, check reads KIT-SOURCE.json and compares every kit file's hash; any change,
+//! extra file or link stops it.
+//! Works with: engine.rs and lib.rs (kit_dir), install.rs (live kit), tools/sync-kit.mjs (writes the manifest).
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -26,14 +29,17 @@ pub struct Pin {
     pub commit: String,
 }
 
+/// Reads the kit's KIT-SOURCE.json manifest.
 pub fn read_source(kit: &Path) -> Result<Source, String> {
     let text = fs::read_to_string(kit.join(SOURCE_FILE))
         .map_err(|e| format!("the kit has no {SOURCE_FILE}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("{SOURCE_FILE} is not valid: {e}"))
 }
 
+/// The sha256 of some bytes as hex text.
 pub fn sha256_hex(bytes: &[u8]) -> String { hex::encode(Sha256::digest(bytes)) }
 
+/// The sha256 of one file as hex text.
 fn sha256_file(p: &Path) -> Result<String, String> {
     let bytes = fs::read(p).map_err(|e| format!("cannot read {}: {e}", p.display()))?;
     Ok(hex::encode(Sha256::digest(&bytes)))

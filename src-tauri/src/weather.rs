@@ -7,6 +7,9 @@
 //! wrong one. So, it needs to validate the location, or ask for the zip code"): the search returns up to MAX_CHOICES
 //! matches, each named down to its county and country, a "Town, State" or "Town, Country" narrows them here, and the
 //! user picks one; the page names a match only by its place in the list the app keeps, never by coordinates.
+//! Flow: the user types a town once; find asks Open-Meteo's geocoder, the pick is saved; now asks the forecast API
+//! and report_from turns its JSON into what Samantha shows and says.
+//! Works with: lib.rs (weather_* commands), ui/samstage.js (the forecast wall).
 use serde::{Deserialize, Serialize};
 
 const GEO: &str = "https://geocoding-api.open-meteo.com/v1/search";
@@ -115,6 +118,7 @@ pub fn words(code: i64) -> &'static str {
     }
 }
 
+/// Calls a fixed Open-Meteo address and returns its JSON, with a size cap.
 async fn get(client: &reqwest::Client, url: reqwest::Url) -> Result<serde_json::Value, String> {
     let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach the weather service: {e}"))?;
     if !res.status().is_success() { return Err(format!("the weather service answered {}", res.status().as_u16())); }
@@ -155,6 +159,7 @@ pub fn choices(found: Vec<(Place, String)>, want: &[String]) -> Vec<Place> {
 }
 
 /// Reads the forecast answer.
+/// Turns Open-Meteo's forecast JSON into today, tomorrow, ten days and the map.
 pub fn report_from(place: &Place, v: &serde_json::Value) -> Result<Report, String> {
     let cur = v.get("current").ok_or("the forecast has no current weather")?;
     let f = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_f64());
@@ -225,6 +230,7 @@ pub async fn find(town: &str) -> Result<Vec<Place>, String> {
     Ok(found)
 }
 
+/// Fetches the current forecast for the saved town.
 pub async fn now(place: &Place) -> Result<Report, String> {
     let (lat, lon) = (format!("{:.4}", place.lat), format!("{:.4}", place.lon));
     let mut q: Vec<(&str, &str)> = vec![("latitude", &lat), ("longitude", &lon),

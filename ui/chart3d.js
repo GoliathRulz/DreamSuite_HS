@@ -10,12 +10,16 @@
 // range (it shows the shape; the flat view gives exact values), drawn as a translucent wall under a bright line, with
 // a dot on the newest value. Drag turns it, the wheel zooms; it turns slowly by itself until touched, never with
 // reduced motion. It draws only while the canvas is on screen.
+// Flow: app.js calls walls or columns with a canvas and the chart's numbers; each builds a three.js scene, spins it
+// on drag and redraws until it is replaced.
+// Works with: ui/app.js (c3Show), ui/vendor/three/.
 import * as THREE from './vendor/three/three.module.js';
 
 const W = 10;            // the time axis' length in scene units
 const LANE = 1.15;       // the gap between lanes
 const H = 2.6;           // the tallest wall
 
+// Builds one lane of the walls chart: its wall of bars and label.
 function laneObjects(s, i, n) {
   const g = new THREE.Group();
   const pts = s.points.filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
@@ -52,10 +56,12 @@ function laneObjects(s, i, n) {
   return g;
 }
 
+// Frees a three.js object's geometry and materials.
 function disposeTree(o) {
   o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
 }
 
+// Draws stacked series as 3D walls that the user can spin.
 export async function walls(canvas, { series = [], reduced = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws with no WebGL: the caller shows the flat view
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -71,6 +77,7 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
     camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), dist * Math.sin(pitch) + 0.6, dist * Math.cos(yaw) * Math.cos(pitch));
     camera.lookAt(0, H / 3, 0);
   };
+  // Fits the walls renderer to the canvas size.
   function size() {
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || 320;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
@@ -78,11 +85,13 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
       camera.aspect = w / h; camera.updateProjectionMatrix();
     }
   }
+  // Rebuilds the walls scene for a new list of series.
   function build(list) {
     for (const c of [...lanes.children]) { lanes.remove(c); disposeTree(c); }
     list.forEach((s, i) => lanes.add(laneObjects(s, i, list.length)));
     floor.scale.set(1, 1, Math.max(1, (list.length * LANE + 1) / (W + 2)));
   }
+  // Draws one walls frame and asks for the next.
   function frame() {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -124,6 +133,7 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
 //   const chart = await columns(canvas, { bars: [{ label, parts: [{ v, color }] }], reduced })
 //   chart.update(bars)   chart.dispose()
 const CW = 10, CH = 2.8;
+// Builds the 3D columns for a list of bars.
 function columnObjects(bars) {
   const g = new THREE.Group();
   const n = Math.max(1, bars.length), slot = CW / n, w = Math.min(slot * 0.62, 0.9), d = Math.min(0.9, Math.max(0.35, w));
@@ -147,6 +157,7 @@ function columnObjects(bars) {
   return g;
 }
 
+// Draws bars as 3D columns that the user can spin.
 export async function columns(canvas, { bars = [], reduced = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws with no WebGL: the caller keeps the flat chart
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -159,16 +170,19 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
   const holder = new THREE.Group();
   scene.add(holder);
   let yaw = -0.35, pitch = 0.3, dist = 8.2, touched = reduced, raf = 0, alive = true, drag = null, t = 0;
+  // Rebuilds the columns scene for a new list of bars.
   function build(list) {
     for (const c of [...holder.children]) { holder.remove(c); disposeTree(c); }
     holder.add(columnObjects(list));
   }
+  // Fits the columns renderer to the canvas size.
   function size() {
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || 220;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     }
   }
+  // Draws one columns frame and asks for the next.
   function frame() {
     if (!alive) return;
     raf = requestAnimationFrame(frame);

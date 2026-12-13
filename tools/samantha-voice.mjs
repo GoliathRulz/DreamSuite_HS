@@ -10,6 +10,9 @@
 // does), Python with kokoro-onnx 0.6.1 + soundfile, and ffmpeg. Writes ui/voice/<n>.ogg (Opus, mono) and
 // ui/voice/lines.js, which records the help page's sha256 so `npm test` fails when the help changes and the voice
 // is behind.
+// Flow: read every sentence the help page and her persona can say, speak each new one with Kokoro offline, encode
+// it to Opus and write ui/voice/lines.js with the help page's hash.
+// Works with: ui/help.html, ui/persona.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -53,6 +56,7 @@ const FORECAST = new Set([...(PERSONA.forecast || []), ...(PERSONA.catchup || []
 // Her own voice throughout: no pitch change. The punchline is what follows the last "?", else the first sentence is
 // the setup, else what follows a ":".
 const SETUP_SPEED = 0.9; const PUNCH_SPEED = 0.84; const PAUSE_S = 0.75;
+// Splits a joke into its question and its answer for timing.
 export function jokeParts(t) {
   const q = t.lastIndexOf('?');
   if (q > 0 && q < t.length - 1) return [t.slice(0, q + 1).trim(), t.slice(q + 1).trim()];
@@ -119,6 +123,7 @@ const tmp = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp
 try {
   const lines = kept ? kept.lines : {};
   const res = kept ? { seconds: 0 } : speakAll();
+  // Speaks every new sentence in one Kokoro run from a script file.
   function speakAll() {
   const script = path.join(tmp, 'script.txt');
   fs.writeFileSync(script, shown.map(ear).join('\n\n') + '\n');

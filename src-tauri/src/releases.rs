@@ -1,6 +1,9 @@
 //! The kit's release log for the dashboard (2026-12-11, Goliath: "Give me something for that spot ... Maybe the log of
 //! releases? The charts of things going on"). Read from the bundled kit's own CHANGELOG.md, only after the whole kit
 //! has been checked against its manifest, so the dashboard never shows words from a changed file.
+//! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind
+//! for the Releases tab and its charts.
+//! Works with: lib.rs (kit_releases), manifest.rs, ui/app.js (the Releases tab).
 
 use serde::Serialize;
 use std::path::Path;
@@ -86,10 +89,13 @@ pub fn parse(text: &str) -> Vec<Release> {
     out
 }
 
+/// Trims a heading's text and drops code backticks.
 fn plain(s: &str) -> String { s.trim().chars().filter(|&c| c != '`').collect() }
 
+/// Splits a version into its numbers.
 fn nums(v: &str) -> Vec<u64> { v.split('.').map(|p| p.parse().unwrap_or(0)).collect() }
 
+/// Whether a release is major, minor or patch compared with the one before.
 fn kind_of(v: &str, before: &str) -> String {
     let (a, b) = (nums(v), nums(before));
     let at = |x: &Vec<u64>, i: usize| x.get(i).copied().unwrap_or(0);

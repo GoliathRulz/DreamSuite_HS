@@ -17,4 +17,7 @@
    stretches to match a neighbour. Check each screen with no data, a little and a lot.
 9. Optional parts (Amazing3D design studio, Resend, the LM Studio lane, VR checks, the runner, AI roles and the rest)
    install only when the user switches them on; the full dashboard and the core never depend on them.
-10. Run `npm test` before every commit.
+10. Comment the code and brief every release (Goliath, 2026-12-13), as [docs/CODE-STANDARD.md](docs/CODE-STANDARD.md)
+    says: every file has a header with what it is for, `Flow:` and `Works with:`; every function has a comment saying what
+    it does; every release has its briefing in `docs/briefings/next.md` (then `npm run briefings`). Checks hold both.
+11. Run `npm test` before every commit.

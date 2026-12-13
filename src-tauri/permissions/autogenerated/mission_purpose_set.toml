@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-purpose-set"
+description = "Enables the mission_purpose_set command without any pre-configured scope."
+commands.allow = ["mission_purpose_set"]
+
+[[permission]]
+identifier = "deny-mission-purpose-set"
+description = "Denies the mission_purpose_set command without any pre-configured scope."
+commands.deny = ["mission_purpose_set"]

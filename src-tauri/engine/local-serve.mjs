@@ -11,6 +11,9 @@
 //   node --input-type=module -e <this file> <project folder> <job as JSON: { act: "view"|"set", how, port }>
 //
 // Prints one line of JSON.
+// Flow: lib.rs runs it with the bundled Node and a job (view or set); view reads the project, set writes the serve
+// script or web server config and prints what it did as JSON.
+// Works with: engine.rs (local_job_ok), lib.rs (local_server_*), ui/app.js (Run it locally).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,6 +28,7 @@ const readJson = (f) => { const t = read(f); if (t == null) return null; try { r
 
 // The folder that holds the built site: the first of these that has an index.html, else the first that exists.
 const ROOTS = ['dist', 'build', 'public', 'out', 'www', '.'];
+// Finds the folder the project's website is served from.
 function siteRoot() {
   const has = ROOTS.filter((r) => fs.existsSync(path.join(target, r)) && fs.statSync(path.join(target, r)).isDirectory());
   return has.find((r) => fs.existsSync(path.join(target, r, 'index.html'))) || has[0] || '.';
@@ -38,12 +42,14 @@ const DEV = [
   ['astro', 'Astro', (p) => `astro dev --host 127.0.0.1 --port ${p}`],
   ['@angular/cli', 'Angular', (p) => `ng serve --host 127.0.0.1 --port ${p}`],
 ];
+// Names the project's framework from its package.json, if it uses one.
 function framework(pkg) {
   const deps = Object.assign({}, pkg && pkg.dependencies, pkg && pkg.devDependencies);
   const f = DEV.find(([name]) => deps[name]);
   return f ? { id: f[0], name: f[1], cmd: f[2] } : null;
 }
 
+// What the screen shows: the saved choice, the framework and the site folder.
 function view() {
   const pkg = readJson(path.join(target, 'package.json'));
   const fw = framework(pkg || {});
@@ -67,6 +73,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
 
+// Answers a test request with plain text and safe headers.
 function send(res, code, text) { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(text); }
 
 http.createServer((req, res) => {
@@ -122,6 +129,7 @@ server {
 }
 `;
 
+// Adds the serve script to package.json without changing the user's own scripts.
 function writeScript(pkgFile, pkg, cmd, did) {
   const p = pkg || { name: path.basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-app', private: true };
   p.scripts = p.scripts || {};
@@ -138,6 +146,7 @@ function writeScript(pkgFile, pkg, cmd, did) {
   return { ok: true, script: name };
 }
 
+// Checks and saves how the project runs locally, then writes what that needs.
 function set() {
   const how = String(job.how);
   const port = Number(job.port);

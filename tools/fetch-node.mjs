@@ -7,6 +7,8 @@
 //
 // NODE_VERSION below is the one place the bundled Node is pinned (an LTS line; the kit needs Node 20 or later).
 // Still owed (docs/PHASE-0.md): check SHASUMS256.txt's own signature against the Node release keys.
+// Flow: pick the platform, download Node and its SHASUMS256, check the hash, unpack the binary to the sidecar path.
+// Works with: src-tauri/tauri.conf.json (externalBin), .github/workflows/build.yml.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,6 +30,7 @@ const TARGETS = {
   'aarch64-apple-darwin': ['darwin-arm64.tar.gz', 'bin/node'],
 };
 
+// Asks rustc which platform this build is for.
 function hostTriple() {
   const r = spawnSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' });
   if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
@@ -36,6 +39,7 @@ function hostTriple() {
   return m[1];
 }
 
+// Downloads one address and returns its bytes, failing on a bad answer.
 async function get(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(url + ' answered ' + res.status);

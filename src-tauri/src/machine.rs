@@ -7,6 +7,9 @@
 //! passes nothing in. "The harness" here is this app's process and every process it started, at any depth (the
 //! bundled Node, git, the kit's checks), found by walking parent ids; a process the harness did not start (another
 //! app, a service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
+//! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and
+//! machine_health in lib.rs read it for the storage bar and This machine.
+//! Works with: lib.rs (drive_space, machine_health), ui/app.js (storage bar, This machine charts).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -99,6 +102,7 @@ pub struct Monitor {
 }
 
 impl Monitor {
+    /// Makes the monitor and takes a first sample so later readings have a base.
     pub fn new() -> Result<Self, String> {
         let mut sys = System::new().map_err(|e| format!("cannot read this machine's counters: {e}"))?;
         sys.refresh_cpu_usage();
@@ -116,6 +120,7 @@ impl Monitor {
         DriveSpace { workspace: shown(workspace), drive: drives.into_iter().find(|d| d.harness) }
     }
 
+    /// Samples the machine now and splits use between the harness and the rest.
     pub fn health(&mut self, workspace: &Path) -> Health {
         self.sys.refresh_cpu_usage();
         self.sys.refresh_memory();
@@ -182,6 +187,7 @@ impl Monitor {
         }
     }
 
+    /// The workspace folder's size, counted now and then, and whether the count stopped early.
     fn workspace_size(&mut self, workspace: &Path) -> (Option<u64>, bool) {
         let fresh = matches!(&self.size, Some((p, at, _, _)) if p == workspace && at.elapsed() < SIZE_EVERY);
         if !fresh {
@@ -206,8 +212,10 @@ fn family(root: Option<Pid>, parents: &HashMap<Pid, Option<Pid>>) -> HashSet<Pid
     out
 }
 
+/// A path as Windows shows it, without the long path prefix.
 fn shown(p: &Path) -> String { dunce::simplified(p).display().to_string() }
 
+/// Every drive with its free and total space, marking the workspace's drive.
 fn drives(disks: &Disks, workspace: &Path) -> Vec<Drive> {
     let ws = dunce::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
     // The workspace's drive is the one with the longest mount point the workspace sits under.
@@ -235,6 +243,7 @@ fn drives(disks: &Disks, workspace: &Path) -> Vec<Drive> {
     out
 }
 
+/// The storage level word: low under 10 percent free, critical under 5.
 pub fn level(free: u64, total: u64) -> &'static str {
     if total == 0 { return "ok"; }
     let share = free as f64 / total as f64;

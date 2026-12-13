@@ -3,8 +3,13 @@
 //! The read-only commands take no argument from the window, so nothing the page sends can choose a path, a program or
 //! a flag. The vault commands (Phase 1) take only a passphrase, a six-digit code, a key's name and its value; the vault
 //! file's place is fixed by the app. See docs/THREAT-MODEL.md.
+//! Flow: run() builds the app (window, plugins, states, background jobs), then the window calls the fixed command list in
+//! generate_handler; each command checks the lock and vault where needed and calls its module (vault, missions, engine,
+//! admin, updates, security and the rest).
+//! Works with: every module in src-tauri/src, build.rs and capabilities/main.json (the allowed commands), ui/ (the window).
 
 mod admin;
+mod starters_gen;
 mod health;
 mod security;
 pub mod engine;
@@ -25,6 +30,7 @@ mod keyhand;
 mod agentcfg;
 mod uninstall;
 mod quick;
+mod missions;
 pub mod workspace;
 
 use serde::Serialize;
@@ -46,6 +52,7 @@ pub struct AppInfo {
     optional: Vec<String>,
 }
 
+/// The kit folder that ships inside the app's resources.
 fn bundled_kit(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
         .resource_dir()
@@ -57,10 +64,12 @@ fn bundled_kit(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 /// `None` = not checked yet; `Some(None)` = checked, use the bundled kit.
 static LIVE_KIT: std::sync::Mutex<Option<Option<PathBuf>>> = std::sync::Mutex::new(None);
 
+/// The app data folder where installed content updates are kept.
 fn content_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("content")).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
 
+/// The app data folder where an installed live kit is kept.
 fn live_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("live-kit")).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
@@ -78,10 +87,12 @@ fn kit_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(cache.clone().flatten().unwrap_or(bundled))
 }
 
+/// The app's settings.json in its own data folder.
 fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("settings.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
 
+/// The workspace folder in use: the one the user picked, else the default.
 fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     // The user's own choice first (Menu or setup screen, Change), then the default.
     if let Some(ws) = place::read(&settings_file(app)?).workspace { return Ok(ws); }
@@ -93,6 +104,7 @@ fn chosen_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     place::read(&settings_file(app)?).workspace.ok_or_else(|| "Pick where your workspace goes first.".to_string())
 }
 
+/// The default workspace folder, DreamSuite inside the user's Documents.
 fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     // Documents on Windows and macOS; a Linux desktop without XDG user folders falls back to the home folder.
     let docs = app
@@ -103,6 +115,7 @@ fn default_workspace(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(docs.join("DreamSuite"))
 }
 
+/// The app's version, commit, kit version and workspace, for the header and About.
 #[tauri::command]
 fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     let kit = kit_dir(&app)?;
@@ -120,6 +133,7 @@ fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     })
 }
 
+/// Starts the kit engine when needed and reports its setup steps for the screen.
 #[tauri::command]
 async fn engine_status(app: tauri::AppHandle) -> Result<engine::Status, String> {
     let kit = kit_dir(&app)?;
@@ -165,6 +179,7 @@ fn unlocked(l: &LockState) -> Result<(), String> {
     l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?.guard()
 }
 
+/// Borrows the vault, failing clearly if an earlier error broke its lock.
 fn vault_lock(v: &VaultState) -> Result<std::sync::MutexGuard<'_, vault::Vault>, String> {
     v.lock().map_err(|_| "the vault stopped after an error; restart the app".to_string())
 }
@@ -180,11 +195,13 @@ async fn vault_job<T: Send + 'static>(
         .map_err(|e| format!("the vault step stopped: {e}"))?
 }
 
+/// What the screen shows about the vault, with no argument.
 #[tauri::command]
 async fn vault_status(v: tauri::State<'_, VaultState>) -> Result<vault::Status, String> {
     vault_job(v, |v| Ok(v.status())).await
 }
 
+/// Makes a new vault from a passphrase and returns its 2FA enrolment.
 #[tauri::command]
 async fn vault_create(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String) -> Result<vault::Enrol, String> {
     unlocked(&lk)?;
@@ -192,12 +209,14 @@ async fn vault_create(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vault
     vault_job(v, move |v| v.create(&pass, "DreamSuite vault")).await
 }
 
+/// Confirms the new vault's 2FA with a first code before it is used.
 #[tauri::command]
 async fn vault_confirm(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<vault::Status, String> {
     unlocked(&lk)?;
     vault_job(v, move |v| { v.confirm(&code)?; Ok(v.status()) }).await
 }
 
+/// Opens the vault with the passphrase and a fresh 2FA Auth Code.
 #[tauri::command]
 async fn vault_unlock(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String, code: String) -> Result<vault::Status, String> {
     unlocked(&lk)?;
@@ -205,12 +224,14 @@ async fn vault_unlock(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vault
     vault_job(v, move |v| { v.unlock(&pass, &code)?; Ok(v.status()) }).await
 }
 
+/// Shuts the vault and forgets every agent's session approval.
 #[tauri::command]
 async fn vault_close(v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>) -> Result<vault::Status, String> {
     if let Ok(mut g) = g.lock() { g.close_all("the key vault was closed"); }
     vault_job(v, |v| { v.lock(); Ok(v.status()) }).await
 }
 
+/// Adds or changes one key in the vault, with a fresh 2FA Auth Code.
 #[tauri::command]
 async fn vault_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, value: String, code: String) -> Result<vault::Status, String> {
     unlocked(&lk)?;
@@ -218,6 +239,7 @@ async fn vault_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultSta
     vault_job(v, move |v| { v.set(&name, &value, &code)?; Ok(v.status()) }).await
 }
 
+/// Removes one key from the vault, with a fresh 2FA Auth Code.
 #[tauri::command]
 async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<vault::Status, String> {
     unlocked(&lk)?;
@@ -385,6 +407,7 @@ async fn workspace_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, p
     })
     .await
     .map_err(|e| format!("the move stopped: {e}"))??;
+    let _ = mission_sync(&app);
     Ok(ws.display().to_string())
 }
 
@@ -404,7 +427,143 @@ async fn workspace_reset(app: tauri::AppHandle, lk: tauri::State<'_, LockState>,
     })
     .await
     .map_err(|e| format!("the move stopped: {e}"))??;
+    let _ = mission_sync(&app);
     Ok(root.display().to_string())
+}
+
+// MISSIONS (Goliath, 2026-12-13: many projects under one architecture). See missions.rs. Ids are names checked
+// against the workspace's own mission folders, never paths.
+
+/// Re-reads the pick from settings and keeps it only when that mission is in this workspace.
+fn mission_sync(app: &tauri::AppHandle) -> Result<missions::List, String> {
+    let file = settings_file(app)?;
+    let s = place::read(&file);
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    let l = missions::list(&ws, s.mission.as_deref())?;
+    workspace::set_mission(l.current.clone());
+    Ok(l)
+}
+
+/// Refuses a mission switch or move while the Admin Console is running.
+fn admin_idle(a: &AdminState) -> Result<(), String> {
+    let mut g = admin_lock(a)?;
+    if g.as_mut().map(|r| r.alive()).unwrap_or(false) { return Err("Stop the Admin Console first: it is running on this mission.".into()); }
+    Ok(())
+}
+
+/// Saves the picked mission in settings and makes it the one every screen uses.
+fn mission_save(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
+    let file = settings_file(app)?;
+    let mut s = place::read(&file);
+    s.mission = Some(id.to_string());
+    place::write(&file, &s)?;
+    workspace::set_mission(Some(id.to_string()));
+    Ok(())
+}
+
+/// The missions in the workspace, the picked one, and whether an old single project still waits to be moved.
+#[tauri::command]
+async fn missions_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || mission_sync(&app)).await.map_err(|e| format!("the missions read stopped: {e}"))?
+}
+
+/// Switches every screen to another mission of this workspace.
+#[tauri::command]
+async fn mission_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, id: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    admin_idle(a.inner())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let l = mission_sync(&app)?;
+        if !l.missions.iter().any(|m| m.card.id == id) { return Err("that mission is not in this workspace".to_string()); }
+        mission_save(&app, &id)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the switch stopped: {e}"))?
+}
+
+/// Makes a new mission from a name, a purpose and a kind (blank or one of the starter missions, checked against the
+/// fixed list compiled into the app, never used as a path), and switches to it.
+#[tauri::command]
+async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, name: String, purpose: String, repo: String, kind: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    admin_idle(a.inner())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let c = missions::create(&ws, &name, &purpose, &repo, &kind)?;
+        mission_save(&app, &c.id)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the new mission stopped: {e}"))?
+}
+
+/// Moves the project that sits loose in the projects folder into its first mission, only when the owner presses it.
+#[tauri::command]
+async fn mission_adopt(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, name: String, purpose: String, repo: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    admin_idle(a.inner())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let c = missions::adopt(&ws, &name, &purpose, &repo)?;
+        mission_save(&app, &c.id)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the move stopped: {e}"))?
+}
+
+/// Saves a mission's GitHub repository (owner/name or its github.com address); an empty text clears it.
+#[tauri::command]
+async fn mission_repo_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, repo: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::set_repo(&ws, &id, &repo)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the save stopped: {e}"))?
+}
+
+/// Adds the starter pack files a mission is missing (an adopted project keeps every file it has).
+#[tauri::command]
+async fn mission_starter(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::add_starter(&ws, &id)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the starter pack stopped: {e}"))?
+}
+
+/// Saves a mission's purpose from its bay.
+#[tauri::command]
+async fn mission_purpose_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, purpose: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::set_purpose(&ws, &id, &purpose)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the save stopped: {e}"))?
+}
+
+/// The owner approves a mission's start-up once every step is done; with a vault it takes a fresh 2FA code.
+#[tauri::command]
+async fn mission_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<missions::List, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::approve(&ws, &id)?;
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the approval stopped: {e}"))?
+}
+
+/// Opens a mission's repository on github.com in the browser. The page names the mission; the address is built here
+/// from the checked owner/name, so the window can never open any other site this way.
+#[tauri::command]
+async fn mission_repo_open(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let a2 = app.clone();
+    let url = tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        missions::repo_link(&ws, &id)
+    }).await.map_err(|e| format!("the link stopped: {e}"))??;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
 
 /// Gate health for the dashboard: pass and fail per day, speed per day and the KPIs, from the project's own run book.
@@ -429,6 +588,7 @@ struct WeatherChoices(std::sync::Mutex<Vec<weather::Place>>);
 #[derive(serde::Serialize)]
 struct WeatherFind { saved: Option<weather::Place>, choices: Vec<weather::Place> }
 
+/// Saves the weather town the user picked in the app settings.
 fn keep_weather_place(app: &tauri::AppHandle, p: &weather::Place) -> Result<(), String> {
     let f = settings_file(app)?;
     let mut st = place::read(&f);
@@ -465,8 +625,10 @@ fn weather_place_pick(app: tauri::AppHandle, index: usize) -> Result<weather::Pl
 // ===== AGENT KEY HANDOFF (keyhand.rs) =====
 type KeyGate = std::sync::Arc<std::sync::Mutex<keyhand::Gate>>;
 
+/// Borrows the agent key gate, failing clearly if its lock is broken.
 fn key_gate(g: &KeyGate) -> Result<std::sync::MutexGuard<'_, keyhand::Gate>, String> { g.lock().map_err(|_| "the key gate is unavailable".to_string()) }
 
+/// The append-only audit log of every agent key action.
 fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join(keyhand::AUDIT_FILE)).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
@@ -510,7 +672,7 @@ fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
         let ws = workspace::Workspace::open(&chosen_root(app)?)?;
         let admin_port = app.state::<AdminState>().lock().ok().and_then(|mut g| g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }));
         let st = place::read(&settings_file(app)?);
-        Ok(keyhand::Ctx { project: ws.resolve("projects")?, node: engine::node_path()?, admin_port, mail: st.key_mail })
+        Ok(keyhand::Ctx { project: ws.project()?, node: engine::node_path()?, admin_port, mail: st.key_mail })
     })();
     let ctx = match ctx { Ok(c) => c, Err(e) => return refuse(&e) };
     // the one key, read in this process for this call only
@@ -552,6 +714,7 @@ fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> Result<KeyVi
         mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp") })
 }
 
+/// This app's own program path, for the agents' MCP settings.
 fn app_exe() -> Result<String, String> {
     std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).map_err(|e| format!("cannot find the app's own path: {e}"))
 }
@@ -626,6 +789,7 @@ async fn agent_test(agent: String) -> Result<String, String> {
 #[derive(serde::Serialize)]
 struct UninstallView { workspace: Option<String>, vault: bool, uninstaller: bool }
 
+/// What the Uninstall screen shows: workspace, vault and whether an uninstaller exists.
 #[tauri::command]
 async fn uninstall_view(v: tauri::State<'_, VaultState>) -> Result<UninstallView, String> {
     let vault = vault_job(v, |v| Ok(v.status().exists)).await?;
@@ -672,6 +836,7 @@ async fn key_mail_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
 }
 
 /// Forgets the weather town.
+/// Forgets the saved weather town.
 #[tauri::command]
 fn weather_place_clear(app: tauri::AppHandle) -> Result<(), String> {
     let f = settings_file(&app)?;
@@ -714,7 +879,17 @@ async fn home_view(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let kit = kit_dir(&app)?;
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
-    tauri::async_runtime::spawn_blocking(move || { let ws = workspace::Workspace::open(&root)?; engine::home_view(&node, &kit, &ws) })
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let mut v = engine::home_view(&node, &kit, &ws)?;
+        // The station carries the picked mission's own name, not its folder's.
+        if let Some(id) = workspace::mission() {
+            if let Some(c) = missions::cards(&ws)?.into_iter().find(|c| c.id == id) {
+                if let Some(m) = v.get_mut("main").and_then(|m| m.as_object_mut()) { m.insert("name".into(), serde_json::Value::String(c.name)); }
+            }
+        }
+        Ok(v)
+    })
         .await.map_err(|e| format!("the home summary stopped: {e}"))?
 }
 
@@ -783,6 +958,7 @@ async fn playtest_shot(app: tauri::AppHandle, game: String, run: String, i: u32)
 
 type MonitorState = std::sync::Arc<std::sync::Mutex<Option<machine::Monitor>>>;
 
+/// Runs a job on the machine monitor off the window's thread.
 fn with_monitor<T: Send + 'static>(m: MonitorState, f: impl FnOnce(&mut machine::Monitor) -> T + Send + 'static) -> Result<T, String> {
     let mut g = m.lock().map_err(|_| "the machine reader is unavailable".to_string())?;
     if g.is_none() { *g = Some(machine::Monitor::new()?); }
@@ -827,6 +1003,7 @@ fn optional_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, ids: Vec
 /// The last update check, so Later and "What's new" act on what the user saw, never on a version the page sends.
 type UpdatesState = std::sync::Arc<std::sync::Mutex<Vec<updates::Item>>>;
 
+/// The installed versions of the app, Amazing3D and the rules package, for the update check.
 fn installed_versions(app: &tauri::AppHandle) -> std::collections::BTreeMap<&'static str, Option<updates::Version>> {
     let mut m = std::collections::BTreeMap::new();
     m.insert("app", updates::Version::parse(&app.package_info().version.to_string()));
@@ -848,6 +1025,7 @@ async fn updates_check(app: tauri::AppHandle, last: tauri::State<'_, UpdatesStat
     Ok(items)
 }
 
+/// The newer version the last update check found for one source, or an error to check first.
 fn seen(last: &UpdatesState, id: &str) -> Result<(&'static updates::Source, String), String> {
     let src = updates::source(id).ok_or("not an update source")?;
     let items = last.lock().map_err(|_| "update state is broken")?;
@@ -988,6 +1166,7 @@ fn updates_open(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>, id:
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
 
+/// Opens the Shadows of the Corn website, a fixed address built in.
 #[tauri::command]
 fn open_game(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -998,6 +1177,7 @@ fn open_game(app: tauri::AppHandle) -> Result<(), String> {
 
 // THE SCREEN LOCK (lock.rs). The page asks to lock after 30 minutes with no input; the app checks every way in.
 
+/// Runs a job on the screen lock off the window's thread.
 async fn lock_job<T: Send + 'static>(l: &LockState, f: impl FnOnce(&mut lock::Lock) -> Result<T, String> + Send + 'static) -> Result<T, String> {
     let l = l.clone();
     tauri::async_runtime::spawn_blocking(move || f(&mut *l.lock().map_err(|_| "the lock stopped after an error; restart the app".to_string())?))
@@ -1005,11 +1185,13 @@ async fn lock_job<T: Send + 'static>(l: &LockState, f: impl FnOnce(&mut lock::Lo
         .map_err(|e| format!("the lock step stopped: {e}"))?
 }
 
+/// What the screen shows about the screen lock.
 #[tauri::command]
 async fn lock_status(lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
     lock_job(lk.inner(), |l| Ok(l.status())).await
 }
 
+/// Locks the screen now, when the lock is switched on.
 #[tauri::command]
 async fn lock_now(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<lock::Status, String> {
     let st = lock_job(lk.inner(), |l| { l.lock_now(); Ok(l.status()) }).await?;
@@ -1026,6 +1208,7 @@ async fn lock_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
     Ok(st)
 }
 
+/// Opens the locked screen with its PIN or passcode, a 2FA code, or the vault passphrase and code.
 async fn lock_open_way(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, way: String, value: String, code: String) -> Result<lock::Status, String> {
     let value = zeroize::Zeroizing::new(value);
     match way.as_str() {
@@ -1065,6 +1248,7 @@ async fn lock_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultStat
     lock_job(lk.inner(), |l| { l.remove()?; Ok(l.status()) }).await
 }
 
+/// Checks the owner before a lock change: the current PIN or passcode and, with a vault, a fresh code.
 async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, current: zeroize::Zeroizing<String>, code: String) -> Result<(), String> {
     unlocked(lk)?;
     lock_job(lk, move |l| if l.on() { l.open_with_secret(&current) } else { Ok(()) }).await?;
@@ -1180,6 +1364,7 @@ static ADMIN_WANT: std::sync::Mutex<Option<u16>> = std::sync::Mutex::new(None);
 /// How often the kit and the settings are checked again.
 const HEAL_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
+/// Adds one event to the health log shown on the Health screen.
 fn health_note(app: &tauri::AppHandle, service: &str, what: &str) {
     if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.note(service, what); } }
 }
@@ -1199,7 +1384,7 @@ fn heal_tick(app: &tauri::AppHandle, last_heal: &mut std::time::Instant) {
                 drop(hg);
                 let run = (|| -> Result<admin::Running, String> {
                     let kit = kit_dir(app)?; let root = chosen_root(app)?; let node = engine::node_path()?;
-                    let ws = workspace::Workspace::open(&root)?; let p = ws.resolve("projects")?;
+                    let ws = workspace::Workspace::open(&root)?; let p = ws.project()?;
                     admin::start(&node, &kit, &p, Some(port))
                 })();
                 let ok = match run {
@@ -1235,10 +1420,12 @@ const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600)
 /// all evening (Goliath, 12-12).
 const PATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
+/// The file that keeps the security scan history.
 fn security_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("security.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
 
+/// Runs the security scan (self checks, package advisories, run logs) and saves its report.
 async fn security_run(app: tauri::AppHandle) -> Result<security::Report, String> {
     if SCAN_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return Err("A scan is already running.".into()); }
     struct Done; impl Drop for Done { fn drop(&mut self) { SCAN_BUSY.store(false, std::sync::atomic::Ordering::SeqCst); } }
@@ -1276,7 +1463,7 @@ async fn security_run(app: tauri::AppHandle) -> Result<security::Report, String>
             let st = g.status();
             if st.open { vault_checked = true; for n in st.names { if let Some(val) = g.with_key(&n, |x| x.to_string()) { secrets.push((n, val)); } } }
         } }
-        let (run_files, runs) = match chosen_root(&app).and_then(|r| workspace::Workspace::open(&r)?.resolve("projects")) {
+        let (run_files, runs) = match chosen_root(&app).and_then(|r| workspace::Workspace::open(&r)?.project()) {
             Ok(p) => security::scan_runs(&p, &secrets),
             Err(_) => (0, Vec::new()),
         };
@@ -1310,6 +1497,7 @@ fn auto_patch_on(app: &tauri::AppHandle) -> bool {
     settings_file(app).map(|f| place::read(&f).auto_patch.unwrap_or(true)).unwrap_or(true)
 }
 
+/// Checks for content updates and installs signed ones on its own when auto patch is on.
 async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
     if !auto_patch_on(app) { return; }
     let have = installed_versions(app);
@@ -1399,6 +1587,7 @@ type AdminState = std::sync::Arc<std::sync::Mutex<Option<admin::Running>>>;
 #[derive(Serialize)]
 struct AdminInfo { running: bool, ready: bool, reason: Option<String>, kit: Option<String>, setup_code: Option<String> }
 
+/// Borrows the Admin Console state, failing clearly if its lock is broken.
 fn admin_lock(a: &AdminState) -> Result<std::sync::MutexGuard<'_, Option<admin::Running>>, String> {
     a.lock().map_err(|_| "the Admin state stopped after an error; restart the app".to_string())
 }
@@ -1410,7 +1599,7 @@ async fn admin_status(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) ->
     let kit = kit_dir(&app)?;
     let root = chosen_root(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        let check = root.and_then(|r| { let ws = workspace::Workspace::open(&r)?; let p = ws.resolve("projects")?; admin::verify_install(&kit, &p.join("harness")) });
+        let check = root.and_then(|r| { let ws = workspace::Workspace::open(&r)?; let p = ws.project()?; admin::verify_install(&kit, &p.join("harness")) });
         Ok(match check { Ok(v) => AdminInfo { running, ready: true, reason: None, kit: Some(v), setup_code }, Err(e) => AdminInfo { running, ready: false, reason: Some(e), kit: None, setup_code } })
     }).await.map_err(|e| format!("the Admin check stopped: {e}"))?
 }
@@ -1429,7 +1618,7 @@ async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: t
             let node = engine::node_path()?;
             let run = tauri::async_runtime::spawn_blocking(move || {
                 let ws = workspace::Workspace::open(&root)?;
-                let p = ws.resolve("projects")?;
+                let p = ws.project()?;
                 admin::start(&node, &kit, &p, None)
             }).await.map_err(|e| format!("the Admin start stopped: {e}"))??;
             let port = run.port;
@@ -1465,10 +1654,12 @@ struct Speech { engine: Option<speech::Engine>, checked: bool }
 type SpeechState = std::sync::Arc<std::sync::Mutex<Speech>>;
 type SpeechBusy = std::sync::Arc<std::sync::atomic::AtomicBool>;
 
+/// The folder the optional speech engine is installed in.
 fn speech_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("speech")).map_err(|e| format!("cannot find the app's data folder: {e}"))
 }
 
+/// True when the user chose the optional speech engine.
 fn speech_chosen(app: &tauri::AppHandle) -> Result<bool, String> {
     Ok(place::read(&settings_file(app)?).optional.iter().any(|o| o == "speech"))
 }
@@ -1584,6 +1775,7 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
     Ok(tauri::ipc::Response::new(speech::wav(&pcm)))
 }
 
+/// Builds and starts the app: plugins, shared states, background jobs and the command list.
 pub fn run() {
     // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
     if std::env::args().any(|a| a == "--mcp") { std::process::exit(keyhand::mcp_main()); }
@@ -1602,6 +1794,7 @@ pub fn run() {
             let _ = std::fs::create_dir_all(&dir);
             let hs: HealthState = std::sync::Arc::new(std::sync::Mutex::new(health::Health::new(Some(dir.join("health.log")))));
             if let Some(what) = health::heal_settings(&dir.join("settings.json")) { if let Ok(mut h) = hs.lock() { h.note("settings", &what); } }
+            let _ = mission_sync(app.handle());
             app.manage(hs);
             let watcher = app.handle().clone();
             std::thread::spawn(move || {
@@ -1665,7 +1858,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

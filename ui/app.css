@@ -971,3 +971,120 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .set-pic--sam { border: 2px solid rgba(255, 158, 196, .55); box-shadow: 0 0 18px rgba(232, 104, 159, .35); background: #2a1f6a; }
 .set-pic--bot { border-radius: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
 @media (max-width: 900px) { .set-cols { grid-template-columns: 1fr; } }
+
+/* MISSIONS (Goliath, 2026-12-13: "a cool spaceship theme that goes with the theme of the platform", "put the robot in
+   where it makes sense"): the hangar banner, ships in numbered bays on a glowing hex deck, and the helper robot as the
+   deck chief. Lettering in the station's Orbitron. */
+.banner[data-look="hangar"] { --b-top: #140d3d; --b-far: #2a4a8a; --b-near: #1c1450; }
+.tb__mission { margin: 0; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 10px; border: 1px solid rgba(143, 240, 228, .45); border-radius: 10px; background: rgba(20, 30, 80, .9); box-shadow: 0 0 12px rgba(143, 240, 228, .18); }
+.tb__mission-ico svg { width: 18px; height: 18px; display: block; fill: none; stroke: var(--teal); stroke-width: 1.6; stroke-linejoin: round; }
+.tb__mission-ico .fill { fill: rgba(143, 240, 228, .25); stroke: none; }
+.tb__mission select { margin: 0; height: 30px; max-width: 220px; border: 0; background: transparent; color: var(--ink); font: 600 12px/1 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .04em; }
+.tb__mission select option { background: #1c1450; color: var(--ink); font-family: "Segoe UI", sans-serif; }
+.hangar { position: relative; display: grid; gap: 16px; padding: 18px; border-radius: 16px; border: 1px solid rgba(143, 240, 228, .28);
+  background:
+    linear-gradient(180deg, rgba(14, 10, 46, .82), rgba(18, 22, 70, .9)),
+    repeating-linear-gradient(60deg, rgba(143, 240, 228, .07) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(-60deg, rgba(143, 240, 228, .07) 0 1px, transparent 1px 28px),
+    #120c3a; }
+.hangar__bot { display: flex; align-items: center; gap: 14px; }
+.hangar__robot { flex: none; display: grid; place-items: center; width: 112px; min-height: 112px; }
+.hangar__say { position: relative; flex: 1; padding: 12px 16px; border-radius: 14px; background: rgba(31, 23, 82, .92); border: 1px solid rgba(143, 240, 228, .35); }
+.hangar__say::before { content: ""; position: absolute; left: -8px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%) rotate(45deg); background: inherit; border-left: 1px solid rgba(143, 240, 228, .35); border-bottom: 1px solid rgba(143, 240, 228, .35); }
+.hangar__line { position: relative; margin: 0; font-size: 15px; }
+.bays { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.bay { position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid rgba(143, 240, 228, .3); overflow: hidden;
+  background: radial-gradient(80% 60% at 50% 38%, rgba(143, 240, 228, .16), transparent 70%), linear-gradient(180deg, rgba(36, 28, 96, .95), rgba(20, 16, 62, .95)); }
+.bay::after { content: ""; position: absolute; left: 14%; right: 14%; top: 108px; height: 6px; border-radius: 50%; background: rgba(143, 240, 228, .5); filter: blur(4px); }
+.bay--on { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 22px rgba(143, 240, 228, .35); }
+.bay__top { display: flex; justify-content: space-between; align-items: center; font: 700 11px/1 'Orbitron', sans-serif; letter-spacing: .12em; color: var(--teal); }
+.bay__id { color: var(--quiet); letter-spacing: .06em; font-weight: 500; }
+.bay__ship { justify-self: center; width: 160px; height: 70px; margin: 8px 0 14px; animation: bay-hover 4s ease-in-out infinite; }
+.bay:nth-child(2n) .bay__ship { animation-delay: -1.3s; }
+.bay:nth-child(3n) .bay__ship { animation-delay: -2.6s; }
+@keyframes bay-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.bay__name { margin: 0; font: 700 16px/1.25 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .02em; overflow-wrap: anywhere; }
+.bay__purpose { margin: 0; color: var(--quiet); }
+.bay__repo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bay__gh { margin: 0; display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(143, 240, 228, .35); background: rgba(14, 10, 46, .6); color: var(--teal); font-size: 12px; }
+.bay__gh svg { width: 14px; height: 14px; flex: none; }
+.bay__gh span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bay__gh:hover { border-color: var(--teal); background: rgba(143, 240, 228, .12); }
+.bay__save { margin: 0; padding: 4px 10px; font-size: 12px; }
+.bay__link { display: flex; gap: 6px; width: 100%; margin: 0; }
+.bay__link input { margin: 0; flex: 1; min-width: 0; height: 30px; font-size: 12px; }
+.bay__link .ghost { margin: 0; padding: 4px 10px; font-size: 12px; }
+.bay__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.bay__status { font-size: 12px; text-transform: capitalize; color: var(--good); }
+.bay__here { font: 700 11px/1 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #10213a; background: var(--teal); border-radius: 999px; padding: 6px 10px; }
+.bay__foot .ghost { margin: 0; }
+.dock { margin: 0; }
+.dock h3 { margin: 0 0 6px; font: 700 15px/1.3 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .03em; }
+.dock__row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.dock__row label { display: grid; gap: 4px; }
+.bay--open { border-style: dashed; grid-template-rows: auto 1fr; }
+.bay--open::after { display: none; }
+.dock--new { display: grid; gap: 8px; align-content: start; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.dock__head { display: flex; align-items: center; gap: 10px; }
+.dock__pad { flex: none; width: 92px; height: auto; }
+.dock__f { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; color: var(--quiet); font-size: 12px; }
+.dock__f input, .dock__f select { margin: 0; min-width: 0; }
+.dock__f select { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
+.dock__f select option { background: #1c1450; color: var(--ink); }
+.dock__kind { margin: 0; font-size: 12px; }
+.dock--new .row { margin: 2px 0 0; }
+@media (prefers-reduced-motion: reduce) { .bay__ship { animation: none; } }
+
+/* MISSION BRIEFING (Goliath, 2026-12-13: release notes "like mission briefings for a space crew"): the release list on
+   the left, the briefing as a crew document over a faint star field with scan lines, sections as instrument panels. */
+.brief { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.brief__list { display: grid; gap: 8px; position: sticky; top: 0; }
+.brief__item { margin: 0; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(22, 16, 62, .9); color: var(--ink); }
+.brief__item[aria-current="true"] { border-color: var(--teal); box-shadow: 0 0 14px rgba(143, 240, 228, .25); }
+.brief__ver { font: 700 13px/1.2 'Orbitron', sans-serif; letter-spacing: .06em; color: var(--teal); }
+.brief__code { font-weight: 600; }
+.brief__date { font-size: 12px; color: var(--quiet); }
+.brief__doc { position: relative; min-width: 0; padding: 20px 22px 22px; border-radius: 16px; border: 1px solid rgba(143, 240, 228, .35); overflow: hidden;
+  background: repeating-linear-gradient(180deg, rgba(143, 240, 228, .035) 0 1px, transparent 1px 4px), linear-gradient(180deg, rgba(14, 10, 46, .9), rgba(20, 16, 62, .94)), url('mc/space.webp') center / cover; }
+.brief__top { position: relative; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid rgba(143, 240, 228, .3); }
+.brief__kicker { margin: 0 0 6px; font: 600 11px/1 'Orbitron', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--teal); }
+.brief__title { margin: 0; font: 800 24px/1.2 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .04em; text-transform: uppercase; padding-right: 170px; overflow-wrap: anywhere; }
+.brief__meta { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--quiet); font: 500 12px/1.4 'Orbitron', sans-serif; letter-spacing: .06em; }
+.brief__stamp { position: absolute; right: 0; top: 6px; transform: rotate(-6deg); padding: 6px 12px; border: 2px solid var(--good); border-radius: 8px; color: var(--good); font: 800 12px/1 'Orbitron', sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.brief__doc { container-type: inline-size; }
+.brief__grid { columns: 2; column-gap: 12px; }
+.brief__grid > .brief__sec { break-inside: avoid; margin-bottom: 12px; }
+.brief__sum { margin-bottom: 12px; }
+.brief__sec { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(28, 20, 80, .78); }
+.brief__sec--summary { border-color: rgba(143, 240, 228, .4); }
+.brief__sec--known { border-color: rgba(255, 214, 138, .45); }
+.brief__h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 700 13px/1.2 'Orbitron', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+.brief__sec--known .brief__h { color: var(--warn); }
+.brief__h svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.brief__body p { margin: 0 0 6px; }
+.brief__body ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.brief__sign { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--quiet); font: 600 11px/1 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.brief__sign img { width: 40px; height: 40px; }
+@media (max-width: 1000px) { .brief { grid-template-columns: 1fr; } .brief__list { position: static; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); overflow-x: auto; } .brief__grid { columns: 1; } }
+@container (max-width: 760px) { .brief__title { padding-right: 0; } .brief__stamp { position: static; display: inline-block; margin-top: 10px; } .brief__grid { columns: 1; } }
+.bay__start { margin: 0; padding: 4px 10px; font-size: 12px; }
+.bay__start--ok { color: var(--good); border-color: rgba(123, 232, 180, .5); }
+.launch { margin: 0; display: grid; gap: 10px; }
+.launch__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.launch__head h3 { margin: 0; font: 700 15px/1.3 'Orbitron', "Segoe UI", sans-serif; letter-spacing: .03em; }
+.launch__n { color: var(--teal); font: 600 12px/1 'Orbitron', sans-serif; letter-spacing: .08em; }
+.launch__head .ghost { margin: 0 0 0 auto; }
+.launch .hint { margin: 0; }
+.launch__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.launch__step { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(14, 10, 46, .55); }
+.launch__step--ok { border-color: rgba(123, 232, 180, .35); }
+.launch__mark { grid-row: span 2; font: 700 10px/1 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 4px 6px; border-radius: 6px; color: #1c1450; background: var(--warn); }
+.launch__step--ok .launch__mark { background: var(--good); }
+.launch__t { font-weight: 600; }
+.launch__why { color: var(--quiet); font-size: 12px; }
+.launch__acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.launch__acts form { display: flex; gap: 8px; align-items: end; margin: 0; }
+.launch__acts label { display: grid; gap: 4px; }
+.launch__purpose input { width: 300px; max-width: 100%; }
+.launch__approve input { width: 110px; }
+.launch__acts button { margin: 0; }

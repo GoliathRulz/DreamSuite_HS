@@ -1,3 +1,6 @@
+# Flow: turn the two markdown manuals into HTML, add Samantha beside the named headings and the contents, render
+# the PDF with WeasyPrint.
+# Works with: docs/USER-MANUAL.md, docs/TRAINING.md, docs/manual/samantha.json, docs/manual/style.css.
 """Builds docs/DreamSuite-User-and-Training-Manual.pdf from docs/USER-MANUAL.md and docs/TRAINING.md.
 
 One source: the two Markdown files are the manual and the course; this script only lays them out, with a cover, a
@@ -20,6 +23,7 @@ OUT = DOCS / "DreamSuite-User-and-Training-Manual.pdf"
 PARTS = [("Part 1", "User's Manual", DOCS / "USER-MANUAL.md"), ("Part 2", "Training Course", DOCS / "TRAINING.md")]
 
 
+# Turns one markdown manual into HTML with heading ids.
 def body(md_path, part_id):
     text = md_path.read_text(encoding="utf-8")
     text = re.sub(r"^# .*\n", "", text, count=1)  # the part title comes from the part page
@@ -35,6 +39,7 @@ def body(md_path, part_id):
 SPOTS = json.loads((HERE / "samantha.json").read_text(encoding="utf-8"))["spots"]
 
 
+# Adds Samantha beside the headings samantha.json names.
 def says(html):
     """Samantha presents beside the headings samantha.json names; a heading it names that is missing stops the build."""
     for spot in SPOTS:
@@ -55,6 +60,7 @@ def says(html):
     return html
 
 
+# Builds the contents page from every part's headings.
 def contents(html_parts):
     rows = []
     for (num, title, _), (pid, html) in zip(PARTS, html_parts):
@@ -64,6 +70,7 @@ def contents(html_parts):
     return "<ol class=\"toc\">" + "".join(rows) + "</ol>"
 
 
+# Builds the whole PDF manual from both parts.
 def main():
     version = (ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8")
     m = re.search(r'"version"\s*:\s*"([^"]+)"', version)

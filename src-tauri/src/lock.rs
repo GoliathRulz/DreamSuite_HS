@@ -12,6 +12,9 @@
 //! Storage: `lock.json` in the app's data folder keeps an Argon2id hash (RFC 9106, 64 MiB, 3 passes, 4 lanes, fresh
 //! 16-byte salt), never the PIN itself, and the count of wrong tries, so restarting the app does not reset the wait.
 //! After 3 wrong tries each try waits longer, doubling up to 5 minutes.
+//! Flow: the window reports input; after 30 idle minutes (or at start) lib.rs locks; lock_open_way checks a PIN,
+//! passcode, 2FA code or vault passphrase here; every command that changes something first checks unlocked.
+//! Works with: lib.rs (lock_* commands and unlocked), vault.rs (2FA and passphrase), ui/app.js (the lock screen).
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
@@ -46,8 +49,10 @@ pub struct Status {
 
 pub struct Lock { path: PathBuf, kdf: Kdf, locked: bool }
 
+/// The current time in seconds since 1970, for waits after wrong tries.
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
+/// Stretches a PIN or passcode with Argon2id so the file never holds it.
 fn hash(secret: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
     let params = Params::new(kdf.m_kib, kdf.t, kdf.p, Some(32)).map_err(|e| format!("lock settings: {e}"))?;
     let mut out = Zeroizing::new([0u8; 32]);
@@ -84,6 +89,7 @@ pub fn valid(kind: &str, secret: &str) -> Result<(), String> {
 impl Lock {
     /// A set-up lock starts locked: restarting the app is no way past it.
     pub fn new(path: PathBuf) -> Self { Self::with_kdf_raw(path, KDF) }
+    /// Makes a lock handle with chosen Argon2id settings, locked if a lock file exists.
     fn with_kdf_raw(path: PathBuf, kdf: Kdf) -> Self { let locked = path.exists(); Lock { path, kdf, locked } }
     #[cfg(test)]
     fn fast(path: PathBuf) -> Self { Self::with_kdf_raw(path, Kdf { m_kib: 64, t: 1, p: 1 }) }

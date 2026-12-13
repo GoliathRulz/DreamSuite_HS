@@ -29,6 +29,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
         with:
           node-version: 22
+      # A release needs its briefing first (docs/CODE-STANDARD.md section 4; Goliath, 2026-12-13): docs/briefings/next.md
+      # must follow the newest release's commit, so no release goes out undocumented and no briefing is used twice.
+      - name: Release briefing
+        if: ${{ inputs.release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(.created_at) | reverse | .[0].tag_name')
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$prev" --jq .sha)
+          node tools/briefing-pack.mjs --release "$sha"
       - run: npm ci
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
       - run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -69,7 +82,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
         with:
           persist-credentials: false
-          sparse-checkout: src-tauri/tauri.conf.json
+          sparse-checkout: |
+            src-tauri/tauri.conf.json
+            docs/briefings/next.md
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (node24)
         with:
@@ -88,6 +103,13 @@ jobs:
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           {
+            # The release's briefing first (docs/briefings/next.md without its header), then the build facts.
+            echo "# Mission briefing: $(sed -n 's/^codename: //p' docs/briefings/next.md)"
+            echo
+            awk 'f>=2{print} /^---$/{f++}' docs/briefings/next.md
+            echo
+            echo "---"
+            echo
             echo "Unsigned Windows test build of DreamSuite Harness Studio ${version}, from branch ${GITHUB_REF_NAME}, commit ${short}."
             echo
             echo "Build run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

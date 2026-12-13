@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>{{NAME}}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header><h1>{{NAME}}</h1><p id="today"></p></header>
+    <form id="write">
+      <label for="text">New entry</label>
+      <textarea id="text" maxlength="4000" rows="4" placeholder="Captain's log... Tag things with #words."></textarea>
+      <div class="row">
+        <label>Mood <select id="mood"><option>calm</option><option>bold</option><option>curious</option><option>tired</option><option>triumphant</option></select></label>
+        <button type="submit">Log it</button>
+        <span id="msg" role="status"></span>
+      </div>
+    </form>
+    <div class="row find"><input id="q" type="search" placeholder="Search the log" aria-label="Search the log"><span id="tags"></span></div>
+    <ol id="entries" aria-live="polite"></ol>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

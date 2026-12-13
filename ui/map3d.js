@@ -11,10 +11,14 @@
 // node stays put between reads. Feeds are solid lines with a cone at the suite that feeds on the other; shared reads
 // are faint dashed lines. Drag turns it, the wheel zooms, a click picks; it turns slowly until touched, never with
 // reduced motion, and draws only while on screen.
+// Flow: app.js calls graph with a canvas and the run's nodes and links; it lays them out in 3D, spins on drag and
+// calls onPick when a node is touched.
+// Works with: ui/app.js (lmDraw), ui/vendor/three/.
 import * as THREE from './vendor/three/three.module.js';
 
 const R = 7;   // the cloud's rough radius
 
+// Places nodes in 3D by their links, keeping earlier places steady.
 function layout(prev, nodes, links) {
   const ids = nodes.map((n) => n.id).sort();
   const p = new Map();
@@ -53,6 +57,7 @@ function layout(prev, nodes, links) {
   return p;
 }
 
+// Makes a text label sprite for a node.
 function label(text) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
@@ -71,10 +76,12 @@ function label(text) {
   return s;
 }
 
+// Frees a three.js object's geometry and materials.
 function disposeTree(o) {
   o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } });
 }
 
+// Draws the logic map in 3D, spinnable, with nodes the user can pick.
 export async function graph(canvas, { nodes = [], links = [], colors = {}, reduced = false, onPick = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws with no WebGL: the caller shows the flat map
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -89,6 +96,7 @@ export async function graph(canvas, { nodes = [], links = [], colors = {}, reduc
   let yaw = 0.4, pitch = 0.3, dist = 19, touched = reduced, raf = 0, alive = true, drag = null, t = 0;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
+  // Rebuilds the scene for new nodes and links.
   function build(ns, ls) {
     for (const c of [...world.children]) { world.remove(c); if (c !== ring) disposeTree(c); }
     meshes = new Map();
@@ -126,6 +134,7 @@ export async function graph(canvas, { nodes = [], links = [], colors = {}, reduc
     }
     select(pickId);
   }
+  // Highlights the picked node and dims the rest.
   function select(id) {
     pickId = id && meshes.has(id) ? id : null;
     if (ring) { world.remove(ring); ring.material.dispose(); ring = null; }
@@ -134,12 +143,14 @@ export async function graph(canvas, { nodes = [], links = [], colors = {}, reduc
     ring.position.copy(meshes.get(pickId).position);
     world.add(ring);
   }
+  // Fits the renderer to the canvas size.
   function size() {
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || 420;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     }
   }
+  // Draws one frame and asks for the next.
   function frame() {
     if (!alive) return;
     raf = requestAnimationFrame(frame);

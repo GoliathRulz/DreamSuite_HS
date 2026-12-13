@@ -136,6 +136,14 @@ project already has its own `serve.mjs`, it stops and says so. The choice is kep
 
 ![Setup](manual/img/setup.jpg)
 
+### Mission Briefing
+
+Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the
+release's GitHub page. Each has a codename and six parts: **Mission summary**, **New systems online**, **Systems
+changed** (what works differently from earlier releases), **Flight checks** (how it was validated), **Quality control
+sign-off** (in plain business terms, including what is still unproven) and **Known hazards**. The release build refuses
+to publish without a briefing that follows the newest release (docs/CODE-STANDARD.md section 4).
+
 ### Gate health
 
 How your checks are doing, from your project's own run book: runs passed in the last 7 days, the gate's pass rate and
@@ -557,7 +565,7 @@ stays there: move it yourself if you want it.
 
 | Folder | Holds |
 |---|---|
-| `projects` | The projects you build with the harness |
+| `projects` | Your missions, one folder each (`projects/<id>`) |
 | `kit` | The kit as installed into a project |
 | `amazing3d` | The Amazing3D studio's models, once you switch it on |
 | `runs` | Each run's record and log |
@@ -565,6 +573,38 @@ stays there: move it yourself if you want it.
 | `quarantine` | Anything that failed a check, kept aside, never run |
 
 The app works only inside the workspace: any path that leaves it, or passes through a link, is refused.
+
+### Missions: many projects
+
+Each project is a mission, shown as a ship in its own bay in the **Missions** hangar (Overview in the side menu). A
+mission has its own folder, `projects/<id>`, with its card in `.dreamsuite/mission.json` and a `MISSION.md` page the
+app writes from it. The id comes from the name (Notes API becomes `notes-api`): lower case letters, digits and dashes.
+
+- **Switch:** the mission picker in the toolbar shows the mission every screen is on. **Board** another ship, or pick it
+  in the toolbar, and every screen switches. Stop the Admin Console first: it runs on one mission at a time.
+- **New:** in the open bay pick how it starts (**Blank**, or a starter mission: **Hello Harness**, one function and
+  its tests; **Captain's Log**, a private journal app with a small server on this computer only; **Asteroid Run**, a
+  space dodge game whose rules are tested apart from its drawing), fill in the name and purpose and press **Launch it**.
+- **Start-up pack:** every new mission gets the AI's rules (`AGENTS.md`), the start-up checklist
+  (`docs/STARTUP.md`), the documents to fill in (README, architecture, CI and CD, threat model, security), the code
+  comment standard and a briefings folder. Nothing already in the folder is overwritten. A starter mission arrives
+  with them filled in, plus working code and tests (`node --test` in its folder).
+- **Launch checklist:** **Start-up** on a bay shows eight steps ticked from what is really in the folder: card, rules,
+  GitHub repository, filled-in documents, security basics, checks, first briefing and your approval. Approval needs
+  a 2FA Auth Code and waits until the other seven are done. Point your AI at the mission's `AGENTS.md` and
+  `docs/STARTUP.md` first.
+- **Training:** **Train with Samantha** on the launch checklist (or ask her about mission training) walks through
+  a mission in eight short steps with examples from the starters.
+- **An older project:** before Missions the whole `projects` folder was one project. The helper robot asks you to dock
+  it: name it and press **Dock it as a mission**. The app renames (moves) each item into the new mission folder;
+  nothing is copied or changed, and if one item cannot move, every item already moved goes back. Close editors,
+  terminals and runs that have the project open first.
+
+- **GitHub:** every bay shows its mission's repository as a link that opens it on github.com. The app finds it in the
+  project's own git settings (`remote "origin"`) and offers **Save**, or you type owner/name in the bay, or give it
+  when you launch or dock. Only github.com is accepted, and the app builds the address itself.
+
+The mission card's stack, ports, releases and backups come in the next steps of Missions.
 
 ## 11. How the app keeps you safe
 

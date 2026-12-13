@@ -7,6 +7,8 @@
 //   node --input-type=module -e <this file> <kit folder> <project folder>
 //
 // Prints one line of JSON. No run yet is an honest empty answer (every day a zero), never made-up numbers.
+// Flow: lib.rs runs it with the bundled Node in the mission folder; it prints the gate numbers as JSON.
+// Works with: engine.rs (gate_stats), kit book.mjs, ui/app.js (Gate health).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

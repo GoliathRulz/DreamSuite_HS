@@ -17,6 +17,9 @@
 //! Safety: the agent's folder must already exist (the agent is installed); the file, if there, must parse, must not be a
 //! link and must be under 1 MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the
 //! old file is kept beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
+//! Flow: the Connect screen asks state for each agent; Connect adds the dreamsuite-keys entry to that agent's fixed
+//! settings file (with a backup), Disconnect removes it, Test starts the app's MCP bridge and checks the handshake.
+//! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app.js (the agent cards).
 use std::path::{Path, PathBuf};
 
 pub const NAME: &str = "dreamsuite-keys";
@@ -26,10 +29,13 @@ const MAX: u64 = 1024 * 1024;
 pub enum Agent { Claude, Codex, Gemini, LmStudio }
 
 impl Agent {
+    /// Turns an agent id from the page into one of the four known agents.
     pub fn from_id(id: &str) -> Option<Agent> {
         match id { "claude" => Some(Agent::Claude), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "lmstudio" => Some(Agent::LmStudio), _ => None }
     }
+    /// The short id of the agent, as the page names it.
     pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
+    /// The agent's name as shown on its card.
     pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
     /// The usual folder name and the settings file name.
     pub fn names(self) -> (&'static str, &'static str) {
@@ -118,6 +124,7 @@ pub fn found(agent: Agent) -> Option<PathBuf> {
     })
 }
 
+/// Where the app keeps the chosen settings file for an agent such as Gemini CLI.
 fn settings_path() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(crate::keyhand::IDENTIFIER).join("settings.json")) }
 
 /// The folder the user chose for this agent, if any and still acceptable.
@@ -171,6 +178,7 @@ pub fn set_dir(agent: Agent, d: Option<&Path>) -> Result<String, String> {
 #[derive(serde::Serialize, Debug)]
 pub struct State { pub id: &'static str, pub title: &'static str, pub installed: bool, pub status: &'static str, pub reason: String, pub file: String, pub chosen: bool }
 
+/// Reads a small settings file, or None when it is missing; refuses big files and links.
 fn read_small(f: &Path) -> Result<Option<String>, String> {
     match std::fs::symlink_metadata(f) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -227,6 +235,7 @@ pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String>
     }
 }
 
+/// Whether an agent is installed and connected to this app, with the reason shown.
 pub fn state(agent: Agent, exe: &str) -> State {
     let Some((dir, f)) = agent.place() else {
         return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new(), chosen: false };
@@ -268,6 +277,7 @@ pub fn without(agent: Agent, text: &str) -> Result<Option<String>, String> {
     }
 }
 
+/// Writes an agent's settings file after saving a backup of the old one.
 fn write_with_backup(f: &Path, old: Option<&str>, new: &str) -> Result<(), String> {
     if let Some(o) = old {
         let mut b = f.to_path_buf().into_os_string(); b.push(".dreamsuite-backup");

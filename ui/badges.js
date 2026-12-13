@@ -4,6 +4,9 @@
 // carries the same words (a test in manifest.rs holds them equal), so Samantha reads the recorded clips, Ctrl K finds
 // them and her answers quote them. Every line is true of this app as built; none names an internal detail beyond
 // what the open source code already shows.
+// Flow: draw() puts the badges on the Security wall; a press shows the badge in Samantha's chat; search finds
+// them by their words.
+// Works with: ui/help.html (Security badges), ui/samstage.js (present), ui/app.js.
 'use strict';
 (() => {
   const B = [
@@ -98,12 +101,14 @@
   // ALWAYS ONE ROW, OR EVEN ROWS (Goliath, 2026-12-12: "all badges to always fit on one row; or even out on two rows if
   // needed"): as few rows as fit at a badge's smallest readable width, with the badges shared evenly between them.
   const MIN_W = 96; const GAP = 10;
+  // Picks the fewest even rows of badges that fit the wall.
   function fit() {
     const wall = document.getElementById('sec-badges'); if (!wall || !wall.clientWidth) return;
     const per = Math.max(1, Math.floor((wall.clientWidth + GAP) / (MIN_W + GAP)));
     const rows = Math.ceil(B.length / per);
     wall.style.setProperty('--cols', String(Math.ceil(B.length / rows)));
   }
+  // Draws every badge on the Security wall.
   function draw() {
     const wall = document.getElementById('sec-badges'); if (!wall) return;
     wall.replaceChildren(...B.map((b, i) => {

@@ -1,6 +1,9 @@
 // The help page's search (2026-12-11): Avalon, the kit's own offline engine (ui/avalon/, copied by tools/sync-kit.mjs).
 // Each <section> on the page is one entry: its id, its heading, its words and its data-words. Opening an answer scrolls
 // to that section and marks it. No network, no storage (no memory is handed in, so it learns nothing), no HTML strings.
+// Flow: typing in the search runs Avalon over the page's sections; open() scrolls to the answer; the chat asks the
+// same search and Samantha reads the answer with her recorded voice.
+// Works with: ui/help.html, ui/avalon/, ui/voice/lines.js, ui/persona.js.
 'use strict';
 (() => {
   const A = window.Avalon;
@@ -13,6 +16,7 @@
     return { id: s.id, title: h ? h.textContent : s.id, text: body, keywords: (s.dataset.words || '').split(' ').filter(Boolean), ref: s.id };
   });
   let lit = null;
+  // Scrolls to a help section and marks it as the answer.
   function open(entry) {
     const s = document.getElementById(entry.ref || entry.id);
     if (!s) return;
@@ -37,6 +41,7 @@
   // Enter or Space on it) opens a small card with the section's title and first paragraph and a button to read all of
   // it. Built with DOM calls and textContent only.
   let pop = null; let popFrom = null;
+  // Closes the flow chart step popup, optionally going back.
   function closePop(back) {
     if (!pop) return;
     pop.remove(); pop = null;
@@ -44,6 +49,7 @@
     if (back && popFrom) popFrom.focus();
     popFrom = null;
   }
+  // Opens the popup that explains one flow chart box.
   function openPop(node) {
     const sec = document.getElementById(node.dataset.step);
     if (!sec) return;
@@ -116,6 +122,7 @@
   let speak = true; let queue = []; let player = null; let src = null; let ctx = null; let gen = 0;
   const cut = (t) => (String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)]).map((s) => s.trim()).filter(Boolean);
   const bare = (t) => String(t).trim().replace(/^\.\.\./, '').replace(/\.\.\.$/, '').trim();
+  // Finds her recorded clip for a sentence, if there is one.
   function clipFor(t) {
     const s = bare(t);
     if (!s) return null;
@@ -129,12 +136,14 @@
   const mouthOn = () => { if (SA && !mouth) { mouth = true; SA.start(); } };
   const mouthOff = () => { if (SA && mouth) { mouth = false; SA.stop(); } };
   const out = () => (SA ? SA.input(ctx) : ctx.destination);
+  // Stops her voice now and empties what she was going to say.
   function hush() {
     mouthOff();
     gen++; queue = [];
     if (player) { player.onended = null; player.pause(); player = null; }
     if (src) { src.onended = null; try { src.stop(); } catch (e) { /* already stopped */ } src = null; }
   }
+  // Asks the speech engine for one sentence's audio, once.
   function made(item) {
     if (!item.p) {
       ctx = ctx || new AudioContext();
@@ -143,6 +152,7 @@
     }
     return item.p;
   }
+  // Plays the next clip or spoken sentence in her queue.
   function next() {
     const my = gen;
     const item = queue.shift();
@@ -166,6 +176,7 @@
       src.start();
     }).catch(() => { if (my === gen) next(); });
   }
+  // Says some lines, using recorded clips and the engine for the rest.
   function say(texts) {
     hush();
     if (!speak) return;
@@ -176,6 +187,7 @@
     });
     next();
   }
+  // Shows the chat button once the page and voice are ready.
   function showButton() {
     if (!vBtn || !vBtn.hidden) return;
     vBtn.hidden = false;
@@ -188,6 +200,7 @@
   }
   if (vKeys.length) showButton();
   if (invoke) invoke('speech_status').then((s) => { engine = !!(s && s.chosen && s.installed); if (engine) showButton(); }).catch(() => {});
+  // Adds one chat bubble, hers or the user's, and scrolls to it.
   function bubble(who, parts) {
     const li = document.createElement('li');
     li.className = 'sam__msg sam__msg--' + who;
@@ -197,12 +210,14 @@
     return li;
   }
   const para = (t) => { const p = document.createElement('p'); p.textContent = t; return p; };
+  // Makes a reply chip that opens a help section.
   function chip(title, entry) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sam__chip'; b.textContent = title;
     b.addEventListener('click', () => entry ? open(entry) : ask(title));
     return b;
   }
+  // Wraps reply chips in one row.
   function chips(list) { const d = document.createElement('div'); d.className = 'sam__chips'; list.forEach((c) => d.append(c)); return d; }
   // her personality (persona.js): hellos, lost lines, the cocky line, treats and cat jokes, all recorded ahead
   const P = window.SAMANTHA_PERSONA || { hello: [], lost: [], cocky: [], treats: [], cats: [] };
@@ -220,6 +235,7 @@
     return Date.now() - last > JOKE_GAP_MS;
   };
   const jokeTold = () => { jokedHere = true; try { localStorage.setItem('samantha.jokeAt', String(Date.now())); } catch (e) { /* storage off */ } };
+  // Answers a question from the best matching help sections.
   function answer(question) {
     const found = A.ask(pack, question, { limit: 3 });
     if (!found.length) {
@@ -253,6 +269,7 @@
     if (found.length > 1) { out.push(para('You might also like:')); out.push(chips(found.slice(1).map((f) => chip(f.entry.title, f.entry)))); }
     return out;
   }
+  // Takes one typed question and adds her answer.
   function ask(text) {
     const t = String(text || '').trim().slice(0, 300);
     if (!t) return;
@@ -261,6 +278,7 @@
     typing.setAttribute('aria-label', 'Samantha is typing');
     setTimeout(() => { typing.remove(); bubble('her', answer(t)); }, reduced ? 0 : 450);
   }
+  // Shows or hides the chat panel.
   function show(on) {
     sam.hidden = !on;
     launch.hidden = on;

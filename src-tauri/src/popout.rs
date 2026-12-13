@@ -7,6 +7,10 @@
 //! section, never a path or an address. A popped window loads the app's own page and may move only within it. It holds
 //! the read-only permissions of its section (capabilities/popout.json), never a key, the vault, setup or the lock's
 //! settings. Where each window was is kept in settings.json and used again only when it still lies on a screen.
+//! Flow: the page asks lib.rs popout_open with a section id; open() checks it against VIEWS, makes or focuses the
+//! window and puts it where it was last (place/fit); popout_place saves a move; screens() lists monitors for the picker.
+//! Works with: lib.rs (popout_open, popout_place, screens_list, vr_spread), place.rs (settings.windows),
+//! capabilities/popout.json, ui/app.js (?pop= mode).
 
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +25,7 @@ pub fn label(view: &str) -> Result<String, String> {
     if VIEWS.iter().any(|(v, _)| *v == view) { Ok(format!("pop-{view}")) } else { Err("That section does not pop out.".into()) }
 }
 
+/// The window title for a popped-out section, from its name in VIEWS.
 pub fn title(view: &str) -> String {
     let name = VIEWS.iter().find(|(v, _)| *v == view).map(|(_, n)| *n).unwrap_or("Section");
     format!("DreamSuite: {name}")

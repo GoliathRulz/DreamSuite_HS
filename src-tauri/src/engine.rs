@@ -1,5 +1,8 @@
 //! Runs the bundled kit with the bundled Node: always the same program, the same script and fixed flags, with a
 //! short list of environment variables (no keys), a time limit, and only after the kit passes its manifest check.
+//! Flow: lib.rs asks for a status, stats or a play test line; each runs the bundled Node on a fixed kit script with fixed
+//! flags in the mission folder, under a time limit, after the kit passed its manifest check.
+//! Works with: lib.rs (engine_status, gate_stats, playtest_*), manifest.rs, workspace.rs, kit/ (the scripts).
 
 use crate::manifest;
 use crate::workspace::Workspace;
@@ -41,8 +44,10 @@ pub fn node_path() -> Result<PathBuf, String> {
     }
 }
 
+/// Runs the kit's program with the standard time limit and returns its output.
 fn run(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path) -> Result<String, String> { run_for(program, args, cwd, LIMIT) }
 
+/// Runs a program with fixed arguments, a short safe environment and a time limit.
 fn run_for(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duration) -> Result<String, String> {
     let mut cmd = Command::new(program);
     cmd.args(args).current_dir(cwd).env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -101,13 +106,14 @@ pub fn parse_status(text: &str) -> Vec<Step> {
         .collect()
 }
 
+/// Starts or reads the kit engine and returns its setup steps for the dashboard.
 pub fn status(node: &Path, kit: &Path, ws: &Workspace) -> Result<Status, String> {
     // Plain paths, never Windows' \\?\ form: the kit's start.mjs compares its own path with the one it was started
     // by, and a \\?\ path never matches, so it printed nothing (the 0.1.0 Windows test, 2026-12-11: "0 of 0 steps").
     let kit = dunce::simplified(kit);
     let source = manifest::verify(kit)?;
     let version = run(node, &["--version".as_ref()], ws.root())?.trim().to_string();
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let start = kit.join("start.mjs");
     let out = run(
         node,
@@ -147,6 +153,7 @@ pub struct SetupJob {
 }
 
 impl SetupJob {
+    /// Checks a setup answer before the kit gets it: project name length and characters.
     pub fn check(&self) -> Result<(), String> {
         let name = self.project.trim();
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
@@ -179,7 +186,7 @@ pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob) -> Result<
     job.check()?;
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let job_json = serde_json::to_string(&SetupJob { project: job.project.trim().to_string(), ..job.clone() }).map_err(|e| e.to_string())?;
     let out = run_for(
         node,
@@ -194,10 +201,11 @@ pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob) -> Result<
 /// Gate health (dashboard): the project's run book counted by the kit's own book.mjs. Read only.
 const GATE_STATS: &str = include_str!("../engine/gate-stats.mjs");
 
+/// Reads the gate's pass and fail numbers from the kit for the Gate health charts.
 pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), GATE_STATS.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the gate count gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
@@ -210,7 +218,7 @@ const HOME_VIEW: &str = include_str!("../engine/home-view.mjs");
 pub fn home_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), HOME_VIEW.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the home summary gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the home summary could not be read: {e}"))
@@ -221,6 +229,7 @@ const LOCAL_SERVE: &str = include_str!("../engine/local-serve.mjs");
 /// or nginx, always on 127.0.0.1. "how" and "port" are checked here before the script sees them.
 pub const LOCAL_HOWS: [&str; 4] = ["node", "dev", "apache", "nginx"];
 
+/// Checks how a local job runs and its port before they are saved.
 pub fn local_job_ok(how: &str, port: u16) -> Result<(), String> {
     if !LOCAL_HOWS.contains(&how) { return Err("Pick how it runs locally.".into()); }
     if port < 1024 { return Err("Pick a port from 1024 to 65535.".into()); }
@@ -233,7 +242,7 @@ pub fn local_serve(node: &Path, ws: &Workspace, set: Option<(&str, u16)>) -> Res
         Some((how, port)) => { local_job_ok(how, port)?; serde_json::json!({ "act": "set", "how": how, "port": port }) }
         None => serde_json::json!({ "act": "view" }),
     };
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let j = job.to_string();
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), LOCAL_SERVE.as_ref(), target.as_os_str(), j.as_ref()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the local server step gave no answer")?;
@@ -246,7 +255,7 @@ const DEVICES: &str = include_str!("../engine/devices.mjs");
 pub fn devices_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), DEVICES.as_ref(), kit.as_os_str(), target.as_os_str(), "view".as_ref()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the device review gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the device review could not be read: {e}"))
@@ -258,7 +267,7 @@ pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32)
     if i > 9999 { return Err("no such picture".into()); }
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let n = i.to_string();
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), DEVICES.as_ref(), kit.as_os_str(), target.as_os_str(), "shot".as_ref(), kind.as_ref(), n.as_ref()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the picture gave no answer")?;
@@ -275,10 +284,11 @@ pub fn play_ids_ok(game: &str, run: &str) -> bool {
     g && r
 }
 
+/// Runs one play tester line through the kit and returns its JSON.
 fn playtest_line(node: &Path, kit: &Path, ws: &Workspace, args: &[&str], what: &str) -> Result<serde_json::Value, String> {
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let mut all: Vec<&std::ffi::OsStr> = vec!["--input-type=module".as_ref(), "-e".as_ref(), PLAYTEST.as_ref(), kit.as_os_str(), target.as_os_str()];
     for a in args { all.push(a.as_ref()); }
     let out = run(node, &all, ws.root())?;
@@ -314,7 +324,7 @@ const LOGICMAP: &str = include_str!("../engine/logicmap.mjs");
 pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
-    let target = ws.resolve("projects")?;
+    let target = ws.project()?;
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), LOGICMAP.as_ref(), kit.as_os_str(), target.as_os_str()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the logic map gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the logic map could not be read: {e}"))
@@ -386,7 +396,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ds-devices-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
-        let target = ws.resolve("projects").unwrap();
+        let target = ws.project().unwrap();
         std::fs::create_dir_all(target.join("public")).unwrap();
         std::fs::write(target.join("public").join("index.html"), "<!doctype html><title>My App</title>").unwrap();
         for round in 0..2 {
@@ -409,7 +419,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ds-devview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
-        let target = ws.resolve("projects").unwrap();
+        let target = ws.project().unwrap();
         std::fs::create_dir_all(&target).unwrap();
         let v = devices_view(&node, &kit, &ws).unwrap();
         assert_eq!(v["found"], serde_json::json!(false));
@@ -436,7 +446,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ds-play-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
-        let target = ws.resolve("projects").unwrap();
+        let target = ws.project().unwrap();
         std::fs::create_dir_all(&target).unwrap();
         let v = playtest_view(&node, &kit, &ws).unwrap();
         assert_eq!(v["found"], serde_json::json!(false));
@@ -463,7 +473,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ds-map-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
-        let target = ws.resolve("projects").unwrap();
+        let target = ws.project().unwrap();
         std::fs::create_dir_all(target.join(".harness")).unwrap();
         assert_eq!(logicmap_view(&node, &kit, &ws).unwrap()["found"], serde_json::json!(false));
         std::fs::write(target.join(".harness").join("local-map.json"), r#"{"v":1,"suites":{"check:a":{"result":"pass","inputs":{"r src/one.js":"x","r src/two.js":"y"},"deps":[]},"check:b":{"result":"fail","inputs":{"r src/one.js":"x","r src/two.js":"y"},"deps":["check:a"]}}}"#).unwrap();

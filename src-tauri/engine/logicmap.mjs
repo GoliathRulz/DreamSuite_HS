@@ -6,6 +6,8 @@
 //   node --input-type=module -e <this file> <kit folder> <project folder>
 //
 // Prints one line of JSON: the map.
+// Flow: lib.rs runs it with the bundled Node in the mission folder; it prints the run's map as JSON.
+// Works with: lib.rs (logicmap_view), kit admin/logicmap.mjs, ui/app.js (Logic map).
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 

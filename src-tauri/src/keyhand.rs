@@ -9,6 +9,9 @@
 //! this process; the action runs (a fixed program and arguments with the key in that one child's environment, or one
 //! fixed HTTPS call); everything the agent gets back is scrubbed of the key and key-shaped text; and one row goes to the
 //! append-only audit log, shown on the Security tab. Three refusals in a row pause that agent until the user resumes it.
+//! Flow: an agent calls the MCP bridge (mcp_main), which asks the running app over a local socket; the app shows the ask,
+//! the owner allows it (with a code where needed), and run_action borrows the one key for that one action and audits it.
+//! Works with: lib.rs (key_* commands and the ask window), vault.rs (keys), agentcfg.rs (agent connections).
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -49,6 +52,7 @@ pub const ACTIONS: [Action; 5] = [
         what: "One Resend API call: a short test email from and to the addresses saved in Security, Agent keys." },
 ];
 
+/// Finds one of the fixed agent actions by its id.
 pub fn action(id: &str) -> Option<&'static Action> { ACTIONS.iter().find(|a| a.id == id) }
 
 /// An agent's name as it gave it (MCP clientInfo): shown to the user, never trusted for anything else.
@@ -58,12 +62,14 @@ pub fn agent_name(s: &str) -> String {
     if t.is_empty() { "an agent".into() } else { t }
 }
 
+/// The current time in seconds since 1970, for audit rows.
 fn now_s() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
 // ===== the audit log: one JSON line a request, appended, never rewritten =====
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Row { pub at: u64, pub agent: String, pub action: String, pub outcome: String, pub detail: String }
 
+/// Appends one row to the audit log file, never rewriting older rows.
 pub fn audit(file: &Path, row: &Row) {
     if let Ok(line) = serde_json::to_string(row) {
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) { let _ = writeln!(f, "{line}"); }
@@ -96,7 +102,9 @@ pub struct Gate {
 }
 
 impl Gate {
+    /// True while an agent's allow-for-this-session window is still open.
     pub fn session_ok(&self, agent: &str) -> bool { self.sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION) }
+    /// Records a new ask from an agent and returns its id and the channel its answer comes on.
     pub fn open_ask(&mut self, agent: &str, a: &Action) -> (u64, mpsc::Receiver<Answer>) {
         self.next += 1;
         let (tx, rx) = mpsc::channel();
@@ -104,6 +112,7 @@ impl Gate {
         self.waiting.insert(self.next, tx);
         (self.next, rx)
     }
+    /// Forgets an ask once it is answered or timed out.
     pub fn drop_ask(&mut self, id: u64) { self.asks.retain(|a| a.id != id); self.waiting.remove(&id); }
     /// The user's answer. A yes clears the agent's refusals; the third no in a row pauses it.
     pub fn answer(&mut self, id: u64, yes: bool, session: bool) -> Result<(), String> {
@@ -122,6 +131,7 @@ impl Gate {
         }
         Ok(())
     }
+    /// Lets a paused agent ask again and clears its refusal count.
     pub fn resume(&mut self, agent: &str) { self.paused.retain(|a| a != agent); self.refusals.remove(agent); }
     /// The screen locked or the vault closed: every waiting request is refused and every session ends.
     pub fn close_all(&mut self, why: &str) {
@@ -157,6 +167,7 @@ pub fn branch_ok(b: &str) -> bool {
         && b.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
 }
 
+/// True when an email address has a plain user@domain shape.
 pub fn email_ok(e: &str) -> bool {
     let e = e.trim();
     let Some((l, d)) = e.split_once('@') else { return false };
@@ -164,6 +175,7 @@ pub fn email_ok(e: &str) -> bool {
         && e.chars().all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c)) && !e[1..].contains("@@") && e.matches('@').count() == 1
 }
 
+/// Runs git in the project folder with fixed arguments and returns its output.
 fn git(project: &Path, args: &[&str]) -> Result<String, String> {
     let mut c = Command::new("git");
     c.args(args).current_dir(project);
@@ -270,16 +282,19 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
     }
 }
 
+/// Reads the project's github.com owner and name from its origin remote.
 fn repo(ctx: &Ctx) -> Result<(String, String), String> {
     if !ctx.project.join(".git").exists() { return Err("the project folder is not a git repository: run Set it up first".into()); }
     github_repo(&git(&ctx.project, &["remote", "get-url", "origin"])?).ok_or_else(|| "the project's origin is not a github.com repository".to_string())
 }
 
+/// Reads the project's current git branch name.
 fn current_branch(ctx: &Ctx) -> Result<String, String> {
     let b = git(&ctx.project, &["symbolic-ref", "--short", "HEAD"])?;
     if branch_ok(&b) { Ok(b) } else { Err("the current branch has a name this action does not take".into()) }
 }
 
+/// Calls the GitHub API with the borrowed key and returns its JSON answer.
 async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String> {
     let res = crate::updates::client()?.get(url).header("Authorization", format!("Bearer {key}")).header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28").send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
@@ -290,6 +305,7 @@ async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String>
     Ok(v)
 }
 
+/// Asks GitHub for the repository's default branch, so a push to it is refused.
 async fn default_branch(o: &str, r: &str, key: &str) -> Result<String, String> {
     let v = github_get(format!("https://api.github.com/repos/{o}/{r}"), key).await?;
     v.get("default_branch").and_then(|b| b.as_str()).map(String::from).ok_or_else(|| format!("GitHub does not show {o}/{r} to this token"))
@@ -320,6 +336,7 @@ pub fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// The list of actions as text, for the agent's list tool.
 pub fn list_text() -> String {
     ACTIONS.iter().map(|a| format!("{}: {}. {} You confirm it in DreamSuite ({}).", a.id, a.title, a.what,
         if a.confirm == Confirm::Code { "an authenticator code each time" } else { "an authenticator code, or a 30-minute approval for this agent" }))
@@ -355,8 +372,10 @@ pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Re
     Ok(())
 }
 
+/// The app's data folder, where the bridge finds the running app.
 fn bridge_dir() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(IDENTIFIER)) }
 
+/// Sends one request from the bridge to the running app and returns its reply.
 fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
     let Some(f) = bridge_dir().map(|d| d.join(BRIDGE_FILE)) else { return Reply { ok: false, text: "cannot find DreamSuite's data folder".into() } };
     let Ok(b) = std::fs::read(&f).map_err(|_| ()).and_then(|b| serde_json::from_slice::<BridgeFile>(&b).map_err(|_| ())) else {
@@ -379,6 +398,7 @@ fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
 pub const NOT_RUNNING: &str = "Note: DreamSuite did not answer:";
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
+/// The MCP tool list the bridge offers agents: list actions and ask for one.
 pub fn tools_json() -> serde_json::Value {
     let ids: Vec<&str> = ACTIONS.iter().map(|a| a.id).collect();
     serde_json::json!({ "tools": [
@@ -427,6 +447,7 @@ pub fn mcp_handle(msg: &serde_json::Value, agent: &mut String, ask: &dyn Fn(&str
     }
 }
 
+/// Runs the MCP bridge on stdin and stdout when the app starts with --mcp.
 pub fn mcp_main() -> i32 {
     let mut agent = String::from("an agent");
     let stdin = std::io::stdin();

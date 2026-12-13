@@ -2,6 +2,8 @@
 // "a variety of cat jokes she throws out every once in a while ... she loves cats"). Confident, a little sassy, warm,
 // and a cat lover. Every line here is recorded ahead of time in her voice (tools/samantha-voice.mjs reads this file),
 // so she can say any of them offline. help.js picks them; the manual's answers always come first.
+// Flow: samstage.js and help.js read window.SAMANTHA_PERSONA; tools/samantha-voice.mjs records every line ahead.
+// Works with: ui/samstage.js, ui/help.js, tools/samantha-voice.mjs.
 window.SAMANTHA_PERSONA = {
   // When her chat opens: one at random.
   // When her chat opens (Goliath, 2026-12-12: "very robotic and not smooth ... about 20 of them on welcome; how are

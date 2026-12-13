@@ -1,5 +1,7 @@
 //! Time-based one-time codes (RFC 6238, HMAC-SHA1, 30 s steps, 6 digits: what every authenticator app reads from an
 //! otpauth:// QR code). Used to open the vault and before every sensitive step (2026-12-11, Phase 1).
+//! Flow: vault.rs makes the secret at enrolment and calls verify for every code; codes one step either side count.
+//! Works with: vault.rs, lock.rs (2FA unlock).
 
 use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
@@ -32,6 +34,7 @@ pub fn verify(secret: &[u8], typed: &str, unix_now: u64, last_used: Option<u64>)
     None
 }
 
+/// Compares two codes without stopping early, so timing tells nothing.
 fn constant_eq(a: u32, b: u32) -> bool { (a ^ b) == 0 }
 
 /// The otpauth URI an authenticator app reads (the QR code holds this).

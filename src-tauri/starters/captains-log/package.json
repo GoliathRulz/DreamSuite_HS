@@ -1,0 +1,13 @@
+{
+  "name": "captains-log",
+  "version": "0.1.0",
+  "description": "A DreamSuite starter mission: a personal captain's log with dated entries, tags and search.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "check:unit": "node --test",
+    "serve": "node src/server.js"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,5 +1,9 @@
 // Only the commands listed here can be called from the window, and only when a capability file allows them
 // (Tauri 2 app manifest: https://v2.tauri.app/security/capabilities/).
+//! Flow: cargo runs this before compiling the app; it lists every window command for the Tauri app manifest, which
+//! generates one permission per command; capabilities/*.json then allow each by name.
+//! Works with: src/lib.rs (generate_handler lists the same commands), capabilities/main.json and popout.json,
+//! src/manifest.rs (its test checks every registered command is allowed).
 fn main() {
     // Which commit this app was built from, shown beside its version so a person can tell builds apart.
     println!("cargo:rerun-if-env-changed=GITHUB_SHA");
@@ -9,7 +13,7 @@ fn main() {
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(&["app_info", "engine_status", "open_game", "kit_releases", "kit_rules",
                 "vault_status", "vault_create", "vault_confirm", "vault_unlock", "vault_close", "vault_set", "vault_remove", "vault_quick_status", "vault_hello_on", "vault_quick_off", "vault_open_hello", "vault_change_pass", "vault_forget", "vault_reenrol", "vault_recovery_new", "agent_connect_view", "agent_connect", "agent_disconnect", "agent_test", "agent_folder_pick", "agent_folder_reset", "uninstall_view", "uninstall_run", "setup_run",
-                "workspace_pick", "workspace_set", "workspace_reset", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "key_asks", "key_answer", "key_view", "key_resume", "key_mail_set", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
+                "workspace_pick", "workspace_set", "workspace_reset", "missions_list", "mission_pick", "mission_create", "mission_adopt", "mission_repo_set", "mission_repo_open", "mission_starter", "mission_purpose_set", "mission_approve", "gate_stats", "home_view", "local_server_view", "local_server_set", "weather_place_find", "weather_place_pick", "key_asks", "key_answer", "key_view", "key_resume", "key_mail_set", "weather_place_clear", "weather_now", "devices_view", "devices_shot", "playtest_view", "playtest_run", "playtest_shot", "logicmap_view", "popout_open", "popout_place", "screens_list", "vr_spread", "health_view", "security_scan", "security_view", "app_update_install", "auto_patch_set", "updates_installed", "updates_roll_back", "optional_set", "drive_space", "machine_health",
                 "updates_check", "updates_later", "updates_open", "updates_install",
                 "lock_status", "lock_now", "lock_open", "lock_set", "lock_off",
                 "admin_status", "admin_open", "admin_stop",

@@ -4,6 +4,8 @@
 // page's sha256 (LF line ends) so `npm test` fails when the help changes and this was not run again.
 //
 //   node tools/help-pack.mjs          (tools/samantha-voice.mjs runs it too)
+// Flow: read ui/help.html, cut it into sections (and steps where a section has h3 headings), write ui/help-pack.js.
+// Works with: ui/help.html, ui/help-pack.js, ui/samstage.js, tools/samantha-voice.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -19,7 +21,11 @@ for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/se
   const words = (/data-words="([^"]*)"/.exec(m[2]) || [, ''])[1];
   const h = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(m[3]);
   const body = m[3].replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<(svg|figure)[\s\S]*?<\/\1>/g, ' ');
-  entries.push({ id: m[1], title: h ? text(h[1]) : m[1], text: text(body), keywords: words.split(' ').filter(Boolean), ref: m[1] });
+  // A section with <h3> steps also carries them as steps, for Samantha's step-by-step training (SamStage.train).
+  const steps = [...body.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|$)/g)].map((x) => ({ title: text(x[1]), text: text(x[2]) }));
+  const entry = { id: m[1], title: h ? text(h[1]) : m[1], text: text(body), keywords: words.split(' ').filter(Boolean), ref: m[1] };
+  if (steps.length) entry.steps = steps;
+  entries.push(entry);
 }
 const sha = crypto.createHash('sha256').update(html).digest('hex');
 fs.writeFileSync(path.join(ROOT, 'ui', 'help-pack.js'),

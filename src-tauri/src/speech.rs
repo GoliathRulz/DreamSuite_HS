@@ -7,6 +7,9 @@
 //! opened only once its hash matches; only the files the pins name are kept, and every kept file is checked again
 //! (SHA-256, nothing extra, no links) before the engine first starts in each run of the app. The engine runs with
 //! Node's permission model: it may read only the installed speech folder and write nothing.
+//! Flow: install downloads the pinned model files and checks each hash; start runs engine/speak.mjs with the bundled Node
+//! on a local port; say sends one sentence and returns the audio; health.rs restarts it if it stops.
+//! Works with: lib.rs (speech_* commands), engine/speak.mjs, speech-pins.json, health.rs, ui/samstage.js and ui/help.js.
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -47,8 +50,10 @@ pub struct Pins {
     pub files: BTreeMap<String, BTreeMap<String, String>>,
 }
 
+/// The pinned versions and hashes of every speech download, compiled in.
 pub fn pins() -> Pins { serde_json::from_str(PINS).expect("speech-pins.json is compiled in and valid") }
 
+/// The name of this computer's platform in the pins, or None when speech is not offered here.
 pub fn platform() -> Option<&'static str> {
     if cfg!(all(windows, target_arch = "x86_64")) { Some("win32-x64") }
     else if cfg!(all(target_os = "linux", target_arch = "x86_64")) { Some("linux-x64") }
@@ -67,11 +72,13 @@ pub fn download_size(p: &Pins) -> u64 { p.sources.iter().map(|s| s.size).sum() }
 /// The folder of the pinned version inside `root` (the app's data folder `speech/`).
 pub fn version_dir(root: &Path, p: &Pins) -> PathBuf { root.join(&p.version) }
 
+/// True when every pinned speech file is installed and matches its hash.
 pub fn installed(root: &Path) -> bool {
     let p = pins();
     version_dir(root, &p).join("READY").is_file()
 }
 
+/// The sha256 of a file, read in pieces so big models fit in memory.
 fn sha_file(path: &Path) -> Result<String, String> {
     let mut f = fs::File::open(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut h = Sha256::new();
@@ -84,6 +91,7 @@ fn sha_file(path: &Path) -> Result<String, String> {
     Ok(hex(&h.finalize()))
 }
 
+/// Writes bytes as lower case hex text.
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 
 /// A place from the pins: plain relative parts only.
@@ -117,6 +125,7 @@ pub fn verify(dir: &Path, want: &BTreeMap<String, String>) -> Result<(), String>
     Ok(())
 }
 
+/// Writes a new file only when nothing is at that path yet.
 fn write_new(path: &Path, data: &[u8]) -> Result<(), String> {
     if let Some(d) = path.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     fs::OpenOptions::new().write(true).create_new(true).open(path)
@@ -189,6 +198,7 @@ pub fn extract(src: &Source, data: &Path, dir: &Path, want: &BTreeMap<String, St
     Ok(n)
 }
 
+/// The HTTPS client used for speech downloads, with fixed time limits.
 pub fn client() -> Result<reqwest::Client, String> {
     let policy = reqwest::redirect::Policy::custom(|a| {
         let ok = a.url().scheme() == "https" && a.url().host_str().map(|h| HOSTS.contains(&h)).unwrap_or(false);
@@ -285,6 +295,7 @@ pub struct Engine {
 }
 
 impl Drop for Engine {
+    /// Stops the speech engine process and waits for it when the handle is dropped.
     fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
 }
 

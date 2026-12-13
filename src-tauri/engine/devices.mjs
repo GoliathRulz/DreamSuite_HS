@@ -7,6 +7,8 @@
 //   node --input-type=module -e <this file> <kit folder> <project folder> shot walk|vr <number>
 //
 // Prints one line of JSON: the view, or { png: <base64> } (or { png: null } when there is no such picture).
+// Flow: lib.rs runs it with the bundled Node in the mission folder; it prints the device review as JSON.
+// Works with: lib.rs (devices_view), kit admin/devices.mjs, ui/app.js (Device review).
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 

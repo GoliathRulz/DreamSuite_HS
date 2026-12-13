@@ -9,6 +9,9 @@
 //
 // In: one JSON line per job on stdin, {"text": "..."} (the app caps it). Out: one JSON line per job,
 // {"ok":true,"rate":24000,"pcm":"<base64 16-bit mono>"} or {"ok":false,"error":"..."}.
+// Flow: speech.rs starts it with Node's permission model; it loads Kokoro once, then turns each sentence it is sent
+// into phonemes, cuts them into batches and returns the audio.
+// Works with: speech.rs, speech-pins.json, ui/samstage.js and ui/help.js (who ask it to speak).
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,6 +60,7 @@ const INLINE = '"«»“”‘’„‹›()[]{}';
 const isInline = (m) => { m = m.replace(/\s+/g, ''); return !!m && [...m].every((c) => INLINE.includes(c)); };
 const words = (s) => s.split(' ').filter(Boolean);
 const ph = async (s) => (await phonemize(s, 'en-us')).join(' ').trim();
+// Turns text into Kokoro's phonemes with the bundled phonemizer.
 async function phonemes(text) {
   text = text.trim();
   const chunks = []; const parts = []; let cur = 0;
@@ -95,6 +99,7 @@ async function phonemes(text) {
 // --- batches of at most 510 phonemes, cut at a sentence, then a clause, then a word (kokoro-onnx chunker.py)
 const SENT = '.!?…'; const CLAUSE = ',;:';
 const BOUNDS = [/(?<=[.!?…])\s+/, /(?<=[,;:])\s+/, /\s+/];
+// Cuts text into pieces short enough for the model, at sentences, then clauses, then words.
 function* atoms(s, max, level = 0) {
   if (s.length <= max) { if (s) yield s; return; }
   for (let i = level; i < BOUNDS.length; i++) {
@@ -103,6 +108,7 @@ function* atoms(s, max, level = 0) {
   }
   for (let i = 0; i < s.length; i += max) yield s.slice(i, i + max);
 }
+// Groups piece lengths into batches under the limit, in order.
 function pack(lengths, limit) {
   const out = []; let start = 0; let size = 0;
   lengths.forEach((len, i) => {
@@ -112,6 +118,7 @@ function pack(lengths, limit) {
   if (lengths.length) out.push([start, lengths.length]);
   return out;
 }
+// Cuts text into the fewest, most even batches the model can speak.
 function batches(s) {
   const a = [...atoms(s.trim(), MAX_PHONEMES)];
   if (!a.length) return [];
@@ -142,6 +149,7 @@ function trim(a) {
   return a.subarray(first * H, Math.min(a.length, (last + 1) * H));
 }
 
+// Speaks one text and returns the audio as WAV bytes.
 async function speak(text) {
   const all = await phonemes(text);
   const list = batches(all);
