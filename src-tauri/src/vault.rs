@@ -281,7 +281,7 @@ impl Vault {
         let secret = Zeroizing::new(base32::decode(base32::Alphabet::Rfc4648 { padding: false }, &data.totp).ok_or("bad secret")?);
         match totp::verify(&secret, code, now_unix(), data.totp_last) {
             Some(c) => data.totp_last = Some(c),
-            None => return Err(self.failed()),
+            None => return Err(self.code_refused(&secret, code, data.totp_last)),
         }
         self.fails = 0;
         let o = Open { key, kdf: f.kdf, salt, data, last: Instant::now() };
@@ -366,8 +366,18 @@ impl Vault {
         let secret = Zeroizing::new(base32::decode(base32::Alphabet::Rfc4648 { padding: false }, &o.data.totp).ok_or("bad secret")?);
         match totp::verify(&secret, code, now_unix(), o.data.totp_last) {
             Some(c) => { o.data.totp_last = Some(c); o.last = Instant::now(); self.fails = 0; Ok(()) }
-            None => Err(self.failed()),
+            None => { let last = o.data.totp_last; Err(self.code_refused(&secret, code, last)) }
         }
+    }
+
+    /// Counts a refused 2FA Auth Code as a failed try and says why: a code already used gets its own message (the
+    /// owner, 2026-12-13, hit "That did not match" with the right code after using it a moment before).
+    fn code_refused(&mut self, secret: &[u8], code: &str, last: Option<u64>) -> String {
+        let msg = self.failed();
+        if totp::was_used(secret, code, now_unix(), last) {
+            let wait = msg.strip_prefix("That did not match.").unwrap_or("").trim();
+            format!("That 2FA Auth Code was already used. Each code works once: wait for the next one in your authenticator app.{}", if wait.is_empty() { String::new() } else { format!(" {wait}") })
+        } else { msg.replacen("That did not match.", "That 2FA Auth Code did not match: check it is the DreamSuite code and still showing.", 1) }
     }
 
     /// Adds or changes one key, after a fresh 2FA Auth Code, and saves the vault.

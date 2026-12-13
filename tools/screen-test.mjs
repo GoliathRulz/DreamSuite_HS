@@ -1,0 +1,176 @@
+// Automated screen test (Goliath, 2026-12-13: "Can we start to look at testing now on DreamSuite?"). Opens the app's
+// real window page (ui/index.html) in a browser with the Tauri bridge mocked, then visits every screen in the side
+// menu and every pop-out window, at the app's default size and its smallest allowed size, twice: once with no data
+// (every command refused, as on a fresh install) and once full (sample books from tools/screen-fixtures.mjs plus the
+// kit's own Amazing3D and VR lists). It fails on any script error, a screen that does not show, sideways overflow,
+// "undefined", "NaN" or "[object Object]" on screen, a button with no name, or a full chart screen with no chart.
+// The page never reaches the real Rust side here: this proves the screens draw and behave, not that the commands work
+// (cargo test and the real-run test cover those; the owner's Windows checklist covers the two together).
+//
+//   node tools/screen-test.mjs [--browser msedge] [--shots <folder>]
+//
+// --browser msedge uses the installed Microsoft Edge (the same engine as the app's WebView2; the Windows build uses
+// it). Without it, Playwright's own Chromium is used. --shots saves a picture of every screen for a person to look at.
+// Flow: start a browser, serve ui/ from a fake origin (http://app.local, because ES modules do not load from file://),
+// inject the mock bridge, then for each state and size: load, click each menu button, check, record faults; print every
+// fault and exit 1 on any, 0 when clean.
+// Works with: package.json (npm run test:screens, and npm test runs it), .github/workflows/build.yml (Windows build
+// runs it with Edge), tools/screen-fixtures.mjs, ui/app.js (VIEWS, go, POPS), ui/console.js.
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fixtures } from './screen-fixtures.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const UI = path.join(ROOT, 'ui');
+const ORIGIN = 'http://app.local';
+const SIZES = [{ name: 'default', width: 1180, height: 760 }, { name: 'smallest', width: 860, height: 560 }];
+const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'runs', 'line', 'suites', 'speed'];
+const CHARTED = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'vr'];
+const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+
+// Reads the command line: which browser to use and where to save pictures, if anywhere.
+function options(argv) {
+  const o = { browser: null, shots: null };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--browser') o.browser = argv[++i];
+    else if (argv[i] === '--shots') o.shots = path.resolve(argv[++i]);
+    else throw new Error('unknown option ' + argv[i]);
+  }
+  return o;
+}
+
+// Loads Playwright from the project's own dev dependencies, with a plain message when it is missing.
+function playwright() {
+  try { return createRequire(path.join(ROOT, 'package.json'))('playwright'); } catch (e) {
+    console.error('screen test: Playwright is not installed. Run npm ci first.');
+    process.exit(1);
+  }
+}
+
+// Asks the kit itself for one section's list (a3d or vr), as the app's console_view would, with an empty mission.
+function kitSection(section) {
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-screen-'));
+  try {
+    const src = fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', 'console-view.mjs'), 'utf8');
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', src, path.join(ROOT, 'kit'), empty, section], { maxBuffer: 1 << 27 });
+    return JSON.parse(out.toString());
+  } finally { fs.rmSync(empty, { recursive: true, force: true }); }
+}
+
+// Serves a file from ui/ for the fake origin, refusing anything outside that folder.
+async function serve(route) {
+  const rel = decodeURIComponent(new URL(route.request().url()).pathname);
+  const file = path.join(UI, rel);
+  if (!file.startsWith(UI + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
+  return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' });
+}
+
+// The mock Tauri bridge put in the page before its scripts run: console_view answers from the sample data in the
+// full state; every other command is refused, as the app would see with no vault, mission or network.
+function bridge(data) {
+  window.__TAURI__ = {
+    core: { invoke: (cmd, args) => (cmd === 'console_view' && data && data[args && args.section]) ? Promise.resolve(data[args.section]) : Promise.reject('screen test: ' + cmd + ' is not mocked') },
+    event: { listen: () => Promise.resolve(() => {}) },
+    window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
+  };
+}
+
+// Checks the screen now showing and returns its faults as plain sentences.
+function inspect(args) {
+  const [view, charted] = args;
+  const faults = [];
+  const shown = (el) => !!el && !el.hidden && el.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true }) && el.getClientRects().length > 0;
+  const sec = document.querySelector('.view[data-view="' + view + '"]');
+  if (!shown(sec)) faults.push('the screen did not show');
+  const others = [...document.querySelectorAll('.view')].filter((v) => v !== sec && shown(v)).map((v) => v.dataset.view);
+  if (others.length) faults.push('other screens show too: ' + others.join(', '));
+  const doc = document.documentElement;
+  if (doc.scrollWidth > window.innerWidth + 1) faults.push('the window scrolls sideways (' + doc.scrollWidth + ' px wide in ' + window.innerWidth + ')');
+  const stage = document.getElementById('stage');
+  if (stage && stage.scrollWidth > stage.clientWidth + 1) faults.push('the screen scrolls sideways (' + stage.scrollWidth + ' px in ' + stage.clientWidth + ')');
+  const text = (document.body.innerText || '');
+  for (const bad of ['undefined', 'NaN', '[object Object]']) {
+    const at = text.search(new RegExp('(^|[^A-Za-z])' + bad.replace(/[[\]]/g, '\\$&') + '([^A-Za-z]|$)'));
+    if (at >= 0) faults.push('"' + bad + '" on screen near: ' + JSON.stringify(text.slice(Math.max(0, at - 40), at + 40).replace(/\s+/g, ' ')));
+  }
+  const nameless = [...document.querySelectorAll('button, [role="button"], a[href]')].filter((b) => shown(b)
+    && !(b.innerText || '').trim() && !b.getAttribute('aria-label') && !b.getAttribute('aria-labelledby') && !b.getAttribute('title'))
+    .map((b) => b.id || b.className || b.tagName.toLowerCase());
+  if (nameless.length) faults.push('buttons with no name: ' + [...new Set(nameless)].slice(0, 6).join(', '));
+  if (charted && sec && !sec.querySelector('.cv__charts svg, svg.cv__chart')) faults.push('no chart drew with sample data');
+  return faults;
+}
+
+// Visits every menu screen in one state at one size and returns its faults, labelled.
+async function sweep(browser, state, size, data, shots) {
+  const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('script error: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/is not mocked/.test(m.text())) errors.push('console error: ' + m.text() + (m.location().url ? ' (' + m.location().url.replace(ORIGIN, '') + ')' : '')); });
+  await page.route(ORIGIN + '/**', serve);
+  await page.addInitScript(bridge, data);
+  await page.goto(ORIGIN + '/index.html');
+  await page.waitForTimeout(1200);
+  const views = await page.$$eval('.nav__b[data-go]', (bs) => bs.map((b) => b.dataset.go));
+  const faults = [];
+  if (views.length < 20) faults.push(state + '/' + size.name + ': only ' + views.length + ' menu buttons found');
+  for (const view of views) {
+    errors.length = 0;
+    await page.evaluate((v) => { document.querySelectorAll('.nav__grp[aria-expanded="false"]').forEach((g) => g.click()); document.querySelector('.nav__b[data-go="' + v + '"]').click(); }, view);
+    await page.waitForTimeout(350);
+    const found = await page.evaluate(inspect, [view, state === 'full' && CHARTED.includes(view)]);
+    for (const f of found.concat(errors)) faults.push(state + '/' + size.name + '/' + view + ': ' + f);
+    if (shots) await page.screenshot({ path: path.join(shots, state + '-' + size.name + '-' + view + '.png') });
+  }
+  await page.close();
+  return faults;
+}
+
+// Opens every pop-out window's page (?pop=<section>) once with the full data and returns its faults.
+async function pops(browser, data) {
+  const faults = [];
+  for (const view of POPS) {
+    const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push('script error: ' + e.message));
+    await page.route(ORIGIN + '/**', serve);
+    await page.addInitScript(bridge, data);
+    await page.goto(ORIGIN + '/index.html?pop=' + view);
+    await page.waitForTimeout(900);
+    const found = await page.evaluate(inspect, [view, false]);
+    for (const f of found.concat(errors)) faults.push('pop-out/' + view + ': ' + f);
+    await page.close();
+  }
+  return faults;
+}
+
+// Runs the whole sweep and reports.
+async function main() {
+  const o = options(process.argv.slice(2));
+  if (o.shots) fs.mkdirSync(o.shots, { recursive: true });
+  const { chromium } = playwright();
+  const full = Object.assign(fixtures(Date.now()), { a3d: kitSection('a3d'), vr: kitSection('vr') });
+  const browser = await chromium.launch(o.browser ? { channel: o.browser } : {});
+  const started = Date.now();
+  let faults = [];
+  try {
+    for (const size of SIZES) {
+      faults = faults.concat(await sweep(browser, 'empty', size, null, o.shots));
+      faults = faults.concat(await sweep(browser, 'full', size, full, o.shots));
+    }
+    faults = faults.concat(await pops(browser, full));
+  } finally { await browser.close(); }
+  const secs = Math.round((Date.now() - started) / 1000);
+  if (faults.length) {
+    console.error('screen test: ' + faults.length + ' fault(s) in ' + secs + ' s');
+    for (const f of faults) console.error('  ' + f);
+    process.exit(1);
+  }
+  console.log('screen test: every screen passed, empty and full, at ' + SIZES.map((s) => s.width + 'x' + s.height).join(' and ') + ', plus ' + POPS.length + ' pop-out windows (' + secs + ' s)');
+}
+
+main().catch((e) => { console.error('screen test: ' + (e && e.stack || e)); process.exit(1); });

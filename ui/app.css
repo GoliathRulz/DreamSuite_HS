@@ -1306,3 +1306,10 @@ strong.tl { display: block; margin: 0 0 6px; }
 .cv__leg { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; font-size: 12px; color: var(--quiet); }
 .cv__leg li { display: inline-flex; align-items: center; gap: 6px; } .cv__sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .cv__c3 canvas.c3 { width: 100%; height: 230px; display: block; }
+/* Status bar: one line that says the state of a setting, with a light and a tinted band (vault quick unlock first). */
+.statusbar { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; padding: 8px 14px; border-radius: 10px; font-weight: 600; border: 1px solid; }
+.statusbar::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.statusbar[data-state="ok"] { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+.statusbar[data-state="ok"]::before { box-shadow: 0 0 8px var(--good); }
+.statusbar[data-state="off"] { color: var(--muted, #b9b3d9); background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.18); }
+.statusbar[data-state="warn"] { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }

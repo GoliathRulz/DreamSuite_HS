@@ -478,7 +478,7 @@
     if (section === 'reactor' && (d.problems || []).length) { say = 'The reactor tables have shape problems. They are listed on top.'; pose = 'wrench'; }
     if (section === 'vr' && d.runs && d.runs[0] && d.runs[0].suites.some((x) => x.r === 'fail')) { say = 'The newest VR run failed. Its last lines are open on top.'; pose = 'wrench'; }
     if (section === 'vr' && d.wired && !d.wired.config) { say = 'VR checks are not set up here yet. Four short steps are listed on top.'; pose = 'wave'; }
-    if (say) window.Bot.come(pose, say, { kind: 'console-' + section, from: section });
+    if (say) window.Bot.come(pose, say, { kind: 'console-' + section, from: 'wave' });
   }
 
   // Loads a screen each time it is opened.

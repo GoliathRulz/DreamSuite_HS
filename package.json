@@ -9,14 +9,16 @@
     "node:fetch": "node tools/fetch-node.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/check-code-docs.mjs && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && cargo test --manifest-path src-tauri/Cargo.toml",
     "briefings": "node tools/briefing-pack.mjs --write",
     "check:code-docs": "node tools/check-code-docs.mjs",
     "icons": "tauri icon icon-source.svg",
     "check:amazing3d": "node tools/check-amazing3d.mjs",
-    "starters": "node tools/starters-pack.mjs --write"
+    "starters": "node tools/starters-pack.mjs --write",
+    "test:screens": "node tools/screen-test.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "playwright": "1.63.0"
   }
 }

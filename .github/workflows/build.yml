@@ -43,6 +43,9 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$prev" --jq .sha)
           node tools/briefing-pack.mjs --release "$sha"
       - run: npm ci
+      # Every screen, empty and full, at the default and smallest window sizes, in Microsoft Edge (the engine of the
+      # app's WebView2). No installer is built unless it passes.
+      - run: node tools/screen-test.mjs --browser msedge
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
       # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
       # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught

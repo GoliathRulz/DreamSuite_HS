@@ -1214,7 +1214,7 @@
         <label>2FA Auth Code (for the settings below)<input id="v-code-set" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
         <h3>Quick unlock</h3>
         <p class="hint">Open the vault with Windows Hello (face, fingerprint or your Windows PIN) instead of typing the passphrase. Your 2FA Auth Code is still asked every time.</p>
-        <p class="sub" id="v-quick-state"></p>
+        <p class="statusbar" id="v-quick-state" role="status" data-state="off"></p>
         <div class="vault__or">
           <button type="button" class="ghost" id="v-hello-on">Turn on Windows Hello</button>
           <button type="button" class="ghost" id="v-hello-off" hidden>Turn off Windows Hello</button>

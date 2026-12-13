@@ -1234,6 +1234,8 @@
     $('v-or-pass').hidden = !q.hello_on;
     $('v-hello-on').hidden = !q.hello_here || q.hello_on;
     $('v-hello-off').hidden = !q.hello_on;
+    // A status bar, green when on (Goliath, 2026-12-13: "Needs to be green and a status bar").
+    $('v-quick-state').dataset.state = q.hello_on ? 'ok' : q.hello_here ? 'off' : 'warn';
     $('v-quick-state').textContent = q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).';
   }
   // Shows recovery codes in a box, one per line.

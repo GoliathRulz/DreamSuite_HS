@@ -34,6 +34,18 @@ pub fn verify(secret: &[u8], typed: &str, unix_now: u64, last_used: Option<u64>)
     None
 }
 
+/// True when the typed code is right but its step was already used (the reason a correct-looking code is refused), so
+/// the screen can say "wait for the next code" instead of "did not match". Call only after verify returned None and the
+/// vault key itself has proven the user (the secret is inside the sealed vault, so nobody else can ask).
+pub fn was_used(secret: &[u8], typed: &str, unix_now: u64, last_used: Option<u64>) -> bool {
+    let Some(l) = last_used else { return false };
+    let t = typed.trim().replace(' ', "");
+    let Ok(want) = t.parse::<u32>() else { return false };
+    if t.len() != DIGITS as usize { return false; }
+    let now = unix_now / STEP;
+    [now.saturating_sub(1), now, now + 1].into_iter().any(|c| c <= l && constant_eq(code_at(secret, c), want))
+}
+
 /// Compares two codes without stopping early, so timing tells nothing.
 fn constant_eq(a: u32, b: u32) -> bool { (a ^ b) == 0 }
 
@@ -46,6 +58,18 @@ pub fn uri(secret_b32: &str, account: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reused_code_is_named_as_used_not_wrong() {
+        let secret = b"12345678901234567890";
+        let now = 59 * STEP;
+        let c = verify(secret, &format!("{:06}", code_at(secret, 59)), now, None).unwrap();
+        let again = format!("{:06}", code_at(secret, 59));
+        assert!(verify(secret, &again, now, Some(c)).is_none());
+        assert!(was_used(secret, &again, now, Some(c)));
+        assert!(!was_used(secret, "000000", now, Some(c)) || code_at(secret, 59) == 0);
+        assert!(!was_used(secret, &again, now, None));
+    }
 
     // RFC 6238 Appendix B, SHA1 column (8-digit values; the last 6 digits are the 6-digit code).
     const K: &[u8] = b"12345678901234567890";
