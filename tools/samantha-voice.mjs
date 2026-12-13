@@ -41,6 +41,8 @@ const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 export const PHRASES = [
   ...PERSONA.hello, ...(PERSONA.catchup || []), ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...(PERSONA.stage || []),
   'You might also like:',
+  // The line she opens a security badge with (samstage.js present), one per badge in ui/badges.js.
+  ...[...fs.readFileSync(path.join(ROOT, 'ui', 'badges.js'), 'utf8').matchAll(/\{ id: '\w+', title: '((?:[^'\\]|\\.)*)'/g)].map((m) => 'This is the ' + m[1].replace(/\\'/g, "'") + ' badge.'),
 ];
 // Her forecast pieces (samstage.js joins them into sentences): numbers too, so they skip the "no letters" filter, and
 // each is cut close so the pieces run together.

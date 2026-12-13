@@ -583,7 +583,7 @@
           <div class="card">
             <h3>Key vault</h3>
             <p class="hint">Your keys, encrypted on this computer and guarded by your authenticator app. Key values go in and never come back to this window.</p>
-            <p><span class="pill" id="keys-vault-state" data-state="busy">Checking</span></p>
+            <p><span class="vstate" id="keys-vault-state" data-state="busy">Status: Checking</span></p>
             <button type="button" class="go" id="keys-vault-open" aria-haspopup="dialog">Open the key vault</button>
           </div>
           <div class="card">
@@ -828,7 +828,7 @@
     <div class="about__head">
       <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg>
       <h2 id="vault-h">Key vault</h2>
-      <span class="pill" id="vault-state" data-state="busy">Checking</span>
+      <span class="vstate" id="vault-state" data-state="busy">Status: Checking</span>
     </div>
     <ul class="shields shields--vault" aria-label="How your vault is protected">
       <li class="shield" title="Your keys are sealed with AES-256-GCM."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AES-256-GCM encrypted</span></li>

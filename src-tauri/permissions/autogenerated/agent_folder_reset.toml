@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-folder-reset"
+description = "Enables the agent_folder_reset command without any pre-configured scope."
+commands.allow = ["agent_folder_reset"]
+
+[[permission]]
+identifier = "deny-agent-folder-reset"
+description = "Denies the agent_folder_reset command without any pre-configured scope."
+commands.deny = ["agent_folder_reset"]

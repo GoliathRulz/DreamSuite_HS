@@ -355,7 +355,7 @@
       const all = Object.keys(VIEWS).filter((v) => !SOON.includes(v)).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
         .concat(findRules.map((r) => ({ k: 'Rule', t: r.id + ' ' + r.title, s: '', run: () => { go('rules'); $('rule-q').value = r.id; $('rule-q').dispatchEvent(new Event('input')); } })))
         .concat(findRels.map((r) => ({ k: 'Release', t: r.version, s: r.summary, run: () => { go('rel'); $('rel-q').value = r.version; $('rel-q').dispatchEvent(new Event('input')); } })))
-        .concat((window.DS_BADGES || []).map((b) => ({ k: 'Badge', t: b.title + ' (' + b.tag + ')', s: b.text, h: 'security safe protect badge', run: () => { go('sec'); setTimeout(() => window.DS_BADGE_SHOW && window.DS_BADGE_SHOW(b.id), 50); } })));
+        .concat((window.DS_BADGES || []).map((b) => ({ k: 'Badge', t: b.title + ' (' + b.tag + ')', s: b.text, h: 'security safe protect badge ' + b.more, run: () => { go('sec'); setTimeout(() => window.DS_BADGE_SHOW && window.DS_BADGE_SHOW(b.id), 50); } })));
       hits = (words.length ? all.filter((x) => words.every((w) => (x.t + ' ' + x.s + ' ' + (x.h || '')).toLowerCase().includes(w))) : all.filter((x) => x.k === 'Section')).slice(0, 30);
       at = Math.min(at, Math.max(0, hits.length - 1));
       list.replaceChildren(...hits.map((h, i) => {
@@ -961,7 +961,7 @@
   function vError(err) { const e = $('v-error'); e.textContent = err ? String(err) : ''; e.hidden = !err; }
   function vClear(...ids) { ids.forEach((id) => { $(id).value = ''; }); }
   function vState(kind, words) {
-    [$('vault-state'), $('keys-vault-state')].forEach((p) => { p.dataset.state = kind; p.textContent = words; });
+    [$('vault-state'), $('keys-vault-state')].forEach((p) => { p.dataset.state = kind; p.textContent = 'Status: ' + words; });
     $('sb-vault').textContent = 'Vault: ' + words.toLowerCase();
   }
   function drawQr(size, bits) {

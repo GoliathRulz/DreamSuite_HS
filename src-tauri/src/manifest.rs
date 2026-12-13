@@ -173,18 +173,39 @@ mod tests {
     /// The security badges (ui/badges.js) and Help's "Security badges" section say the same words, so the badge,
     /// search, Samantha's answers and her recorded voice never disagree (Goliath, 2026-12-12).
     #[test]
+    /// Every command the app registers is in the app manifest (build.rs) and allowed by a capability file, or the window
+    /// gets "not allowed by ACL" (Goliath's Windows install, 2026-12-12: Choose folder was registered but not allowed).
+    fn every_registered_command_is_allowed() {
+        let lib = include_str!("lib.rs");
+        let build = include_str!("../build.rs");
+        let caps = format!("{}{}", include_str!("../capabilities/main.json"), include_str!("../capabilities/popout.json"));
+        let list = &lib[lib.find("generate_handler![").expect("handler list") + 18..];
+        let list = &list[..list.find(']').unwrap()];
+        let mut n = 0;
+        for c in list.split(|ch: char| ch == ',' || ch.is_whitespace()).filter(|c| !c.is_empty()) {
+            assert!(build.contains(&format!("\"{c}\"")), "{c} is registered but not in build.rs's app manifest");
+            let allow = format!("\"allow-{}\"", c.replace('_', "-"));
+            assert!(caps.contains(&allow), "{c} is registered but no capability allows it ({allow})");
+            n += 1;
+        }
+        assert!(n > 50, "read {n} commands");
+    }
+
+    #[test]
     fn security_badges_match_the_help_page() {
         let js = include_str!("../../ui/badges.js");
         let help = include_str!("../../ui/help.html");
         let sec = &help[help.find("id=\"m-badges\"").expect("Help has a Security badges section")..];
         let sec = &sec[..sec.find("</section>").unwrap()];
         let mut n = 0;
-        for line in js.lines() {
-            let l = line.trim();
-            let Some(rest) = l.strip_prefix("text: '") else { continue };
-            let text = rest.trim_end_matches("' },").trim_end_matches("',").replace("\\'", "'");
-            let html = text.replace('&', "&amp;").replace('<', "&lt;");
-            assert!(sec.contains(&format!("<dd>{html}</dd>")), "Help's Security badges section lacks: {text}");
+        let unq = |l: &str, key: &str| l.trim().strip_prefix(key).map(|r| r.trim_end_matches("' },").trim_end_matches("',").trim_end_matches('\'').replace("\\'", "'"));
+        let lines: Vec<&str> = js.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            let Some(text) = unq(line, "text: '") else { continue };
+            // Each badge says what it is (text) and then what that area of security does (more), on the next line.
+            let more = lines.get(i + 1).and_then(|l| unq(l, "more: '")).expect("every badge has a more line after its text");
+            let html = format!("{text} {more}").replace('&', "&amp;").replace('<', "&lt;");
+            assert!(sec.contains(&format!("<p>{html}</p>")), "Help's Security badges section lacks: {text}");
             n += 1;
         }
         assert!(n >= 10, "badges.js has {n} badges");

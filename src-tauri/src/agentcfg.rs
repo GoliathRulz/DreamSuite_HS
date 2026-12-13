@@ -173,7 +173,11 @@ pub fn state(agent: Agent, exe: &str) -> State {
         return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new(), chosen: false };
     };
     let installed = dir.is_dir();
-    let (status, reason) = if !installed { ("off", format!("No {} folder. If it is installed somewhere else, press Choose folder.", dir.display())) } else {
+    // A Claude desktop app installed as a Windows package (MSIX, for example from the Microsoft Store) can keep its settings in a per-app
+    // copy of that folder instead (anthropics/claude-code issue 26073). The app never looks there by itself: it says
+    // where to look, and the person picks it with Choose folder.
+    let store = if agent == Agent::Claude && cfg!(windows) { " If it was installed as a Windows app package (for example from the Microsoft Store), its settings may be in %LOCALAPPDATA%\\Packages\\Claude_...\\LocalCache\\Roaming\\Claude: pick that folder." } else { "" };
+    let (status, reason) = if !installed { ("off", format!("No {} folder. If it is installed somewhere else, press Choose folder.{store}", dir.display())) } else {
         match read_small(&f) {
             Err(e) => ("bad", e),
             Ok(None) => ("off", "Not connected yet.".to_string()),

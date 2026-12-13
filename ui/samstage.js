@@ -535,12 +535,17 @@
     document.body.classList.remove('stage-on');
     if (opener && opener.focus) opener.focus();
   }
-  // A security badge pressed (badges.js): she opens with that badge's words and reads them, no greeting first.
-  function present(title, text) {
+  // A security badge pressed (badges.js): she shows the badge, says which one it is, then what it means and what that
+  // area of security does (Goliath, 2026-12-12). No greeting first.
+  function present(b) {
     opener = document.activeElement;
     stage.hidden = false; document.body.classList.add('stage-on'); mode('chat'); pose('present');
-    bubble('her', [para(title + '.'), para(text), chips([chip('Show me the next badge', () => { const all = window.DS_BADGES || []; const i = all.findIndex((b) => b.title === title); const n = all[(i + 1) % all.length]; if (n && window.DS_BADGE_SHOW) window.DS_BADGE_SHOW(n.id); }), chip('Back to chat', () => mode('chat'))])]);
-    say([text]);
+    const lead = 'This is the ' + b.title + ' badge.';
+    const art = window.DS_BADGE_ART ? window.DS_BADGE_ART(b.id) : null;
+    const fig = el('div', 'sam__badge'); if (art) fig.append(art);
+    const cap = el('span', 'sam__badge-tag', b.tag); fig.append(cap);
+    bubble('her', [fig, para(lead), para(b.text), para(b.more), chips([chip('Show me the next badge', () => { const all = window.DS_BADGES || []; const i = all.findIndex((x) => x.id === b.id); const n = all[(i + 1) % all.length]; if (n && window.DS_BADGE_SHOW) window.DS_BADGE_SHOW(n.id); }), chip('Back to chat', () => mode('chat'))])]);
+    say([lead, b.text, b.more]);
     q.focus();
   }
   window.SamStage = { open, close, present };
