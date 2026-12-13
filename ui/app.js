@@ -280,6 +280,9 @@
   let current = '';
   // POP-OUT WINDOWS (Studio 2 step 7): a showing-only section in a window of its own (popout.rs). This page is the
   // same in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
+  // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
+  // Help, What is coming next lists them. Their sections stay so an old saved place still opens honestly.
+  const SOON = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'a3d'];
   const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
   function go(view, focus) {
@@ -324,6 +327,7 @@
     $('tb-updates').addEventListener('click', () => go('home', true));
     $('tb-vault').addEventListener('click', () => $('vault-open').click());
     $('keys-vault-open').addEventListener('click', () => $('vault-open').click());
+    document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto, true)));
     wireFind();
   }
   // SEARCH (Ctrl K): sections, rules and releases in one list. Arrow keys move, Enter opens, Esc closes.
@@ -333,7 +337,7 @@
     let hits = []; let at = 0;
     function draw() {
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      const all = Object.keys(VIEWS).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
+      const all = Object.keys(VIEWS).filter((v) => !SOON.includes(v)).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
         .concat(findRules.map((r) => ({ k: 'Rule', t: r.id + ' ' + r.title, s: '', run: () => { go('rules'); $('rule-q').value = r.id; $('rule-q').dispatchEvent(new Event('input')); } })))
         .concat(findRels.map((r) => ({ k: 'Release', t: r.version, s: r.summary, run: () => { go('rel'); $('rel-q').value = r.version; $('rel-q').dispatchEvent(new Event('input')); } })));
       hits = (words.length ? all.filter((x) => words.every((w) => (x.t + ' ' + x.s).toLowerCase().includes(w))) : all.filter((x) => x.k === 'Section')).slice(0, 30);
@@ -386,7 +390,9 @@
     nav.replaceChildren(...kids);
     return [state.page * state.size, to];
   }
-  // HOME: what needs you, from the setup steps, the vault and the updates.
+  // HOME: what needs you, from the setup steps, the vault and the updates. Each button names where it goes (Codex
+  // interface audit): a run-book finding opens the Admin Console, which holds the run, until runs have a screen here.
+  const GO_SAYS = { admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault' };
   let homeUpdates = [];
   async function drawNeeds() {
     const ul = $('needs'); const items = [];
@@ -402,7 +408,7 @@
       if (x.level) li.dataset.level = x.level;
       if (x.tip) { t.title = x.tip; const s = document.createElement('small'); s.className = 'needs__act'; s.textContent = x.tip; t.append(s); }
       li.append(d, t);
-      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open'; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
+      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => go(x.go, true)); li.append(b); }
       return li;
     }));
   }
@@ -789,6 +795,8 @@
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     const n = days.length, slot = W / n, bw = Math.min(slot * 0.6, 28);
     const total = (d) => layers.reduce((t, l) => t + (l.value(d) || 0), 0);
+    // A day with no measurement at all (null, not 0) is drawn as a dashed gap, never as a zero (Codex interface audit).
+    const missing = (d) => layers.every((l) => l.value(d) == null);
     const max = Math.max(1, ...days.map(total));
     svg.append(el('line', { class: 'base', x1: 0, x2: W, y1: top + h, y2: top + h }));
     let maxI = -1, maxV = -1;
@@ -796,6 +804,11 @@
     days.forEach((d, i) => {
       const x = i * slot + (slot - bw) / 2;
       let y = top + h;
+      if (missing(d)) {
+        const g = el('line', { class: 'gap', x1: x.toFixed(1), x2: (x + bw).toFixed(1), y1: top + h - 4, y2: top + h - 4 });
+        g.append(el('title', {}, shortDay(d.day) + ': ' + fmt(d)));
+        svg.append(g);
+      }
       layers.forEach((l) => {
         const v = l.value(d) || 0;
         if (!v) return;
@@ -817,13 +830,13 @@
     setTimeout(() => botSum('gate', 'scan', g.runs ? 'Gate check: ' + g.week.runs + (g.week.runs === 1 ? ' run' : ' runs') + ' this week' + (g.week.passRate == null ? '.' : ', ' + g.week.passRate + '% passed.') + (g.month.flaky ? ' ' + g.month.flaky + ' flaky, worth a look.' : '') : 'No gate runs in the book yet. Once your checks run, I chart them here.'), 1200);
     const pct = (v) => v == null ? 'none yet' : v + '%';
     const tiles = [
-      [pct(g.week.passRate), 'passed, last 7 days (' + g.week.runs + ' runs)'],
-      [pct(g.month.gatePassRate), 'gate runs passed, 30 days'],
-      [pct(g.month.firstTryRate), 'gate passed on the first try'],
-      [g.month.gateMedian == null ? 'none yet' : minsOf(g.month.gateMedian) + ' min', 'median gate run'],
+      [pct(g.week.passRate), 'all runs passed, 7 days (' + g.week.passes + ' of ' + (g.week.passes + g.week.fails) + ')'],
+      [pct(g.month.gatePassRate), 'gate runs passed, 30 days' + (g.month.gatePasses == null ? '' : ' (' + g.month.gatePasses + ' of ' + g.month.gates + ')')],
+      [pct(g.month.firstTryRate), 'gate passed on the first try, 30 days' + (g.month.firstTries == null ? '' : ' (' + g.month.firstTryPasses + ' of ' + g.month.firstTries + ')')],
+      [g.month.gateMedian == null ? 'none yet' : minsOf(g.month.gateMedian) + ' min', 'median gate run, 30 days (' + g.month.gates + ' runs)'],
       [String(g.month.caught), 'reds caught before the gate, 30 days'],
-      [String(g.month.flaky), g.month.flaky === 1 ? 'flaky check' : 'flaky checks'],
-      [g.flow && g.flow.counts ? String(g.flow.counts.open) : 'none yet', 'flow faults open (' + (g.flow && g.flow.counts ? g.flow.counts.fixed + ' fixed' : 'Flow log') + ')'],
+      [String(g.month.flaky), (g.month.flaky === 1 ? 'flaky check' : 'flaky checks') + ', 30 days'],
+      [g.flow && g.flow.counts ? String(g.flow.counts.open) : 'none yet', 'flow faults open, 30 days (' + (g.flow && g.flow.counts ? g.flow.counts.fixed + ' fixed' : 'Flow log') + ')'],
     ];
     const ul = $('kpis');
     ul.replaceChildren();
@@ -857,13 +870,19 @@
   // and other issues in the flow"): each record, its state and its last step, from the kit's own flow.mjs.
   const FLOW_KIND = { flaky: 'Flaky check', escape: 'Let through by the precheck', 'main-red': 'Main went red', quiet: 'A run went quiet', machine: 'Machine fault' };
   const FLOW_STATE = { open: 'Open', tightened: 'Tightened', fixed: 'Fixed', reopened: 'Came back' };
+  // Open and reopened faults first, then the rest in the kit's order, 5 a page (Codex interface audit).
+  const FLOW_RANK = { reopened: 0, open: 1, tightened: 2, fixed: 3 };
+  const flowPg = { page: 0, size: 5 }; let flowLast = null;
   function drawFlow(f) {
+    flowLast = f;
     const ul = $('flow-list');
-    ul.replaceChildren();
+    ul.replaceChildren(); $('flow-pg').replaceChildren();
     const say = (t) => { const li = document.createElement('li'); li.className = 'flow-none'; li.textContent = t; ul.append(li); };
     if (!f) return say('This kit has no Flow log yet.');
     if (!f.records.length) return say('Nothing found in the flow. Good.');
-    f.records.forEach((r) => {
+    const recs = f.records.map((r, i) => [r, i]).sort((a, b) => ((FLOW_RANK[a[0].state] ?? 2) - (FLOW_RANK[b[0].state] ?? 2)) || a[1] - b[1]).map((x) => x[0]);
+    const [a0, a1] = pager($('flow-pg'), recs.length, flowPg, () => drawFlow(flowLast), 'records');
+    recs.slice(a0, a1).forEach((r) => {
       const li = document.createElement('li');
       li.className = 'flow-row flow-row--' + r.state;
       const st = document.createElement('span'); st.className = 'flow-state'; st.textContent = FLOW_STATE[r.state] || r.state;
@@ -2350,6 +2369,22 @@
     // CONNECT BUTTONS (Goliath 2026-12-12): a light per agent (grey not set up, green connected, red broken with the
     // reason), one button that reads Connect, Disconnect or Reconnect, and Test connection with its result underneath.
     const agentSaid = {};
+    // The vault must be open (the 2FA secret lives in it). Closed: the vault box opens on this screen; once it is open the
+    // user types the NEXT code (a code is never accepted twice) and presses the button again. No screen change.
+    let afterVault = null;
+    vdlg.addEventListener('close', async () => {
+      const a = afterVault; afterVault = null; if (!a) return;
+      let open = false; try { open = (await invoke('vault_status')).open; } catch (e) { /* the vault said why */ }
+      agentSaid[a.id] = open ? ['1', 'The vault is open. Type your NEXT 2FA Auth Code (the one you used to open it will not work twice), then press the button again.'] : ['0', 'The vault is still closed, so nothing was changed.'];
+      agents(); $('ag-code').focus();
+    });
+    async function withCode(a, run) {
+      let open = false; try { open = (await invoke('vault_status')).open; } catch (e) { /* shown below */ }
+      if (!open) { afterVault = a; openVault(); return; }
+      const code = $('ag-code').value.trim();
+      if (!/^\d{6}$/.test(code)) { agentSaid[a.id] = ['0', 'Type your 2FA Auth Code in the box above first.']; agents(); $('ag-code').focus(); return; }
+      run(code);
+    }
     async function agents() {
       let list;
       try { list = await invoke('agent_connect_view'); } catch (err) { $('sec-agents').textContent = String(err); return; }
@@ -2366,6 +2401,15 @@
         main.disabled = !a.installed;
         const test = document.createElement('button'); test.type = 'button'; test.className = 'ghost'; test.textContent = 'Test connection';
         test.disabled = a.status === 'off';
+        // CHOOSE FOLDER (Goliath, 2026-12-12): the OS folder window picks it (agent_folder_pick); the page sends no path.
+        const where = document.createElement('button'); where.type = 'button'; where.className = 'ghost';
+        where.textContent = a.chosen ? 'Use usual folder' : 'Choose folder';
+        where.title = a.file;
+        where.addEventListener('click', () => withCode(a, async (code) => {
+          try { const r = await invoke(a.chosen ? 'agent_folder_reset' : 'agent_folder_pick', { agent: a.id, code }); if (r) agentSaid[a.id] = ['1', r]; }
+          catch (err) { agentSaid[a.id] = ['0', String(err)]; }
+          $('ag-code').value = ''; agents();
+        }));
         const go = async (cmd, args) => {
           main.disabled = test.disabled = true;
           if (cmd !== 'agent_test') { $('ag-code').value = ''; flow(a, cmd, args); return; }
@@ -2373,14 +2417,10 @@
           catch (err) { agentSaid[a.id] = ['0', String(err)]; }
           agents();
         };
-        main.addEventListener('click', () => {
-          const code = $('ag-code').value.trim();
-          if (!/^\d{6}$/.test(code)) { agentSaid[a.id] = ['0', 'Type your 2FA Auth Code in the box below first. The key vault must be open.']; agents(); return; }
-          go(a.status === 'on' ? 'agent_disconnect' : 'agent_connect', { agent: a.id, code });
-        });
+        main.addEventListener('click', () => withCode(a, (code) => go(a.status === 'on' ? 'agent_disconnect' : 'agent_connect', { agent: a.id, code })));
         test.addEventListener('click', () => { said.hidden = false; said.dataset.ok = ''; said.textContent = 'Testing...'; go('agent_test', { agent: a.id }); });
         const text = document.createElement('div'); text.className = 'agent__text'; text.append(name, why, said);
-        const btns = document.createElement('div'); btns.className = 'agent__btns'; btns.append(main, test);
+        const btns = document.createElement('div'); btns.className = 'agent__btns'; btns.append(main, test, where);
         row.append(dot, text, btns);
         return row;
       }));
@@ -2483,6 +2523,7 @@
     const keyPg = { page: 0, size: 20 };
     let kv = null;
     const OUT = { done: ['Done', 'ok'], failed: ['Failed', 'bad'], refused: ['Refused', ''] };
+    document.addEventListener('linetab', (e) => { if (e.detail === 'keys') keys(); });
     async function keys() {
       try { kv = await invoke('key_view'); } catch (err) { kv = null; $('sec-keys-acts').replaceChildren(row(String(err), '', '', '')); return; }
       $('sec-keys-acts').replaceChildren(...kv.actions.map((a) => row(a.title, a.key, a.confirm === 'code' ? 'Code each time' : 'Code, or 30 minutes for that agent', a.what)));

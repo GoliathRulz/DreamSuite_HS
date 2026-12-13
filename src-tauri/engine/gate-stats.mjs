@@ -44,7 +44,8 @@ process.stdout.write(JSON.stringify({
   found, runs: runs.length, dropped,
   week: { runs: s.week.runs, passes: s.week.passes, fails: s.week.fails, passRate: s.week.passRate },
   month: {
-    gates: gates.length,
+    gates: gates.length, gatePasses: gates.filter((r) => r.result === 'pass').length,
+    firstTries: firstTry.length, firstTryPasses: firstTry.filter((r) => r.result === 'pass').length,
     gatePassRate: gates.length ? Math.round((gates.filter((r) => r.result === 'pass').length / gates.length) * 1000) / 10 : null,
     firstTryRate: firstTry.length ? Math.round((firstTry.filter((r) => r.result === 'pass').length / firstTry.length) * 1000) / 10 : null,
     gateMedian: median(gates.map((r) => r.seconds)),

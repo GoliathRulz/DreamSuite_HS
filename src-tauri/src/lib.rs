@@ -626,6 +626,37 @@ async fn agent_disconnect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, V
     tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a)).await.map_err(|e| format!("the step stopped: {e}"))?
 }
 
+/// Choose folder (Goliath, 2026-12-12): the OS folder window picks where one agent keeps its settings; agentcfg::check_dir
+/// accepts only that agent's folder. The page names the agent from the fixed list and never sends a path. The vault
+/// open and a fresh code first, as for Connect, because it changes which file Connect writes.
+#[tauri::command]
+async fn agent_folder_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<Option<String>, String> {
+    unlocked(&lk)?;
+    let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    use tauri_plugin_dialog::DialogExt;
+    let start = a.place().map(|(d, _)| d).filter(|d| d.is_dir()).or_else(dirs::home_dir);
+    let title = format!("Pick the folder that holds {}'s {}", a.title(), a.names().1);
+    let app2 = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let mut d = app2.dialog().file().set_title(&title);
+        if let Some(s) = start { d = d.set_directory(s); }
+        d.blocking_pick_folder()
+    }).await.map_err(|e| format!("the folder dialog stopped: {e}"))?;
+    let Some(picked) = picked else { return Ok(None) };
+    let picked = picked.into_path().map_err(|e| format!("that folder cannot be used: {e}"))?;
+    agentcfg::set_dir(a, Some(&picked)).map(Some)
+}
+
+/// Use the usual folder again for one agent. The vault open and a fresh code first.
+#[tauri::command]
+async fn agent_folder_reset(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    agentcfg::set_dir(a, None)
+}
+
 /// Test connection for one agent (agentcfg::test). Reads only; runs only this app's own path.
 #[tauri::command]
 async fn agent_test(agent: String) -> Result<String, String> {
@@ -1676,7 +1707,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
-            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_pin_set, vault_quick_off, vault_open_hello, vault_open_pin, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, uninstall_view, uninstall_run, setup_run,
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_pin_set, vault_quick_off, vault_open_hello, vault_open_pin, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,

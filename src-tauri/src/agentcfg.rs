@@ -10,6 +10,10 @@
 //!  - Gemini CLI: ~/.gemini/settings.json, the user scope (google-gemini/gemini-cli docs/tools/mcp-server.md), JSON
 //!    `mcpServers` with command and args; its other settings are kept as they are. No `trust`: Gemini asks before each
 //!    tool call, as its default.
+//! CHOOSE FOLDER (Goliath, 2026-12-12: not every agent is on C:): the user may point an agent at another settings folder
+//! in the OS folder window (never a path from the page). check_dir accepts it only when it is a real folder (no link),
+//! outside the system folders, and it already holds that agent's settings file or carries the agent's usual folder
+//! name; it is kept in settings.json `agent_dirs` and used for that agent only, with the same file name as above.
 //! Safety: the agent's folder must already exist (the agent is installed); the file, if there, must parse, must not be a
 //! link and must be under 1 MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the
 //! old file is kept beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
@@ -27,8 +31,23 @@ impl Agent {
     }
     pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
     pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
-    /// The agent's folder and settings file, from the OS's own folders (never from the page).
+    /// The usual folder name and the settings file name.
+    pub fn names(self) -> (&'static str, &'static str) {
+        match self {
+            Agent::Claude => ("Claude", "claude_desktop_config.json"),
+            Agent::Codex => (".codex", "config.toml"),
+            Agent::Gemini => (".gemini", "settings.json"),
+            Agent::LmStudio => (".lmstudio", "mcp.json"),
+        }
+    }
+    /// The agent's folder and settings file: the folder the user chose (settings.json `agent_dirs`, checked again here),
+    /// else the OS's own folders. Never from the page.
     pub fn place(self) -> Option<(PathBuf, PathBuf)> {
+        if let Some(d) = chosen(self) { let f = d.join(self.names().1); return Some((d, f)); }
+        self.usual()
+    }
+    /// The documented place, ignoring any chosen folder.
+    pub fn usual(self) -> Option<(PathBuf, PathBuf)> {
         let (dir, file) = match self {
             Agent::Claude => (dirs::config_dir()?.join("Claude"), "claude_desktop_config.json"),
             Agent::Codex => (dirs::home_dir()?.join(".codex"), "config.toml"),
@@ -40,10 +59,58 @@ impl Agent {
     }
 }
 
+fn settings_path() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(crate::keyhand::IDENTIFIER).join("settings.json")) }
+
+/// The folder the user chose for this agent, if any and still acceptable.
+pub fn chosen(agent: Agent) -> Option<PathBuf> {
+    let d = crate::place::read(&settings_path()?).agent_dirs.get(agent.id())?.clone();
+    check_dir(agent, &d, &crate::place::system_folders(&[])).ok()
+}
+
+/// Accepts a folder for an agent only when it is a real folder (not a link), outside the system folders, and either
+/// already holds that agent's settings file or carries the agent's usual folder name.
+pub fn check_dir(agent: Agent, d: &Path, system: &[PathBuf]) -> Result<PathBuf, String> {
+    let (name, file) = agent.names();
+    let m = std::fs::symlink_metadata(d).map_err(|_| "That folder cannot be read.".to_string())?;
+    if m.file_type().is_symlink() || !m.is_dir() { return Err("That is a link or not a folder, so the app will not use it.".into()); }
+    let d = d.canonicalize().map(|p| dunce::simplified(&p).to_path_buf()).map_err(|_| "That folder cannot be read.".to_string())?;
+    if d.parent().is_none() { return Err("A whole drive cannot be an agent's settings folder.".into()); }
+    for s in system {
+        let s = s.canonicalize().map(|p| dunce::simplified(&p).to_path_buf()).unwrap_or_else(|_| s.clone());
+        if d.starts_with(&s) { return Err(format!("{} is a system folder, so the app will not write there.", d.display())); }
+    }
+    let f = d.join(file);
+    let has_file = std::fs::symlink_metadata(&f).map(|m| m.is_file() && !m.file_type().is_symlink()).unwrap_or(false);
+    let named = d.file_name().map(|n| n.to_string_lossy().eq_ignore_ascii_case(name)).unwrap_or(false);
+    if !has_file && !named {
+        return Err(format!("That does not look like {}'s settings folder: it has no {file} and is not named {name}. Pick the folder that holds {file}.", agent.title()));
+    }
+    Ok(d)
+}
+
+/// Saves (Some) or forgets (None) the folder chosen for an agent, after check_dir.
+pub fn set_dir(agent: Agent, d: Option<&Path>) -> Result<String, String> {
+    let sp = settings_path().ok_or("cannot find the app's data folder")?;
+    let mut s = crate::place::read(&sp);
+    match d {
+        Some(d) => {
+            let ok = check_dir(agent, d, &crate::place::system_folders(&[]))?;
+            s.agent_dirs.insert(agent.id().to_string(), ok.clone());
+            crate::place::write(&sp, &s)?;
+            Ok(format!("{} will use {}.", agent.title(), ok.display()))
+        }
+        None => {
+            s.agent_dirs.remove(agent.id());
+            crate::place::write(&sp, &s)?;
+            Ok(format!("{} is back to its usual folder.", agent.title()))
+        }
+    }
+}
+
 /// One agent's light: `off` (grey, not set up), `on` (green, set up and pointing at this app), `bad` (red, set up but
 /// broken; `reason` says why).
 #[derive(serde::Serialize, Debug)]
-pub struct State { pub id: &'static str, pub title: &'static str, pub installed: bool, pub status: &'static str, pub reason: String, pub file: String }
+pub struct State { pub id: &'static str, pub title: &'static str, pub installed: bool, pub status: &'static str, pub reason: String, pub file: String, pub chosen: bool }
 
 fn read_small(f: &Path) -> Result<Option<String>, String> {
     match std::fs::symlink_metadata(f) {
@@ -103,10 +170,10 @@ pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String>
 
 pub fn state(agent: Agent, exe: &str) -> State {
     let Some((dir, f)) = agent.place() else {
-        return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new() };
+        return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new(), chosen: false };
     };
     let installed = dir.is_dir();
-    let (status, reason) = if !installed { ("off", format!("Not installed here (no {} folder).", dir.display())) } else {
+    let (status, reason) = if !installed { ("off", format!("No {} folder. If it is installed somewhere else, press Choose folder.", dir.display())) } else {
         match read_small(&f) {
             Err(e) => ("bad", e),
             Ok(None) => ("off", "Not connected yet.".to_string()),
@@ -119,7 +186,7 @@ pub fn state(agent: Agent, exe: &str) -> State {
             },
         }
     };
-    State { id: agent.id(), title: agent.title(), installed, status, reason, file: f.display().to_string() }
+    State { id: agent.id(), title: agent.title(), installed, status, reason, file: f.display().to_string(), chosen: chosen(agent).is_some() }
 }
 
 /// The file's text without our entry (or None when it has none). Everything else is kept.
@@ -264,5 +331,21 @@ mod tests {
     fn agents_are_a_fixed_list() {
         for id in ["claude", "codex", "gemini", "lmstudio"] { assert_eq!(Agent::from_id(id).unwrap().id(), id); }
         assert!(Agent::from_id("../x").is_none());
+    }
+
+    #[test]
+    fn a_chosen_folder_must_be_that_agents() {
+        let t = std::env::temp_dir().join(format!("ds-agentdir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&t);
+        let plain = t.join("stuff"); std::fs::create_dir_all(&plain).unwrap();
+        assert!(check_dir(Agent::Codex, &plain, &[]).is_err(), "no config.toml and not named .codex");
+        std::fs::write(plain.join("config.toml"), "").unwrap();
+        assert!(check_dir(Agent::Codex, &plain, &[]).is_ok(), "holds config.toml");
+        assert!(check_dir(Agent::Gemini, &plain, &[]).is_err(), "Codex's folder is not Gemini's");
+        let named = t.join(".gemini"); std::fs::create_dir_all(&named).unwrap();
+        assert!(check_dir(Agent::Gemini, &named, &[]).is_ok(), "usual name");
+        assert!(check_dir(Agent::Gemini, &named, &[t.clone()]).is_err(), "inside a system folder");
+        assert!(check_dir(Agent::Codex, &plain.join("config.toml"), &[]).is_err(), "a file is not a folder");
+        let _ = std::fs::remove_dir_all(&t);
     }
 }

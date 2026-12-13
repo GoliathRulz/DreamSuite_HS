@@ -34,6 +34,10 @@ pub struct Settings {
     /// The test email's from and to addresses (keyhand.rs, Send a test email), typed by the user.
     #[serde(default)]
     pub key_mail: Option<(String, String)>,
+    /// An agent's own settings folder when it is not in the usual place (Goliath, 2026-12-12: "I need to be able to point
+    /// to where the installation is"), by agent id. Picked in the OS folder window and checked by agentcfg::check_dir.
+    #[serde(default)]
+    pub agent_dirs: std::collections::BTreeMap<String, PathBuf>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

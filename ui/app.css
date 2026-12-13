@@ -106,6 +106,8 @@ button:hover { background: rgba(143, 240, 228, .12); }
 .chart .axis { fill: var(--quiet); font-size: 13px; }
 .chart .val { fill: var(--ink); font-size: 13px; font-weight: 600; }
 .chart .base { stroke: var(--edge); }
+.chart .gap { stroke: var(--edge); stroke-width: 2; stroke-dasharray: 3 3; }
+.key--gap { border-top: 2px dashed var(--edge); background: none !important; height: 0 !important; }
 .chart figcaption { margin-top: 4px; }
 .rel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rel-list > li { display: grid; grid-template-columns: 64px 92px 1fr; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px;
@@ -487,6 +489,7 @@ body.nav-slim .nav__top { justify-content: center; }
 .card { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px 18px; }
 .card h3 { margin: 0 0 8px; color: var(--ink); font-size: 15px; }
 .card--wide { grid-column: 1 / -1; }
+.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .card--link { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
 .card--link:hover { border-color: var(--teal); transform: translateY(-2px); }
 .card .line { background: none; border: 0; padding: 0; }

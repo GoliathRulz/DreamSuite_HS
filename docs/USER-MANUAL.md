@@ -52,7 +52,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the engine's state; the **Menu** |
-| **Side menu** (left) | Every section in five groups: Overview, Runs and the line, People, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. A section marked **soon** is an ActionHub part still being brought in; until then the **Admin** section opens the kit's own Admin, which has most of them |
+| **Side menu** (left) | Every working section in four groups: Overview, Runs and the line, Rules, Tools. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -432,7 +432,7 @@ sends a command, a file path, an address or a key.
 
 They work on your workspace's projects folder (the project Set it up makes), on its current branch.
 
-**Connecting an agent.** Security, Agent keys lists the Claude desktop app, Codex, Gemini CLI and LM Studio, each with a light:
+**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Codex, Gemini CLI and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
 starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.codex\config.toml`,
@@ -444,6 +444,14 @@ step failed. It proves the connection works; the agent loads it at its next star
 or is over 1 MiB is left alone. For Claude Code, or to do it by hand, **How to connect by hand** has the steps and text
 to copy for each. You never run the command yourself; the agent starts it. When a key's last use failed (for example
 GitHub answered 401: the token expired or was deleted), Agent keys says so under the agents, with what to do.
+**Closed vault, other drives.** The vault must be open for Connect, Disconnect, Reconnect and Choose folder, because
+your 2FA Auth Code is checked against the secret kept inside it. If it is closed, the vault box opens on the same screen;
+once it is open, type your next code (a code never works twice) and press the button again. If an agent keeps its
+settings somewhere else (another drive, or a moved settings folder such as Codex's `CODEX_HOME`), press **Choose folder**
+and pick the folder that holds its settings file in Windows' own folder window. The app accepts it only when it is a real
+folder (not a link), not a system folder, and either holds that agent's settings file or has its usual name (`.codex`,
+`.gemini`, `.lmstudio`, `Claude`); **Use usual folder** puts it back. The agent itself must read its settings from that
+folder too.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
 your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
