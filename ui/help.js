@@ -266,7 +266,8 @@
     launch.hidden = on;
     launch.setAttribute('aria-expanded', String(on));
     if (on) {
-      const hi = pick(P.hello, HELLO0);
+      // Help has no catch-up, so only the greetings that do not promise one.
+      const hi = pick(P.hello.filter((x) => !/catch|here is|short version|what you missed|latest|how things went|where things stand/i.test(x)), HELLO0);
       if (!log.children.length) say([hi]);
       if (!log.children.length) bubble('her', [para(hi),
         chips(['How do I set it up?', 'Where do my keys go?', 'What is RHE?'].map((t) => chip(t)))]);

@@ -49,6 +49,16 @@ const after = (liveIdx === -1 ? list : list.slice(0, liveIdx)).filter((b) => b.s
 const pick = after.length ? after[after.length - 1] : (liveIdx === -1 ? null : list[liveIdx]);
 const focus = pick ? Object.assign({ pr: pick.pr, title: String(pick.title).slice(0, 120), since: pick.at }, station(pick)) : null;
 
+// MISSION CONTROL (Goliath, 2026-12-12: "a line per active run ... converge into a space station ... name that main
+// build and put the build number"): every change in flight (after the newest live one), oldest first, at most 6, each
+// at its furthest station; and the main build: the project's name and the commit of the newest deploy the book holds.
+const flights = after.slice().reverse().slice(0, 6).map((b) => Object.assign({ pr: b.pr, title: String(b.title).slice(0, 120), since: b.at }, station(b)));
+let name = path.basename(path.resolve(target));
+try { const pj = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')); if (typeof pj.name === 'string' && pj.name.trim()) name = pj.name.trim(); } catch (err) { /* the folder's name */ }
+const lastDeploy = book.deploys.length ? book.deploys[book.deploys.length - 1] : null;
+const main = { name: name.slice(0, 60), build: lastDeploy && typeof lastDeploy.commit === 'string' ? lastDeploy.commit.slice(0, 7) : null, at: lastDeploy ? lastDeploy.at || null : null, live: list.filter((b) => b.stages.live.light === 'green').length };
+// What went live lately, newest first: the Updates card shows these with the app's own updates.
+const shipped = list.filter((b) => b.stages.live.light === 'green').slice(0, 5).map((b) => ({ pr: b.pr, title: String(b.title).slice(0, 120), at: b.stages.live.at || b.at }));
 const active = runs.filter((r) => r.result === 'running' && t - Date.parse(r.started) <= B.STALE_RUNNING_MS).length;
 const inFlight = after.length;
 const fixing = list.filter((b) => b.light === 'red').length;
@@ -59,5 +69,5 @@ process.stdout.write(JSON.stringify({
   needs: { red: needs.filter((n) => n.level === 'red').length, amber: needs.filter((n) => n.level === 'amber').length, all: needs.length },
   items: needs.filter((n) => n.level !== 'grey').slice(0, 5).map((n) => ({ level: n.level, title: String(n.title).slice(0, 200), act: String(n.act).slice(0, 300) })),
   week: { runs: st.week.runs, passRate: st.week.passRate },
-  lastLive, focus,
+  lastLive, focus, flights, main, shipped,
 }) + '\n');

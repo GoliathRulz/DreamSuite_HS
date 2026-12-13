@@ -4,11 +4,54 @@
 // so she can say any of them offline. help.js picks them; the manual's answers always come first.
 window.SAMANTHA_PERSONA = {
   // When her chat opens: one at random.
-  hello: [
-    'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.',
-    'Hey, you. I am Samantha, and I have read every page of this manual. Twice. What do you need?',
-    'Samantha here! Your harness, your keys, your charts: ask me anything.',
-    'Welcome back. I kept the manual warm for you. What are we fixing today?',
+  // When her chat opens (Goliath, 2026-12-12: "very robotic and not smooth ... about 20 of them on welcome; how are
+  // you"): a greeting by time of day and by how long you were away, never the same one twice in a row, then a short
+  // catch-up from your harness (catchup, below) and one offer. hello is every greeting, for the recorder and Help.
+  greet: {
+    morning: [
+      'Good morning. Coffee first, or straight into it?',
+      'Morning! I hope you slept better than your build server.',
+      'Good morning, you. How are you doing today?',
+      'Rise and shine. Let me catch you up.',
+    ],
+    afternoon: [
+      'Good afternoon. How is your day going?',
+      'Hey there. Perfect timing, I was just looking at your line.',
+      'Afternoon! Ready for a quick catch up?',
+      'Hi again. How are you holding up today?',
+    ],
+    evening: [
+      'Good evening. Let us see how things went today.',
+      'Evening! Long day? I will keep this short and sweet.',
+      'Hey, good evening. How are you doing?',
+      'Welcome in. The stars are out, and so is your harness.',
+    ],
+    late: [
+      'Burning the midnight oil? I am right here with you.',
+      'Up late, I see. Let me give you the short version.',
+      'Hello, night owl. Here is where things stand.',
+    ],
+    away: [
+      'Welcome back! It has been a little while. Here is what you missed.',
+      'There you are. I kept an eye on everything while you were gone.',
+      'Look who is back. Let me catch you up.',
+    ],
+    again: [
+      'Back already? I like that.',
+      'Hey again. Not much time has passed, but here is the latest.',
+      'Oh, hi again. Picking up where we left off.',
+    ],
+  },
+  get hello() { const g = this.greet; return [...g.morning, ...g.afternoon, ...g.evening, ...g.late, ...g.away, ...g.again]; },
+  // Her catch-up after the greeting, built from these pieces and real numbers from your harness only (samstage.js),
+  // so every word is recorded ahead and nothing is made up. The numbers come from the forecast pieces below.
+  catchup: [
+    'Here is the quick version.', 'Right now,', 'run is going.', 'runs are going.', 'Nothing is running right now.',
+    'change is in flight.', 'changes are in flight.', 'thing needs you now.', 'things need you now.',
+    'thing is worth a look.', 'things are worth a look.', 'Since you were last here,', 'change went live.', 'changes went live.',
+    'Everything is calm. Nothing needs you.', 'Your harness has not reported a run yet.',
+    'Want me to walk you through what needs you?', 'Want the details on what is in flight?',
+    'Want the weather while you are here?', 'What can I help you with?',
   ],
   // When the manual has nothing on it: one at random.
   lost: [

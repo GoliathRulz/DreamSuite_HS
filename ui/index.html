@@ -13,6 +13,7 @@
   <script src="persona.js" defer></script>
   <script src="help-pack.js" defer></script>
   <script src="samstage.js" defer></script>
+  <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="shell">
@@ -103,28 +104,34 @@
         <h2 class="sr" id="home-h">Home</h2>
         <div class="home__grid">
           <div class="card card--wide">
-<section class="line" aria-labelledby="line-h">
-            <h2 id="line-h">The line</h2>
-            <ol class="stations" id="stations">
-              <li data-p="ask"><img src="line/ask.webp" alt="" width="56" height="56">Ask</li><li data-p="contract"><img src="line/contract.webp" alt="" width="56" height="56">Contract</li><li data-p="build"><img src="line/build.webp" alt="" width="56" height="56">Build</li><li data-p="precheck"><img src="line/precheck.webp" alt="" width="56" height="56">Precheck</li><li data-p="gate"><img src="line/gate.webp" alt="" width="56" height="56">Gate</li><li data-p="merge"><img src="line/merge.webp" alt="" width="56" height="56">Merge</li><li data-p="deploy"><img src="line/deploy.webp" alt="" width="56" height="56">Deploy</li><li data-p="smoke"><img src="line/smoke.webp" alt="" width="56" height="56">Smoke</li>
-              <li class="rocket" id="rocket" aria-hidden="true"><span class="rocket__hop"><img src="line/rocket.webp" alt="" width="44" height="44"></span></li>
-            </ol>
-            <p class="hint line__focus" id="line-focus" aria-live="polite">Looking for the next change on the line...</p>
+<section class="mc" aria-labelledby="mc-h">
+            <div class="mc__head">
+              <h2 id="mc-h">Mission Control</h2>
+              <span class="sub">Current launch work</span>
+              <button type="button" class="ghost mc__more" data-goto="admin">Full line in the Admin Console</button>
+            </div>
+            <div class="mc__scene" id="mc-scene"></div>
+            <ol class="sr" id="mc-text" aria-label="Changes in flight"></ol>
+            <p class="hint line__focus" id="line-focus" aria-live="polite">Looking for changes in flight...</p>
           </section>
           </div>
           <div class="card card--wide">
             <h3>Right now</h3>
             <ul class="kpis kpis--home" id="home-kpis" aria-live="polite"></ul>
           </div>
-          <div class="card">
-            <h3>What needs you</h3>
+          <div class="card needs-card">
+            <div class="needs__head"><img src="mc/helper.webp" alt="" width="56" height="56" class="needs__bot"><h3>What needs you</h3></div>
             <ul class="needs" id="needs"></ul>
           </div>
           <div class="card">
             <h3>Updates</h3>
             <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
               <ul class="updates__list" id="upd-list"></ul>
-              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><div class="upd-ok__say"><p class="hint" id="upd-none">Everything is up to date.</p><p class="bot-fact" id="bot-fact" aria-live="polite"></p></div></div>
+              <div class="upd-ok" id="upd-ok"><span class="upd-ok__bot" id="upd-bot"></span><div class="upd-ok__say"><p class="hint" id="upd-none">Everything is up to date.</p></div></div>
+              <h4 class="upd__h">Installed here</h4>
+              <ul class="upd__have" id="upd-have"></ul>
+              <h4 class="upd__h">Went live lately</h4>
+              <ul class="upd__have" id="upd-live"></ul>
             </div>
           </div>
         </div>
@@ -362,6 +369,12 @@
           <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Part</th><th scope="col">What happened</th></tr></thead><tbody id="sec-log"></tbody></table>
           <nav class="pager" id="sec-log-pg" aria-label="Pages of the log"></nav>
         </div>
+      </div>
+      <div class="badges-wrap">
+        <h3 class="badges__h">What DreamSuite does to keep you safe</h3>
+        <p class="hint">Press a badge to hear Samantha explain it. Help, Security badges, has each one in full.</p>
+        <div class="badges" id="sec-badges" role="group" aria-label="Security badges"></div>
+        <div class="badge-say" id="badge-say" aria-live="polite" hidden></div>
       </div>
     </section>
       <section class="view rules" id="rules" data-view="rules" aria-labelledby="rules-h" hidden>

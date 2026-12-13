@@ -79,27 +79,31 @@ same voice, still offline.
 
 ### Home
 
-Home reads top to bottom: The line, Right now, then What needs you beside Updates.
+Home reads top to bottom: Mission Control, Right now, then What needs you beside Updates.
 
-**The line** shows the stations every change travels: Ask, Contract, Build, Precheck, Gate, Merge, Deploy and Smoke,
-each a planet or a star that pulses. The rocket follows a real change: the next one after the last change that went
-live, read from your project's run log (the kit's own reader files every run under its change: our precheck, the pull
-request's gate, the default branch's gate, then the deploy your host reports). It flies one hop at a time (lifts off
-upright, turns, flies, turns upright, lands) to that change's station and waits there; when the change moves on, it
-follows, and a new change starts again from Ask. The line under the planets names the change and where it is; a planet
-glows red where the change failed a check. The run log has no record of Ask, Contract or Build, so the rocket waits at
-Ask until a change has a run. It moves only while Home is showing; with reduced motion it simply sits at the station.
+**Mission Control** is the overview of your line, with the full detail a click away (**Full line in the Admin Console**
+until the app's own line screen is built). Each change in flight (every change after the newest one that went live, up
+to six) gets its own lane and its own ship, launched from a pad on the left; a change keeps the same ship all the way.
+The lanes run past Precheck, Gate, Merge and Deploy, and each ship sits at the furthest station the run log knows for
+its change; a red lane means a check failed on it. The lanes meet at the space station, your main build, named after
+your project (its package.json name, or its folder) with the commit of the newest deploy your host reported. Point at a
+ship for its change and where it is. With nothing in flight, one ship waits on its pad. With reduced motion nothing
+moves.
 
 **Right now** has six tiles, all counted from the run log: active runs (running now), changes being fixed (a check
 failed on them), items that need action (the run log's own alerts), changes in flight (not live yet), the last change
 that went live, and the share of this week's runs that passed. Home reads them again every minute while it shows.
 
-**What needs you** lists setup steps still to do, updates ready to install, a vault still to make, and the run log's
-alerts (a failed gate on the default branch, a change not live 30 minutes after its gate passed, a run that never said
-how it ended, a flaky check, a change that passed our checks and then failed the gate), each with what to do and Open.
+**What needs you**, with the helper drone, lists what needs you now and what will soon: setup steps still to do,
+updates ready to install, a vault still to make, the run log's alerts (a failed gate on the default branch, a change not
+live 30 minutes after its gate passed, a run that never said how it ended, a flaky check, a change that passed our
+checks and then failed the gate), a failed self check or a key found in run files, serious advisories in the open
+source, an agent paused after three refusals, flow faults that are open or came back, and a workspace drive under 10%
+free. Each says what to do, and its button names where it goes.
 
-**Updates** lists what is ready (section 9). When everything is current, the helper robot sits there with a line on
-what the line is doing and a new factoid every 40 seconds: your own numbers or a true tip about the app.
+**Updates** holds real updates only: what is ready to install (section 9), what is installed here (the app and its
+build, the kit, Amazing3D and the rules package, with the version a roll back would return to), and what went live on
+your line lately.
 
 ### Setup
 
@@ -598,6 +602,25 @@ each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 - A GitHub token you make can be limited to the repositories and permissions the app needs (Contents and Pull
   requests).
 - Every deploy and push needs your 2FA Auth Code at the moment it happens.
+
+### Security badges
+
+At the bottom of the Security section, a badge stands for each thing DreamSuite does to keep you safe. Press one and
+Samantha reads it to you; Ctrl K finds them too. The words are the same everywhere (ui/badges.js, held equal to Help by a test).
+
+| Badge | What it means |
+|---|---|
+| **Vault Sealed** (AES-256-GCM) | Your keys are sealed on this computer with AES-256-GCM, the same encryption web browsers use to keep connections private. Without your passphrase, the vault file is only noise. |
+| **Slow to Guess** (Argon2id) | Your passphrase is stretched with Argon2id, using 64 megabytes of memory for every try. That makes each guess slow and costly for anyone trying to break in. |
+| **Two-Factor Guard** (2FA every time) | Opening the vault, changing a key and allowing an agent each need a fresh code from your authenticator app. No code works twice. |
+| **Quick, Still Guarded** (Hello and PIN) | Windows Hello and your vault PIN make opening the vault quicker, and the 2FA Auth Code is still asked every time. |
+| **Keys Never Leave** (agents never see one) | Your agents ask, and the app uses the key itself, for that one run. Anything shaped like a key is taken out of what goes back, so an agent never sees a key. |
+| **Signed Updates Only** (owner signature) | The app, Amazing3D and the rules update only when the owner's signature and every file check out. An unsigned or changed update is refused. |
+| **Stays Home** (this computer only) | The Admin and the agent bridge listen on this computer only, never on your network. |
+| **Sealed Window** (fixed commands) | The window has no file, shell or network access of its own. It can only ask the app for a fixed list of commands, and none of them takes a path or a program from the page. |
+| **Always Watching** (scanned every 6 hours) | Every package the app is built from is checked against OSV, the public vulnerability database, every 6 hours. Only names and versions are sent. |
+| **Self-Healing** (restarts with care) | If the Admin or Samantha's voice stops, the app starts it again, waiting a little longer each time. Your key vault is never repaired by the app, only reported. |
+| **Strict by Default** (never loosens itself) | The harness only ever makes a check stricter by itself. Loosening a check is always your call. |
 
 ## 12. Updating and uninstalling
 

@@ -39,12 +39,12 @@ const personaBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'persona.js'), 'utf8'), personaBox);
 const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 export const PHRASES = [
-  ...PERSONA.hello, ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...(PERSONA.stage || []),
+  ...PERSONA.hello, ...(PERSONA.catchup || []), ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...(PERSONA.stage || []),
   'You might also like:',
 ];
 // Her forecast pieces (samstage.js joins them into sentences): numbers too, so they skip the "no letters" filter, and
 // each is cut close so the pieces run together.
-const FORECAST = new Set(PERSONA.forecast || []);
+const FORECAST = new Set([...(PERSONA.forecast || []), ...(PERSONA.catchup || [])]);
 // CAT JOKES, TIMED (Goliath, 2026-12-12: the joke "sounded just flat and not fun ... read it fast with no real
 // emotion"; he picked the timed delivery from samples, "The timed sounds good. The lift changes her voice too much"):
 // the setup a little slower (0.9), a pause of 0.75 s, then the punchline slower still (0.84) and ending with "!".

@@ -16,7 +16,7 @@
     });
   }
 
-  // HOME'S SUMMARY (home_view): the "Right now" tiles, the rocket's change and the robot's lines. Read every minute
+  // HOME'S SUMMARY (home_view): the "Right now" tiles, Mission Control's ships and the robot's lines. Read every minute
   // while Home shows; nothing here is guessed: a count the run book cannot give is left out.
   let home = null;
   const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
@@ -41,8 +41,8 @@
   }
   async function loadHome() {
     let v;
-    try { v = await invoke('home_view'); } catch (err) { $('line-focus').textContent = 'The line could not be read: ' + String(err); return; }
-    home = v; homeTiles(v); lineFocus(v); botStatus(); drawNeeds();
+    try { v = await invoke('home_view'); } catch (err) { $('line-focus').textContent = 'Mission Control could not read the run book: ' + String(err); return; }
+    home = v; homeTiles(v); missionDraw(v); botStatus(); drawNeeds();
   }
   // THE ROBOT'S LINES in the Updates card: a status line from the summary, and a factoid every 40 seconds, the run
   // book's own numbers first, then tips about the app and the harness. Every tip is true of this app as built.
@@ -57,7 +57,7 @@
     'Your keys live in the vault, locked with your passphrase and a two-factor code. They never go in a chat.',
     'Pop a chart out to its own window with the pop-out button, then move it to any screen.',
     'Samantha has a cat joke for every occasion. Ask her about the harness and see.',
-    'The rocket on The line follows the next change after the last one that went live.',
+    'Each ship in Mission Control is a change in flight. A red lane means a check failed on it.',
     'The Logic map shows which checks ran, which waited and how they tie together.',
     'Locked screen? Work keeps running underneath. Unlock with your PIN, passcode or two-factor code.',
     'Kit files are generated, never edited by hand. Every one is checked against its manifest when I start.',
@@ -69,7 +69,19 @@
     if (v.active) bits.push(v.active + (v.active === 1 ? ' run going' : ' runs going'));
     if (v.fixing) bits.push(v.fixing + (v.fixing === 1 ? ' change being fixed' : ' changes being fixed'));
     if (v.inFlight) bits.push(v.inFlight + ' in flight');
-    $('upd-none').textContent = 'Everything is up to date.' + (bits.length ? ' On the line: ' + bits.join(', ') + '.' : v.found ? ' The line is quiet.' : '');
+    void bits; $('upd-none').textContent = 'Everything is up to date.';
+    drawHave(v);
+  }
+  // UPDATES holds real updates only (Goliath, 2026-12-12, and Codex's audit): what is ready, what is installed here,
+  // and what went live on your line lately. Tips live with Samantha.
+  async function drawHave(v) {
+    const li = (a, b) => { const x = document.createElement('li'); const s = document.createElement('strong'); s.textContent = a; const t = document.createElement('span'); t.className = 'sub'; t.textContent = b; x.append(s, t); return x; };
+    const have = [];
+    try { const i = await invoke('app_info'); have.push(li('DreamSuite ' + i.app_version, 'build ' + i.app_commit)); have.push(li('Harness Kit ' + i.kit_version, 'checked file for file at start')); } catch (e) { /* the header says it */ }
+    try { (await invoke('updates_installed')).forEach((c) => have.push(li(c.name + ' ' + (c.current || 'built in'), c.previous ? 'roll back keeps ' + c.previous : 'signed releases only'))); } catch (e) { /* none yet */ }
+    $('upd-have').replaceChildren(...have);
+    const sh = (v && v.shipped) || [];
+    $('upd-live').replaceChildren(...(sh.length ? sh.map((s) => li((s.pr ? '#' + s.pr + ' ' : '') + s.title, ago(s.at))) : [li('Nothing yet', v && v.found ? 'no deploy reported in the run book' : 'once your project deploys, it shows here')]));
   }
   function botFact() {
     const el = $('bot-fact'); if (!el || current !== 'home' || document.hidden || $('upd-ok').hidden) return;
@@ -110,79 +122,82 @@
     $('bot-try').addEventListener('click', () => window.Bot && window.Bot.chatter('', true));
   }
 
-  // THE ROCKET follows a real change (Goliath, 12-12): the next one in line after the last one that went live, from
-  // the project's run book (home_view). It flies from Ask to that change's station one hop at a time: lift off
-  // upright, turn toward the next planet, fly, turn upright, land. When the change moves on, the rocket follows; a new
-  // change starts again from Ask. No change on the line: it waits at Ask. Reduced motion: it simply sits at the station.
-  const STATION_IDS = ['ask', 'contract', 'build', 'precheck', 'gate', 'merge', 'deploy', 'smoke'];
-  const rocket = { at: -1, busy: false, want: 0, key: null };
-  function rocketPos(i) {
-    const r = $('rocket'); const img = stations[i].querySelector('img');
-    const box = r.parentElement.getBoundingClientRect(); const b = img.getBoundingClientRect();
-    return { x: b.left - box.left + b.width / 2 - 22, y: b.top - box.top - 34 };
-  }
-  function rocketSet(x, y, turn, fly, ms) {
-    const r = $('rocket');
-    r.style.transitionDuration = (ms || 500) + 'ms';
-    r.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    r.querySelector('.rocket__hop').style.transform = turn ? 'rotate(0deg)' : 'rotate(-90deg)';
-    r.classList.toggle('fly', !!fly);
-  }
-  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  async function rocketHop(to) {
-    const from = rocketPos(rocket.at); const p = rocketPos(to);
-    rocketSet(from.x, from.y - 26, false, true); await wait(550);         // lift off, nose up
-    rocketSet(from.x, from.y - 26, true, true); await wait(380);          // turn toward the next planet
-    rocketSet(p.x, p.y - 26, true, true, 1100); await wait(1150);         // fly
-    rocketSet(p.x, p.y - 26, false, true); await wait(380);               // turn upright
-    rocketSet(p.x, p.y, false, false); await wait(560);                   // land
-    rocket.at = to;
-    const li = stations[to]; li.classList.remove('here'); void li.offsetWidth; li.classList.add('here');
-  }
-  function rocketPlace(i) {
-    const r = $('rocket'); const p = rocketPos(i);
-    r.style.transition = 'none'; r.querySelector('.rocket__hop').style.transition = 'none';
-    rocketSet(p.x, p.y, false, false); void r.offsetWidth;
-    r.style.transition = ''; r.querySelector('.rocket__hop').style.transition = '';
-    rocket.at = i;
-  }
-  async function rocketGo() {
-    if (rocket.busy) return; rocket.busy = true;
-    try {
-      while (rocket.at !== rocket.want) {
-        if (current !== 'home' || document.hidden) { await wait(1500); continue; }
-        if (rocket.want < rocket.at) { rocketPlace(0); await wait(300); continue; }
-        await rocketHop(rocket.at + 1);
-        await wait(250);
+  // MISSION CONTROL (Goliath, 2026-12-12): Home's overview of the line. One lane per change in flight, each with its
+  // own ship (picked by its pull request number, so a change keeps its ship), launched from a pad on the left; the
+  // lanes run past Precheck, Gate, Merge and Deploy and meet at the space station, the main build, named with the
+  // commit of its newest deploy. The full detail of every run lives on the full line (the Admin Console today).
+  // Every ship and number comes from the run book (home_view); nothing is drawn that the book does not say.
+  const MC_STAGES = [['precheck', 'Precheck', 0.30], ['gate', 'Gate', 0.46], ['merge', 'Merge', 0.60], ['deploy', 'Deploy', 0.72]];
+  const MC_WORDS = { pass: 'passed', fail: 'failed', running: 'running', live: 'is live', deploying: 'deploying', 'not-live': 'passed, not live yet', 'not-told': 'passed; no deploy reported', waits: 'waiting', quiet: 'went quiet' };
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  let mcLast = null; let mcKey = '';
+  function missionDraw(v) {
+    mcLast = v;
+    const box = $('mc-scene'); if (!box) return;
+    const flights = (v && v.flights) || [];
+    const W = Math.max(520, Math.round(box.getBoundingClientRect().width) || 900);
+    const n = Math.max(1, flights.length);
+    const H = Math.max(210, 70 + n * 52);
+    const top = 44; const lane = (i) => n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 36) / (n - 1));
+    const sx = W - 92; const sy = (top + H) / 2 + 4;
+    const key = W + '|' + flights.map((f) => f.pr + f.at + f.light).join(',') + '|' + (v && v.main ? v.main.build : '');
+    const fresh = key !== mcKey; mcKey = key;
+    if (!fresh) return;
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'aria-hidden': 'true', class: 'mc__svg' });
+    // Stage marks across the top, with a faint column down each.
+    MC_STAGES.forEach(([id, word, fx]) => {
+      const x = Math.round(W * fx);
+      svg.append(sv('line', { x1: x, x2: x, y1: top - 4, y2: H - 10, class: 'mc__col' }));
+      const img = sv('image', { href: 'line/' + id + '.webp', x: x - 13, y: 4, width: 26, height: 26 }); svg.append(img);
+      const t = sv('text', { x: x + 17, y: 22, class: 'mc__stage' }); t.textContent = word; svg.append(t);
+    });
+    // The lanes: straight from the pad, then a curve into the station's dock.
+    const rows = flights.length ? flights : [null];
+    rows.forEach((f, i) => {
+      const y = Math.round(lane(i)); const xe = Math.round(W * 0.76);
+      const path = 'M 70 ' + y + ' L ' + xe + ' ' + y + ' C ' + (xe + 60) + ' ' + y + ', ' + (sx - 110) + ' ' + sy + ', ' + (sx - 58) + ' ' + sy;
+      svg.append(sv('path', { d: path, class: 'mc__lane' + (f && f.light === 'red' ? ' mc__lane--red' : '') }));
+      svg.append(sv('image', { href: 'mc/pad.webp', x: 14, y: y - 4, width: 56, height: 30 }));
+    });
+    const st = sv('image', { href: 'mc/station.webp', x: sx - 70, y: sy - 74, width: 150, height: 150, class: 'mc__station' }); svg.append(st);
+    const main = v && v.main;
+    const nm = sv('text', { x: sx + 5, y: Math.min(H - 22, sy + 92), class: 'mc__name', 'text-anchor': 'middle' }); nm.textContent = main ? main.name : 'Main build'; svg.append(nm);
+    const bn = sv('text', { x: sx + 5, y: Math.min(H - 6, sy + 108), class: 'mc__build', 'text-anchor': 'middle' }); bn.textContent = main && main.build ? 'build ' + main.build : 'no deploy reported yet'; svg.append(bn);
+    box.replaceChildren(svg);
+    // The ships, as images over the scene so they can float and fly.
+    const ol = $('mc-text'); ol.replaceChildren();
+    rows.forEach((f, i) => {
+      const y = Math.round(lane(i));
+      const ship = document.createElement('div'); ship.className = 'mc__ship' + (f && f.light === 'red' ? ' mc__ship--red' : '');
+      const img = document.createElement('img'); img.alt = ''; img.width = 54; img.height = 30;
+      img.src = 'mc/ship' + ((f && f.pr ? f.pr : i) % 6 + 1) + '.webp';
+      ship.append(img);
+      const stage = f ? MC_STAGES.find((x) => x[0] === f.at) : null;
+      const x = f ? Math.round(W * (stage ? stage[2] : 0.30)) - 27 : 20;
+      if (f) {
+        const lab = document.createElement('span'); lab.className = 'mc__label';
+        lab.textContent = (f.pr ? '#' + f.pr + ' ' : '') + f.title;
+        lab.title = lab.textContent + ': ' + (stage ? stage[1] : f.at) + ', ' + (MC_WORDS[f.word] || f.word);
+        ship.append(lab);
+        const li = document.createElement('li'); li.textContent = lab.title; ol.append(li);
       }
-    } finally { rocket.busy = false; }
+      ship.style.top = (y - 26) + 'px';
+      ship.style.setProperty('--x', x + 'px');
+      ship.style.animationDelay = reduced ? '0s' : (i * 0.35) + 's';
+      if (!reduced && f) { ship.style.transform = 'translateX(24px)'; requestAnimationFrame(() => requestAnimationFrame(() => { ship.style.transform = 'translateX(' + x + 'px)'; })); }
+      else ship.style.transform = 'translateX(' + x + 'px)';
+      box.append(ship);
+    });
+    const cap = $('line-focus');
+    if (!v || !v.found) cap.textContent = 'No run on the line yet. Once your project runs its checks, each change in flight launches from a pad here and flies toward the main build.';
+    else if (!flights.length) cap.textContent = 'Nothing in flight. ' + (v.lastLive ? 'Last to dock: "' + v.lastLive.title + '", ' + ago(v.lastLive.at) + '.' : 'Your next change launches from the pad.');
+    else { const red = flights.filter((f) => f.light === 'red').length; cap.textContent = flights.length + (flights.length === 1 ? ' change in flight' : ' changes in flight') + (red ? ', ' + red + ' held by a failed check (red lane)' : '') + '. Point at a ship for where it is.'; }
   }
-  function lineFocus(v) {
-    const cap = $('line-focus'); cap.replaceChildren();
-    stations.forEach((li) => li.classList.remove('trouble'));
-    const f = v && v.focus;
-    if (!f) {
-      cap.textContent = v && v.found ? 'No change is on the line right now. The rocket waits at Ask.' : 'No run on the line yet. Once your project runs its checks, the rocket follows the next change from Ask to live.';
-      rocket.want = 0;
-    } else {
-      const idx = Math.max(0, STATION_IDS.indexOf(f.at));
-      const key = (f.pr ? 'pr' + f.pr : '') + '|' + f.title;
-      // A new change starts its trip from Ask.
-      if (rocket.key !== null && rocket.key !== key && !rocket.busy) rocketPlace(0);
-      rocket.key = key; rocket.want = idx;
-      if (f.light === 'red') stations[idx].classList.add('trouble');
-      const b = document.createElement('strong'); b.textContent = (f.pr ? '#' + f.pr + ' ' : '') + f.title;
-      const WORDS = { pass: 'passed', fail: 'failed', running: 'running', live: 'is live', deploying: 'deploying', 'not-live': 'passed but is not live yet', 'not-told': 'passed; your host has not reported a deploy', waits: 'waiting', quiet: 'went quiet' };
-      const where = STATION_IDS[idx].charAt(0).toUpperCase() + STATION_IDS[idx].slice(1);
-      cap.append(b, document.createTextNode(f.at === 'smoke' ? ' went live; nothing is queued after it.' : ' is at ' + where + ', ' + (WORDS[f.word] || f.word) + '.'));
-    }
-    if (reduced) { rocketPlace(rocket.want); return; }
-    rocketGo();
-  }
-  function wireRocket() {
-    if (!$('rocket') || !stations.length) return;
-    requestAnimationFrame(() => rocketPlace(0));
-    window.addEventListener('resize', () => { if (!rocket.busy && rocket.at >= 0) rocketPlace(rocket.at); });
+  function wireMission() {
+    if (!$('mc-scene')) return;
+    let t = 0;
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { mcKey = ''; if (mcLast !== null) missionDraw(mcLast); }, 200); });
   }
 
   function setState(kind, words) { const p = $('engine-state'); p.dataset.state = kind; p.textContent = words; }
@@ -339,8 +354,9 @@
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
       const all = Object.keys(VIEWS).filter((v) => !SOON.includes(v)).map((v) => ({ k: 'Section', t: VIEWS[v][0], s: VIEWS[v][1], run: () => go(v, true) }))
         .concat(findRules.map((r) => ({ k: 'Rule', t: r.id + ' ' + r.title, s: '', run: () => { go('rules'); $('rule-q').value = r.id; $('rule-q').dispatchEvent(new Event('input')); } })))
-        .concat(findRels.map((r) => ({ k: 'Release', t: r.version, s: r.summary, run: () => { go('rel'); $('rel-q').value = r.version; $('rel-q').dispatchEvent(new Event('input')); } })));
-      hits = (words.length ? all.filter((x) => words.every((w) => (x.t + ' ' + x.s).toLowerCase().includes(w))) : all.filter((x) => x.k === 'Section')).slice(0, 30);
+        .concat(findRels.map((r) => ({ k: 'Release', t: r.version, s: r.summary, run: () => { go('rel'); $('rel-q').value = r.version; $('rel-q').dispatchEvent(new Event('input')); } })))
+        .concat((window.DS_BADGES || []).map((b) => ({ k: 'Badge', t: b.title + ' (' + b.tag + ')', s: b.text, h: 'security safe protect badge', run: () => { go('sec'); setTimeout(() => window.DS_BADGE_SHOW && window.DS_BADGE_SHOW(b.id), 50); } })));
+      hits = (words.length ? all.filter((x) => words.every((w) => (x.t + ' ' + x.s + ' ' + (x.h || '')).toLowerCase().includes(w))) : all.filter((x) => x.k === 'Section')).slice(0, 30);
       at = Math.min(at, Math.max(0, hits.length - 1));
       list.replaceChildren(...hits.map((h, i) => {
         const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === at)); li.id = 'find-' + i;
@@ -392,8 +408,25 @@
   }
   // HOME: what needs you, from the setup steps, the vault and the updates. Each button names where it goes (Codex
   // interface audit): a run-book finding opens the Admin Console, which holds the run, until runs have a screen here.
-  const GO_SAYS = { admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault' };
+  const GO_SAYS = { admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
   let homeUpdates = [];
+  // Beyond setup (Goliath, 2026-12-12: "covers stuff in the future"): security findings, paused agents, flow faults
+  // that are open or came back, and a filling drive, each read from the app's own records and kept 10 minutes.
+  let moreAt = 0; let moreList = [];
+  async function needsMore() {
+    if (Date.now() - moreAt < 600000) return moreList;
+    moreAt = Date.now(); const out = [];
+    try {
+      const s = await invoke('security_view'); const t = s && s.last && s.last.totals;
+      if (t && t.self_bad) out.push({ t: 'Security: ' + t.self_bad + (t.self_bad === 1 ? ' self check failed' : ' self checks failed'), tip: 'Open Security, Itself, for which one and what to do.', level: 'red', go: 'sec' });
+      if (t && t.run_hits) out.push({ t: 'Security: ' + t.run_hits + (t.run_hits === 1 ? ' key found' : ' keys found') + ' in run files', tip: 'Rotate the key at its service, then delete the file. Security, Runs names the place.', level: 'red', go: 'sec' });
+      if (t && (t.critical || t.high)) out.push({ t: 'Security: ' + (t.critical + t.high) + ' serious advisories in the open source', tip: 'The next signed release fixes them; Security, Open source lists each.', level: 'amber', go: 'sec' });
+    } catch (e) { /* not scanned yet */ }
+    try { (await invoke('key_view')).paused.forEach((a) => out.push({ t: 'Agent ' + a + ' is paused after three refusals', tip: 'Resume it on the Security screen, Agent keys, if you expect its requests.', level: 'amber', go: 'sec' })); } catch (e) { /* no vault yet */ }
+    try { const g = await invoke('gate_stats'); const c = g && g.flow && g.flow.counts; if (c && (c.open || c.reopened)) out.push({ t: (c.open + c.reopened) + ' flow ' + (c.open + c.reopened === 1 ? 'fault' : 'faults') + ' open' + (c.reopened ? ', ' + c.reopened + ' came back' : ''), tip: 'Gate health, Flow log, shows each one and what the harness did.', level: c.reopened ? 'red' : 'amber', go: 'gate' }); } catch (e) { /* no run book */ }
+    try { const d = await invoke('drive_space'); if (d.drive && d.drive.level !== 'ok') out.push({ t: 'Your workspace drive is ' + (d.drive.level === 'critical' ? 'under 5% free' : 'under 10% free'), tip: 'Free space on ' + d.drive.mount + ' before runs start to fail.', level: d.drive.level === 'critical' ? 'red' : 'amber', go: 'pc' }); } catch (e) { /* no drive */ }
+    moreList = out; return out;
+  }
   async function drawNeeds() {
     const ul = $('needs'); const items = [];
     lastSteps.filter((x) => x.state === 'todo').slice(0, 4).forEach((x) => items.push({ t: 'Setup: ' + x.title, go: 'setup' }));
@@ -401,7 +434,8 @@
     try { const v = await invoke('vault_status'); if (!v.exists) items.push({ t: 'Make your key vault', go: 'keys' }); } catch (e) { /* the vault shows its own error */ }
     // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet runs.
     if (home && home.items) home.items.forEach((x) => items.push({ t: x.title, tip: x.act, level: x.level, go: 'admin' }));
-    if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('Nothing needs you right now.')); ul.replaceChildren(li); return; }
+    (await needsMore()).forEach((x) => items.push(x));
+    if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('All clear. Anything that needs you, now or later, shows up here: setup, updates, security findings, paused agents, failing checks and a filling drive.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
       const li = document.createElement('li'); const d = document.createElement('span'); d.className = 'dot';
       const t = document.createElement('span'); t.textContent = x.t;
@@ -2659,7 +2693,7 @@
     wirePlay();
     wireMap();
     wireSec();
-    if (!POP) { wireBot(); wireRocket(); wireHome(); }
+    if (!POP) { wireBot(); wireMission(); wireHome(); }
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });

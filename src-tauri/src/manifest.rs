@@ -170,6 +170,26 @@ mod tests {
         }
     }
 
+    /// The security badges (ui/badges.js) and Help's "Security badges" section say the same words, so the badge,
+    /// search, Samantha's answers and her recorded voice never disagree (Goliath, 2026-12-12).
+    #[test]
+    fn security_badges_match_the_help_page() {
+        let js = include_str!("../../ui/badges.js");
+        let help = include_str!("../../ui/help.html");
+        let sec = &help[help.find("id=\"m-badges\"").expect("Help has a Security badges section")..];
+        let sec = &sec[..sec.find("</section>").unwrap()];
+        let mut n = 0;
+        for line in js.lines() {
+            let l = line.trim();
+            let Some(rest) = l.strip_prefix("text: '") else { continue };
+            let text = rest.trim_end_matches("' },").trim_end_matches("',").replace("\\'", "'");
+            let html = text.replace('&', "&amp;").replace('<', "&lt;");
+            assert!(sec.contains(&format!("<dd>{html}</dd>")), "Help's Security badges section lacks: {text}");
+            n += 1;
+        }
+        assert!(n >= 10, "badges.js has {n} badges");
+    }
+
     /// Samantha's recorded voice (ui/voice/, tools/samantha-voice.mjs) is made from the help page's sentences. When
     /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
     #[test]

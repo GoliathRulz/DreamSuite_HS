@@ -478,6 +478,46 @@
     $('stage-tab-fc').setAttribute('aria-pressed', String(m === 'forecast'));
   }
 
+  // HER INTRO (Goliath, 2026-12-12): a greeting by time of day and time away (never the same twice in a row), a short
+  // catch-up from the harness's own numbers (home_view), and one offer. Each piece is recorded (persona.js catchup).
+  function greeting() {
+    const G = P.greet || {}; const h = new Date().getHours();
+    let away = 0; try { away = Date.now() - Number(localStorage.getItem('ds.sam.seen') || 0); } catch (e) { /* private */ }
+    const set = away > 2 * 86400000 && away < 1e12 ? G.away : away < 2 * 3600000 ? G.again : h >= 5 && h < 12 ? G.morning : h < 17 ? G.afternoon : h < 22 ? G.evening : G.late;
+    let last = ''; try { last = localStorage.getItem('ds.sam.hi') || ''; } catch (e) { /* private */ }
+    const list = (set && set.length ? set : P.hello).filter((x) => x !== last);
+    const hi = pick(list, 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio.');
+    try { localStorage.setItem('ds.sam.hi', hi); } catch (e) { /* private */ }
+    return hi;
+  }
+  async function intro() {
+    const hi = greeting();
+    let since = 0; try { since = Number(localStorage.getItem('ds.sam.seen') || 0); localStorage.setItem('ds.sam.seen', String(Date.now())); } catch (e) { /* private */ }
+    let v = null; try { v = await invoke('home_view'); } catch (e) { /* said below */ }
+    const S = [[hi]]; let offer;
+    const many = (n, one, more) => [String(n), n === 1 ? one : more];
+    if (!v || !v.found) { S.push(['Your harness has not reported a run yet.']); offer = 'What can I help you with?'; }
+    else {
+      const bits = [];
+      if (v.active) bits.push(['Right now,', ...many(v.active, 'run is going.', 'runs are going.')]);
+      if (v.inFlight) bits.push(many(v.inFlight, 'change is in flight.', 'changes are in flight.'));
+      const red = (v.needs && v.needs.red) || 0; const amber = (v.needs && v.needs.amber) || 0;
+      if (red) bits.push(many(red, 'thing needs you now.', 'things need you now.'));
+      if (amber) bits.push(many(amber, 'thing is worth a look.', 'things are worth a look.'));
+      const went = since ? ((v.shipped || []).filter((x) => Date.parse(x.at) > since).length) : 0;
+      if (went) bits.push(['Since you were last here,', ...many(went, 'change went live.', 'changes went live.')]);
+      if (bits.length) { S.push(['Here is the quick version.']); bits.slice(0, 3).forEach((b) => S.push(b)); }
+      else S.push(['Everything is calm. Nothing needs you.']);
+      offer = red || amber ? 'Want me to walk you through what needs you?' : v.inFlight ? 'Want the details on what is in flight?' : pick(['Want the weather while you are here?', 'What can I help you with?']);
+    }
+    S.push([offer]);
+    const lines = S.map((x) => x.join(' '));
+    sayPieces(S, lines);
+    const act = offer.startsWith('Want me to walk') || offer.startsWith('Want the details') ? chip('Yes, please', () => ask('How is my project going?')) : offer.startsWith('Want the weather') ? chip('Yes, the weather', () => ask('What is the weather?')) : chip('How is my project going?');
+    bubble('her', [para(lines[0]), ...(lines.length > 2 ? [para(lines.slice(1, -1).join(' '))] : []), para(offer),
+      chips([act, chip('How do I set it up?')])]);
+  }
+
   let opener = null;
   function open() {
     opener = document.activeElement;
@@ -485,13 +525,7 @@
     document.body.classList.add('stage-on');
     mode('chat');
     pose('wave');
-    if (!log.children.length) {
-      const hi = pick(P.hello, 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio.');
-      const also = (P.stage && P.stage[0]) || 'I can also tell you how your project is going, and give you the weather.';
-      say([hi, also]);
-      bubble('her', [para(hi), para(also),
-        chips([chip('How is my project going?'), chip('What is the weather?'), chip('How do I set it up?')])]);
-    }
+    if (!log.children.length) intro();
     setTimeout(() => { pose('present'); }, reduced() ? 0 : 2600);
     q.focus();
   }
@@ -501,7 +535,15 @@
     document.body.classList.remove('stage-on');
     if (opener && opener.focus) opener.focus();
   }
-  window.SamStage = { open, close };
+  // A security badge pressed (badges.js): she opens with that badge's words and reads them, no greeting first.
+  function present(title, text) {
+    opener = document.activeElement;
+    stage.hidden = false; document.body.classList.add('stage-on'); mode('chat'); pose('present');
+    bubble('her', [para(title + '.'), para(text), chips([chip('Show me the next badge', () => { const all = window.DS_BADGES || []; const i = all.findIndex((b) => b.title === title); const n = all[(i + 1) % all.length]; if (n && window.DS_BADGE_SHOW) window.DS_BADGE_SHOW(n.id); }), chip('Back to chat', () => mode('chat'))])]);
+    say([text]);
+    q.focus();
+  }
+  window.SamStage = { open, close, present };
   $('stage-x').addEventListener('click', close);
   $('stage-tab-chat').addEventListener('click', () => mode('chat'));
   $('stage-tab-fc').addEventListener('click', () => { if (!wall.childElementCount) weather(); else mode('forecast'); });
