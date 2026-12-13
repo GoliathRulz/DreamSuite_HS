@@ -53,7 +53,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); the **mission picker**; **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the **Menu**. The engine's state lives in one place, the status bar at the bottom |
-| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
+| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Catalogue, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -625,7 +625,43 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   project's own git settings (`remote "origin"`) and offers **Save**, or you type owner/name in the bay, or give it
   when you launch or dock. Only github.com is accepted, and the app builds the address itself.
 
-The mission card's stack, ports, releases and backups come in the next steps of Missions.
+**Stack** (under the launch checklist) shows what the mission is built with. **Found in its files** lists what its
+own files name (package.json, Cargo.toml, requirements.txt, pyproject.toml, go.mod, Dockerfile, render.yaml, GitHub
+Actions workflows) and the file each came from; the app only reads them, runs nothing, and no AI is involved. **Use what
+was found** puts them on the card. A project with no files yet picks a **Starting shape** (web game, web app with a
+server, API, static site, desktop app); **Not sure: suggest one** picks one from the purpose words with a fixed word
+list, not an AI, and says which word decided it. Only catalogue items go on the card (Node.js, three.js, PostgreSQL,
+Render, GitHub, GitHub Actions, Resend, Tauri 2, LM Studio); anything else is marked outside the catalogue and left off
+until it comes in through the new-tech path (Catalogue, below). Every change shows before and after and needs a 2FA Auth Code. The stack is written
+into the card and `MISSION.md`. A starter mission reads its stack from its files when launched; a blank one waits for
+you, and the launch checklist's first step stays open until it has a stack.
+
+### Catalogue
+
+**Catalogue** (Workspace in the side menu) lists the tech every mission may use: Node.js, three.js, PostgreSQL, Render,
+GitHub, GitHub Actions, Resend, Tauri 2 and LM Studio. Each page gives what it is, its licence, the pinned version,
+hosts, ports, vault keys by name, where its changes are watched, and which missions use it.
+
+New tech comes in through one path:
+
+1. **Ask for new tech**: name, the mission that needs it, ecosystem (npm, crates.io, PyPI or Go), package, exact
+   version, licence as an SPDX id, and why the catalogue does not cover it. Asking installs and allows nothing.
+2. The app drafts its page from the request.
+3. **Check it**: the licence must be OSI-approved; OSV must list no advisories for that exact version (one call to
+   api.osv.dev); the asking mission's `docs/THREAT-MODEL.md` must have a row naming it.
+4. **Approve into the catalogue** with a 2FA Auth Code, only when every check passed within the last day. It then
+   counts as catalogue on every mission's Stack.
+
+**Remove from the catalogue** is the same path in reverse: only once no mission's card uses it, with a 2FA Auth Code.
+The nine built-in pages stay.
+
+### Mission releases
+
+**Releases** (on the Missions screen, under the stack) lists the mission's own git tags named `<mission-id>-vX.Y.Z`,
+newest first, read from its `.git` folder with nothing run. With a GitHub repository linked, each opens its release
+page on github.com. Mission Control and Gate health already show the mission on board, from its own run book.
+
+Ports and backups come in the next steps of Missions.
 
 ## 11. How the app keeps you safe
 

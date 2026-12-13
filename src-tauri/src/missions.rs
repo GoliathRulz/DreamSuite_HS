@@ -36,6 +36,15 @@ pub struct Card {
     pub approved: bool,
     #[serde(default)]
     pub approved_at: u64,
+    /// The starting shape the owner picked (web-game, web-app, api, static-site, desktop-app), when the stack came from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<String>,
+    /// What it is built with: catalogue items only, each saying where it came from (stack.rs).
+    #[serde(default)]
+    pub stack: Vec<crate::stack::Item>,
+    /// When the stack was last saved (seconds since 1970).
+    #[serde(default)]
+    pub stack_at: u64,
 }
 
 /// One step of a mission's start-up checklist (the starter pack's docs/STARTUP.md), as the bay shows it.
@@ -113,8 +122,12 @@ pub fn startup(dir: &Path, c: &Card) -> Vec<Step> {
     })).unwrap_or(false);
     let step = |id, title, done: bool, why: String| Step { id, title, done, why: if done { String::new() } else { why } };
     let mut steps = vec![
-        step("card", "Mission card: purpose and stack", !c.purpose.is_empty() && arch_parts,
-            match (c.purpose.is_empty(), arch_parts) { (true, _) => "Write its purpose on the card.".into(), _ => "List the stack under Parts in docs/ARCHITECTURE.md.".into() }),
+        step("card", "Mission card: purpose and stack", !c.purpose.is_empty() && !c.stack.is_empty() && arch_parts,
+            match (c.purpose.is_empty(), c.stack.is_empty(), arch_parts) {
+                (true, _, _) => "Write its purpose on the card.".into(),
+                (_, true, _) => "Pick its stack in the Stack panel: use what was found in its files, or a starting shape.".into(),
+                _ => "List the stack under Parts in docs/ARCHITECTURE.md.".into(),
+            }),
         step("rules", "The AI's rules and start-up checklist", rules.is_empty(), format!("Missing: {}. Press Add the starter pack.", rules.join(", "))),
         step("repo", "GitHub repository linked", repo.is_some() && git,
             if repo.is_none() { "Link its github.com repository on the bay.".into() } else { "Make the folder a git repository pushed to it (git init).".into() }),
@@ -285,6 +298,40 @@ pub fn repo_in_git(dir: &Path) -> Option<String> {
     None
 }
 
+/// A mission's releases (Missions plan step 4): its git tags named `<mission-id>-vX.Y.Z`, read straight from
+/// `.git/refs/tags` and `.git/packed-refs` with no git run, newest version first. Other tags are left out.
+pub fn releases(ws: &Workspace, id: &str) -> Result<Vec<String>, String> {
+    let dir = dir_of(ws, id)?;
+    let git = dir.join(".git");
+    if !fs::symlink_metadata(&git).map(|m| m.is_dir()).unwrap_or(false) { return Ok(vec![]); }
+    let prefix = format!("{id}-v");
+    let mut tags: Vec<(Vec<u64>, String)> = Vec::new();
+    let mut take = |name: &str| {
+        let Some(v) = name.strip_prefix(&prefix) else { return };
+        let parts: Vec<u64> = v.split('.').filter_map(|p| if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() && p.len() < 10 { p.parse().ok() } else { None }).collect();
+        if parts.len() == 3 && v.split('.').count() == 3 && !tags.iter().any(|(_, n)| n == name) { tags.push((parts, name.to_string())); }
+    };
+    let refs = git.join("refs").join("tags");
+    let real = fs::symlink_metadata(&refs).map(|m| m.is_dir()).unwrap_or(false);
+    if let Ok(rd) = fs::read_dir(&refs).map_err(|_| ()).and_then(|r| if real { Ok(r) } else { Err(()) }) {
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_file()).unwrap_or(false) { take(&e.file_name().to_string_lossy()); }
+        }
+    }
+    if let Some(t) = small_text(&git.join("packed-refs")) {
+        for l in t.lines() { if let Some(n) = l.split_once(" refs/tags/").map(|(_, n)| n) { take(n.trim()); } }
+    }
+    tags.sort_by(|a, b| b.0.cmp(&a.0));
+    Ok(tags.into_iter().take(50).map(|(_, n)| n).collect())
+}
+
+/// The github.com page of one of a mission's release tags, built here from the checked repository and a tag that
+/// `releases` lists, so the page can never open any other address.
+pub fn release_link(ws: &Workspace, id: &str, tag: &str) -> Result<String, String> {
+    if !releases(ws, id)?.iter().any(|t| t == tag) { return Err("that release is not one of this mission's tags".into()); }
+    Ok(format!("{}/releases/tag/{}", repo_link(ws, id)?, tag))
+}
+
 /// Saves (or clears, with an empty text) a mission's repository on its card after checking it is github.com.
 pub fn set_repo(ws: &Workspace, id: &str, repo: &str) -> Result<Card, String> {
     if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
@@ -328,6 +375,27 @@ pub fn approve(ws: &Workspace, id: &str) -> Result<Card, String> {
     Ok(c)
 }
 
+/// The mission's folder, checked to be a real mission in this workspace.
+pub fn dir_of(ws: &Workspace, id: &str) -> Result<PathBuf, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    card_in(&dir).ok_or("that mission is not in this workspace")?;
+    Ok(dir)
+}
+
+/// Saves a stack on the card: the catalogue items found in its files ("found") or a starting shape's items. Returns
+/// the names left off because they are outside the catalogue (they need the new-tech path).
+pub fn set_stack(ws: &Workspace, id: &str, from: &str, approved: &[String]) -> Result<(Card, Vec<String>), String> {
+    let dir = dir_of(ws, id)?;
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    let (items, shape, outside) = crate::stack::pick(&dir, from, approved)?;
+    c.stack = items;
+    if shape.is_some() || from == "found" { c.shape = shape; }
+    c.stack_at = now();
+    write_card(&dir, &c)?;
+    Ok((c, outside))
+}
+
 /// The link of a mission's repository: the card's, else the one its git settings name.
 pub fn repo_link(ws: &Workspace, id: &str) -> Result<String, String> {
     if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
@@ -348,10 +416,13 @@ fn write_card(dir: &Path, c: &Card) -> Result<(), String> {
     let json = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
     fs::write(cd.join(CARD), json + "\n").map_err(|e| format!("cannot write the mission card: {e}"))?;
     let purpose = if c.purpose.is_empty() { "No purpose written yet.".to_string() } else { c.purpose.clone() };
+    let stack = if c.stack.is_empty() { "not picked yet".to_string() } else {
+        c.stack.iter().map(|i| if i.version.is_empty() { i.name.clone() } else { format!("{} {}", i.name, i.version) }).collect::<Vec<_>>().join(", ")
+    };
     let md = format!(
-        "# {}\n\n{}\n\n- Id: `{}`\n- Status: {}\n- GitHub: {}\n\nDreamSuite writes this page from `.dreamsuite/mission.json`; change the card in the app.\n",
+        "# {}\n\n{}\n\n- Id: `{}`\n- Status: {}\n- GitHub: {}\n- Stack: {}\n\nDreamSuite writes this page from `.dreamsuite/mission.json`; change the card in the app.\n",
         c.name, purpose, c.id, c.status,
-        c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into())
+        c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into()), stack
     );
     fs::write(dir.join("MISSION.md"), md).map_err(|e| format!("cannot write MISSION.md: {e}"))
 }
@@ -368,7 +439,7 @@ fn new_card(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<(Ca
     let repo = if repo.trim().is_empty() { None } else {
         Some(repo_of(repo).ok_or("give a github.com repository, such as owner/name or https://github.com/owner/name")?)
     };
-    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0 }, dir))
+    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0 }, dir))
 }
 
 /// The files of one starter project, or None for "blank" (and for a kind that does not exist).
@@ -396,6 +467,15 @@ pub fn create(ws: &Workspace, name: &str, purpose: &str, repo: &str, kind: &str)
     let (c, dir) = new_card(ws, name, purpose, repo)?;
     fs::create_dir(&dir).map_err(|e| format!("cannot make the mission folder: {e}"))?;
     if let Err(e) = write_card(&dir, &c).and_then(|_| write_kind(&dir, &c, kind)) { let _ = fs::remove_dir_all(&dir); return Err(e); }
+    // A starter arrives with its files, so its stack is read from them at once (catalogue items only).
+    if kind != "blank" {
+        if let Ok((items, _, _)) = crate::stack::pick(&dir, "found", &[]) {
+            let mut c = c;
+            c.stack = items; c.stack_at = now();
+            write_card(&dir, &c)?;
+            return Ok(c);
+        }
+    }
     Ok(c)
 }
 
@@ -533,12 +613,29 @@ mod tests {
         fs::create_dir_all(dir.join(".git")).unwrap();
         fs::create_dir_all(dir.join("harness")).unwrap();
         fs::write(dir.join("docs/briefings/next.md"), "x").unwrap();
+        assert!(!st(&ws).iter().find(|x| x.id == "card").unwrap().done, "no stack picked yet");
+        set_stack(&ws, &c.id, "api", &[]).unwrap();
         assert!(st(&ws).iter().filter(|x| x.id != "approved").all(|x| x.done), "{:?}", st(&ws));
         approve(&ws, &c.id).unwrap();
         assert!(st(&ws).iter().all(|x| x.done));
         fs::write(dir.join("AGENTS.md"), "my own rules").unwrap();
         assert!(add_starter(&ws, &c.id).unwrap().is_empty(), "nothing missing, nothing written");
         assert_eq!(fs::read_to_string(dir.join("AGENTS.md")).unwrap(), "my own rules", "never overwritten");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn releases_are_this_missions_version_tags_newest_first() {
+        let (d, ws) = temp("rels");
+        create(&ws, "Rocket", "", "o/rocket", "blank").unwrap();
+        let g = ws.root().join("projects/rocket/.git");
+        assert!(releases(&ws, "rocket").unwrap().is_empty());
+        fs::create_dir_all(g.join("refs/tags")).unwrap();
+        for t in ["rocket-v1.2.0", "rocket-v1.10.0", "other-v9.0.0", "rocket-v1.2", "rocket-vx.1.2"] { fs::write(g.join("refs/tags").join(t), "abc").unwrap(); }
+        fs::write(g.join("packed-refs"), "# pack-refs\nabc refs/tags/rocket-v0.9.1\nabc refs/tags/rocket-v1.2.0\n").unwrap();
+        assert_eq!(releases(&ws, "rocket").unwrap(), vec!["rocket-v1.10.0", "rocket-v1.2.0", "rocket-v0.9.1"]);
+        assert_eq!(release_link(&ws, "rocket", "rocket-v1.2.0").unwrap(), "https://github.com/o/rocket/releases/tag/rocket-v1.2.0");
+        assert!(release_link(&ws, "rocket", "other-v9.0.0").is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 

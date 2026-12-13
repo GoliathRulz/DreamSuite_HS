@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tech-approve"
+description = "Enables the tech_approve command without any pre-configured scope."
+commands.allow = ["tech_approve"]
+
+[[permission]]
+identifier = "deny-tech-approve"
+description = "Denies the tech_approve command without any pre-configured scope."
+commands.deny = ["tech_approve"]

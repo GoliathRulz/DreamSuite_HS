@@ -1119,3 +1119,50 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .auto__answers { margin: 6px 0 10px; }
 .auto__answers > summary { cursor: pointer; color: var(--quiet); }
 .auto__answers[open] > summary { margin-bottom: 8px; }
+
+/* Stack panel (Missions step 2): two columns that stack on narrow windows, so neither leaves a hole. */
+.stackp { margin: 0; display: grid; gap: 10px; }
+.stackp h4 { margin: 0 0 6px; font: 600 12px/1.2 'Orbitron', sans-serif; letter-spacing: .08em; color: var(--teal); text-transform: uppercase; }
+.stackp h5 { margin: 0 0 4px; font-size: 13px; color: var(--muted, #b9b3e6); }
+.stackp__cols { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.stackp__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stackp__item { display: grid; gap: 2px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(14, 10, 46, .55); }
+.stackp__item span { font-size: 13px; color: var(--muted, #b9b3e6); }
+.stackp__item--out { border-color: rgba(255, 214, 138, .5); }
+.stackp__item--out span { color: #ffe3ad; }
+.stackp__none { font-size: 13px; color: var(--muted, #b9b3e6); padding: 4px 0; }
+.stackp__pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.stackp__pick label { display: grid; gap: 4px; font-size: 13px; }
+.stackp__change { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid rgba(110, 220, 255, .35); }
+.stackp__save { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.stackp__save label { display: grid; gap: 4px; font-size: 13px; }
+#mi-stack-msg:empty, #mi-shape-what:empty { display: none; }
+.stackp__pick select { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; min-width: 220px; }
+/* Catalogue (Missions step 3): page cards fill the row with no hole beside the last one. */
+.tech { display: grid; gap: 14px; }
+.tech__intro, .tech__path { margin: 0; display: grid; gap: 10px; }
+.tech__grid, .tech__reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.tech__reqs { grid-template-columns: 1fr; }
+.tech__card, .tech__req { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(14, 10, 46, .55); }
+.tech__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.tech__area { font-size: 12px; color: var(--teal); }
+.tech__origin { margin-left: auto; font: 600 10px/1 'Orbitron', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--edge); }
+.tech__origin--new { border-color: rgba(123, 232, 180, .5); color: var(--good); }
+.tech__lic, .tech__used { margin: 0; font-size: 13px; }
+.tech__used { color: var(--teal); }
+.tech__more summary { cursor: pointer; font-size: 13px; }
+.tech__body h4 { margin: 10px 0 4px; font-size: 13px; }
+.tech__body p { margin: 0 0 6px; font-size: 13px; }
+.tech__facts { font-size: 13px; }
+.tech__ask { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: end; }
+.tech__ask label { display: grid; gap: 4px; font-size: 13px; }
+.tech__ask select { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
+.tech__why { grid-column: 1 / -1; }
+.tech__ask .row { grid-column: 1 / -1; }
+.tech__checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.tech__checks .ok strong { color: var(--good); }
+.tech__checks .bad strong { color: var(--bad, #e86a7e); }
+.tech__acts { flex-wrap: wrap; gap: 8px; align-items: end; }
+.tech__code { display: grid; gap: 4px; font-size: 13px; }
+.tech__code input { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; width: 120px; }
+.mi-rel__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

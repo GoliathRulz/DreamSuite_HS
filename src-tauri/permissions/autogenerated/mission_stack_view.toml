@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-stack-view"
+description = "Enables the mission_stack_view command without any pre-configured scope."
+commands.allow = ["mission_stack_view"]
+
+[[permission]]
+identifier = "deny-mission-stack-view"
+description = "Denies the mission_stack_view command without any pre-configured scope."
+commands.deny = ["mission_stack_view"]

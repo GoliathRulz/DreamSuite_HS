@@ -110,6 +110,8 @@
     $('mi-starter').hidden = !!rulesOk;
     const ready = steps.filter((x) => x.id !== 'approved').every((x) => x.done);
     $('mi-approve').hidden = !ready || !!m.approved;
+    if (!stackView || stackView.__id !== m.id) loadStack(m.id).then(() => { if (stackView) stackView.__id = m.id; });
+    if (relFor !== m.id) { relFor = m.id; loadReleases(m); }
     const next = steps.find((x) => !x.done);
     if (l.missions.length && !l.legacy) {
       if (!next) say('cheer', m.name + ' is launched: every start-up step is done and approved.');
@@ -117,9 +119,102 @@
     }
   }
 
+  // STACK (Missions plan step 2). The panel for the mission in focus: the card's stack, what its files name, the five
+  // starting shapes and the app's own suggestion. A change shows before and after first, then needs a 2FA Auth Code;
+  // the app works out the items itself, so the page only names "found" or a shape.
+  let stackView = null; let stackFrom = '';
+  // One list line: the name, its version and where it came from, with a mark when it is outside the catalogue.
+  function stackLine(name, version, src, outside) {
+    const li = el('li', 'stackp__item' + (outside ? ' stackp__item--out' : ''));
+    li.append(el('strong', '', name + (version ? ' ' + version : '')), el('span', '', outside ? src + ' · outside the catalogue' : src));
+    return li;
+  }
+  // Fills a list, or writes one quiet line when there is nothing to show.
+  function fillList(ul, lines, empty) {
+    ul.textContent = '';
+    if (!lines.length) ul.append(el('li', 'stackp__none', empty));
+    lines.forEach((x) => ul.append(x));
+  }
+  // Reads the stack of the mission in focus and draws the panel.
+  async function loadStack(id) {
+    const box = $('mi-stack');
+    if (!id || !invoke) { box.hidden = true; return; }
+    try { stackView = await invoke('mission_stack_view', { id }); } catch (e) { box.hidden = true; say('scan', String(e)); return; }
+    box.hidden = false;
+    const v = stackView; const m = state.missions.find((x) => x.id === id) || {};
+    $('mi-stack-h').textContent = 'Stack: ' + (m.name || id);
+    $('mi-stack-n').textContent = v.stack.length ? v.stack.length + ' on the card' : 'not picked yet';
+    fillList($('mi-stack-card'), v.stack.map((i) => stackLine(i.name, i.version, i.source, false)), 'Nothing yet. Use what was found, or pick a starting shape.');
+    fillList($('mi-stack-found'), v.found.map((f) => stackLine(f.name, f.version, 'found in ' + f.found_in, !f.catalogue)), 'Its files name nothing yet (no package.json, Cargo.toml, requirements.txt, go.mod, Dockerfile or render.yaml).');
+    $('mi-use-found').hidden = !v.found.some((f) => f.catalogue);
+    const sel = $('mi-shape'); const keep = sel.value;
+    sel.textContent = '';
+    v.shapes.forEach((sh) => { const o = el('option', '', sh.title); o.value = sh.id; sel.append(o); });
+    sel.value = v.shapes.some((sh) => sh.id === keep) ? keep : (v.shape || v.suggest);
+    shapeWhat();
+    $('mi-stack-change').hidden = true; $('mi-stack-msg').textContent = '';
+  }
+  // Says what the picked shape is for and what it holds.
+  function shapeWhat() {
+    const sh = stackView && stackView.shapes.find((x) => x.id === $('mi-shape').value);
+    $('mi-shape-what').textContent = sh ? sh.what + ': ' + sh.items.map(nameOf).join(', ') + '.' : '';
+  }
+  // A catalogue id's display name, from the shapes and finds the app sent.
+  function nameOf(id) {
+    const f = stackView.found.find((x) => x.id === id); if (f) return f.name;
+    const c = stackView.stack.find((x) => x.id === id); if (c) return c.name;
+    return { node: 'Node.js', threejs: 'three.js', github: 'GitHub', 'github-actions': 'GitHub Actions', render: 'Render', postgresql: 'PostgreSQL', tauri: 'Tauri 2', resend: 'Resend', lmstudio: 'LM Studio' }[id] || id;
+  }
+  // Shows the before and after of a stack change and asks for the code.
+  function preview(from) {
+    const v = stackView; stackFrom = from;
+    let after;
+    if (from === 'found') after = v.found.filter((f) => f.catalogue).map((f) => stackLine(f.name, f.version, 'found in ' + f.found_in, false));
+    else { const sh = v.shapes.find((x) => x.id === from); after = sh.items.map((id) => stackLine(nameOf(id), '', 'starting shape ' + sh.title, false)); }
+    fillList($('mi-before'), v.stack.map((i) => stackLine(i.name, i.version, i.source, false)), 'Nothing yet.');
+    fillList($('mi-after'), after, 'Nothing.');
+    const out = from === 'found' ? v.found.filter((f) => !f.catalogue).map((f) => f.name) : [];
+    $('mi-change-h').textContent = 'Before and after' + (out.length ? ' (left off, outside the catalogue: ' + out.join(', ') + ')' : '');
+    $('mi-stack-change').hidden = false; $('mi-stack-code').focus();
+  }
+  // Saves the previewed stack with the code, then redraws and says what was left off.
+  async function saveStack(e) {
+    e.preventDefault();
+    const code = $('mi-stack-code').value.trim(); $('mi-stack-code').value = '';
+    if (!/^[0-9]{6}$/.test(code)) { $('mi-stack-msg').textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app.'; return; }
+    try {
+      const r = await invoke('mission_stack_save', { id: focus, from: stackFrom, code });
+      state = r.list; draw();
+      await loadStack(focus); if (stackView) stackView.__id = focus;
+      $('mi-stack-msg').textContent = 'Saved on the card.' + (r.outside.length ? ' Left off (outside the catalogue, needs the new-tech path): ' + r.outside.join(', ') + '.' : '');
+      if (window.Bot) window.Bot.come('thumb', 'Stack saved on the card.', { always: true });
+    } catch (err) { $('mi-stack-msg').textContent = String(err); say('scan', String(err)); }
+  }
+
+  // RELEASES (Missions plan step 4): the mission's tags named <id>-vX.Y.Z, newest first; each opens its GitHub page.
+  let relFor = '';
+  // Reads and draws the release tags of one mission.
+  async function loadReleases(m) {
+    const box = $('mi-rel'); if (!invoke) return;
+    let tags = [];
+    try { tags = await invoke('mission_releases', { id: m.id }); } catch (e) { box.hidden = true; return; }
+    box.hidden = false;
+    $('mi-rel-h').textContent = 'Releases: ' + m.name;
+    $('mi-rel-n').textContent = tags.length ? tags.length + (tags.length === 1 ? ' release' : ' releases') : 'none yet';
+    $('mi-rel-rule').textContent = 'Each release is a git tag named ' + m.id + '-vX.Y.Z, so every mission keeps its own numbers.' + (m.repo ? ' Press one to open it on GitHub.' : ' Link its GitHub repository to open them there.');
+    const ul = $('mi-rel-list'); ul.textContent = '';
+    if (!tags.length) { ul.append(el('li', 'stackp__none', 'No release tags yet. The first is ' + m.id + '-v0.1.0.')); return; }
+    tags.forEach((t) => {
+      const li = el('li');
+      if (m.repo) { const b = el('button', 'ghost', t); b.type = 'button'; b.addEventListener('click', () => invoke('mission_release_open', { id: m.id, tag: t }).catch((e) => say('scan', String(e)))); li.append(b); }
+      else li.append(el('code', '', t));
+      ul.append(li);
+    });
+  }
+
   // Saves a mission's repository on its card and redraws, or says why it was refused.
   async function setRepo(id, repo) {
-    try { state = await invoke('mission_repo_set', { id, repo }); draw(); say('thumb', 'Linked. Press the GitHub link on its bay to open the repository.'); } catch (e) { say('scan', String(e)); }
+    try { state = await invoke('mission_repo_set', { id, repo }); relFor = ''; draw(); say('thumb', 'Linked. Press the GitHub link on its bay to open the repository.'); } catch (e) { say('scan', String(e)); }
   }
 
   // Reads the mission list and draws the hangar.
@@ -179,7 +274,7 @@
     });
     $('mi-purpose').addEventListener('submit', async (e) => {
       e.preventDefault();
-      try { state = await invoke('mission_purpose_set', { id: focus, purpose: $('mi-purpose-in').value }); draw(); } catch (err) { say('scan', String(err)); }
+      try { state = await invoke('mission_purpose_set', { id: focus, purpose: $('mi-purpose-in').value }); if (stackView) stackView.__id = ''; draw(); } catch (err) { say('scan', String(err)); }
     });
     $('mi-starter').addEventListener('click', async () => {
       try { state = await invoke('mission_starter', { id: focus }); draw(); if (window.Bot) window.Bot.come('wrench', 'Starter pack added. Files you already had were left as they were.', { always: true }); } catch (err) { say('scan', String(err)); }
@@ -188,6 +283,17 @@
       e.preventDefault();
       try { state = await invoke('mission_approve', { id: focus, code: $('mi-approve-code').value }); $('mi-approve-code').value = ''; draw(); if (window.Bot) window.Bot.come('cheer', 'Start-up approved. This mission is cleared for launch.', { always: true }); } catch (err) { $('mi-approve-code').value = ''; say('scan', String(err)); }
     });
+    $('mi-shape').addEventListener('change', () => { shapeWhat(); $('mi-stack-change').hidden = true; });
+    $('mi-suggest').addEventListener('click', () => {
+      if (!stackView) return;
+      $('mi-shape').value = stackView.suggest; shapeWhat();
+      const sh = stackView.shapes.find((x) => x.id === stackView.suggest);
+      $('mi-stack-msg').textContent = 'Suggested: ' + sh.title + ', because ' + stackView.suggest_why + '. This comes from a fixed word list in the app, not an AI; change the shape if it is wrong.';
+    });
+    $('mi-use-shape').addEventListener('click', () => preview($('mi-shape').value));
+    $('mi-use-found').addEventListener('click', () => preview('found'));
+    $('mi-stack-cancel').addEventListener('click', () => { $('mi-stack-change').hidden = true; });
+    $('mi-stack-form').addEventListener('submit', saveStack);
     $('mi-train').addEventListener('click', () => { if (window.SamStage && window.SamStage.train) window.SamStage.train('m-mtrain'); });
     document.addEventListener('linetab', (e) => { if (e.detail === 'missions') load(); });
     // Set it up can make the first mission itself; the toolbar picker reloads when it does.

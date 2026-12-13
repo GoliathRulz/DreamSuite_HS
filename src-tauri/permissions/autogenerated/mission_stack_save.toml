@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-stack-save"
+description = "Enables the mission_stack_save command without any pre-configured scope."
+commands.allow = ["mission_stack_save"]
+
+[[permission]]
+identifier = "deny-mission-stack-save"
+description = "Denies the mission_stack_save command without any pre-configured scope."
+commands.deny = ["mission_stack_save"]

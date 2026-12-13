@@ -16,6 +16,7 @@
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
   <script src="missions.js" defer></script>
+  <script src="tech.js" defer></script>
   <script src="briefings.js" defer></script>
   <script src="brief.js" defer></script>
 </head>
@@ -80,6 +81,7 @@
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-work" data-grp="work"><span>Workspace</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-work">
         <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
+        <button type="button" class="nav__b" data-go="tech" data-tone="lav" title="Catalogue"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l9 5-9 5-9-5z"/><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></span><span class="nav__l">Catalogue</span></button>
         <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
         <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
       </div>
@@ -622,6 +624,31 @@
           </div>
         </div>
       </section>
+      <!-- CATALOGUE (Missions plan step 3): the tech every mission may use, one page each, and the one path new tech
+           takes in: asked for with a reason, page drafted, checked (licence, OSV, threat model row), approved with 2FA. -->
+      <section class="view tech" data-view="tech" aria-labelledby="tech-h" hidden>
+        <h2 class="sr" id="tech-h">Catalogue</h2>
+        <section class="card tech__intro">
+          <div class="launch__head"><h3>The catalogue</h3><span class="launch__n" id="tc-n"></span></div>
+          <p class="hint">Missions use only the tech listed here. Anything else comes in through the new-tech path below: it gets a page, passes the checks, and you approve it with a 2FA Auth Code. Each page says which missions use it, so an upgrade or an advisory shows who is affected.</p>
+          <ul class="tech__grid" id="tc-pages"></ul>
+        </section>
+        <section class="card tech__path" aria-labelledby="tc-ask-h">
+          <div class="launch__head"><h3 id="tc-ask-h">Ask for new tech</h3></div>
+          <p class="hint">Name it, say why the catalogue does not cover the need, and pin the exact version. Asking installs and allows nothing.</p>
+          <form class="form tech__ask" id="tc-ask">
+            <label>Name <input id="tc-name" maxlength="60" required placeholder="Express"></label>
+            <label>For mission <select id="tc-mission"></select></label>
+            <label>Ecosystem <select id="tc-eco"></select></label>
+            <label>Package <input id="tc-pkg" maxlength="100" required placeholder="express"></label>
+            <label>Version <input id="tc-ver" maxlength="100" required placeholder="4.19.2"></label>
+            <label>Licence (SPDX) <input id="tc-lic" maxlength="100" required placeholder="MIT"></label>
+            <label class="tech__why">Why the catalogue does not cover it <input id="tc-why" maxlength="300" required placeholder="A small web server with routing"></label>
+            <div class="row"><button type="submit">Ask for it</button><span class="hint" id="tc-ask-msg" role="status"></span></div>
+          </form>
+          <ul class="tech__reqs" id="tc-reqs"></ul>
+        </section>
+      </section>
       <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
         <h2 class="sr" id="missions-h">Missions</h2>
         <!-- MISSIONS (Goliath, 2026-12-13): each project is a ship docked in its own bay; the robot guides. -->
@@ -657,6 +684,35 @@
               <button type="button" class="ghost" id="mi-starter">Add the starter pack</button>
               <form class="form launch__approve" id="mi-approve"><label>2FA Auth Code <input id="mi-approve-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Approve start-up</button></form>
             </div>
+          </section>
+          <!-- STACK (Missions plan step 2): what the mission is built with. Read from its files with no AI, or a starting
+               shape of catalogue items; a change shows before and after and needs a 2FA Auth Code. -->
+          <section class="card stackp" id="mi-stack" aria-labelledby="mi-stack-h" hidden>
+            <div class="launch__head"><h3 id="mi-stack-h">Stack</h3><span class="launch__n" id="mi-stack-n"></span></div>
+            <p class="hint">What this mission is built with. Only items in DreamSuite's catalogue go on the card; anything else is listed as outside the catalogue and waits for the new-tech path.</p>
+            <div class="stackp__cols">
+              <div><h4>On the card</h4><ul class="stackp__list" id="mi-stack-card"></ul></div>
+              <div><h4>Found in its files</h4><ul class="stackp__list" id="mi-stack-found"></ul></div>
+            </div>
+            <div class="stackp__pick">
+              <label>Starting shape <select id="mi-shape"></select></label>
+              <button type="button" class="ghost" id="mi-suggest">Not sure: suggest one</button>
+              <button type="button" class="ghost" id="mi-use-shape">Use this shape</button>
+              <button type="button" class="ghost" id="mi-use-found">Use what was found</button>
+            </div>
+            <p class="hint" id="mi-shape-what"></p>
+            <div class="stackp__change" id="mi-stack-change" hidden>
+              <h4 id="mi-change-h">Before and after</h4>
+              <div class="stackp__cols"><div><h5>Now</h5><ul class="stackp__list" id="mi-before"></ul></div><div><h5>After</h5><ul class="stackp__list" id="mi-after"></ul></div></div>
+              <form class="form stackp__save" id="mi-stack-form"><label>2FA Auth Code <input id="mi-stack-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Save on the card</button><button type="button" class="ghost" id="mi-stack-cancel">Cancel</button></form>
+            </div>
+            <p class="hint" id="mi-stack-msg" role="status"></p>
+          </section>
+          <!-- RELEASES (Missions plan step 4): the mission's own version tags, read from its .git folder. -->
+          <section class="card stackp" id="mi-rel" aria-labelledby="mi-rel-h" hidden>
+            <div class="launch__head"><h3 id="mi-rel-h">Releases</h3><span class="launch__n" id="mi-rel-n"></span></div>
+            <p class="hint" id="mi-rel-rule"></p>
+            <ul class="mi-rel__list" id="mi-rel-list"></ul>
           </section>
           <form class="card form dock dock--new" id="mi-new">
             <div class="dock__head"><img class="dock__pad" src="mc/pad.webp" alt=""><h3 class="bay__name">Launch a new mission</h3></div>

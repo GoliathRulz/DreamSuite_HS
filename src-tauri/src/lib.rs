@@ -31,6 +31,8 @@ mod agentcfg;
 mod uninstall;
 mod quick;
 mod missions;
+mod stack;
+mod tech;
 pub mod workspace;
 
 use serde::Serialize;
@@ -566,6 +568,119 @@ async fn mission_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>,
     }).await.map_err(|e| format!("the approval stopped: {e}"))?
 }
 
+#[derive(Serialize)]
+struct StackView { stack: Vec<stack::Item>, shape: Option<String>, stack_at: u64, found: Vec<stack::Found>, shapes: Vec<stack::Shape>, suggest: String, suggest_why: String }
+
+/// A mission's stack for the Stack panel: what its card says, what its files name (read only, nothing is run), the
+/// five starting shapes and the app's own word-list suggestion from its purpose.
+#[tauri::command]
+async fn mission_stack_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<StackView, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let dir = missions::dir_of(&ws, &id)?;
+        let c = missions::cards(&ws)?.into_iter().find(|c| c.id == id).ok_or("that mission is not in this workspace")?;
+        let (sg, why) = stack::suggest(&c.purpose);
+        Ok(StackView { stack: c.stack, shape: c.shape, stack_at: c.stack_at, found: stack::detect(&dir, &tech::approved_ids(&tech_file(&app)?)), shapes: stack::shapes(), suggest: sg.into(), suggest_why: why })
+    }).await.map_err(|e| format!("the stack read stopped: {e}"))?
+}
+
+#[derive(Serialize)]
+struct StackSaved { list: missions::List, outside: Vec<String> }
+
+/// Saves a stack on the card after a fresh 2FA Auth Code (a card change is the owner's call): `from` is "found" or a
+/// shape id; the items are worked out here from the files or the fixed shape list, never taken from the page.
+#[tauri::command]
+async fn mission_stack_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, from: String, code: String) -> Result<StackSaved, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let (_, outside) = missions::set_stack(&ws, &id, &from, &tech::approved_ids(&tech_file(&app)?))?;
+        Ok(StackSaved { list: mission_sync(&app)?, outside })
+    }).await.map_err(|e| format!("the stack save stopped: {e}"))?
+}
+
+/// The app data file that holds new-tech requests and approved tech.
+fn tech_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map(|d| d.join("tech").join("requests.json")).map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+#[derive(Serialize)]
+struct TechView { pages: Vec<tech::Page>, requests: Vec<tech::Request>, drafts: Vec<tech::Page>, used_by: std::collections::BTreeMap<String, Vec<String>>, missions: Vec<String>, ecosystems: Vec<String> }
+
+/// Which missions' cards use each piece of tech, by id.
+fn tech_used_by(app: &tauri::AppHandle) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    let mut m: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for c in missions::cards(&ws)? { for i in &c.stack { m.entry(i.id.clone()).or_default().push(c.name.clone()); } }
+    Ok(m)
+}
+
+/// The Catalogue screen: every catalogue page, the new-tech requests with their drafted pages and check results, and
+/// which missions use each item.
+#[tauri::command]
+async fn tech_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<TechView, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = tech_file(&app)?;
+        let requests = tech::read(&file);
+        let mut pages = tech::builtin();
+        pages.extend(requests.iter().filter(|r| r.state == "approved").map(tech::draft));
+        let drafts = requests.iter().filter(|r| r.state != "approved").map(tech::draft).collect();
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let missions = missions::cards(&ws)?.into_iter().map(|c| c.id).collect();
+        Ok(TechView { pages, requests, drafts, used_by: tech_used_by(&app)?, missions, ecosystems: tech::ECOSYSTEMS.iter().map(|e| e.to_string()).collect() })
+    }).await.map_err(|e| format!("the catalogue read stopped: {e}"))?
+}
+
+/// Asks for new tech: step 1 of the new-tech path. Nothing is installed or allowed by asking.
+#[tauri::command]
+async fn tech_request(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, name: String, eco: String, package: String, version: String, licence: String, why: String, mission: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::dir_of(&ws, &mission)?;
+        tech::ask(&tech_file(&app)?, &name, &eco, &package, &version, &licence, &why, &mission).map(|_| ())
+    }).await.map_err(|e| format!("the request stopped: {e}"))?
+}
+
+/// Runs a request's checks: licence, OSV advisories for the pinned version (the one network call, to api.osv.dev, as
+/// the Security scan does) and the asking mission's threat model row.
+#[tauri::command]
+async fn tech_check(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<tech::Request, String> {
+    unlocked(&lk)?;
+    let file = tech_file(&app)?;
+    let r = tech::read(&file).into_iter().find(|r| r.id == id).ok_or("that request is not on the list")?;
+    let pkg = security::Pkg { eco: r.eco.clone(), name: r.package.clone(), version: r.version.clone(), from: format!("new tech {}", r.name) };
+    let osv = security::osv(&[pkg]).await.map(|v| v.into_iter().map(|a| a.id).collect::<Vec<_>>());
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let dir = missions::dir_of(&ws, &r.mission)?;
+        tech::save_checks(&file, &id, tech::run_checks(&r, &dir, osv))
+    }).await.map_err(|e| format!("the check stopped: {e}"))?
+}
+
+/// Approves new tech into the catalogue with a fresh 2FA Auth Code: widening what missions may use is the owner's call.
+#[tauri::command]
+async fn tech_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || tech::approve(&tech_file(&app)?, &id).map(|_| ()))
+        .await.map_err(|e| format!("the approval stopped: {e}"))?
+}
+
+/// Removes a request, or approved tech that no mission uses any more, with a fresh 2FA Auth Code.
+#[tauri::command]
+async fn tech_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let used = tech_used_by(&app)?.remove(&id).unwrap_or_default();
+        tech::remove(&tech_file(&app)?, &id, &used)
+    }).await.map_err(|e| format!("the removal stopped: {e}"))?
+}
+
 /// Opens a mission's repository on github.com in the browser. The page names the mission; the address is built here
 /// from the checked owner/name, so the window can never open any other site this way.
 #[tauri::command]
@@ -575,6 +690,30 @@ async fn mission_repo_open(app: tauri::AppHandle, id: String) -> Result<(), Stri
     let url = tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
         missions::repo_link(&ws, &id)
+    }).await.map_err(|e| format!("the link stopped: {e}"))??;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// A mission's release tags (`<mission-id>-vX.Y.Z`), read from its .git folder with no git run.
+#[tauri::command]
+async fn mission_releases(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        missions::releases(&ws, &id)
+    }).await.map_err(|e| format!("the releases read stopped: {e}"))?
+}
+
+/// Opens one of a mission's releases on github.com. The address is built here from the checked repository and a tag
+/// that the mission's own tags list.
+#[tauri::command]
+async fn mission_release_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, tag: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    use tauri_plugin_opener::OpenerExt;
+    let a2 = app.clone();
+    let url = tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        missions::release_link(&ws, &id, &tag)
     }).await.map_err(|e| format!("the link stopped: {e}"))??;
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
@@ -1877,7 +2016,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

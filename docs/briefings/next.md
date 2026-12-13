@@ -1,42 +1,39 @@
 ---
 version: next
 date: 2026-12-13
-codename: Clear Path
-base: 1dabf229b617166b3aeaad02491e1f0ddf9d0177
+codename: Flight Plan
+base: 8f16fb76a10411be13f070bfa7f2781182957de2
 ---
 ## Summary
-The app is easier to find your way around. The side menu now follows the work: Home, then Runs, Quality, Workspace and System. A failed run on Home now opens straight to the failed checks and their last lines, and setup shows one clear next step.
+Every mission now has a Stack panel, showing what it is built with. The app reads it from the project's own files, with no AI and nothing run, or you pick a starting shape for a new project. A new Catalogue screen lists the tech missions may use, with a page for each. New tech comes in through one checked path that ends with your 2FA Auth Code.
 
 ## What's new
-- Check for updates in the Menu: checks at once instead of waiting for the next check, and the helper robot says what it found.
-- Setup fills in its answers for you (the mission's name, branch main, checks on GitHub's machines, the proof on), so a fresh install only asks for your 2FA Auth Code.
-- A workspace inside OneDrive gets a warning and a button to choose another folder.
-- Failed run: from What needs you on Home, Inspect the failed run opens the newest failed run at its failed checks, with the last lines each printed and the rules those lines name. Back returns you to where you were.
-- Setup's next action: one button names what moves setup on, whether that's making or unlocking the key vault, going to Set it up, or showing how to do a step by hand.
-- Chart scope: Gate health's charts show the period, how many runs they count and how many days had a timed gate run.
+- Stack panel under each mission's launch checklist. "On the card" shows what the mission is built with. "Found in its files" shows what package.json, Cargo.toml, requirements.txt, pyproject.toml, go.mod, a Dockerfile, render.yaml and GitHub Actions workflows name, with the file each came from.
+- Use what was found puts the catalogue items found in the files on the card.
+- Starting shapes for new projects: web game, web app with a server, API, static site and desktop app. Each is made only of catalogue items.
+- Not sure: suggest one picks a shape from the purpose words and says which word decided it. It is a fixed word list in the app, not an AI.
+- Before and after: every stack change shows both, then needs a 2FA Auth Code to save.
+- MISSION.md now lists the stack.
+- Catalogue screen (Workspace in the side menu): a page for each of Node.js, three.js, PostgreSQL, Render, GitHub, GitHub Actions, Resend, Tauri 2 and LM Studio, covering licence, pinned version, hosts, ports, keys by name, where changes are watched and which missions use it.
+- The new-tech path: ask with a reason and an exact version; the app drafts the page, then Check it tests the licence (OSI-approved), OSV advisories for that version and a threat model row in the asking mission; approve with a 2FA Auth Code. Removing is the reverse, and only once no mission uses it.
+- Mission releases: each mission lists its own release tags (<mission-id>-vX.Y.Z), newest first, read from its .git folder; each opens its GitHub release page.
 
 ## Changes to earlier features
-- The first setup step says in plain words when your project folder is not a git repository yet, and that Set it up makes it one.
-- The side menu is regrouped: Home on top; Runs (Logic map, Device review, Play tester); Quality (Gate health, Rules); Workspace (Missions, Setup, Admin); System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); then Settings and Help at the bottom.
-- Releases in the menu is now called Kit releases, so it is not mixed up with the app's own Mission Briefing.
-- The engine's state now lives in one place, the status bar, instead of also in the toolbar.
-- Setup lists the steps still to do first; the done ones fold into one line. After the key vault opens you come back to setup with your answers kept.
-- Gate health's tiles wrap so the last row fills the width, with no empty hole.
-- The setup form's code box is labelled 2FA Auth Code, like every other code box.
-- Set it up with no mission picked makes one named after your project (its own folder inside projects, with its own git repository) and picks it, instead of pointing at the whole projects folder. The first step says so in plain words. A project still loose in the projects folder is refused until you move it into a mission.
-- After an app update, Security's Installed update no longer shows a red Fail because the app brought a newer built-in kit: the installed Amazing3D update is checked again in full (signature and every file) and rebuilt on the new kit by itself, at start and at each scan. Any other mismatch still fails as before.
-- Move the workspace no longer does nothing when the key vault is shut: it says so, an Open the key vault button opens it on top and brings you back, and the button reads Moving with a status line while it works. Its code box is labelled 2FA Auth Code too.
+- The launch checklist's first step now also needs a stack on the card. A starter mission reads its stack from its files when launched.
+- The mission card gains the stack, the starting shape and when the stack was saved. Older cards read as before, with an empty stack.
 
 ## How it was validated
-- All Rust tests passed, the code comment check passed on every file, and the briefing and starter checks passed.
-- The new failed-run summary was run against a test run log with a failed check: it picked the newest failed run, kept the last lines, found the rule ids and hid a key-shaped line.
-- Home, Failed run, Setup (with steps to do, a OneDrive workspace and all done) and Gate health were rendered at 1280 pixels wide and checked for empty space.
+- Rust tests passed, including new tests that read every catalogue page and match it to the catalogue list, walk a request through every check, approval and removal (refused while a mission uses it), keep only a mission's own version tags in version order (other tags and links refused), and new tests that read a stack from sample files (with an item outside the catalogue marked and left off), check that every shape uses only catalogue items, refuse an unknown shape and test the suggestion words.
+- The Catalogue screen and a request with a failed check were rendered with sample data and checked for empty space.
+- The Stack panel was rendered with sample data: found items, an item outside the catalogue, a suggestion and the before and after.
 
 ## Quality check
-- A key printed in a failed check's output is hidden by the engine before it reaches the window, using the same shapes the Security scan looks for and more.
-- Nothing new writes anything: the failed-run screen only reads your run log.
+- The app only reads fixed file names inside the mission's own folder, never through a link, at most 256 KB per file. It runs nothing.
+- The page names only "found" or a shape id; the items are worked out in the app, never taken from the page.
+- Only catalogue items are saved, and a save needs a fresh 2FA Auth Code. New threat model rows cover the stack and the new-tech path.
 - Not yet tried on your Windows desktop.
 
 ## Known issues
-- The failed-run screen shows the newest failed run only; a full, filterable run history is still to come.
-- Key shapes outside the known list are not hidden; the Security scan reports run logs separately.
+- The AI proposal from a connected agent is not built yet. For now the suggestion is the app's own word list.
+- The harness inside each mission does not yet fail on tech outside the catalogue; for now the app shows it on the Stack panel and leaves it off the card. That check belongs in the kit and comes next.
+- The OSV check has not been run against the live service from this build machine's tests; it uses the same call as the Security scan.
