@@ -1,4 +1,4 @@
-// The screen of Dream Street: the title screen (name your place, pick the scene, the music's mood, the difficulty and
+// The screen of Dream Street: the title screen (name your place, pick the scene (Space Base, Night Street or Deep Sea), the music's mood, the difficulty and
 // the crew's colour), then the scene itself on a canvas that pans and zooms with a mouse, a trackpad or fingers and
 // fits any screen from a phone to a desktop, the find list, the score, the clock, hints, the crew at their jobs, the
 // distractions, the hidden guests (Samantha and the robot), and the sound, louder where you zoom in.
@@ -8,11 +8,12 @@
 // what is near the camera. A cleared level shows its stars and the Next button. Settings, the best score and the
 // level reached are kept in this browser only.
 // Works with: src/logic.js (rules), src/shapes.js and src/people.js (drawings), src/audio.js (sound), index.html,
-// style.css, art/ (the two guests' pictures).
+// style.css, art/ (the two guests' pictures), src/desktop.js (the desktop app's saved game and updates).
 import { WORLD, SKY, STORY, ROOMS, newGame, click, hint, tick, stars, crewAt, crewHit, crewLine, distractionAt, distractionHit, findList, settingsFor, song, rng, GUESTS } from './logic.js';
 import { draw, rr } from './shapes.js';
 import { drawCrew, drawDistraction } from './people.js';
 import * as audio from './audio.js';
+import { MISSION } from './mission.js';
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
@@ -23,7 +24,7 @@ new MutationObserver(cardsChanged).observe(document.querySelector('main'), { sub
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get: (k) => { try { return localStorage.getItem('dreamstreet.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('dreamstreet.' + k, String(v)); } catch (e) { /* private mode */ } } };
 const art = {}; for (const g of GUESTS) { const i = new Image(); i.src = 'art/' + g + '.webp'; art[g] = i; }
-const NAMES = { samantha: 'Samantha', robot: 'The robot', alien: 'Hidden alien', spaceman: 'Spaceman on a space walk' };
+const NAMES = { samantha: 'Samantha', robot: 'The robot', alien: 'Hidden alien', spaceman: 'Spaceman on a space walk', diver: 'Diver out for a swim' };
 
 let game = null; let cam = { x: WORLD.w / 2, y: WORLD.h / 2, zoom: 0.3 };
 let backdrop = null; let layer = null; let flashes = []; let bubbles = []; let pokes = {}; let lastTime = performance.now(); let soundIn = 0; let playing = false;
@@ -58,8 +59,9 @@ function sign(g, x, y, text, hue) {
   g.fillStyle = `hsl(${hue} 100% 85%)`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
 }
 
-// Draws the sky: stars, a soft nebula and, by scene, a ringed planet or the moon.
+// Draws the sky: stars, a soft nebula and, by scene, a ringed planet or the moon; in the deep sea, the open water.
 function sky(g, rand, scene) {
+  if (scene === 'sea') { sea(g, rand); return; }
   const grad = g.createLinearGradient(0, 0, 0, WORLD.h); grad.addColorStop(0, '#0b0726'); grad.addColorStop(0.5, scene === 'space' ? '#1a1048' : '#2b1a66'); grad.addColorStop(1, scene === 'space' ? '#120a33' : '#4b2768');
   g.fillStyle = grad; g.fillRect(0, 0, WORLD.w, WORLD.h);
   for (let i = 0; i < 3; i++) { const x = rand() * WORLD.w; const y = rand() * 700; const r = 300 + rand() * 400; const n = g.createRadialGradient(x, y, 10, x, y, r); n.addColorStop(0, `hsla(${200 + rand() * 120} 80% 60% / .18)`); n.addColorStop(1, 'transparent'); g.fillStyle = n; g.fillRect(x - r, y - r, r * 2, r * 2); }
@@ -68,6 +70,17 @@ function sky(g, rand, scene) {
     const px = 2900; const py = 200; const pg = g.createRadialGradient(px - 40, py - 40, 20, px, py, 150); pg.addColorStop(0, '#ffcf8a'); pg.addColorStop(1, '#a8452f'); g.fillStyle = pg; g.beginPath(); g.arc(px, py, 150, 0, 7); g.fill();
     g.strokeStyle = 'rgba(255,220,180,.7)'; g.lineWidth = 10; g.beginPath(); g.ellipse(px, py, 260, 50, -0.25, 0, 7); g.stroke();
   } else { g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(2900, 200, 110, 0, 7); g.fill(); g.fillStyle = '#2b1a66'; g.beginPath(); g.arc(2955, 175, 100, 0, 7); g.fill(); }
+}
+
+// Draws the open water over the deep sea station: deep blue to black, light rays from the surface, bubbles and kelp.
+function sea(g, rand) {
+  const grad = g.createLinearGradient(0, 0, 0, WORLD.h); grad.addColorStop(0, '#0e4a6e'); grad.addColorStop(0.45, '#0a2a4f'); grad.addColorStop(1, '#050d24');
+  g.fillStyle = grad; g.fillRect(0, 0, WORLD.w, WORLD.h);
+  for (let i = 0; i < 7; i++) { const x = rand() * WORLD.w; const w = 80 + rand() * 160; const ray = g.createLinearGradient(0, 0, 0, 900); ray.addColorStop(0, 'rgba(180,240,255,.16)'); ray.addColorStop(1, 'rgba(180,240,255,0)'); g.fillStyle = ray; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w * 2.2 - 200, 900); g.lineTo(x - 200, 900); g.closePath(); g.fill(); }
+  g.strokeStyle = 'rgba(200,245,255,.45)'; g.lineWidth = 2;
+  for (let i = 0; i < 260; i++) { const r = 2 + rand() * 7; g.beginPath(); g.arc(rand() * WORLD.w, rand() * WORLD.h, r, 0, 7); g.stroke(); }
+  g.strokeStyle = 'rgba(70,170,110,.55)'; g.lineWidth = 9;
+  for (let x = 30; x < WORLD.w; x += 140 + rand() * 120) { const h = 160 + rand() * 260; g.beginPath(); g.moveTo(x, WORLD.h); g.bezierCurveTo(x + 40, WORLD.h - h / 3, x - 40, WORLD.h - h * 0.66, x + 10, WORLD.h - h); g.stroke(); }
 }
 
 // Draws one fitting of the place (a room, a rack, a console, a shop window...) as the layout placed it.
@@ -119,7 +132,7 @@ function paint() {
 // Draws one thing (or a hidden guest from art/, or a tethered spaceman) at its place, turn and size.
 function thing(g, o, time) {
   const got = game.found.includes(o.id); const bob = o.floats && !reduced ? Math.sin(time * 1.3 + o.id) * 6 : 0;
-  if (o.floats) { const anchorY = game.scene.place.scene === 'space' ? 450 : 900; g.strokeStyle = 'rgba(243,239,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(o.x, o.y + bob); g.quadraticCurveTo(o.x + 60, (o.y + anchorY) / 2, o.x + 20, anchorY); g.stroke(); }
+  if (o.floats) { const anchorY = game.scene.place.scene === 'street' ? 900 : 450; g.strokeStyle = 'rgba(243,239,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(o.x, o.y + bob); g.quadraticCurveTo(o.x + 60, (o.y + anchorY) / 2, o.x + 20, anchorY); g.stroke(); }
   g.save(); g.translate(o.x, o.y + bob); g.rotate(o.rot); if (got) g.globalAlpha = 0.35;
   if (GUESTS.includes(o.kind)) { const im = art[o.kind]; if (im.complete && im.naturalWidth) g.drawImage(im, -o.r * 1.15, -o.r * 1.15, o.r * 2.3, o.r * 2.3); }
   else { g.scale(o.r, o.r); g.lineWidth = 0.09; draw(g, o.kind, o.hue); }
@@ -162,6 +175,9 @@ function icon(kind, done) {
 
 // Rebuilds the find list and the numbers at the top.
 function panel() {
+  // A read-only copy of the numbers for the play tester's charts (playtest/dream-street.mjs reads it, never writes).
+  const rows = findList(game); const found = rows.reduce((n, r) => n + r.found, 0);
+  window.dreamStreet = Object.freeze({ level: game.scene.level, score: game.score, found, left: rows.reduce((n, r) => n + r.total, 0) - found, misses: game.misses });
   const list = $('finds'); list.replaceChildren();
   for (const r of findList(game)) {
     const li = document.createElement('li'); li.className = 'find' + (r.found === r.total ? ' find--done' : '') + (r.guest ? ' find--guest' : '');
@@ -194,7 +210,7 @@ function tap(px, py) {
   const target = !game.done && game.scene.items.some((o) => o.target && !game.found.includes(o.id) && Math.hypot(o.x - p.x, o.y - p.y) <= o.r + slack);
   if (!target) {
     const c = crewHit(game.crew, p.x, p.y, time);
-    if (c) { pokes[c.id] = (pokes[c.id] || 0) + 1; const at = crewAt(c, time); bubbles.push({ x: at.x, y: at.y - c.size * 2.4, text: crewLine(c, pokes[c.id] - 1, game.scene.scene), at: performance.now() }); audio.sfx('poke', { kind: c.kind, voice: c.voice, pan }); return; }
+    if (c) { pokes[c.id] = (pokes[c.id] || 0) + 1; const at = crewAt(c, time); bubbles.push({ x: at.x, y: at.y - c.size * 2.4, text: crewLine(c, pokes[c.id] - 1, game.scene.scene, game.settings.jokes), at: performance.now() }); audio.sfx('poke', { kind: c.kind, voice: c.voice, pan }); return; }
     const d = distractionHit(game.distractions, p.x, p.y, time);
     if (d) { const at = distractionAt(d, time); bubbles.push({ x: at.x, y: at.y + 10, text: ['Bzzt!', 'Boing!', 'Tweet!', 'Hee hee!', 'Wheee!'][d.id % 5], at: performance.now() }); audio.sfx('squeak', { voice: 0.8 + (d.id % 5) * 0.15, pan }); return; }
   }
@@ -212,7 +228,14 @@ function tap(px, py) {
     const best = Math.max(Number(store.get('best')) || 0, game.score); store.set('best', best);
     $('done-stars').textContent = '★'.repeat(stars(game)) + '☆'.repeat(3 - stars(game));
     $('done-text').textContent = 'Level ' + game.scene.level + ' of ' + game.settings.name + ' cleared in ' + $('time').textContent + ' with ' + game.misses + ' misses. Time bonus ' + r.bonus + '. Score ' + game.score + ', best ' + best + '.';
+    // The mission's last level ends the game with its own card; Next then starts the mission again from level 1.
+    const last = game.scene.level >= game.settings.levels;
+    $('done-title').textContent = last ? 'Mission complete!' : 'Level cleared!';
+    if (last) $('done-text').textContent += ' That was the last of ' + game.settings.levels + ' levels: every room is ready, and the crew say thank you.';
+    $('next').textContent = last ? 'Play it again' : 'Next level';
     $('done').hidden = false; $('next').focus(); audio.sfx('cleared');
+    // The desktop app saves the next level and the score (src/desktop.js); in a browser nobody listens.
+    document.dispatchEvent(new CustomEvent('dreamstreet:cleared', { detail: { level: game.scene.level + 1, score: game.score } }));
   }
   panel();
 }
@@ -247,26 +270,35 @@ function wire() {
   $('zin').addEventListener('click', () => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.4));
   $('zout').addEventListener('click', () => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / 1.4));
   $('hint').addEventListener('click', () => { const o = hint(game); if (!o) return; cam.zoom = Math.max(cam.zoom, 1); cam.x = o.x; cam.y = o.y; clampCam(); $('say').textContent = 'Look inside the gold ring. -50'; audio.sfx('hint'); panel(); });
-  $('next').addEventListener('click', () => begin(game.settings, game.scene.level + 1, game.score));
+  $('next').addEventListener('click', () => { const last = game.scene.level >= game.settings.levels; begin(game.settings, last ? 1 : game.scene.level + 1, last ? 0 : game.score); });
   $('menu').addEventListener('click', () => { playing = false; $('title').hidden = false; $('t-name').focus(); });
   for (const w of ['music', 'sounds']) { const b = $('mute-' + w); const show = () => { const off = store.get(w) === 'off'; b.setAttribute('aria-pressed', String(!off)); b.textContent = w === 'music' ? 'Music' : 'Sounds'; b.setAttribute('aria-label', (w === 'music' ? 'Music ' : 'Sounds ') + (off ? 'off' : 'on')); audio.set(w, !off); }; b.addEventListener('click', () => { store.set(w, store.get(w) === 'off' ? 'on' : 'off'); show(); }); show(); }
   $('t-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const s = settingsFor({ name: $('t-name').value, scene: $('t-form').elements.scene.value, mood: $('t-mood').value, difficulty: $('t-level').value, hue: $('t-hue').value });
+    const s = settingsFor(Object.assign(mission(), { name: $('t-name').value, scene: $('t-form').elements.scene.value, mood: $('t-mood').value, difficulty: $('t-level').value, hue: $('t-hue').value }));
     for (const k of ['name', 'scene', 'mood', 'difficulty', 'hue']) store.set('set.' + k, s[k]);
     begin(s, 1, 0);
+  });
+  // The desktop app's Continue button (src/desktop.js) starts the saved level with the title screen's choices.
+  document.addEventListener('dreamstreet:continue', (e) => {
+    const s = settingsFor(Object.assign(mission(), { name: $('t-name').value, scene: $('t-form').elements.scene.value, mood: $('t-mood').value, difficulty: $('t-level').value, hue: $('t-hue').value }));
+    begin(s, e.detail.level, e.detail.score);
   });
   const sceneStory = () => { $('t-story').textContent = STORY[$('t-form').elements.scene.value] || ''; };
   for (const r of $('t-form').elements.scene) r.addEventListener('change', sceneStory);
   new ResizeObserver(() => { resize(); }).observe(canvas);
 }
 
-// Fills the title screen with the last choices (or the defaults) and the scene's story.
+// The mission's own choices from src/mission.js, as settingsFor reads them (the theme is the scene).
+function mission() { return { scene: MISSION.theme, mood: MISSION.mood, difficulty: MISSION.difficulty, levels: MISSION.levels, jokes: MISSION.jokes, clutter: MISSION.clutter }; }
+
+// Fills the title screen with the last choices (or the mission's own) and the scene's story.
 function title() {
-  const s = settingsFor({ name: store.get('set.name') || document.title, scene: store.get('set.scene'), mood: store.get('set.mood'), difficulty: store.get('set.difficulty'), hue: store.get('set.hue') });
+  const m = mission();
+  const s = settingsFor(Object.assign(m, { name: store.get('set.name') || document.title, scene: store.get('set.scene') || m.scene, mood: store.get('set.mood') || m.mood, difficulty: store.get('set.difficulty') || m.difficulty, hue: store.get('set.hue') }));
   $('t-name').value = s.name; $('t-mood').value = s.mood; $('t-level').value = s.difficulty; $('t-hue').value = s.hue;
   for (const r of $('t-form').elements.scene) r.checked = r.value === s.scene;
-  $('t-story').textContent = STORY[s.scene]; $('t-rooms').textContent = ROOMS.space.length + ' rooms on the base, ' + ROOMS.street.length + ' shops on the street.';
+  $('t-story').textContent = STORY[s.scene]; $('t-rooms').textContent = ROOMS.space.length + ' rooms on the base, ' + ROOMS.street.length + ' shops on the street, ' + ROOMS.sea.length + ' rooms in the sea station. ' + s.levels + ' levels to finish the mission.';
 }
 
 // The loop: runs the clock, draws the frame and, a few times a second, plays the sounds near the camera.
@@ -285,4 +317,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// The VR view is offered only when the mission has it on and this browser can reach a headset.
+if (MISSION.vr === 'on' && navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { $('vr-link').hidden = !ok; }).catch(() => {});
 wire(); title(); cardsChanged(); resize(); requestAnimationFrame(frame);

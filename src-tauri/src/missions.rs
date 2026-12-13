@@ -118,6 +118,9 @@ const STARTER: [(&str, &str); 11] = [
 /// The documents the AI must fill in during start-up: none may keep a `<!-- FILL` marker.
 const FILLED: [&str; 5] = ["README.md", "docs/ARCHITECTURE.md", "docs/CI-CD.md", "docs/THREAT-MODEL.md", "SECURITY.md"];
 
+/// The same filling for a starter file written later (the Add VR wizard).
+pub fn fill_for(t: &str, c: &Card) -> String { fill(t, c) }
+
 /// Fills a template's {{NAME}}, {{ID}}, {{PURPOSE}} and {{REPO_URL}} from the card.
 fn fill(t: &str, c: &Card) -> String {
     let purpose = if c.purpose.is_empty() { "<!-- FILL: what this project is for, in a sentence or two. -->".to_string() } else { c.purpose.clone() };
@@ -769,7 +772,8 @@ mod tests {
             assert!(steps.iter().find(|s| s.id == "briefing").unwrap().done, "{kind}: first briefing");
             for (rel, _) in starter_files(kind).unwrap() {
                 let t = fs::read_to_string(dir.join(rel)).unwrap();
-                assert!(!t.contains("{{"), "{kind}: {rel} keeps a placeholder");
+                // A workflow's own ${{ ... }} expressions are GitHub's, not ours.
+                assert!(!t.replace("${{", "").contains("{{"), "{kind}: {rel} keeps a placeholder");
             }
         }
         let _ = fs::remove_dir_all(&d);

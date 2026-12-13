@@ -157,8 +157,7 @@ async function reactorSection() {
   const R = await kitMod('bin/reactor.mjs');
   const spec = readJson('harness/reactor.json', 4 * 1024 * 1024);
   let problems = [];
-  if (!spec) problems = ['No harness/reactor.json yet: npm run harness:reactor -- init --tables harness/reactor.json'];
-  else { try { problems = R.lint(spec); } catch (err) { problems = ['The tables could not be checked: ' + String(err.message || err).slice(0, 200)]; } }
+  if (spec) { try { problems = R.lint(spec); } catch (err) { problems = ['The tables could not be checked: ' + String(err.message || err).slice(0, 200)]; } }
   const obj = spec && spec.tables && typeof spec.tables === 'object' && !Array.isArray(spec.tables) ? spec.tables : {};
   const tables = Object.entries(obj).slice(0, 100).map(([name, t]) => ({ name, hit: (t && t.hit) || 'collect',
     otherwise: t && t.otherwise ? t.otherwise : null,

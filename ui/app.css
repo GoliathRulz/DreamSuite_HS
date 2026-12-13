@@ -1313,3 +1313,33 @@ strong.tl { display: block; margin: 0 0 6px; }
 .statusbar[data-state="ok"]::before { box-shadow: 0 0 8px var(--good); }
 .statusbar[data-state="off"] { color: var(--muted, #b9b3d9); background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.18); }
 .statusbar[data-state="warn"] { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+/* Initiate Setup Project and the VR question (Goliath, 2026-12-13). VR off hides every headset screen and button. */
+body.novr .vr-only, body:not(.novr) .novr-only { display: none !important; }
+body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
+.a3dc { margin-bottom: 16px; }
+.a3dc__wins { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+.a3dc__win { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.a3dc__win strong { flex: 1 0 100%; }
+.ini { width: min(720px, calc(100vw - 48px)); }
+.ini__body { display: grid; gap: 12px; margin-bottom: 12px; }
+.ini__steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.ini__s { counter-increment: s; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--edge); color: var(--quiet); font-size: 13px; }
+.ini__s::before { content: counter(s) ". "; }
+.ini__s--now { border-color: #8ff0e4; color: var(--ink); }
+.ini__s--done { background: rgba(143, 240, 228, .14); color: var(--ink); }
+.ini__s--done::before { content: "\2713  "; }
+.ini__picks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
+.ini__picks legend { margin-bottom: 6px; font-weight: 600; }
+.ini__pick { position: relative; display: flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 12px; cursor: pointer; }
+.ini__pick:has(input:checked), .ini__theme:has(input:checked) { border-color: #8ff0e4; background: rgba(143, 240, 228, .12); }
+.ini__pick input, .ini__theme input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ini__pick:has(input:focus-visible), .ini__theme:has(input:focus-visible) { outline: 3px solid #8ff0e4; outline-offset: 2px; }
+.ini__themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; border: 0; margin: 0; padding: 0; }
+.ini__themes legend { margin-bottom: 8px; }
+.ini__theme { position: relative; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--edge); border-radius: 14px; cursor: pointer; }
+.ini__theme img { width: 100%; border-radius: 10px; aspect-ratio: 2 / 1; object-fit: cover; }
+.ini__field { display: grid; gap: 4px; font-weight: 600; }
+.ini__ok { color: #8ff0e4; }
+.ini__bad { color: #ff9fb0; }
+.ini__tail pre { max-height: 180px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.ini-cta { margin-bottom: 12px; }

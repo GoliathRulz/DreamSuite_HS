@@ -28,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI = path.join(ROOT, 'ui');
 const ORIGIN = 'http://app.local';
 const SIZES = [{ name: 'default', width: 1180, height: 760 }, { name: 'smallest', width: 860, height: 560 }];
-const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'runs', 'line', 'suites', 'speed'];
+const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
 const CHARTED = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'vr'];
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 

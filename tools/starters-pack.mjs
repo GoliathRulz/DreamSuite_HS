@@ -37,7 +37,7 @@ function build() {
     '/// Every starter project, by kind, with its files as (path inside the mission, text).',
     'pub const STARTERS: &[(&str, &[(&str, &str)])] = &[',
   ];
-  const ART = /\.(webp|png)$/;
+  const ART = /\.(webp|png|ico)$/;
   for (const k of kinds) {
     if (!/^[a-z0-9-]+$/.test(k)) throw new Error(`${k}: a starter's folder name is its kind, [a-z0-9-] only`);
     lines.push(`    ("${k}", &[`);
@@ -45,7 +45,7 @@ function build() {
     lines.push('    ]),');
   }
   lines.push('];', '');
-  // Pictures (.webp, .png) are carried as bytes and written as they are: no {{NAME}} filling.
+  // Pictures (.webp, .png, .ico) are carried as bytes and written as they are: no {{NAME}} filling.
   lines.push('/// The pictures of every starter that has any, by kind, as (path inside the mission, bytes).');
   lines.push('pub const STARTER_ART: &[(&str, &[(&str, &[u8])])] = &[');
   for (const k of kinds) {

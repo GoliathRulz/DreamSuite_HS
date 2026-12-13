@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-popout-back"
+description = "Enables the popout_back command without any pre-configured scope."
+commands.allow = ["popout_back"]
+
+[[permission]]
+identifier = "deny-popout-back"
+description = "Denies the popout_back command without any pre-configured scope."
+commands.deny = ["popout_back"]

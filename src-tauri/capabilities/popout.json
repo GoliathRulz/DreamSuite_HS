@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "popout-windows",
-  "description": "A section popped out into a window of its own (Studio 2 step 7) may only show things: read the app's own facts, the kit's release log and rules, the project's gate health, device review, play tests and logic map, this machine's counters and the workspace drive's space, read whether the app is locked, list the screens and send its own section to one. It holds no key, vault, setup, lock-setting, install, Admin or speech permission, and no file system, shell, network or opener plugin.",
+  "description": "A section popped out into a window of its own (every section but Keys and vault, Setup, Settings and the Admin) may only show things: read the app's own facts, the kit's release log and rules, the mission's runs, boards, contracts, data, catalogue, security and health views, the project's gate health, device review, play tests and logic map, this machine's counters and the workspace drive's space, read whether the app is locked, list the screens, send its own section to one, and bring the main window forward on its section. It holds no key, vault, setup, lock-setting, install, Admin, scan, backup or speech-engine permission, and no file system, shell, network or opener plugin.",
   "windows": [
     "pop-*"
   ],
@@ -23,6 +23,21 @@
     "allow-machine-health",
     "allow-lock-status",
     "allow-screens-list",
-    "allow-popout-place"
+    "allow-popout-place",
+    "allow-home-view",
+    "allow-needs-view",
+    "allow-missions-list",
+    "allow-contract-list",
+    "allow-comms-view",
+    "allow-data-view",
+    "allow-security-view",
+    "allow-health-view",
+    "allow-tech-view",
+    "allow-mission-releases",
+    "allow-mission-stack-view",
+    "allow-rule-note-list",
+    "allow-speech-status",
+    "allow-updates-installed",
+    "allow-popout-back"
   ]
 }

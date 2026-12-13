@@ -1,5 +1,5 @@
-// The rules of Dream Street, a hidden-object game: lay out a whole scene (a night street of shops and flats, or a
-// space base of decks and rooms), fill its shelves, sills, tables, crates and floors with small things the way a real
+// The rules of Dream Street, a hidden-object game: lay out a whole scene (a night street of shops and flats, a
+// space base of decks and rooms, or a deep sea station of decks under the waves), fill its shelves, sills, tables, crates and floors with small things the way a real
 // lived-in place fills up, hide the things to find among them, decide what a click found, walk the little crew about,
 // compose the scene's music, and keep the score. Plain JavaScript with no browser, so every rule is tested.
 // What the player types shapes the game: the name seeds the layout, the crew and the tune, so every name builds a
@@ -11,7 +11,7 @@
 
 export const WORLD = { w: 3600, h: 2200 };
 export const SKY = 430;
-export const SCENES = ['space', 'street'];
+export const SCENES = ['space', 'street', 'sea'];
 // Every kind of thing each scene holds. A level picks some as targets; only the rest are used as decoys, so each
 // target is the only one of its kind and a player is never asked to tell two of them apart.
 export const KINDS = {
@@ -21,6 +21,9 @@ export const KINDS = {
   street: ['key', 'teacup', 'crescent', 'star', 'umbrella', 'fish', 'balloon', 'book', 'clock', 'cat', 'hat', 'boot',
     'bell', 'feather', 'lantern', 'apple', 'crown', 'ring', 'candle', 'kite', 'leaf', 'mushroom', 'bottle', 'anchor',
     'heart', 'glasses', 'die', 'shell', 'bird', 'snail'],
+  sea: ['fish', 'shell', 'anchor', 'bottle', 'crystal', 'star', 'snail', 'wrench', 'bolt', 'gear', 'helmet', 'flask', 'mug',
+    'donut', 'keycard', 'headphones', 'radio', 'toolbox', 'boot', 'sock', 'duck', 'telescope', 'crown', 'ring', 'key',
+    'lantern', 'battery', 'pearl', 'octopus', 'crab'],
 };
 // The story of each scene, and the part each room or shop plays in it: its sign, its furniture, the crew's job there
 // and the things it is cluttered with (Goliath, 2026-12-13: "give each section of the scene a purpose that plays into
@@ -28,6 +31,7 @@ export const KINDS = {
 export const STORY = {
   space: 'Tonight is Captain Zorp\'s surprise party. The crew lost their things all over the base getting ready. Find them before the Captain wakes up!',
   street: 'It is the night before the Dream Street Festival. Every shop is getting ready, and things got muddled up all along the street. Find them before morning!',
+  sea: 'The Deep Sea Station opens its new glass dome at dawn. The crew dropped their things all over the station getting ready. Find them before the bubble-cutting ceremony!',
 };
 export const ROOMS = {
   space: [
@@ -53,17 +57,34 @@ export const ROOMS = {
     { id: 'clocks', sign: 'Clocks', kinds: ['clock', 'bell', 'key', 'ring'], say: 'Ten hours to the festival. Nine fifty nine...' },
     { id: 'antiques', sign: 'Antiques', kinds: ['anchor', 'crown', 'bottle', 'key'], say: 'Everything here is old. Even the dust.' },
   ],
+  // The deep sea station is built like the base, deck on deck, so its rooms use the same furniture and jobs.
+  sea: [
+    { id: 'galley', sign: 'Galley', furn: 'counter', job: 'cook', kinds: ['donut', 'mug', 'flask', 'duck'], say: 'Kelp cupcakes for the dome party. Do not tell the fish.' },
+    { id: 'subbay', sign: 'Sub Bay', furn: 'bench', job: 'fix', kinds: ['wrench', 'bolt', 'gear', 'toolbox', 'battery'], say: 'Fixing the mini sub. It sank twice. Well, it is meant to sink.' },
+    { id: 'hold', sign: 'Cargo Hold', furn: 'crates', job: 'carry', kinds: ['toolbox', 'battery', 'keycard', 'anchor'], say: 'These crates are heavy. Who packed an anchor?' },
+    { id: 'kelp', sign: 'Kelp Farm', furn: 'planter', job: 'water', kinds: ['crystal', 'snail', 'shell', 'duck'], say: 'Watering the kelp. Yes, underwater. Do not ask.' },
+    { id: 'sonar', sign: 'Sonar', furn: 'console', job: 'type', kinds: ['headphones', 'radio', 'keycard'], say: 'Ping... ping... that is either a whale or my lunch.' },
+    { id: 'mess', sign: 'Mess Hall', furn: 'table', job: 'sit', kinds: ['donut', 'mug', 'sock', 'pearl'], say: 'Snack test. For science.' },
+    { id: 'lab', sign: 'Marine Lab', furn: 'bench', job: 'mix', kinds: ['flask', 'crystal', 'pearl', 'octopus'], say: 'The octopus keeps opening my jars. All eight at once.' },
+    { id: 'bunks', sign: 'Bunks', furn: 'bunk', job: 'nap', kinds: ['sock', 'boot', 'headphones', 'duck', 'helmet'], say: 'Zzz... bubbles... five more minutes...' },
+    { id: 'dome', sign: 'Viewing Dome', furn: 'porthole', job: 'gaze', kinds: ['telescope', 'fish', 'star', 'crab'], say: 'Counting fish for the opening. I keep losing count at four.' },
+    { id: 'treasure', sign: 'Treasure Room', furn: 'table', job: 'sit', cards: true, kinds: ['crown', 'ring', 'key', 'lantern', 'bottle'], say: 'We found a pirate chest. We are NOT giving it back.' },
+  ],
 };
 
-// Hidden folk: little aliens peeking out of the clutter and spacemen out on a space walk in the sky. Every level hides
-// several of each; they are on the list as "alien 0 of 3" and are never used as decoys.
-export const FOLK = ['alien', 'spaceman'];
+// Hidden folk: little aliens peeking out of the clutter, and spacemen out on a space walk in the sky (divers out for a
+// swim in the deep sea). Every level hides several of each; they are on the list as "alien 0 of 3" and are never decoys.
+export const FOLK = ['alien', 'spaceman', 'diver'];
+// The folk out in the open in each scene: spacemen in the sky, divers in the sea.
+export const FLOATER = { space: 'spaceman', street: 'spaceman', sea: 'diver' };
 // Special guests (Goliath, 2026-12-13: "Hide Samantha in this and our robot as two of the find them goals"):
 // DreamSuite's guide Samantha and its helper robot, one of each hidden in every level, drawn from art/.
 export const GUESTS = ['samantha', 'robot'];
 export const MOODS = ['chill', 'upbeat', 'spooky'];
 // How much to find and how tightly the shelves are packed, per difficulty (a smaller gap packs more in).
 export const LEVELS_OF_PLAY = { cadet: { targets: 8, gap: 1.35 }, pilot: { targets: 12, gap: 1.15 }, commander: { targets: 16, gap: 0.98 } };
+// How busy the place is (the mission's choice): a gap factor for the shelves and a share of the usual distractions.
+export const CLUTTER = { calm: { gap: 1.15, busy: 0.6 }, busy: { gap: 1, busy: 1 }, packed: { gap: 0.9, busy: 1.4 } };
 export const HINTS_PER_LEVEL = 3;
 export const POINTS = { find: 100, miss: -10, hint: -50, secondsBonus: 2 };
 
@@ -89,7 +110,10 @@ export function settingsFor(input) {
   const mood = MOODS.includes(i.mood) ? i.mood : 'upbeat';
   const difficulty = Object.hasOwn(LEVELS_OF_PLAY, i.difficulty) ? i.difficulty : 'pilot';
   const hue = Number.isFinite(Number(i.hue)) ? ((Math.round(Number(i.hue)) % 360) + 360) % 360 : 190;
-  return { name, scene, mood, difficulty, hue, seed: seedFrom(name) };
+  const clutter = Object.hasOwn(CLUTTER, i.clutter) ? i.clutter : 'busy';
+  const levels = [3, 5, 8].includes(Number(i.levels)) ? Number(i.levels) : 5;
+  const jokes = i.jokes !== false && i.jokes !== 'false';
+  return { name, scene, mood, difficulty, hue, clutter, levels, jokes, seed: seedFrom(name) };
 }
 
 // How much there is to find at a level: the difficulty's start, then two more a level, and more hidden folk.
@@ -140,9 +164,11 @@ export function layout(scene, seed) {
     for (let k = 0; k < 4; k++) walks.push({ y: ground + 205, x0: 60, x1: WORLD.w - 60 });
     return { scene, props, surfaces, walks, ground };
   }
-  // The space base: decks of rooms under the starry sky. Each room has its purpose from ROOMS.space (every purpose at
-  // least once, then again in a shuffled order): its sign, a storage rack, its own furniture and a floor.
-  const floors = [790, 1140, 1490, 1840, 2170]; let order = mix(ROOMS.space); let n = 0;
+  // The space base (or the deep sea station): decks of rooms under the starry sky or the open water. Each room has its
+  // purpose from ROOMS (every purpose at least once, then again in a shuffled order): its sign, a storage rack, its own
+  // furniture and a floor.
+  const RS = ROOMS[scene === 'sea' ? 'sea' : 'space'];
+  const floors = [790, 1140, 1490, 1840, 2170]; let order = mix(RS); let n = 0;
   props.push({ type: 'hull', x: 50, y: floors[0] - 340, w: WORLD.w - 100, h: floors[floors.length - 1] - floors[0] + 345 });
   for (const floor of floors) {
     props.push({ type: 'deck', x: 50, y: floor, w: WORLD.w - 100, h: 14 });
@@ -150,7 +176,7 @@ export function layout(scene, seed) {
     let x = 70;
     while (x < WORLD.w - 300) {
       const w = Math.min(480 + rand() * 240, WORLD.w - 70 - x);
-      if (n && n % order.length === 0) order = mix(ROOMS.space);
+      if (n && n % order.length === 0) order = mix(RS);
       room = order[n++ % order.length];
       props.push({ type: 'room', x, y: floor - 330, w, h: 330, hue: Math.floor(rand() * 360), porthole: room.furn === 'porthole' || rand() < 0.4, sign: room.sign, purpose: room.id });
       const rw = 140 + rand() * 70; const rx = rand() < 0.5 ? x + 20 : x + w - rw - 20;
@@ -174,10 +200,11 @@ export function layout(scene, seed) {
 // Builds one level: fills every surface with things resting on it, packed by the difficulty's gap, then turns some
 // spots into the things to find (spread apart, their middles never covered), hides aliens in the clutter and sends
 // spacemen out on a space walk in the sky.
-export function newLevel(level, seed, difficulty, scene) {
+export function newLevel(level, seed, difficulty, scene, clutter) {
   const sc = SCENES.includes(scene) ? scene : 'space';
   const s0 = ((seed ?? 7919) + Math.imul(level, 2654435761)) >>> 0; const rand = rng(s0);
   const place = layout(sc, (seed ?? 7919) >>> 0); const size = sizeFor(level, difficulty);
+  size.gap *= (CLUTTER[clutter] || CLUTTER.busy).gap;
   const kinds = KINDS[sc].slice();
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   // Targets never take a room's last kind of its own, so every room keeps the clutter that tells its story.
@@ -213,7 +240,7 @@ export function newLevel(level, seed, difficulty, scene) {
   // A room's clutter is mostly its own kinds (a galley full of donuts and mugs), with some strays from elsewhere.
   const kindFor = (s) => { const own = ROOM[s.surf.room] || []; return own.length && rand() < 0.7 ? own[Math.floor(rand() * own.length)] : rest[Math.floor(rand() * rest.length)]; };
   for (const s of slots) items.push({ id: id++, room: s.surf.room || null, kind: s.target ? s.kind : kindFor(s), target: !!s.target, x: s.x, y: s.y, r: s.r, rot: s.rot, hue: s.hue, z: s.z });
-  for (let i = 0; i < size.folk; i++) items.push({ id: id++, kind: 'spaceman', target: true, x: 140 + rand() * (WORLD.w - 280), y: 90 + rand() * (SKY - 200), r: 18 + rand() * 6, rot: (rand() - 0.5) * 2.4, hue: Math.floor(rand() * 360), z: 0.5, floats: true });
+  for (let i = 0; i < size.folk; i++) items.push({ id: id++, kind: FLOATER[sc], target: true, x: 140 + rand() * (WORLD.w - 280), y: 90 + rand() * (SKY - 200), r: 18 + rand() * 6, rot: (rand() - 0.5) * 2.4, hue: Math.floor(rand() * 360), z: 0.5, floats: true });
   items.sort((a, b) => a.z - b.z);
   return { level, scene: sc, seed: s0, place, items, wanted: items.filter((o) => o.target).map((o) => o.id) };
 }
@@ -241,7 +268,7 @@ export function crewFor(seed, hue, place) {
     // Each room's crew does that room's job at that room's furniture; walkers and the odd sweeper fill the decks.
     let rid = 0;
     for (const r of P.filter((q) => q.type === 'room')) {
-      const story = ROOMS.space.find((q) => q.id === r.purpose); const floor = r.y + r.h; const mine = P.filter((q) => q.room === r.room && q !== r && q.y < floor + 1 && q.y > r.y - 1);
+      const story = ROOMS[place.scene === 'sea' ? 'sea' : 'space'].find((q) => q.id === r.purpose); const floor = r.y + r.h; const mine = P.filter((q) => q.room === r.room && q !== r && q.y < floor + 1 && q.y > r.y - 1);
       const furn = mine.find((q) => q.type === story.furn) || mine.find((q) => ['console', 'table', 'counter', 'bench', 'planter', 'bunk'].includes(q.type));
       const rack = mine.find((q) => q.type === 'rack'); const tag = { room: story.id, roomN: rid++ };
       if (story.job === 'sit' && furn) { add('sit', furn.x - 8, floor, Object.assign({ face: 1, cards: !!story.cards }, tag)); add('sit', furn.x + furn.w + 8, floor, Object.assign({ face: -1, cards: !!story.cards }, tag)); }
@@ -276,10 +303,11 @@ export function crewHit(crew, x, y, t) {
 // Distractions (Goliath, 2026-12-13: "characters ... that do nothing but distract you"): busy little things that
 // move about and catch the eye but are never on the list. Drones zip around the rooms, jelly pets bob, fireflies
 // drift, and on the street birds and moths flit about. A tap on one only makes it squeak: it is not a miss.
-export function distractionsFor(seed, place) {
+export function distractionsFor(seed, place, clutter) {
   const rand = rng((seed ^ 0x7f4a7c15) >>> 0); const out = [];
-  const types = place.scene === 'street' ? ['bird', 'moth', 'firefly', 'blob'] : ['drone', 'blob', 'firefly', 'drone'];
-  for (let i = 0; i < (place.scene === 'street' ? 22 : 26); i++) {
+  const types = place.scene === 'street' ? ['bird', 'moth', 'firefly', 'blob'] : place.scene === 'sea' ? ['blob', 'firefly', 'blob', 'drone'] : ['drone', 'blob', 'firefly', 'drone'];
+  const many = Math.round((place.scene === 'street' ? 22 : 26) * (CLUTTER[clutter] || CLUTTER.busy).busy);
+  for (let i = 0; i < many; i++) {
     const type = types[Math.floor(rand() * types.length)];
     const y = type === 'bird' ? 60 + rand() * 600 : SKY + 80 + rand() * (WORLD.h - SKY - 200);
     out.push({ id: i, type, x: 100 + rand() * (WORLD.w - 200), y, ax: 80 + rand() * (type === 'drone' || type === 'bird' ? 420 : 140), ay: 20 + rand() * 60, sp: 0.2 + rand() * (type === 'drone' ? 0.7 : 0.4), phase: rand() * 10, hue: Math.floor(rand() * 360) });
@@ -301,7 +329,9 @@ export const CREW_LINES = ['Hey! I was napping.', 'Have you seen my sock?', 'Gra
   'The coffee machine is plotting again.', 'Do not touch the red button.', 'I am on my break.', 'Nice find, captain!',
   'Who left a duck in the airlock?', 'Mind the floating donuts.', 'Space joke? Never mind, no atmosphere.', 'Zorp!'];
 // Picks a crew member's line: their room's part in the story, or a joke, turn about.
-export function crewLine(c, pokes, scene) {
+export function crewLine(c, pokes, scene, jokes) {
+  // With jokes off (the mission's choice) the crew just say what they are doing, politely.
+  if (jokes === false) return ['Hello!', 'Busy, busy!', 'Good luck finding everything.', 'Hi there.'][(c.id + pokes) % 4];
   const story = c.room && (ROOMS[scene] || []).find((r) => r.id === c.room);
   return story && pokes % 2 === 0 ? story.say : CREW_LINES[(c.id * 5 + pokes) % CREW_LINES.length];
 }
@@ -319,8 +349,8 @@ export function findList(game) {
 
 // Starts a game at a level: the place, the crew, nothing found yet, the score carried over and the hints refilled.
 export function newGame(level, score, settings) {
-  const s = settings || settingsFor({}); const scene = newLevel(level, s.seed, s.difficulty, s.scene);
-  return { settings: s, scene, crew: crewFor(s.seed + level, s.hue, scene.place), distractions: distractionsFor(s.seed + level, scene.place), found: [], score: score || 0, misses: 0, hintsLeft: HINTS_PER_LEVEL, hinted: null, seconds: 0, done: false };
+  const s = settings || settingsFor({}); const scene = newLevel(level, s.seed, s.difficulty, s.scene, s.clutter);
+  return { settings: s, scene, crew: crewFor(s.seed + level, s.hue, scene.place), distractions: distractionsFor(s.seed + level, scene.place, s.clutter), found: [], score: score || 0, misses: 0, hintsLeft: HINTS_PER_LEVEL, hinted: null, seconds: 0, done: false };
 }
 
 // The target a click at (x, y) lands on, if any: anything within its drawn size plus a small allowance for fingers.

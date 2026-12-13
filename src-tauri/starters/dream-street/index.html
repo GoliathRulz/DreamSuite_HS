@@ -39,6 +39,7 @@
         <fieldset class="scenes"><legend>Scene</legend>
           <label class="pick"><input type="radio" name="scene" value="space" checked> <span>Space Base</span></label>
           <label class="pick"><input type="radio" name="scene" value="street"> <span>Night Street</span></label>
+          <label class="pick"><input type="radio" name="scene" value="sea"> <span>Deep Sea</span></label>
         </fieldset>
         <p id="t-story" class="story"></p>
         <div class="row">
@@ -48,14 +49,25 @@
         </div>
         <p id="t-rooms" class="hint"></p>
         <button type="submit" class="go">Play</button>
+        <a id="vr-link" class="go go--alt vrgo" href="vr.html" hidden>Play in VR</a>
+        <div id="desk-save" class="desk" hidden>
+          <button type="button" id="desk-continue" class="go go--alt">Continue my saved game</button>
+          <p id="desk-save-note" class="hint">Your saved game opens with Windows Hello, so only you can open it.</p>
+        </div>
       </form>
     </section>
   </main>
   <footer>
+    <aside id="desk-update" class="update" hidden role="status">
+      <span id="desk-update-text"></span>
+      <button type="button" id="desk-update-go">Install with Windows Hello</button>
+      <button type="button" id="desk-update-later">Later</button>
+    </aside>
     <p id="say" class="say" role="status" aria-live="polite"></p>
     <h2 class="sr">Things to find</h2>
     <ul id="finds" class="finds"></ul>
   </footer>
   <script type="module" src="src/game.js"></script>
+  <script type="module" src="src/desktop.js"></script>
 </body>
 </html>

@@ -28,7 +28,7 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 14px; border:
 form label { display: grid; gap: 4px; }
 input, select { color: var(--ink); background: #110b33; border: 1px solid rgba(143, 240, 228, .4); border-radius: 10px; padding: 8px 10px; min-height: 48px; box-sizing: border-box; }
 input[type="range"] { padding: 0; accent-color: var(--line); }
-.scenes { display: flex; gap: 8px; border: 0; padding: 0; margin: 0 0 8px; }
+.scenes { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0 0 8px; }
 .scenes legend { margin-bottom: 4px; }
 .pick { position: relative; flex: 1; display: flex; min-height: 48px; align-items: center; gap: 8px; padding: 10px; border: 1px solid rgba(143, 240, 228, .4); border-radius: 12px; cursor: pointer; }
 .pick:has(input:checked) { border-color: var(--line); background: rgba(143, 240, 228, .12); }
@@ -46,6 +46,11 @@ footer { padding: 6px 12px 10px; min-width: 0; }
 .find__pic--done { opacity: .45; }
 .find--done { color: var(--good); border-color: var(--good); text-decoration: line-through; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* The desktop app's parts: Continue on the title card, the update line above the find list. */
+.go--alt { background: #3a2d63; color: var(--ink); border: 1px solid var(--line); }
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.update[hidden] { display: none; }
+#desk-update-text { flex: 1 1 12em; }
 /* Touch screens: every button is at least 48 px both ways, the size a finger hits first time. */
 @media (pointer: coarse) {
   button { min-height: 48px; min-width: 48px; }
@@ -68,3 +73,14 @@ footer { padding: 6px 12px 10px; min-width: 0; }
   .finds { flex-wrap: nowrap; overflow-x: auto; }
   footer { padding: 2px 8px 4px; }
 }
+/* The VR page (vr.html): a plain page with Enter VR; the game itself shows in the headset. */
+.vrmain { max-width: 44rem; margin: 0 auto; padding: 24px 16px; }
+.vrmain canvas { display: block; width: 100%; height: 12rem; border-radius: 12px; background: #100c2a; }
+.vrmain .row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.vrmain a.go { display: inline-flex; align-items: center; text-decoration: none; }
+#vr-link[hidden], #enter-vr[hidden] { display: none; }
+/* The VR page scrolls instead of clipping, and stays short on a phone held sideways (inside the safe area). */
+body.vrpage { display: block; overflow: auto; height: auto; min-height: 100dvh; }
+@media (max-height: 500px) { .vrmain { padding-top: 8px; } .vrmain canvas { height: 5rem; } .vrmain .row { margin: 8px 0; } }
+.vrmain .go { width: auto; padding: 0 20px; }
+.vrgo { display: flex; align-items: center; justify-content: center; text-decoration: none; border-radius: 12px; }

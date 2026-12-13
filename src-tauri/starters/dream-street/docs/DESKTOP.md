@@ -1,0 +1,73 @@
+# Your own desktop app, with updates only you can sign
+
+**In short:** you turn {{NAME}} into a Windows app that updates itself. You make your own signing key, keep its secret
+half to yourself, and put its public half in the app. From then on your installed app accepts an update only when
+your key signed it, and only after you confirm with Windows Hello. Each step below says what to do and why.
+
+## Why an app that updates itself needs a key
+
+An app that installs updates on its own is a door into your computer: whoever can hand it an "update" can run their
+code there. So the app must be able to tell your updates from anybody else's. It does that with a signature: when you
+release, your secret key signs the installer, and the app checks the signature with the public key it carries. A
+changed file, a file from someone else, or a file signed with another key is refused before it runs.
+
+## Step 1: make your own key (on your own computer)
+
+```
+npx @tauri-apps/cli signer generate -w %USERPROFILE%\.tauri\{{ID}}.key
+```
+
+Pick a password. **Why on your computer:** the secret half must never pass through a chat, an AI agent, an email or a
+file in the repository. Whoever holds it can sign updates that every copy of your app will install. **Why your own:**
+a key shared with anyone else (a classmate, a template, the course) lets them update your app.
+
+## Step 2: give the secret half to your repository's release machine only
+
+In your repository: Settings > Secrets and variables > Actions > New repository secret. Add
+`TAURI_SIGNING_PRIVATE_KEY` (the whole contents of the `.key` file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+**Why secrets:** GitHub hands a secret only to workflows running in your repository, never shows it again, and hides
+it in logs. A pull request from a fork runs without secrets (the gate uses `pull_request`, never
+`pull_request_target`), so a stranger's change cannot read your key.
+
+## Step 3: put the public half in the app
+
+Open `{{ID}}.key.pub`, copy its one line into `src-tauri/tauri.conf.json` at `plugins.updater.pubkey` (it replaces
+`OWNER_PUBLIC_KEY_GOES_HERE`), commit it on a branch and land it by pull request.
+
+**Why it is safe to share:** the public half can only check signatures, never make them. It is built into every
+installer, so the app knows whose updates to trust before it ever goes online.
+
+## Step 4: release, install, then release again
+
+Actions > desktop > Run workflow. It runs every test on Windows, builds the installer, signs it, publishes a
+prerelease and writes `latest.json` on the release tagged `updater`. Install that build. Then change something small
+(a new line the crew says), land it, and run the workflow again. Open your installed app: a line says the new version
+is ready. Press **Install with Windows Hello**.
+
+**Why the update address is your repository:** the workflow writes your repository's own releases into the app, so
+your copy never listens to anyone else's. **Why Windows Hello before installing:** the signature proves where the
+update came from; Hello proves the person at the computer wants it now.
+
+## Step 5: see what the app refuses
+
+Read `src-tauri/capabilities/main.json` and the test `every_command_is_listed_and_allowed_and_no_core_permission_is_given`
+in `src-tauri/src/lib.rs`. The game page may ask the app for five things and nothing else: no files, no shell, no
+network, no updater. **Why:** the page is the part most likely to have a bug; giving it no power means a bug there
+cannot reach your computer. The saved game (`src-tauri/src/save.rs`) is sealed under a key only your Windows Hello can
+unlock, and a save changed outside the app is refused.
+
+## Step 6: lock the door on GitHub
+
+- Settings > Rules > Rulesets > New branch ruleset on `main`: require a pull request; block force pushes and deletions.
+- Settings > Actions > General: require approval for workflows from all outside contributors.
+- Settings > Collaborators: only people you trust with your releases.
+
+**Why:** only people with write access can change your repository, and these settings make sure even their changes go
+through the checks first, while strangers can only suggest changes by pull request.
+
+## If you lose the key
+
+Every installed copy keeps trusting the old public key, so they cannot update to a build signed with a new one. Make a
+new key, put its public half in the app, and ask everyone to install that build by hand once. Keep a copy of the key
+somewhere safe and offline (not in the repository).

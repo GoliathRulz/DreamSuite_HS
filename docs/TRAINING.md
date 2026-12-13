@@ -227,12 +227,18 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 > **In short:** launch the Dream Street starter, play it, change it, and let the device review prove it still works on
 > a phone, a tablet and a computer.
 
-1. In **Missions**, in the open bay, pick **Dream Street**, name it and press **Launch it**. Then **Set it up**: the
-    setup adds the device review (`check:devices`) because the game has a screen.
+1. Press **Initiate Setup Project** (setup screen or **Menu**). Answer the questions: name, 5 levels, Pilot, a theme
+    (Space Base, Night Street or Deep Sea), the music, jokes and how busy. Type your 2FA Auth Code. Read each step's
+    window before you press **Continue**: it says what the app just did and what comes next. The setup adds the device
+    review (`check:devices`) because the game has a screen, and the first test runs every check. (The old way still
+    works: Missions, open bay, Dream Street, **Launch it**, then **Set it up**.)
 2. In the mission folder run `npm run serve` and open http://127.0.0.1:49212/. Type a name, pick a scene and press
     **Play**. Find Samantha and the robot: they hide in every level. Zoom in on a room and listen: its sounds get louder.
-3. Run `npm i -D playwright && npx playwright install chromium` once, then `npm run check:devices`. It looks at the
-    title, Space Base and Night Street screens on 14 devices and should report 0 problems.
+    Clear every level: the last one says **Mission complete!**. Your answers live in `src/mission.js`; change one, such
+    as `levels: 3`, and reload.
+3. The setup already installed the tools and the test browser. Run `npm run check:devices`. It looks at the title,
+    Space Base, Night Street and Deep Sea screens on 14 devices and should report 0 problems. `npm run playtest:game`
+    lets the kit's play tester play it and count finds, misses and levels.
 4. Make a branch and break it on purpose: in `style.css` change the page's `font: 16px/1.4` to `13px/1.4`. Run
     `npm run check:devices` again: the iPhones now report that typing in the name box would zoom the whole page
     (iPhone does that below 16 px). Put it back.
@@ -240,10 +246,58 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     `npm run harness:check`, and open a pull request. The public example is https://github.com/GoliathRulz/Dream_Street,
     where the first gate run caught a missing browser and the desktop app with signed updates came next.
 
+## Lesson 10: Dream Street on your desktop, updates only you can sign (45 minutes)
+
+> **In short:** turn your Dream Street into a Windows app that updates itself, with your own signing key, and learn
+> why each safety step is there. Needs a GitHub repository linked to the mission and Windows Hello on your PC.
+
+1. Open `docs/DESKTOP.md` in your mission folder and read "Why an app that updates itself needs a key".
+2. Make your own key on your own computer (step 1 there). Never paste it into a chat or an AI agent, and never commit
+    it: whoever holds it can update every copy of your app.
+3. Add the two Actions secrets to your repository (step 2), and the public key to `src-tauri/tauri.conf.json` on a
+    branch, landed by pull request (step 3). The harness checks the desktop page with `check:desktop`.
+4. Run the desktop workflow (Actions > desktop > Run workflow) and install the build from your Releases page. Press
+    **Turn on saving with Windows Hello**, clear a level, close the app and open it again: **Continue my saved game**
+    asks Windows Hello first.
+5. Change one small thing, land it, run the workflow again, and open your installed app: press **Install with
+    Windows Hello** on the update line and watch it restart on the new version.
+6. Turn on the GitHub settings in step 6 of `docs/DESKTOP.md`, and say in your own words why a stranger's pull
+    request cannot read your key.
+
+## Lesson 11: Add VR and play Dream Street in a headset (20 minutes, optional)
+
+> **In short:** turn VR on with the Add VR wizard, let the app wire Dream Street's VR view into the checks, and play it.
+> Skip this lesson if you have no headset: nothing else depends on it.
+
+1. If you said no to VR on first start, open the **Menu** and press **Add VR**. Read its three pages and press
+    **Turn VR on**. The VR test yard appears in the side menu.
+2. With Dream Street on board, the wizard puts back its VR view (`vr.html`, `src/vr.js`, `harness.vr.json`) and adds
+    `check:vr` to its checks. You type nothing.
+3. Open the VR test yard: it lists the page `dream-street-vr` and every check the kit plays on its stand-in Quest 3
+    and Vision Pro. Run `npm run check:vr` in the mission (or let the next run do it); all must-pass checks should pass.
+4. With a Quest 3 joined to your PC by Meta Horizon Link or Air Link (WebXR needs Link; Mixed Reality Link only shows
+    screens), run `npm run serve`, open http://127.0.0.1:49212/vr.html in Chrome or Edge on the PC and press
+    **Enter VR**. (Not yet tried on a real headset by us: the kit's stand-ins pass, the lenses are yours to check.) The level lies on a table in front of you: point and pull the trigger (or pinch) on a thing to
+    find it. Squeeze to grab and move the table or the menu; the left stick slides it, the right stick turns.
+5. Turn VR off again in Settings if you like: the screens hide, nothing is deleted, and the VR parts keep updating.
+
+## Lesson 12: Spread the studio over your screens (10 minutes)
+
+> **In short:** pop sections out onto other monitors, and open the Amazing3D Studio in windows of its own.
+
+1. On Home press **Pop out** at the top right of the banner. Drag the new window to another monitor, or pick a
+    **Screen** in its bar and press **Fill that screen**. Do the same for the Logic map and Runs.
+2. In a popped window, try a button that changes something (on Missions, **Approve start-up**): it says the window only
+    shows. Press **Open in main window**: the main window comes forward on the same section. Keys and vault, Setup,
+    Settings and the Admin never pop out.
+3. Turn on Amazing3D in **Menu, Optional installs**, then press **Menu, Amazing3D Studio**. Open a second studio window
+    from the Amazing3D section and send it to another screen.
+4. Lock the app from the toolbar: every popped window and studio window hides. Open the lock: they come back.
+
 ## Finished
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
-each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, and prove one game works on every device. Next: the Harness Kit's own guides in a project's `harness/` folder,
+each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, prove one game works on every device, ship a desktop app that only your own key can update, add VR when you have a headset, and spread the studio over all your screens. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## A note for cloud machines

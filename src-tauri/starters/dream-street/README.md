@@ -2,7 +2,7 @@
 
 {{PURPOSE}}
 
-**In short:** a hidden object game. Pick a Space Base or a Night Street, then find everything on the list in a huge,
+**In short:** a hidden object game. Pick a Space Base, a Night Street or a Deep Sea Station, then find everything on the list in a huge,
 busy scene full of little characters doing their jobs. Two special guests hide in every level: Samantha and the
 DreamSuite robot. It is a DreamSuite starter mission, and its lesson is that one game must work on every screen size.
 
@@ -16,14 +16,37 @@ You need Node.js 22 or newer.
 - `npm run serve` serves the game on http://127.0.0.1:49212/ (this computer only). Open it in a browser and play:
   tap or click a thing to find it, drag to move around, pinch, scroll or use the + and - buttons to zoom.
 
+## The desktop app
+
+**In short:** the same game as a Windows app that updates itself safely. Your saved game opens only with your
+Windows Hello, and an update installs only when it carries the owner's signature and you confirm with Windows Hello.
+
+- Make it yours first: [docs/DESKTOP.md](docs/DESKTOP.md) walks you through your own signing key and your first
+  release, and says why each step matters.
+- Then install from your repository's Releases page.
+- **Saving:** on the title card press *Turn on saving with Windows Hello* (later *Continue my saved game*). Each
+  level you clear is saved, sealed with a key that only this computer's Windows Hello can unlock.
+- **Updates:** when a newer version is out, a line above the find list says so. *Install with Windows Hello*
+  installs it and restarts; *Later* keeps playing.
+- To build it yourself: `npm run desktop:dev` (needs Rust and the Tauri prerequisites), `npm run desktop:build`.
+
+How updates are kept safe is in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md); how a release is made is in
+[docs/CI-CD.md](docs/CI-CD.md).
+
 ## What you choose on the title screen
 
 Your choices change the game you get, so every student's Dream Street is different:
 
 - **Your name** seeds the scene: the same name always builds the same base or street.
-- **Scene:** Space Base (decks and rooms, spacemen floating outside) or Night Street (shops, windows and roofs).
+- **Scene:** Space Base (decks and rooms, spacemen floating outside), Night Street (shops, windows and roofs) or Deep
+  Sea Station (rooms under a glass dome, divers, octopus, crabs and kelp outside).
 - **Story, mood, level of play, colour and how many rooms:** these change the story text, the music, how many things
   you hunt and how close together they sit.
+- **`src/mission.js`:** the answers DreamSuite's Initiate Setup Project wrote (theme, music, difficulty, 3, 5 or 8
+  levels, crew jokes, how busy, VR on or off). Clear the last level and the game says Mission complete.
+- **VR:** `vr.html` puts the level on a table in your headset: point and pull the trigger (or pinch) to find a thing,
+  squeeze to grab and move the table or the menu. `npm run check:vr` plays it on the kit's stand-in Quest 3 and
+  Vision Pro. `npm run playtest:game` lets the kit's play tester play the flat game and count finds and misses.
 
 ## The lesson: one game, every device
 

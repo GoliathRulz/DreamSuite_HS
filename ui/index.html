@@ -6,6 +6,7 @@
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="samantha.css">
+  <script src="popguard.js" defer></script>
   <script src="avatar.js" defer></script>
   <script src="robot.js" defer></script>
   <script src="avalon/avalon.js" defer></script>
@@ -16,6 +17,7 @@
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
   <script src="missions.js" defer></script>
+  <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
   <script src="carriers.js" defer></script>
   <script src="tech.js" defer></script>
@@ -58,6 +60,9 @@
           <button type="button" role="menuitem" id="vault-open" aria-haspopup="dialog">Key vault</button>
           <button type="button" role="menuitem" id="opt-change" aria-haspopup="dialog">Optional installs</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
+          <button type="button" role="menuitem" id="menu-initiate">Initiate Setup Project</button>
+          <button type="button" role="menuitem" id="menu-vr-add" class="novr-only">Add VR</button>
+          <button type="button" role="menuitem" id="menu-a3d" class="a3d-only">Amazing3D Studio</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
           <button type="button" role="menuitem" id="menu-uninstall" aria-haspopup="dialog">Uninstall</button>
         </div>
@@ -85,7 +90,7 @@
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-quality" data-grp="quality"><span>Quality</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-quality">
         <button type="button" class="nav__b" data-go="a3d" data-tone="lav" title="Amazing3D"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><span class="nav__l">Amazing3D</span></button>
-        <button type="button" class="nav__b" data-go="vr" data-tone="teal" title="VR test yard"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2z"/><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2zM8 12h.01M16 12h.01"/></svg></span><span class="nav__l">VR test yard</span></button>
+        <button type="button" class="nav__b vr-only" data-go="vr" data-tone="teal" title="VR test yard"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2z"/><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2zM8 12h.01M16 12h.01"/></svg></span><span class="nav__l">VR test yard</span></button>
         <button type="button" class="nav__b" data-go="reactor" data-tone="lav" title="Reactor"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 3l8 5v8l-8 5-8-5V8zM12 8v8M8 10l8 4M16 10l-8 4"/></svg></span><span class="nav__l">Reactor</span></button>
         <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
         <button type="button" class="nav__b" data-go="rules" data-tone="lav" title="Rules"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h9l3 3v15H6z"/><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4"/></svg></span><span class="nav__l">Rules</span></button>
@@ -125,6 +130,7 @@
       <div class="popbar" id="popbar" hidden>
         <label>Screen <select id="pop-screen"></select></label>
         <button type="button" class="ghost" id="pop-fill">Fill that screen</button>
+        <button type="button" class="ghost" id="pop-main">Open in main window</button>
         <span class="hint" id="pop-msg" role="status"></span>
       </div>
       <p class="error" id="pop-err" role="alert" hidden></p>
@@ -174,6 +180,8 @@
           </div>
         </div>
         <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
+        <!-- Initiate Setup Project (Goliath, 2026-12-13): the guided way, every step done by the app and confirmed. -->
+        <div class="next-act ini-cta"><p class="next-act__t"><strong>New here?</strong> Initiate Setup Project asks four quick questions and sets up Dream Street, your test project, by itself: each step shows what it did.</p><button type="button" class="go" id="ini-open">Initiate Setup Project</button></div>
         <!-- One next action, picked from where setup stands (usability review, 2026-12-12; built 2026-12-13). -->
         <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
         <dl class="facts">
@@ -486,8 +494,8 @@
           </div>
           <div class="dv-grid" id="dv-grid"></div>
           <div class="dv-pager"><button type="button" class="ghost" id="dv-prev">Back</button><span id="dv-page"></span><button type="button" class="ghost" id="dv-next">Next</button></div>
-          <h3 id="dv-vr-h" hidden>Headsets (VR checks)</h3>
-          <div class="dv-grid" id="dv-vr"></div>
+          <h3 id="dv-vr-h" class="vr-only" hidden>Headsets (VR checks)</h3>
+          <div class="dv-grid vr-only" id="dv-vr"></div>
         </div>
       </section>
       <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
@@ -540,7 +548,7 @@
               <label>Show <select id="lm-only"><option value="">Every suite</option><option value="run">This run only</option><option value="fail">Failed, with their links</option></select></label>
               <label class="dv-only"><input type="checkbox" id="lm-shares" checked> Shared files links</label>
             </div>
-            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">Space view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button><button type="button" class="ghost" id="lm-full">Full screen</button><button type="button" class="ghost" id="lm-vr" hidden>Enter VR</button></div>
+            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">Space view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button><button type="button" class="ghost" id="lm-full">Full screen</button><button type="button" class="ghost vr-only" id="lm-vr" hidden>Enter VR</button></div>
           </div>
           <ul class="pt-legend" id="lm-legend"></ul>
           <div class="pt-3d lm-3d" id="lm-3d-box">
@@ -605,6 +613,14 @@
       </section>
       <section class="view cv" data-view="a3d" aria-labelledby="h-a3d" hidden>
         <h2 class="sr" id="h-a3d">Amazing3D</h2>
+        <div class="card a3dc a3d-only" id="a3dc">
+          <h3>Amazing3D Studio on this computer</h3>
+          <p class="tl" id="a3dc-sum">In short: the studio runs here, from the Amazing3D copy the app checked, in up to four windows you can put on any screen.</p>
+          <div class="a3dc__wins" id="a3dc-wins"></div>
+          <p class="hint">Updates come like every other part: signed Amazing3D releases install from the updates banner on Home (or by themselves with self-patching on), and the studio uses the new copy the next time a window opens. It shows the boarded mission's models and only reads them.</p>
+          <p class="hint" id="a3dc-msg" role="status"></p>
+        </div>
+        <p class="hint noa3d-only">The Amazing3D Studio client comes with the optional part Amazing3D: turn it on in Menu, Optional installs.</p>
         <div class="cv__root" id="cv-a3d"></div>
       </section>
       <section class="view cv" data-view="vr" aria-labelledby="h-vr" hidden>
@@ -943,13 +959,17 @@
         </div>
           <div class="card form set-wide">
             <h3>3D and VR</h3>
+            <p class="tl novr-only">VR is off on this computer, so its screens and buttons are hidden; they still update with every release. <button type="button" class="go" id="vr-add">Add VR</button></p>
+            <p class="tl vr-only">VR is on. <button type="button" class="ghost" id="vr-off">Turn VR off</button> (hides the headset screens again; nothing is deleted)</p>
             <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
             <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
+            <div class="vr-only">
             <label class="switch"><input type="checkbox" id="set-vr"> VR mode</label>
             <p class="tl">In short: a headset layout for Meta Quest 3 through Windows Mixed Reality Link.</p>
             <p class="hint">For a Meta Quest 3 showing this computer through Windows Mixed Reality Link, whose virtual screens Windows treats as real screens. On: bigger text and buttons for reading in the headset, charts open in 3D (drag to spin them with the mouse or the controller's pointer), and <strong>Spread to screens</strong> sends Gate health, the Logic map and the Play tester to a screen each. Off: the normal desk layout.</p>
             <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
             <p class="hint" id="vr-msg" role="status"></p>
+            </div>
           </div>
       </section>
       <section class="view help" data-view="help" aria-labelledby="help-h" hidden>
@@ -1273,6 +1293,32 @@
   </dialog>
   <!-- Optional parts (Goliath, 2026-12-11: "on install it should ask you what optional packages you want installed").
        Asked on the first run; changed later from Optional installs. Choosing records the wish; nothing installs here. -->
+  <dialog class="about vault ini" id="ini-dlg" aria-labelledby="ini-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="ini-h">Initiate Setup Project</h2>
+    </div>
+    <div id="ini-body" class="ini__body" aria-live="polite"></div>
+    <div class="about__actions" id="ini-actions"></div>
+  </dialog>
+  <dialog class="about vault" id="vrq-dlg" aria-labelledby="vrq-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="vrq-h">Do you have a VR headset?</h2>
+    </div>
+    <p class="tl">In short: say yes if you have a headset (such as a Meta Quest 3) you will use with this computer. Say no and everything about headsets stays out of your way.</p>
+    <p class="hint">With no, the VR test yard, VR mode and the Enter VR buttons are hidden, and no VR pages are added to your missions. They still update with every release, so Add VR (in Settings or the Menu) turns them on any time.</p>
+    <div class="about__actions"><button type="button" class="go" id="vrq-yes">Yes, I have one</button><button type="button" class="ghost" id="vrq-no">No, not now</button></div>
+  </dialog>
+  <dialog class="about vault" id="vra-dlg" aria-labelledby="vra-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="vra-h">Add VR</h2>
+    </div>
+    <p id="vra-t"></p>
+    <p class="ini__ok" id="vra-out" role="status"></p>
+    <div class="about__actions"><button type="button" class="go" id="vra-next">Next</button><button type="button" class="ghost" id="vra-back">Back</button><button type="button" class="ghost" id="vra-close">Close</button></div>
+  </dialog>
   <dialog class="about vault" id="opt-dlg" aria-labelledby="opt-h">
     <div class="about__head">
       <img src="mark.svg" alt="" width="36" height="36">

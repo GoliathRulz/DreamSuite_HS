@@ -3,7 +3,7 @@
 //! user can drag to any screen or send there from its header. Windows Mixed Reality Link shows a Meta Quest 3's
 //! virtual screens to Windows as real monitors, so the same windows go into the headset.
 //!
-//! Only the sections listed here pop out, each in at most one window labelled `pop-<section>`; the page names a
+//! Every section but Keys and vault, Setup, Settings and the Admin pops out (VIEWS), each in at most one window labelled `pop-<section>`; the page names a
 //! section, never a path or an address. A popped window loads the app's own page and may move only within it. It holds
 //! the read-only permissions of its section (capabilities/popout.json), never a key, the vault, setup or the lock's
 //! settings. Where each window was is kept in settings.json and used again only when it still lies on a screen.
@@ -14,10 +14,16 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The sections that pop out: the ones that only show things.
-pub const VIEWS: [(&str, &str); 7] = [
-    ("gate", "Gate health"), ("rel", "Releases"), ("pc", "This machine"), ("play", "Play tester"),
-    ("map", "Logic map"), ("devices", "Device review"), ("rules", "Rules"),
+/// The sections that pop out (Goliath, 2026-12-13: every section gets a Pop out). A popped window only shows: its
+/// buttons that change something send the user to the main window. Keys and vault, Setup, Settings and the Admin
+/// never pop out: they hold the vault, the setup code and the lock's settings, which stay in the one main window so
+/// they never show on a second screen or a headset's screen.
+pub const VIEWS: [(&str, &str); 23] = [
+    ("home", "Home"), ("missions", "Missions"), ("runs", "Runs"), ("line", "The line"), ("suites", "Suites"),
+    ("speed", "Speed"), ("team", "Team board"), ("chan", "Channels"), ("reactor", "Reactor"), ("vr", "VR test yard"),
+    ("a3d", "Amazing3D"), ("gate", "Gate health"), ("rel", "Kit releases"), ("pc", "This machine"),
+    ("play", "Play tester"), ("map", "Logic map"), ("devices", "Device review"), ("rules", "Rules"), ("data", "Data"),
+    ("tech", "Catalogue"), ("sec", "Security"), ("brief", "Mission Briefing"), ("help", "Help"),
 ];
 
 /// The window label for a section, or an error for anything not on the list.
@@ -86,7 +92,8 @@ mod tests {
     #[test]
     fn only_listed_sections_pop_out() {
         assert_eq!(label("gate").unwrap(), "pop-gate");
-        for bad in ["", "keys", "settings", "setup", "../x", "gate?x", "pop-gate", "admin"] { assert!(label(bad).is_err(), "{bad}"); }
+        for bad in ["", "keys", "settings", "setup", "../x", "gate?x", "pop-gate", "admin", "run"] { assert!(label(bad).is_err(), "{bad}"); }
+        assert_eq!(VIEWS.len(), 23);
     }
 
     #[test]
@@ -108,7 +115,7 @@ mod tests {
         let ok = ["core:event:default", "core:window:default", "allow-app-info", "allow-kit-releases", "allow-kit-rules",
             "allow-gate-stats", "allow-devices-view", "allow-devices-shot", "allow-playtest-view", "allow-playtest-run",
             "allow-playtest-shot", "allow-logicmap-view", "allow-drive-space", "allow-machine-health", "allow-lock-status",
-            "allow-screens-list", "allow-popout-place", "allow-console-view"];
+            "allow-screens-list", "allow-popout-place", "allow-console-view", "allow-home-view", "allow-needs-view", "allow-missions-list", "allow-contract-list", "allow-comms-view", "allow-data-view", "allow-security-view", "allow-health-view", "allow-tech-view", "allow-mission-releases", "allow-mission-stack-view", "allow-rule-note-list", "allow-speech-status", "allow-updates-installed", "allow-popout-back"];
         for p in cap["permissions"].as_array().unwrap() { assert!(ok.contains(&p.as_str().unwrap()), "{p}"); }
     }
 

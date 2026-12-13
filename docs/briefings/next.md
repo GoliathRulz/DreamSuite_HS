@@ -1,29 +1,37 @@
 ---
 version: next
 date: 2026-12-13
-codename: Test Flight
-base: c51ab955c4d2d52db115730d0e2e922f40670754
+codename: Initiate
+base: 2583b323eda9c535f15e4104fd16a23f244c6c75
 ---
 ## Summary
-A fourth starter mission, Dream Street (a hidden object game for every screen), automated screen tests for every screen, a green status bar for Windows Hello, and clearer 2FA Auth Code messages.
+One button sets up the test project: Initiate Setup Project asks about scope, three themes and fun extras, then makes Dream Street, sets it up and runs its first test, with a window after every step. VR is now optional, the Reactor and VR checks set themselves up, and Dream Street's second part turns it into a Windows app signed with the student's own key.
 
 ## What's new
-- Dream Street starter mission (owner's ask, 2026-12-13): a hidden object game in a busy Space Base or Night Street, with little crew at their jobs, distractions, aliens and spacemen, synthesised music and sounds that grow louder as you zoom in, and Samantha and the robot hidden in every level. What the student types on the title screen changes the place, the story, the music and the difficulty. Its lesson is one game that works on every device: it arrives with a device review of three screens on 14 devices, passing. Pick it in the open bay of Missions. Its public repository, made the same way: https://github.com/GoliathRulz/Dream_Street
-- Screen test (`npm run test:screens`, also part of `npm test` and the Windows build, in Microsoft Edge): every screen in the side menu, empty and full of sample data, at the default and the smallest window size, plus all 11 pop-out windows. It fails on a script error, a screen that does not show, sideways scrolling, a missing value shown as a word on screen, a button with no name, or a chart screen with no chart.
-- Keys and vault: the Windows Hello state is a status bar with a light, green when on (owner's ask, 2026-12-13).
+- **Initiate Setup Project** (setup screen and Menu; owner's ask, 2026-12-13: "a button ... Initiate Setup Project ... a series of questions about the scope and some fun stuff ... option of three themes"): name, 3, 5 or 8 levels, Cadet, Pilot or Commander, Space Base, Night Street or Deep Sea, music, jokes, how busy and (with VR) a VR view; then the app makes the mission, sets it up, commits on a branch, installs the tools, gets the test browser and runs the full first check. Each step ends in a Done or Not done window with its last lines, what comes next or what to do; Stop here and Carry on later.
+- **VR is optional** (owner, 2026-12-13): asked on first start; with no VR the VR test yard, VR mode and the headset parts stay hidden until the **Add VR** wizard (Menu or Settings). The VR parts still update; the 3D views stay for everyone.
+- **Nothing to type for the Reactor or VR checks**: Set it up and those screens start the Reactor tables from the kit's seed and wire any page with an Enter VR button into `check:vr` (only files that are missing are written).
+- **Pop out on every section** (owner's ask, 2026-12-13): 23 sections open in windows of their own for several monitors; Keys and vault, Setup, Settings and the Admin stay in the main window. A popped window only shows; **Open in main window** brings the main window forward on the same section.
+- **Amazing3D Studio on your computer** (owner's ask, 2026-12-13: "a client on the machine ... operate and update locally like everything else ... multi-monitor support"): with Amazing3D on, Menu, Amazing3D Studio opens the studio in up to four windows, each on any screen, served by the app itself from the signed, checked Amazing3D copy (no server, no sign-in, read only).
+- **Dream Street**: a third theme, Deep Sea Station (divers, pearls, octopus, crabs, kelp), the player's answers in `src/mission.js`, a Mission complete screen, a VR view (`vr.html`: the level on a table, point and pull or pinch to find, grab to move) and a play tester script (`npm run playtest:game`).
+- The Dream Street starter now carries a Windows desktop app (Tauri 2): a saved game sealed so only the student's Windows Hello opens it, and updates that install only when signed with the student's own key and confirmed with Windows Hello. The page may ask the app for five things and nothing else.
+- docs/DESKTOP.md in the mission: make your own key, keep the secret half to yourself, put the public half in the app, release, update, and lock the repository, each step with its reason (owner's ask, 2026-12-13: "They need to do it for their own and be taught why").
+- Training lesson 10, help and Samantha's lines for it.
 
 ## Changes to earlier features
-- A refused 2FA Auth Code when opening the vault now says so ("That 2FA Auth Code did not match") or says it was already used and to wait for the next one, instead of the plain "That did not match". A wrong passphrase keeps its own message. Every refusal still counts toward the wait after wrong tries.
-- The robot's visits on console screens used the screen's name as a picture (bot/runs.webp, not there); it now flies in waving. Found by the screen test.
+- A starter may now carry .ico pictures (byte for byte, like .webp and .png).
+- The desktop workflow writes the repository it runs in as the app's one update address, so a copy built from a fork updates only from that fork.
 
 ## How it was validated
-- `npm test`: briefing, starters and code-docs checks, the screen test (all screens pass) and the Rust tests (new: a reused code is named as used; the Dream Street mission goes through the harness: set up with the real kit, a harmless change passes the precheck and a change that stops Samantha and the robot hiding is caught).
-- Dream Street on GitHub: the mission was written by the app's own code, pushed, and two changes went through branch, precheck, pull request and gate; its first gate run caught a missing browser for the device review (fixed there; owed in the kit's gate template).
-- Owner on Windows, 0.1.52: Windows Hello PIN opened the vault; all agents connected and showed green.
+- Dream Street's VR view: the kit's VR runner on its stand-in Quest 3 and Vision Pro, 48 passed, 0 failed, 9 skipped. Its 16 game tests pass.
+- Initiate's Rust tests: the answers are refused outside their lists, `src/mission.js` is written, VR files are left out when VR is off and put back by Add VR.
+- `npm test`: briefing, starters and code-docs checks, the screen test and the Rust tests; the Dream Street harness run now also runs the desktop check.
+- The mission written by the app's own code: its 15 game tests, check:desktop and its 5 Rust tests (saved game seal, changed save refused, only real levels saved, file on disk, the window's permissions, policy and update address) pass.
 
 ## Quality check
-- The screen test serves only ui/ (paths outside are refused) and mocks the bridge; it never reaches Rust, keys or the network. Playwright 1.63.0 (Apache-2.0) is a dev dependency only, not shipped in the app.
+- Keys: the student makes the key on their own computer; it goes only into their repository's Actions secrets; the app carries only the public half. Fork pull requests run without secrets.
 
 ## Known issues
-- Kit fixes found by the Dream Street run are owed in the Harness Kit: the device review's own server turns "/" into index.html/index.html (the starter lists /index.html instead), and the gate template does not install the browser the device review needs.
-- The screen test proves the screens draw; it does not press every button through to Rust. The Windows checklist covers the two together.
+- The Amazing3D Studio windows and pop-out windows on several real monitors are checked by hand on Windows.
+- The guided first test's install and check steps and the VR view in a real headset are checked by hand on Windows and a Quest 3.
+- Windows Hello and an update from one build to the next are checked by hand on Windows (they need a real PC).

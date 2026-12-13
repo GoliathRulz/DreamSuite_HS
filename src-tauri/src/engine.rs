@@ -399,18 +399,35 @@ const CONSOLE_VIEW: &str = include_str!("../engine/console-view.mjs");
 /// The sections the app's own Console screens may ask for; anything else is refused before Node starts.
 pub const CONSOLE_SECTIONS: [&str; 9] = ["runs", "suites", "speed", "line", "team", "chan", "reactor", "a3d", "vr"];
 
-/// One of the kit Console's or Admin's screens, read from the mission's own books by the kit's own code. Read only.
-pub fn console_view(node: &Path, kit: &Path, ws: &Workspace, section: &str) -> Result<serde_json::Value, String> {
+/// One of the kit Console's or Admin's screens, read from the mission's own books by the kit's own code. With do_wire
+/// (the main window only), the Reactor and VR screens first set up what is missing (wire); otherwise read only.
+pub fn console_view(node: &Path, kit: &Path, ws: &Workspace, section: &str, do_wire: bool, vr: bool) -> Result<serde_json::Value, String> {
     if !CONSOLE_SECTIONS.contains(&section) { return Err("pick a screen from the menu".into()); }
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
     // Amazing3D reads only the app's own kit, so it shows before a mission is boarded.
     let target = match ws.project() { Ok(t) => t, Err(_) if section == "a3d" => ws.root().to_path_buf(), Err(e) => return Err(e) };
+    // The Reactor and the VR test yard set themselves up before they are read, so nobody types a command for them.
+    let wired = if do_wire && (section == "reactor" || section == "vr") { Some(wire(node, kit, &target, vr)?) } else { None };
     let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), CONSOLE_VIEW.as_ref(), kit.as_os_str(), target.as_os_str(), section.as_ref()], ws.root())?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the screen gave no answer")?;
-    let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the screen could not be read: {e}"))?;
+    let mut v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the screen could not be read: {e}"))?;
     if let Some(e) = v.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }
+    if let (Some(w), Some(o)) = (wired, v.as_object_mut()) { o.insert("wired_by_app".into(), w); }
     Ok(v)
+}
+
+/// The app's own set-up of a mission's Reactor tables and VR checks (engine/wire.mjs), compiled in.
+const WIRE: &str = include_str!("../engine/wire.mjs");
+
+/// Seeds the mission's Reactor tables from the checked kit and wires its WebXR pages into check:vr, only where
+/// nothing is there yet and only inside the mission folder. VR is wired only when the user has VR on (the "vr"
+/// optional part); otherwise its pages are left as they are. Returns what it did and what it found.
+pub fn wire(node: &Path, kit: &Path, target: &Path, vr: bool) -> Result<serde_json::Value, String> {
+    let kit = dunce::simplified(kit);
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), WIRE.as_ref(), kit.as_os_str(), target.as_os_str(), (if vr { "vr-on" } else { "vr-off" }).as_ref()], target)?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the set-up of the Reactor and VR gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the set-up of the Reactor and VR could not be read: {e}"))
 }
 
 /// A carrier ask the page may make: plan the pull requests named, verify a carrier branch holds them, or name the next.
@@ -611,19 +628,19 @@ mod tests {
         assert_eq!(m["run"]["result"], serde_json::json!("fail"), "{m}");
         assert!(m["nodes"].as_array().unwrap().iter().any(|n| n["id"] == "check:unit" && n["state"] == "fail"), "{m}");
         // The app's own Runs, Suites and Line screens read the same two runs, the caught failure on top.
-        let r = console_view(&node, &kit, &ws, "runs").unwrap();
+        let r = console_view(&node, &kit, &ws, "runs", true, false).unwrap();
         assert_eq!(r["total"], serde_json::json!(2), "{r}");
         assert_eq!(r["runs"][0]["result"], serde_json::json!("fail"), "{r}");
         assert!(r["runs"][0]["suites"].as_array().unwrap().iter().any(|x| x["s"] == "check:unit" && x["r"] == "fail"), "{r}");
-        let su = console_view(&node, &kit, &ws, "suites").unwrap();
+        let su = console_view(&node, &kit, &ws, "suites", true, false).unwrap();
         assert!(su["suites"].as_array().unwrap().iter().any(|x| x["s"] == "check:unit" && x["fail"] == 1 && x["pass"] == 1), "{su}");
-        for s in ["speed", "line", "team", "chan", "reactor"] { console_view(&node, &kit, &ws, s).unwrap(); }
-        let vr = console_view(&node, &kit, &ws, "vr").unwrap();
+        for s in ["speed", "line", "team", "chan", "reactor"] { console_view(&node, &kit, &ws, s, true, false).unwrap(); }
+        let vr = console_view(&node, &kit, &ws, "vr", true, false).unwrap();
         assert!(vr["checks"].as_array().unwrap().len() > 30, "every VR check the kit plays");
         assert_eq!(vr["wired"]["config"], false); assert_eq!(vr["runs"].as_array().unwrap().len(), 0);
-        let a = console_view(&node, &kit, &ws, "a3d").unwrap();
+        let a = console_view(&node, &kit, &ws, "a3d", true, false).unwrap();
         assert!(a["rows"].as_array().unwrap().len() > 900, "the Amazing3D rules came back short");
-        assert!(console_view(&node, &kit, &ws, "../x").is_err());
+        assert!(console_view(&node, &kit, &ws, "../x", true, false).is_err());
         // The five measures come back with Gate health (kit P-44), each with its target.
         let g = gate_stats(&node, &kit, &ws).unwrap();
         assert_eq!(g["value"]["measures"].as_array().map(|a| a.len()), Some(5), "{g}");
@@ -661,7 +678,8 @@ mod tests {
         let text = std::fs::read_to_string(&cfg).unwrap();
         assert!(text.contains("check:devices"), "setup must add the device review: {text}");
         let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        v["suites"] = serde_json::json!(["check:unit"]);
+        assert!(text.contains("check:desktop"), "setup must add the desktop app's check: {text}");
+        v["suites"] = serde_json::json!(["check:unit", "check:desktop"]);
         std::fs::write(&cfg, serde_json::to_string_pretty(&v).unwrap()).unwrap();
         git(&target, &["add", "-A"]);
         git(&target, &["commit", "-q", "-m", "Dream Street, set up"]);

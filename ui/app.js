@@ -118,7 +118,7 @@
   }
   // Hooks up Home's buttons, tips and refresh timer.
   function wireHome() {
-    if (POP) return;
+    if (POP) { document.addEventListener('linetab', (e) => { if (e.detail === 'home') loadHome(); }); return; }
     loadHome();
     setInterval(() => { if (current === 'home' && !document.hidden) loadHome(); }, 60000);
     document.addEventListener('linetab', (e) => { if (e.detail === 'run') drawRun(); if (e.detail === 'home') { loadHome(); clearTimeout(factTimer); factTimer = setTimeout(botFact, 4000); } });
@@ -392,7 +392,8 @@
   // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
   // Help, What is coming next lists them. Their sections stay so an old saved place still opens honestly.
   const SOON = [];
-  const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'runs', 'line', 'suites', 'speed'];
+  // Every section pops out but Keys and vault, Setup, Settings and the Admin (popout.rs VIEWS; Goliath, 2026-12-13).
+  const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
   // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
@@ -1636,7 +1637,6 @@
     { id: 'resend', name: 'Email (Resend)', what: 'Sign-in and alert emails for your project', phase: 'Phase 3' },
     { id: 'ai-roles', name: 'AI roles', what: 'Reviewer and helper roles for your agents', phase: 'Phase 3' },
     { id: 'local-lane', name: 'Local model lane', what: 'LM Studio on your own machine, no cloud key', phase: 'Phase 3' },
-    { id: 'vr', name: 'VR checks', what: 'Headset tests for VR projects', phase: 'Phase 3' },
     { id: 'runner', name: 'Test runner', what: 'The gate\'s suites on a machine you pick', phase: 'Phase 3' },
     { id: 'speech', name: 'Samantha\'s speech engine', what: 'She can say anything, offline, in the same voice (about 470 MB)', phase: 'Settings' },
   ];
@@ -1673,7 +1673,8 @@
     dlg.addEventListener('cancel', (e) => { if (dlg.dataset.first) e.preventDefault(); });
     $('opt-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const ids = Array.from(document.querySelectorAll('#opt-list input:checked')).map((x) => x.value);
+      // VR is answered by its own question and the Add VR wizard, so the list keeps it as it was.
+      const ids = Array.from(document.querySelectorAll('#opt-list input:checked')).map((x) => x.value).concat(chosen.includes('vr') ? ['vr'] : []);
       try {
         chosen = await invoke('optional_set', { ids });
         dlg.close();
@@ -3002,13 +3003,43 @@
     setTab(['over', 'svc', 'self', 'os', 'runs', 'log'].includes(saved) ? saved : 'over');
   }
 
+  // THE AMAZING3D STUDIO CLIENT (a3d.rs; Goliath, 2026-12-13): the studio from the checked kit in up to four windows,
+  // each opened, brought forward or sent to a screen from here.
+  function wireA3d() {
+    if (POP) return;
+    // Draws one row per studio window: open or bring forward, a screen to send it to, and Fill that screen.
+    async function draw() {
+      let st; let screens = [];
+      try { st = await invoke('a3d_status'); } catch (err) { $('a3dc-msg').textContent = String(err); return; }
+      try { screens = await invoke('screens_list'); } catch (e) { screens = []; }
+      $('a3dc-sum').textContent = 'In short: Amazing3D ' + (st.version || '(version unknown)') + (st.signed_release ? ', the signed release you installed,' : ', the copy built into this app,') + ' runs here in up to ' + st.max + ' windows. ' + st.windows.filter(Boolean).length + ' open now.';
+      const rows = st.windows.map((open, i) => {
+        const n = i + 1; const row = document.createElement('div'); row.className = 'a3dc__win';
+        const t = document.createElement('strong'); t.textContent = 'Studio window ' + n + (open ? ' (open)' : '');
+        const b = document.createElement('button'); b.type = 'button'; b.className = n === 1 && !open ? 'go' : 'ghost'; b.textContent = open ? 'Bring it forward' : 'Open it';
+        b.addEventListener('click', async () => { $('a3dc-msg').textContent = ''; try { await invoke('a3d_open', { n }); draw(); } catch (err) { $('a3dc-msg').textContent = String(err); } });
+        const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Screen for studio window ' + n);
+        sel.replaceChildren(...screens.map((s) => new Option('Screen ' + (s.index + 1) + (s.primary ? ' (main)' : ''), String(s.index))));
+        if (screens.length > n - 1) sel.value = String(screens[n - 1].index);
+        const f = document.createElement('button'); f.type = 'button'; f.className = 'ghost'; f.textContent = 'Fill that screen'; f.disabled = !open || !screens.length;
+        f.addEventListener('click', async () => { $('a3dc-msg').textContent = ''; try { await invoke('a3d_place', { n, screen: Number(sel.value) }); } catch (err) { $('a3dc-msg').textContent = String(err); } });
+        row.append(t, b, sel, f); return row;
+      });
+      $('a3dc-wins').replaceChildren(...rows);
+    }
+    document.addEventListener('linetab', (e) => { if (e.detail === 'a3d') draw(); });
+    const m = $('menu-a3d');
+    if (m) m.addEventListener('click', () => { invoke('a3d_open', { n: 1 }).catch((err) => { go('a3d'); $('a3dc-msg').textContent = String(err); }); });
+  }
+
   // Starts a popped out window showing just one view.
   async function startPop(view) {
     document.body.classList.add('pop');
     vrApply();
     window.addEventListener('storage', (e) => { if (e.key === 'ds.set.vr') vrApply(); });
     document.title = 'DreamSuite: ' + VIEWS[view][0];
-    wireDevices(); wirePlay(); wireMap();
+    wireDevices(); wirePlay(); wireMap(); wireSec(); wireHome();
+    $('pop-main').addEventListener('click', () => { invoke('popout_back', { view }).catch((err) => { $('pop-msg').textContent = String(err); }); });
     if (view === 'rel') loadReleases();
     if (view === 'rules') loadRules();
     if (view === 'gate') loadGate();
@@ -3050,6 +3081,14 @@
       $('workspace').textContent = info.workspace;
       chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }
+    // VR is optional (Goliath, 2026-12-13): without the "vr" part every headset screen and button is hidden.
+    const vrHide = () => { document.body.classList.toggle('novr', !chosen.includes('vr')); document.body.classList.toggle('noa3d', !chosen.includes('amazing3d')); };
+    vrHide();
+    document.addEventListener('ds-vr', async () => { try { const i = await invoke('app_info'); chosen = i.optional || []; } catch (e) { /* keeps the last answer */ } vrHide(); });
+    document.addEventListener('ds-recheck', () => { check(); });
+    // A popped window's Open in main window: this window comes forward on that section (popout_back).
+    if (listen) listen('ds-goto', (e) => { if (POPS.includes(e.payload)) go(e.payload, true); });
+    window.DSOpenVault = openVault;
     $('recheck').addEventListener('click', check);
     $('runx-back').addEventListener('click', () => { const b = runBack; go(b.view, true); requestAnimationFrame(() => { $('stage').scrollTop = b.top; }); });
     wireShell();
@@ -3060,6 +3099,7 @@
     wirePlay();
     wireMap();
     wireSec();
+    wireA3d();
     if (!POP) { wireBot(); wireMission(); wireHome(); }
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
@@ -3144,6 +3184,7 @@
     const menu = $('menu');
     $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
     $('menu-setup').addEventListener('click', () => { menu.open = false; showSetup(); });
+    $('menu-initiate').addEventListener('click', () => { menu.open = false; if (window.Initiate) window.Initiate.open(); });
     // Check for updates now (Goliath, 2026-12-13: the app found 0.1.45 only after a restart): the same signed check
     // the app runs every 30 minutes, shown in Home's Updates card, with the robot saying what it found.
     $('menu-updates').addEventListener('click', async () => {
@@ -3164,7 +3205,9 @@
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     // FIRST RUN (Goliath, 2026-12-11): ask where the workspace goes, then which optional parts, before the app makes
     // anything on disk. Each answer is kept; a later start skips what was already answered.
-    const askOptional = () => { if (info && !info.optional_asked) { afterOpt = check; openOptional(true); } else check(); };
+    const askOpt = () => { if (info && !info.optional_asked) { afterOpt = check; openOptional(true); } else check(); };
+    // The VR question comes first ("on startup they need to be asked if they have VR").
+    const askOptional = () => { if (info && !info.vr_asked && window.Initiate) window.Initiate.vrAsk(askOpt); else askOpt(); };
     if (info && !info.workspace_chosen) {
       setState('busy', 'Welcome');
       $('setup-progress').textContent = 'First, two questions.';

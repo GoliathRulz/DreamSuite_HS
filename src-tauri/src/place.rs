@@ -48,6 +48,10 @@ pub struct Settings {
     /// None means on; the user can turn them off in Settings.
     #[serde(default)]
     pub notify: Option<bool>,
+    /// Whether the first start has asked "Do you have a VR headset?" (Goliath, 2026-12-13). The answer is the "vr"
+    /// optional part: without it every headset screen and button stays hidden until the Add VR wizard.
+    #[serde(default)]
+    pub vr_asked: bool,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

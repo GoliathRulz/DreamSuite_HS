@@ -9,6 +9,7 @@
 //! Works with: every module in src-tauri/src, build.rs and capabilities/main.json (the allowed commands), ui/ (the window).
 
 mod admin;
+mod a3d;
 mod starters_gen;
 mod health;
 mod security;
@@ -36,6 +37,7 @@ mod stack;
 mod tech;
 mod backup;
 mod comms;
+mod initiate;
 pub mod workspace;
 
 use serde::Serialize;
@@ -55,6 +57,8 @@ pub struct AppInfo {
     /// False until the user has been asked which optional parts they want (first run).
     optional_asked: bool,
     optional: Vec<String>,
+    /// False until the first start has asked whether the user has a VR headset.
+    vr_asked: bool,
 }
 
 /// The kit folder that ships inside the app's resources.
@@ -142,6 +146,7 @@ fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
         workspace_chosen: settings.workspace.is_some(),
         optional_asked: settings.optional_asked,
         optional: settings.optional,
+        vr_asked: settings.vr_asked,
     })
 }
 
@@ -375,6 +380,13 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
         // check:stack into its suites now too (adding it again changes nothing).
         let target = ws.project()?;
         if target.join(".dreamsuite").join("stack-check.mjs").is_file() { engine::stack_check_install(&node, &target, &allowed_tech(&app)?)?; }
+        // The Reactor's tables and the VR checks set themselves up too (VR only when a page uses WebXR).
+        let mut r = r;
+        if let Ok(w) = engine::wire(&node, &kit, &target, vr_on(&app)) {
+            for d in w["did"].as_array().into_iter().flatten().filter_map(|d| d.as_str()) {
+                r.did.push(engine::Did { id: "wire".into(), ok: true, what: d.to_string() });
+            }
+        }
         Ok(r)
     })
     .await
@@ -507,12 +519,20 @@ async fn mission_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a:
 /// Makes a new mission from a name, a purpose and a kind (blank or one of the starter missions, checked against the
 /// fixed list compiled into the app, never used as a path), and switches to it.
 #[tauri::command]
-async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, name: String, purpose: String, repo: String, kind: String) -> Result<missions::List, String> {
+async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, name: String, purpose: String, repo: String, kind: String, choices: Option<initiate::Choices>) -> Result<missions::List, String> {
     unlocked(&lk)?;
     admin_idle(a.inner())?;
+    if let Some(c) = &choices { c.check()?; if kind != "dream-street" { return Err("the guided answers are for Dream Street".into()); } }
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         let c = missions::create(&ws, &name, &purpose, &repo, &kind)?;
+        // Initiate Setup Project: the answers go into the game; with VR off (or no headset said) the VR page stays out.
+        if kind == "dream-street" {
+            let dir = missions::dir_of(&ws, &c.id)?;
+            let mut ch = choices.unwrap_or(initiate::Choices { theme: "space".into(), mood: "upbeat".into(), difficulty: "pilot".into(), levels: 5, jokes: true, clutter: "busy".into(), vr: false });
+            ch.vr = ch.vr && vr_on(&app);
+            initiate::write_choices(&dir, &ch)?;
+        }
         mission_save(&app, &c.id)?;
         // A starter arrives with its stack read from its files, so the harness holds it from the first precheck.
         if !c.stack.is_empty() { engine::stack_check_install(&engine::node_path()?, &missions::dir_of(&ws, &c.id)?, &allowed_tech(&app)?)?; }
@@ -840,14 +860,16 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
 /// One of the app's own Console screens (Runs, Suites, Speed, The line, Team board, Channels, Reactor). The section is a
 /// fixed word checked against engine::CONSOLE_SECTIONS; read only.
 #[tauri::command]
-async fn console_view(app: tauri::AppHandle, section: String) -> Result<serde_json::Value, String> {
+async fn console_view(app: tauri::AppHandle, window: tauri::Window, section: String) -> Result<serde_json::Value, String> {
     if !engine::CONSOLE_SECTIONS.contains(&section.as_str()) { return Err("pick a screen from the menu".into()); }
+    // Only the main window sets up the Reactor and VR checks; a popped window only shows (popout.rs).
+    let wire = window.label() == "main";
     let kit = kit_dir(&app)?;
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&root)?;
-        engine::console_view(&node, &kit, &ws, &section)
+        engine::console_view(&node, &kit, &ws, &section, wire, vr_on(&app))
     })
     .await
     .map_err(|e| format!("the screen stopped: {e}"))?
@@ -1276,6 +1298,58 @@ async fn machine_health(app: tauri::AppHandle, mon: tauri::State<'_, MonitorStat
         .map_err(|e| format!("the machine reading stopped: {e}"))?
 }
 
+/// Whether the user has a VR headset set up (the "vr" optional part). Read fresh from the settings each time.
+fn vr_on(app: &tauri::AppHandle) -> bool { settings_file(app).map(|f| place::read(&f).optional.iter().any(|o| o == "vr")).unwrap_or(false) }
+
+/// The first start's question, and the Add VR wizard's last step: VR on or off. Off hides every headset screen and
+/// button; the VR parts still ship and update with every release. No argument but the answer.
+#[tauri::command]
+fn vr_choose(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    let file = settings_file(&app)?;
+    let mut s = place::read(&file);
+    s.optional.retain(|o| o != "vr");
+    if on { s.optional.push("vr".into()); }
+    s.vr_asked = true;
+    place::write(&file, &s)?;
+    Ok(s.optional)
+}
+
+/// The Add VR wizard: puts Dream Street's VR view back into the boarded mission and wires it into check:vr.
+#[tauri::command]
+async fn mission_vr_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    if !vr_on(&app) { return Err("turn VR on first (Add VR)".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let id = workspace::mission().ok_or("board a mission first")?;
+        let l = missions::list(&ws, Some(&id))?;
+        let card = l.missions.iter().find(|m| m.card.id == id).map(|m| m.card.clone()).ok_or("that mission is not in this workspace")?;
+        let dir = missions::dir_of(&ws, &id)?;
+        let mut added = initiate::add_vr(&dir, |t| missions::fill_for(t, &card))?;
+        if let Ok(w) = engine::wire(&node, &kit, &dir, true) { added.extend(w["did"].as_array().into_iter().flatten().filter_map(|d| d.as_str().map(str::to_string))); }
+        Ok(added)
+    }).await.map_err(|e| format!("adding VR stopped: {e}"))?
+}
+
+/// One step of Initiate Setup Project's first test run in the boarded mission (commit, install, browser or check).
+#[tauri::command]
+async fn first_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, step: String) -> Result<initiate::StepResult, String> {
+    unlocked(&lk)?;
+    if !initiate::STEPS.contains(&step.as_str()) { return Err("that is not a step of the first test".into()); }
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let dir = ws.project()?;
+        if workspace::mission().is_none() { return Err("board a mission first".to_string()); }
+        initiate::first_test(&node, &dir, &step)
+    }).await.map_err(|e| format!("the first test stopped: {e}"))?
+}
+
 /// Records which optional parts the user wants (first run, or later from Optional installs). Only known ids are kept;
 /// nothing is installed here: each part installs, behind its own guard, when its phase ships.
 #[tauri::command]
@@ -1574,6 +1648,18 @@ fn keep_place(app: &tauri::AppHandle, view: &str, w: &tauri::WebviewWindow, now:
     let _ = place::write(&file, &s);
 }
 
+/// From a popped window: brings the main window forward on the same section, for a change that only the main window
+/// makes. The page names a section from the pop-out list only.
+#[tauri::command]
+async fn popout_back(app: tauri::AppHandle, view: String) -> Result<(), String> {
+    popout::label(&view)?;
+    use tauri::Emitter;
+    let w = app.get_webview_window("main").ok_or("the main window is not open")?;
+    let _ = w.unminimize(); let _ = w.show();
+    w.emit_to("main", "ds-goto", view).map_err(|e| format!("could not reach the main window: {e}"))?;
+    w.set_focus().map_err(|e| format!("could not bring the main window forward: {e}"))
+}
+
 /// Opens a section in its own window, or brings its window forward. The page names the section only.
 #[tauri::command]
 async fn popout_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, view: String) -> Result<(), String> {
@@ -1603,6 +1689,88 @@ async fn popout_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, vie
         tauri::WindowEvent::CloseRequested { .. } => keep_place(&a, &v, &ww, true),
         _ => {}
     });
+    Ok(())
+}
+
+/// Answers one request from a studio window: refused while the app is locked, else a3d::route over the checked kit's
+/// Amazing3D folder and the boarded mission. Read only; the page's own policy and no-sniff on every answer.
+fn a3d_serve(app: &tauri::AppHandle, req: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let locked = app.try_state::<LockState>().map(|l| unlocked(l.inner()).is_err()).unwrap_or(true);
+    let ans = if locked { a3d::Answer { status: 423, kind: "text/plain; charset=utf-8", body: b"The app is locked".to_vec(), no_store: true } } else {
+        let studio = kit_dir(app).map(|k| k.join("amazing3d"));
+        let project = chosen_root(app).ok().and_then(|r| workspace::Workspace::open(&r).ok()).filter(|_| workspace::mission().is_some()).and_then(|w| w.project().ok());
+        match studio {
+            Ok(st) => a3d::route(&st, project.as_deref(), req.method().as_str(), req.uri().path()),
+            Err(e) => a3d::Answer { status: 500, kind: "text/plain; charset=utf-8", body: e.into_bytes(), no_store: true },
+        }
+    };
+    let body = if req.method() == "HEAD" { Vec::new() } else { ans.body };
+    tauri::http::Response::builder().status(ans.status).header("Content-Type", ans.kind).header("X-Content-Type-Options", "nosniff")
+        .header("Content-Security-Policy", a3d::CSP).header("Cache-Control", if ans.no_store { "no-store" } else { "no-cache" })
+        .body(body).unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
+#[derive(Serialize)]
+struct A3dStatus { chosen: bool, version: Option<String>, signed_release: bool, windows: Vec<bool>, max: u8 }
+
+/// The Amazing3D Studio client's state: whether the user chose it, the Amazing3D version the studio runs (from the
+/// checked kit's source record) and whether that is an installed signed release, and which windows are open.
+#[tauri::command]
+fn a3d_status(app: tauri::AppHandle) -> Result<A3dStatus, String> {
+    let kit = kit_dir(&app)?;
+    let rec: serde_json::Value = std::fs::read_to_string(kit.join(manifest::SOURCE_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    Ok(A3dStatus {
+        chosen: place::read(&settings_file(&app)?).optional.iter().any(|o| o == "amazing3d"),
+        version: rec["amazing3d"]["version"].as_str().map(|v| v.to_string()),
+        signed_release: kit != bundled_kit(&app)?,
+        windows: (1..=a3d::MAX_WINDOWS).map(|n| app.get_webview_window(&format!("a3d-{n}")).is_some()).collect(),
+        max: a3d::MAX_WINDOWS,
+    })
+}
+
+/// Opens studio window n (1 to 4), or brings it forward, where it was last when that screen is still there. Unlocked
+/// only. The window loads the studio's own address and may move only within it; no capability names it.
+#[tauri::command]
+fn a3d_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, n: u8) -> Result<(), String> {
+    unlocked(lk.inner())?;
+    let label = a3d::label(n)?;
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize(); let _ = w.show();
+        return w.set_focus().map_err(|e| format!("could not bring the window forward: {e}"));
+    }
+    let url = tauri::Url::parse(a3d::start_url()).map_err(|e| e.to_string())?;
+    let w = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::CustomProtocol(url))
+        .title(format!("Amazing3D Studio ({n})"))
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(640.0, 420.0)
+        .on_navigation(a3d::own_page)
+        .build()
+        .map_err(|e| format!("could not open the studio window: {e}"))?;
+    let kept = place::read(&settings_file(&app)?).windows.get(&label).copied();
+    if let Some(p) = kept.filter(|p| popout::fits(p, &screens_of(&app))) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(p.x, p.y));
+        let _ = w.set_size(tauri::PhysicalSize::new(p.w, p.h));
+        if p.max { let _ = w.maximize(); }
+    }
+    let (a, l, ww) = (app.clone(), label.clone(), w.clone());
+    w.on_window_event(move |e| match e {
+        tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => keep_place(&a, &l, &ww, false),
+        tauri::WindowEvent::CloseRequested { .. } => keep_place(&a, &l, &ww, true),
+        _ => {}
+    });
+    Ok(())
+}
+
+/// Sends studio window n to a screen, filling it. Window and screen by number only.
+#[tauri::command]
+fn a3d_place(app: tauri::AppHandle, n: u8, screen: u32) -> Result<(), String> {
+    let label = a3d::label(n)?;
+    let w = app.get_webview_window(&label).ok_or("That studio window is not open.")?;
+    let s = screens_of(&app).into_iter().find(|s| s.index == screen).ok_or("There is no such screen now.")?;
+    let _ = w.unmaximize();
+    w.set_position(tauri::PhysicalPosition::new(s.x + 40, s.y + 40)).map_err(|e| format!("could not move the window: {e}"))?;
+    w.maximize().map_err(|e| format!("could not fill the screen: {e}"))?;
+    keep_place(&app, &label, &w, true);
     Ok(())
 }
 
@@ -1640,10 +1808,10 @@ fn popout_place(app: tauri::AppHandle, view: String, screen: u32) -> Result<(), 
     Ok(())
 }
 
-/// Hides (locked) or shows again (opened) every popped window, so a lock covers every screen.
+/// Hides (locked) or shows again (opened) every popped window and studio window, so a lock covers every screen.
 fn popouts_shown(app: &tauri::AppHandle, shown: bool) {
     for (label, w) in app.webview_windows() {
-        if label.starts_with("pop-") { let _ = if shown { w.show() } else { w.hide() }; }
+        if label.starts_with("pop-") || label.starts_with("a3d-") { let _ = if shown { w.show() } else { w.hide() }; }
     }
 }
 
@@ -2239,6 +2407,8 @@ pub fn run() {
     // The uninstaller's hook (windows/hooks.nsh) runs these before the files go; no window opens.
     if let Some(code) = uninstall::from_args() { std::process::exit(code); }
     tauri::Builder::default()
+        // The Amazing3D Studio's pages and the boarded mission's models, read only, for the studio windows (a3d.rs).
+        .register_uri_scheme_protocol("a3d", |ctx, req| a3d_serve(ctx.app_handle(), &req))
         .plugin(tauri_plugin_opener::init())
         // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
         .plugin(tauri_plugin_dialog::init())
@@ -2320,7 +2490,7 @@ pub fn run() {
             if let Some(main) = app.get_webview_window("main") {
                 let h = app.handle().clone();
                 main.on_window_event(move |e| if let tauri::WindowEvent::CloseRequested { .. } = e {
-                    for (label, w) in h.webview_windows() { if label.starts_with("pop-") { let _ = w.close(); } }
+                    for (label, w) in h.webview_windows() { if label.starts_with("pop-") || label.starts_with("a3d-") { let _ = w.close(); } }
                 });
             }
             Ok(())
@@ -2328,7 +2498,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,

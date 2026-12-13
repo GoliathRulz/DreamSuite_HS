@@ -356,8 +356,10 @@
     const f = held.reactor.filter; const rows = [];
     (d.tables || []).forEach((t) => t.rows.forEach((r) => rows.push(Object.assign({ table: t.name, hit: t.hit }, r))));
     const shown = rows.filter((r) => (!f.table || f.table === 'all' || r.table === f.table) && (!f.kind || f.kind === 'all' || (r.then && r.then.kind === f.kind)) && (!f.q || JSON.stringify(r).toLowerCase().includes(f.q)));
-    const { root, list, box } = frame('reactor', d.found ? (d.tables || []).length + ((d.tables || []).length === 1 ? ' table' : ' tables') + ' with ' + rows.length + ' rows. ' + ((d.problems || []).length ? (d.problems || []).length + ' shape problems to fix (listed below).' : 'Their shape is sound.') : 'no reactor tables yet. Start them from the seed: npm run harness:reactor -- init --tables harness/reactor.json',
-      [['tables', (d.tables || []).length], ['rows', rows.length], ['refuse rows', rows.filter((r) => r.then && r.then.kind === 'REFUSE').length], ['shape problems', (d.problems || []).length, (d.problems || []).length ? 'bad' : 'good']],
+    const wr = (d.wired_by_app || {}).reactor || {};
+    const { root, list, box } = frame('reactor', d.found ? (d.tables || []).length + ((d.tables || []).length === 1 ? ' table' : ' tables') + ' with ' + rows.length + ' rows' + (wr.state === 'seeded' ? ', started for you from the kit\'s seed just now' : '') + '. ' + ((d.problems || []).length ? (d.problems || []).length + ' shape problems to fix (listed below).' : 'Their shape is sound.')
+      : 'No reactor tables yet. They start by themselves, from the kit\'s seed, once Set it up (Home) puts the kit in this mission. Nothing to type.',
+      [['tables', (d.tables || []).length], ['rows', rows.length], ['refuse rows', rows.filter((r) => r.then && r.then.kind === 'REFUSE').length], ['shape problems', d.found ? (d.problems || []).length : '-', !d.found ? '' : (d.problems || []).length ? 'bad' : 'good']],
       [select('Table', [['all', 'All'], ...(d.tables || []).map((t) => [t.name, t.name])], f.table, (v) => setF('reactor', 'table', v)),
         select('Asks', [['all', 'All'], ['STEP', 'Step'], ['ASK', 'Ask'], ['READ', 'Read'], ['REFUSE', 'Refuse']], f.kind, (v) => setF('reactor', 'kind', v)), search('row, rule or words', f.q, (v) => setF('reactor', 'q', v))]);
     if (rows.length) {
@@ -408,26 +410,25 @@
   // its VR pages, and the runs that played check:vr. The checks run in the precheck and the gate, never from here.
   function drawVr(d) {
     const f = held.vr.filter; const ws = (f.q || '').split(/\s+/).filter(Boolean); const H = d.headsets || {};
-    const w = d.wired || {}; const ready = w.config && w.script && w.suite;
+    const w = d.wired || {}; const ready = w.config && w.script && w.suite; const wv = (d.wired_by_app || {}).vr || {};
     const last = (d.runs || [])[0]; const lastR = last ? (last.suites.some((x) => x.r === 'fail') ? 'fail' : last.suites.some((x) => x.r === 'pass') ? 'pass' : 'kept') : null;
     const rows = (d.checks || []).filter((c) => (!f.area || f.area === 'all' || c.area === f.area) && (!f.level || f.level === 'all' || c.level === f.level)
       && (!f.hs || f.hs === 'all' || !c.headsets || c.headsets.includes(f.hs)) && ws.every((x) => [c.id, c.area, c.name, c.rule].join(' ').toLowerCase().includes(x)));
     const areas = [...new Set((d.checks || []).map((c) => c.area))];
     const short = ready ? n((d.pages || []).length, 'VR page') + ' played on the ' + Object.values(H).join(' and ') + ' stand-ins in every precheck and gate. ' + (last ? 'The newest VR run ' + (lastR === 'fail' ? 'failed: its last lines are open below.' : lastR === 'pass' ? 'passed.' : 'kept an earlier pass.') : 'No VR run is in the book yet.')
-      : 'VR checks are not set up in this mission yet. The steps are below; the list shows every check they would play.';
+      : !w.runner ? 'The VR checks set themselves up once Set it up (Home) puts the kit in this mission. Nothing to type.'
+      : wv.state === 'none' && !(wv.missing || []).length ? 'No page in this mission uses WebXR, so there is nothing to play in VR. VR stays optional: when a page gets an Enter VR button, this screen wires it into every precheck and gate by itself.'
+      : 'A page uses WebXR, but its Enter VR button has no name the app can find. The note below says which page and what to do.';
     const { root, list, box } = frame('vr', short,
       [['checks', (d.checks || []).length], ['must pass', (d.checks || []).filter((c) => c.level === 'must').length], ['VR pages', (d.pages || []).length], ['newest VR run', lastR || '-', lastR === 'fail' ? 'bad' : lastR === 'pass' ? 'good' : '']],
       [select('Area', [['all', 'All'], ...areas.map((a) => [a, a[0].toUpperCase() + a.slice(1)])], f.area, (v) => setF('vr', 'area', v)),
         select('Level', [['all', 'All'], ['must', 'Must pass'], ['should', 'Should (warns)']], f.level, (v) => setF('vr', 'level', v)),
         select('Headset', [['all', 'Both'], ...Object.entries(H)], f.hs, (v) => setF('vr', 'hs', v)), search('pinch, sound, recentre...', f.q, (v) => setF('vr', 'q', v))]);
     const extra = el('div');
-    if (!ready) {
+    if (ready && wv.state === 'wired') { const p = el('p', 'hint', 'DreamSuite set this up for you just now: ' + (wv.pages || []).join(', ') + ' in harness.vr.json, and check:vr in package.json and the suites. Commit them with your next change.'); extra.append(p); }
+    if ((wv.missing || []).length) {
       const ul = el('ul', 'cv__needs');
-      [[w.runner, 'The kit\'s VR runner is in harness/vr/', 'Set it up (Home) puts the kit in the mission, harness/vr/ included.'],
-        [w.config, 'harness.vr.json names the VR pages', 'Run node harness/vr/run.mjs --init in the mission, then name each page and its Enter VR control.'],
-        [w.script, 'package.json has check:vr', 'Add "check:vr": "node harness/vr/run.mjs" to its scripts.'],
-        [w.suite, 'harness.config.json lists check:vr', 'Add check:vr to its suites, so the gate plays it and keeps its pass while nothing it read changed.']]
-        .forEach(([ok, t, how]) => { const li = el('li', 'cv__need cv__need--' + (ok ? 'grey' : 'yellow')); li.append(el('strong', '', (ok ? 'Done: ' : 'Not yet: ') + t), el('span', 'hint', ok ? '' : how)); ul.append(li); });
+      wv.missing.forEach((pg) => { const li = el('li', 'cv__need cv__need--yellow'); li.append(el('strong', '', pg + ' uses WebXR, but its Enter VR button has no id the app can find'), el('span', 'hint', 'Give that button an id with vr in it, such as id="enter-vr" (or ask your AI agent to). This screen then wires the page in by itself.')); ul.append(li); });
       extra.append(ul);
     }
     if ((d.pages || []).length) { const ul = el('ul', 'cv__needs'); d.pages.forEach((pg) => { const li = el('li', 'cv__need cv__need--grey'); li.append(el('strong', '', (pg.name || 'page') + ' ' + pg.path), el('span', 'hint', 'on ' + pg.headsets.map((h) => H[h] || h).join(' and ') + (pg.skips.length ? '; skips ' + pg.skips.join(', ') : ''))); ul.append(li); }); extra.append(ul); }

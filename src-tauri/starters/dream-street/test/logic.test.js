@@ -3,14 +3,14 @@
 // Works with: src/logic.js, src/shapes.js; npm test runs it with node --test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WORLD, KINDS, FOLK, GUESTS, SCENES, ROOMS, JOBS, newLevel, newGame, click, hint, tick, stars, sizeFor, settingsFor, seedFrom, crewAt, crewHit, findList, song, noteIn, distractionsFor, HINTS_PER_LEVEL } from '../src/logic.js';
+import { WORLD, KINDS, FOLK, GUESTS, SCENES, ROOMS, JOBS, newLevel, newGame, click, hint, tick, stars, sizeFor, settingsFor, seedFrom, crewAt, crewHit, crewLine, findList, song, noteIn, distractionsFor, HINTS_PER_LEVEL } from '../src/logic.js';
 import { DRAWN } from '../src/shapes.js';
 
 const targets = (g) => g.scene.items.filter((o) => o.target);
 const S = (o) => settingsFor(Object.assign({ name: 'Test Base' }, o));
 
-test('every kind of thing in both scenes, and the hidden folk, has a drawing', () => {
-  for (const k of [...KINDS.space, ...KINDS.street, ...FOLK]) assert.ok(DRAWN.includes(k), k);
+test('every kind of thing in every scene, and the hidden folk, has a drawing', () => {
+  for (const k of [...SCENES.flatMap((sc) => KINDS[sc]), ...FOLK]) assert.ok(DRAWN.includes(k), k);
 });
 test('the name builds the place: same name same place, new name new place', () => {
   const a = newGame(1, 0, S({})); const b = newGame(1, 0, S({ name: ' test base ' })); const c = newGame(1, 0, S({ name: 'Moon Base' }));
@@ -44,8 +44,15 @@ test('each room or shop has its part in the story and is cluttered with its own 
 test('the list: plain things are one of a kind; Samantha, the robot, aliens and spacemen are hidden every level', () => {
   const g = newGame(2, 0, S({}));
   for (const o of targets(g).filter((t) => !FOLK.includes(t.kind) && !GUESTS.includes(t.kind))) assert.equal(g.scene.items.filter((i) => i.kind === o.kind).length, 1, o.kind);
-  const rows = findList(g); for (const k of [...GUESTS, ...FOLK]) assert.ok(rows.some((r) => r.kind === k), k);
+  const rows = findList(g); for (const k of [...GUESTS, 'alien', 'spaceman']) assert.ok(rows.some((r) => r.kind === k), k);
   assert.ok(rows[0].guest && rows[1].guest, 'the guests head the list');
+  const sea = findList(newGame(2, 0, S({ scene: 'sea' }))); assert.ok(sea.some((r) => r.kind === 'diver') && !sea.some((r) => r.kind === 'spaceman'), 'divers swim in the deep sea');
+});
+test('the mission\'s choices: clutter packs the shelves and the distractions, jokes off keeps the crew polite', () => {
+  const calm = newGame(1, 0, S({ clutter: 'calm' })); const packed = newGame(1, 0, S({ clutter: 'packed' }));
+  assert.ok(packed.scene.items.length > calm.scene.items.length && packed.distractions.length > calm.distractions.length);
+  assert.equal(settingsFor({ levels: 99 }).levels, 5); assert.equal(settingsFor({ levels: '8' }).levels, 8); assert.equal(settingsFor({ jokes: 'false' }).jokes, false);
+  assert.ok(['Hello!', 'Busy, busy!', 'Good luck finding everything.', 'Hi there.'].includes(crewLine(calm.crew[0], 0, 'space', false)));
 });
 test('no other thing covers the middle of a thing to find', () => {
   const s = newLevel(3, 7, 'commander', 'space');

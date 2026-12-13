@@ -32,7 +32,7 @@ Node is not needed: the app carries its own copy.
 
 ## 3. First start
 
-Before the app makes anything on your computer it asks two questions:
+Before the app makes anything on your computer it asks three questions:
 
 1. **Where your workspace goes.** Pick any drive and folder in Windows' own folder window (the app makes a `DreamSuite`
     folder inside it; system folders such as Windows or Program Files are refused), or use the default,
@@ -42,6 +42,11 @@ Before the app makes anything on your computer it asks two questions:
 2. **Which optional parts you want**: the Amazing3D design studio, email through Resend, AI roles, a local model lane
     (LM Studio), VR checks and a runner of your own. Nothing installs until you switch it on, and each installs only
     when its phase is built. Change these later from **Menu, Optional installs**.
+3. **Do you have VR?** Say no and every headset screen (the VR test yard, VR mode, the VR parts of Device review)
+    stays hidden until you run **Add VR** (section 6b). The 3D views stay for everyone either way.
+
+Then the setup screen offers **Initiate Setup Project**: the guided way to make and test your first project, Dream
+Street (section 6a).
 
 Then it checks every file of the bundled kit against the list built into the app and starts the kit's engine. If any
 file is missing or changed, it stops and says which one; reinstall from the release page.
@@ -210,7 +215,9 @@ In short line and number tiles, then a filter row and a list 20 to a page; press
 **Team board** lists every item between you and your AI agents, open ones first, marked when one waits for your
 go-ahead, with its history. **Channels** lists your requirements channels: your words, the contract the AI drafted,
 its status and its pull requests. **Reactor** lists every row of the mission's decision tables (`harness/reactor.json`),
-what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. These
+what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. The
+tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set it up (or opening this
+screen) copies the kit's seed there, and the screen says so. These
 screens never change a record: answer, approve or drop in the Admin, signed in as the owner.
 
 ### Amazing3D
@@ -228,8 +235,11 @@ checklist above the list is the order to build in. It shows even before a missio
 The kit's VR runner plays each VR page in a browser with no headset: entering VR, both eyes every frame, head tracking,
 controllers, hands and pinches, moving the scene and menus, passthrough and sound. The list shows every check with its
 area, whether it must pass or only warns, the headsets it is played on and the rule it comes from; filter by area,
-level or headset, or search a word such as pinch. Until the mission runs `check:vr`, four set-up steps show on top
-(the runner in `harness/vr/`, `harness.vr.json`, the `check:vr` script, and `check:vr` in the suites). Once it runs,
+level or headset, or search a word such as pinch. You set nothing up by hand: when a page of the mission enters VR
+(it calls WebXR's `requestSession` for immersive VR or AR, or uses three.js's VR button), Set it up and this screen
+write `harness.vr.json` (only if there is none), add the `check:vr` script and put it in the suites. A page whose Enter
+VR button has no name shows in yellow: give that button an id with `vr` in it. With VR turned off this screen is
+hidden and nothing is wired. Once it runs,
 your VR pages and VR runs show there too, a failed one open with its last lines. What it cannot prove: how it looks in
 the lenses, how fast the headset draws it, and comfort. A release still gets a try on the real headset.
 
@@ -321,8 +331,9 @@ links** to see only the arrows. The table lists every suite, failed and running 
 
 ### Pop-out windows
 
-Seven sections can leave the studio for a window of their own: Gate health, Releases, This machine, Play tester, Logic
-map, Device review and Rules. Press **Pop out** at the top right of the section's banner. The window shows that section
+Every section can leave the studio for a window of its own (23 of them), except Keys and vault, Setup, Settings and
+the Admin, which hold the vault, the setup code and the lock's settings and so stay in the one main window, never on a
+second screen or a headset's screen. Put Home on one monitor, the Logic map on another and Runs on a third. Press **Pop out** at the top right of the section's banner. The window shows that section
 alone; drag it to any screen, or pick a **Screen** in its bar and press **Fill that screen**. Each section opens in one
 window at most (pressing Pop out again brings it forward), and the app remembers where each window was, so it opens
 there next time if that screen is still connected. A Meta Quest 3 connected through Windows Mixed Reality Link gives
@@ -340,9 +351,11 @@ screens, so every window of the app can go there. Turn on **VR mode** in Setting
   the screens the main window is not on first. Move any of them after with its **Screen** list or by dragging.
 
 Popped windows take the VR look too. The app does not yet notice a headset by itself; that comes once it is checked on
-a real Quest 3 (section 14).
+a real Quest 3 (section 14). VR mode and the VR test yard show only once VR is on (first start, or **Add VR**).
 
-Popped windows only show things: keys, setup, Settings and the Admin stay in the main window. When the studio locks,
+Popped windows only show things. A button that changes something (approve, agree, run a scan, make a backup) answers
+"This window only shows" there: press **Open in main window** in the window's bar and the main window comes forward on
+the same section. When the studio locks,
 every popped window hides and comes back when you open the lock. Closing the main window closes them all. Working in a
 popped window counts as being at the computer for the idle lock.
 
@@ -495,6 +508,70 @@ He also pops into Gate health, Security, the Logic map, the Play tester and the 
 screen shows, at most once in 10 minutes per screen. When he speaks he beeps and warbles: the app makes those sounds
 each time from plain sound waves, nothing recorded or copied. **Settings > The helper robot** turns them off, sets the
 volume and has **Hear him**. He gives a thumbs up when a contract is saved, cheers a planned carrier, a tight carrier and a sealed backup, and holds his wrench when a carrier has conflicts to settle.
+
+## 6c. The Amazing3D Studio on your computer
+
+> **In short:** with Amazing3D on, **Menu, Amazing3D Studio** opens the studio in its own window; up to four windows,
+> each on any screen; it updates from signed Amazing3D releases like every other part.
+
+The studio's pages come from the Amazing3D copy the app checked: the signed release installed from the updates banner
+(or by self-patching), else the copy built into the app. No server runs and there is no sign-in: the app answers the
+studio windows itself, with the kit Admin's own rules (the studio's code files by name, the boarded mission's
+`assets/models/library.json`, its models under `assets/models/` and its walking surfaces), read only.
+
+- **Open:** **Menu, Amazing3D Studio** (shown only with Amazing3D on in Optional installs), or **Open it** on a studio
+  window in the Amazing3D section. The section's top card says which Amazing3D version runs and whether it is the
+  signed release.
+- **Several monitors:** up to four studio windows. Pick a **Screen** beside a window and press **Fill that screen**, or
+  drag it. Each opens where it was last when that screen is still connected.
+- **Updates:** a new signed Amazing3D release shows on the updates banner; every file is checked against the signed
+  list before it is used. Open windows keep the copy they started with until reopened.
+- **Safety:** the studio windows can call no app command; when the app locks they hide, and closing the main window
+  closes them.
+
+## 6a. Initiate Setup Project
+
+> **In short:** a few questions, three themes, one 2FA Auth Code, then the app makes Dream Street, sets it up and runs
+> its first test, with a window after every step saying what it did and what comes next.
+
+Dream Street is the test project: setting it up walks every part of DreamSuite once, before your own missions and the
+lessons. Press **Initiate Setup Project** on the setup screen or in the **Menu**.
+
+1. **Name and scope:** the project's name, how many levels finish the mission (3, 5 or 8) and how hard (Cadet, Pilot
+   or Commander).
+2. **Theme:** Space Base (Captain Zorp's surprise party), Night Street (the night before the festival) or Deep Sea
+   Station (a sea station opening its dome at dawn), each shown with a picture of the real game.
+3. **The fun stuff:** chill, upbeat or spooky music; crew jokes on or polite only; a calm, busy or packed place. With
+   VR on, also whether to add the VR view.
+4. **Check and go:** your answers in one list and your 2FA Auth Code (an Open the key vault button shows when it is
+   shut).
+
+The app then does six steps, each ending in a window that says **Done** or **Not done**, shows the last lines printed
+and what comes next (or what to do):
+
+| Step | What the app does |
+|---|---|
+| Make the mission | Writes Dream Street with your answers in `src/mission.js` (the VR view only if you asked for it) |
+| Set it up | The kit's setup: git, the harness, the checks, device review, the Reactor seed and, with VR, `check:vr` |
+| Save it on a branch | The first commit on main, then a branch `first-test`, so the test compares a change with main |
+| Install the tools | `npm install` in the mission with the app's own Node (up to 15 minutes) |
+| Get the test browser | Playwright's Chromium, once per computer |
+| Run the first test | The full precheck (`--all --base main`), every check the harness has (up to 20 minutes) |
+
+**Continue** goes on, **Try again** repeats the step, **Stop here** finishes later: press Initiate Setup Project again
+and **Carry on** starts at the step that was next. The mission is never made twice; a failed setup asks only for a
+fresh code. When the first test is green, open the mission and go on with the training manual's lessons.
+
+## 6b. VR is optional
+
+> **In short:** asked once on first start; with no VR every headset screen is hidden until **Add VR**; the VR parts
+> keep updating and the 3D views stay for everyone.
+
+**Add VR** (in the **Menu**, or Settings under 3D and VR) is a three page wizard: what you need (a headset showing this
+computer through Windows Mixed Reality Link or Air Link; the checks themselves need none), what turns on (the VR test
+yard, VR mode, Enter VR on the Logic map, the headset pictures in Device review and the automatic VR wiring), then
+**Turn VR on**. When the mission on board is Dream Street, it also puts back its VR view (`vr.html`, `src/vr.js`,
+`harness.vr.json`) and wires `check:vr`. **Turn VR off** in Settings hides the screens again and deletes nothing.
 
 ## 7. The key vault
 
@@ -708,8 +785,8 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
 - **New:** in the open bay pick how it starts (**Blank**, or a starter mission: **Hello Harness**, one function and
   its tests; **Captain's Log**, a private journal app with a small server on this computer only; **Asteroid Run**, a
   space dodge game whose rules are tested apart from its drawing; **Dream Street**, a hidden object game in a busy
-  space base or night street, with Samantha and the robot hiding in every level, whose lesson is one game working on
-  every screen), fill in the name and purpose and press **Launch it**.
+  space base, night street or deep sea, with Samantha and the robot hiding in every level, whose lesson is one game working on
+  every screen, then a Windows app with updates signed by the student's own key), fill in the name and purpose and press **Launch it**.
 - **Start-up pack:** every new mission gets the AI's rules (`AGENTS.md`), the start-up checklist
   (`docs/STARTUP.md`), the documents to fill in (README, architecture, CI and CD, threat model, security), the code
   comment standard and a briefings folder. Nothing already in the folder is overwritten. A starter mission arrives
