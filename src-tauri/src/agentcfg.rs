@@ -44,6 +44,7 @@ impl Agent {
     /// else the OS's own folders. Never from the page.
     pub fn place(self) -> Option<(PathBuf, PathBuf)> {
         if let Some(d) = chosen(self) { let f = d.join(self.names().1); return Some((d, f)); }
+        if let Some(d) = found(self) { let f = d.join(self.names().1); return Some((d, f)); }
         self.usual()
     }
     /// The documented place, ignoring any chosen folder.
@@ -57,6 +58,64 @@ impl Agent {
         let f = dir.join(file);
         Some((dir, f))
     }
+}
+
+// FOUND BY ITSELF (Goliath, 2026-12-12: "is there any way for the software to automatically locate where the Agents
+// are installed?"). Only the places each agent documents for moving its settings, read the way the agent reads them,
+// never a search of the disk:
+// - Codex: the CODEX_HOME environment variable ("the root directory for Codex state", default ~/.codex;
+//   learn.chatgpt.com/docs/config-file/environment-variables).
+// - Gemini CLI: GEMINI_CLI_HOME, the root that holds its .gemini folder (google-gemini/gemini-cli
+//   docs/reference/configuration.md).
+// - LM Studio: the path written in ~/.lmstudio-home-pointer, where LM Studio records a moved data folder (read the same
+//   way by LM Studio plugins; not in LM Studio's own docs, so a folder it names must also hold mcp.json or be named
+//   .lmstudio).
+// - Claude desktop app: a Windows app package install keeps it in %LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\
+//   Roaming\Claude (anthropics/claude-code issue 26073); only folders named Claude_ are looked at, one level down.
+// Each place must still pass check_dir (a real folder, no link, not a system folder); the usual place wins when it is
+// there, so nothing changes for a normal install.
+fn candidates(agent: Agent) -> Vec<(PathBuf, bool)> {
+    let mut v: Vec<(PathBuf, bool)> = Vec::new(); // (folder, it may be named anything because the agent itself says so)
+    let env = |k: &str| std::env::var_os(k).filter(|x| !x.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute());
+    match agent {
+        Agent::Codex => { if let Some(h) = env("CODEX_HOME") { v.push((h, true)); } }
+        Agent::Gemini => { if let Some(h) = env("GEMINI_CLI_HOME") { v.push((h.join(".gemini"), false)); } }
+        Agent::LmStudio => {
+            if let Some(home) = dirs::home_dir() {
+                let ptr = home.join(".lmstudio-home-pointer");
+                let small = std::fs::symlink_metadata(&ptr).map(|m| m.is_file() && m.len() < 4096).unwrap_or(false);
+                if small { if let Ok(t) = std::fs::read_to_string(&ptr) { let p = PathBuf::from(t.trim()); if p.is_absolute() { v.push((p, false)); } } }
+            }
+        }
+        Agent::Claude => {
+            if cfg!(windows) {
+                if let Some(pk) = dirs::data_local_dir().map(|d| d.join("Packages")) {
+                    if let Ok(rd) = std::fs::read_dir(&pk) {
+                        let mut hits: Vec<PathBuf> = rd.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("Claude_"))
+                            .map(|e| e.path().join("LocalCache").join("Roaming").join("Claude")).collect();
+                        hits.sort();
+                        v.extend(hits.into_iter().map(|p| (p, false)));
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+/// Where the agent's settings are when they are not in the usual place: the first documented place that passes.
+pub fn found(agent: Agent) -> Option<PathBuf> {
+    if agent.usual().map(|(d, _)| d.is_dir()).unwrap_or(false) { return None; }
+    let system = crate::place::system_folders(&[]);
+    candidates(agent).into_iter().find_map(|(d, any_name)| {
+        if any_name {
+            let m = std::fs::symlink_metadata(&d).ok()?;
+            if m.file_type().is_symlink() || !m.is_dir() { return None; }
+            let d = d.canonicalize().map(|p| dunce::simplified(&p).to_path_buf()).ok()?;
+            if d.parent().is_none() || system.iter().any(|s| d.starts_with(s)) { return None; }
+            Some(d)
+        } else { check_dir(agent, &d, &system).ok() }
+    })
 }
 
 fn settings_path() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(crate::keyhand::IDENTIFIER).join("settings.json")) }
@@ -173,24 +232,22 @@ pub fn state(agent: Agent, exe: &str) -> State {
         return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new(), chosen: false };
     };
     let installed = dir.is_dir();
-    // A Claude desktop app installed as a Windows package (MSIX, for example from the Microsoft Store) can keep its settings in a per-app
-    // copy of that folder instead (anthropics/claude-code issue 26073). The app never looks there by itself: it says
-    // where to look, and the person picks it with Choose folder.
-    let store = if agent == Agent::Claude && cfg!(windows) { " If it was installed as a Windows app package (for example from the Microsoft Store), its settings may be in %LOCALAPPDATA%\\Packages\\Claude_...\\LocalCache\\Roaming\\Claude: pick that folder." } else { "" };
-    let (status, reason) = if !installed { ("off", format!("No {} folder. If it is installed somewhere else, press Choose folder.{store}", dir.display())) } else {
+    let is_chosen = chosen(agent).is_some();
+    let auto = if !is_chosen && found(agent).is_some() { format!(" Found by itself at {}.", dir.display()) } else { String::new() };
+    let (status, reason) = if !installed { ("off", format!("No {} folder, and none of the places {} documents for moved settings has one. If it is installed somewhere else, press Choose folder.", dir.display(), agent.title())) } else {
         match read_small(&f) {
             Err(e) => ("bad", e),
-            Ok(None) => ("off", "Not connected yet.".to_string()),
+            Ok(None) => ("off", format!("Not connected yet.{auto}")),
             Ok(Some(t)) => match entry_command(agent, &t) {
                 Err(e) => ("bad", format!("{} cannot be read: {e}. Fix the file, or press Reconnect after fixing it.", agent.title())),
-                Ok(None) => ("off", "Not connected yet.".to_string()),
-                Ok(Some(c)) if c == exe => ("on", "Connected. Restart it after connecting so it starts dreamsuite-keys.".to_string()),
+                Ok(None) => ("off", format!("Not connected yet.{auto}")),
+                Ok(Some(c)) if c == exe => ("on", format!("Connected. Restart it after connecting so it starts dreamsuite-keys.{auto}")),
                 Ok(Some(c)) if c.is_empty() => ("bad", "Its dreamsuite-keys entry has no command.".to_string()),
                 Ok(Some(c)) => ("bad", format!("Its dreamsuite-keys entry starts {c}, not this app (an older install?). Reconnect points it here.")),
             },
         }
     };
-    State { id: agent.id(), title: agent.title(), installed, status, reason, file: f.display().to_string(), chosen: chosen(agent).is_some() }
+    State { id: agent.id(), title: agent.title(), installed, status, reason, file: f.display().to_string(), chosen: is_chosen }
 }
 
 /// The file's text without our entry (or None when it has none). Everything else is kept.
@@ -335,6 +392,20 @@ mod tests {
     fn agents_are_a_fixed_list() {
         for id in ["claude", "codex", "gemini", "lmstudio"] { assert_eq!(Agent::from_id(id).unwrap().id(), id); }
         assert!(Agent::from_id("../x").is_none());
+    }
+
+    #[test]
+    fn codex_and_gemini_are_found_where_their_variables_point() {
+        let t = std::env::temp_dir().join(format!("ds-found-{}", std::process::id()));
+        let cx = t.join("my-codex-state"); let gm = t.join("gemhome");
+        std::fs::create_dir_all(&cx).unwrap(); std::fs::create_dir_all(gm.join(".gemini")).unwrap();
+        std::env::set_var("CODEX_HOME", &cx); std::env::set_var("GEMINI_CLI_HOME", &gm);
+        if !Agent::Codex.usual().unwrap().0.is_dir() { assert_eq!(found(Agent::Codex).unwrap(), dunce::canonicalize(&cx).unwrap()); }
+        if !Agent::Gemini.usual().unwrap().0.is_dir() { assert_eq!(found(Agent::Gemini).unwrap(), dunce::canonicalize(gm.join(".gemini")).unwrap()); }
+        std::env::set_var("CODEX_HOME", "relative/not/used");
+        assert!(found(Agent::Codex).is_none() || Agent::Codex.usual().unwrap().0.is_dir(), "a relative CODEX_HOME is ignored");
+        std::env::remove_var("CODEX_HOME"); std::env::remove_var("GEMINI_CLI_HOME");
+        let _ = std::fs::remove_dir_all(t);
     }
 
     #[test]

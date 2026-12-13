@@ -1,3 +1,5 @@
+/* Orbitron, SIL Open Font License 1.1 (ui/fonts/OFL.txt), bundled unmodified: the space station's lettering. */
+@font-face { font-family: 'Orbitron'; src: url('fonts/Orbitron.ttf') format('truetype'); font-weight: 400 900; font-display: swap; }
 :root {
   --bg: #0e0a2e; --panel: rgba(22, 16, 62, 0.82); --edge: rgba(217, 204, 255, 0.22); --ink: #f3efff; --quiet: #c9c2ea;
   --accent: #8ff0e4; --good: #7be8b4; --warn: #ffd68a; --bad: #ff8fa3; --later: #b9a3ff;
@@ -901,17 +903,20 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .mc__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .mc__head h2 { margin: 0; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; }
 .mc__more { margin-left: auto; }
-.mc__scene { position: relative; margin: 10px 0 6px; overflow: hidden; border-radius: 14px; background: radial-gradient(ellipse at 85% 50%, rgba(143, 240, 228, .10), transparent 45%), radial-gradient(ellipse at 10% 20%, rgba(185, 163, 255, .10), transparent 50%); }
+/* A space scene behind it (Goliath, 2026-12-12: "I want to see a space scene behind this"), dimmed in the middle so the ships and words read. */
+.mc__scene { position: relative; margin: 10px 0 6px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(143, 200, 255, .18); background: linear-gradient(180deg, rgba(8, 6, 28, .25), rgba(8, 6, 28, .45) 50%, rgba(8, 6, 28, .25)), url('mc/space.webp') center / cover no-repeat, #0a0820; }
 .mc__svg { display: block; width: 100%; height: auto; }
-.mc__col { stroke: rgba(185, 163, 255, .14); stroke-width: 1; stroke-dasharray: 2 6; }
-.mc__stage { fill: var(--quiet); font-size: 12px; }
+.mc__sep { stroke: rgba(170, 215, 255, .32); stroke-width: 1; }
+.mc__gate image { filter: drop-shadow(0 0 6px rgba(143, 240, 228, .45)); }
+.mc__gate--before { opacity: .6; }
+.mc__stage { fill: #dfe6ff; font-size: 12px; paint-order: stroke; stroke: rgba(8, 6, 28, .85); stroke-width: 3px; }
 .mc__lane { fill: none; stroke: rgba(143, 240, 228, .55); stroke-width: 2; stroke-dasharray: 6 8; animation: mc-flow 1.6s linear infinite; }
 .mc__lane--red { stroke: rgba(232, 106, 126, .8); }
 @keyframes mc-flow { to { stroke-dashoffset: -28; } }
 .mc__station { filter: drop-shadow(0 0 14px rgba(143, 240, 228, .45)); animation: mc-spin 8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes mc-spin { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.mc__name { fill: var(--ink); font-size: 13px; font-weight: 700; }
-.mc__build { fill: #8ff0e4; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+.mc__name { fill: var(--ink); font-family: 'Orbitron', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; paint-order: stroke; stroke: rgba(8, 6, 28, .9); stroke-width: 4px; }
+.mc__build { fill: #8ff0e4; font-size: 11px; font-family: 'Orbitron', ui-monospace, Consolas, monospace; font-weight: 500; letter-spacing: .1em; paint-order: stroke; stroke: rgba(8, 6, 28, .9); stroke-width: 4px; }
 .mc__ship { position: absolute; left: 0; display: flex; flex-direction: column; align-items: flex-start; transition: transform 1.8s cubic-bezier(.25, .8, .3, 1); pointer-events: auto; }
 .mc__ship img { width: 54px; height: auto; filter: drop-shadow(0 0 6px rgba(143, 240, 228, .55)); animation: idle-hover 2.6s ease-in-out infinite; animation-delay: inherit; }
 .mc__ship--red img { filter: drop-shadow(0 0 9px rgba(232, 106, 126, .95)); }
@@ -951,3 +956,18 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .vstate[data-state="ok"] { color: var(--good); }
 .vstate[data-state="bad"] { color: var(--bad); }
 .vstate[data-state="busy"] { color: var(--accent); }
+/* A red number on Security is a way in to the issue (Goliath, 2026-12-12). */
+.kpi__go { all: unset; display: flex; flex-direction: column; gap: 2px; width: 100%; cursor: pointer; border-radius: 10px; }
+.kpi__go:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.kpi__more { font-size: 12px; color: #ffd68a; text-decoration: underline; text-underline-offset: 3px; }
+.fail__why { margin: 0 0 4px; }
+.fail__fix { margin: 0 0 8px; color: #ffd68a; }
+/* SETTINGS: two columns that stack on their own, and Samantha and the robot on their cards (Goliath, 2026-12-12). */
+.set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.set-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.set-col > .card { position: relative; }
+.set-wide { margin-top: 14px; }
+.set-pic { float: right; margin: -4px 0 6px 14px; border-radius: 50%; }
+.set-pic--sam { border: 2px solid rgba(255, 158, 196, .55); box-shadow: 0 0 18px rgba(232, 104, 159, .35); background: #2a1f6a; }
+.set-pic--bot { border-radius: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
+@media (max-width: 900px) { .set-cols { grid-template-columns: 1fr; } }

@@ -281,6 +281,7 @@
       <div class="engine-head">
         <h2 id="sec-h" class="sr">Security</h2>
         <span class="pill" id="sec-state" data-state="busy">Not scanned yet</span>
+        <button type="button" class="ghost" id="sec-show" hidden>Show me the issue</button>
         <span class="sub" id="sec-when"></span>
         <button type="button" id="sec-scan">Scan now</button>
       </div>
@@ -289,7 +290,7 @@
         <li class="shield" title="Your keys are sealed with AES-256-GCM on this computer."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AES-256-GCM key vault</span></li>
         <li class="shield" title="Your passphrase is stretched with Argon2id (64 MiB of memory, 3 passes), which makes guessing it slow."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Argon2id passphrase</span></li>
         <li class="shield" title="Opening the vault, adding or removing a key and allowing an agent request need a fresh code from your authenticator app (two agent actions can be allowed for 30 minutes); no code works twice."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>2FA on every key change</span></li>
-        <li class="shield" title="Quick unlock still asks for your 2FA Auth Code every time."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Windows Hello or PIN, plus 2FA</span></li>
+        <li class="shield" title="Quick unlock still asks for your 2FA Auth Code every time."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Windows Hello, plus 2FA</span></li>
         <li class="shield" title="Agents ask; the app uses the key itself and scrubs it from everything it sends back."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Keys never reach agents</span></li>
         <li class="shield" title="App, Amazing3D and rules updates install only when the owner&#39;s signature and every file check out."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Signed updates only</span></li>
         <li class="shield" title="The Admin and the agent bridge listen on this computer only (127.0.0.1)."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" class="fill"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Local only</span></li>
@@ -606,7 +607,10 @@
       </section>
       <section class="view settings" data-view="settings" aria-labelledby="settings-h" hidden>
         <h2 class="sr" id="settings-h">Settings</h2>
-        <div class="home__grid">
+        <!-- Two columns that stack on their own, so a short card never leaves a hole beside a tall one (Goliath,
+             2026-12-12: "Please watch the empty spaces in layouts"). -->
+        <div class="set-cols">
+          <div class="set-col">
           <div class="card form">
             <h3>Screen lock</h3>
             <p class="hint">Optional. When it is on, the window locks after <span id="lk-min">30</span> minutes with no mouse, key or touch, and when the app starts. Work keeps running while it is locked; nothing can be changed until you open it.</p>
@@ -629,7 +633,10 @@
             </form>
             <p class="hint">Also opens with your vault's authenticator code while the vault is open, or with the vault's passphrase and a code if you forget the PIN.</p>
           </div>
+          </div>
+          <div class="set-col">
           <div class="card form" id="sp-card">
+            <img class="set-pic set-pic--sam" src="samantha.webp" alt="" width="84" height="84">
             <h3>Samantha's speech engine</h3>
             <p class="hint">Optional. With it, Samantha can say anything, not just the lines recorded for the manual, in the same voice: Kokoro, full quality, run on this computer with no network and no key. It is a <span id="sp-mb">470</span> MB download, checked file by file before it is used.</p>
             <p><span class="pill" id="sp-state" data-state="busy">Checking</span></p>
@@ -645,6 +652,16 @@
             <p class="error" id="sp-err" role="alert" hidden></p>
           </div>
           <div class="card form">
+            <img class="set-pic set-pic--bot" src="bot/wave.webp" alt="" width="104" height="104">
+            <h3>The helper robot</h3>
+            <label class="switch"><input type="checkbox" id="set-bot-sound" checked> His beeps and warbles</label>
+            <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
+            <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
+            <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
+          </div>
+          </div>
+        </div>
+          <div class="card form set-wide">
             <h3>3D and VR</h3>
             <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
             <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
@@ -653,14 +670,6 @@
             <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
             <p class="hint" id="vr-msg" role="status"></p>
           </div>
-          <div class="card form">
-            <h3>The helper robot</h3>
-            <label class="switch"><input type="checkbox" id="set-bot-sound" checked> His beeps and warbles</label>
-            <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
-            <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
-            <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
-          </div>
-        </div>
       </section>
       <section class="view help" data-view="help" aria-labelledby="help-h" hidden>
         <h2 class="sr" id="help-h">Help</h2>
@@ -870,10 +879,6 @@
       <h3>Open your vault</h3>
       <label>2FA Auth Code (6 digits from your authenticator app)<input id="v-code-unlock" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
       <div class="vault__or" id="v-hello-row" hidden><button type="button" class="go" id="v-open-hello">Open with Windows Hello</button><span class="sub">Face, fingerprint or your Windows PIN</span></div>
-      <div class="vault__or" id="v-pin-row" hidden>
-        <label>Vault PIN<input id="v-pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off"></label>
-        <button type="button" class="go" id="v-open-pin">Open with PIN</button>
-      </div>
       <p class="sub" id="v-or-pass" hidden>Or use your passphrase:</p>
       <label>Passphrase<input id="v-pass" type="password" autocomplete="current-password" maxlength="256"></label>
       <button type="submit" class="go">Open with passphrase</button>
@@ -925,16 +930,11 @@
         <p class="hint">Every change here needs a fresh 2FA Auth Code. Type it first, then press the button.</p>
         <label>2FA Auth Code (for the settings below)<input id="v-code-set" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
         <h3>Quick unlock</h3>
-        <p class="hint">Open the vault with Windows Hello or a vault PIN instead of typing the passphrase. Your 2FA Auth Code is still asked every time.</p>
+        <p class="hint">Open the vault with Windows Hello (face, fingerprint or your Windows PIN) instead of typing the passphrase. Your 2FA Auth Code is still asked every time.</p>
         <p class="sub" id="v-quick-state"></p>
         <div class="vault__or">
           <button type="button" class="ghost" id="v-hello-on">Turn on Windows Hello</button>
           <button type="button" class="ghost" id="v-hello-off" hidden>Turn off Windows Hello</button>
-        </div>
-        <div class="vault__or">
-          <label>New vault PIN (6 to 12 digits)<input id="v-pin-new" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password"></label>
-          <button type="button" class="ghost" id="v-pin-set">Set the PIN</button>
-          <button type="button" class="ghost" id="v-pin-off" hidden>Turn off the PIN</button>
         </div>
         
         <h3>Change your passphrase</h3>

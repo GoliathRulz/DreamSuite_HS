@@ -79,6 +79,10 @@ downloads, and the licence of each part (see [docs/SPEECH.md](docs/SPEECH.md)):
 Every address, size and hash is pinned in `src-tauri/speech-pins.json` (written by `tools/speech-pins.mjs`). The Windows
 check is the `build` workflow started by hand with `speech` ticked.
 
+**Bundled font.** Mission Control's station lettering is Orbitron (`ui/fonts/Orbitron.ttf`, the variable font from
+google/fonts `ofl/orbitron`, unmodified, sha256 `f42db2dd...e8fd`), SIL Open Font License 1.1 (OSI-approved), licence
+beside it in `ui/fonts/OFL.txt`.
+
 **Samantha's weather.** On her stage she gives the weather for one town the user types (kept by name only, in the
 app's settings; nothing looks up where the computer is). It comes from [Open-Meteo](https://open-meteo.com/): its
 geocoding (`geocoding-api.open-meteo.com`) finds the town and its forecast (`api.open-meteo.com`) gives the weather now,

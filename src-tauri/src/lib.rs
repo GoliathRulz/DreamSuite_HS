@@ -229,7 +229,7 @@ async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vault
 /// Whether Windows Hello is here and which quick ways to open the vault are on.
 #[tauri::command]
 async fn vault_quick_status(v: tauri::State<'_, VaultState>) -> Result<quick::Status, String> {
-    vault_job(v, |v| Ok(quick::status(&quick::read(&v.quick_path())))).await
+    vault_job(v, |v| { let p = v.quick_path(); quick::drop_old_pin(&p); Ok(quick::status(&quick::read(&p))) }).await
 }
 
 /// Turns Windows Hello quick unlock on: the vault open and a fresh code first, then Windows asks for face, finger or PIN.
@@ -248,33 +248,16 @@ async fn vault_hello_on(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vau
     }).await
 }
 
-/// Sets (or replaces) the vault PIN: the vault open and a fresh code first.
-#[tauri::command]
-async fn vault_pin_set(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pin: String, code: String) -> Result<quick::Status, String> {
-    unlocked(&lk)?;
-    let pin = zeroize::Zeroizing::new(pin);
-    vault_job(v, move |v| {
-        quick::pin_ok(&pin)?;
-        v.step_up(&code)?;
-        let key = v.vault_key().ok_or("Open the vault first.")?;
-        let p = v.quick_path();
-        let mut q = quick::read(&p);
-        q.pin = Some(quick::pin_wrap(&key, &pin)?);
-        quick::write(&p, &q)?;
-        Ok(quick::status(&q))
-    }).await
-}
-
-/// Turns a quick way off ("hello" or "pin"): the vault open and a fresh code first.
+/// Turns Windows Hello quick unlock off ("hello", the only quick way): the vault open and a fresh code first.
 #[tauri::command]
 async fn vault_quick_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, which: String, code: String) -> Result<quick::Status, String> {
     unlocked(&lk)?;
     vault_job(v, move |v| {
-        if which != "hello" && which != "pin" { return Err("unknown quick unlock".into()); }
+        if which != "hello" { return Err("unknown quick unlock".into()); }
         v.step_up(&code)?;
         let p = v.quick_path();
         let mut q = quick::read(&p);
-        if which == "hello" { q.hello = None; } else { q.pin = None; }
+        q.hello = None;
         quick::write(&p, &q)?;
         Ok(quick::status(&q))
     }).await
@@ -293,32 +276,6 @@ async fn vault_open_hello(lk: tauri::State<'_, LockState>, v: tauri::State<'_, V
     }).await
 }
 
-/// Opens the vault with the vault PIN plus a fresh authenticator code. Five wrong PINs delete the PIN's copy.
-#[tauri::command]
-async fn vault_open_pin(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pin: String, code: String) -> Result<vault::Status, String> {
-    unlocked(&lk)?;
-    let pin = zeroize::Zeroizing::new(pin);
-    vault_job(v, move |v| {
-        let p = v.quick_path();
-        let mut q = quick::read(&p);
-        let pn = q.pin.as_mut().ok_or("No vault PIN is set. Open with your passphrase.")?;
-        match quick::pin_unwrap(pn, &pin)? {
-            None => {
-                pn.fails += 1;
-                let left = quick::PIN_TRIES.saturating_sub(pn.fails);
-                if left == 0 { q.pin = None; }
-                quick::write(&p, &q)?;
-                Err(if left == 0 { "Five wrong PINs: the vault PIN is turned off. Open with your passphrase.".to_string() } else { format!("Wrong PIN. {left} tries left.") })
-            }
-            Some(key) => {
-                v.unlock_with_key(key, &code)?;
-                pn.fails = 0;
-                quick::write(&p, &q)?;
-                Ok(v.status())
-            }
-        }
-    }).await
-}
 
 /// A new passphrase: the current one and a fresh code. Quick unlock wraps the old key, so it is turned off.
 #[tauri::command]
@@ -1707,7 +1664,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
-            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_pin_set, vault_quick_off, vault_open_hello, vault_open_pin, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
+            vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,

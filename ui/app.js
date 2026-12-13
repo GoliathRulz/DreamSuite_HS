@@ -124,10 +124,13 @@
 
   // MISSION CONTROL (Goliath, 2026-12-12): Home's overview of the line. One lane per change in flight, each with its
   // own ship (picked by its pull request number, so a change keeps its ship), launched from a pad on the left; the
-  // lanes run past Precheck, Gate, Merge and Deploy and meet at the space station, the main build, named with the
+  // lanes run past a gate for every step of the line and meet at the space station, the main build, named with the
   // commit of its newest deploy. The full detail of every run lives on the full line (the Admin Console today).
   // Every ship and number comes from the run book (home_view); nothing is drawn that the book does not say.
-  const MC_STAGES = [['precheck', 'Precheck', 0.30], ['gate', 'Gate', 0.46], ['merge', 'Merge', 0.60], ['deploy', 'Deploy', 0.72]];
+  // Every step of the line as a gate (Goliath, 2026-12-12: "more gates going on since there are more steps than just
+  // these 4"). The run book records Precheck to Smoke; Ask, Contract and Build come before a change's first run, so a
+  // ship is never placed there, and they are drawn a little quieter.
+  const MC_STAGES = [['ask', 'Ask', 0.13, 1], ['contract', 'Contract', 0.22, 1], ['build', 'Build', 0.31, 1], ['precheck', 'Precheck', 0.40], ['gate', 'Gate', 0.49], ['merge', 'Merge', 0.58], ['deploy', 'Deploy', 0.67], ['smoke', 'Smoke', 0.76]];
   const MC_WORDS = { pass: 'passed', fail: 'failed', running: 'running', live: 'is live', deploying: 'deploying', 'not-live': 'passed, not live yet', 'not-told': 'passed; no deploy reported', waits: 'waiting', quiet: 'went quiet' };
   const NS = 'http://www.w3.org/2000/svg';
   const sv = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
@@ -138,32 +141,34 @@
     const flights = (v && v.flights) || [];
     const W = Math.max(520, Math.round(box.getBoundingClientRect().width) || 900);
     const n = Math.max(1, flights.length);
-    const H = Math.max(210, 70 + n * 52);
-    const top = 44; const lane = (i) => n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 36) / (n - 1));
+    const H = Math.max(250, 104 + n * 56);
+    const top = 62; const lane = (i) => n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 66) / (n - 1));
     const sx = W - 92; const sy = (top + H) / 2 + 4;
     const key = W + '|' + flights.map((f) => f.pr + f.at + f.light).join(',') + '|' + (v && v.main ? v.main.build : '');
     const fresh = key !== mcKey; mcKey = key;
     if (!fresh) return;
     const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'aria-hidden': 'true', class: 'mc__svg' });
-    // Stage marks across the top, with a faint column down each.
-    MC_STAGES.forEach(([id, word, fx]) => {
+    // Stage gates across the top, a very light blue line down between each section (Goliath, 2026-12-12).
+    MC_STAGES.forEach(([id, word, fx, before], i) => {
       const x = Math.round(W * fx);
-      svg.append(sv('line', { x1: x, x2: x, y1: top - 4, y2: H - 10, class: 'mc__col' }));
-      const img = sv('image', { href: 'line/' + id + '.webp', x: x - 13, y: 4, width: 26, height: 26 }); svg.append(img);
-      const t = sv('text', { x: x + 17, y: 22, class: 'mc__stage' }); t.textContent = word; svg.append(t);
+      if (i < MC_STAGES.length - 1) { const xs = Math.round(W * (fx + MC_STAGES[i + 1][2]) / 2); svg.append(sv('line', { x1: xs, x2: xs, y1: 8, y2: H - 8, class: 'mc__sep' })); }
+      const g = sv('g', { class: 'mc__gate' + (before ? ' mc__gate--before' : '') });
+      g.append(sv('image', { href: 'line/' + id + '.webp', x: x - 13, y: 6, width: 26, height: 26 }));
+      const t = sv('text', { x, y: 46, class: 'mc__stage', 'text-anchor': 'middle' }); t.textContent = word; g.append(t);
+      svg.append(g);
     });
     // The lanes: straight from the pad, then a curve into the station's dock.
     const rows = flights.length ? flights : [null];
     rows.forEach((f, i) => {
-      const y = Math.round(lane(i)); const xe = Math.round(W * 0.76);
+      const y = Math.round(lane(i)); const xe = Math.round(W * 0.78);
       const path = 'M 70 ' + y + ' L ' + xe + ' ' + y + ' C ' + (xe + 60) + ' ' + y + ', ' + (sx - 110) + ' ' + sy + ', ' + (sx - 58) + ' ' + sy;
       svg.append(sv('path', { d: path, class: 'mc__lane' + (f && f.light === 'red' ? ' mc__lane--red' : '') }));
       svg.append(sv('image', { href: 'mc/pad.webp', x: 14, y: y - 4, width: 56, height: 30 }));
     });
-    const st = sv('image', { href: 'mc/station.webp', x: sx - 70, y: sy - 74, width: 150, height: 150, class: 'mc__station' }); svg.append(st);
+    const st = sv('image', { href: 'mc/station.webp', x: sx - 58, y: sy - 62, width: 124, height: 124, class: 'mc__station' }); svg.append(st);
     const main = v && v.main;
-    const nm = sv('text', { x: sx + 5, y: Math.min(H - 22, sy + 92), class: 'mc__name', 'text-anchor': 'middle' }); nm.textContent = main ? main.name : 'Main build'; svg.append(nm);
-    const bn = sv('text', { x: sx + 5, y: Math.min(H - 6, sy + 108), class: 'mc__build', 'text-anchor': 'middle' }); bn.textContent = main && main.build ? 'build ' + main.build : 'no deploy reported yet'; svg.append(bn);
+    const nm = sv('text', { x: sx + 4, y: Math.min(H - 24, sy + 80), class: 'mc__name', 'text-anchor': 'middle' }); nm.textContent = main ? main.name : 'Main build'; svg.append(nm);
+    const bn = sv('text', { x: sx + 4, y: Math.min(H - 8, sy + 96), class: 'mc__build', 'text-anchor': 'middle' }); bn.textContent = main && main.build ? 'build ' + main.build : 'no deploy reported yet'; svg.append(bn);
     box.replaceChildren(svg);
     // The ships, as images over the scene so they can float and fly.
     const ol = $('mc-text'); ol.replaceChildren();
@@ -1022,14 +1027,10 @@
     try { vq = await invoke('vault_quick_status'); } catch (err) { vq = null; }
     const q = vq || {};
     $('v-hello-row').hidden = !q.hello_on;
-    $('v-pin-row').hidden = !q.pin_on;
-    $('v-or-pass').hidden = !(q.hello_on || q.pin_on);
+    $('v-or-pass').hidden = !q.hello_on;
     $('v-hello-on').hidden = !q.hello_here || q.hello_on;
     $('v-hello-off').hidden = !q.hello_on;
-    $('v-pin-off').hidden = !q.pin_on;
-    $('v-pin-set').textContent = q.pin_on ? 'Change the PIN' : 'Set the PIN';
-    $('v-quick-state').textContent = [q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).',
-      q.pin_on ? 'The vault PIN is on (' + q.pin_tries_left + ' tries left before it turns off).' : 'The vault PIN is off.'].join(' ');
+    $('v-quick-state').textContent = q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).';
   }
   function vShowCodes(box, codes) {
     box.replaceChildren(...codes.map((c) => { const s = document.createElement('span'); s.textContent = c; return s; }));
@@ -1160,10 +1161,6 @@
       if (!/^\d{6}$/.test(unlockCode())) { vError('Type your 2FA Auth Code first, then press Open with Windows Hello.'); return; }
       vRun(() => invoke('vault_open_hello', { code: unlockCode() }), ['v-code-unlock']);
     });
-    $('v-open-pin').addEventListener('click', () => {
-      if (!/^\d{6}$/.test(unlockCode())) { vError('Type your 2FA Auth Code first, then your PIN.'); return; }
-      vRun(() => invoke('vault_open_pin', { pin: $('v-pin').value, code: unlockCode() }), ['v-pin', 'v-code-unlock']).then(vQuick);
-    });
     $('v-reenrol').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (vBusy) return;
@@ -1186,8 +1183,6 @@
     };
     $('v-hello-on').addEventListener('click', quickStep('vault_hello_on', () => ({}), []));
     $('v-hello-off').addEventListener('click', quickStep('vault_quick_off', () => ({ which: 'hello' }), []));
-    $('v-pin-set').addEventListener('click', quickStep('vault_pin_set', () => ({ pin: $('v-pin-new').value }), ['v-pin-new']));
-    $('v-pin-off').addEventListener('click', quickStep('vault_quick_off', () => ({ which: 'pin' }), []));
     $('v-cp-go').addEventListener('click', () => {
       if ($('v-cp-new1').value !== $('v-cp-new2').value) { vClear('v-cp-new1', 'v-cp-new2'); vError('The two new passphrases are not the same.'); return; }
       vRun(() => invoke('vault_change_pass', { old: $('v-cp-old').value, new: $('v-cp-new1').value, code: setCode() }), ['v-cp-old', 'v-cp-new1', 'v-cp-new2', 'v-code-set'])
@@ -1202,7 +1197,7 @@
     });
     // Closing the window's dialog drops anything typed but not sent, and the half-made enrolment picture.
     vdlg.addEventListener('close', () => {
-      vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code', 'v-pin', 'v-re-pass', 'v-re-code', 'v-forget-say', 'v-pin-new', 'v-code-set', 'v-cp-old', 'v-cp-new1', 'v-cp-new2');
+      vClear('v-pass1', 'v-pass2', 'v-pass', 'v-code-enrol', 'v-code-unlock', 'v-value', 'v-code', 'v-re-pass', 'v-re-code', 'v-forget-say', 'v-code-set', 'v-cp-old', 'v-cp-new1', 'v-cp-new2');
       vError(''); $('v-rec-codes').replaceChildren(); $('v-rec-show').hidden = true; $('v-enrol-codes').replaceChildren(); vPane('v-unlock');
     });
   }
@@ -2267,22 +2262,31 @@
         b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => pick(v)); return b;
       }));
     }
+    // WHERE IS THE ISSUE (Goliath, 2026-12-12: "where can I see the issue and can I do anything about it?"): every red
+    // number takes you to the tab that shows it, and a failed check there says what to do, with a button where the app
+    // can do it.
+    function issueTab(t) { return !t ? null : t.self_bad ? 'self' : t.run_hits ? 'runs' : (t.critical + t.high) ? 'os' : null; }
     function kpis() {
       const t = view && view.last && view.last.totals;
       const ch = t ? t.critical + t.high : 0;
       const items = t ? [
-        [t.self_ok + ' of ' + (t.self_ok + t.self_bad), 'self checks pass', t.self_bad ? 'bad' : 'ok'],
-        [t.osv_error ? 'not checked' : String(t.advisories), 'open source advisories', t.osv_error ? '' : (ch ? 'bad' : 'ok')],
-        [String(ch), 'critical or high', ch ? 'bad' : 'ok'],
+        [t.self_ok + ' of ' + (t.self_ok + t.self_bad), 'self checks pass', t.self_bad ? 'bad' : 'ok', 'self'],
+        [t.osv_error ? 'not checked' : String(t.advisories), 'open source advisories', t.osv_error ? '' : (ch ? 'bad' : 'ok'), 'os'],
+        [String(ch), 'critical or high', ch ? 'bad' : 'ok', 'os'],
         [String(t.packages), 'open source packages checked', ''],
         [String(t.run_files), 'run files scanned', ''],
-        [String(t.run_hits), 'keys found in runs', t.run_hits ? 'bad' : 'ok'],
+        [String(t.run_hits), 'keys found in runs', t.run_hits ? 'bad' : 'ok', 'runs'],
       ] : [['none yet', 'scans', '']];
-      $('sec-kpis').replaceChildren(...items.map(([v, l, st]) => {
+      $('sec-kpis').replaceChildren(...items.map(([v, l, st, go]) => {
         const li = document.createElement('li'); if (st) li.dataset.state = st;
         const a = document.createElement('span'); a.className = 'kpi__v'; a.textContent = v;
         const b = document.createElement('span'); b.className = 'kpi__l'; b.textContent = l;
-        li.append(a, b); return li;
+        if (st === 'bad' && go) {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kpi__go';
+          const m = document.createElement('span'); m.className = 'kpi__more'; m.textContent = 'Show me and how to fix it';
+          btn.append(a, b, m); btn.addEventListener('click', () => setTab(go, true)); li.append(btn);
+        } else li.append(a, b);
+        return li;
       }));
     }
     function charts() {
@@ -2320,13 +2324,33 @@
         li.append(n, p, r); return li;
       }));
     }
+    // What to do when a self check fails, by its name (lib.rs security_scan). Only the app's own fixed commands.
+    const FIXES = {
+      'Built-in kit': { say: 'The kit shipped inside the app does not match its manifest, so the app will not run it. Install DreamSuite again from its newest release page, which puts back a whole, signed copy. Your settings and vault are kept.' },
+      'Installed update': { say: 'An Amazing3D or rules update on this computer no longer matches its signed file list, so the built-in copy is used and nothing unsafe runs. Roll back below, or install the update again from the updates banner.' },
+      'Speech engine': { say: 'One of the files of Samantha\'s speech engine does not match its pinned fingerprint, so it is not used. Reinstalling downloads a clean copy and checks every file again.', label: 'Reinstall the speech engine',
+        act: async () => { await invoke('speech_remove'); await invoke('speech_install'); } },
+      'Settings': { say: 'The settings file could not be read. The app puts back its last good copy by itself at the next check: press Scan now.', label: 'Scan now', act: async () => {} },
+    };
     function self() {
       rollbacks();
       const c = (view && view.last && view.last.checks) || [];
       $('sec-self').replaceChildren(...(c.length ? c.map((x) => {
         const p = document.createElement('span'); p.className = 'pill'; p.dataset.state = x.ok ? 'ok' : 'bad'; p.textContent = x.ok ? 'Pass' : 'Fail';
         const cell = document.createElement('td'); cell.append(p);
-        return row(x.name, cell, x.files || '', x.detail);
+        if (x.ok) return row(x.name, cell, x.files || '', x.detail);
+        const d = document.createElement('td');
+        const why = document.createElement('p'); why.className = 'fail__why'; why.textContent = x.detail;
+        const fix = FIXES[x.name] || { say: 'Press Scan now to check again. If it still fails, reinstall DreamSuite from its newest release.' };
+        const how = document.createElement('p'); how.className = 'fail__fix'; how.textContent = 'What to do: ' + fix.say;
+        d.append(why, how);
+        if (fix.act) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = fix.label;
+          const note = document.createElement('span'); note.className = 'sub'; note.setAttribute('role', 'status');
+          b.addEventListener('click', async () => { b.disabled = true; note.textContent = ' Working...'; try { await fix.act(); note.textContent = ' Done. Checking again...'; $('sec-scan').click(); } catch (err) { note.textContent = ' ' + String(err); b.disabled = false; } });
+          d.append(b, note);
+        }
+        return row(x.name, cell, x.files || '', d);
       }) : [row('No scan yet', '', '', 'Press Scan now.')]));
     }
     // ROLL BACK: the installed Amazing3D and rules copies, with the kept one and a button to go back to it.
@@ -2612,6 +2636,7 @@
       const bad = t && (t.self_bad || t.run_hits || t.critical + t.high);
       $('sec-state').dataset.state = busy ? 'busy' : !t ? 'busy' : bad ? 'bad' : 'ok';
       $('sec-state').textContent = busy ? 'Scanning...' : !t ? 'Not scanned yet' : bad ? 'Needs you' : 'All clear';
+      const go = !busy && issueTab(t); $('sec-show').hidden = !go; $('sec-show').dataset.tab = go || '';
       $('sec-when').textContent = t ? 'Last scan ' + when(t.at) : '';
       $('sec-scan').disabled = !!busy;
     }
@@ -2628,6 +2653,7 @@
       if (t) botSum('sec', t.self_bad || t.critical || t.high || t.run_hits ? 'wrench' : 'thumb', t.self_ok + ' of ' + (t.self_ok + t.self_bad) + ' self checks pass, ' + (t.osv_error ? 'the open source check could not reach its database' : t.advisories + (t.advisories === 1 ? ' advisory' : ' advisories') + ' in ' + t.packages + ' packages') + ', ' + t.run_hits + (t.run_hits === 1 ? ' key found' : ' keys found') + ' in your runs.');
     }
     $('sec-os-q').addEventListener('input', () => { osPg.page = 0; os(); });
+    $('sec-show').addEventListener('click', () => { const t = $('sec-show').dataset.tab; if (t) setTab(t, true); });
     $('sec-scan').addEventListener('click', async () => {
       $('sec-scan').disabled = true; $('sec-state').dataset.state = 'busy'; $('sec-state').textContent = 'Scanning...';
       if (window.Bot) window.Bot.come('scan', 'Scanning the app, its open source and your runs. One moment.', { kind: 'scan' });

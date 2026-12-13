@@ -84,8 +84,9 @@ Home reads top to bottom: Mission Control, Right now, then What needs you beside
 **Mission Control** is the overview of your line, with the full detail a click away (**Full line in the Admin Console**
 until the app's own line screen is built). Each change in flight (every change after the newest one that went live, up
 to six) gets its own lane and its own ship, launched from a pad on the left; a change keeps the same ship all the way.
-The lanes run past Precheck, Gate, Merge and Deploy, and each ship sits at the furthest station the run log knows for
-its change; a red lane means a check failed on it. The lanes meet at the space station, your main build, named after
+The lanes run over a space scene past a gate for every step of the line, Ask, Contract, Build, Precheck, Gate, Merge,
+Deploy and Smoke, with a light blue line between sections, and each ship sits at the furthest step the run log knows
+for its change (the log starts at Precheck, so Ask, Contract and Build are drawn quieter); a red lane means a check failed on it. The lanes meet at the space station, your main build, named after
 your project (its package.json name, or its folder) with the commit of the newest deploy your host reported. Point at a
 ship for its change and where it is. With nothing in flight, one ship waits on its pad. With reduced motion nothing
 moves.
@@ -269,12 +270,16 @@ The app looks after itself and says what it did. Six tabs:
 
 - **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
   run files read, keys found in runs), a chart of advisories at each scan by severity, and a chart of restarts and
-  repairs over 14 days. Both charts have a 3D view.
+  repairs over 14 days. Both charts have a 3D view. A red total is a button: press it (or **Show me the issue** beside
+  **Needs you** at the top) to open the tab that shows the issue.
 - **Services:** the Admin and Samantha's speech engine. One that stops by itself is started again after 1, 2, 4 ... up
   to 60 seconds. After 5 stops in 10 minutes the app stops trying and shows **Stopped: needs you**; starting it
   yourself clears the count.
 - **Itself:** the built-in kit file for file against its manifest, an installed update against the owner's signature,
-  the speech engine's files against their hashes, and the settings file.
+  the speech engine's files against their hashes, and the settings file. A failed check says why and **What to do**:
+  the built-in kit means installing DreamSuite again from its newest release; an installed update means rolling back
+  (listed below it) or installing it again; the speech engine has a **Reinstall the speech engine** button; damaged
+  settings come back from their last good copy at the next scan (**Scan now**).
 - **Open source:** every open source package the app is built from (its Rust crates, the speech engine's packages,
   three.js), checked against OSV, the free open source vulnerability database at api.osv.dev. Only names and versions
   are sent. Search, switch between advisories and all packages, and page through. A fix comes as a new signed release.
@@ -380,14 +385,13 @@ folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits 
   letters, numbers, spaces and the symbols on a US keyboard (no emoji or accented letters, no space at the start or
   end). Scan the QR code with your authenticator app, write down the 10 **recovery codes** it shows (once only), and
   type a 2FA Auth Code to confirm.
-- **Opening it:** a 2FA Auth Code, plus one of: **Open with Windows Hello** (face, fingerprint or Windows PIN), **Open
-  with PIN** (your vault PIN) or your passphrase. It shuts by itself after 15 minutes without use.
+- **Opening it:** a 2FA Auth Code, plus **Open with Windows Hello** (face, fingerprint or Windows PIN) or your
+  passphrase. It shuts by itself after 15 minutes without use.
 - **Adding a key:** under Add a key, pick it from the list (GITHUB_TOKEN, RENDER_DEPLOY_HOOK, RESEND_API_KEY,
   HARNESS_KEY, or Another key to type a name). The steps to make that key at its service show underneath. Paste the
   value, type a fresh 2FA Auth Code and press **Add or replace**. Values go in and never come back to the window.
 - **Removing a key:** type a fresh 2FA Auth Code in the box, then press the key's Remove.
-- **Vault settings** (open vault, at the bottom): turn Windows Hello on or off, set, change or turn off the vault PIN
-  (6 to 12 digits; 5 wrong PINs turn it off), change your passphrase (this turns quick unlock off; turn it on again
+- **Vault settings** (open vault, at the bottom): turn Windows Hello on or off, change your passphrase (this turns quick unlock off; turn it on again
   after), and make new recovery codes (the old ones stop working). Each needs a fresh 2FA Auth Code.
 - **Lost your authenticator app?** On the open screen, press it, then type your passphrase and one recovery code. Scan
   the new QR code with your new app, write down the new recovery codes, and confirm with a code from the new app. Your
@@ -398,8 +402,8 @@ folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits 
 - **Wrong tries:** after 3, each try waits longer, up to 5 minutes.
 - **How it is sealed:** Argon2id (64 MiB, 3 passes, 4 lanes) turns the passphrase into a key; AES-256-GCM seals the
   contents. Windows Hello keeps a copy of that key wrapped by a key only this computer's Hello can unlock (held by the
-  security chip where there is one); the vault PIN keeps one wrapped by the PIN (Argon2id) and sealed to your Windows
-  account. Recovery codes are kept only as SHA-256 fingerprints inside the sealed vault.
+  security chip where there is one). There is no separate vault PIN: its wrong-try limit could only be kept by the app,
+  so Windows Hello's own PIN, guarded by the security chip, is the quick way. Recovery codes are kept only as SHA-256 fingerprints inside the sealed vault.
 
 ### Making each key
 
@@ -450,7 +454,12 @@ to copy for each. You never run the command yourself; the agent starts it. When 
 GitHub answered 401: the token expired or was deleted), Agent keys says so under the agents, with what to do.
 **Closed vault, other drives.** The vault must be open for Connect, Disconnect, Reconnect and Choose folder, because
 your 2FA Auth Code is checked against the secret kept inside it. If it is closed, the vault box opens on the same screen;
-once it is open, type your next code (a code never works twice) and press the button again. If an agent keeps its
+once it is open, type your next code (a code never works twice) and press the button again. When the usual folder is
+not there, the app first looks by itself in the places each agent documents for moved settings: Codex's `CODEX_HOME`,
+Gemini CLI's `GEMINI_CLI_HOME` (its `.gemini` folder), the folder named in `~/.lmstudio-home-pointer` (where LM Studio
+records a moved data folder) and, for a Microsoft Store install of the Claude desktop app,
+`%LOCALAPPDATA%\Packages\Claude_...\LocalCache\Roaming\Claude`. The row then says "Found by itself at" that folder.
+It never searches the disk. If an agent keeps its
 settings somewhere else (another drive, or a moved settings folder such as Codex's `CODEX_HOME`), press **Choose folder**
 and pick the folder that holds its settings file in Windows' own folder window. The app accepts it only when it is a real
 folder (not a link), not a system folder, and either holds that agent's settings file or has its usual name (`.codex`,
@@ -568,7 +577,7 @@ each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
   (64 MiB of memory, 3 passes), so a copied vault file is useless without the passphrase.
 - Opening the vault, adding or removing a key, and allowing an agent request need a fresh 2FA Auth Code from your
   authenticator app; no code works twice, wrong tries wait longer each time, and the vault shuts after 15 minutes idle.
-- Windows Hello and the vault PIN are optional quick ways in, and still ask for a 2FA Auth Code every time.
+- Windows Hello is the optional quick way in, and still asks for a 2FA Auth Code every time.
 - Recovery codes are kept only as fingerprints inside the sealed vault.
 - A key's value goes in and never comes back to the screen.
 
@@ -613,7 +622,7 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 | **Vault Sealed** (AES-256-GCM) | Your keys are sealed on this computer with AES-256-GCM, the same encryption web browsers use to keep connections private. Without your passphrase, the vault file is only noise. The vault is one file in the app's own data folder. Every save seals it again under a fresh random number, and its header, which holds the settings and the salt, is sealed in too, so a file someone has changed refuses to open rather than opening weaker. An open vault locks itself after 15 minutes without use, and your keys are wiped from memory when it does. |
 | **Slow to Guess** (Argon2id) | Your passphrase is stretched with Argon2id, using 64 megabytes of memory for every try. That makes each guess slow and costly for anyone trying to break in. Argon2id is the passphrase stretching method in RFC 9106, the internet standard for it. DreamSuite uses that standard's second recommended setting: 64 megabytes, 3 passes and 4 lanes, with a fresh random salt for every vault. The memory each try needs is what slows down the graphics cards attackers use to guess in bulk. |
 | **Two-Factor Guard** (2FA every time) | Opening the vault, changing a key and allowing an agent each need a fresh code from your authenticator app. No code works twice. The codes are the standard 6 digit, 30 second codes any authenticator app makes, and the secret behind them is kept inside the vault. After 3 wrong tries, each new try waits longer, up to 5 minutes. If you lose your phone, a recovery code and your passphrase let you set up a new authenticator. |
-| **Quick, Still Guarded** (Hello and PIN) | Windows Hello and your vault PIN make opening the vault quicker, and the 2FA Auth Code is still asked every time. Windows Hello keeps its key in this computer's security chip where one is present, and only your face, finger or Windows PIN can use it. Both quick ways unlock the vault's own sealed key, so your passphrase is never stored. It is the same method KeePassXC uses for its Windows Hello unlock. |
+| **Quick, Still Guarded** (Windows Hello) | Windows Hello makes opening the vault quicker, and the 2FA Auth Code is still asked every time. Windows Hello keeps its key in this computer's security chip where one is present, and only your face, finger or Windows PIN can use it. It unlocks the vault's own sealed key, so your passphrase is never stored, and the security chip, not the app, locks out wrong tries. It is the same method KeePassXC uses for its Windows Hello unlock. |
 | **Keys Never Leave** (agents never see one) | Your agents ask, and the app uses the key itself, for that one run. Anything shaped like a key is taken out of what goes back, so an agent never sees a key. An agent can only pick an action from a fixed list, and it sends nothing else: no key, command, path, address or flag. You confirm each action in the window with a code, or approve that agent for 30 minutes. Every action is written to an audit log that is only ever added to, shown on Security, and three refusals in a row pause that agent until you resume it. |
 | **Signed Updates Only** (owner signature) | The app, Amazing3D and the rules update only when the owner's signature and every file check out. An unsigned or changed update is refused. App updates carry a signature the app checks against the owner's public key, built into the app. Amazing3D and rules packages carry a signed list of every file's fingerprint: the signature is checked first, then every file must be on the list and match it, with nothing extra. The copy you had before is kept. |
 | **Stays Home** (this computer only) | The Admin and the agent bridge listen on this computer only, never on your network. The Admin Console runs on this computer's own address, 127.0.0.1, on a free port, and no keys are passed to it. Agents reach the app through that same local address with a token the app makes fresh each time it starts. Nothing on your network or the internet can reach either one. |
