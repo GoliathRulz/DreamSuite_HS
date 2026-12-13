@@ -19,6 +19,7 @@ mod place;
 mod popout;
 mod releases;
 mod rules;
+mod rulenotes;
 mod speech;
 mod totp;
 mod updates;
@@ -834,6 +835,22 @@ async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     })
     .await
     .map_err(|e| format!("the gate count stopped: {e}"))?
+}
+
+/// One of the app's own Console screens (Runs, Suites, Speed, The line, Team board, Channels, Reactor). The section is a
+/// fixed word checked against engine::CONSOLE_SECTIONS; read only.
+#[tauri::command]
+async fn console_view(app: tauri::AppHandle, section: String) -> Result<serde_json::Value, String> {
+    if !engine::CONSOLE_SECTIONS.contains(&section.as_str()) { return Err("pick a screen from the menu".into()); }
+    let kit = kit_dir(&app)?;
+    let root = chosen_root(&app)?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        engine::console_view(&node, &kit, &ws, &section)
+    })
+    .await
+    .map_err(|e| format!("the screen stopped: {e}"))?
 }
 
 /// The matches of Samantha's last town search, kept here so the page picks one by its number, never by coordinates.
@@ -2169,6 +2186,36 @@ async fn contract_act(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
     }).await.map_err(|e| format!("the contract answer stopped: {e}"))?
 }
 
+/// A mission's rule notes (the Rules studio), oldest first.
+#[tauri::command]
+async fn rule_note_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<Vec<rulenotes::Note>, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || rulenotes::list(&mission_dir(&app, &id)?)).await.map_err(|e| format!("the rule notes read stopped: {e}"))?
+}
+
+/// Writes a rule note (feedback for the AI, or a change) on a mission, behind a 2FA Auth Code once the vault exists.
+/// The rule id is checked against the checked kit's own rules first; a loosen waits on the operator's approval.
+#[tauri::command]
+async fn rule_note_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, draft: rulenotes::Draft, code: String) -> Result<Vec<rulenotes::Note>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    let kit = kit_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let rules = rules::read(&kit)?;
+        let title = rules.areas.iter().flat_map(|a| a.rules.iter()).find(|r| r.id == draft.rule.trim()).map(|r| r.title.clone());
+        rulenotes::add(&mission_dir(&app, &id)?, &draft, title.as_deref(), &comms::iso(now_ms()), &new_id()?)
+    }).await.map_err(|e| format!("the rule note save stopped: {e}"))?
+}
+
+/// The operator's answer on a rule note (approved, applied, dropped or open again), behind a 2FA Auth Code.
+#[tauri::command]
+async fn rule_note_act(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, note: String, to: String, words: String, code: String) -> Result<Vec<rulenotes::Note>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || rulenotes::act(&mission_dir(&app, &id)?, &note, &to, &words, &comms::iso(now_ms())))
+        .await.map_err(|e| format!("the rule note answer stopped: {e}"))?
+}
+
 /// A mission's communication board: the kit Admin's Team board, read only, with summary bullets.
 #[tauri::command]
 async fn comms_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String) -> Result<comms::Board, String> {
@@ -2281,11 +2328,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_stop,
-            needs_view, notify_set, contract_list, contract_add, contract_act, comms_view, carrier_run,
+            needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])
         .build(tauri::generate_context!())

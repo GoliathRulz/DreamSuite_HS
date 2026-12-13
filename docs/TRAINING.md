@@ -1,6 +1,6 @@
 # DreamSuite Harness Studio: Training Course
 
-Six lessons, about two and a half hours in all, from a first look at the studio to watching the harness catch a broken change
+Eight lessons, about three hours in all, from a first look at the studio to watching the harness catch a broken change
 and pick only the checks a change can reach. Two sample projects come with the repository, in `samples/`. Every
 command and every output quoted here was run on the samples with the kit this app carries (December 2026); where your
 output differs in a small way (times, dates, run ids), that is expected.
@@ -194,10 +194,38 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     **TIGHT** means ready for its label.
 7. Open **Gate health** and read **The five measures**: each against its target, with Watch and Act also on Home.
 
+## Lesson 7: Runs, suites, speed and the line (15 minutes)
+
+> **In short:** after Lesson 3's broken change, find it in Runs, see its check in Suites, read Speed and The line.
+
+1. Open **Runs** (side menu, Runs group). Set **Result** to **Fail**. The broken change from Lesson 3 is on top. Press
+    it: the drawer shows check:unit failed first, with its last lines. Press **Train with Samantha** for the guided
+    lesson, or go on by hand.
+2. Open **Suites**. check:unit shows one pass and one fail. Set **Show** to **Flaky**: none yet, which is right, since
+    it failed only on changed code.
+3. Open **Speed**. Each bar is a run; the short line over it is its allowance. With only two runs there is no usual time
+    yet, so no allowance is drawn: it appears after three timed runs of a check on this computer.
+4. Open **The line**. With no pull request yet, each local run is filed under its commit. Once a pull request runs its
+    gate, its row shows each station it reached.
+5. Open **Amazing3D**, pick **character**, and search **face**. Press a rule to see what holds it.
+
+## Lesson 8: The Rules studio (10 minutes)
+
+> **In short:** give your AI feedback on a rule, propose a tighter wording, and see why a loosen waits for you.
+
+1. Board **hello-harness** in the Hangar, then open **Rules**. Search **phone** and open a rule about checking on a
+    phone. Press **Feedback for my AI**, write "run the phone check before you call work done", enter your 2FA Auth
+    Code and save. The note shows as **Open**. Press **Train with Samantha** for the guided lesson.
+2. Open the mission folder: `.dreamsuite/RULE-NOTES.md` now lists your feedback in plain words for your AI.
+3. Open the same rule, press **Propose a change**, pick **Loosens it**, write a reason and a new wording, and save. It
+    shows as **Needs you**, and the file tells your AI it is not theirs to start.
+4. Try **Mark applied** on it: the app refuses, because a loosen must be approved first. Press **Drop** with your
+    code: this was practice.
+
 ## Finished
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
-each check, turn a failure into a lesson, answer what waits on you and land pull requests as carriers. Next: the Harness Kit's own guides in a project's `harness/` folder,
+each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen and send your AI feedback or reviewed changes on a rule. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## A note for cloud machines

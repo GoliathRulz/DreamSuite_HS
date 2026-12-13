@@ -364,20 +364,21 @@
     brief: ['Mission Briefing', 'Every release: what it does, what changed, how it was validated and quality checked.', 'night', 'The newest release is on top. Known hazards lists anything that shipped with a known limit.'],
     setup: ['Setup', 'The steps that make your harness, most of them done for you.', 'dawn', 'Press Do it for me on a step, or answer the four questions and let the app do them all.'],
     gate: ['Gate health', 'How often a change passes the gate, and how long it takes.', 'sea', 'The slowest checks are listed under the charts. Speeding up the top one helps most.'],
-    runs: ['Runs', 'Every build and run, filtered and paged.', 'sea', 'This section is being built. It will read your run record from the kit.'],
-    line: ['The line', 'Each change and the station it is at, live.', 'sea', 'This section is being built. A held change will say why.'],
-    suites: ['Suites', 'Every suite with its speed and its record.', 'sea', 'This section is being built. Flaky suites waste the most time.'],
-    speed: ['Speed', 'The pace of the line, and where the time went.', 'aurora', 'This section is being built, into the kit first so every kit user gets it.'],
-    team: ['Team board', 'Items between you and your AI agents, your go-ahead in the middle.', 'dawn', 'This section is being built. Nothing moves until you say so.'],
-    chan: ['Channels', 'Your words in, the AI drafts, you decide.', 'dawn', 'This section is being built, into the kit first.'],
-    rules: ['Rules', 'Every rule in your harness, searchable and filtered by area.', 'night', 'Search any word, or pick areas. Open a rule to read all of it.'],
-    reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'This section is being built. Learned rows will wait here for your OK.'],
+    runs: ['Runs', 'Every build and run, filtered and paged.', 'sea', 'Press a run to see its checks and the last lines of each failed one.'],
+    line: ['The line', 'Each change and the station it reached: our checks, the gate, the default branch, live.', 'sea', 'Red rows first: the station that went red is where to look.'],
+    suites: ['Suites', 'Every check of the last 30 days with its speed and its record.', 'sea', 'Flaky checks waste the most time. Fix the slowest flaky one first.'],
+    speed: ['Speed', 'The pace of the line, double green, and where the time went.', 'aurora', 'A lavender bar with a dashed edge went over its allowance. Press its row to see which checks were slower than usual.'],
+    team: ['Team board', 'Items between you and your AI agents, your go-ahead in the middle.', 'dawn', 'Nothing moves until you say so. Answer and approve in the Admin.'],
+    chan: ['Channels', 'Your words in, the AI drafts a contract, you decide.', 'dawn', 'A contract waiting is the AI asking you to approve or drop it, in the Admin.'],
+    rules: ['Rules', 'Every rule in your harness, searchable, and the Rules studio for feedback and reviewed changes.', 'night', 'Open a rule and pick Feedback for my AI or Propose a change. A loosen waits for your approval.'],
+    reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'A Refuse row stops a change. Shape problems are listed on top.'],
     rel: ['Kit releases', 'Every kit release, searchable and filtered.', 'night', 'Search "roll back" to find each release that needs a hand step to undo.'],
     admin: ['Admin', 'Your project\'s ActionHub: the Console, Team board, Security, inboxes and more.', 'aurora', 'The first time you open the Admin, make its owner with the setup code shown on this page.'],
     play: ['Play tester', 'Your game played on this computer: every screen, what went wrong, your numbers live.', 'aurora', 'A green dot means a run is playing now: its numbers move as it plays. Drag the 3D view to turn it.'],
     map: ['Logic map', 'Your checks as a map, live: what runs, what passed, and how they tie together.', 'night', 'Click a node for its details. Red is a failed check; its links show what else reads the same files.'],
     devices: ['Device review', 'Your pages as phones, tablets, laptops and desktops, from the last check.', 'dawn', 'Red means something blocks people on that device. Press a picture to see it full size.'],
-    a3d: ['Amazing3D', 'Every 3D rule, the build checklist, the studio.', 'aurora', 'This section is being built. Amazing3D updates from its public repository.'],
+    vr: ['VR test yard', 'Every VR check the kit plays on its stand-in Meta Quest 3 and Apple Vision Pro, and your VR runs.', 'sea', 'Filter by area or headset; press a check for the rule it holds. Set-up steps show on top until check:vr is wired.'],
+    a3d: ['Amazing3D', 'Every 3D rule, the build checklist, and where they came from.', 'aurora', 'Search a word like face or hands, then pick the kind of model you build.'],
     sec: ['Security', 'The app checks itself, its open source and every run, and heals what stops.', 'night', 'Red on Itself or Runs needs you. Advisories are fixed by the next signed release.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
     keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
@@ -390,8 +391,8 @@
   // same in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
   // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
   // Help, What is coming next lists them. Their sections stay so an old saved place still opens honestly.
-  const SOON = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'a3d'];
-  const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules'];
+  const SOON = [];
+  const POPS = ['gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'runs', 'line', 'suites', 'speed'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
   // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
@@ -717,6 +718,16 @@
         sm.append(id, t);
         const body = document.createElement('p'); body.className = 'rule__body'; body.append(x.text ? marked(x.text, words) : 'This rule is all in its title.');
         d.append(sm, body);
+        // Rules studio: feedback to the AI or a proposed change, as a note in the mission (ui/rulestudio.js).
+        {
+          const row = document.createElement('div'); row.className = 'rule__acts';
+          [['feedback', 'Feedback for my AI'], ['change', 'Propose a change']].forEach(([k, label]) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost tiny'; b.textContent = label;
+            b.addEventListener('click', () => { if (window.RuleStudio) window.RuleStudio.open(x.id, k); });
+            row.append(b);
+          });
+          d.append(row);
+        }
         li.append(d);
         ol.append(li);
       });

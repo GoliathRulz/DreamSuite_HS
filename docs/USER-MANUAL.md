@@ -180,6 +180,56 @@ made-up numbers.
 
 ![Gate health (sample data)](manual/img/gate.jpg)
 
+### Runs, The line, Suites and Speed
+
+> **In short:** the kit Console's screens, in the app: every run, each change's stations, every check's record, and the line's pace.
+
+Read from the mission's own run book (`.harness-console/console.json`) and this computer's run log
+(`.harness/runs.jsonl`), counted by the kit's own code so the app and the Admin always agree. Each screen opens with an
+In short line and number tiles, then a filter row and a list 20 to a page; press a row for its drawer of details.
+
+- **Runs:** every precheck and gate run, filtered by kind, result and where it ran, and searched by branch, title, pull
+  request, commit or check. The drawer lists every check the run ran, failed ones first, with the last lines each
+  failed check printed.
+- **The line:** each change and the stations it reached (our checks, the pull request gate, the default branch, live),
+  with what needs you on top, such as a change that passed its gate and is not live.
+- **Suites:** every check of the last 30 days with its usual and slowest time, runs and failures. **Flaky** ones failed
+  and passed on the same code; **let through** ones passed here and failed at the gate.
+- **Speed:** a bar per run against its allowance (its checks' usual time x 150% + 10 minutes unless the project sets
+  its own), this week's double green against its target (98%), and each miss with what it was.
+
+### Team board, Channels and Reactor
+
+> **In short:** what is between you and your agents, your requirements channels, and the reactor's decision tables, read only.
+
+**Team board** lists every item between you and your AI agents, open ones first, marked when one waits for your
+go-ahead, with its history. **Channels** lists your requirements channels: your words, the contract the AI drafted,
+its status and its pull requests. **Reactor** lists every row of the mission's decision tables (`harness/reactor.json`),
+what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. These
+screens never change a record: answer, approve or drop in the Admin, signed in as the owner.
+
+### Amazing3D
+
+> **In short:** every 3D rule the kit carries, searchable by kind of model, area and words, with the build checklist.
+
+The rules come from the public Amazing3D release the app pins and checks file by file. Pick the kind of model you
+build, search a word such as face or hands, and press a rule to see what holds it (a check or a step). The build
+checklist above the list is the order to build in. It shows even before a mission is boarded.
+
+### VR test yard
+
+> **In short:** every VR check the kit plays on its stand-in Meta Quest 3 and Apple Vision Pro, and your VR runs.
+
+The kit's VR runner plays each VR page in a browser with no headset: entering VR, both eyes every frame, head tracking,
+controllers, hands and pinches, moving the scene and menus, passthrough and sound. The list shows every check with its
+area, whether it must pass or only warns, the headsets it is played on and the rule it comes from; filter by area,
+level or headset, or search a word such as pinch. Until the mission runs `check:vr`, four set-up steps show on top
+(the runner in `harness/vr/`, `harness.vr.json`, the `check:vr` script, and `check:vr` in the suites). Once it runs,
+your VR pages and VR runs show there too, a failed one open with its last lines. What it cannot prove: how it looks in
+the lenses, how fast the headset draws it, and comfort. A release still gets a try on the real headset.
+
+![VR test yard with a failed Vision Pro pinch run](manual/img/vr-yard.jpg)
+
 ### Kit releases
 
 Every Harness Kit release, read from the kit's own change log after the kit passes its check: summary tiles, releases
@@ -196,6 +246,25 @@ runs). Search reads every word and marks what it found; area buttons narrow the 
 Under the list is the "Before you call it done" checklist.
 
 ![Rules, searching for "secret"](manual/img/rules-search.jpg)
+
+#### Rules studio
+
+> **In short:** open a rule and pick **Feedback for my AI** or **Propose a change**. Your AI makes every rule change as
+> a reviewed pull request, and a loosen waits for your approval.
+
+The kit is checked file for file, so the app never edits a rule itself. The studio at the top of the Rules screen keeps
+rule notes in the mission on board: `.dreamsuite/rule-notes.json` (the record, every change a history line) and
+`.dreamsuite/RULE-NOTES.md` (the same in plain words, for your AI; tell it to read that file). Each save needs your
+2FA Auth Code.
+
+- **Feedback:** what your AI should do differently about a rule. Close it once your AI keeps it.
+- **Change:** tightens, rewords or loosens the rule, why, and the whole new wording. Your AI makes it as a pull request
+  through the mission's checks; press **Mark applied** once it lands.
+- **Loosen:** saved as **Needs you**. Your AI is told never to start one before it shows **Approved**. Press **Approve
+  the loosen** with your words and code, or **Drop** it. Reopening a loosen puts it back to Needs you.
+- **A new rule:** pick **A new rule** in the Rule list and write it as a change that tightens.
+
+![Rules studio with a loosen waiting on the owner](manual/img/rules-studio.jpg)
 
 ### This machine
 
@@ -854,8 +923,7 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 
 ## 14. Coming next
 
-Planned, not built yet: every ActionHub part inside the app (runs, the line, suites, speed, team board, channels, the
-Reactor and the VR test yard); for VR, the app noticing a connected headset and showing the VR switch up front, and later a room-scale
+Planned, not built yet: for VR, the app noticing a connected headset and showing the VR switch up front, and later a room-scale
 view through Meta Horizon Link.
 
 ## Credits

@@ -79,6 +79,7 @@
     "allow-playtest-run",
     "allow-playtest-shot",
     "allow-logicmap-view",
+    "allow-console-view",
     "allow-popout-open",
     "allow-popout-place",
     "allow-vr-spread",
@@ -111,7 +112,7 @@
     "allow-notify-set",
     "allow-contract-list",
     "allow-contract-add",
-    "allow-contract-act",
+    "allow-contract-act", "allow-rule-note-list", "allow-rule-note-add", "allow-rule-note-act",
     "allow-comms-view",
     "allow-carrier-run"
   ]

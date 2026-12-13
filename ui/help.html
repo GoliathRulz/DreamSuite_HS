@@ -60,6 +60,8 @@
         <li><a href="#m-data">Data and backups</a></li>
         <li><a href="#m-mtrain">Mission training: your first mission</a></li>
         <li><a href="#m-ctrain">Training: contracts, the board and carriers</a></li>
+        <li><a href="#m-console">Training: runs, suites, speed and the line</a></li>
+        <li><a href="#m-rstudio">Training: the Rules studio</a></li>
         <li><a href="#m-briefing">Mission Briefing: every release explained</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
         <li><a href="#m-badges">Security badges</a></li>
@@ -304,6 +306,40 @@
         <h3>What are the five measures?</h3>
         <p>Gate health weighs efficiency, speed, accuracy, quality and security over the last 7 days, each against its target. Watch means one is slipping and Act means it is under target; both show on Home with what to do. A gain bought with another measure is called out, because it is not a gain.</p>
       </section>
+      <section id="m-console" data-words="vr yard headset quest vision runs run suites suite speed line stations reactor team board channels amazing3d 3d rules checklist flaky let through double green allowance drawer filter page console actionhub train training lesson">
+        <h2>Training: runs, suites, speed and the line</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D and the VR test yard are the app's own screens for what the kit's Console and Admin keep.</li><li>Each opens with an In short line and number tiles, then a filter row and a list 20 to a page; press a row for its details.</li><li>They only read: answering an agent or approving a contract stays in the Admin, signed in.</li></ul></div>
+        <p>These screens show your mission's run book, its Admin board, its requirements channels, its reactor tables and the Amazing3D rules, counted by the kit's own code, so the app and the Admin always agree. Press <strong>Train with Samantha</strong> on any of them, or ask her to train you on runs, suites or speed.</p>
+        <h3>How do I find a failed run?</h3>
+        <p>Open Runs and set Result to Fail. The newest is on top. Press it: the drawer beside the list shows every check it ran, failed ones first, with the last lines each failed check printed. For example, a Hello Harness run that fails check:unit shows the assertion that broke, such as expected Goodbye to be Hello.</p>
+        <h3>What does The line show?</h3>
+        <p>Each change and the stations it reached: our checks, the pull request gate, the default branch and live. A red row is where to look first, and the boxes above the list say what needs you, such as a change that passed its gate an hour ago and is not live yet.</p>
+        <h3>Which checks should I fix first?</h3>
+        <p>Open Suites. Flaky checks failed and passed on the same code with the same tools, which wastes the most time; fix the slowest flaky one first. Let through means a check passed here and then failed at the gate: our precheck missed it, so run that check locally and find why.</p>
+        <h3>What are double green and the allowance?</h3>
+        <p>Double green means our precheck and the pull request's first gate run were both green; the week's share is measured against its target, 98% unless the project sets another. Each run also gets an allowance: its checks' usual time times 150% plus 10 minutes. On the Speed chart, a lavender bar with a dashed edge went over it; press its row to see which checks were slower than usual.</p>
+        <h3>Where do I answer my agents?</h3>
+        <p>Team board shows every item between you and your AI agents, open ones first, with the ones waiting for your go-ahead marked. Channels shows your words in, the contract the AI drafted and its status. To answer, approve or drop one, open the Admin, signed in as the owner: these screens never change a record.</p>
+        <h3>What is the Reactor?</h3>
+        <p>The Reactor holds decision tables: small rules with a right answer from facts a script can read, such as refusing a commit with a conflict marker in it. Each row names the rule it carries out. Refuse rows stop a change, Ask rows need you, and any shape problem in the tables is listed on top.</p>
+        <h3>What is the VR test yard?</h3>
+        <p>Every VR check the kit plays on its stand-in Meta Quest 3 and Apple Vision Pro, in a browser with no headset: entering VR, both eyes every frame, hands and controllers, moving the scene, passthrough and sound. Each says whether it must pass or only warns and the rule it comes from. Until the mission runs check:vr, four short set-up steps show on top. A real headset try is still needed for how it looks in the lenses, its speed on the headset and comfort.</p>
+        <h3>How do I use the Amazing3D rules?</h3>
+        <p>Open Amazing3D, pick the kind of model you build, such as character or vehicle, and search a word such as face or hands. Every rule says what holds it, a check or a step. The build checklist above the list is the order to build in.</p>
+      </section>
+      <section id="m-rstudio" data-words="rules studio rule note notes feedback change propose proposal tighten reword loosen loosening approve approval reviewed pull request wording ai agent train training lesson">
+        <h2>Training: the Rules studio</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Open a rule and pick Feedback for my AI or Propose a change; each note is saved in the mission with your 2FA Auth Code.</li><li>Your AI reads the notes and makes every rule change as a pull request through the mission's checks.</li><li>A loosen waits as Needs you until you approve it; your AI may not start it before then.</li></ul></div>
+        <p>The rules come from the kit, which the app checks file for file, so the app never edits a rule itself. The Rules studio on the Rules screen keeps your rule notes in the mission on board instead, in .dreamsuite/rule-notes.json, and writes the same notes in plain words to .dreamsuite/RULE-NOTES.md for your AI. Press <strong>Train with Samantha</strong> there, or ask her to train you on the Rules studio.</p>
+        <h3>How do I give my AI feedback on a rule?</h3>
+        <p>Open the Rules screen, open the rule and press Feedback for my AI. Say what it should do differently, for example: you keep calling work done before the phone check, run it every time. Enter your 2FA Auth Code and save. Tell your AI to read .dreamsuite/RULE-NOTES.md in the mission.</p>
+        <h3>How do I change a rule?</h3>
+        <p>Open the rule, press Propose a change, say whether it tightens, rewords or loosens the rule, why, and the whole new wording. Your AI makes the change as a pull request, so the mission's checks review it like any other change. Once it lands, press Mark applied on the note.</p>
+        <h3>Why does a loosen need my approval?</h3>
+        <p>A loosen makes a rule let more through, which is how quality slips. It is saved as Needs you, the count shows on the studio, and your AI is told never to start one before it shows Approved. Press Approve the loosen with your words and your 2FA Auth Code when you are sure, or Drop it. Reopening an applied or dropped loosen puts it back to Needs you: an old approval never carries over.</p>
+        <h3>What if the rule does not exist yet?</h3>
+        <p>Pick A new rule in the Rule list and write it as a change that tightens. A new rule cannot loosen anything; to loosen, pick the rule it would loosen.</p>
+      </section>
       <section id="m-briefing" data-words="mission briefing release notes releases what changed changes validated validation quality check qc known issues hazards codename version history documentation standard comments code">
         <h2>Mission Briefing: every release explained</h2>
         <p>Every release of the app comes with a briefing, and Mission Briefing in the side menu shows them all, newest first. Each one has a codename and six parts: the mission summary, the new systems online, the systems changed from earlier releases, the flight checks that show how it was validated, the quality control sign-off in plain business terms, and the known hazards it shipped with. The same briefing is on the release's GitHub page.</p>
@@ -431,9 +467,8 @@
           </svg>
           <figcaption>Phase 0 is built; Phase 1 is this preview. Each later phase is finished only when its own test passes.</figcaption>
         </figure>
-        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet):</p>
+        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet). Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D, the VR test yard and the Rules studio are built now (0.1.52).</p>
         <ul>
-          <li>Every part of ActionHub inside the app: runs, the line, suites, speed, the team board, channels, the Reactor and the VR test yard.</li>
           <li>VR: the app noticing a connected headset and showing the VR switch up front, and later a room-scale view through Meta Horizon Link.</li>
         </ul>
       </section>

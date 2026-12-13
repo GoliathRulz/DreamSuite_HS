@@ -70,18 +70,17 @@ fn run_out(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duratio
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = cmd.spawn().map_err(|e| format!("cannot start the engine: {e}"))?;
+    // Both pipes are drained while the program runs: an answer over the pipe's buffer (64 KB on Linux) would
+    // otherwise block the program and run it into the time limit.
+    let drain = |p: Option<Box<dyn Read + Send>>| std::thread::spawn(move || { let mut b = Vec::new(); if let Some(mut r) = p { let _ = r.read_to_end(&mut b); } b });
+    let out_t = drain(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let err_t = drain(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
     let started = Instant::now();
     loop {
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(status) => {
-                let mut out = String::new();
-                if let Some(mut s) = child.stdout.take() {
-                    s.read_to_string(&mut out).map_err(|e| e.to_string())?;
-                }
-                let mut err = String::new();
-                if let Some(mut s) = child.stderr.take() {
-                    let _ = s.read_to_string(&mut err);
-                }
+                let out = String::from_utf8(out_t.join().unwrap_or_default()).map_err(|e| e.to_string())?;
+                let err = String::from_utf8_lossy(&err_t.join().unwrap_or_default()).into_owned();
                 return Ok((status.success(), out, err, status.to_string()));
             }
             None if started.elapsed() > limit => {
@@ -395,6 +394,25 @@ pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_js
 }
 
 
+const CONSOLE_VIEW: &str = include_str!("../engine/console-view.mjs");
+
+/// The sections the app's own Console screens may ask for; anything else is refused before Node starts.
+pub const CONSOLE_SECTIONS: [&str; 9] = ["runs", "suites", "speed", "line", "team", "chan", "reactor", "a3d", "vr"];
+
+/// One of the kit Console's or Admin's screens, read from the mission's own books by the kit's own code. Read only.
+pub fn console_view(node: &Path, kit: &Path, ws: &Workspace, section: &str) -> Result<serde_json::Value, String> {
+    if !CONSOLE_SECTIONS.contains(&section) { return Err("pick a screen from the menu".into()); }
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    // Amazing3D reads only the app's own kit, so it shows before a mission is boarded.
+    let target = match ws.project() { Ok(t) => t, Err(_) if section == "a3d" => ws.root().to_path_buf(), Err(e) => return Err(e) };
+    let out = run(node, &["--input-type=module".as_ref(), "-e".as_ref(), CONSOLE_VIEW.as_ref(), kit.as_os_str(), target.as_os_str(), section.as_ref()], ws.root())?;
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the screen gave no answer")?;
+    let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the screen could not be read: {e}"))?;
+    if let Some(e) = v.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }
+    Ok(v)
+}
+
 /// A carrier ask the page may make: plan the pull requests named, verify a carrier branch holds them, or name the next.
 #[derive(serde::Deserialize, Debug)]
 pub struct CarrierAsk { pub what: String, #[serde(default)] pub prs: Vec<u32>, #[serde(default)] pub alone: Vec<u32>, #[serde(default)] pub branch: String }
@@ -592,6 +610,20 @@ mod tests {
         let m = logicmap_view(&node, &kit, &ws).unwrap();
         assert_eq!(m["run"]["result"], serde_json::json!("fail"), "{m}");
         assert!(m["nodes"].as_array().unwrap().iter().any(|n| n["id"] == "check:unit" && n["state"] == "fail"), "{m}");
+        // The app's own Runs, Suites and Line screens read the same two runs, the caught failure on top.
+        let r = console_view(&node, &kit, &ws, "runs").unwrap();
+        assert_eq!(r["total"], serde_json::json!(2), "{r}");
+        assert_eq!(r["runs"][0]["result"], serde_json::json!("fail"), "{r}");
+        assert!(r["runs"][0]["suites"].as_array().unwrap().iter().any(|x| x["s"] == "check:unit" && x["r"] == "fail"), "{r}");
+        let su = console_view(&node, &kit, &ws, "suites").unwrap();
+        assert!(su["suites"].as_array().unwrap().iter().any(|x| x["s"] == "check:unit" && x["fail"] == 1 && x["pass"] == 1), "{su}");
+        for s in ["speed", "line", "team", "chan", "reactor"] { console_view(&node, &kit, &ws, s).unwrap(); }
+        let vr = console_view(&node, &kit, &ws, "vr").unwrap();
+        assert!(vr["checks"].as_array().unwrap().len() > 30, "every VR check the kit plays");
+        assert_eq!(vr["wired"]["config"], false); assert_eq!(vr["runs"].as_array().unwrap().len(), 0);
+        let a = console_view(&node, &kit, &ws, "a3d").unwrap();
+        assert!(a["rows"].as_array().unwrap().len() > 900, "the Amazing3D rules came back short");
+        assert!(console_view(&node, &kit, &ws, "../x").is_err());
         // The five measures come back with Gate health (kit P-44), each with its target.
         let g = gate_stats(&node, &kit, &ws).unwrap();
         assert_eq!(g["value"]["measures"].as_array().map(|a| a.len()), Some(5), "{g}");

@@ -108,7 +108,7 @@ mod tests {
         let ok = ["core:event:default", "core:window:default", "allow-app-info", "allow-kit-releases", "allow-kit-rules",
             "allow-gate-stats", "allow-devices-view", "allow-devices-shot", "allow-playtest-view", "allow-playtest-run",
             "allow-playtest-shot", "allow-logicmap-view", "allow-drive-space", "allow-machine-health", "allow-lock-status",
-            "allow-screens-list", "allow-popout-place"];
+            "allow-screens-list", "allow-popout-place", "allow-console-view"];
         for p in cap["permissions"].as_array().unwrap() { assert!(ok.contains(&p.as_str().unwrap()), "{p}"); }
     }
 

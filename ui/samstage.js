@@ -518,6 +518,8 @@
     if (!t) return;
     bubble('me', [para(t)]);
     if (WEATHER.test(t)) { weather(); return; }
+    if (TRAIN.test(t) && /rules? studio|rule notes?|loosen/i.test(t)) { train('m-rstudio'); return; }
+    if (TRAIN.test(t) && /\bruns?\b|\bsuites?\b|\bspeed\b|\bthe line\b|\breactor\b|\bamazing3d\b|\bchannels?\b|\bvr\b|\byard\b/i.test(t)) { train('m-console'); return; }
     if (TRAIN.test(t) && /\bcontracts?\b|\bcarriers?\b|\bboard\b|\bmeasures?\b/i.test(t)) { train('m-ctrain'); return; }
     if (TRAIN.test(t) && /\bmissions?\b|\bproject|\bstart|first/i.test(t)) { train('m-mtrain'); return; }
     const typing = bubble('her', [el('span', 'sam__typing', '')]);

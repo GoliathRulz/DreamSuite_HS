@@ -18,6 +18,7 @@
     "allow-playtest-run",
     "allow-playtest-shot",
     "allow-logicmap-view",
+    "allow-console-view",
     "allow-drive-space",
     "allow-machine-health",
     "allow-lock-status",
