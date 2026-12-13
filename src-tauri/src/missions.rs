@@ -502,14 +502,22 @@ fn write_kind(dir: &Path, c: &Card, kind: &str) -> Result<(), String> {
             if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
             fs::write(&f, fill(t, c)).map_err(|e| format!("cannot write {rel}: {e}"))?;
         }
+        // A starter's pictures go in byte for byte (Dream Street hides Samantha and the robot).
+        if let Some((_, art)) = crate::starters_gen::STARTER_ART.iter().find(|(k, _)| *k == kind) {
+            for (rel, bytes) in art.iter() {
+                let f = dir.join(rel);
+                if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
+                fs::write(&f, bytes).map_err(|e| format!("cannot write {rel}: {e}"))?;
+            }
+        }
     }
     write_starter(dir, c).map(|_| ())
 }
 
 /// Makes a new mission: "blank" gets the start-up pack only, a starter kind (hello-harness, captains-log,
-/// asteroid-run) gets a small working project too. Anything else is refused before a folder is made.
+/// asteroid-run, dream-street) gets a small working project too. Anything else is refused before a folder is made.
 pub fn create(ws: &Workspace, name: &str, purpose: &str, repo: &str, kind: &str) -> Result<Card, String> {
-    if kind != "blank" && starter_files(kind).is_none() { return Err("pick Blank or one of the three starter missions".into()); }
+    if kind != "blank" && starter_files(kind).is_none() { return Err("pick Blank or one of the starter missions".into()); }
     let (c, dir) = new_card(ws, name, purpose, repo)?;
     fs::create_dir(&dir).map_err(|e| format!("cannot make the mission folder: {e}"))?;
     if let Err(e) = write_card(&dir, &c).and_then(|_| write_kind(&dir, &c, kind)) { let _ = fs::remove_dir_all(&dir); return Err(e); }
@@ -750,7 +758,7 @@ mod tests {
         let (d, ws) = temp("kinds");
         assert!(create(&ws, "Bad", "", "", "../etc").is_err(), "unknown kind");
         assert!(fs::symlink_metadata(d.join("projects/bad")).is_err(), "nothing made for a refused kind");
-        for (kind, must) in [("hello-harness", "src/greet.js"), ("captains-log", "src/server.js"), ("asteroid-run", "src/logic.js")] {
+        for (kind, must) in [("hello-harness", "src/greet.js"), ("captains-log", "src/server.js"), ("asteroid-run", "src/logic.js"), ("dream-street", "art/samantha.webp")] {
             let c = create(&ws, &format!("Try {kind}"), "Learning", "", kind).unwrap();
             let dir = d.join("projects").join(&c.id);
             assert!(dir.join(must).is_file(), "{kind}: {must}");

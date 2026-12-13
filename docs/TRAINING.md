@@ -222,10 +222,28 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 4. Try **Mark applied** on it: the app refuses, because a loosen must be approved first. Press **Drop** with your
     code: this was practice.
 
+## Lesson 9: Dream Street, one game on every device (30 minutes)
+
+> **In short:** launch the Dream Street starter, play it, change it, and let the device review prove it still works on
+> a phone, a tablet and a computer.
+
+1. In **Missions**, in the open bay, pick **Dream Street**, name it and press **Launch it**. Then **Set it up**: the
+    setup adds the device review (`check:devices`) because the game has a screen.
+2. In the mission folder run `npm run serve` and open http://127.0.0.1:49212/. Type a name, pick a scene and press
+    **Play**. Find Samantha and the robot: they hide in every level. Zoom in on a room and listen: its sounds get louder.
+3. Run `npm i -D playwright && npx playwright install chromium` once, then `npm run check:devices`. It looks at the
+    title, Space Base and Night Street screens on 14 devices and should report 0 problems.
+4. Make a branch and break it on purpose: in `style.css` change the page's `font: 16px/1.4` to `13px/1.4`. Run
+    `npm run check:devices` again: the iPhones now report that typing in the name box would zoom the whole page
+    (iPhone does that below 16 px). Put it back.
+5. Make a real change of your own (a new thing to find, a new crew job, a third scene) with a test, run
+    `npm run harness:check`, and open a pull request. The public example is https://github.com/GoliathRulz/Dream_Street,
+    where the first gate run caught a missing browser and the desktop app with signed updates came next.
+
 ## Finished
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
-each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen and send your AI feedback or reviewed changes on a rule. Next: the Harness Kit's own guides in a project's `harness/` folder,
+each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, and prove one game works on every device. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## A note for cloud machines

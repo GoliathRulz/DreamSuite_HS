@@ -1,0 +1,13 @@
+{
+  "name": "dream-street",
+  "version": "0.1.0",
+  "description": "A DreamSuite starter mission: a hidden-object game where you find every thing on the list in a huge, busy space base or night street, with Samantha and the robot hidden in every level.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "check:unit": "node --test",
+    "serve": "node serve.mjs"
+  },
+  "license": "Apache-2.0"
+}

@@ -633,6 +633,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// THE DREAM STREET RUN (Goliath, 2026-12-13: "a full run now through a test project ... Call it Dream Street"):
+    /// the Dream Street starter mission, written as the app writes it, set up with the real kit and the Node the app
+    /// ships, then real prechecks on a branch: a harmless change passes, and a change that stops Samantha and the robot
+    /// hiding is caught by the game's own tests. Skipped only where there is no Node or git.
+    #[test]
+    fn the_dream_street_mission_goes_through_the_harness() {
+        let Some(node) = shipped_node() else { return };
+        if std::process::Command::new("git").arg("--version").output().is_err() { return; }
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let root = std::env::temp_dir().join(format!("ds-dreamstreet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let target = ws.project().unwrap();
+        let fill = |t: &str| t.replace("{{NAME}}", "Dream Street").replace("{{ID}}", "dream-street").replace("{{PURPOSE}}", "A hidden object game for every screen").replace("{{REPO_URL}}", "https://github.com/you/dream-street");
+        let (_, files) = crate::starters_gen::STARTERS.iter().find(|(k, _)| *k == "dream-street").unwrap();
+        for (rel, t) in files.iter() { let f = target.join(rel); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(&f, fill(t)).unwrap(); }
+        let (_, art) = crate::starters_gen::STARTER_ART.iter().find(|(k, _)| *k == "dream-street").unwrap();
+        for (rel, b) in art.iter() { let f = target.join(rel); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(&f, b).unwrap(); }
+        let job = SetupJob { project: "Dream Street".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false };
+        let r = setup(&node, &kit, &ws, &job).unwrap();
+        assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
+        assert!(std::fs::read_to_string(target.join("package.json")).unwrap().contains("harness:check"));
+        // The device review is set up (the game has a screen); it needs a browser, which a build machine may not have,
+        // so this run keeps to the game's own tests (the device review is run on its own, docs/TRAINING.md lesson 9).
+        let cfg = target.join("harness.config.json");
+        let text = std::fs::read_to_string(&cfg).unwrap();
+        assert!(text.contains("check:devices"), "setup must add the device review: {text}");
+        let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        v["suites"] = serde_json::json!(["check:unit"]);
+        std::fs::write(&cfg, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+        git(&target, &["add", "-A"]);
+        git(&target, &["commit", "-q", "-m", "Dream Street, set up"]);
+        git(&target, &["checkout", "-q", "-b", "first-change"]);
+        let logic = target.join("src").join("logic.js");
+        let good = std::fs::read_to_string(&logic).unwrap();
+        std::fs::write(&logic, format!("{good}\n// A harmless note: the precheck still passes.\n")).unwrap();
+        assert!(precheck(&node, &target), "a good change to Dream Street must pass the precheck");
+        let broken = good.replace("for (const kind of GUESTS) {", "for (const kind of []) {");
+        assert_ne!(broken, good, "the guests line moved: update this test");
+        std::fs::write(&logic, broken).unwrap();
+        assert!(!precheck(&node, &target), "losing Samantha and the robot must fail the precheck");
+        let d = data_view(&node, &kit, &ws, &DataQuery { kind: "all".into(), result: "all".into(), place: "all".into(), text: String::new(), page: 0 }).unwrap();
+        assert_eq!(d["runs"], serde_json::json!(2), "{d}");
+        assert_eq!(d["rows"][0]["failed"][0], serde_json::json!("check:unit"), "{d}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// The stack check reads the files exactly as stack.rs detect() does, and holds the card: tech outside the
     /// catalogue, tech not on the card and a version other than the pinned one each fail it.
     #[test]

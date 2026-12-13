@@ -36,6 +36,25 @@ pub const STARTERS: &[(&str, &[(&str, &str)])] = &[
         ("test/api.test.js", include_str!("../starters/captains-log/test/api.test.js")),
         ("test/log.test.js", include_str!("../starters/captains-log/test/log.test.js")),
     ]),
+    ("dream-street", &[
+        ("adaptive.config.mjs", include_str!("../starters/dream-street/adaptive.config.mjs")),
+        ("docs/ARCHITECTURE.md", include_str!("../starters/dream-street/docs/ARCHITECTURE.md")),
+        ("docs/briefings/next.md", include_str!("../starters/dream-street/docs/briefings/next.md")),
+        ("docs/CI-CD.md", include_str!("../starters/dream-street/docs/CI-CD.md")),
+        ("docs/THREAT-MODEL.md", include_str!("../starters/dream-street/docs/THREAT-MODEL.md")),
+        ("index.html", include_str!("../starters/dream-street/index.html")),
+        ("package.json", include_str!("../starters/dream-street/package.json")),
+        ("README.md", include_str!("../starters/dream-street/README.md")),
+        ("SECURITY.md", include_str!("../starters/dream-street/SECURITY.md")),
+        ("serve.mjs", include_str!("../starters/dream-street/serve.mjs")),
+        ("src/audio.js", include_str!("../starters/dream-street/src/audio.js")),
+        ("src/game.js", include_str!("../starters/dream-street/src/game.js")),
+        ("src/logic.js", include_str!("../starters/dream-street/src/logic.js")),
+        ("src/people.js", include_str!("../starters/dream-street/src/people.js")),
+        ("src/shapes.js", include_str!("../starters/dream-street/src/shapes.js")),
+        ("style.css", include_str!("../starters/dream-street/style.css")),
+        ("test/logic.test.js", include_str!("../starters/dream-street/test/logic.test.js")),
+    ]),
     ("hello-harness", &[
         ("docs/ARCHITECTURE.md", include_str!("../starters/hello-harness/docs/ARCHITECTURE.md")),
         ("docs/briefings/next.md", include_str!("../starters/hello-harness/docs/briefings/next.md")),
@@ -46,5 +65,13 @@ pub const STARTERS: &[(&str, &[(&str, &str)])] = &[
         ("SECURITY.md", include_str!("../starters/hello-harness/SECURITY.md")),
         ("src/greet.js", include_str!("../starters/hello-harness/src/greet.js")),
         ("test/greet.test.js", include_str!("../starters/hello-harness/test/greet.test.js")),
+    ]),
+];
+
+/// The pictures of every starter that has any, by kind, as (path inside the mission, bytes).
+pub const STARTER_ART: &[(&str, &[(&str, &[u8])])] = &[
+    ("dream-street", &[
+        ("art/robot.webp", include_bytes!("../starters/dream-street/art/robot.webp")),
+        ("art/samantha.webp", include_bytes!("../starters/dream-street/art/samantha.webp")),
     ]),
 ];

@@ -37,10 +37,22 @@ function build() {
     '/// Every starter project, by kind, with its files as (path inside the mission, text).',
     'pub const STARTERS: &[(&str, &[(&str, &str)])] = &[',
   ];
+  const ART = /\.(webp|png)$/;
   for (const k of kinds) {
     if (!/^[a-z0-9-]+$/.test(k)) throw new Error(`${k}: a starter's folder name is its kind, [a-z0-9-] only`);
     lines.push(`    ("${k}", &[`);
-    for (const f of files(path.join(DIR, k))) lines.push(`        ("${f}", include_str!("../starters/${k}/${f}")),`);
+    for (const f of files(path.join(DIR, k))) if (!ART.test(f)) lines.push(`        ("${f}", include_str!("../starters/${k}/${f}")),`);
+    lines.push('    ]),');
+  }
+  lines.push('];', '');
+  // Pictures (.webp, .png) are carried as bytes and written as they are: no {{NAME}} filling.
+  lines.push('/// The pictures of every starter that has any, by kind, as (path inside the mission, bytes).');
+  lines.push('pub const STARTER_ART: &[(&str, &[(&str, &[u8])])] = &[');
+  for (const k of kinds) {
+    const art = files(path.join(DIR, k)).filter((f) => ART.test(f));
+    if (!art.length) continue;
+    lines.push(`    ("${k}", &[`);
+    for (const f of art) lines.push(`        ("${f}", include_bytes!("../starters/${k}/${f}")),`);
     lines.push('    ]),');
   }
   lines.push('];', '');

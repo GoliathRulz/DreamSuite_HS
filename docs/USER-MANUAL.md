@@ -707,7 +707,9 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   in the toolbar, and every screen switches. Stop the Admin Console first: it runs on one mission at a time.
 - **New:** in the open bay pick how it starts (**Blank**, or a starter mission: **Hello Harness**, one function and
   its tests; **Captain's Log**, a private journal app with a small server on this computer only; **Asteroid Run**, a
-  space dodge game whose rules are tested apart from its drawing), fill in the name and purpose and press **Launch it**.
+  space dodge game whose rules are tested apart from its drawing; **Dream Street**, a hidden object game in a busy
+  space base or night street, with Samantha and the robot hiding in every level, whose lesson is one game working on
+  every screen), fill in the name and purpose and press **Launch it**.
 - **Start-up pack:** every new mission gets the AI's rules (`AGENTS.md`), the start-up checklist
   (`docs/STARTUP.md`), the documents to fill in (README, architecture, CI and CD, threat model, security), the code
   comment standard and a briefings folder. Nothing already in the folder is overwritten. A starter mission arrives

@@ -235,6 +235,7 @@
     'hello-harness': ['The smallest project there is: one function and its tests. Learn the launch checklist, checks and briefings without anything else in the way.', 'Hello Harness', 'Learn how a mission works'],
     'captains-log': ['A private journal that runs on your PC only. Write entries, tag them, search them. Shows a real server, saved data and its threat model.', "Captain's Log", 'My private ship\'s log'],
     'asteroid-run': ['A little space game: steer the ship, dodge rocks, beat your score. Shows a game loop kept apart from its tested rules.', 'Asteroid Run', 'A space dodge game'],
+    'dream-street': ['A hidden object game: find everything in a busy space base or night street, with little characters at work, music and sounds. Samantha and the robot hide in every level. Shows one game made to work on phone, tablet and desktop.', 'Dream Street', 'A hidden object game for every screen'],
   };
 
   // Shows what the picked starter is and fills the empty name and purpose boxes with its suggestion.
