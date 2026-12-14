@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "0e064511b9c974250ca887acef7417266912cc42",
+  "sections": {
+   "Summary": "Four new walkthroughs with Samantha and the robot: Getting started, Agent management, The line, and Self-correction\nand you. Each runs on the real screens with pretend data, and Samantha reads every stop aloud in her own voice.",
+   "What's new": "- Walkthroughs with Samantha (top Menu): a picker with the grand tour and four new tours, each with a one-line summary\n  and a watched mark. Help links start each one too.\n- Getting started: from a fresh install to your first Mission with Claude working on it (8 stops).\n- Agent management: connecting agents, the five jobs they may ask for, the Team board and Ask an agent (8 stops).\n- The line: from your computer to live, station by station, with runs, suites, speed and carriers (8 stops).\n- Self-correction and you: what the harness fixes by itself and what always waits for you and your code (8 stops).\n- Samantha reads every tour stop aloud in her recorded voice; Voice: on on the tour card turns it off.\n- A stop that points at something on screen rings it (Ask an agent, for one).",
+   "Changes to earlier features": "- Menu, Take the tour with Samantha is now Menu, Walkthroughs with Samantha.\n- The first-load tour now speaks too, and ends with a fresh page rather than a reload.",
+   "How it was validated": "- npm test now also fails when a tour stop opens a screen with no demo data, or when one of Samantha's tour lines has\n  no recorded clip.\n- Every tour was played through in the screen test browser; the ring and the voice switch were looked at.",
+   "Quality check": "- Tours only read: every command that could change anything is refused while a tour runs, as before.\n- No new commands, no new permissions.",
+   "Known issues": "- A screen with no demo data (Gate health, Security, Rules) is described in words rather than opened during a tour.\n- Windows has not been checked by hand for the tours yet."
+  }
+ },
+ {
+  "file": "v0.1.65.md",
+  "version": "0.1.65",
+  "date": "2026-12-14",
+  "codename": "Talk Back",
   "base": "9768c75e69f15e40c16316009acc340160be39fa",
   "sections": {
    "Summary": "You can now talk with your AI agents from inside the app. Ask an agent sits in the top bar on every screen, and the\nTeam board screen answers agents back, with decisions, go-aheads and queue moves behind your 2FA Auth Code.\nConnected agents get three new tools to read their messages, answer them and write to you.",
