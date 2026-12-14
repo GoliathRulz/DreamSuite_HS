@@ -1018,7 +1018,7 @@ fn app_exe() -> Result<String, String> {
 #[tauri::command]
 fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
     let exe = app_exe()?;
-    Ok([agentcfg::Agent::Claude, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
+    Ok([agentcfg::Agent::Claude, agentcfg::Agent::ClaudeCode, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
 }
 
 /// Adds dreamsuite-keys to one agent's own settings file (agentcfg.rs): the page names the agent from a fixed list;

@@ -643,16 +643,16 @@ sends a command, a file path, an address or a key.
 
 They work on the picked mission's folder (the one Set it up makes when none is picked), on its current branch.
 
-**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Codex, Gemini CLI and LM Studio, each with a light:
+**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
 starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
-agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.codex\config.toml`,
+agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.claude.json` for Claude Code, `%USERPROFILE%\.codex\config.toml`,
 `%USERPROFILE%\.gemini\settings.json`, `%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
 everything else in it alone. **Disconnect** removes only that entry; **Reconnect** points a broken entry back at this
 app. Restart the agent after either. **Test connection** starts the entry's command the way the agent does, does the
 MCP handshake, lists the tools and checks this app answers through it, then says "Test confirmed, operational" or which
 step failed. It proves the connection works; the agent loads it at its next start. A file that does not read, is a link
-or is over 1 MiB is left alone. For Claude Code, or to do it by hand, **How to connect by hand** has the steps and text
+or is over 1 MiB (32 MiB for Claude Code's file, which also keeps its history) is left alone. **Close Claude Code before you press Connect**: it rewrites its file while it runs and could drop the new entry; then start it again and type `/mcp` to see dreamsuite-keys. To do it by hand, **How to connect by hand** has the steps and text
 to copy for each. You never run the command yourself; the agent starts it. When a key's last use failed (for example
 GitHub answered 401: the token expired or was deleted), Agent keys says so under the agents, with what to do.
 **Closed vault, other drives.** The vault must be open for Connect, Disconnect, Reconnect and Choose folder, because

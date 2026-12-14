@@ -2794,6 +2794,7 @@
         const where = document.createElement('button'); where.type = 'button'; where.className = 'ghost';
         where.textContent = a.chosen ? 'Use usual folder' : 'Choose folder';
         where.title = a.file;
+        where.hidden = a.id === 'claudecode';
         where.addEventListener('click', () => withCode(a, async (code) => {
           try { const r = await invoke(a.chosen ? 'agent_folder_reset' : 'agent_folder_pick', { agent: a.id, code }); if (r) agentSaid[a.id] = ['1', r]; }
           catch (err) { agentSaid[a.id] = ['0', String(err)]; }
@@ -2817,6 +2818,7 @@
     // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
     const RESTART = {
       claude: ['Quit Claude fully: in its window open the menu at the top left, then File, then Exit. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press End task. Closing the window is not enough.', 'Open Claude again from the Start menu.'],
+      claudecode: ['Close every Claude Code session that is running (type /exit, or close its terminal).', 'Start claude again in your mission folder. Type /mcp: dreamsuite-keys should be listed.'],
       codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
       gemini: ['Close every Gemini CLI session that is running (type /quit, or close its terminal).', 'Start gemini again. Type /mcp: dreamsuite-keys should be listed.'],
       lmstudio: ['Quit LM Studio fully (its icon by the clock, then Quit).', 'Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat\'s tools.'],

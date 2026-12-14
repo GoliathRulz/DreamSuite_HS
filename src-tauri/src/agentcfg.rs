@@ -7,6 +7,11 @@
 //!    with `command` and `args`.
 //!  - LM Studio: %USERPROFILE%\.lmstudio\mcp.json (LM Studio docs as quoted in lmstudio-bug-tracker issue 1371), JSON
 //!    `mcpServers` in Cursor's notation.
+//!  - Claude Code (the terminal agent): ~/.claude.json, where Claude Code keeps user-scope MCP servers
+//!    (code.claude.com/docs/en/mcp: "User-scoped servers are stored in ~/.claude.json"), JSON `mcpServers` with
+//!    "type": "stdio", the same entry `claude mcp add --transport stdio --scope user` writes. Claude Code rewrites this
+//!    file while it runs, so the user closes it first; the file can be large (it also keeps project history), so its
+//!    limit is 32 MiB.
 //!  - Gemini CLI: ~/.gemini/settings.json, the user scope (google-gemini/gemini-cli docs/tools/mcp-server.md), JSON
 //!    `mcpServers` with command and args; its other settings are kept as they are. No `trust`: Gemini asks before each
 //!    tool call, as its default.
@@ -26,21 +31,22 @@ pub const NAME: &str = "dreamsuite-keys";
 const MAX: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Agent { Claude, Codex, Gemini, LmStudio }
+pub enum Agent { Claude, ClaudeCode, Codex, Gemini, LmStudio }
 
 impl Agent {
     /// Turns an agent id from the page into one of the four known agents.
     pub fn from_id(id: &str) -> Option<Agent> {
-        match id { "claude" => Some(Agent::Claude), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "lmstudio" => Some(Agent::LmStudio), _ => None }
+        match id { "claude" => Some(Agent::Claude), "claudecode" => Some(Agent::ClaudeCode), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "lmstudio" => Some(Agent::LmStudio), _ => None }
     }
     /// The short id of the agent, as the page names it.
-    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
+    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::ClaudeCode => "claudecode", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
     /// The agent's name as shown on its card.
-    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
+    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::ClaudeCode => "Claude Code", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
     /// The usual folder name and the settings file name.
     pub fn names(self) -> (&'static str, &'static str) {
         match self {
             Agent::Claude => ("Claude", "claude_desktop_config.json"),
+            Agent::ClaudeCode => (".claude", ".claude.json"),
             Agent::Codex => (".codex", "config.toml"),
             Agent::Gemini => (".gemini", "settings.json"),
             Agent::LmStudio => (".lmstudio", "mcp.json"),
@@ -49,6 +55,7 @@ impl Agent {
     /// The agent's folder and settings file: the folder the user chose (settings.json `agent_dirs`, checked again here),
     /// else the OS's own folders. Never from the page.
     pub fn place(self) -> Option<(PathBuf, PathBuf)> {
+        if self == Agent::ClaudeCode { return self.usual(); }
         if let Some(d) = chosen(self) { let f = d.join(self.names().1); return Some((d, f)); }
         if let Some(d) = found(self) { let f = d.join(self.names().1); return Some((d, f)); }
         self.usual()
@@ -57,6 +64,8 @@ impl Agent {
     pub fn usual(self) -> Option<(PathBuf, PathBuf)> {
         let (dir, file) = match self {
             Agent::Claude => (dirs::config_dir()?.join("Claude"), "claude_desktop_config.json"),
+            // The file sits in the home folder itself, beside the .claude folder Claude Code makes on first start.
+            Agent::ClaudeCode => (dirs::home_dir()?, ".claude.json"),
             Agent::Codex => (dirs::home_dir()?.join(".codex"), "config.toml"),
             Agent::Gemini => (dirs::home_dir()?.join(".gemini"), "settings.json"),
             Agent::LmStudio => (dirs::home_dir()?.join(".lmstudio"), "mcp.json"),
@@ -93,6 +102,7 @@ fn candidates(agent: Agent) -> Vec<(PathBuf, bool)> {
                 if small { if let Ok(t) = std::fs::read_to_string(&ptr) { let p = PathBuf::from(t.trim()); if p.is_absolute() { v.push((p, false)); } } }
             }
         }
+        Agent::ClaudeCode => {}
         Agent::Claude => {
             if cfg!(windows) {
                 if let Some(pk) = dirs::data_local_dir().map(|d| d.join("Packages")) {
@@ -129,6 +139,7 @@ fn settings_path() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(crate::k
 
 /// The folder the user chose for this agent, if any and still acceptable.
 pub fn chosen(agent: Agent) -> Option<PathBuf> {
+    if agent == Agent::ClaudeCode { return None; }
     let d = crate::place::read(&settings_path()?).agent_dirs.get(agent.id())?.clone();
     check_dir(agent, &d, &crate::place::system_folders(&[])).ok()
 }
@@ -136,6 +147,7 @@ pub fn chosen(agent: Agent) -> Option<PathBuf> {
 /// Accepts a folder for an agent only when it is a real folder (not a link), outside the system folders, and either
 /// already holds that agent's settings file or carries the agent's usual folder name.
 pub fn check_dir(agent: Agent, d: &Path, system: &[PathBuf]) -> Result<PathBuf, String> {
+    if agent == Agent::ClaudeCode { return Err("Claude Code keeps its settings in your home folder; it has no other folder to choose.".into()); }
     let (name, file) = agent.names();
     let m = std::fs::symlink_metadata(d).map_err(|_| "That folder cannot be read.".to_string())?;
     if m.file_type().is_symlink() || !m.is_dir() { return Err("That is a link or not a folder, so the app will not use it.".into()); }
@@ -178,13 +190,24 @@ pub fn set_dir(agent: Agent, d: Option<&Path>) -> Result<String, String> {
 #[derive(serde::Serialize, Debug)]
 pub struct State { pub id: &'static str, pub title: &'static str, pub installed: bool, pub status: &'static str, pub reason: String, pub file: String, pub chosen: bool }
 
+/// Whether the agent is installed: its settings folder is there (Claude Code: its .claude folder or its file is).
+fn installed(agent: Agent, dir: &Path, f: &Path) -> bool {
+    if agent == Agent::ClaudeCode { return dir.join(".claude").is_dir() || f.is_file(); }
+    dir.is_dir()
+}
+
+/// The largest settings file the app will change for this agent.
+fn max_for(f: &Path) -> u64 {
+    if f.file_name().map(|n| n == ".claude.json").unwrap_or(false) { 32 * 1024 * 1024 } else { MAX }
+}
+
 /// Reads a small settings file, or None when it is missing; refuses big files and links.
 fn read_small(f: &Path) -> Result<Option<String>, String> {
     match std::fs::symlink_metadata(f) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("cannot read the settings file: {e}")),
         Ok(m) if m.file_type().is_symlink() || !m.is_file() => Err("The settings file is a link or not a file, so the app leaves it alone.".into()),
-        Ok(m) if m.len() > MAX => Err("The settings file is larger than 1 MiB, so the app leaves it alone.".into()),
+        Ok(m) if m.len() > max_for(f) => Err(format!("The settings file is larger than {} MiB, so the app leaves it alone.", max_for(f) / (1024 * 1024))),
         Ok(_) => std::fs::read_to_string(f).map(Some).map_err(|e| format!("cannot read the settings file: {e}")),
     }
 }
@@ -192,7 +215,7 @@ fn read_small(f: &Path) -> Result<Option<String>, String> {
 /// The new text of the settings file with our entry set (or None when it is already exactly ours).
 pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
             let mut v: serde_json::Value = match old.map(str::trim).filter(|t| !t.is_empty()) {
                 Some(t) => serde_json::from_str(t).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone. Fix it or use Copy instead.".to_string())?,
                 None => serde_json::json!({}),
@@ -200,7 +223,7 @@ pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<Strin
             let root = v.as_object_mut().ok_or("The settings file is not a JSON object, so the app leaves it alone.")?;
             let servers = root.entry("mcpServers").or_insert_with(|| serde_json::json!({}));
             let servers = servers.as_object_mut().ok_or("Its mcpServers is not an object, so the app leaves it alone.")?;
-            let want = serde_json::json!({ "command": exe, "args": ["--mcp"] });
+            let want = if agent == Agent::ClaudeCode { serde_json::json!({ "type": "stdio", "command": exe, "args": ["--mcp"], "env": {} }) } else { serde_json::json!({ "command": exe, "args": ["--mcp"] }) };
             if servers.get(NAME) == Some(&want) { return Ok(None); }
             servers.insert(NAME.into(), want);
             Ok(Some(serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n"))
@@ -224,7 +247,7 @@ pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<Strin
 /// The command our entry starts, when the file has one.
 pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
             let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "its settings file is not valid JSON".to_string())?;
             Ok(v.get("mcpServers").and_then(|m| m.get(NAME)).map(|e| e.get("command").and_then(|c| c.as_str()).unwrap_or("").to_string()))
         }
@@ -240,10 +263,10 @@ pub fn state(agent: Agent, exe: &str) -> State {
     let Some((dir, f)) = agent.place() else {
         return State { id: agent.id(), title: agent.title(), installed: false, status: "off", reason: "This computer's user folders could not be found.".into(), file: String::new(), chosen: false };
     };
-    let installed = dir.is_dir();
+    let installed = installed(agent, &dir, &f);
     let is_chosen = chosen(agent).is_some();
     let auto = if !is_chosen && found(agent).is_some() { format!(" Found by itself at {}.", dir.display()) } else { String::new() };
-    let (status, reason) = if !installed { ("off", format!("No {} folder, and none of the places {} documents for moved settings has one. If it is installed somewhere else, press Choose folder.", dir.display(), agent.title())) } else {
+    let (status, reason) = if !installed && agent == Agent::ClaudeCode { ("off", "Claude Code is not installed for this user (no .claude folder in your home folder). Install it, run claude once, then press Connect.".to_string()) } else if !installed { ("off", format!("No {} folder, and none of the places {} documents for moved settings has one. If it is installed somewhere else, press Choose folder.", dir.display(), agent.title())) } else {
         match read_small(&f) {
             Err(e) => ("bad", e),
             Ok(None) => ("off", format!("Not connected yet.{auto}")),
@@ -262,7 +285,7 @@ pub fn state(agent: Agent, exe: &str) -> State {
 /// The file's text without our entry (or None when it has none). Everything else is kept.
 pub fn without(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
             let mut v: serde_json::Value = serde_json::from_str(text).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone.".to_string())?;
             let Some(m) = v.get_mut("mcpServers").and_then(|m| m.as_object_mut()) else { return Ok(None) };
             if m.remove(NAME).is_none() { return Ok(None); }
@@ -301,7 +324,7 @@ pub fn disconnect(agent: Agent) -> Result<String, String> {
 /// Adds the entry. Returns what happened, in words for the page.
 pub fn connect(agent: Agent, exe: &str) -> Result<String, String> {
     let (dir, f) = agent.place().ok_or("This computer's user folders could not be found.")?;
-    if !dir.is_dir() { return Err(format!("{} does not look installed here (no {} folder). Install it and open it once, then try again.", agent.title(), dir.display())); }
+    if !installed(agent, &dir, &f) { return Err(format!("{} does not look installed here (no {} folder). Install it and open it once, then try again.", agent.title(), if agent == Agent::ClaudeCode { dir.join(".claude").display().to_string() } else { dir.display().to_string() })); }
     let old = read_small(&f)?;
     let Some(new) = merged(agent, old.as_deref(), exe)? else { return Ok(format!("{} was already connected.", agent.title())); };
     write_with_backup(&f, old.as_deref(), &new)?;
@@ -357,6 +380,22 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn claude_code_gets_a_stdio_entry_and_keeps_everything_else() {
+        let old = "{\"numStartups\": 3, \"projects\": {\"D:/x\": {}}, \"mcpServers\": {\"other\": {\"type\": \"stdio\", \"command\": \"a\"}}}";
+        let new = merged(Agent::ClaudeCode, Some(old), "C:/DS/app.exe").unwrap().unwrap();
+        let v: serde_json::Value = serde_json::from_str(&new).unwrap();
+        assert_eq!(v["mcpServers"][NAME], serde_json::json!({ "type": "stdio", "command": "C:/DS/app.exe", "args": ["--mcp"], "env": {} }));
+        assert_eq!(v["numStartups"], 3); assert!(v["mcpServers"]["other"].is_object()); assert!(v["projects"]["D:/x"].is_object());
+        assert_eq!(entry_command(Agent::ClaudeCode, &new).unwrap().as_deref(), Some("C:/DS/app.exe"));
+        assert!(merged(Agent::ClaudeCode, Some(&new), "C:/DS/app.exe").unwrap().is_none(), "already connected");
+        let back: serde_json::Value = serde_json::from_str(&without(Agent::ClaudeCode, &new).unwrap().unwrap()).unwrap();
+        assert!(back["mcpServers"].get(NAME).is_none() && back["mcpServers"]["other"].is_object());
+        assert!(check_dir(Agent::ClaudeCode, Path::new("/"), &[]).is_err(), "no folder to choose");
+        assert_eq!(Agent::from_id("claudecode"), Some(Agent::ClaudeCode));
+    }
+
     use super::*;
     const EXE: &str = r"E:\DreamSuite\DreamSuite Harness Studio\dreamsuite-hs.exe";
 

@@ -34,7 +34,7 @@ pub fn workspace() -> Option<PathBuf> {
 
 /// Removes every dreamsuite-keys entry the app added to an agent's settings. Returns one line per agent.
 pub fn disconnect_all() -> Vec<String> {
-    [agentcfg::Agent::Claude, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter()
+    [agentcfg::Agent::Claude, agentcfg::Agent::ClaudeCode, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter()
         .map(|a| agentcfg::disconnect(a).unwrap_or_else(|e| format!("{}: {e}", a.title()))).collect()
 }
 
