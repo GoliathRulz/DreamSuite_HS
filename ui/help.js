@@ -236,7 +236,17 @@
   };
   const jokeTold = () => { jokedHere = true; try { localStorage.setItem('samantha.jokeAt', String(Date.now())); } catch (e) { /* storage off */ } };
   // Answers a question from the best matching help sections.
+  // The app's own glossary, read from this page's Glossary section, for "what is" questions (glossary.js).
+  window.HELP_GLOSSARY = Array.from(document.querySelectorAll('#m-glossary dl.gloss dt')).map((dt) => ({ term: dt.textContent.trim(), meaning: dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : '' }));
+  // Answers one question: a glossary word first, else the best manual section.
   function answer(question) {
+    const g = window.Glossary ? window.Glossary.answer(question) : null;
+    if (g) {
+      say([g.lead, g.meaning]);
+      const read = document.createElement('button'); read.type = 'button'; read.className = 'sam__read'; read.textContent = 'Open the glossary';
+      const sec = entries.find((x) => x.id === 'm-glossary'); if (sec) read.addEventListener('click', () => open(sec));
+      return [para(g.lead), para(g.meaning)].concat(sec ? [read] : []);
+    }
     const found = A.ask(pack, question, { limit: 3 });
     if (!found.length) {
       const lost = pick(P.lost, LOST0);

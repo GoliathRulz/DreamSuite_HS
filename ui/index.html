@@ -16,6 +16,7 @@
   <script src="voice/lines.js" defer></script>
   <script src="persona.js" defer></script>
   <script src="help-pack.js" defer></script>
+  <script src="glossary.js" defer></script>
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
@@ -161,6 +162,26 @@
             <p class="hint line__focus" id="line-focus" aria-live="polite">Looking for changes in flight...</p>
           </section>
           </div>
+          <section class="card card--wide pub" id="pub-card" aria-labelledby="pub-h" hidden>
+            <div class="pub__head">
+              <h3 id="pub-h">Publish to public</h3>
+              <span class="sub" id="pub-where"></span>
+            </div>
+            <p class="pub__sum" id="pub-sum">This Mission lives in a private repository. When a release is proven there, this sends it on to Deep Space: one commit holding that release goes to the public repository as a new major version. The private history never leaves.</p>
+            <ol class="pub__how">
+              <li><b>You do once:</b> make the public repository on GitHub, empty and public, with the same name minus <code>_private</code> (<a href="#" id="pub-new">open GitHub's form filled in</a>), and let your GitHub token in the vault write to it.</li>
+              <li><b>You do each time:</b> merge the release into main in private and let the full local check pass.</li>
+              <li><b>The app checks:</b> private repository, public twin, main matches GitHub, green receipt, an open source licence, and a secrets scan of every file.</li>
+              <li><b>You confirm:</b> type a 2FA Auth Code. The app backs up, pushes the snapshot and makes the release.</li>
+            </ol>
+            <div class="row"><button type="button" class="ghost" id="pub-check">Run the checks</button><span class="hint" id="pub-msg" role="status" aria-live="polite"></span></div>
+            <ul class="pub__steps" id="pub-steps" aria-label="Checks before publishing"></ul>
+            <form class="row" id="pub-go-form" hidden>
+              <label>2FA Auth Code <input id="pub-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>
+              <button type="submit" id="pub-go">Publish <span id="pub-ver"></span></button>
+            </form>
+            <p class="hint" id="pub-last"></p>
+          </section>
           <div class="card card--wide">
             <h3>Right now</h3>
             <ul class="kpis kpis--home" id="home-kpis" aria-live="polite"></ul>
@@ -430,6 +451,15 @@
             <button type="submit" class="ghost">Save</button>
             <span class="sub" id="relay-say" aria-live="polite"></span>
           </form>
+          <h3 class="sec-rb__h">Line status while locked</h3>
+          <form class="keys-mail form" id="sec-line">
+            <p class="tl">In short: away from this computer, ask your agent "how is the line?" and it reads the runs, even while the screen is locked.</p>
+            <p class="hint">A connected agent's line_status tool reads the picked Mission's line: runs going now, changes in flight and their stage, failures being fixed, what needs you, the week's pass rate and the last change to go live. Titles and counts only, never log lines or keys. It changes nothing. While the app is unlocked it always works; this switch lets it work while the screen is locked too.</p>
+            <label class="keyask__session"><input type="checkbox" id="line-on"> Let agents read the line while the screen is locked</label>
+            <label>2FA Auth Code<input id="line-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="submit" class="ghost">Save</button>
+            <span class="sub" id="line-say" aria-live="polite"></span>
+          </form>
           <h3 class="sec-rb__h">Test email addresses</h3>
           <form class="keys-mail form" id="sec-keys-mail">
             <label>From<input id="km-from" type="email" maxlength="254" autocomplete="off" placeholder="you@your-domain.com"></label>
@@ -479,16 +509,31 @@
       </div>
       <div class="launch mr" id="mr">
         <div class="launch__head"><h3>This Mission's own rules</h3><span class="launch__n" id="mr-n"></span><button type="button" class="ghost" id="mr-new-open">Add a Mission rule</button></div>
-        <p class="hint"><strong class="tl">In short: core rules come down from RHE and stay the same everywhere; Mission rules are yours, for this Mission only, saved in its PROJECT-LESSONS.md.</strong> Both show in one list below, tagged Core (RHE) or This Mission. A Mission rule that changes a core rule needs a 2FA Auth Code.</p>
+        <p class="hint"><strong class="tl">In short: core rules come down from RHE and stay the same everywhere; Mission rules are yours, for this Mission only, saved in its PROJECT-LESSONS.md.</strong> Both show in one list below, tagged Core (RHE) or This Mission. A rule can also hold every push through the app that breaks it. Changing a core rule, or changing or dropping a check, needs a 2FA Auth Code.</p>
         <form class="form ct-new rs-new" id="mr-form" hidden>
           <label>Rule id<input id="mr-id" maxlength="13" placeholder="DS-1" autocomplete="off" spellcheck="false" required></label>
           <label>Changes a core rule<select id="mr-over"><option value="">No, it adds to the core rules</option></select></label>
           <label class="rs-full">Title<input id="mr-title" maxlength="160" placeholder="Every screen has a Back" required></label>
           <label class="rs-full">The rule's words<textarea id="mr-text" maxlength="1600" rows="3" placeholder="What the rule asks, in plain words."></textarea></label>
+          <label>Hold a push when<select id="mr-ck"><option value="">Never: words only</option><option value="changed">A file matching this pattern changes</option><option value="added">An added line matches this pattern</option></select></label>
+          <label class="mr-ckp" hidden>Pattern<input id="mr-ckp" maxlength="200" placeholder="src/secret/** or console\.log" autocomplete="off" spellcheck="false"></label>
+          <label class="rs-full mr-cki" hidden>Only in files matching (optional)<input id="mr-cki" maxlength="200" placeholder="src/**" autocomplete="off" spellcheck="false"></label>
           <div class="rs-full mr-prev" id="mr-prev" hidden><div><span class="sub">Before</span><pre id="mr-before"></pre></div><div><span class="sub">After</span><pre id="mr-after"></pre></div></div>
           <div class="row"><label class="mr-code" hidden>2FA Auth Code <input id="mr-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit" id="mr-save">Save the rule</button><button type="button" class="ghost danger" id="mr-remove" hidden>Remove this rule</button><button type="button" class="ghost" id="mr-cancel">Cancel</button></div>
         </form>
         <p class="hint" role="status" id="mr-msg"></p>
+      </div>
+      <div class="launch gl" id="gl">
+        <div class="launch__head"><h3>This Mission's words</h3><span class="launch__n" id="gl-n"></span><button type="button" class="ghost" id="gl-new-open">Add a word</button></div>
+        <p class="hint"><strong class="tl">In short: one shared dictionary for you and every agent on this Mission, kept in its GLOSSARY.md.</strong> Agents read it before they start and add a word the moment its meaning is settled with you; Samantha answers "what does it mean?" from it. Tight meanings only.</p>
+        <form class="form ct-new rs-new" id="gl-form" hidden>
+          <label>Word<input id="gl-term" maxlength="80" placeholder="Clue" autocomplete="off" required></label>
+          <label class="rs-full">What it means here<textarea id="gl-meaning" maxlength="600" rows="2" placeholder="An object the player must find in a scene." required></textarea></label>
+          <div class="row"><button type="submit">Save the word</button><button type="button" class="ghost danger" id="gl-remove" hidden>Remove this word</button><button type="button" class="ghost" id="gl-cancel">Cancel</button></div>
+        </form>
+        <input id="gl-q" type="search" placeholder="Search this Mission's words" aria-label="Search this Mission's words" autocomplete="off" spellcheck="false">
+        <dl class="gloss gl__list" id="gl-list"></dl>
+        <p class="hint" role="status" id="gl-msg"></p>
       </div>
       <div class="rsearch">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -995,6 +1040,13 @@
             <p class="hint">When a contract or an agent's ask on the Team board waits on you and the app is minimized or behind another window, Windows tells you. It names the mission and a count only, never the words.</p>
             <label class="switch"><input type="checkbox" id="nt-on" checked> Windows notifications when something needs you</label>
             <p class="hint" id="nt-msg" role="status"></p>
+          </div>
+          <div class="card form" id="as-card">
+            <h3>Start with Windows</h3>
+            <p class="tl">In short: after a restart, DreamSuite opens by itself when you sign in, and a PC runner you left on starts again.</p>
+            <p class="hint">It starts at sign-in, not before: a computer that restarts and waits at the sign-in screen does not run it until someone signs in. Your screen lock and the key vault stay shut until you open them; checks, the runner and the line keep going behind them.</p>
+            <label class="switch"><input type="checkbox" id="as-on"> Start DreamSuite when I sign in</label>
+            <p class="hint" id="as-msg" role="status"></p>
           </div>
           </div>
           <div class="set-col">

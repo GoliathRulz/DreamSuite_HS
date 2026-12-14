@@ -396,6 +396,57 @@ pub fn restore(ws: &Workspace, id: &str, name: &str, key: Option<&[u8; 32]>) -> 
     Ok(dest.display().to_string())
 }
 
+/// The backup key as it is printed on the recovery sheet (Goliath, 2026-12-14, vault-loss safety): 64 capital hex
+/// digits in groups of four, then a four-digit check from its SHA-256, so a typo is caught before a restore is tried.
+pub fn key_text(k: &[u8; 32]) -> String {
+    let hex: String = k.iter().map(|b| format!("{b:02X}")).collect();
+    let check: String = Sha256::digest(k)[..2].iter().map(|b| format!("{b:02X}")).collect();
+    let groups: Vec<String> = hex.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).to_string()).collect();
+    format!("{} {}", groups.join("-"), check)
+}
+
+/// Reads a key typed from the recovery sheet: spaces, dashes and case do not matter; the check must agree.
+pub fn key_parse(text: &str) -> Result<[u8; 32], String> {
+    let h: String = text.chars().filter(|c| c.is_ascii_hexdigit()).collect::<String>().to_ascii_uppercase();
+    if h.len() != 68 || text.chars().any(|c| !(c.is_ascii_hexdigit() || c == '-' || c.is_whitespace())) {
+        return Err("Type the whole backup key from the recovery sheet: 64 letters and digits and the 4 at the end.".into());
+    }
+    let mut k = [0u8; 32];
+    for i in 0..32 { k[i] = u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).map_err(|_| "not a backup key")?; }
+    let check: String = Sha256::digest(k)[..2].iter().map(|b| format!("{b:02X}")).collect();
+    if check != h[64..] { return Err("That backup key has a typo: its last four do not match. Check each group against the sheet.".into()); }
+    Ok(k)
+}
+
+/// The second-drive copy (vault-loss safety): makes `dest/<id>/` hold exactly the mission's backups and their record,
+/// all still sealed. Files there that are no longer kept are removed; nothing outside `dest/<id>/` is touched.
+pub fn mirror(ws: &Workspace, id: &str, dest: &Path) -> Result<usize, String> {
+    let src = folder(ws, id)?;
+    let out = dest.join(id);
+    fs::create_dir_all(&out).map_err(|e| format!("cannot make the copy folder: {e}"))?;
+    let keep: Vec<String> = list(ws, id)?.into_iter().map(|e| e.name).chain(std::iter::once(RECORD.to_string())).collect();
+    let mut n = 0usize;
+    for name in &keep {
+        let from = src.join(name);
+        if !from.is_file() { continue; }
+        let to = out.join(name);
+        let same = fs::metadata(&to).ok().zip(fs::metadata(&from).ok()).is_some_and(|(a, b)| a.len() == b.len()) && name != RECORD;
+        if !same { fs::copy(&from, &to).map_err(|e| format!("cannot copy {name}: {e}"))?; n += 1; }
+    }
+    for e in fs::read_dir(&out).map_err(|e| e.to_string())?.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if e.file_type().map(|t| t.is_file()).unwrap_or(false) && !keep.contains(&name) { let _ = fs::remove_file(e.path()); }
+    }
+    Ok(n)
+}
+
+/// The weekly test restore (Goliath, 2026-12-14): the newest backup is tested again once a week. Returns its name when
+/// it is due (never tested, or last tested over 7 days ago).
+pub fn weekly_due(list: &[Entry], now: u64) -> Option<String> {
+    let e = list.first()?;
+    if e.tested_at == 0 || now.saturating_sub(e.tested_at) > 7 * 86_400 { Some(e.name.clone()) } else { None }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -513,4 +564,24 @@ mod tests {
         assert!(k.iter().filter(|x| **x).count() < ats.len(), "something old goes");
     }
 
+
+    #[test]
+    fn the_recovery_sheet_key_reads_back_and_catches_typos() {
+        let k = [0x5Au8; 32];
+        let t = key_text(&k);
+        assert_eq!(key_parse(&t).unwrap(), k);
+        assert_eq!(key_parse(&t.to_lowercase().replace('-', " ")).unwrap(), k);
+        let mut bad = t.clone(); bad.replace_range(0..1, "6");
+        assert!(key_parse(&bad).unwrap_err().contains("typo"));
+        assert!(key_parse("short").is_err());
+    }
+
+    #[test]
+    fn the_weekly_test_comes_due_after_seven_days() {
+        let e = |t: u64| Entry { name: "b".into(), at: 1, files: 1, bytes: 1, tested_at: t, test_ok: None, test_note: String::new(), sealed: true };
+        assert_eq!(weekly_due(&[e(0)], 100).as_deref(), Some("b"));
+        assert_eq!(weekly_due(&[e(100)], 100 + 86_400), None);
+        assert_eq!(weekly_due(&[e(100)], 100 + 8 * 86_400).as_deref(), Some("b"));
+        assert_eq!(weekly_due(&[], 5), None);
+    }
 }

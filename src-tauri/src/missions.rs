@@ -105,11 +105,12 @@ pub struct Step {
 /// The starter pack every new mission is launched with (Goliath, 2026-12-13: "every mission started up in a good
 /// space and not just a free-for-all that the AI gets a blank box to fill in"): the AI's rules, the start-up
 /// checklist, the documents it must fill in and the security basics. Path in the mission, then the template.
-const STARTER: [(&str, &str); 12] = [
+const STARTER: [(&str, &str); 13] = [
     ("AGENTS.md", include_str!("../starter/AGENTS.md")),
     ("CLAUDE.md", include_str!("../starter/CLAUDE.md")),
     ("README.md", include_str!("../starter/README.md")),
     ("SECURITY.md", include_str!("../starter/SECURITY.md")),
+    ("GLOSSARY.md", include_str!("../starter/GLOSSARY.md")),
     (".gitignore", include_str!("../starter/gitignore.txt")),
     (".gitattributes", include_str!("../starter/gitattributes.txt")),
     ("docs/STARTUP.md", include_str!("../starter/docs/STARTUP.md")),

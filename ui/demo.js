@@ -14,7 +14,7 @@
   const T = window.__TAURI__;
   // Commands that only read: passed through during the tour, so the frame of the app stays alive.
   const READS = ['app_info', 'vault_status', 'lock_status', 'engine_status', 'drive_space', 'machine_health', 'speech_status',
-    'needs_view', 'updates_check', 'updates_installed', 'kit_releases', 'kit_rules', 'mission_rules', 'screens_list', 'vault_quick_status'];
+    'needs_view', 'updates_check', 'updates_installed', 'kit_releases', 'kit_rules', 'mission_rules', 'glossary_view', 'screens_list', 'vault_quick_status'];
   let on = false;
   // Made-up Missions for the hangar, shaped like missions_list's answer.
   function missions() {

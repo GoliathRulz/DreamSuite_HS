@@ -156,6 +156,17 @@ your project (its package.json name, or its folder) with the commit of the newes
 ship for its change and where it is. With nothing in flight, one ship waits on its pad. With reduced motion nothing
 moves.
 
+**Deep Space and Publish to public.** A Mission whose GitHub repository name ends in `_private` also shows Deep Space
+past the station: the public repository (the same name without `_private`) as a ringed planet with its last public
+version. The **Publish to public** card under Mission Control walks you through it. Once, you make the public
+repository on GitHub, empty and public (the card's link opens GitHub's form filled in), and let your GitHub token write
+to it. Each time, **Run the checks** shows Passed or Held for: private repository, public repository, proven in private
+(clean main, the same as main on GitHub), full local check (green receipt), open source licence (Apache 2.0, MIT, BSD,
+GPL, LGPL, AGPL, MPL 2.0, ISC or Unlicense, as SignPath Foundation signing needs) and a secrets scan of every file.
+When all pass, a 2FA Auth Code publishes: the app checks again, backs up, pushes one commit holding that release (the
+private history never leaves) and makes the next major release, v1.0.0, then v2.0.0 and so on. Every push through the
+app also scans the lines it would send for anything key shaped, and holds the push if it finds one.
+
 **Right now** has six tiles, all counted from the run log: active runs (running now), changes being fixed (a check
 failed on them), items that need action (the run log's own alerts), changes in flight (not live yet), the last change
 that went live, and the share of this week's runs that passed. Home reads them again every minute while it shows.
@@ -354,6 +365,12 @@ Every rule in your harness, by area (working with AI agents, the pipeline, writi
 runs). Search reads every word and marks what it found; area buttons narrow the list; open a rule to read all of it.
 Under the list is the "Before you call it done" checklist.
 
+**This Mission's words** (above the list) is the Mission's glossary, its `GLOSSARY.md`: one shared dictionary for you,
+your agents and Samantha (the practice of Matt Pocock's grill-with-docs skill). Agents read it before they start and
+add a word the moment its meaning is settled with you; press **Add a word**, or a word to change or remove it. Ask
+Samantha "what does Deep Space mean?" and she answers from the Mission's words first, then DreamSuite's own glossary
+in Help.
+
 ![Rules, searching for "secret"](manual/img/rules-search.jpg)
 
 #### Rules studio
@@ -389,6 +406,11 @@ Your agents read that file with the core rules. The app keeps the rest of the fi
 - **Changes a core rule:** pick the core rule it changes. Saving, changing or removing such a rule needs a fresh
   2FA Auth Code, and the list marks it **Changes core rule** with the id. The core rule itself never changes; to change
   it for every Mission, use **Propose a change** in the Rules studio.
+- **Holds pushes:** **Hold a push when** gives a rule a check: a changed file matching a pattern (`config/payments/**`)
+  or an added line matching a pattern (`console\.log`, optionally only in files such as `src/**`). The app writes it as
+  a row of the Mission's Reactor (`harness/reactor.json`, table `before-push`, row `mission-<id>`), and every push
+  through the app runs the Reactor first: a match holds the push with the rule's words. Adding a check needs no code;
+  changing or dropping one loosens the rule, so it needs a 2FA Auth Code. The Reactor's own rows stay advisory.
 
 ### This machine
 
@@ -475,7 +497,7 @@ popped window counts as being at the computer for the idle lock.
 
 ### Device review
 
-How every page of your project looks on a phone held upright and sideways, a tablet, a foldable and a desktop. When a
+How every page of your project looks on a phone in portrait and landscape, a tablet, a foldable and a desktop. When a
 project has pages (an `index.html` at the top of the project or in its `public/`, `static/`, `www/`, `dist/`, `build/`, `site/`, `web/`, `src/` or `app/` folder), **Let the
 app do it** adds the kit's device size walk to it, so the review runs at your prechecks and before a merge with every
 other check; you do not switch it on. The walk needs Playwright and Chromium in the project once
@@ -559,6 +581,11 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
   and the flat chart always has the exact numbers. Turning the switch off (or on) sets every chart at once. A computer
   with no 3D graphics (WebGL) keeps every chart flat and says why on the 3D button.
 - **VR mode**: see [VR mode](#vr-mode) above.
+- **Start with Windows**: DreamSuite opens by itself each time you sign in to Windows, after a restart in the night
+  too. A PC runner you left on starts again with it, once GitHub shows the repository is not public (checked without
+  your key, because the vault is still shut). It starts at sign-in, not before: a computer waiting at the sign-in
+  screen does not run it. The screen lock and the vault stay shut until you open them; the line keeps going behind
+  them.
 
 ### Help
 
@@ -818,6 +845,13 @@ phone approval shows here too, where you can only refuse it. Only ever type a co
 **What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
 fixed address. Everything the agent gets back has the key and anything shaped like a key taken out first.
+
+**The line from your agent.** A connected agent has a read-only `line_status` tool: ask it "how is the line?" from
+wherever you talk to it (for example Claude on your phone through Remote Control) and it reads the picked Mission's
+line: runs going now, each change in flight and its stage, failures being fixed, what needs you, this week's pass
+rate and the last change to go live. Titles and counts only, never log lines or keys. It works while the app is
+unlocked; **Line status while locked** (Security, Agent keys, with a 2FA Auth Code) lets it work behind the screen
+lock too.
 
 **The audit log.** Security, Agent keys lists every request: when, which agent, what, and whether it was done, failed
 or refused, with a short note. The app only adds lines to it, never changes them.

@@ -12,6 +12,8 @@ mod admin;
 mod cleanup;
 mod rollback;
 mod runner;
+mod publish;
+mod glossary;
 mod a3d;
 mod starters_gen;
 mod health;
@@ -211,19 +213,77 @@ async fn mission_rules(app: tauri::AppHandle) -> Result<MissionRules, String> {
     let Ok((id, file)) = mission_file(&app) else { return Ok(MissionRules { mission: None, rules: vec![] }) };
     tauri::async_runtime::spawn_blocking(move || {
         let text = std::fs::read_to_string(&file).unwrap_or_default();
-        Ok(MissionRules { mission: Some(id), rules: rules::mission_parse(&text) })
+        let mut list = rules::mission_parse(&text);
+        let spec: serde_json::Value = std::fs::read_to_string(reactor_file(&file)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let checks = rules::reactor_checks(&spec);
+        for r in &mut list { r.check = checks.get(&r.id).cloned(); }
+        Ok(MissionRules { mission: Some(id), rules: list })
     })
     .await
     .map_err(|e| format!("the Mission rules could not be read: {e}"))?
 }
 
-/// Writes the Mission's rule list back, keeping the rest of PROJECT-LESSONS.md word for word.
+/// The Mission's Reactor tables file, beside its PROJECT-LESSONS.md.
+fn reactor_file(lessons: &Path) -> PathBuf { lessons.parent().unwrap_or(Path::new(".")).join("harness").join("reactor.json") }
+
+/// Writes the Mission's rule list back, keeping the rest of PROJECT-LESSONS.md word for word, and its checks into the
+/// Mission's Reactor (rules.rs reactor_apply), linted by the kit's own reactor.mjs. A bad table puts both files back.
 fn mission_write(file: &Path, change: impl FnOnce(&mut Vec<rules::MissionRule>) -> Result<(), String>) -> Result<Vec<rules::MissionRule>, String> {
     let text = std::fs::read_to_string(file).unwrap_or_default();
     let mut list = rules::mission_parse(&text);
+    let rf = reactor_file(file);
+    let old_spec = std::fs::read_to_string(&rf).ok();
+    let checks = old_spec.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).map(|v| rules::reactor_checks(&v)).unwrap_or_default();
+    for r in &mut list { r.check = checks.get(&r.id).cloned(); }
     change(&mut list)?;
+    let wants = list.iter().any(|r| r.check.is_some());
+    let new_spec = match &old_spec {
+        Some(t) => {
+            let mut v: serde_json::Value = serde_json::from_str(t).map_err(|_| "the Mission's harness/reactor.json could not be read".to_string())?;
+            rules::reactor_apply(&mut v, &list)?;
+            Some(serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n")
+        }
+        None if wants => return Err("this Mission has no Reactor yet (harness/reactor.json): run Set it up first, then add the check".into()),
+        None => None,
+    };
     std::fs::write(file, rules::mission_render(&text, &list)).map_err(|e| format!("PROJECT-LESSONS.md could not be saved: {e}"))?;
+    if let (Some(n), Some(o)) = (new_spec, old_spec) {
+        if n != o {
+            std::fs::write(&rf, &n).map_err(|e| format!("harness/reactor.json could not be saved: {e}"))?;
+            if let Err(e) = reactor_run(file.parent().unwrap_or(Path::new(".")), &["lint"]) {
+                let _ = std::fs::write(&rf, o);
+                let _ = std::fs::write(file, &text);
+                return Err(format!("the check was not saved: {e}"));
+            }
+        }
+    }
     Ok(list)
+}
+
+/// Runs the Mission's own harness/bin/reactor.mjs with fixed arguments (lint, or next --json) on its reactor.json.
+/// Returns its output, or why it failed. Nothing from the page reaches the command line.
+fn reactor_run(mission: &Path, cmd: &[&str]) -> Result<String, String> {
+    let bin = mission.join("harness").join("bin").join("reactor.mjs");
+    if !bin.is_file() { return Err("the Mission has no harness/bin/reactor.mjs: run Set it up first".into()); }
+    let node = engine::node_path()?;
+    let mut c = std::process::Command::new(node);
+    c.arg(bin).args(cmd).arg("--tables").arg(mission.join("harness").join("reactor.json")).current_dir(mission);
+    let (code, out) = keyhand::run_child(c, &[], std::time::Duration::from_secs(60))?;
+    if cmd.first() == Some(&"lint") && code != 0 { return Err(out.trim().to_string()); }
+    Ok(out)
+}
+
+/// Mission rules enforced (Goliath 2026-12-14): before a push through the app, the Mission's Reactor runs on the
+/// change, and a Mission rule's check that matches holds the push with the rule's words. No Reactor, no Mission rows:
+/// nothing to hold.
+fn mission_gate(project: &Path) -> Result<(), String> {
+    let rf = project.join("harness").join("reactor.json");
+    let Ok(t) = std::fs::read_to_string(&rf) else { return Ok(()) };
+    if !t.contains("\"mission-") { return Ok(()); }
+    let out = reactor_run(project, &["next", "--json"])?;
+    let held = rules::refusals(&out)?;
+    if held.is_empty() { return Ok(()); }
+    Err(format!("held by this Mission's rules: {}", held.join("; ")))
 }
 
 /// Adds or changes one Mission rule. A rule that changes a core rule (now or before) needs a fresh 2FA Auth Code.
@@ -239,8 +299,12 @@ async fn mission_rule_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState
     if was.is_some() && before.is_none() { return Err(format!("no Mission rule {key} to change")); }
     if rule.id != key && old.iter().any(|r| r.id == rule.id) { return Err(format!("{} is already a Mission rule", rule.id)); }
     if was.is_none() && before.is_some() { return Err(format!("{} is already a Mission rule", rule.id)); }
-    if rule.overrides.is_some() || before.as_ref().is_some_and(|b| b.overrides.is_some()) {
-        let code = code.ok_or("this rule changes a core rule: enter a 2FA Auth Code")?;
+    if let Some(c) = &rule.check { rules::check_ok(&rule.id, c)?; }
+    let checks = std::fs::read_to_string(reactor_file(&file)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).map(|v| rules::reactor_checks(&v)).unwrap_or_default();
+    let had = checks.get(&key).cloned();
+    let loosens = had.is_some() && (had != rule.check || rule.id != key);
+    if rule.overrides.is_some() || before.as_ref().is_some_and(|b| b.overrides.is_some()) || loosens {
+        let code = code.ok_or(if loosens { "this changes or drops a rule's check, which loosens it: enter a 2FA Auth Code" } else { "this rule changes a core rule: enter a 2FA Auth Code" })?;
         vault_job(v, move |v| v.step_up(&code)).await?;
     }
     tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| {
@@ -251,6 +315,59 @@ async fn mission_rule_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState
     .map_err(|e| format!("the Mission rule was not saved: {e}"))?
 }
 
+/// The boarded Mission's glossary file, or why there is none to read.
+fn glossary_file(app: &tauri::AppHandle) -> Result<(String, PathBuf), String> {
+    let id = workspace::mission().ok_or("pick a Mission first: its words live in its own folder")?;
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    Ok((id.clone(), ws.resolve(&format!("projects/{id}/{}", glossary::FILE))?))
+}
+
+/// What the Rules screen and Samantha show of a Mission's glossary.
+#[derive(serde::Serialize, Default)]
+struct GlossaryView { mission: Option<String>, words: Vec<glossary::Word>, exists: bool }
+
+/// Reads the boarded Mission's own words (empty with no Mission on board or no GLOSSARY.md yet).
+#[tauri::command]
+async fn glossary_view(app: tauri::AppHandle) -> Result<GlossaryView, String> {
+    let Ok((id, file)) = glossary_file(&app) else { return Ok(GlossaryView::default()) };
+    tauri::async_runtime::spawn_blocking(move || {
+        let ok = std::fs::symlink_metadata(&file).map(|m| m.is_file() && m.len() < 2 * 1024 * 1024).unwrap_or(false);
+        let text = if ok { std::fs::read_to_string(&file).unwrap_or_default() } else { String::new() };
+        GlossaryView { mission: Some(id), words: glossary::parse(&text), exists: ok }
+    }).await.map_err(|e| e.to_string())
+}
+
+/// Adds a word to the Mission's glossary, or changes the one named `was`. Words are meanings, not settings, so no code.
+#[tauri::command]
+async fn glossary_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, word: glossary::Word, was: Option<String>) -> Result<Vec<glossary::Word>, String> {
+    unlocked(&lk)?;
+    glossary::check(&word)?;
+    let (_, file) = glossary_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let mut list = glossary::parse(&text);
+        glossary::upsert(&mut list, word, was.as_deref())?;
+        std::fs::write(&file, glossary::render(&text, &list)).map_err(|e| format!("GLOSSARY.md could not be saved: {e}"))?;
+        Ok(glossary::parse(&std::fs::read_to_string(&file).unwrap_or_default()))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Takes one word out of the Mission's glossary.
+#[tauri::command]
+async fn glossary_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, term: String) -> Result<Vec<glossary::Word>, String> {
+    unlocked(&lk)?;
+    let (_, file) = glossary_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = std::fs::read_to_string(&file).map_err(|_| "this Mission has no GLOSSARY.md yet".to_string())?;
+        let mut list = glossary::parse(&text);
+        let before = list.len();
+        list.retain(|w| w.term.to_lowercase() != term.to_lowercase());
+        if list.len() == before { return Err(format!("no word {term} in the glossary")); }
+        std::fs::write(&file, glossary::render(&text, &list)).map_err(|e| format!("GLOSSARY.md could not be saved: {e}"))?;
+        Ok(list)
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// Removes one Mission rule. Removing a rule that changes a core rule needs a fresh 2FA Auth Code too.
 #[tauri::command]
 async fn mission_rule_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: Option<String>) -> Result<Vec<rules::MissionRule>, String> {
@@ -259,8 +376,9 @@ async fn mission_rule_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
     let (_, file) = mission_file(&app)?;
     let old = rules::mission_parse(&std::fs::read_to_string(&file).unwrap_or_default());
     let r = old.iter().find(|r| r.id == id).ok_or(format!("no Mission rule {id}"))?;
-    if r.overrides.is_some() {
-        let code = code.ok_or("this rule changes a core rule: enter a 2FA Auth Code")?;
+    let checked = std::fs::read_to_string(reactor_file(&file)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).is_some_and(|v| rules::reactor_checks(&v).contains_key(&id));
+    if r.overrides.is_some() || checked {
+        let code = code.ok_or(if checked { "this rule has a check that holds pushes: enter a 2FA Auth Code to remove it" } else { "this rule changes a core rule: enter a 2FA Auth Code" })?;
         vault_job(v, move |v| v.step_up(&code)).await?;
     }
     tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| { list.retain(|r| r.id != id); Ok(()) }))
@@ -1064,6 +1182,7 @@ fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
     if q.op == "relay" { return key_relay(app, &agent, q.id, &q.code); }
     if q.op == "mission" { return key_mission(app, &agent, &q.action); }
     if matches!(q.op.as_str(), "inbox" | "reply" | "post") { return key_board(app, &agent, &q.op, &q.action); }
+    if q.op == "line" { return key_line(app, &agent); }
     if q.op != "run" { return no("unknown request".into()); }
     let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
     let refuse = |why: &str| { key_log(app, &agent, a.id, "refused", why); no(format!("refused: {why}")) };
@@ -1142,6 +1261,8 @@ fn safety_backup(app: &tauri::AppHandle, why: &str) -> Result<Option<String>, St
 fn key_execute(app: &tauri::AppHandle, agent: &str, a: &keyhand::Action, ctx: &keyhand::Ctx) -> keyhand::Reply {
     if a.id == "push_branch" {
         if let Err(e) = safety_backup(app, "a push") { key_log(app, agent, a.id, "refused", &e); return keyhand::Reply { ok: false, text: e }; }
+        if let Err(e) = push_scan(app, &ctx.project) { key_log(app, agent, a.id, "refused", &e); return keyhand::Reply { ok: false, text: e }; }
+        if let Err(e) = mission_gate(&ctx.project) { key_log(app, agent, a.id, "refused", &e); return keyhand::Reply { ok: false, text: e }; }
     }
     // the one key, read in this process for this call only
     let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(a.key, |k| zeroize::Zeroizing::new(k.to_string())));
@@ -1257,6 +1378,20 @@ async fn relay_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
     Ok(on)
 }
 
+/// Turns line status while locked on or off (agents read the line, read only, while the screen is locked): the app
+/// unlocked, the vault open and a fresh code.
+#[tauri::command]
+async fn line_lock_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, on: bool, code: String) -> Result<bool, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let f = settings_file(&app)?;
+    let mut s = place::read(&f);
+    s.line_locked = on;
+    place::write(&f, &s)?;
+    key_log(&app, "the owner", "line_status_locked", if on { "turned on" } else { "turned off" }, "in the app, with a code");
+    Ok(on)
+}
+
 /// The requests waiting for the user's answer.
 #[tauri::command]
 fn key_asks(g: tauri::State<'_, KeyGate>) -> Result<Vec<keyhand::Ask>, String> { Ok(key_gate(&g)?.asks.clone()) }
@@ -1273,7 +1408,7 @@ async fn key_answer(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultSt
 }
 
 #[derive(serde::Serialize)]
-struct KeyView { actions: Vec<keyhand::Action>, paused: Vec<String>, audit: Vec<keyhand::Row>, mail: Option<(String, String)>, mcp_command: String, relay: bool }
+struct KeyView { actions: Vec<keyhand::Action>, paused: Vec<String>, audit: Vec<keyhand::Row>, mail: Option<(String, String)>, mcp_command: String, relay: bool, line_locked: bool }
 
 /// Security, Agent keys: the fixed list, paused agents, the newest 200 audit rows, the saved test-email addresses and
 /// the command an agent's config starts. No argument.
@@ -1281,7 +1416,7 @@ struct KeyView { actions: Vec<keyhand::Action>, paused: Vec<String>, audit: Vec<
 fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> Result<KeyView, String> {
     let exe = std::env::current_exe().map(|p| dunce::simplified(&p).display().to_string()).unwrap_or_default();
     Ok(KeyView { actions: keyhand::ACTIONS.to_vec(), paused: key_gate(&g)?.paused.clone(), audit: keyhand::audit_read(&audit_file(&app)?, 200),
-        mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp"), relay: place::read(&settings_file(&app)?).relay_ok })
+        mail: place::read(&settings_file(&app)?).key_mail, mcp_command: format!("\"{exe}\" --mcp"), relay: place::read(&settings_file(&app)?).relay_ok, line_locked: place::read(&settings_file(&app)?).line_locked })
 }
 
 /// This app's own program path, for the agents' MCP settings.
@@ -1639,6 +1774,177 @@ async fn runner_private(app: &tauri::AppHandle) -> Result<(String, String), Stri
     Ok((o, r))
 }
 
+/// The vault's open values, by name, only to look for them in what leaves the computer (never shown or logged).
+fn vault_values(app: &tauri::AppHandle) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    if let Some(v) = app.try_state::<VaultState>() { if let Ok(mut g) = v.lock() {
+        let st = g.status();
+        if st.open { for n in st.names { if let Some(val) = g.with_key(&n, |x| x.to_string()) { out.push((n, val)); } } }
+    } }
+    out
+}
+
+/// Words for findings of the secrets scan: where and what kind, never the text.
+fn hits_text(hits: &[publish::Hit]) -> String {
+    hits.iter().take(8).map(|h| format!("{} line {}: {}", h.file, h.line, h.kind)).collect::<Vec<_>>().join("; ")
+}
+
+/// Secrets scan before every push (Goliath 2026-12-14, approved list): the lines a push would add, against key shapes
+/// and the vault's own values. Any find holds the push.
+fn push_scan(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> {
+    let hits = publish::scan_push(dir, &vault_values(app))?;
+    if hits.is_empty() { return Ok(()); }
+    Err(format!("held: the secrets scan found {} possible key{} in what this push would send ({}). Remove it, rewrite that commit, then push again.",
+        hits.len(), if hits.len() == 1 { "" } else { "s" }, hits_text(&hits)))
+}
+
+/// One public release, kept in the Mission's .harness/publish.json for Deep Space on the line.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
+struct PublicRecord { version: String, public: String, private_sha: String, public_sha: String, at: u64, url: String }
+
+/// What the Publish to public card shows without the network.
+#[derive(serde::Serialize, Default)]
+struct PublishStatus { offered: bool, repo: Option<String>, public: Option<String>, last: Option<PublicRecord>, note: String }
+
+/// The Mission's publish record file.
+fn publish_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(workspace::Workspace::open(&chosen_root(app)?)?.project()?.join(".harness").join("publish.json"))
+}
+
+/// Says whether the boarded Mission can publish (its repository name ends in _private) and its last public release.
+#[tauri::command]
+fn publish_status(app: tauri::AppHandle) -> Result<PublishStatus, String> {
+    let mut s = PublishStatus::default();
+    let Ok((o, r)) = runner_repo(&app) else { s.note = "Board a Mission that is on GitHub first.".into(); return Ok(s) };
+    s.repo = Some(format!("{o}/{r}"));
+    match publish::public_name(&r) {
+        Some(p) => { s.offered = true; s.public = Some(format!("{o}/{p}")); }
+        None => s.note = format!("Only a private Mission publishes: its repository name ends in {} (this one is {r}).", publish::SUFFIX),
+    }
+    s.last = publish_file(&app).ok().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok());
+    Ok(s)
+}
+
+/// The checks before a public release, in the walkthrough's order. Each is (what, passed, words).
+#[derive(serde::Serialize, Default)]
+struct PublishCheck { version: String, public: String, steps: Vec<(String, bool, String)>, ready: bool, new_repo: String }
+
+/// Runs every check of Publish to public without changing anything: private repository, public twin, clean main
+/// matching GitHub, green receipt, licence, secrets scan of the whole snapshot, and the next major version.
+async fn publish_checks(app: &tauri::AppHandle) -> Result<(PublishCheck, PathBuf, String, String, String, String), String> {
+    let mut c = PublishCheck::default();
+    let (o, r) = runner_repo(app)?;
+    let p = publish::public_name(&r).ok_or_else(|| format!("only a private Mission publishes: its repository name ends in {}", publish::SUFFIX))?;
+    c.public = format!("{o}/{p}");
+    c.new_repo = format!("https://github.com/new?owner={o}&name={p}&visibility=public");
+    let mut ok = true;
+    let mut step = |what: &str, pass: bool, words: String| { ok &= pass; c.steps.push((what.to_string(), pass, words)); };
+    let (_, v) = runner_api(app, reqwest::Method::GET, &format!("repos/{o}/{r}"), None).await?;
+    let private = v["private"].as_bool() == Some(true);
+    step("Private repository", private, if private { format!("{o}/{r} is private") } else { format!("{o}/{r} is not private: keep all work in a private repository") });
+    let (st, pv) = runner_api(app, reqwest::Method::GET, &format!("repos/{o}/{p}"), None).await?;
+    let branch = pv["default_branch"].as_str().unwrap_or("main").to_string();
+    let pub_ok = st == 200 && pv["private"].as_bool() == Some(false) && pv["owner"]["login"].as_str().map(|x| x.eq_ignore_ascii_case(&o)) == Some(true);
+    step("Public repository", pub_ok, if st == 404 { format!("{o}/{p} does not exist yet: make it on GitHub, public and empty (the button opens the form filled in), and let your GitHub token write to it") }
+        else if pub_ok { format!("{o}/{p} is public") } else { format!("{o}/{p} is private or not yours: it must be public, under {o}") });
+    let dir = workspace::Workspace::open(&chosen_root(app)?)?.project()?;
+    let d2 = dir.clone();
+    let node = engine::node_path()?;
+    let secrets = vault_values(app);
+    let local = tauri::async_runtime::spawn_blocking(move || -> Result<(String, bool, String, Result<String, String>, Result<String, String>, Result<(u64, Vec<publish::Hit>), String>), String> {
+        let head = crew::git(&d2, &["rev-parse", "HEAD"])?;
+        let on = crew::git(&d2, &["symbolic-ref", "--short", "HEAD"]).unwrap_or_default();
+        let clean = crew::git(&d2, &["status", "--porcelain"]).map(|s| s.trim().is_empty()).unwrap_or(false);
+        let _ = crew::git(&d2, &["fetch", "--quiet", "origin", &on]);
+        let remote = crew::git(&d2, &["rev-parse", &format!("origin/{on}")]).unwrap_or_default();
+        let proven = clean && (on == "main" || on == "master") && remote.trim() == head.trim();
+        let why = if !clean { "the Mission folder has changes not committed".to_string() } else if on != "main" && on != "master" { format!("the Mission is on {on}: switch to main") }
+            else if remote.trim() != head.trim() { "main here is not the same as main on GitHub: push it, prove it in private, then publish".to_string() } else { format!("main {} is on GitHub", &head.trim()[..7.min(head.trim().len())]) };
+        let receipt = keyhand::receipt(&d2, &node);
+        let lic = publish::licence(&d2, head.trim());
+        let scan = publish::scan_tree(&d2, head.trim(), &secrets);
+        Ok((head.trim().to_string(), proven, why, receipt, lic, scan))
+    }).await.map_err(|e| e.to_string())??;
+    let (head, proven, why, receipt, lic, scan) = local;
+    step("Proven in private", proven, why);
+    step("Full local check", receipt.is_ok(), match &receipt { Ok(g) => g.clone(), Err(e) => e.clone() });
+    step("Open source licence", lic.is_ok(), match &lic { Ok(l) => l.clone(), Err(e) => e.clone() });
+    match &scan {
+        Ok((n, hits)) if hits.is_empty() => step("Secrets scan", true, format!("{n} files read, nothing that looks like a key")),
+        Ok((n, hits)) => step("Secrets scan", false, format!("{n} files read; {} possible key{}: {}", hits.len(), if hits.len() == 1 { "" } else { "s" }, hits_text(hits))),
+        Err(e) => step("Secrets scan", false, e.clone()),
+    }
+    let tags: Vec<String> = if st == 200 {
+        let (_, t) = runner_api(app, reqwest::Method::GET, &format!("repos/{o}/{p}/tags?per_page=100"), None).await?;
+        t.as_array().map(|a| a.iter().filter_map(|x| x["name"].as_str().map(String::from)).collect()).unwrap_or_default()
+    } else { Vec::new() };
+    c.version = publish::next_major(&tags);
+    c.ready = ok;
+    Ok((c, dir, head, o, p, branch))
+}
+
+/// Checks a public release without making it, for the walkthrough's list.
+#[tauri::command]
+async fn publish_check(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<PublishCheck, String> {
+    unlocked(&lk)?;
+    on_board()?;
+    Ok(publish_checks(&app).await?.0)
+}
+
+/// Publish to public (Goliath 2026-12-14): with a fresh 2FA Auth Code, runs every check again, backs up, pushes ONE
+/// commit holding the snapshot of private main to the public repository (no private history), makes the next MAJOR
+/// release there and records it for Deep Space on the line.
+#[tauri::command]
+async fn publish_public(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<PublicRecord, String> {
+    unlocked(&lk)?;
+    on_board()?;
+    disk_floor(&app)?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let (c, dir, head, o, p, branch) = publish_checks(&app).await?;
+    if !c.ready {
+        let bad: Vec<String> = c.steps.iter().filter(|s| !s.1).map(|s| format!("{}: {}", s.0, s.2)).collect();
+        return Err(format!("held: {}", bad.join(". ")));
+    }
+    let a2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || safety_backup(&a2, "a public release")).await.map_err(|e| e.to_string())??;
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
+        .ok_or("open the vault: publishing needs your GITHUB_TOKEN")?;
+    let work = app.path().app_data_dir().map_err(|e| e.to_string())?.join("publish").join(&p);
+    let who = crew::git(&dir, &["log", "-1", "--format=%an%n%ae", &head]).unwrap_or_default();
+    let mut wl = who.lines();
+    let (name, email) = (wl.next().unwrap_or("DreamSuite").to_string(), wl.next().unwrap_or("dreamsuite@users.noreply.github.com").to_string());
+    let (version, d2, h2, k2, url) = (c.version.clone(), dir.clone(), head.clone(), key.to_string(), format!("https://github.com/{o}/{p}.git"));
+    let public_sha = tauri::async_runtime::spawn_blocking(move || {
+        let s = publish::Snap { version: &version, from: &h2, name: &name, email: &email, branch: &branch };
+        publish::push_snapshot(&d2, &h2, &work, &url, Some(&k2), &s)
+    }).await.map_err(|e| e.to_string())?.map_err(|e| keyhand::scrub(&e, &[key.to_string()]))?;
+    drop(key);
+    let body = serde_json::json!({ "tag_name": c.version, "target_commitish": public_sha, "name": format!("{p} {}", c.version), "make_latest": "true",
+        "body": format!("Major release {} of {p}, published from DreamSuite Harness Studio after a green full local check, an open source licence check and a secrets scan.", c.version) });
+    let (st, rel) = runner_api(&app, reqwest::Method::POST, &format!("repos/{o}/{p}/releases"), Some(body)).await?;
+    if st != 201 { return Err(format!("the code is on {o}/{p} but GitHub answered {st} to the release: {}. Make the release {} by hand on GitHub.", rel["message"].as_str().unwrap_or(""), c.version)); }
+    let rec = PublicRecord { version: c.version, public: format!("{o}/{p}"), private_sha: head, public_sha, at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+        url: rel["html_url"].as_str().unwrap_or("").to_string() };
+    if let Ok(f) = publish_file(&app) { if let Some(par) = f.parent() { let _ = std::fs::create_dir_all(par); } let _ = std::fs::write(f, serde_json::to_vec_pretty(&rec).unwrap_or_default()); }
+    health_note(&app, "publish", &format!("{} {} is public", rec.public, rec.version));
+    Ok(rec)
+}
+
+/// Opens GitHub's new repository form filled in for the public twin ("new"), or the last public release ("release").
+/// The address is built here from the Mission's own repository; the page names only which one.
+#[tauri::command]
+fn publish_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let (o, r) = runner_repo(&app)?;
+    let p = publish::public_name(&r).ok_or("only a private Mission publishes")?;
+    let url = match which.as_str() {
+        "new" => format!("https://github.com/new?owner={o}&name={p}&visibility=public"),
+        "release" => format!("https://github.com/{o}/{p}/releases/latest"),
+        _ => return Err("not a page this opens".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
 /// What the PC runner looks like now (Settings).
 #[tauri::command]
 async fn runner_status(app: tauri::AppHandle) -> Result<runner::Info, String> {
@@ -1737,12 +2043,72 @@ async fn runner_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) ->
     unlocked(&lk)?;
     disk_floor(&app)?;
     runner_private(&app).await?;
-    runner_keep(&app)
+    runner_keep(&app)?;
+    runner_remember(&app, true);
+    Ok(())
+}
+
+/// Remembers whether the owner left the runner on, so a start at sign-in can start it again.
+fn runner_remember(app: &tauri::AppHandle, on: bool) {
+    if let Ok(f) = settings_file(app) { let mut s = place::read(&f); if s.runner_auto != on { s.runner_auto = on; let _ = place::write(&f, &s); } }
+}
+
+/// AUTO START (Goliath, 2026-12-14: "if the system reboots ... I want DreamSuite to auto start and auto load"): whether
+/// the app starts when the user signs in to the computer (the plugin writes the Windows Run key) and whether the
+/// runner comes back with it. No argument; read only.
+#[tauri::command]
+fn autostart_get(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let on = app.autolaunch().is_enabled().map_err(|e| format!("cannot read the start setting: {e}"))?;
+    Ok(serde_json::json!({ "on": on, "runner": place::read(&settings_file(&app)?).runner_auto }))
+}
+
+/// Turns starting at sign-in on or off. The app must be unlocked; the window has no autostart permission of its own.
+#[tauri::command]
+fn autostart_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    unlocked(&lk)?;
+    let m = app.autolaunch();
+    if on { m.enable() } else { m.disable() }.map_err(|e| format!("cannot change the start setting: {e}"))?;
+    health_note(&app, "start", if on { "starts at sign-in" } else { "no longer starts at sign-in" });
+    Ok(on)
+}
+
+/// Waits the given seconds without holding a thread.
+async fn tokio_sleep(secs: u64) { let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_secs(secs))).await; }
+
+/// The privacy check without a key, for a start at sign-in while the vault is still shut: GitHub answers an anonymous
+/// read of a private repository with 404 (and of a public one with the repository, private false). So 404 is the only
+/// answer that lets the runner start; a public repository is refused, and anything else waits for the owner.
+async fn runner_not_public(app: &tauri::AppHandle) -> Result<(), String> {
+    let (o, r) = runner_repo(app)?;
+    let res = updates::client()?.get(format!("https://api.github.com/repos/{o}/{r}"))
+        .header("Accept", "application/vnd.github+json").header("X-GitHub-Api-Version", "2022-11-28")
+        .send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    match res.status().as_u16() {
+        404 => Ok(()),
+        200 => Err(format!("{o}/{r} is public now: the runner stays off (a public repository could run strangers' code on this computer)")),
+        st => Err(format!("GitHub answered {st}; press Start once you are back")),
+    }
+}
+
+/// After a start at sign-in: the runner the owner left on starts again, once an anonymous read shows GitHub does not
+/// serve the repository publicly and the disk has room. A press of Start later checks again with the owner's key.
+async fn autostart_resume(app: tauri::AppHandle) {
+    if !place::read(&settings_file(&app).unwrap_or_default()).runner_auto { return; }
+    // Right after sign-in the network may not be up yet: try for about five minutes before giving up.
+    let mut r = Err(String::new());
+    for _ in 0..10 {
+        r = async { disk_floor(&app)?; runner_not_public(&app).await?; runner_keep(&app) }.await;
+        match &r { Err(e) if e.starts_with("cannot reach GitHub") => tokio_sleep(30).await, _ => break }
+    }
+    health_note(&app, "runner", &match r { Ok(()) => "started again after sign-in".to_string(), Err(e) => format!("did not start after sign-in: {e}") });
 }
 
 /// Stops the PC runner: the keep-awake child ends and the distro is shut down.
 #[tauri::command]
-async fn runner_stop() -> Result<(), String> {
+async fn runner_stop(app: tauri::AppHandle) -> Result<(), String> {
+    runner_remember(&app, false);
     if let Ok(mut g) = RUNNER_CHILD.lock() { if let Some(mut c) = g.take() { let _ = c.kill(); let _ = c.wait(); } }
     if runner::offered() {
         let t = vec!["--terminate".to_string(), runner::DISTRO.to_string()];
@@ -2687,6 +3053,7 @@ async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     let repo = m.card.repo.clone().ok_or("Link the Mission's GitHub repository first (the step above).")?;
     let (o, r) = keyhand::github_repo(&format!("https://github.com/{repo}")).ok_or("that is not a github.com repository")?;
     let project = workspace::Workspace::open(&chosen_root(&app)?)?.project()?;
+    if project.join(".git").exists() { push_scan(&app, &project)?; }
     let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
         .ok_or("Your vault has no GITHUB_TOKEN yet: add your GitHub key first (the step above).")?;
     let res = keyhand::first_push(&project, &o, &r, &key).await;
@@ -2906,6 +3273,27 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     crew_say(&app, &item, &say, if good { Some("ready") } else { None });
     key_log(&app, who, &format!("crew_{}", r.id), &result, &format!("item {item}, {commits} commit(s)"));
     crew_clear(&app);
+}
+
+/// LINE STATUS FOR AGENTS (Goliath, 2026-12-14: "the ability to see the current runs in line in the Agent if I'm not
+/// at my machine"): read only, the picked Mission's Home summary as short text. Refused while the app is locked, and
+/// logged like every bridge request.
+fn key_line(app: &tauri::AppHandle, agent: &str) -> keyhand::Reply {
+    let no = |t: String| keyhand::Reply { ok: false, text: t };
+    let locked = app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true);
+    if locked && !place::read(&settings_file(app).unwrap_or_default()).line_locked {
+        return no("DreamSuite is locked. The user can let agents read the line while it is locked: Security, Agent keys, Line status while locked.".into());
+    }
+    let res = (|| -> Result<String, String> {
+        let kit = kit_dir(app)?; let root = chosen_root(app)?; let node = engine::node_path()?;
+        let ws = workspace::Workspace::open(&root)?;
+        let v = engine::home_view(&node, &kit, &ws)?;
+        let name = workspace::mission().and_then(|id| missions::cards(&ws).ok()?.into_iter().find(|c| c.id == id).map(|c| c.name))
+            .unwrap_or_else(|| v["main"]["name"].as_str().unwrap_or("This Mission").to_string());
+        Ok(keyhand::line_text(&v, &name))
+    })();
+    key_log(app, agent, "line_status", if res.is_ok() { "done" } else { "failed" }, "read only");
+    match res { Ok(t) => keyhand::Reply { ok: true, text: t }, Err(e) => no(e) }
 }
 
 /// An agent's Team board request through the bridge (check_messages, reply_message, message_owner): checked again
@@ -3465,6 +3853,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Notifications are sent from Rust only (needs_notify); the window holds no notification permission.
         .plugin(tauri_plugin_notification::init())
+        // Start at sign-in, switched from Rust only (autostart_set); the window holds no autostart permission.
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .setup(|app| {
             let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
             let state: VaultState = std::sync::Arc::new(std::sync::Mutex::new(vault::Vault::new(dir.join("vault.json"))));
@@ -3522,6 +3912,7 @@ pub fn run() {
             if let Err(e) = keyhand::listen(&dir, std::sync::Arc::new(move |q| key_request(&kh, q))) { health_note(app.handle(), "agents", &e); }
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
+            if std::env::args().any(|a| a == "--autostart") { tauri::async_runtime::spawn(autostart_resume(app.handle().clone())); }
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
             app.manage(CrewShared::default());
@@ -3546,7 +3937,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, mission_rules, mission_rule_save, mission_rule_remove,
+            app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,

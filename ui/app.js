@@ -49,7 +49,7 @@
   async function loadHome() {
     let v;
     try { v = await invoke('home_view'); } catch (err) { $('line-focus').textContent = 'Mission Control could not read the run book: ' + String(err); return; }
-    home = v; homeTiles(v); missionDraw(v); botStatus(); drawNeeds();
+    home = v; homeTiles(v); missionDraw(v); botStatus(); drawNeeds(); pubLoad();
   }
   // THE ROBOT'S LINES in the Updates card: a status line from the summary, and a factoid every 40 seconds, the run
   // book's own numbers first, then tips about the app and the harness. Every tip is true of this app as built.
@@ -146,6 +146,8 @@
   const NS = 'http://www.w3.org/2000/svg';
   const sv = (tag, at) => { const e = document.createElementNS(NS, tag); Object.entries(at || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
   let mcLast = null; let mcKey = '';
+  // The Mission's public twin, read by pubLoad: whether it publishes, and its last public release (Deep Space).
+  let pubLast = null; let pubOn = false;
   // Draws Mission Control's gates and ships from the home summary.
   function missionDraw(v) {
     mcLast = v;
@@ -155,15 +157,17 @@
     const n = Math.max(1, flights.length);
     const H = Math.max(250, 104 + n * 56);
     const top = 62; const lane = (i) => n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 66) / (n - 1));
-    const sx = W - 92; const sy = (top + H) / 2 + 4;
-    const key = W + '|' + flights.map((f) => f.pr + f.at + f.light).join(',') + '|' + (v && v.main ? v.main.build : '');
+    // A private Mission that publishes gets Deep Space after the station (Goliath, 2026-12-14): the stages squeeze left.
+    const deep = pubOn; const fxOf = (f) => deep ? f * 0.8 : f;
+    const sx = deep ? Math.min(Math.round(W * 0.8), W - 196) : W - 92; const sy = (top + H) / 2 + 4;
+    const key = W + '|' + flights.map((f) => f.pr + f.at + f.light).join(',') + '|' + (v && v.main ? v.main.build : '') + '|' + pubOn + (pubLast ? pubLast.version : '');
     const fresh = key !== mcKey; mcKey = key;
     if (!fresh) return;
     const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'aria-hidden': 'true', class: 'mc__svg' });
     // Stage gates across the top, a very light blue line down between each section (Goliath, 2026-12-12).
     MC_STAGES.forEach(([id, word, fx, before], i) => {
-      const x = Math.round(W * fx);
-      if (i < MC_STAGES.length - 1) { const xs = Math.round(W * (fx + MC_STAGES[i + 1][2]) / 2); svg.append(sv('line', { x1: xs, x2: xs, y1: 8, y2: H - 8, class: 'mc__sep' })); }
+      const x = Math.round(W * fxOf(fx));
+      if (i < MC_STAGES.length - 1) { const xs = Math.round(W * fxOf((fx + MC_STAGES[i + 1][2]) / 2)); svg.append(sv('line', { x1: xs, x2: xs, y1: 8, y2: H - 8, class: 'mc__sep' })); }
       const g = sv('g', { class: 'mc__gate' + (before ? ' mc__gate--before' : '') });
       g.append(sv('image', { href: 'line/' + id + '.webp', x: x - 13, y: 6, width: 26, height: 26 }));
       const t = sv('text', { x, y: 46, class: 'mc__stage', 'text-anchor': 'middle' }); t.textContent = word; g.append(t);
@@ -172,7 +176,7 @@
     // The lanes: straight from the pad, then a curve into the station's dock.
     const rows = flights.length ? flights : [null];
     rows.forEach((f, i) => {
-      const y = Math.round(lane(i)); const xe = Math.round(W * 0.78);
+      const y = Math.round(lane(i)); const xe = Math.round(W * fxOf(0.78));
       const path = 'M 70 ' + y + ' L ' + xe + ' ' + y + ' C ' + (xe + 60) + ' ' + y + ', ' + (sx - 110) + ' ' + sy + ', ' + (sx - 58) + ' ' + sy;
       svg.append(sv('path', { d: path, class: 'mc__lane' + (f && f.light === 'red' ? ' mc__lane--red' : '') }));
       svg.append(sv('image', { href: 'mc/pad.webp', x: 14, y: y - 4, width: 56, height: 30 }));
@@ -181,6 +185,19 @@
     const main = v && v.main;
     const nm = sv('text', { x: sx + 4, y: Math.min(H - 24, sy + 80), class: 'mc__name', 'text-anchor': 'middle' }); nm.textContent = main ? main.name : 'Main build'; svg.append(nm);
     const bn = sv('text', { x: sx + 4, y: Math.min(H - 8, sy + 96), class: 'mc__build', 'text-anchor': 'middle' }); bn.textContent = main && main.build ? 'build ' + main.build : 'no deploy reported yet'; svg.append(bn);
+    if (deep) {
+      // Deep Space: the public repository, past the station. A dashed lane, a ringed planet, the last public version.
+      const dx = Math.round(W - 52); const xs = Math.round((sx + 66 + dx - 30) / 2);
+      svg.append(sv('line', { x1: xs, x2: xs, y1: 8, y2: H - 8, class: 'mc__sep' }));
+      const dt = sv('text', { x: dx, y: 46, class: 'mc__stage', 'text-anchor': 'middle' }); dt.textContent = 'Deep Space'; svg.append(dt);
+      svg.append(sv('path', { d: 'M ' + (sx + 60) + ' ' + sy + ' L ' + (dx - 26) + ' ' + sy, class: 'mc__lane mc__lane--deep' }));
+      const g = sv('g', { class: 'mc__deep' + (pubLast ? ' mc__deep--live' : '') });
+      g.append(sv('circle', { cx: dx, cy: sy, r: 22, class: 'mc__planet' }));
+      g.append(sv('ellipse', { cx: dx, cy: sy, rx: 34, ry: 8, class: 'mc__ring' }));
+      svg.append(g);
+      const dn = sv('text', { x: dx, y: Math.min(H - 24, sy + 80), class: 'mc__name', 'text-anchor': 'middle' }); dn.textContent = 'Public'; svg.append(dn);
+      const dv = sv('text', { x: dx, y: Math.min(H - 8, sy + 96), class: 'mc__build', 'text-anchor': 'middle' }); dv.textContent = pubLast ? pubLast.version : 'not yet'; svg.append(dv);
+    }
     box.replaceChildren(svg);
     // The ships, as images over the scene so they can float and fly.
     const ol = $('mc-text'); ol.replaceChildren();
@@ -191,7 +208,7 @@
       img.src = 'mc/ship' + ((f && f.pr ? f.pr : i) % 6 + 1) + '.webp';
       ship.append(img);
       const stage = f ? MC_STAGES.find((x) => x[0] === f.at) : null;
-      const x = f ? Math.round(W * (stage ? stage[2] : 0.30)) - 27 : 20;
+      const x = f ? Math.round(W * fxOf(stage ? stage[2] : 0.30)) - 27 : 20;
       if (f) {
         const lab = document.createElement('span'); lab.className = 'mc__label';
         lab.textContent = (f.pr ? '#' + f.pr + ' ' : '') + f.title;
@@ -210,6 +227,53 @@
     if (!v || !v.found) cap.textContent = 'No run on the line yet. Once your project runs its checks, each change in flight launches from a pad here and flies toward the main build.';
     else if (!flights.length) cap.textContent = 'Nothing in flight. ' + (v.lastLive ? 'Last to dock: "' + v.lastLive.title + '", ' + ago(v.lastLive.at) + '.' : 'Your next change launches from the pad.');
     else { const red = flights.filter((f) => f.light === 'red').length; cap.textContent = flights.length + (flights.length === 1 ? ' change in flight' : ' changes in flight') + (red ? ', ' + red + ' held by a failed check (red lane)' : '') + '. Point at a ship for where it is.'; }
+  }
+  // PUBLISH TO PUBLIC (Goliath, 2026-12-14): the walkthrough card under Mission Control. Shown only for a private
+  // Mission (repository name ends in _private). Run the checks lists each one; the Publish button shows only when all
+  // pass, and needs a 2FA Auth Code. The last public release is drawn as Deep Space on the line.
+  // Reads whether the boarded Mission publishes and its last public release.
+  async function pubLoad() {
+    const card = $('pub-card'); if (!card) return;
+    let s; try { s = await invoke('publish_status'); } catch (x) { $('pub-card').hidden = true; return; }
+    pubLast = s.last || null; pubOn = !!s.offered;
+    $('pub-card').hidden = !s.offered;
+    $('pub-where').textContent = s.offered ? s.repo + ' to ' + s.public : '';
+    $('pub-last').textContent = s.last ? 'Last public release: ' + s.last.version + ', ' + ago(new Date(s.last.at * 1000).toISOString()) + '.' : 'Nothing published yet.';
+    if (mcLast !== null) missionDraw(mcLast);
+  }
+  // Draws the list of checks, a tick or a cross with the reason.
+  function pubSteps(c) {
+    const ul = $('pub-steps'); ul.replaceChildren();
+    c.steps.forEach(([what, ok, words]) => {
+      const li = document.createElement('li'); li.dataset.state = ok ? 'ok' : 'bad';
+      const b = document.createElement('b'); b.textContent = (ok ? 'Passed: ' : 'Held: ') + what;
+      const s = document.createElement('span'); s.textContent = ' ' + words;
+      li.append(b, s); ul.append(li);
+    });
+    $('pub-ver').textContent = c.version;
+    $('pub-go-form').hidden = !c.ready;
+  }
+  // Hooks up the Publish to public card.
+  function wirePublish() {
+    if (!$('pub-card')) return;
+    const msg = (t) => { $('pub-msg').textContent = t || ''; };
+    $('pub-new').onclick = (e) => { e.preventDefault(); invoke('publish_open', { which: 'new' }).catch((x) => msg(String(x))); };
+    $('pub-check').onclick = async () => {
+      msg('Checking. The full local check can take a few minutes.'); $('pub-check').disabled = true; $('pub-go-form').hidden = true;
+      try { const c = await invoke('publish_check'); pubSteps(c); msg(c.ready ? 'Every check passed. Type a 2FA Auth Code to publish ' + c.version + '.' : 'Fix the held checks, then run them again.'); }
+      catch (x) { msg(String(x)); } finally { $('pub-check').disabled = false; }
+    };
+    $('pub-go-form').onsubmit = async (e) => {
+      e.preventDefault(); const b = $('pub-go'); b.disabled = true; msg('Publishing: checks again, backup, push, release.');
+      try {
+        const r = await invoke('publish_public', { code: $('pub-code').value.trim() });
+        $('pub-code').value = ''; $('pub-go-form').hidden = true;
+        msg(r.public + ' ' + r.version + ' is public.');
+        if (window.Bot) window.Bot.come('cheer', r.version + ' is out in Deep Space.', { kind: 'install', always: true });
+        pubLoad();
+      } catch (x) { msg(String(x)); } finally { b.disabled = false; }
+    };
+    pubLoad();
   }
   // Hooks up Mission Control's controls once.
   function wireMission() {
@@ -759,6 +823,7 @@
         const tag = document.createElement('span'); tag.className = 'rtag' + (x.mission ? ' rtag--mission' : ''); tag.textContent = x.mission ? 'This Mission' : 'Core (RHE)';
         t.append(tag);
         if (x.overrides) { const o = document.createElement('span'); o.className = 'rtag rtag--over'; o.textContent = 'Changes core rule ' + x.overrides; t.append(o); }
+        if (x.check) { const o = document.createElement('span'); o.className = 'rtag rtag--check'; o.textContent = 'Holds pushes'; t.append(o); }
         sm.append(id, t);
         const body = document.createElement('p'); body.className = 'rule__body'; body.append(x.text ? marked(x.text, words) : 'This rule is all in its title.');
         d.append(sm, body);
@@ -798,17 +863,23 @@
   // The one-line form a Mission rule takes in PROJECT-LESSONS.md, for the before-and-after view.
   function missionLine(x) {
     if (!x) return '(none)';
-    return '- **' + x.id + '** ' + x.title + (x.text ? ' ' + x.text : '') + (x.overrides ? ' (Changes core rule ' + x.overrides + '.)' : '');
+    const c = x.check; const ck = !c ? '' : c.changed ? ' [Holds a push when ' + c.changed + ' changes]' : ' [Holds a push when an added line' + (c.inside ? ' in ' + c.inside : '') + ' matches ' + c.added + ']';
+    return '- **' + x.id + '** ' + x.title + (x.text ? ' ' + x.text : '') + (x.overrides ? ' (Changes core rule ' + x.overrides + '.)' : '') + ck;
   }
   // Reads the form into a rule, with empty words and no core rule left out.
   function missionFromForm() {
-    return { id: $('mr-id').value.trim(), title: $('mr-title').value.trim(), text: $('mr-text').value.trim().replace(/\s+/g, ' '), overrides: $('mr-over').value || null };
+    const k = $('mr-ck').value; const pat = $('mr-ckp').value.trim(); const ins = $('mr-cki').value.trim();
+    const check = !k || !pat ? null : k === 'changed' ? { changed: pat, added: null, inside: null } : { changed: null, added: pat, inside: ins || null };
+    return { id: $('mr-id').value.trim(), title: $('mr-title').value.trim(), text: $('mr-text').value.trim().replace(/\s+/g, ' '), overrides: $('mr-over').value || null, check };
   }
   // Shows the 2FA box when the rule changes a core rule now or did before, and the before-and-after lines.
   function missionPreview() {
     const now = missionFromForm();
     const before = mrWas ? mrList.find((x) => x.id === mrWas) : null;
-    document.querySelector('.mr-code').hidden = !(now.overrides || (before && before.overrides));
+    const k = $('mr-ck').value; document.querySelector('.mr-ckp').hidden = !k; document.querySelector('.mr-cki').hidden = k !== 'added';
+    const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+    const loosens = before && before.check && (!same(before.check, now.check) || now.id !== before.id);
+    document.querySelector('.mr-code').hidden = !(now.overrides || (before && (before.overrides || before.check)) || loosens);
     $('mr-prev').hidden = !(now.id || now.title);
     $('mr-before').textContent = missionLine(before);
     $('mr-after').textContent = missionLine(now.id || now.title ? now : null);
@@ -818,6 +889,7 @@
     mrWas = x ? x.id : null;
     $('mr-id').value = x ? x.id : ''; $('mr-title').value = x ? x.title : ''; $('mr-text').value = x ? x.text : '';
     $('mr-over').value = (x && x.overrides) || ''; $('mr-code').value = ''; $('mr-msg').textContent = '';
+    const c = x && x.check; $('mr-ck').value = !c ? '' : c.changed ? 'changed' : 'added'; $('mr-ckp').value = !c ? '' : (c.changed || c.added || ''); $('mr-cki').value = (c && c.inside) || '';
     $('mr-remove').hidden = !x; $('mr-save').textContent = x ? 'Save the change' : 'Save the rule';
     $('mr-form').hidden = false; missionPreview();
     $('mr').scrollIntoView({ block: 'start', behavior: 'smooth' }); $(x ? 'mr-title' : 'mr-id').focus();
@@ -835,7 +907,7 @@
     sel.value = keep;
     $('mr-new-open').onclick = () => missionForm(null);
     $('mr-cancel').onclick = () => { $('mr-form').hidden = true; mrWas = null; };
-    ['mr-id', 'mr-title', 'mr-text', 'mr-over'].forEach((id) => { $(id).oninput = missionPreview; });
+    ['mr-id', 'mr-title', 'mr-text', 'mr-over', 'mr-ck', 'mr-ckp', 'mr-cki'].forEach((id) => { $(id).oninput = missionPreview; });
     $('mr-form').onsubmit = async (e) => {
       e.preventDefault();
       const code = $('mr-code').value.trim() || null;
@@ -855,8 +927,59 @@
       } catch (err) { $('mr-msg').textContent = 'Not removed: ' + String(err); }
     };
   }
+  // THIS MISSION'S WORDS (Goliath, 2026-12-14: a shared glossary "between agents and me"): the Mission's GLOSSARY.md,
+  // read with glossary_view, changed with glossary_save and glossary_remove. Drawn with DOM calls, never HTML strings.
+  let glWords = []; let glWas = null;
+  // Draws the word list, filtered by the search box.
+  function glDraw() {
+    const q = ($('gl-q').value || '').trim().toLowerCase();
+    const shown = glWords.filter((w) => !q || (w.term + ' ' + w.meaning).toLowerCase().includes(q));
+    $('gl-new-open').hidden = !!POP;
+    $('gl-n').textContent = glWords.length ? glWords.length + (glWords.length === 1 ? ' word' : ' words') : '';
+    $('gl-list').replaceChildren(...shown.flatMap((w) => {
+      const dt = document.createElement('dt'); const b = document.createElement('button'); b.type = 'button'; b.className = 'linkish'; b.textContent = w.term;
+      b.addEventListener('click', () => glOpen(w)); dt.append(b);
+      const dd = document.createElement('dd'); dd.textContent = w.meaning;
+      return [dt, dd];
+    }));
+    if (!glWords.length) $('gl-msg').textContent = 'No words yet. Add the first, or ask an agent to start one as you settle what things are called.';
+    else if (!shown.length) $('gl-msg').textContent = 'No word matches that search.';
+    else $('gl-msg').textContent = '';
+  }
+  // Opens the word form, empty for a new word or filled to change one.
+  function glOpen(w) {
+    glWas = w ? w.term : null;
+    $('gl-term').value = w ? w.term : ''; $('gl-meaning').value = w ? w.meaning : '';
+    $('gl-remove').hidden = !w; $('gl-form').hidden = false; $('gl-term').focus();
+  }
+  // Reads the Mission's words; hides the panel when no Mission is picked.
+  async function glLoad() {
+    try { const v = await invoke('glossary_view'); $('gl').hidden = !v.mission; glWords = v.words || []; window.MISSION_WORDS = glWords; glDraw(); }
+    catch (err) { $('gl-msg').textContent = 'The words could not be read: ' + String(err); }
+  }
+  // Hooks up the words panel.
+  function wireGlossary() {
+    if (!$('gl')) return;
+    $('gl-new-open').addEventListener('click', () => glOpen(null));
+    $('gl-cancel').addEventListener('click', () => { $('gl-form').hidden = true; glWas = null; });
+    $('gl-q').addEventListener('input', glDraw);
+    $('gl-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { glWords = await invoke('glossary_save', { word: { term: $('gl-term').value, meaning: $('gl-meaning').value }, was: glWas }); window.MISSION_WORDS = glWords; $('gl-form').hidden = true; const t = $('gl-term').value.trim(); glWas = null; glDraw(); $('gl-msg').textContent = t + ' saved in GLOSSARY.md.'; }
+      catch (err) { $('gl-msg').textContent = 'Not saved: ' + String(err); }
+    });
+    $('gl-remove').addEventListener('click', async () => {
+      if (!glWas) return;
+      try { glWords = await invoke('glossary_remove', { term: glWas }); window.MISSION_WORDS = glWords; $('gl-form').hidden = true; const t = glWas; glWas = null; glDraw(); $('gl-msg').textContent = t + ' removed from GLOSSARY.md.'; }
+      catch (err) { $('gl-msg').textContent = 'Not removed: ' + String(err); }
+    });
+    // Samantha knows the Mission's words from the start, and again whenever Home comes back (a Mission may be picked).
+    glLoad();
+    document.addEventListener('linetab', (e) => { if (e.detail === 'home') glLoad(); });
+  }
   // Reads the kit's rules and draws the Rules screen.
   async function loadRules() {
+    glLoad();
     try { const [core, m] = await Promise.all([invoke('kit_rules'), invoke('mission_rules').catch(() => null)]); drawRules(core, m); }
     catch (err) { $('rules-count').textContent = 'The rules could not be read: ' + String(err); }
   }
@@ -2276,6 +2399,22 @@
       $('rn-start').hidden = !i.distro || i.running; $('rn-stop').hidden = !i.running;
     } catch (x) { $('rn-state').textContent = 'Could not be read'; }
   }
+  // START WITH WINDOWS (lib.rs autostart_get / autostart_set): the switch shows the real setting.
+  async function asLoad() {
+    try { const a = await invoke('autostart_get'); $('as-on').checked = !!a.on; $('as-msg').textContent = a.on ? (a.runner ? 'On. The PC runner starts again with it.' : 'On.') : 'Off.'; }
+    catch (x) { $('as-msg').textContent = String(x); }
+  }
+  // Hooks up the Start with Windows switch.
+  function wireAutostart() {
+    if (!$('as-card')) return;
+    $('as-on').addEventListener('change', async () => {
+      const on = $('as-on').checked;
+      try { await invoke('autostart_set', { on }); } catch (x) { $('as-on').checked = !on; $('as-msg').textContent = String(x); return; }
+      asLoad();
+    });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'settings') asLoad(); });
+    asLoad();
+  }
   // Hooks up the PC runner card.
   function wireRunner() {
     if (!$('rn-card')) return;
@@ -2369,6 +2508,9 @@
   // DEVICE REVIEW (Studio 2 step 3): the project's last device size walk, read through the kit. Pictures by number.
   const DV_PAGE = 12;
   let dv = null, dvAt = 0;
+  // Device names say portrait and landscape (Goliath, 2026-12-14: "change the title of the upright views to portrait...
+  // the other should be landscape"). The kit's report says upright and sideways; only the words shown change here.
+  const orient = (t) => String(t || '').replace(/\bheld sideways\b/g, 'landscape').replace(/\bsideways\b/g, 'landscape').replace(/\bupright\b/g, 'portrait');
   // The device review rows that pass the group, screen and only-problems filters.
   function dvRows() {
     const g = $('dv-group').value, s = $('dv-screen').value, only = $('dv-only').checked;
@@ -2393,14 +2535,14 @@
     rows.slice(dvAt * DV_PAGE, dvAt * DV_PAGE + DV_PAGE).forEach((r) => {
       const c = document.createElement('article'); c.className = 'dv-card' + (r.p1 ? ' bad' : '');
       const body = document.createElement('div');
-      const h = document.createElement('h4'); h.textContent = r.deviceName || r.device; body.appendChild(h);
-      const m = document.createElement('p'); m.className = 'hint'; m.textContent = r.group + ', ' + r.w + ' x ' + r.h + ', ' + r.screen; body.appendChild(m);
+      const h = document.createElement('h4'); h.textContent = orient(r.deviceName || r.device); body.appendChild(h);
+      const m = document.createElement('p'); m.className = 'hint'; m.textContent = orient(r.group) + ', ' + r.w + ' x ' + r.h + ', ' + r.screen; body.appendChild(m);
       const pill = document.createElement('p'); pill.className = 'pill'; pill.dataset.state = r.p1 ? 'bad' : r.p2 ? 'warn' : 'ok';
       pill.textContent = r.p1 + r.p2 + r.p3 ? r.p1 + ' blocking, ' + r.p2 + ' to fix, ' + r.p3 + ' small' : 'Nothing found'; body.appendChild(pill);
       if (r.findings.length) { const ul = document.createElement('ul'); ul.className = 'hint plain'; r.findings.forEach((f) => { const li = document.createElement('li'); li.textContent = f.severity + ' ' + f.rule + ': ' + f.what; ul.appendChild(li); }); body.appendChild(ul); }
       c.appendChild(body);
       grid.appendChild(c);
-      if (r.shot) dvPicture('walk', r.i, (r.deviceName || r.device) + ', ' + r.screen, c);
+      if (r.shot) dvPicture('walk', r.i, orient(r.deviceName || r.device) + ', ' + r.screen, c);
     });
     $('dv-page').textContent = 'Page ' + (dvAt + 1) + ' of ' + pages;
     $('dv-prev').disabled = dvAt === 0; $('dv-next').disabled = dvAt >= pages - 1;
@@ -2417,7 +2559,7 @@
     if (dv.found) [['Pictures', dv.rows.length], ['Blocking', dv.counts.p1], ['To fix', dv.counts.p2], ['Small', dv.counts.p3]].forEach(([a, b]) => { const li = document.createElement('li'); const x = document.createElement('span'); x.className = 'kpi__v'; x.textContent = String(b); const y = document.createElement('span'); y.className = 'kpi__l'; y.textContent = a; li.append(x, y); k.appendChild(li); });
     for (const [id, key, all] of [['dv-group', 'group', 'Every device'], ['dv-screen', 'screen', 'Every screen']]) {
       const sel = $(id); const was = sel.value; sel.replaceChildren(new Option(all, ''));
-      [...new Set(dv.rows.map((r) => r[key]))].forEach((v) => sel.appendChild(new Option(v, v))); sel.value = was;
+      [...new Set(dv.rows.map((r) => r[key]))].forEach((v) => sel.appendChild(new Option(key === 'group' ? orient(v) : v, v))); sel.value = was;
     }
     dvAt = 0; dvDraw();
     const vr = $('dv-vr'); vr.replaceChildren(); $('dv-vr-h').hidden = !dv.vr.length && !dv.vrOn;
@@ -3151,6 +3293,7 @@
         return p;
       }));
       if (document.activeElement !== $('relay-on')) $('relay-on').checked = !!kv.relay;
+      if (document.activeElement !== $('line-on')) $('line-on').checked = !!kv.line_locked;
       if (kv.mail && !$('km-from').value) { $('km-from').value = kv.mail[0]; $('km-to').value = kv.mail[1]; }
       const rows = kv.audit;
       const [a, b] = pager($('sec-keys-pg'), rows.length, keyPg, keys, 'requests');
@@ -3167,6 +3310,13 @@
       e.preventDefault();
       const say = $('relay-say');
       try { const on = await invoke('relay_set', { on: $('relay-on').checked, code: $('relay-code').value }); say.textContent = on ? 'On: agents can carry your code for one request.' : 'Off: every approval waits for you here.'; $('relay-code').value = ''; }
+      catch (err) { say.textContent = String(err); }
+    });
+    // LINE STATUS WHILE LOCKED: on or off, with a fresh code (lib.rs line_lock_set).
+    $('sec-line').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const say = $('line-say');
+      try { const on = await invoke('line_lock_set', { on: $('line-on').checked, code: $('line-code').value }); say.textContent = on ? 'On: agents can read the line while the screen is locked.' : 'Off: agents read the line only while the app is unlocked.'; $('line-code').value = ''; }
       catch (err) { say.textContent = String(err); }
     });
     $('sec-keys-mail').addEventListener('submit', async (e) => {
@@ -3326,13 +3476,15 @@
     wireSpeech();
     wireRust();
     wireRunner();
+    wireAutostart();
+    wireGlossary();
     wireAdmin();
     wireDevices();
     wirePlay();
     wireMap();
     wireSec();
     wireA3d();
-    if (!POP) { wireBot(); wireMission(); wireHome(); }
+    if (!POP) { wireBot(); wireMission(); wireHome(); wirePublish(); }
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });

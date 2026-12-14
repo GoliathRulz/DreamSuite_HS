@@ -41,6 +41,14 @@ pub struct Settings {
     /// the owner turned it on in the app with a code.
     #[serde(default)]
     pub relay_ok: bool,
+    /// Line status for agents while the screen is locked (lib.rs key_line, Goliath 2026-12-14: "see the current runs in
+    /// line in the Agent if I'm not at my machine"). Read only. Off unless the owner turned it on in the app with a code.
+    #[serde(default)]
+    pub line_locked: bool,
+    /// The PC runner was left running by the owner: a start at sign-in (--autostart) starts it again. Set by
+    /// runner_start, cleared by runner_stop.
+    #[serde(default)]
+    pub runner_auto: bool,
     /// An agent's own settings folder when it is not in the usual place (Goliath, 2026-12-12: "I need to be able to point
     /// to where the installation is"), by agent id. Picked in the OS folder window and checked by agentcfg::check_dir.
     #[serde(default)]

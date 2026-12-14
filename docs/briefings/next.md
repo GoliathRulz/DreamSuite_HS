@@ -2,73 +2,67 @@
 version: next
 date: 2026-12-14
 codename: next
-base: 78a87c6e19c5e1704d64a8ae4f1f2d2e61779b72
+base: d5fab990c9e105b8c86fd5a54aad69128b7ec069
 ---
 ## Summary
-Nothing leaves your computer untested: an agent's push or pull request now needs a green receipt from the full local
-check on that exact commit, and a backup is made before every push and crew job. Releases can be rolled back on a
-branch of their own, the app cleans up after itself every 6 hours, and each Mission has its own rules beside the core
-rules from RHE. In a headset, the keyboard and mouse on your desk work, and Passthrough keeps your room in sight.
+A proven Mission can now go public: Publish to public copies a release from its private repository to its public
+twin as a new major version, after six checks and a 2FA Auth Code, and Home draws it as Deep Space past the station.
+Every push is scanned for keys first, and a Mission rule can hold a push that breaks it. Each Mission keeps a shared
+glossary that agents, you and Samantha all use. Agents can read the line for you when you are away, and DreamSuite can
+start by itself when you sign in to Windows.
 
 ## What's new
-- This Mission's own rules (Rules screen): Add a Mission rule (id, title, words, and optionally the core rule it
-  changes), Edit or remove on each Mission rule, and Before and After lines before saving. They are saved in the
-  Mission's PROJECT-LESSONS.md under "## Rules", where its agents read them; the rest of the file is kept word for word.
-- Tags in the rules list: Core (RHE), This Mission, and Changes core rule with the id. The Mission is one more area
-  button, so search and filters cover both.
-- Flow control: Push a branch and Open a pull request are held without the kit's green receipt (the full local check
-  green on that exact commit, from a clean tree); the agent gets the kit's reason. A backup is made before every push,
-  every crew job that writes and every roll back.
-- Roll back a release (Data): pick one of main's 15 newest changes and a 2FA Auth Code; the app backs up, undoes it with
-  `git revert` on a rollback/ branch and runs the full local check. Main is never rewritten.
-- Clean up (Data, and every 6 hours): kit temp folders left a day, local branches merged into main, Rust build
-  folders over 10 GB. Unmerged branches stay; ones untouched for 30 days are listed. Under 5% free on the workspace
-  drive, crew jobs and roll backs wait.
-- Logic map in VR: the desk keyboard and mouse steer it (arrows, W and S, Tab, Enter, Escape; drag, scroll, click), and
-  a Passthrough button opens it with the room showing around it where the headset offers that.
-- PC runner (Settings): a card that will set up a GitHub runner in a WSL distro of its own on this PC for a private
-  Mission (public ones are refused), with a 2FA Auth Code: hash checked Ubuntu image and runner app, the registration
-  token kept off disk and out of logs, and the gate switched to it. Start and Stop buttons. It waits for kit 2.14.0
-  (SOTC PR #1149), so for now the card says it comes with the next kit update.
-- Samantha's walkthroughs: The line covers the green receipt and roll back; Self-correction covers Mission rules.
-- Help, the manual and training lessons 13 to 15: Mission rules, flow control, roll back, clean up, VR desk controls.
+- Publish to public (Home, under Mission Control): for a Mission whose repository ends in _private. Checks the public
+  twin exists (with a prefilled github.com/new link), the release is proven (clean, on main, equal to GitHub, green
+  receipt), an open source licence is at the top, and no file holds anything shaped like a key. Then, with a 2FA Auth
+  Code, it pushes one commit of the tree to the public repository as the next major version (v1.0.0 first), with no
+  private history. The record is kept in the Mission's .harness/publish.json.
+- Deep Space on Mission Control: a dashed lane past the station to a planet that shows the public version, or not yet.
+- Secrets scan before every push: the lines a push adds are scanned for key shapes (agents' Push a branch and the
+  first push); a hit holds the push and names the file and line, never the value.
+- Mission rules that hold a push: a rule can say "hold a push when a file matching this pattern changes" or "when an
+  added line matches this pattern" (optionally only in some files). The app writes it into the Mission's Reactor table
+  and refuses a push that breaks it. Adding a check needs no code; changing or dropping one needs a 2FA Auth Code.
+- Glossary: every new Mission starts with GLOSSARY.md and an AGENTS.md rule to keep it (Matt Pocock's grill-with-docs
+  practice). Rules shows This Mission's words with search, add, change and remove. Samantha answers "what is X" from
+  the Mission's words first, then DreamSuite's own glossary in Help. The agents' MCP instructions point at it too.
+- Line status for agents: a read-only line_status tool. Ask your agent "how is the line?" and it gets runs now,
+  changes in flight with their stage, failures being fixed, what needs you, the week's pass rate and the last change
+  live. Titles and counts only. Security, Agent keys can let it work while the screen is locked (2FA Auth Code).
+- Start with Windows (Settings): DreamSuite opens at sign-in. A PC runner you left on starts again once an anonymous
+  GitHub read shows the repository is not public. The lock and vault stay shut until you open them.
+- Amazing3D 1.1.0 from the public Amazing3D repository (signed release, every file checked against its SHA256SUMS):
+  rules up to L1110 and the newer studio moves.
+- Help, the manual and training lessons 16 and 17; Samantha's voice re-recorded for the new help.
 
 ## Changes to earlier features
-- Backups keep the newest five plus the newest of each of the last 7 days and of each of the last 4 weeks (was the
-  newest five), so automatic backups never push out last week's.
-- The rules count reads core rules and Mission rules separately.
-- The Rules screen no longer adds its search handlers again on every visit.
+- Device review says Portrait and Landscape instead of upright and sideways (cards, groups, filters, picture text).
+- Stopping the PC runner now also stops it coming back at the next sign-in.
+- The Render deploy hook is checked on its parsed address (https, api.render.com, no port or user part, under /deploy/,
+  no dot segments) instead of a text prefix, after the Amazing3D app's security scan. DreamSuite was checked against
+  that scan's other five findings: its codes refuse replays, its one local server catches bad addresses, and it has no
+  forwarded-for lockout, setup-without-password or blocking scrypt to fix.
 
 ## How it was validated
-- New Rust tests: Mission rules are read and written with the rest of PROJECT-LESSONS.md kept; a rule is refused for a
-  bad id, an empty or too long title, words over 1,600 characters, line breaks, a typed "Changes core rule" mark, or a
-  core rule id that does not exist.
-- Popped windows may read Mission rules but not change them (popout permission test).
-- Browser check with stand-in data: add a rule that changes W-3 without a code (refused with the reason), with a code
-  (saved), then search finds it with both tags.
-
-- Flow control tests: the kit's receipt answer is read as green only with a zero exit and green true; a red, a
-  missing answer or a missing harness holds the step.
-- Clean up tests: only the kit's temp folders a day old go; main, master and the checked-out branch are never deleted;
-  a merged branch goes and unmerged work stays (real git); the disk floor holds under 5%.
-- Roll back tests: log lines parse; a commit not in the list is refused; the undo is a new commit on rollback/ with
-  main untouched (real git).
-- Runner tests: the canonical image's line is read from SHA256SUMS, a public repository is refused, WSL's UTF-16 list
-  is read, and the setup line carries fixed settings and never the token (that goes on standard input). The build
-  checks the pinned runner app hash against GitHub's own release notes.
-- Backup retention test: ten backups in an hour and nine daily ones keep the newest five and one a day for the week.
+- Publish tests: public names, next major version, licence detection, a tree and push scan that skip big and binary
+  files, and a snapshot pushed to a local bare repository with one commit and no private history.
+- Rules tests: a check becomes one Reactor row and only Mission rows hold a push; bad checks are refused.
+- Glossary tests: words read and written with the rest of the file kept, a fresh file, a clash in any case, a file
+  without the heading.
+- Line status test: the summary is short, names stages and failed suites, and never carries log lines.
+- The MCP tool list test now expects eight tools.
+- Browser checks with stand-in data: Deep Space drawn past the station, the rule check form, the publish card.
 
 ## Quality check
-Untested work cannot be pushed through the app, every push is preceded by a backup, and a bad release is undone the same
-checked way as any change. Clean up removes only what git or Cargo can make again. Mission rules are written only
-through the app's checks, and one that weakens a core rule needs the owner's 2FA Auth Code.
+Nothing reaches a public repository without the owner's code and six passing checks, and only a snapshot of the tree
+goes. A push that adds a key is held. Agents read the line but cannot change it, and behind the lock only when the
+owner allowed it. Starting at sign-in opens nothing: the lock and the vault stay shut, and the runner restarts only for
+a repository GitHub does not serve publicly.
 
 ## Known issues
-- A Mission rule binds agents through their reading PROJECT-LESSONS.md; no check enforces a Mission rule yet.
-- Passthrough and the desk keyboard and mouse are untested on a real Quest 3; whether the app's window offers
-  immersive-ar over Windows Mixed Reality Link is unknown, so the button shows only when it does.
-- The PC runner card cannot set up yet: its script ships with kit 2.14.0 (SOTC PR #1149), not in this app's kit. Its
-  first real run on Windows is untested.
-- Branches on GitHub are not removed by the app; GitHub's own Automatically delete head branches setting does that.
-- Windows checks still owed from 0.1.67 and 0.1.68: crew agents, the update before setup restart, Rust install and
-  PATH, the GNU host.
+- Publish to public, Start with Windows and line status are untested on Windows; the Run key and the runner restart
+  after a real reboot are owed a hand check.
+- Start with Windows runs at sign-in only: a computer that restarts and waits at the sign-in screen runs nothing until
+  someone signs in.
+- Backup recovery sheet, second-drive copy and the weekly test restore are partly built and not in this release.
+- The PC runner card still waits for kit 2.14.0 (SOTC PR #1149) to set up.

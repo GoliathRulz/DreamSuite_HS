@@ -938,6 +938,10 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .mc__lane { fill: none; stroke: rgba(143, 240, 228, .55); stroke-width: 2; stroke-dasharray: 6 8; animation: mc-flow 1.6s linear infinite; }
 .mc__lane--red { stroke: rgba(232, 106, 126, .8); }
 @keyframes mc-flow { to { stroke-dashoffset: -28; } }
+.mc__lane--deep { stroke: rgba(154, 134, 245, .55); }
+.mc__planet { fill: #2a1f5c; stroke: rgba(154, 134, 245, .7); stroke-width: 1.5; }
+.mc__ring { fill: none; stroke: rgba(201, 143, 53, .65); stroke-width: 2; }
+.mc__deep--live .mc__planet { fill: #4a3a9a; filter: drop-shadow(0 0 12px rgba(154, 134, 245, .7)); }
 .mc__station { filter: drop-shadow(0 0 14px rgba(143, 240, 228, .45)); animation: mc-spin 8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes mc-spin { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .mc__name { fill: var(--ink); font-family: 'Orbitron', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; paint-order: stroke; stroke: rgba(8, 6, 28, .9); stroke-width: 4px; }
@@ -1487,6 +1491,7 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 /* Mission rules (2026-12-14): Core (RHE) and This Mission tags, the before-and-after view. */
 .rtag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(255,255,255,.18); color: var(--ink); opacity: .8; white-space: nowrap; }
 .rtag--mission { border-color: var(--teal); opacity: 1; }
+.rtag--check { background: rgba(201, 143, 53, .18); color: #f0c98a; }
 .rtag--over { border-color: #e8a33a; opacity: 1; }
 .area--mission { border-color: var(--teal); }
 .mr-prev { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1494,3 +1499,20 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 @media (max-width: 720px) { .mr-prev { grid-template-columns: 1fr; } }
 /* Roll back a release (2026-12-14): the check's last lines. */
 .dt__out { white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; max-height: 180px; overflow: auto; }
+
+/* Publish to public card under Mission Control (Goliath, 2026-12-14). */
+.pub__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pub__head h3 { margin: 0; }
+.pub__sum { margin: 8px 0; }
+.pub__how { margin: 0 0 10px; padding-left: 20px; line-height: 1.5; }
+.pub__steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.pub__steps li { padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, .04); border-left: 3px solid #2fa8c8; }
+.pub__steps li[data-state="bad"] { border-left-color: #e86a7e; }
+/* This Mission's words (Rules): the glossary panel. */
+.gl #gl-q { width: 100%; box-sizing: border-box; min-height: 40px; margin-top: 10px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink); background: rgba(14, 10, 46, .7); border: 1px solid var(--edge); border-radius: 10px; outline: none; }
+.gl #gl-q:focus { border-color: var(--teal); }
+.gl__list { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 6px 16px; margin: 12px 0 0; }
+.gl__list dt { margin: 0; }
+.gl__list dt .linkish { font-weight: 600; }
+.gl__list dd { margin: 0; color: var(--quiet); }
+@media (max-width: 640px) { .gl__list { grid-template-columns: 1fr; } .gl__list dd { margin-bottom: 6px; } }

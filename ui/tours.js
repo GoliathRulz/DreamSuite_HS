@@ -51,7 +51,8 @@ window.DS_TOURS = {
     { view: 'reactor', sam: 'Before every push, the Reactor\'s rules are checked the same way every time, like no conflict markers left behind.', bot: 'Same rule, same answer.' },
     { view: null, sam: 'Nothing leaves your computer untested. Before an agent can push a branch or open a pull request, the full check must be green on that exact commit. If not, the push is held and the agent is told why. A backup is made before every push.', bot: 'No green receipt, no push.' },
     { view: null, sam: 'If a release goes wrong, Roll back a release on the Data screen undoes it on a branch of its own and runs the full check. Main is never rewritten, and the gate checks the undo before it merges.', bot: 'And I tidy up merged branches and old temp folders every six hours.' },
-    { view: null, sam: 'That is the line: checked on your computer, checked at the gate, then live.', bot: 'Green all the way!', last: true },
+    { view: null, sam: 'Your work lives in a private repository, the space station. When a release is proven there, Publish to public on Home sends it out to Deep Space: one commit, a new major version, after a licence check, a secrets scan and your 2FA Auth Code.', bot: 'Your private history never leaves the station.' },
+    { view: null, sam: 'That is the line: checked on your computer, checked at the gate, live, and when you choose, public.', bot: 'Green all the way!', last: true },
   ] },
   loop: { title: 'Self-correction and you', what: 'What the harness fixes by itself, and what always waits for you.', stops: [
     { view: null, sam: 'DreamSuite watches its own line and fixes what it safely can. Some things, though, always wait for you. Here is where each one happens.', bot: 'I fix. She explains. You decide.' },
@@ -61,7 +62,7 @@ window.DS_TOURS = {
     { view: null, sam: 'Gate health keeps a flow log of what the harness corrected and whether the fix held. It only ever makes a check stricter. Loosening one is your call.', bot: 'And the app restarts its own services when they stop.' },
     { view: 'chan', sam: 'You stay in the loop where it matters. A wish becomes a contract, and nothing is built until you approve it.', bot: 'You say what. The AI says how.' },
     { view: 'team', sam: 'Work handed between agents, a decision, or a change to the order of work waits for you and your 2FA Auth Code.', bot: 'Nothing moves until you say so.' },
-    { view: null, sam: 'Each Mission can have rules of its own beside the core rules from RHE. Adding one is easy, but a Mission rule that changes a core rule needs your 2FA Auth Code, and it is marked so everyone can see it.', bot: 'Core rules stay the same everywhere.' },
+    { view: null, sam: 'Each Mission can have rules of its own beside the core rules from RHE. Adding one is easy, but a Mission rule that changes a core rule needs your 2FA Auth Code, and it is marked so everyone can see it. A rule can also hold any push that breaks it; dropping that check needs your code too.', bot: 'Core rules stay the same everywhere.' },
     { view: null, sam: 'And a rule can only be loosened with your OK. In the Rules studio, a change that loosens a rule waits for you to approve it.', bot: 'That is the human in the loop: you.', last: true },
   ] },
 };

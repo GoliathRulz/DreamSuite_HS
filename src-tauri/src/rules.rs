@@ -112,6 +112,91 @@ pub struct MissionRule {
     /// The core rule id this one changes for this Mission, if any.
     #[serde(default)]
     pub overrides: Option<String>,
+    /// What holds a push for this rule, kept as a Reactor row (rules enforced, Goliath 2026-12-14). None = words only.
+    #[serde(default)]
+    pub check: Option<MissionCheck>,
+}
+
+/// A Mission rule's check, written as one row of the Mission's Reactor table "before-push" (kit REACTOR.md): a changed
+/// file matching `changed`, or an added line matching the pattern `added` (in files matching `inside`, if given). A
+/// match REFUSES the push through the app until the change is fixed. Rows only add requirements.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Default)]
+pub struct MissionCheck {
+    #[serde(default)]
+    pub changed: Option<String>,
+    #[serde(default)]
+    pub added: Option<String>,
+    #[serde(default)]
+    pub inside: Option<String>,
+}
+
+/// The Reactor row id that carries a Mission rule's check.
+pub fn row_id(rule: &str) -> String { format!("mission-{}", rule.to_ascii_lowercase()) }
+
+/// Checks a rule's check before it is saved: one kind, short patterns on one line, and an id the Reactor takes.
+pub fn check_ok(id: &str, c: &MissionCheck) -> Result<(), String> {
+    let some = |o: &Option<String>| o.as_deref().is_some_and(|x| !x.trim().is_empty());
+    if some(&c.changed) == some(&c.added) { return Err("A check holds a push either when a file matching a pattern changes, or when an added line matches a pattern: pick one.".into()); }
+    if some(&c.inside) && !some(&c.added) { return Err("Only an added-line check can be limited to some files.".into()); }
+    for f in [&c.changed, &c.added, &c.inside].into_iter().flatten() {
+        if f.chars().count() > 200 || f.contains('\n') || f.contains('\r') { return Err("Keep a check's pattern on one line, up to 200 characters.".into()); }
+    }
+    let (a, _) = id.split_once('-').unwrap_or((id, ""));
+    if !a.chars().all(|ch| ch.is_ascii_uppercase()) { return Err("A rule with a check needs an id of capital letters, a dash and a number, such as APP-1.".into()); }
+    Ok(())
+}
+
+/// Rewrites the Mission rows of a Reactor tables file: every "mission-" row of "before-push" is replaced by one row per
+/// rule that has a check. The kit's own rows, the driving statements and every other table are kept as they were.
+pub fn reactor_apply(spec: &mut serde_json::Value, rules: &[MissionRule]) -> Result<(), String> {
+    let t = spec.pointer_mut("/tables/before-push").ok_or("the Mission's Reactor has no before-push table: run Set it up again")?;
+    let rows = t.get_mut("rows").and_then(|r| r.as_array_mut()).ok_or("the Mission's Reactor table has no rows list")?;
+    rows.retain(|r| !r["id"].as_str().unwrap_or("").starts_with("mission-"));
+    for r in rules {
+        let Some(c) = &r.check else { continue };
+        let when = match (&c.changed, &c.added, &c.inside) {
+            (Some(g), _, _) if !g.trim().is_empty() => serde_json::json!({ "changed": g.trim() }),
+            (_, Some(a), Some(i)) if !i.trim().is_empty() => serde_json::json!({ "added": a.trim(), "in": i.trim() }),
+            (_, Some(a), _) => serde_json::json!({ "added": a.trim() }),
+            _ => continue,
+        };
+        let words: String = format!("Mission rule {}: {}. {}", r.id, r.title.trim().trim_end_matches('.'), r.text.trim()).chars().take(400).collect();
+        rows.push(serde_json::json!({ "id": row_id(&r.id), "rule": r.id, "when": when, "then": { "kind": "REFUSE", "text": words.trim() } }));
+    }
+    if let Some(start) = spec.get_mut("start").and_then(|s| s.as_array_mut()) {
+        if !start.iter().any(|x| x == "before-push") { start.push(serde_json::json!("before-push")); }
+    }
+    Ok(())
+}
+
+/// Reads the Mission checks back from a Reactor tables file, by rule id.
+pub fn reactor_checks(spec: &serde_json::Value) -> std::collections::HashMap<String, MissionCheck> {
+    let mut out = std::collections::HashMap::new();
+    for r in spec.pointer("/tables/before-push/rows").and_then(|r| r.as_array()).into_iter().flatten() {
+        if !r["id"].as_str().unwrap_or("").starts_with("mission-") { continue; }
+        let Some(rule) = r["rule"].as_str() else { continue };
+        let w = &r["when"];
+        let s = |k: &str| w[k].as_str().map(String::from);
+        out.insert(rule.to_string(), MissionCheck { changed: s("changed"), added: s("added"), inside: s("in") });
+    }
+    out
+}
+
+/// The refusals of Mission rows in a `reactor.mjs next --json` answer: what holds the push, in the rule's words.
+/// A broken tables file (ERROR) holds it too. The kit's own rows stay advisory, as the Reactor's phases say.
+pub fn refusals(out: &str) -> Result<Vec<String>, String> {
+    let start = out.find('{').ok_or("the Reactor gave no answer")?;
+    let v: serde_json::Value = serde_json::from_str(&out[start..]).map_err(|_| "the Reactor's answer could not be read".to_string())?;
+    let mut held = Vec::new();
+    for o in v["outputs"].as_array().into_iter().flatten() {
+        let kind = o["kind"].as_str().unwrap_or("");
+        let row = o["row"].as_str().unwrap_or("");
+        if kind == "ERROR" || (kind == "REFUSE" && row.starts_with("mission-")) {
+            let why = o["why"].as_str().unwrap_or("");
+            held.push(format!("{}{}", o["text"].as_str().unwrap_or(""), if why.is_empty() { String::new() } else { format!(" ({why})") }));
+        }
+    }
+    Ok(held)
 }
 
 /// The Mission's rules file, at the Mission's top.
@@ -156,7 +241,7 @@ pub fn mission_parse(text: &str) -> Vec<MissionRule> {
         if let Some(r) = words.strip_prefix(MARK) {
             if let Some(close) = r.find(".)") { overrides = Some(r[..close].trim().to_string()); words = r[close + 2..].trim().to_string(); }
         }
-        out.push(MissionRule { id: id.to_string(), title, text: words, overrides });
+        out.push(MissionRule { id: id.to_string(), title, text: words, overrides, check: None });
     };
     for line in text[a..b].lines() {
         if line.starts_with("- **") { if let Some(c) = cur.take() { push(c, &mut out); } cur = Some(line.trim_end().to_string()); }
@@ -207,7 +292,7 @@ mod tests {
         let file = "# Dream: the project's own lessons\n\nIntro text.\n\n## Rules\n\n- **APP-1. Keep it small.** Words\n  more words.\n- **APP-2. Faster tests.** (Changes core rule T-1.) Wait 2 s here.\n- **W-9. Not ours.** x\n\n## Later\n\nkept\n";
         let r = mission_parse(file);
         assert_eq!(r.len(), 2, "a one-letter id is a core rule, never read as the Mission's");
-        assert_eq!(r[0], MissionRule { id: "APP-1".into(), title: "Keep it small".into(), text: "Words more words.".into(), overrides: None });
+        assert_eq!(r[0], MissionRule { id: "APP-1".into(), title: "Keep it small".into(), text: "Words more words.".into(), overrides: None, check: None });
         assert_eq!(r[1].overrides.as_deref(), Some("T-1"));
         assert_eq!(r[1].text, "Wait 2 s here.");
         let out = mission_render(file, &r);
@@ -222,7 +307,7 @@ mod tests {
     #[test]
     fn a_mission_rule_is_checked_before_it_is_saved() {
         let core = parse("## T. Checks\n\n- **T-1. Never wait a fixed time.** x\n");
-        let ok = MissionRule { id: "APP-3".into(), title: "A title".into(), text: "words".into(), overrides: Some("T-1".into()) };
+        let ok = MissionRule { id: "APP-3".into(), title: "A title".into(), text: "words".into(), overrides: Some("T-1".into()), check: None };
         assert!(mission_check(&ok, &core).is_ok());
         for bad in ["W-3", "app-1", "A-1", "TOOLONGXX-1", "APP-12345", "APP"] { assert!(!mission_id_ok(bad), "{bad}"); }
         assert!(mission_check(&MissionRule { overrides: Some("T-99".into()), ..ok.clone() }, &core).is_err());
@@ -254,5 +339,25 @@ mod tests {
         // A few rules are all in their title (T-6, S-10 ...); every other one carries its wording.
         let with_text = r.areas.iter().flat_map(|a| a.rules.iter()).filter(|x| !x.text.is_empty()).count();
         assert!(with_text >= 130, "{with_text} rules carry their wording");
+    }
+
+    #[test]
+    fn a_rule_check_becomes_one_reactor_row_and_only_mission_rows_hold() {
+        let mut spec = serde_json::json!({ "start": ["before-push"], "tables": { "before-push": { "hit": "collect", "rows": [
+            { "id": "conflict-marker", "rule": "SEED-1", "when": { "added": "x" }, "then": { "kind": "REFUSE", "text": "t" } },
+            { "id": "mission-old-1", "rule": "OLD-1", "when": { "changed": "a" }, "then": { "kind": "REFUSE", "text": "t" } } ], "otherwise": { "kind": "STEP", "text": "o" } } } });
+        let c = MissionCheck { added: Some("console\\.log".into()), inside: Some("src/**".into()), changed: None };
+        let r = MissionRule { id: "APP-2".into(), title: "No console logs".into(), text: "Use the logger.".into(), overrides: None, check: Some(c.clone()) };
+        assert!(check_ok("APP-2", &c).is_ok());
+        assert!(check_ok("APP-2", &MissionCheck::default()).is_err());
+        assert!(check_ok("AB2-1", &c).is_err());
+        reactor_apply(&mut spec, &[r]).unwrap();
+        let rows = spec.pointer("/tables/before-push/rows").unwrap().as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["id"], "conflict-marker");
+        assert_eq!(rows[1]["id"], "mission-app-2");
+        assert_eq!(reactor_checks(&spec).get("APP-2"), Some(&c));
+        let out = r#"{"ok":false,"outputs":[{"kind":"REFUSE","row":"conflict-marker","text":"marker"},{"kind":"REFUSE","row":"mission-app-2","text":"Mission rule APP-2","why":"added in src/a.js"},{"kind":"STEP","row":"otherwise","text":"o"}]}"#;
+        assert_eq!(refusals(out).unwrap(), vec!["Mission rule APP-2 (added in src/a.js)".to_string()]);
     }
 }

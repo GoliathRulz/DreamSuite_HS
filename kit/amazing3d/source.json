@@ -1,11 +1,11 @@
 {
   "rigKit": {
     "repo": "Character Rig Kit",
-    "commit": "505d56e",
-    "copied": "2026-12-11"
+    "commit": "c58d714",
+    "copied": "2026-12-13"
   },
   "rules": {
-    "kept": 974,
+    "kept": 1009,
     "leftOut": 61,
     "checklistKept": 18
   },
@@ -15,10 +15,10 @@
     "sha256": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474"
   },
   "from": {
-    "rules": "986f25f83faf588782fcfb353617698e2e358bde9372c33c6ca46cfa6e193f32",
+    "rules": "ceb9f9c5096d4fca6316228242a747abbccd2af573fc19226f5dc0e3d7fbe3a1",
     "artaudit": "96e13422f48608eecf44908f35ee8c3d5d9ca555c11ee25b10fd02ba8e7d99e9",
     "engine": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474",
-    "selfrun.mjs": "3b101a51ad633565d26a49864842f6c1fd468bfc0ebae2ac7cf104a7afb3e387",
+    "selfrun.mjs": "9049af873f53af825bbcddd4e0caab550ad380d5767a5b24dcb8886deebbfee2",
     "selfrun-fit.mjs": "487680a03b08a426e49cd39d7e4da002587fade72708280779a32acf8e037106",
     "selfrun/measure.js": "9fe22c2875dbc7a7c4989c4881c9eccd45d3b4a0765a8492fcda91a3a48f92fd",
     "project.mjs": "3783462c2b3f763a2217fdb4746d1d95c12ed9be4cc9ae9d4653814d2a9451ee",
@@ -37,7 +37,7 @@
     "studio/sky.js": "119009a1659e38199ea5c0891f8eb9f9ed4b9981f7adf67b071ea6603a551922",
     "studio/weather.js": "e62dcf267fc068a992969f816b83934d641b9e0b99ea1669390e57ac186c77c0",
     "studio/physics.js": "7c73afac0f7d0696e2af62072ec5901d369aa293bbe772fcd9ce7c36b220996a",
-    "studio/moves.js": "215fdde58bff62a82e62a653cb4dd7ff792b9c43c369fae07589e63fc52ea451",
+    "studio/moves.js": "e5ef1d068cb2fbc24ee2ffe00a24917d70cd5a37ea1ed318a1a87df13c37ef50",
     "studio/land-core.js": "6a79d30da9d40906950ee4ce9ba1e9c89c3b2cfd50fc349c8de2b03a2f1cfb0b",
     "studio/land.js": "9d5d5f2061cd8817946a3b8c3c76d1110c829b749f2806d3b955c257922dc673",
     "studio/surfaces-core.js": "2bd1e27aa08a7b603d26d07f0fde0558ceeb50aac2d0ece14a929c5d1b21a027",
@@ -77,11 +77,11 @@
     "STUDIO-GUIDE.md (kit words)": "33512f48cf453378cece98f285967f78bec8ef2aa94a4fa4fe1b5c2619009cdd"
   },
   "files": {
-    "rules.json": "6bbc851f6992cdde8f4b845871da0b0dff401aa14d33489c2598f3d0f22e9edf",
+    "rules.json": "a089b35a4ae66092f18708400b1f30880cdc4af9bd08e4963f5698deb1d7d749",
     "artaudit.mjs": "cec8ccb007a07c9558633aeec3d12a5aeb8dd3fff391219cad88dd1a534ed5a9",
     "engine/amazing3d.min.js": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474",
     "engine/LICENSE-three.txt": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
-    "selfrun.mjs": "f65a518c080477f9e83487b60e039b61072b8987e17fecdd5d0ca82f01d3c698",
+    "selfrun.mjs": "4bb5ca1cf07fe4e0a00005d5c16bae97571fcfffb18a8e11b4850d71c088f051",
     "selfrun-fit.mjs": "08e87c55890c40967fd75c486d8bfe3ab5141fc56ad88778253263c20498a167",
     "selfrun/measure.js": "6e6532d2303e79025fb7b2378181b81710fb8ac808764db0018fb60be909b0da",
     "project.mjs": "d6206709390a89297fd6a5facc2aa3954fac3cba5758fd1eceba57d70514239b",
@@ -100,7 +100,7 @@
     "studio/sky.js": "405bd2209bf6ed937a0b30267d11c9459266d90012474b99eb20cd3102107710",
     "studio/weather.js": "140d6c768be2e7783a38f5b9b324fbbe9c48ef35895162a2ec7020bb20e3e0ad",
     "studio/physics.js": "fea53fd12af60231d9fe9876ad274eefb6d88f47cd8f297174cf71b3d5e132d1",
-    "studio/moves.js": "7d3bc337c9dae48e7e1404af7c9ea69811521e385ab79709a6e82b5af352d68d",
+    "studio/moves.js": "804fdcd50185253ad630d4496130826ce22e8b9ff691f240c66648c20fa3571b",
     "studio/land-core.js": "1833cd64612971aba77a2f181aa56e58d780c6b9f4a9bd532ab5f9a2e85bcd33",
     "studio/land.js": "05a6c30b414934ac631c68fc07c55c9e62ca521a8d7445134f4f865765edb55c",
     "studio/surfaces-core.js": "cba3a13afc0799ad84e9c60a27f7380ce3b320125982695c92c5cb70a69796f7",
@@ -139,7 +139,7 @@
     "studio/header.jpg": "8c15a363a1260b4fdcc741ad06bdf00596e6c77a4c6df0fd3a3e36c35616d8a2",
     "STUDIO-GUIDE.md": "e34fadd303adbe845e543ad5cde3c9bf692dfd9b9a0093ab1b8cc82d72ef56d6",
     "studio/help-pack.js": "7a35db573a20e017431c5495c405032238e3a9578f8f596c4a82e566b53292da",
-    "studio/rules.js": "c9efea4aa95992333af3017c0ac1c411136e276a6f8d0b480c4dc1e97f2eecc0",
-    "studio/kit-source.js": "b282e25ecf18b8e4c1be78c3ee70100ab02ad32360d195a1c1d24277b9b0c513"
+    "studio/rules.js": "fba3132ded548eb839fdf468433b637784f13704e31044a20500b9e7d3bbae66",
+    "studio/kit-source.js": "ba2fc228ba58580b6458f9533afd9051bd4c19850ca061e0fcc34c5ada58f8b2"
   }
 }

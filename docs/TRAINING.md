@@ -305,6 +305,9 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 3. Press **Edit or remove** on HH-1 and pick a core rule in **Changes a core rule**. Save without a code: the app
     refuses. Enter your 2FA Auth Code and save: the rule now shows **Changes core rule** with its id. Remove it with
     your code: this was practice.
+4. Add **HH-2** "No console logs" with **Hold a push when** set to an added line matching `console\.log` in `src/**`.
+    Add a `console.log` to a file in `src`, commit, and ask your agent to push: the app holds it with HH-2's words.
+    Take the line out and push again. Drop the check: the app asks for your 2FA Auth Code, because that loosens a rule.
 
 ## Lesson 14: Nothing leaves untested, and how to undo a release (15 minutes)
 
@@ -325,10 +328,30 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 2. Arrow keys turn the system, W and S grow and shrink it, Tab picks the next planet and Enter flies to it. Hold the
     mouse button and move to turn; click to pick the planet straight ahead. Escape lets go.
 
-## Finished
+## Lesson 16: From private to Deep Space (15 minutes)
+
+> **In short:** prove a release in a private repository, then publish it to its public twin as a major version.
+
+1. Name your practice repository `hello-harness_private` (private) and make an empty public `hello-harness` with the
+    link on the **Publish to public** card. Home now shows **Deep Space** past the station.
+2. Press **Run the checks**. Add a `LICENSE` file (Apache 2.0) if the licence check is held, commit, push and run
+    `npm run harness:check`; run the checks again until every line says Passed.
+3. Type your 2FA Auth Code and press **Publish v1.0.0**. Open the public repository: one commit, the release, and none
+    of your private history. Deep Space now shows v1.0.0.
+
+
+## Lesson 17: Your words, your line, from anywhere (10 minutes)
+
+> **In short:** give your Mission a shared word, then check the line from your agent.
+
+1. On **Rules**, under **This Mission's words**, press **Add a word**: `Greeting`, "the line the app prints when it
+    starts". Open `GLOSSARY.md` in the Mission: the word is there, sorted A to Z.
+2. Open Samantha and ask "what is a greeting?". She answers from your Mission's words.
+3. In your connected agent, ask "how is the line?". It calls `line_status` and shows runs, changes in flight and
+    the last change to go live. In Settings, turn on **Start with Windows** so all of this is back after a restart.
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
-each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, prove one game works on every device, ship a desktop app that only your own key can update, add VR when you have a headset, and spread the studio over all your screens. Next: the Harness Kit's own guides in a project's `harness/` folder,
+each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, prove one game works on every device, ship a desktop app that only your own key can update, publish a proven release from private to public, share one dictionary with your agents, read the line from anywhere, add VR when you have a headset, and spread the studio over all your screens. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## A note for cloud machines

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-publish-check"
+description = "Enables the publish_check command without any pre-configured scope."
+commands.allow = ["publish_check"]
+
+[[permission]]
+identifier = "deny-publish-check"
+description = "Denies the publish_check command without any pre-configured scope."
+commands.deny = ["publish_check"]

@@ -302,7 +302,7 @@ fn git(project: &Path, args: &[&str]) -> Result<String, String> {
 
 /// One child: its environment emptied except the plain variables a program needs, plus `env` for this run only.
 /// Returns the exit code and stdout + stderr (capped), killed after `limit`.
-fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
+pub(crate) fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
     c.env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     for k in crate::engine::KEEP_ENV { if let Some(v) = std::env::var_os(k) { c.env(k, v); } }
     c.env("GIT_TERMINAL_PROMPT", "0");
@@ -411,7 +411,7 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
             Ok(format!("opened pull request #{} {}", v.get("number").and_then(|n| n.as_u64()).unwrap_or(0), v.get("html_url").and_then(|u| u.as_str()).unwrap_or("")))
         }
         "deploy_render" => {
-            if !key.starts_with("https://api.render.com/deploy/") { return Err("the saved RENDER_DEPLOY_HOOK is not a Render deploy hook (https://api.render.com/deploy/...)".into()); }
+            if !render_hook_ok(key) { return Err("the saved RENDER_DEPLOY_HOOK is not a Render deploy hook (https://api.render.com/deploy/...)".into()); }
             let res = crate::updates::client()?.post(key).send().await.map_err(|_| "cannot reach Render".to_string())?;
             let st = res.status().as_u16();
             if !(200..300).contains(&st) { return Err(format!("Render answered {st}")); }
@@ -631,9 +631,47 @@ pub fn tools_json() -> serde_json::Value {
               "type": { "type": "string", "enum": BOARD_TYPES },
               "tier": { "type": "integer", "minimum": 1, "maximum": 3, "description": "1 emergency, 2 break and fix, 3 enhancement." } },
             "required": ["title", "type"], "additionalProperties": false } },
+        { "name": "line_status", "description": "Reads where the user's current Mission stands on its delivery line, read only: runs going now, changes in flight and the stage each has reached, failures being fixed, what needs the user, the week's pass rate and what went live last. Use it when the user asks how the line or the runs are doing, for example while away from the computer. It never changes anything.",
+          "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false } },
         { "name": "approve_request", "description": "Passes the user's own 2FA Auth Code for one DreamSuite request (the number run_key_action gave). Only ever send a code the user typed to you for that request number; never guess, reuse or make one up. The code works once, for that request only.",
           "inputSchema": { "type": "object", "properties": { "request": { "type": "integer", "minimum": 1 }, "code": { "type": "string", "pattern": "^[0-9]{6}$" } }, "required": ["request", "code"], "additionalProperties": false } }
     ]})
+}
+
+/// The line summary an agent reads (line_status), from the app's own Home summary (engine home-view.mjs). Titles,
+/// stages and counts only: no log lines, no keys, no paths. Kept short so it reads well on a phone.
+pub fn line_text(v: &serde_json::Value, mission: &str) -> String {
+    let n = |k: &str| v[k].as_u64().unwrap_or(0);
+    let s = |x: &serde_json::Value| x.as_str().unwrap_or("").chars().take(120).collect::<String>();
+    if !v["found"].as_bool().unwrap_or(false) || n("runs") == 0 { return format!("{mission}: no runs on the line yet."); }
+    let mut out = vec![format!("{mission}: {} run{} going now, {} change{} in flight, {} failing and being fixed.",
+        n("active"), if n("active") == 1 { "" } else { "s" }, n("inFlight"), if n("inFlight") == 1 { "" } else { "s" }, n("fixing"))];
+    let needs = &v["needs"];
+    if needs["all"].as_u64().unwrap_or(0) > 0 { out.push(format!("Needs the user: {} red, {} amber.", needs["red"].as_u64().unwrap_or(0), needs["amber"].as_u64().unwrap_or(0))); }
+    if let Some(r) = v["week"]["passRate"].as_f64() { out.push(format!("This week: {} runs, {}% passed.", v["week"]["runs"].as_u64().unwrap_or(0), (r * 100.0).round() as i64)); }
+    if let Some(f) = v["flights"].as_array().filter(|a| !a.is_empty()) {
+        out.push("In flight, oldest first:".into());
+        for x in f.iter().take(6) {
+            let pr = x["pr"].as_u64().map(|p| format!("#{p} ")).unwrap_or_default();
+            out.push(format!("- {pr}{} : at {}, {} ({})", s(&x["title"]), s(&x["at"]), s(&x["word"]), s(&x["light"])));
+        }
+    }
+    if let Some(items) = v["items"].as_array() { for i in items.iter().take(5) { out.push(format!("- {}: {}", s(&i["level"]).to_uppercase(), s(&i["title"]))); } }
+    if v["lastFail"].is_object() {
+        let f = &v["lastFail"];
+        let suites: Vec<String> = f["suites"].as_array().map(|a| a.iter().take(8).map(|x| s(&x["s"])).collect()).unwrap_or_default();
+        out.push(format!("Last failed run: {} on {} ({}), failed: {}.", s(&f["kind"]), s(&f["branch"]), s(&f["started"]), if suites.is_empty() { "no suite named".into() } else { suites.join(", ") }));
+    }
+    if v["lastLive"].is_object() { out.push(format!("Last live: {} ({}).", s(&v["lastLive"]["title"]), s(&v["lastLive"]["at"]))); }
+    out.join("\n")
+}
+
+/// A Render deploy hook, checked on the parsed address (not a text prefix): https, host api.render.com, no port, no
+/// user part, a path under /deploy/ with no dot segments (the Amazing3D app's scan, 2026-12-14, finding 6).
+pub fn render_hook_ok(key: &str) -> bool {
+    let Ok(u) = reqwest::Url::parse(key) else { return false };
+    u.scheme() == "https" && u.host_str() == Some("api.render.com") && u.port().is_none() && u.username().is_empty() && u.password().is_none()
+        && key.starts_with("https://api.render.com/deploy/") && u.path().starts_with("/deploy/") && !key.contains("/..") && !key.contains("/./") && !key.contains('\\')
 }
 
 /// What the bridge knows about the agent: its name from initialize, and whether its client shows cards (MCP
@@ -659,7 +697,7 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
             let v = if PROTOCOLS.contains(&want) { want } else { PROTOCOLS[0] };
             ok(serde_json::json!({ "protocolVersion": v, "capabilities": { "tools": {} },
                 "serverInfo": { "name": "dreamsuite-keys", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys, and request_mission when the user asks for a new Mission (project). Check check_messages at the start of a session and after each task for messages from the user on DreamSuite's Team board, answer with reply_message, and use message_owner to ask the user something. You never receive a key; the user approves each action in DreamSuite Harness Studio, or gives you their 2FA Auth Code for a request number, which you pass with approve_request. Always show the user DreamSuite's request line word for word before asking for a code." }))
+                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys, and request_mission when the user asks for a new Mission (project). Check check_messages at the start of a session and after each task for messages from the user on DreamSuite's Team board, answer with reply_message, and use message_owner to ask the user something. Use line_status when the user asks how the runs on the line are going. The Mission's GLOSSARY.md, at its top, is the shared dictionary with the user: read it before you start, use its words, and add a word there as `- **Word**: meaning.` once its meaning is settled with the user. You never receive a key; the user approves each action in DreamSuite Harness Studio, or gives you their 2FA Auth Code for a request number, which you pass with approve_request. Always show the user DreamSuite's request line word for word before asking for a code." }))
         }
         "ping" => ok(serde_json::json!({})),
         "tools/list" => ok(tools_json()),
@@ -713,6 +751,8 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
                         Err(e) => ok(text(e, true)),
                     }
                 }
+                // Read only: the app answers with a short summary of the picked Mission's line, or why it cannot.
+                "line_status" => { let r = (out.ask)("line", "", &agent, 0, ""); ok(text(r.text, !r.ok)) }
                 "approve_request" => {
                     let n = msg.pointer("/params/arguments/request").and_then(|n| n.as_u64()).unwrap_or(0);
                     let code = msg.pointer("/params/arguments/code").and_then(|n| n.as_str()).unwrap_or("");
@@ -785,6 +825,28 @@ pub fn mcp_main() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_real_render_hook_is_taken() {
+        assert!(render_hook_ok("https://api.render.com/deploy/srv-abc?key=xyz"));
+        for bad in ["http://api.render.com/deploy/srv", "https://api.render.com.evil.io/deploy/x", "https://api.render.com:8443/deploy/x",
+            "https://u@api.render.com/deploy/x", "https://api.render.com/deploy/../v1/services", "https://api.render.com/other"] { assert!(!render_hook_ok(bad), "{bad}"); }
+    }
+
+    #[test]
+    fn the_line_status_reads_short_and_honest() {
+        assert_eq!(line_text(&serde_json::json!({ "found": false }), "Notes"), "Notes: no runs on the line yet.");
+        let v = serde_json::json!({ "found": true, "runs": 4, "active": 1, "inFlight": 2, "fixing": 1,
+            "needs": { "red": 1, "amber": 0, "all": 1 }, "week": { "runs": 4, "passRate": 0.75 },
+            "flights": [{ "pr": 7, "title": "Add login", "at": "gate", "word": "running", "light": "amber" }],
+            "items": [{ "level": "red", "title": "Gate red on #7" }],
+            "lastFail": { "kind": "gate", "branch": "login", "started": "2026-12-14T10:00:00Z", "suites": [{ "s": "check:api", "tail": ["secret line"] }] },
+            "lastLive": { "title": "Fix menu", "at": "2026-12-13T09:00:00Z" } });
+        let t = line_text(&v, "Notes");
+        assert!(t.starts_with("Notes: 1 run going now, 2 changes in flight, 1 failing"));
+        assert!(t.contains("- #7 Add login : at gate, running (amber)") && t.contains("75% passed") && t.contains("failed: check:api"));
+        assert!(!t.contains("secret line"), "log lines never cross the bridge");
+    }
 
     #[test]
     fn the_list_is_fixed_and_whole() {
@@ -906,7 +968,7 @@ mod tests {
         assert!(!peer.cards);
         assert!(mcp_handle(&serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &mut peer, &mut o).is_none());
         let l = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &mut peer, &mut o).unwrap();
-        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 7);
+        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 8);
         let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
         assert_eq!(bad.pointer("/result/isError").unwrap(), true);
         assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");

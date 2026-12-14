@@ -522,6 +522,9 @@
     if (TRAIN.test(t) && /\bruns?\b|\bsuites?\b|\bspeed\b|\bthe line\b|\breactor\b|\bamazing3d\b|\bchannels?\b|\bvr\b|\byard\b/i.test(t)) { train('m-console'); return; }
     if (TRAIN.test(t) && /\bcontracts?\b|\bcarriers?\b|\bboard\b|\bmeasures?\b/i.test(t)) { train('m-ctrain'); return; }
     if (TRAIN.test(t) && /\bmissions?\b|\bproject|\bstart|first/i.test(t)) { train('m-mtrain'); return; }
+    // A "what is X" question: the Mission's glossary, then the app's (glossary.js), before the manual.
+    const g = window.Glossary ? window.Glossary.answer(t) : null;
+    if (g) { pose('present'); say([g.lead, g.meaning]); bubble('her', [para(g.lead), para(g.meaning), chips([chip('Show me the glossary', () => { location.href = 'help.html#m-glossary'; })])]); return; }
     const typing = bubble('her', [el('span', 'sam__typing', '')]);
     typing.setAttribute('aria-label', 'Samantha is typing');
     const parts = PROJECT.test(t) && !/\b(how do i|what is|where)\b/i.test(t) ? await project() : manual(t);

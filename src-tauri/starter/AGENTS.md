@@ -20,3 +20,7 @@ This mission was started by DreamSuite Harness Studio. These rules hold from the
 7. **Every claim is checked** or marked as inferred. Never an em dash or an en dash in any file.
 8. **Keep the docs true.** A change updates the README, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
    [docs/CI-CD.md](docs/CI-CD.md) and the threat model in the same pull request when it changes what they say.
+9. **One shared dictionary.** [GLOSSARY.md](GLOSSARY.md) holds this project's own words. When you and the owner settle
+   what a word means, add it there at once as `- **Word**: meaning.`, and use that word every time, never a near
+   match. If the owner uses a word the glossary means differently, ask before you go on. Meanings only, no notes on
+   how the code works.
