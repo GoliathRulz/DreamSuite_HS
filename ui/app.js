@@ -474,7 +474,8 @@
     help: ['Help', 'The manual, Samantha, and how the harness works.', 'dawn', 'Ask me anything about the app. I work offline, with no AI key.'],
   };
   const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
-  let current = '';
+  // Coming back from Help (index.html#back) returns to the section the user left, kept for this window only.
+  let current = (() => { try { return location.hash === '#back' ? sessionStorage.getItem('ds.lastView') || '' : ''; } catch { return ''; } })();
   // POP-OUT WINDOWS (Studio 2 step 7): a showing-only section in a window of its own (popout.rs). This page is the
   // same in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
   // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
@@ -514,6 +515,7 @@
     const from = { view: current || 'home', top: $('stage').scrollTop };
     if (view === 'run' && current !== 'run') runBack = from;
     current = view;
+    try { if (view !== 'run') sessionStorage.setItem('ds.lastView', view); } catch { /* storage off: Back goes Home */ }
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== view; });
     document.querySelectorAll('.nav__b').forEach((b) => { if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const [title, blurb, look, tip] = VIEWS[view];
@@ -531,6 +533,47 @@
   function showStudio(on) { if (on) go(current && current !== 'setup' ? current : 'home'); else go('setup'); }
   // Switches to the setup screen.
   function showSetup() { go('setup'); }
+  // Lets the user grab Samantha and move her anywhere in the window (Goliath, 2026-12-14: "need to be able to grab
+  // and move her"). A press that moves under 6 px is still a click that opens her stage. The spot is kept on this
+  // computer, kept inside the window when it resizes, and a double click puts her back in her corner.
+  function dragGuide(guide) {
+    let start = null; let moved = false;
+    const clamp = (x, y) => {
+      const r = guide.getBoundingClientRect();
+      return [Math.min(Math.max(8, x), window.innerWidth - r.width - 8), Math.min(Math.max(8, y), window.innerHeight - r.height - 8)];
+    };
+    const place = (x, y) => {
+      const [cx, cy] = clamp(x, y);
+      guide.classList.add('guide--moved'); guide.style.left = cx + 'px'; guide.style.top = cy + 'px';
+      return [cx, cy];
+    };
+    const home = () => { guide.classList.remove('guide--moved'); guide.style.left = ''; guide.style.top = ''; store.set('samPos', ''); };
+    const kept = (store.get('samPos') || '').split(',').map(Number);
+    if (kept.length === 2 && kept.every(Number.isFinite)) requestAnimationFrame(() => place(kept[0], kept[1]));
+    guide.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const r = guide.getBoundingClientRect();
+      start = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId }; moved = false;
+    });
+    // Moves are read on the window, so a quick pull that leaves her picture still drags her (no pointer capture, so a
+    // plain click still reaches her face).
+    window.addEventListener('pointermove', (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+      moved = true; guide.classList.add('guide--drag');
+      place(e.clientX - start.dx, e.clientY - start.dy);
+    });
+    const drop = () => {
+      if (!start) return;
+      start = null; guide.classList.remove('guide--drag');
+      if (moved) { const r = guide.getBoundingClientRect(); store.set('samPos', Math.round(r.left) + ',' + Math.round(r.top)); }
+    };
+    window.addEventListener('pointerup', drop); window.addEventListener('pointercancel', drop);
+    // A drag never also opens her stage: this runs before the face's own click.
+    guide.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } }, true);
+    guide.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) home(); });
+    window.addEventListener('resize', () => { if (guide.classList.contains('guide--moved')) { const r = guide.getBoundingClientRect(); place(r.left, r.top); } });
+  }
   // Hooks up the side menu, toolbar and view buttons.
   function wireShell() {
     $('view-title').tabIndex = -1;
@@ -550,6 +593,7 @@
     const guide = $('guide');
     guide.classList.toggle('quiet', store.get('guide') === 'off');
     $('guide-x').addEventListener('click', () => { guide.classList.add('quiet'); store.set('guide', 'off'); });
+    dragGuide(guide);
     const talk = () => { if (window.SamStage) window.SamStage.open(); };
     $('menu-sam').addEventListener('click', () => { $('menu').open = false; talk(); });
     $('help-sam').addEventListener('click', talk);

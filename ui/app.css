@@ -743,6 +743,11 @@ img[data-sam].sam-fade { opacity: 0; }
 /* Samantha's tips hidden: her face stays (it opens her stage). */
 .guide.quiet .guide__say, .guide.quiet .guide__x { display: none; }
 .guide img[role="button"] { cursor: pointer; }
+/* Samantha can be grabbed and moved (app.js dragGuide); a moved guide floats where it was dropped. */
+.guide { touch-action: none; cursor: grab; }
+.guide img { -webkit-user-drag: none; user-select: none; }
+.guide--moved { position: fixed; right: auto; bottom: auto; margin: 0; z-index: 40; }
+.guide--drag, .guide--drag img[role="button"] { cursor: grabbing; user-select: none; }
 .guide img[role="button"]:hover, .guide img[role="button"]:focus-visible { box-shadow: 0 0 0 3px var(--rose), 0 0 26px rgba(255, 158, 216, .6); outline: none; }
 button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 

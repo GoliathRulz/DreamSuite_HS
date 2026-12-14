@@ -127,7 +127,8 @@ The last page says you are all set and opens your Missions. AI roles are optiona
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
-**Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. To chat with
+**Samantha**, at the bottom right, gives a tip for the section you are in. Close her tip with the small x. Grab her and drag her anywhere in the window; she stays where you leave her, and a
+double click puts her back in her corner. To chat with
 her, open Help and press her picture: she answers from this manual, offline, with no AI service and no key. She reads
 her answers aloud in the app's one voice: each sentence was recorded once, offline, and ships inside the app. The speaker
 button at the top of her chat mutes her. With the optional speech engine on (section 8b), she can say anything, in the

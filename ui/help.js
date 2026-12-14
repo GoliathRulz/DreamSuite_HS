@@ -96,6 +96,21 @@
   });
   document.addEventListener('click', (e) => { if (pop && !pop.contains(e.target)) closePop(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) closePop(true); });
+  // Esc with nothing open leaves Help for the section the user came from, like the Back button. It runs first
+  // (capture) so an Esc that closes a box or Samantha's chat never also leaves the page.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || pop) return;
+    const chat = document.getElementById('sam');
+    if (chat && !chat.hidden) return;
+    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+    location.href = 'index.html#back';
+  }, true);
+  // The Back button returns to the section the user came from (app.js reads #back).
+  // It moves to the top of the side column, which stays in view at any scroll.
+  document.querySelectorAll('a.back').forEach((a) => {
+    a.setAttribute('href', 'index.html#back'); a.lastChild.textContent = 'Back to the app';
+    const side = document.querySelector('.side'); if (side) side.prepend(a);
+  });
   window.addEventListener('resize', place);
   document.addEventListener('scroll', place, { passive: true, capture: true });
 

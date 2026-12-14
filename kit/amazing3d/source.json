@@ -1,11 +1,11 @@
 {
   "rigKit": {
     "repo": "Character Rig Kit",
-    "commit": "c58d714",
-    "copied": "2026-12-13"
+    "commit": "ba8bc3b",
+    "copied": "2026-12-14"
   },
   "rules": {
-    "kept": 1009,
+    "kept": 1022,
     "leftOut": 61,
     "checklistKept": 18
   },
@@ -15,7 +15,7 @@
     "sha256": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474"
   },
   "from": {
-    "rules": "ceb9f9c5096d4fca6316228242a747abbccd2af573fc19226f5dc0e3d7fbe3a1",
+    "rules": "a723953cac04c74c438eb86871cef3bd9a0b62da5bb266de67c48a7629af7286",
     "artaudit": "96e13422f48608eecf44908f35ee8c3d5d9ca555c11ee25b10fd02ba8e7d99e9",
     "engine": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474",
     "selfrun.mjs": "9049af873f53af825bbcddd4e0caab550ad380d5767a5b24dcb8886deebbfee2",
@@ -78,7 +78,7 @@
     "STUDIO-GUIDE.md (kit words)": "056bd955a8cbdda129805b5c145cadacd9d4177c738e027d07f115e9859fe6f9"
   },
   "files": {
-    "rules.json": "a089b35a4ae66092f18708400b1f30880cdc4af9bd08e4963f5698deb1d7d749",
+    "rules.json": "91e78ee40bc519fccfa9e34a7b7017905a350a0be3b4671f8850b5c5b79e3b89",
     "artaudit.mjs": "cec8ccb007a07c9558633aeec3d12a5aeb8dd3fff391219cad88dd1a534ed5a9",
     "engine/amazing3d.min.js": "07b031bd12a204e9174084472250d23506746346a678d9c76474b49a93afd474",
     "engine/LICENSE-three.txt": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
@@ -141,7 +141,7 @@
     "studio/header.jpg": "8c15a363a1260b4fdcc741ad06bdf00596e6c77a4c6df0fd3a3e36c35616d8a2",
     "STUDIO-GUIDE.md": "e27aac0224eb2eea56f16d837e8033312210d3e981a50ffeed76800c77504c22",
     "studio/help-pack.js": "c4ef13db7386b9300d86d8c6616f69c8e9ffe956961220e437843855b784c91e",
-    "studio/rules.js": "fba3132ded548eb839fdf468433b637784f13704e31044a20500b9e7d3bbae66",
-    "studio/kit-source.js": "ba2fc228ba58580b6458f9533afd9051bd4c19850ca061e0fcc34c5ada58f8b2"
+    "studio/rules.js": "cc54589f7e09414605a79b181df53afef269ea4452234c147ea94c8013717ab7",
+    "studio/kit-source.js": "9b2fc20a1395bedd31fbd7e2b0fe9ab6433055d0be0e2f248ac465206ee6eac6"
   }
 }
