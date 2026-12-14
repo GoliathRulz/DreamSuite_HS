@@ -1348,7 +1348,15 @@ async fn first_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, step
         use tauri::Emitter;
         let ws = workspace::Workspace::open(&root)?;
         let dir = ws.project()?;
-        if workspace::mission().is_none() { return Err("board a mission first".to_string()); }
+        let Some(mid) = workspace::mission() else { return Err("board a mission first".to_string()) };
+        // Before the first test runs its checks: the mission's stack card and allowed list are read again from its files
+        // and this app's catalogue, so a mission made by an older build (one whose catalogue lacked a piece, such as
+        // Rust for the desktop app) is not failed for it. Only catalogue items the files name go on the card.
+        if step == "check" && dir.join(".dreamsuite").join("stack-check.mjs").is_file() {
+            let approved = tech::approved_ids(&tech_file(&app)?);
+            missions::set_stack(&ws, &mid, "found", &approved)?;
+            engine::stack_check_install(&node, &dir, &allowed_tech(&app)?)?;
+        }
         // Each printed line goes to the main window as it comes, for the step's live progress.
         let live = |l: &str| { let _ = app.emit_to("main", "ds-first-line", l.chars().take(300).collect::<String>()); };
         initiate::first_test(&node, &dir, &step, &live)

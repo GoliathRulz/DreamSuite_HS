@@ -13,7 +13,7 @@ use std::fs;
 use std::path::Path;
 
 /// The catalogue pages compiled into the app.
-const PAGES: [&str; 9] = [
+const PAGES: [&str; 10] = [
     include_str!("../tech/node.md"),
     include_str!("../tech/threejs.md"),
     include_str!("../tech/postgresql.md"),
@@ -22,6 +22,7 @@ const PAGES: [&str; 9] = [
     include_str!("../tech/github-actions.md"),
     include_str!("../tech/resend.md"),
     include_str!("../tech/tauri.md"),
+    include_str!("../tech/rust.md"),
     include_str!("../tech/lmstudio.md"),
 ];
 

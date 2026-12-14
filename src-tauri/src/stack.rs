@@ -14,7 +14,7 @@ use std::path::Path;
 /// The platform's catalogue: what DreamSuite runs or connects to today (Missions plan, "Supported architecture").
 /// Anything else a project uses is shown as outside the catalogue and is never saved on a card without the new-tech
 /// path (tech.rs): approved tech counts as catalogue too.
-pub const CATALOGUE: [(&str, &str); 9] = [
+pub const CATALOGUE: [(&str, &str); 10] = [
     ("node", "Node.js"),
     ("github-actions", "GitHub Actions"),
     ("render", "Render"),
@@ -22,6 +22,7 @@ pub const CATALOGUE: [(&str, &str); 9] = [
     ("resend", "Resend"),
     ("threejs", "three.js"),
     ("tauri", "Tauri 2"),
+    ("rust", "Rust"),
     ("lmstudio", "LM Studio"),
     ("github", "GitHub"),
 ];
@@ -128,7 +129,7 @@ pub fn detect(dir: &Path, approved: &[String]) -> Vec<Found> {
     }
     if let Some(t) = small(dir, "src-tauri/Cargo.toml").or_else(|| small(dir, "Cargo.toml")) {
         let file = if dir.join("src-tauri/Cargo.toml").is_file() { "src-tauri/Cargo.toml" } else { "Cargo.toml" };
-        add(&mut out, "Rust", "", file);
+        add(&mut out, "rust", "", file);
         if let Some(l) = t.lines().find(|l| l.trim_start().starts_with("tauri ") || l.trim_start().starts_with("tauri=")) {
             let v = l.split('"').nth(1).unwrap_or("");
             add(&mut out, "tauri", v, file);

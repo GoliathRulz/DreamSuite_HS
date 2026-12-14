@@ -54,7 +54,7 @@ function detect() {
   const cargo = tauriToml !== null ? tauriToml : small('Cargo.toml');
   if (cargo !== null) {
     const file = fs.existsSync(path.join(dir, 'src-tauri', 'Cargo.toml')) ? 'src-tauri/Cargo.toml' : 'Cargo.toml';
-    add('Rust', '', file);
+    add('rust', '', file);
     const l = cargo.split('\n').find((x) => x.trimStart().startsWith('tauri ') || x.trimStart().startsWith('tauri='));
     if (l !== undefined) add('tauri', l.split('"')[1] || '', file);
   }
