@@ -16,6 +16,7 @@
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="wizard.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -102,7 +103,6 @@
         <button type="button" class="nav__b" data-go="missions" data-tone="teal" title="Missions"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12z"/><path d="M3 12c4-4 10-6 18-6-2 7-6 11-12 12zM9 18l-3 3M6 15l-3 3M14 9.5a1.5 1.5 0 1 1 0 .1"/></svg></span><span class="nav__l">Missions</span></button>
         <button type="button" class="nav__b" data-go="tech" data-tone="lav" title="Catalogue"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l9 5-9 5-9-5z"/><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></span><span class="nav__l">Catalogue</span></button>
         <button type="button" class="nav__b" data-go="data" data-tone="teal" title="Data"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3z"/><path d="M4 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="nav__l">Data</span></button>
-        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
         <button type="button" class="nav__b" data-go="admin" data-tone="gold" title="Admin"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 4h16v6H4z"/><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/></svg></span><span class="nav__l">Admin</span></button>
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-system" data-grp="system"><span>System</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -115,6 +115,7 @@
       </div>
       <div class="nav__items nav__solo nav__foot">
         <button type="button" class="nav__b" data-go="settings" data-tone="lav" title="Settings"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.7 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.7-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.7-1l.3-2h4l.3 2a7 7 0 0 1 1.7 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z"/></svg></span><span class="nav__l">Settings</span></button>
+        <button type="button" class="nav__b" data-go="setup" data-tone="gold" title="Setup" id="nav-setup"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5M5 4h14v16H5z"/></svg></span><span class="nav__l">Setup</span></button>
         <button type="button" class="nav__b" data-go="help" data-tone="gold" title="Help"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg></span><span class="nav__l">Help</span></button>
       </div>
     </nav>
@@ -612,9 +613,9 @@
             <h3>How it is kept safe</h3>
             <ul class="hint plain">
               <li>It runs your project's own copy of the kit, and only when every file there matches the kit this app carries.</li>
-              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it.</li>
+              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it (its own sign-in aside).</li>
               <li>Its window can only show the Admin: it cannot call the app, and it cannot go to any other address.</li>
-              <li>It has its own owner sign-in, a password and your authenticator, made the first time you open it.</li>
+              <li>The app makes its owner sign-in for you (a long random password and its own authenticator secret) and keeps it in your key vault; it signs you in by itself only while the vault is open, so your vault's passphrase and 2FA Auth Code guard the Admin too.</li>
               <li>It stops when you press Stop it, or when the app closes.</li>
             </ul>
           </div>
@@ -1088,6 +1089,7 @@
       <button type="button" role="tab" data-agent="claude" aria-selected="false">Claude Code</button>
       <button type="button" role="tab" data-agent="codex" aria-selected="false">Codex</button>
       <button type="button" role="tab" data-agent="gemini" aria-selected="false">Gemini CLI</button>
+      <button type="button" role="tab" data-agent="agy" aria-selected="false">Antigravity CLI</button>
       <button type="button" role="tab" data-agent="lms" aria-selected="false">LM Studio</button>
     </div>
     <div class="connect__pane" data-agent="desk">
@@ -1129,6 +1131,15 @@
         <li>Or add it to Gemini CLI's settings file by hand (<code>%USERPROFILE%\.gemini\settings.json</code>). If it already has <code>"mcpServers"</code>, copy only the <code>"dreamsuite-keys": {...}</code> part into it:
           <div class="connect__code"><pre id="cn-gemini-json"></pre><button type="button" class="ghost" data-copy="cn-gemini-json">Copy</button></div></li>
         <li>Start <code>gemini</code> again. Inside it, <code>/mcp</code> lists <strong>dreamsuite-keys</strong>. Gemini CLI asks you before each tool call; leave it that way.</li>
+      </ol>
+    </div>
+    <div class="connect__pane" data-agent="agy" hidden>
+      <p class="tl">In short: Antigravity CLI replaced Gemini CLI in June 2026. The Connect button does this for you; these steps are only if you want to do it by hand.</p>
+      <ol class="connect__steps">
+        <li>Open Antigravity's shared settings file, <code>%USERPROFILE%\.gemini\config\mcp_config.json</code> (make the <code>config</code> folder and the file if they are not there).</li>
+        <li>Put this inside the file. If it already lists servers, copy only the <code>"dreamsuite-keys": {...}</code> part into its <code>"mcpServers"</code>:
+          <div class="connect__code"><pre id="cn-agy"></pre><button type="button" class="ghost" data-copy="cn-agy">Copy</button></div></li>
+        <li>Save the file, then start <code>agy</code> again.</li>
       </ol>
     </div>
     <div class="connect__pane" data-agent="lms" hidden>
@@ -1348,7 +1359,7 @@
     <form class="keyask__card form" id="ka-form">
       <img class="lockscreen__mark" src="mark.svg" alt="">
       <h2 id="ka-h">An agent asks to use a key</h2>
-      <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong>, with your <code id="ka-key"></code> key.</p>
+      <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong><span id="ka-key-row">, with your <code id="ka-key"></code> key</span>.</p>
       <p class="hint" id="ka-what"></p>
       <p class="warn-line" id="ka-relay" hidden>This request waits for your 2FA Auth Code typed in the agent's chat (a phone approval). You can only refuse it here.</p>
       <label id="ka-code-row">2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>

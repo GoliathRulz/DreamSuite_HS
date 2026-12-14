@@ -18,6 +18,8 @@ pub(crate) const KEEP_ENV: [&str; 9] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOM
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Step {
+    /// The kit's step id, read back from its title (the status text carries titles only); empty when unknown.
+    pub id: String,
     pub state: String,
     pub title: String,
     pub detail: String,
@@ -105,9 +107,17 @@ pub fn parse_status(text: &str) -> Vec<Step> {
             }
             let rest = rest.trim_start();
             let (title, detail) = rest.split_once(": ").unwrap_or((rest, ""));
-            Some(Step { state: state.into(), title: title.into(), detail: detail.into() })
+            Some(Step { id: step_id(title).into(), state: state.into(), title: title.into(), detail: detail.into() })
         })
         .collect()
+}
+
+/// Maps a kit step title (kit/start.mjs steps()) to its id, so the page can tell the steps apart.
+pub fn step_id(title: &str) -> &'static str {
+    const IDS: [(&str, &str); 10] = [("This machine", "machine"), ("Install the kit", "install"), ("Your project", "project"),
+        ("The Admin's tiles", "tiles"), ("The owner", "owner"), ("Where the checks run", "runner"), ("Your AI roles", "ai"),
+        ("GitHub's settings", "github"), ("Device review", "devices"), ("The proof", "proof")];
+    IDS.iter().find(|(t, _)| *t == title).map(|(_, id)| *id).unwrap_or("")
 }
 
 /// Starts or reads the kit engine and returns its setup steps for the dashboard.
@@ -154,6 +164,9 @@ pub struct SetupJob {
     pub runner: String,
     #[serde(default)]
     pub proof: bool,
+    /// The owner says the four GitHub settings are made (the kit's "I set all four"), from the setup wizard.
+    #[serde(default)]
+    pub github: bool,
 }
 
 impl SetupJob {
@@ -485,6 +498,21 @@ pub fn carrier(node: &Path, mission: &Path, ask: &CarrierAsk) -> Result<serde_js
 #[cfg(test)]
 mod tests {
 
+    /// Every step the kit prints has an id the page knows, so the wizard never loses a step.
+    #[test]
+    fn every_kit_step_title_maps_to_its_id() {
+        let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kit/start.mjs")).unwrap();
+        let mut n = 0;
+        for part in src.split("add('").skip(1) {
+            let Some((id, rest)) = part.split_once("', '") else { continue };
+            if !id.chars().all(|c| c.is_ascii_lowercase()) { continue; }
+            let title = rest.split("',").next().unwrap().replace("\\'", "'");
+            assert_eq!(super::step_id(&title), id, "kit step {id} ({title})");
+            n += 1;
+        }
+        assert_eq!(n, 10);
+    }
+
     #[test]
     fn a_carrier_ask_takes_numbers_and_a_branch_name_never_a_flag() {
         let ask = |what: &str, prs: Vec<u32>, alone: Vec<u32>, branch: &str| CarrierAsk { what: what.into(), prs, alone, branch: branch.into() };
@@ -510,7 +538,7 @@ mod tests {
 
     use super::*;
 
-    fn job() -> SetupJob { SetupJob { project: "My App".into(), branch: "main".into(), marker: "".into(), runner: "hosted".into(), proof: false } }
+    fn job() -> SetupJob { SetupJob { project: "My App".into(), branch: "main".into(), marker: "".into(), runner: "hosted".into(), proof: false, github: false } }
 
     #[test]
     fn setup_choices_are_checked_before_the_kit_sees_them() {
@@ -528,7 +556,7 @@ mod tests {
         let text = "  done   This machine: Node 26.15.0, git found\n  todo   Install the kit: not installed yet\n  later  Amazing3D: arrives later\nnoise line\n";
         let steps = parse_status(text);
         assert_eq!(steps.len(), 3);
-        assert_eq!(steps[0], Step { state: "done".into(), title: "This machine".into(), detail: "Node 26.15.0, git found".into() });
+        assert_eq!(steps[0], Step { id: "machine".into(), state: "done".into(), title: "This machine".into(), detail: "Node 26.15.0, git found".into() });
         assert_eq!(steps[2].state, "later");
     }
 
@@ -601,7 +629,7 @@ mod tests {
             }
         }
         // 1 Set it up, as the button does: every step it does comes back done.
-        let job = SetupJob { project: "Hello Harness".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false };
+        let job = SetupJob { project: "Hello Harness".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false, github: false };
         let r = setup(&node, &kit, &ws, &job).unwrap();
         assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
         for id in ["machine", "install", "project", "tiles", "runner"] {
@@ -669,7 +697,7 @@ mod tests {
         for (rel, t) in files.iter() { let f = target.join(rel); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(&f, fill(t)).unwrap(); }
         let (_, art) = crate::starters_gen::STARTER_ART.iter().find(|(k, _)| *k == "dream-street").unwrap();
         for (rel, b) in art.iter() { let f = target.join(rel); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(&f, b).unwrap(); }
-        let job = SetupJob { project: "Dream Street".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false };
+        let job = SetupJob { project: "Dream Street".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false, github: false };
         let r = setup(&node, &kit, &ws, &job).unwrap();
         assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
         assert!(std::fs::read_to_string(target.join("package.json")).unwrap().contains("harness:check"));

@@ -15,6 +15,10 @@
 //!  - Gemini CLI: ~/.gemini/settings.json, the user scope (google-gemini/gemini-cli docs/tools/mcp-server.md), JSON
 //!    `mcpServers` with command and args; its other settings are kept as they are. No `trust`: Gemini asks before each
 //!    tool call, as its default.
+//!  - Antigravity CLI (`agy`), which replaced Gemini CLI on 2026-06-18 (geminicli.com): ~/.gemini/config/mcp_config.json,
+//!    the config Antigravity's CLI and IDE share (antigravity.google/docs/cli/gcli-migration), JSON `mcpServers` with
+//!    command and args. Antigravity counts as installed when that folder or its ~/.gemini/antigravity-cli or
+//!    antigravity-ide folder exists; Connect then makes only the `config` folder inside ~/.gemini when it is missing.
 //! CHOOSE FOLDER (Goliath, 2026-12-12: not every agent is on C:): the user may point an agent at another settings folder
 //! in the OS folder window (never a path from the page). check_dir accepts it only when it is a real folder (no link),
 //! outside the system folders, and it already holds that agent's settings file or carries the agent's usual folder
@@ -31,17 +35,17 @@ pub const NAME: &str = "dreamsuite-keys";
 const MAX: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Agent { Claude, ClaudeCode, Codex, Gemini, LmStudio }
+pub enum Agent { Claude, ClaudeCode, Codex, Gemini, Antigravity, LmStudio }
 
 impl Agent {
     /// Turns an agent id from the page into one of the four known agents.
     pub fn from_id(id: &str) -> Option<Agent> {
-        match id { "claude" => Some(Agent::Claude), "claudecode" => Some(Agent::ClaudeCode), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "lmstudio" => Some(Agent::LmStudio), _ => None }
+        match id { "claude" => Some(Agent::Claude), "claudecode" => Some(Agent::ClaudeCode), "codex" => Some(Agent::Codex), "gemini" => Some(Agent::Gemini), "antigravity" => Some(Agent::Antigravity), "lmstudio" => Some(Agent::LmStudio), _ => None }
     }
     /// The short id of the agent, as the page names it.
-    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::ClaudeCode => "claudecode", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::LmStudio => "lmstudio" } }
+    pub fn id(self) -> &'static str { match self { Agent::Claude => "claude", Agent::ClaudeCode => "claudecode", Agent::Codex => "codex", Agent::Gemini => "gemini", Agent::Antigravity => "antigravity", Agent::LmStudio => "lmstudio" } }
     /// The agent's name as shown on its card.
-    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::ClaudeCode => "Claude Code", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::LmStudio => "LM Studio" } }
+    pub fn title(self) -> &'static str { match self { Agent::Claude => "Claude desktop app", Agent::ClaudeCode => "Claude Code", Agent::Codex => "Codex", Agent::Gemini => "Gemini CLI", Agent::Antigravity => "Antigravity CLI (Gemini)", Agent::LmStudio => "LM Studio" } }
     /// The usual folder name and the settings file name.
     pub fn names(self) -> (&'static str, &'static str) {
         match self {
@@ -49,6 +53,7 @@ impl Agent {
             Agent::ClaudeCode => (".claude", ".claude.json"),
             Agent::Codex => (".codex", "config.toml"),
             Agent::Gemini => (".gemini", "settings.json"),
+            Agent::Antigravity => ("config", "mcp_config.json"),
             Agent::LmStudio => (".lmstudio", "mcp.json"),
         }
     }
@@ -68,6 +73,7 @@ impl Agent {
             Agent::ClaudeCode => (dirs::home_dir()?, ".claude.json"),
             Agent::Codex => (dirs::home_dir()?.join(".codex"), "config.toml"),
             Agent::Gemini => (dirs::home_dir()?.join(".gemini"), "settings.json"),
+            Agent::Antigravity => (dirs::home_dir()?.join(".gemini").join("config"), "mcp_config.json"),
             Agent::LmStudio => (dirs::home_dir()?.join(".lmstudio"), "mcp.json"),
         };
         let f = dir.join(file);
@@ -102,7 +108,7 @@ fn candidates(agent: Agent) -> Vec<(PathBuf, bool)> {
                 if small { if let Ok(t) = std::fs::read_to_string(&ptr) { let p = PathBuf::from(t.trim()); if p.is_absolute() { v.push((p, false)); } } }
             }
         }
-        Agent::ClaudeCode => {}
+        Agent::ClaudeCode | Agent::Antigravity => {}
         Agent::Claude => {
             if cfg!(windows) {
                 if let Some(pk) = dirs::data_local_dir().map(|d| d.join("Packages")) {
@@ -193,6 +199,10 @@ pub struct State { pub id: &'static str, pub title: &'static str, pub installed:
 /// Whether the agent is installed: its settings folder is there (Claude Code: its .claude folder or its file is).
 fn installed(agent: Agent, dir: &Path, f: &Path) -> bool {
     if agent == Agent::ClaudeCode { return dir.join(".claude").is_dir() || f.is_file(); }
+    if agent == Agent::Antigravity {
+        let g = dir.parent();
+        return dir.is_dir() || g.map(|g| g.join("antigravity-cli").is_dir() || g.join("antigravity-ide").is_dir()).unwrap_or(false);
+    }
     dir.is_dir()
 }
 
@@ -215,7 +225,7 @@ fn read_small(f: &Path) -> Result<Option<String>, String> {
 /// The new text of the settings file with our entry set (or None when it is already exactly ours).
 pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::Antigravity | Agent::LmStudio => {
             let mut v: serde_json::Value = match old.map(str::trim).filter(|t| !t.is_empty()) {
                 Some(t) => serde_json::from_str(t).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone. Fix it or use Copy instead.".to_string())?,
                 None => serde_json::json!({}),
@@ -247,7 +257,7 @@ pub fn merged(agent: Agent, old: Option<&str>, exe: &str) -> Result<Option<Strin
 /// The command our entry starts, when the file has one.
 pub fn entry_command(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::Antigravity | Agent::LmStudio => {
             let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "its settings file is not valid JSON".to_string())?;
             Ok(v.get("mcpServers").and_then(|m| m.get(NAME)).map(|e| e.get("command").and_then(|c| c.as_str()).unwrap_or("").to_string()))
         }
@@ -285,7 +295,7 @@ pub fn state(agent: Agent, exe: &str) -> State {
 /// The file's text without our entry (or None when it has none). Everything else is kept.
 pub fn without(agent: Agent, text: &str) -> Result<Option<String>, String> {
     match agent {
-        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::LmStudio => {
+        Agent::Claude | Agent::ClaudeCode | Agent::Gemini | Agent::Antigravity | Agent::LmStudio => {
             let mut v: serde_json::Value = serde_json::from_str(text).map_err(|_| "The settings file is not valid JSON, so the app leaves it alone.".to_string())?;
             let Some(m) = v.get_mut("mcpServers").and_then(|m| m.as_object_mut()) else { return Ok(None) };
             if m.remove(NAME).is_none() { return Ok(None); }
@@ -325,6 +335,8 @@ pub fn disconnect(agent: Agent) -> Result<String, String> {
 pub fn connect(agent: Agent, exe: &str) -> Result<String, String> {
     let (dir, f) = agent.place().ok_or("This computer's user folders could not be found.")?;
     if !installed(agent, &dir, &f) { return Err(format!("{} does not look installed here (no {} folder). Install it and open it once, then try again.", agent.title(), if agent == Agent::ClaudeCode { dir.join(".claude").display().to_string() } else { dir.display().to_string() })); }
+    // Antigravity may not have made its shared config folder yet: make only that one folder, inside its own .gemini.
+    if agent == Agent::Antigravity && !dir.is_dir() { std::fs::create_dir(&dir).map_err(|e| format!("cannot make Antigravity's config folder: {e}"))?; }
     let old = read_small(&f)?;
     let Some(new) = merged(agent, old.as_deref(), exe)? else { return Ok(format!("{} was already connected.", agent.title())); };
     write_with_backup(&f, old.as_deref(), &new)?;

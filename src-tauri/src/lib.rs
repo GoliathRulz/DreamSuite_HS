@@ -501,7 +501,12 @@ fn mission_save(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
 #[tauri::command]
 async fn missions_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<missions::List, String> {
     unlocked(&lk)?;
-    tauri::async_runtime::spawn_blocking(move || mission_sync(&app)).await.map_err(|e| format!("the missions read stopped: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        // An older setup's own files loose in the projects folder are moved aside first, so the hangar never asks the
+        // owner to dock them as a project (missions::tidy_leftovers moves only what is provably the app's).
+        if let Ok(ws) = workspace::Workspace::open(&chosen_root(&app)?) { let _ = missions::tidy_leftovers(&ws); }
+        mission_sync(&app)
+    }).await.map_err(|e| format!("the missions read stopped: {e}"))?
 }
 
 /// Switches every screen to another mission of this workspace.
@@ -524,9 +529,17 @@ async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
     unlocked(&lk)?;
     admin_idle(a.inner())?;
     if let Some(c) = &choices { c.check()?; if kind != "dream-street" { return Err("the guided answers are for Dream Street".into()); } }
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || make_mission(&app, &name, &purpose, &repo, &kind, choices).map(|(_, l)| l))
+        .await.map_err(|e| format!("the new mission stopped: {e}"))?
+}
+
+/// Makes a mission and picks it: the folder and card, the guided answers for Dream Street, the stack check for a
+/// starter. Shared by the New mission form and a Mission an agent asked for (after the owner's code).
+fn make_mission(app: &tauri::AppHandle, name: &str, purpose: &str, repo: &str, kind: &str, choices: Option<initiate::Choices>) -> Result<(missions::Card, missions::List), String> {
+    {
+        let app = app.clone();
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
-        let c = missions::create(&ws, &name, &purpose, &repo, &kind)?;
+        let c = missions::create(&ws, name, purpose, repo, kind)?;
         // Initiate Setup Project: the answers go into the game; with VR off (or no headset said) the VR page stays out.
         if kind == "dream-street" {
             let dir = missions::dir_of(&ws, &c.id)?;
@@ -537,8 +550,9 @@ async fn mission_create(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
         mission_save(&app, &c.id)?;
         // A starter arrives with its stack read from its files, so the harness holds it from the first precheck.
         if !c.stack.is_empty() { engine::stack_check_install(&engine::node_path()?, &missions::dir_of(&ws, &c.id)?, &allowed_tech(&app)?)?; }
-        mission_sync(&app)
-    }).await.map_err(|e| format!("the new mission stopped: {e}"))?
+        let l = mission_sync(&app)?;
+        Ok((c, l))
+    }
 }
 
 /// Moves the project that sits loose in the projects folder into its first mission, only when the owner presses it.
@@ -729,6 +743,31 @@ async fn mission_repo_open(app: tauri::AppHandle, id: String) -> Result<(), Stri
     let url = tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
         missions::repo_link(&ws, &id)
+    }).await.map_err(|e| format!("the link stopped: {e}"))??;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// Opens one of the four GitHub settings pages (labels, branches, secrets, variables) of a mission's repository.
+#[tauri::command]
+async fn mission_repo_page(app: tauri::AppHandle, id: String, page: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let a2 = app.clone();
+    let url = tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        missions::repo_page_link(&ws, &id, &page)
+    }).await.map_err(|e| format!("the link stopped: {e}"))??;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// Opens GitHub's new repository page for a mission, its name and purpose filled in and Private picked. The address is
+/// built here from the mission's card; the page names only the mission.
+#[tauri::command]
+async fn mission_repo_new(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let a2 = app.clone();
+    let url = tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        missions::repo_new_link(&ws, &id)
     }).await.map_err(|e| format!("the link stopped: {e}"))??;
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
@@ -943,6 +982,7 @@ fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
         };
     }
     if q.op == "relay" { return key_relay(app, &agent, q.id, &q.code); }
+    if q.op == "mission" { return key_mission(app, &agent, &q.action); }
     if q.op != "run" { return no("unknown request".into()); }
     let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
     let refuse = |why: &str| { key_log(app, &agent, a.id, "refused", why); no(format!("refused: {why}")) };
@@ -1021,6 +1061,66 @@ fn key_execute(app: &tauri::AppHandle, agent: &str, a: &keyhand::Action, ctx: &k
     }
 }
 
+/// A new Mission an agent asked for (request_mission): checked again here, then waiting for the owner's code, typed in
+/// the app on the ask card, or relayed through the agent when phone approvals are on. Nothing is made before that.
+fn key_mission(app: &tauri::AppHandle, agent: &str, args: &str) -> keyhand::Reply {
+    let no = |t: String| keyhand::Reply { ok: false, text: t };
+    let a = &keyhand::MISSION;
+    let refuse = |why: &str| { key_log(app, agent, a.id, "refused", why); no(format!("refused: {why}")) };
+    let scope = match keyhand::mission_parts(args).and_then(|(n, p, k)| keyhand::mission_scope(&n, &p, &k)) { Ok(s) => s, Err(e) => return refuse(&e) };
+    let (name, purpose, kind) = match keyhand::mission_parts(&scope) { Ok(x) => x, Err(e) => return refuse(&e) };
+    if let Some(why) = key_blocked(app) { return refuse(&why); }
+    let what = format!("{} Name: {name}. Kind: {kind}. Purpose: {}", a.what, if purpose.is_empty() { "(none given)" } else { &purpose });
+    let gate = app.state::<KeyGate>().inner().clone();
+    use tauri::Emitter;
+    if place::read(&settings_file(app).unwrap_or_default()).relay_ok {
+        let id = {
+            let Ok(mut g) = gate.lock() else { return no("the key gate is unavailable".into()) };
+            if g.paused.iter().any(|p| p == agent) { drop(g); return refuse("this agent is paused after three refusals; resume it in Security, Agent keys"); }
+            let id = g.open_relay(agent, a, &scope);
+            g.set_detail(id, &what, &scope);
+            id
+        };
+        key_log(app, agent, a.id, "waiting", &format!("request {id}, for a code relayed through the agent"));
+        let _ = app.emit("key-ask", id);
+        return keyhand::Reply { ok: true, text: format!("{}{id}\nRequest {id}: make a new Mission \"{name}\" ({kind})", keyhand::RELAY_MARK) };
+    }
+    let (id, rx) = {
+        let Ok(mut g) = gate.lock() else { return no("the key gate is unavailable".into()) };
+        if g.paused.iter().any(|p| p == agent) { drop(g); return refuse("this agent is paused after three refusals; resume it in Security, Agent keys"); }
+        let (id, rx) = g.open_ask(agent, a);
+        g.set_detail(id, &what, &scope);
+        (id, rx)
+    };
+    if let Some(w) = app.get_webview_window("main") { let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational)); }
+    let _ = app.emit("key-ask", id);
+    match rx.recv_timeout(keyhand::ASK_WAIT) {
+        Ok(keyhand::Answer::Yes) => {}
+        Ok(keyhand::Answer::No(why)) => return refuse(&why),
+        Err(_) => { if let Ok(mut g) = gate.lock() { g.drop_ask(id); } let _ = app.emit("key-ask", 0); return refuse("no answer in the app within 5 minutes"); }
+    }
+    if let Some(why) = key_blocked(app) { return refuse(&why); }
+    mission_from_ask(app, agent, &scope)
+}
+
+/// Makes the Mission an approved ask covers and tells the agent where it is and what to read first.
+fn mission_from_ask(app: &tauri::AppHandle, agent: &str, scope: &str) -> keyhand::Reply {
+    let a = &keyhand::MISSION;
+    let res = keyhand::mission_parts(scope).and_then(|(name, purpose, kind)| {
+        admin_idle(app.state::<AdminState>().inner())?;
+        make_mission(app, &name, &purpose, "", &kind, None)
+    });
+    match res.and_then(|(c, _)| { let ws = workspace::Workspace::open(&chosen_root(app)?)?; Ok((missions::dir_of(&ws, &c.id)?, c)) }) {
+        Ok((dir, c)) => {
+            key_log(app, agent, a.id, "done", &format!("mission {}", c.id));
+            use tauri::Emitter;
+            let _ = app.emit("missions-changed", 0);
+            keyhand::Reply { ok: true, text: format!("Mission \"{}\" is made and picked in DreamSuite. Its folder: {}\nWork in that folder. Read its CLAUDE.md (or AGENTS.md) and docs/STARTUP.md first: the start-up steps come before any other work. Pushes, pull requests and run reports go through run_key_action.", c.name, dir.display()) }
+        }
+        Err(e) => { key_log(app, agent, a.id, "failed", &e); keyhand::Reply { ok: false, text: format!("the Mission was not made: {e}") } }
+    }
+}
+
 /// A code relayed through the agent for one request: phone approvals on, the request waiting, this agent's, under 5
 /// minutes, still the same mission and branch, and the owner's code right (once). One try per request.
 fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhand::Reply {
@@ -1030,9 +1130,16 @@ fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhan
     let ask = match gate.lock().map_err(|_| "the key gate is unavailable".to_string()).and_then(|mut g| g.take_relay(id, agent)) { Ok(a) => a, Err(e) => return no(format!("refused: {e}")) };
     use tauri::Emitter;
     let _ = app.emit("key-ask", 0);
-    let Some(a) = keyhand::action(&ask.action) else { return no("unknown action".into()) };
+    let Some(a) = keyhand::any_action(&ask.action) else { return no("unknown action".into()) };
     let refuse = |why: &str| { if let Ok(mut g) = gate.lock() { g.refused(agent); } key_log(app, agent, a.id, "refused", &format!("request {id} (relayed): {why}")); no(format!("refused: {why}")) };
     if let Some(why) = key_blocked(app) { return refuse(&why); }
+    if a.id == keyhand::MISSION.id {
+        let checked = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up(code));
+        if let Err(e) = checked { return refuse(&format!("the 2FA Auth Code was not accepted ({e})")); }
+        if let Ok(mut g) = gate.lock() { g.passed(agent); }
+        key_log(app, agent, a.id, "approved", &format!("request {id}, code relayed through the agent"));
+        return mission_from_ask(app, agent, &ask.scope);
+    }
     let ctx = match key_ctx(app) { Ok(c) => c, Err(e) => return refuse(&e) };
     let scope = format!("{}|{}", ctx.project.display(), keyhand::current_branch(&ctx).unwrap_or_else(|_| "(no branch)".into()));
     if scope != ask.scope { return refuse("the mission or branch changed since the request was made; ask again"); }
@@ -1092,7 +1199,7 @@ fn app_exe() -> Result<String, String> {
 #[tauri::command]
 fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
     let exe = app_exe()?;
-    Ok([agentcfg::Agent::Claude, agentcfg::Agent::ClaudeCode, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
+    Ok([agentcfg::Agent::Claude, agentcfg::Agent::ClaudeCode, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::Antigravity, agentcfg::Agent::LmStudio].into_iter().map(|a| agentcfg::state(a, &exe)).collect())
 }
 
 /// Adds dreamsuite-keys to one agent's own settings file (agentcfg.rs): the page names the agent from a fixed list;
@@ -2173,7 +2280,75 @@ async fn admin_status(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) ->
 #[tauri::command]
 async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>) -> Result<AdminInfo, String> {
     unlocked(&lk)?;
-    let alive = { let mut g = admin_lock(a.inner())?; let up = g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }); if up.is_none() { *g = None; } up };
+    let port = admin_ensure(&app, a.inner()).await?;
+    admin_window(app, port).await
+}
+
+/// Makes the project's Admin owner now (setup wizard): the app unlocked and the vault open; starts the Admin when it
+/// is not running, makes the owner with its setup code and keeps it in the vault. Nothing for the owner to type.
+#[tauri::command]
+async fn admin_owner_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>) -> Result<String, String> {
+    unlocked(&lk)?;
+    if !app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false) { return Err("Open the key vault first: the Admin's owner is kept in it.".into()); }
+    let port = admin_ensure(&app, a.inner()).await?;
+    let a2 = app.clone();
+    match tauri::async_runtime::spawn_blocking(move || admin_owner_auto(&a2, port)).await.map_err(|e| format!("the owner setup stopped: {e}"))?? {
+        Some(_) => Ok(format!("The Admin's owner is {} and kept in your vault. The Admin signs you in by itself while the vault is open.", admin::owner_name())),
+        None => Err("This Admin already has an owner the app did not make. Sign in on the Admin page, or reset its owner (node harness/console/server.mjs --reset-owner) and press this again.".into()),
+    }
+}
+
+/// Makes the GitHub runner key (setup wizard): a fresh 2FA Auth Code first, then the app signs in to the project's
+/// Admin as the owner it keeps, makes a runner key named "GitHub", keeps it in the vault as HARNESS_KEY and hands it to
+/// the page once, for the owner to copy into GitHub's Actions secret. The page sends only the code.
+#[tauri::command]
+async fn admin_runner_key(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    let port = admin_ensure(&app, a.inner()).await?;
+    let a2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        let key = ws.project()?.display().to_string();
+        let mut o = a2.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_get(&key)
+            .ok_or("Make the Admin owner first (the step before this one).")?;
+        let (made, step) = admin::runner_key(port, &o, "GitHub")?;
+        o.last = step;
+        let vs = a2.state::<VaultState>();
+        let mut v = vs.lock().map_err(|_| "the vault is busy".to_string())?;
+        v.admin_put(&key, o)?;
+        v.put_made("HARNESS_KEY", &made)?;
+        Ok(made)
+    }).await.map_err(|e| format!("the runner key step stopped: {e}"))?
+}
+
+/// First push of the Mission on board (setup wizard): a fresh 2FA Auth Code, then the GITHUB_TOKEN from the vault
+/// pushes the project to its linked repository only while that repository is still empty (keyhand::first_push).
+/// The page sends only the code; the repository comes from the Mission's own card. Audited like an agent's push.
+#[tauri::command]
+async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    let l = mission_sync(&app)?;
+    let m = l.missions.iter().find(|m| Some(&m.card.id) == l.current.as_ref()).ok_or("No Mission is on board yet: run Set it up first.")?;
+    let repo = m.card.repo.clone().ok_or("Link the Mission's GitHub repository first (the step above).")?;
+    let (o, r) = keyhand::github_repo(&format!("https://github.com/{repo}")).ok_or("that is not a github.com repository")?;
+    let project = workspace::Workspace::open(&chosen_root(&app)?)?.project()?;
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
+        .ok_or("Your vault has no GITHUB_TOKEN yet: add your GitHub key first (the step above).")?;
+    let res = keyhand::first_push(&project, &o, &r, &key).await;
+    let secrets = vec![key.to_string()];
+    drop(key);
+    match res {
+        Ok(out) => { key_log(&app, "owner", "first_push", "done", &out); Ok(out) }
+        Err(e) => { let e = keyhand::scrub(&e, &secrets); key_log(&app, "owner", "first_push", "failed", e.lines().next().unwrap_or("")); Err(e) }
+    }
+}
+
+/// The running Admin's port, starting it for the picked mission when it is not running.
+async fn admin_ensure(app: &tauri::AppHandle, a: &AdminState) -> Result<u16, String> {
+    let app = app.clone();
+    let alive = { let mut g = admin_lock(a)?; let up = g.as_mut().and_then(|r| if r.alive() { Some(r.port) } else { None }); if up.is_none() { *g = None; } up };
     let port = match alive {
         Some(p) => p,
         None => {
@@ -2186,22 +2361,64 @@ async fn admin_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: t
                 admin::start(&node, &kit, &p, None)
             }).await.map_err(|e| format!("the Admin start stopped: {e}"))??;
             let port = run.port;
-            *admin_lock(a.inner())? = Some(run);
+            *admin_lock(a)? = Some(run);
             port
         }
     };
     if let Ok(mut w) = ADMIN_WANT.lock() { *w = Some(port); }
     if let Some(h) = app.try_state::<HealthState>() { if let Ok(mut h) = h.lock() { h.reset("admin"); } }
+    Ok(port)
+}
+
+/// Opens the Admin window on its port, signed in by the app's owner where the vault holds one.
+async fn admin_window(app: tauri::AppHandle, port: u16) -> Result<AdminInfo, String> {
     let url = format!("http://127.0.0.1:{port}/");
     if let Some(w) = app.get_webview_window("admin") { let _ = w.close(); }
+    // The owner the app made (kept in the vault) signs in first, so the window opens signed in; with the vault shut,
+    // or an owner made by hand, the window shows the Admin's own sign-in as before.
+    let a2 = app.clone();
+    let token = tauri::async_runtime::spawn_blocking(move || admin_owner_auto(&a2, port)).await.map_err(|e| format!("the Admin sign-in stopped: {e}"))?;
     let target: tauri::Url = url.parse().map_err(|e| format!("bad Admin address: {e}"))?;
-    tauri::WebviewWindowBuilder::new(&app, "admin", tauri::WebviewUrl::External(target))
+    let first = if token.as_ref().map(|t| t.is_some()).unwrap_or(false) { tauri::WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?) } else { tauri::WebviewUrl::External(target.clone()) };
+    let w = tauri::WebviewWindowBuilder::new(&app, "admin", first)
         .title("DreamSuite Admin")
         .inner_size(1280.0, 860.0)
-        .on_navigation(move |u| u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port() == Some(port))
+        .on_navigation(move |u| u.as_str() == "about:blank" || (u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port() == Some(port)))
         .build()
         .map_err(|e| format!("could not open the Admin window: {e}"))?;
-    Ok(AdminInfo { running: true, ready: true, reason: None, kit: None, setup_code: None })
+    if let Ok(Some(t)) = &token {
+        let c = tauri::webview::Cookie::build(("hc_session", t.clone())).domain("127.0.0.1").path("/").http_only(true)
+            .same_site(tauri::webview::cookie::SameSite::Strict).build();
+        let _ = w.set_cookie(c);
+        w.navigate(target).map_err(|e| format!("could not open the Admin: {e}"))?;
+    }
+    let reason = match token { Err(e) => Some(format!("Opened without signing in for you: {e}")), _ => None };
+    Ok(AdminInfo { running: true, ready: true, reason, kit: None, setup_code: None })
+}
+
+/// The Admin's owner, made and signed in by the app (Goliath, card 2026-12-13 "Yes, app makes it (vault-guarded)"):
+/// with the vault open, a new Admin (it still shows its setup code) gets an owner made here and kept in the vault, and
+/// a kept owner signs in with a fresh code. Returns the session for the Admin window, or None with the vault shut or
+/// an owner the app did not make.
+fn admin_owner_auto(app: &tauri::AppHandle, port: u16) -> Result<Option<String>, String> {
+    let open = app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false);
+    if !open { return Ok(None); }
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    let key = ws.project()?.display().to_string();
+    let setup = app.state::<AdminState>().lock().ok().and_then(|g| g.as_ref().and_then(|r| r.setup_code()));
+    let mut owner = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_get(&key);
+    if let Some(code) = setup {
+        // No owner yet: make one (an old record for this folder belongs to an Admin whose owner was reset).
+        let made = admin::make_owner(port, &code, &admin::owner_name())?;
+        app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_put(&key, made.clone())?;
+        if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(r) = g.as_mut() { r.owner_made(); } } }
+        owner = Some(made);
+    }
+    let Some(mut o) = owner else { return Ok(None) };
+    let (token, step) = admin::sign_in(port, &o)?;
+    o.last = step;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_put(&key, o)?;
+    Ok(Some(token))
 }
 
 /// Stops the project's Admin and closes its window.
@@ -2598,10 +2815,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_stop,
+            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, admin_stop,
             needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])

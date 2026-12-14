@@ -48,6 +48,7 @@
       const sb = el('button', 'ghost bay__start' + (done === all ? ' bay__start--ok' : ''), done === all ? 'Launched' : 'Start-up ' + done + '/' + all);
       sb.type = 'button'; sb.title = 'Show its launch checklist'; sb.addEventListener('click', () => { focus = m.id; drawLaunch(); $('mi-launch').scrollIntoView({ block: 'nearest' }); });
       foot.append(sb);
+      if (window.Bot) { const cb = el('button', 'ghost', 'Start Claude'); cb.type = 'button'; cb.title = 'How to start Claude (or another AI helper) on this Mission'; cb.addEventListener('click', () => window.Bot.guide('claude-start', claudeGuide(m))); foot.append(cb); }
       if (on) foot.append(el('span', 'bay__here', 'On board'));
       else { const b = el('button', 'ghost', 'Board'); b.type = 'button'; b.setAttribute('aria-label', 'Board ' + m.name); b.addEventListener('click', () => pick(m.id, m.name)); foot.append(b); }
       li.append(top, img, name, purpose, repo, foot);
@@ -65,6 +66,14 @@
     else if (!l.missions.length) say('wave', 'The hangar is empty. Launch your first mission below and I will get its bay ready.');
     else if (cur) say('thumb', (l.missions.length === 1 ? 'One ship docked. ' : l.missions.length + ' ships docked. ') + 'Every screen shows ' + cur.name + '. Board another ship to switch.');
     else say('idle', 'Pick a ship to board. Every screen then shows that mission.');
+    // The first visit to the hangar: the robot walks through it once (Goliath, 2026-12-13: "a full walkthrough on first time").
+    if (window.Bot && !window.Bot.seen('hangar') && $('mi-bays').offsetParent && !document.querySelector('dialog[open]')) {
+      window.Bot.guide('hangar', { title: 'Welcome to the hangar', pose: 'wave',
+        what: 'Each ship is a Mission: one project with its own folder, rules and GitHub home. The one On board is what every screen shows.',
+        steps: ['Board a ship to switch every screen to that Mission.', 'Start-up shows what the Mission still needs before an AI starts on it.',
+          'Start Claude shows the two things to copy so Claude works on that Mission.', 'The open bay at the end launches a new Mission.'],
+        after: 'Press the ? beside any box and I explain it again.' });
+    }
   }
 
   // The mission's GitHub repository (Goliath, 2026-12-13): a link that opens it on github.com when the card has one; the
@@ -81,11 +90,52 @@
       if (!m.repo) { const s = el('button', 'ghost bay__save', 'Save'); s.type = 'button'; s.title = 'Found in its git settings: save it on the card'; s.addEventListener('click', () => setRepo(m.id, repo)); row.append(s); }
       return row;
     }
-    const f = el('form', 'form bay__link'); const i = el('input'); i.placeholder = 'Link GitHub: owner/name'; i.maxLength = 200; i.setAttribute('aria-label', 'GitHub repository for ' + m.name);
+    const f = el('form', 'form bay__link'); const i = el('input'); i.placeholder = 'Paste its GitHub address'; i.maxLength = 200; i.setAttribute('aria-label', 'GitHub repository for ' + m.name);
     const b = el('button', 'ghost', 'Link'); b.type = 'submit';
     f.append(i, b); f.addEventListener('submit', (e) => { e.preventDefault(); setRepo(m.id, i.value); });
+    // The robot explains it the first time (Goliath, 2026-12-13: "I don't even know what to put there myself").
+    if (window.Bot) f.append(window.Bot.ask('github-link', () => githubGuide(m), 'How do I put this on GitHub?'));
     row.append(f);
     return row;
+  }
+
+  // The robot's GitHub guide for one mission: GitHub's new repository page opened with the name filled in, then paste.
+  function githubGuide(m) {
+    const open = el('button', 'go', 'Open GitHub'); open.type = 'button';
+    open.addEventListener('click', () => invoke('mission_repo_new', { id: m.id }).catch((e) => say('scan', String(e))));
+    return { title: 'Put ' + m.name + ' on GitHub', pose: 'wave',
+      what: 'GitHub keeps your project safe online and runs its checks. Its address looks like github.com/you/' + m.id + '.',
+      why: 'Your AI helper pushes its work there, and the harness checks every change before it goes in.',
+      steps: [{ text: 'Press this: GitHub opens with the name filled in and Private picked.', el: open },
+        'On GitHub, press the green Create repository button.',
+        'Copy the address from your browser\'s address bar.',
+        'Paste it in the box on this bay and press Link.'],
+      after: 'The setup wizard does the rest for the Mission on board: it sends your project up and walks you through GitHub\'s four settings.' };
+  }
+  // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste.
+  function claudeText(m) {
+    return 'You are working on my DreamSuite Mission "' + m.name + '" (id ' + m.id + ').\n'
+      + (m.purpose ? 'What it is for: ' + m.purpose + '\n' : '')
+      + 'Its folder on my computer: ' + (m.dir || 'shown on its bay in DreamSuite') + '\n'
+      + (m.repo ? 'Its GitHub repository: https://github.com/' + m.repo + '\n' : '')
+      + 'Before any work, read its CLAUDE.md (or AGENTS.md) and docs/STARTUP.md, and follow every rule in them.\n'
+      + 'Never ask me for a key or a password, and never put one in a file or a chat. When a step needs a key (push a branch, open a pull request, report a run, deploy), use the dreamsuite-keys tool: I approve it in DreamSuite with my 2FA Auth Code.\n'
+      + 'If the work needs a new Mission, ask with request_mission; I approve that with a code too.';
+  }
+  // The robot's guide to starting Claude on a mission: two things to copy, then where to paste them.
+  function claudeGuide(m) {
+    const copy = (label, text) => { const b = el('button', 'ghost', label); b.type = 'button';
+      b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { say('scan', 'Copy did not work here: select the text on the bay instead.'); } });
+      return b; };
+    return { title: 'Start Claude on ' + m.name, pose: 'thumb',
+      what: 'A Mission is like a Project in Claude: one goal, its own folder, its own rules.',
+      why: 'Claude reads the Mission\'s rules first, works in its folder, and asks DreamSuite (and you) whenever it needs a key.',
+      steps: ['Make sure Claude is connected: Agents, Connect (the setup wizard did this if Claude was installed).',
+        { text: 'Copy the instructions for this Mission.', el: copy('Copy instructions', claudeText(m)) },
+        'Claude app: make a new Project named ' + m.name + ' and paste them into its instructions. Claude Code: open the folder below and paste them as your first message.',
+        { text: 'Copy the Mission\'s folder, for Claude Code or Codex.', el: copy('Copy folder', m.dir || '') },
+        'Ask Claude: "Read the start-up checklist and tell me the first step."'],
+      after: 'Codex, Antigravity CLI and LM Studio take the same instructions.' };
   }
 
   // The launch checklist for the mission in focus (the one on board unless another bay's Start-up was pressed): each

@@ -45,11 +45,47 @@ Before the app makes anything on your computer it asks three questions:
 3. **Do you have VR?** Say no and every headset screen (the VR test yard, VR mode, the VR parts of Device review)
     stays hidden until you run **Add VR** (section 6b). The 3D views stay for everyone either way.
 
-Then the setup screen offers **Initiate Setup Project**: the guided way to make and test your first project, Dream
+Then the **setup wizard** opens, and it stays in front of the app until setup is done (section 3a).
+
+The setup screen also offers **Initiate Setup Project**: the guided way to make and test your first project, Dream
 Street (section 6a).
 
 Then it checks every file of the bundled kit against the list built into the app and starts the kit's engine. If any
 file is missing or changed, it stops and says which one; reinstall from the release page.
+
+## 3a. The setup wizard
+
+In short: one popup, five steps, the app does the work and you do only the security parts. You cannot use the rest of
+the app until it is done, and it comes back at every start while a required step is left. The robot says what each step
+is and why. The list on the left shows which steps are done.
+
+1. **Your key vault.** Make the vault (a passphrase and an authenticator app on your phone; write down the recovery
+   codes), or unlock it. Everything after this is guarded by its 2FA Auth Code.
+2. **Set up your project.** Type one 2FA Auth Code and press **Set it all up for me**. The app installs the kit, makes
+   the project, turns on its tiles, picks GitHub's machines for the checks and runs a first proof. It takes a few
+   minutes; the list underneath says what each part did.
+3. **Your Admin.** Nothing to type: the app starts the project's Admin, makes its owner (a long random password and
+   the Admin's own authenticator secret), keeps both in your vault and signs you in by itself whenever the vault is
+   open. An Admin with an owner the app did not make is left alone: sign in on its page, or reset its owner.
+4. **Your AI helpers.** Every AI helper found on this computer (Claude, Claude Code, Codex, Antigravity CLI, LM Studio)
+   gets a **Connect** button: type a fresh 2FA Auth Code and press it. Restart the helper afterwards. With none
+   installed, press Continue and connect one later from Agents.
+5. **Put it on GitHub**, in four parts:
+   - **Make the repository**: Open GitHub opens GitHub's new repository page with the name filled in and Private picked;
+     press Create repository, copy the address from your browser and paste it here.
+   - **Give the app a GitHub key**: the steps for a fine-grained token are on the page; paste it with a 2FA Auth Code
+     and it goes straight into your vault as GITHUB_TOKEN.
+   - **Send your project up**: one 2FA Auth Code. The app makes the first commit and pushes it, only into a repository
+     that is still empty on GitHub, so nothing can be overwritten. It refuses files that look like secrets (.env, private
+     keys) and checks git ignores the Admin's book first.
+   - **Four GitHub settings**: each button opens the right GitHub page. Labels: make ready-for-ci. Secrets: press Make
+     the key (a 2FA Auth Code; it takes about 30 seconds), copy it and add it as HARNESS_KEY; the page shows it once and
+     clears it after 2 minutes, and your vault keeps a copy. Variables: HARNESS_URL only if your Admin has a web address;
+     if it runs on this computer only, leave it out (DreamSuite reports runs for you; inferred from the kit's report
+     step, not yet tried on GitHub's machines). Branches: protect main and require the harness-gate check (it shows in
+     GitHub's list once a first check has run). Tick each, then **I did all four** with a 2FA Auth Code.
+
+The last page says you are all set and opens your Missions. AI roles are optional and never hold setup up.
 
 ## 4. The studio at a glance
 
@@ -627,7 +663,7 @@ it at once.
 
 > **In short:** Agents ask for one of five fixed actions, you allow it with a code, and the app uses the key so they never see it.
 
-Your agents (Claude Code, Codex, Gemini CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
+Your agents (Claude Code, Codex, Gemini CLI, Antigravity CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
 
 **The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
@@ -643,7 +679,7 @@ sends a command, a file path, an address or a key.
 
 They work on the picked mission's folder (the one Set it up makes when none is picked), on its current branch.
 
-**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI and LM Studio, each with a light:
+**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in June 2026) and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
 starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.claude.json` for Claude Code, `%USERPROFILE%\.codex\config.toml`,
@@ -678,7 +714,7 @@ refuses everything waiting and ends every 30-minute yes.
 
 **Phone approvals (away from this computer).** In short: turn it on once here, then approve an agent's push, pull
 request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for
-Claude Code, the Claude desktop app, Codex, Gemini CLI and LM Studio.
+Claude Code, the Claude desktop app, Codex, Gemini CLI, Antigravity CLI and LM Studio.
 
 1. On this computer: Security, Agent keys, **Phone approvals**. Tick "Allow approvals relayed through an agent", type a
    2FA Auth Code and press Save. It is off until you do.
@@ -828,8 +864,18 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   terminals and runs that have the project open first.
 
 - **GitHub:** every bay shows its mission's repository as a link that opens it on github.com. The app finds it in the
-  project's own git settings (`remote "origin"`) and offers **Save**, or you type owner/name in the bay, or give it
-  when you launch or dock. Only github.com is accepted, and the app builds the address itself.
+  project's own git settings (`remote "origin"`) and offers **Save**, or you paste its address in the bay, or give it
+  when you launch or dock. Only github.com is accepted, and the app builds the address itself. The **?** beside the box
+  has the robot explain it, with an **Open GitHub** button that opens GitHub's new repository page already filled in.
+- **Start Claude:** every bay has a **Start Claude** button. The robot shows two Copy buttons: the instructions for
+  that Mission (its name, folder, GitHub address, read `AGENTS.md`/`CLAUDE.md` and `docs/STARTUP.md` first, ask for keys
+  only through dreamsuite-keys, ask for a new Mission with request_mission) and its folder. In the Claude app, make a
+  Project with the Mission's name and paste the instructions; in Claude Code, Codex or Antigravity CLI, open the folder
+  and paste them as the first message. A Mission is like a Claude Project: one goal, its own folder and rules.
+- **An agent asks for a new Mission:** a connected agent can ask with `request_mission` (a name, a purpose and a kind
+  from the starter list). The ask card in the app (or a phone approval, when those are on) shows DreamSuite's own line
+  for it; the Mission is made only after your 2FA Auth Code, and the agent is told its folder.
+- **The first visit** to the hangar has the robot walk through it once.
 
 **Stack** (under the launch checklist) shows what the mission is built with. **Found in its files** lists what its
 own files name (package.json, Cargo.toml, requirements.txt, pyproject.toml, go.mod, Dockerfile, render.yaml, GitHub

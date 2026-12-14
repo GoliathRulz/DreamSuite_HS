@@ -196,6 +196,9 @@ pub struct Shown {
     pub card: Card,
     pub repo_found: Option<String>,
     pub startup: Vec<Step>,
+    /// The mission's folder on this computer, shown so the owner can open it in an agent (display only).
+    #[serde(default)]
+    pub dir: String,
 }
 
 /// The status a new mission starts with, also used when an old card has none.
@@ -285,6 +288,48 @@ fn legacy_entries(ws: &Workspace) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// LEFTOVERS FROM AN OLDER SETUP (Goliath, 2026-12-13, the hangar asked him to "dock" a project that was only the app's
+/// own files): an older build's local server step wrote serve.mjs, package.json and .harness-local/ straight into the
+/// projects folder. When every loose entry is one of those and each is provably the app's own (serve.mjs starts with
+/// the app's mark, package.json holds only a name, private, version and the app's own serve script, .harness-local
+/// holds only the app's local.json and server configs), they are moved, never deleted, to
+/// <workspace>/.dreamsuite-leftovers/<time>/. Anything else loose, or anything not provably ours, is left for the owner.
+pub fn tidy_leftovers(ws: &Workspace) -> Result<usize, String> {
+    let loose = legacy_entries(ws)?;
+    if loose.is_empty() || !loose.iter().all(|p| app_made(p)) { return Ok(0); }
+    let to = ws.root().join(".dreamsuite-leftovers").join(now().to_string());
+    fs::create_dir_all(&to).map_err(|e| format!("cannot make the leftovers folder: {e}"))?;
+    let mut n = 0;
+    for p in loose {
+        let Some(name) = p.file_name() else { continue };
+        fs::rename(&p, to.join(name)).map_err(|e| format!("cannot move {}: {e}", name.to_string_lossy()))?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Whether one loose entry of the projects folder is provably a file the app's local server step made.
+fn app_made(p: &Path) -> bool {
+    let Ok(m) = fs::symlink_metadata(p) else { return false };
+    if m.file_type().is_symlink() { return false; }
+    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let small = |f: &Path| fs::symlink_metadata(f).map(|m| m.is_file() && m.len() < 64 * 1024).unwrap_or(false);
+    match name.as_str() {
+        "serve.mjs" => small(p) && fs::read_to_string(p).map(|t| t.starts_with("// Made by DreamSuite Harness Studio (local server).")).unwrap_or(false),
+        "package.json" => small(p) && fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).map(|v| {
+            let Some(o) = v.as_object() else { return false };
+            let keys_ok = o.keys().all(|k| ["name", "private", "version", "scripts"].contains(&k.as_str()));
+            let scripts_ok = o.get("scripts").and_then(|s| s.as_object()).map(|s| !s.is_empty() && s.iter().all(|(k, v)| (k == "serve" || k == "serve:local") && v.as_str().map(|c| c == "node serve.mjs" || c.contains("127.0.0.1")).unwrap_or(false))).unwrap_or(false);
+            keys_ok && scripts_ok
+        }).unwrap_or(false),
+        ".harness-local" => m.is_dir() && fs::read_dir(p).map(|rd| rd.flatten().all(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            ["local.json", "apache-localhost.conf", "nginx-localhost.conf"].contains(&n.as_str()) && small(&e.path())
+        })).unwrap_or(false),
+        _ => false,
+    }
+}
+
 /// Builds what the Missions screen shows: every mission with its repository and start-up steps, the current pick and
 /// any loose old project.
 pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
@@ -295,7 +340,7 @@ pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
         let dir = root.join(&c.id);
         let repo_found = if c.repo.is_none() { repo_in_git(&dir) } else { None };
         let startup = startup(&dir, &c);
-        Shown { card: c, repo_found, startup }
+        Shown { card: c, repo_found, startup, dir: dunce::simplified(&dir).display().to_string() }
     }).collect();
     let current = current.filter(|c| missions.iter().any(|m| m.card.id == *c)).map(str::to_string);
     let legacy = legacy_entries(ws)?;
@@ -451,6 +496,24 @@ pub fn repo_link(ws: &Workspace, id: &str) -> Result<String, String> {
     c.repo.or_else(|| repo_in_git(&dir)).and_then(|r| repo_url(&r)).ok_or_else(|| "this mission has no GitHub repository yet".to_string())
 }
 
+/// One of the four GitHub settings pages the setup wizard opens for a mission's repository (the kit's setup page names
+/// the same four): labels, branches, secrets or variables. A fixed list, so the page can never open another address.
+pub fn repo_page_link(ws: &Workspace, id: &str, page: &str) -> Result<String, String> {
+    let tail = match page { "labels" => "/labels", "branches" => "/settings/branches", "secrets" => "/settings/secrets/actions", "variables" => "/settings/variables/actions", _ => return Err("unknown GitHub page".into()) };
+    Ok(format!("{}{tail}", repo_link(ws, id)?.trim_end_matches('/')))
+}
+
+/// GitHub's "new repository" page with this mission's name and purpose filled in and Private picked (GitHub's documented
+/// pre-fill fields name, description and visibility, github.blog changelog 2023-04-27). The owner still presses
+/// GitHub's own Create button; the app holds no right to make repositories.
+pub fn repo_new_link(ws: &Workspace, id: &str) -> Result<String, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let c = card_in(&projects(ws)?.join(id)).ok_or("that mission is not in this workspace")?;
+    let enc = |t: &str| t.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let desc: String = c.purpose.chars().filter(|ch| !ch.is_control()).take(300).collect();
+    Ok(format!("https://github.com/new?name={}&description={}&visibility=private", enc(id), enc(&desc)))
+}
+
 /// The current time in seconds since 1970, for card dates.
 fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -580,6 +643,18 @@ mod tests {
     use super::*;
 
     #[test]
+    /// The new-repository link is github.com/new with the mission's id, purpose and Private, every other byte encoded.
+    fn the_new_repository_link_fills_in_the_mission() {
+        let (d, ws) = temp("repo-new");
+        let c = create(&ws, "Dream Street", "A game & more", "", "blank").unwrap();
+        let u = repo_new_link(&ws, &c.id).unwrap();
+        assert!(u.starts_with("https://github.com/new?name="), "{u}");
+        assert!(u.contains("description=A%20game%20%26%20more") && u.ends_with("&visibility=private"), "{u}");
+        assert!(repo_new_link(&ws, "../x").is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn each_mission_gets_its_own_port_block_and_a_copied_card_is_moved() {
         let (d, ws) = temp("ports");
         let a = create(&ws, "Alpha", "", "", "blank").unwrap();
@@ -625,6 +700,30 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         let ws = Workspace::open(&d).unwrap();
         (d, ws)
+    }
+
+    #[test]
+    /// The app's own leftovers in the projects folder are moved aside; anything else keeps the dock offer.
+    fn the_apps_own_leftovers_are_moved_aside_never_deleted() {
+        let (d, ws) = temp("leftovers");
+        let p = projects(&ws).unwrap();
+        fs::write(p.join("serve.mjs"), "// Made by DreamSuite Harness Studio (local server).\nimport x from 'y';\n").unwrap();
+        fs::write(p.join("package.json"), r#"{"name":"projects","private":true,"scripts":{"serve":"node serve.mjs"}}"#).unwrap();
+        fs::create_dir_all(p.join(".harness-local")).unwrap(); fs::write(p.join(".harness-local/local.json"), "{}").unwrap();
+        assert_eq!(tidy_leftovers(&ws).unwrap(), 3);
+        assert!(legacy_entries(&ws).unwrap().is_empty());
+        let kept = fs::read_dir(ws.root().join(".dreamsuite-leftovers")).unwrap().flatten().next().unwrap().path();
+        assert!(kept.join("serve.mjs").is_file(), "moved, not deleted");
+        // A real project file among them: nothing moves.
+        fs::write(p.join("serve.mjs"), "// Made by DreamSuite Harness Studio (local server).\n").unwrap();
+        fs::write(p.join("index.html"), "<p>mine</p>").unwrap();
+        assert_eq!(tidy_leftovers(&ws).unwrap(), 0);
+        assert_eq!(legacy_entries(&ws).unwrap().len(), 2);
+        // A package.json with the owner's own script is not ours.
+        fs::remove_file(p.join("index.html")).unwrap();
+        fs::write(p.join("package.json"), r#"{"name":"x","scripts":{"serve":"node serve.mjs","build":"vite build"}}"#).unwrap();
+        assert_eq!(tidy_leftovers(&ws).unwrap(), 0);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

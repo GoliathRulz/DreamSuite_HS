@@ -61,6 +61,44 @@ pub const RELAYABLE: [&str; 3] = ["push_branch", "open_pull_request", "report_ru
 /// Finds one of the fixed agent actions by its id.
 pub fn action(id: &str) -> Option<&'static Action> { ACTIONS.iter().find(|a| a.id == id) }
 
+/// A NEW MISSION ASKED FOR BY AN AGENT (owner, 2026-12-13: "Can Claude initiate itself a Mission on DreamSuite?",
+/// answered: yes, made only after the owner's 2FA Auth Code, like a push). Not a key action: it is not in ACTIONS, so
+/// list_key_actions and run_key_action never offer it; the agent asks with request_mission. It always needs a code,
+/// typed in the app or (phone approvals on) relayed through the agent for its request number.
+pub const MISSION: Action = Action { id: "create_mission", title: "Make a new Mission", key: "", confirm: Confirm::Code,
+    what: "Makes a new Mission folder in your workspace with the name, purpose and kind below, and picks it. It touches no other Mission and uses no key." };
+
+/// Finds any action an ask can name: a key action, or the new Mission ask.
+pub fn any_action(id: &str) -> Option<&'static Action> { if id == MISSION.id { Some(&MISSION) } else { action(id) } }
+
+/// The kinds of Mission an agent may ask for: blank or one of the starter missions compiled into the app.
+pub fn mission_kinds() -> Vec<&'static str> {
+    let mut v = vec!["blank"];
+    v.extend(crate::starters_gen::STARTERS.iter().map(|(k, _)| *k));
+    v
+}
+
+/// What an agent asked for in a new Mission, checked: a name of 1 to 60 characters, a purpose of at most 300, no
+/// control characters, and a kind from mission_kinds. Returns the canonical text kept as the ask's scope.
+pub fn mission_scope(name: &str, purpose: &str, kind: &str) -> Result<String, String> {
+    let (name, purpose) = (name.trim(), purpose.trim());
+    let n = name.chars().count();
+    if n == 0 || n > 60 { return Err("the Mission name must be 1 to 60 characters".into()); }
+    if purpose.chars().count() > 300 { return Err("the purpose must be at most 300 characters".into()); }
+    if name.chars().chain(purpose.chars()).any(|c| c.is_control()) { return Err("the name and purpose may not hold control characters".into()); }
+    if !mission_kinds().contains(&kind) { return Err(format!("the kind must be one of {}", mission_kinds().join(", "))); }
+    serde_json::to_string(&serde_json::json!({ "name": name, "purpose": purpose, "kind": kind })).map_err(|e| e.to_string())
+}
+
+/// Reads back a checked Mission scope: (name, purpose, kind).
+pub fn mission_parts(scope: &str) -> Result<(String, String, String), String> {
+    let v: serde_json::Value = serde_json::from_str(scope).map_err(|_| "the Mission request could not be read".to_string())?;
+    let g = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let (n, p, k) = (g("name"), g("purpose"), g("kind"));
+    mission_scope(&n, &p, &k)?;
+    Ok((n, p, k))
+}
+
 /// An agent's name as it gave it (MCP clientInfo): shown to the user, never trusted for anything else.
 pub fn agent_name(s: &str) -> String {
     let t: String = s.chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c)).take(40).collect();
@@ -117,6 +155,10 @@ impl Gate {
         self.asks.push(Ask { id: self.next, agent: agent.into(), action: a.id.into(), title: a.title.into(), key: a.key.into(), confirm: a.confirm, what: a.what.into(), at: now_s(), relay: false, scope: String::new() });
         self.waiting.insert(self.next, tx);
         (self.next, rx)
+    }
+    /// Puts the details an ask covers on its card (what it will do) and keeps its scope, for the new Mission ask.
+    pub fn set_detail(&mut self, id: u64, what: &str, scope: &str) {
+        if let Some(a) = self.asks.iter_mut().find(|a| a.id == id) { a.what = what.into(); a.scope = scope.into(); }
     }
     /// Records an ask that waits for a code relayed through the agent (no waiter: the agent comes back with the code).
     /// `scope` is what the request covers (mission folder and branch), checked again before it runs.
@@ -336,6 +378,57 @@ async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String>
     Ok(v)
 }
 
+/// The first push of a new Mission (setup wizard, Goliath 2026-12-13: "all automatic"): only into a repository that is
+/// still EMPTY on GitHub (no branch at all), so it can never overwrite work; the push to main is refused everywhere
+/// else. Makes the first commit when the folder has none, after checking git ignores the Admin's book and the local
+/// log and that no file looks like a secret. The key rides only this child's environment, as for push_branch.
+pub async fn first_push(project: &Path, o: &str, r: &str, key: &str) -> Result<String, String> {
+    const BRANCH: &str = "main";
+    if github_get(format!("https://api.github.com/repos/{o}/{r}"), key).await?.is_null() {
+        return Err(format!("GitHub does not show {o}/{r} to your GitHub key: give the key access to that repository"));
+    }
+    let res = crate::updates::client()?.get(format!("https://api.github.com/repos/{o}/{r}/branches?per_page=1")).header("Authorization", format!("Bearer {key}"))
+        .header("Accept", "application/vnd.github+json").header("X-GitHub-Api-Version", "2022-11-28").send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    let st = res.status().as_u16();
+    let v: serde_json::Value = res.json().await.unwrap_or_default();
+    // An empty repository lists no branch (or answers 409, "Git Repository is empty"); anything else already has work.
+    let empty = (st == 200 && v.as_array().map(|a| a.is_empty()).unwrap_or(false)) || st == 409;
+    if !empty { return Err(format!("{o}/{r} already has work on GitHub: the first push goes only into an empty repository. Ask your agent to push a branch instead.")); }
+    if !project.join(".git").exists() { git(project, &["init", "-b", BRANCH])?; }
+    for p in [".harness-console/book.json", ".harness/log.txt"] {
+        let mut c = Command::new("git"); c.args(["check-ignore", "-q", p]).current_dir(project);
+        if run_child(c, &[], Duration::from_secs(30))?.0 != 0 { return Err(format!("git does not ignore {} in this project: run Set it up again so the kit adds it to .gitignore", p.split('/').next().unwrap_or(p))); }
+    }
+    let has_head = { let mut c = Command::new("git"); c.args(["rev-parse", "--verify", "-q", "HEAD"]).current_dir(project); run_child(c, &[], Duration::from_secs(30))?.0 == 0 };
+    if !has_head {
+        git(project, &["add", "-A"])?;
+        let staged = git(project, &["diff", "--cached", "--name-only"])?;
+        if let Some(bad) = staged.lines().find(|f| looks_secret(f)) { git(project, &["reset", "-q"])?; return Err(format!("{bad} looks like a secret file: move it out of the project (or add it to .gitignore) and press this again")); }
+        if staged.trim().is_empty() { return Err("the project folder has nothing to push yet: run Set it up first".into()); }
+        let named = { let mut c = Command::new("git"); c.args(["config", "user.email"]).current_dir(project); run_child(c, &[], Duration::from_secs(30))?.0 == 0 };
+        let mut args = vec![];
+        if !named { args.extend(["-c", "user.name=DreamSuite", "-c", "user.email=dreamsuite@localhost"]); }
+        args.extend(["commit", "-q", "--no-verify", "-m", "First commit, made by DreamSuite Harness Studio"]);
+        git(project, &args)?;
+    }
+    let url = format!("https://github.com/{o}/{r}.git");
+    let mut c = Command::new("git");
+    c.args(["-c", "credential.helper=", "-c", "credential.helper=!f() { echo username=x-access-token; echo \"password=$DS_PUSH_TOKEN\"; }; f",
+        "push", "--no-verify", &url, &format!("HEAD:refs/heads/{BRANCH}")]).current_dir(project);
+    let (code, out) = run_child(c, &[("DS_PUSH_TOKEN", key)], RUN_LIMIT)?;
+    if code != 0 { return Err(format!("git push failed (exit {code}):\n{out}")); }
+    if git(project, &["remote", "get-url", "origin"]).is_err() { git(project, &["remote", "add", "origin", &url])?; }
+    Ok(format!("pushed your project to github.com/{o}/{r} ({BRANCH})"))
+}
+
+/// A file name that usually holds a secret (.env files, private keys), never pushed by the first push.
+pub fn looks_secret(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    name == ".env" || (name.starts_with(".env.") && !name.ends_with(".example") && !name.ends_with(".sample"))
+        || name.ends_with(".pem") || name.ends_with(".key") || name.ends_with(".p12") || name.ends_with(".pfx")
+        || name == "id_rsa" || name == "id_ed25519" || name == "credentials.json"
+}
+
 /// Asks GitHub for the repository's default branch, so a push to it is refused.
 async fn default_branch(o: &str, r: &str, key: &str) -> Result<String, String> {
     let v = github_get(format!("https://api.github.com/repos/{o}/{r}"), key).await?;
@@ -440,6 +533,12 @@ pub fn tools_json() -> serde_json::Value {
           "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false } },
         { "name": "run_key_action", "description": "Asks DreamSuite to run one action from list_key_actions with the user's key. The user confirms it in the app, or (when the owner allows phone approvals) DreamSuite answers with a request number and the user gives you their 2FA Auth Code for it. You get the outcome and output with any key removed. Send only the action's id.",
           "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ids } }, "required": ["action"], "additionalProperties": false } },
+        { "name": "request_mission", "description": "Asks DreamSuite to make a new Mission (a project folder with the harness) in the user's workspace. Nothing is made until the user gives their 2FA Auth Code: in DreamSuite, or (when the owner allows phone approvals) DreamSuite answers with a request number and the user gives you their code for it. Use it only when the user asks for a new Mission or project.",
+          "inputSchema": { "type": "object", "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "The Mission's name, as the user said it." },
+              "purpose": { "type": "string", "maxLength": 300, "description": "One or two sentences on what it is for." },
+              "kind": { "type": "string", "enum": mission_kinds(), "description": "blank, or one of DreamSuite's starter missions." } },
+            "required": ["name", "kind"], "additionalProperties": false } },
         { "name": "approve_request", "description": "Passes the user's own 2FA Auth Code for one DreamSuite request (the number run_key_action gave). Only ever send a code the user typed to you for that request number; never guess, reuse or make one up. The code works once, for that request only.",
           "inputSchema": { "type": "object", "properties": { "request": { "type": "integer", "minimum": 1 }, "code": { "type": "string", "pattern": "^[0-9]{6}$" } }, "required": ["request", "code"], "additionalProperties": false } }
     ]})
@@ -468,7 +567,7 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
             let v = if PROTOCOLS.contains(&want) { want } else { PROTOCOLS[0] };
             ok(serde_json::json!({ "protocolVersion": v, "capabilities": { "tools": {} },
                 "serverInfo": { "name": "dreamsuite-keys", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys. You never receive a key; the user approves each action in DreamSuite Harness Studio, or gives you their 2FA Auth Code for a request number, which you pass with approve_request. Always show the user DreamSuite's request line word for word before asking for a code." }))
+                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys, and request_mission when the user asks for a new Mission (project). You never receive a key; the user approves each action in DreamSuite Harness Studio, or gives you their 2FA Auth Code for a request number, which you pass with approve_request. Always show the user DreamSuite's request line word for word before asking for a code." }))
         }
         "ping" => ok(serde_json::json!({})),
         "tools/list" => ok(tools_json()),
@@ -481,10 +580,19 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
                     let r = (out.ask)("list", "", &agent, 0, "");
                     if r.ok { ok(text(r.text, false)) } else { ok(text(format!("{}\n\n{NOT_RUNNING} {}", list_text(), r.text), false)) }
                 }
-                "run_key_action" => {
-                    let a = msg.pointer("/params/arguments/action").and_then(|n| n.as_str()).unwrap_or("");
-                    if action(a).is_none() { return ok(text(format!("unknown action {:?}; ask list_key_actions", a.chars().take(40).collect::<String>()), true)); }
-                    let r = (out.ask)("run", a, &agent, 0, "");
+                "run_key_action" | "request_mission" => {
+                    let arg = |k: &str| msg.pointer(&format!("/params/arguments/{k}")).and_then(|n| n.as_str()).unwrap_or("").to_string();
+                    let r = if name == "run_key_action" {
+                        let a = arg("action");
+                        if action(&a).is_none() { return ok(text(format!("unknown action {:?}; ask list_key_actions", a.chars().take(40).collect::<String>()), true)); }
+                        (out.ask)("run", &a, &agent, 0, "")
+                    } else {
+                        // Checked here and again in the app: the app never trusts what crossed the bridge.
+                        match mission_scope(&arg("name"), &arg("purpose"), &arg("kind")) {
+                            Ok(scope) => (out.ask)("mission", &scope, &agent, 0, ""),
+                            Err(e) => return ok(text(e, true)),
+                        }
+                    };
                     // A request waiting for a relayed code: show it on a card where the client has them; a decline there
                     // refuses it at once. Either way the code comes next, typed by the user in the chat.
                     if let Some(rest) = r.text.strip_prefix(RELAY_MARK) {
@@ -631,6 +739,36 @@ mod tests {
     }
 
     #[test]
+    /// The first push leaves out files that usually hold secrets.
+    fn the_first_push_never_takes_a_secret_looking_file() {
+        for f in [".env", "app/.env.local", "certs/site.pem", "id_rsa", "deploy.key", "x/credentials.json"] { assert!(looks_secret(f), "{f}"); }
+        for f in [".env.example", "README.md", "src/keyboard.js", "harness/HARNESS.md"] { assert!(!looks_secret(f), "{f}"); }
+    }
+
+    #[test]
+    /// An agent's new Mission ask reaches the app only with a checked name, purpose and kind, as one canonical text.
+    fn a_mission_request_is_checked_before_it_reaches_the_app() {
+        let asked = std::cell::RefCell::new(Vec::<(String, String)>::new());
+        let ask = |op: &str, a: &str, _who: &str, _n: u64, _c: &str| { asked.borrow_mut().push((op.into(), a.into())); Reply { ok: true, text: format!("{RELAY_MARK}7\nRequest 7: make a new Mission") } };
+        let mut card = |_: &str| -> Option<bool> { None };
+        let mut peer = Peer { agent: "claude-code".into(), cards: false };
+        let mut o = Out { ask: &ask, card: &mut card };
+        let call = |args: serde_json::Value| serde_json::json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"request_mission","arguments":args}});
+        for bad in [serde_json::json!({"name":"","kind":"blank"}), serde_json::json!({"name":"x".repeat(61),"kind":"blank"}),
+                    serde_json::json!({"name":"Ok","kind":"../etc"}), serde_json::json!({"name":"Bad\nname","kind":"blank"})] {
+            let r = mcp_handle(&call(bad), &mut peer, &mut o).unwrap();
+            assert_eq!(r.pointer("/result/isError").unwrap(), true);
+        }
+        assert!(asked.borrow().is_empty(), "a bad ask never reaches the app");
+        let r = mcp_handle(&call(serde_json::json!({"name":" Moon Base ","purpose":"A test","kind":"blank"})), &mut peer, &mut o).unwrap();
+        assert!(r.pointer("/result/content/0/text").unwrap().as_str().unwrap().contains("approve_request with request 7"));
+        let (op, scope) = asked.borrow()[0].clone();
+        assert_eq!(op, "mission");
+        assert_eq!(mission_parts(&scope).unwrap(), ("Moon Base".into(), "A test".into(), "blank".into()));
+        assert!(any_action("create_mission").is_some() && action("create_mission").is_none(), "not a key action");
+    }
+
+    #[test]
     fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
         let asked = std::cell::RefCell::new(Vec::<(String, String, String, String)>::new());
         let ask = |op: &str, a: &str, who: &str, _n: u64, code: &str| { asked.borrow_mut().push((op.into(), a.into(), who.into(), code.into())); Reply { ok: true, text: "done".into() } };
@@ -644,7 +782,7 @@ mod tests {
         assert!(!peer.cards);
         assert!(mcp_handle(&serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &mut peer, &mut o).is_none());
         let l = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &mut peer, &mut o).unwrap();
-        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 3);
+        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 4);
         let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
         assert_eq!(bad.pointer("/result/isError").unwrap(), true);
         assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");

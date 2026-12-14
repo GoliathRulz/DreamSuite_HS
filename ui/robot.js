@@ -127,5 +127,52 @@
     } catch (e) { /* no sound here: he stays quiet */ }
   }
 
-  window.Bot = { POSES, come, sit, setPose, chatter };
+  // THE ROBOT'S GUIDES (Goliath, 2026-12-13: "this needs to be massively dumbed down... I don't even know what to put
+  // there myself. Have the robot explain stuff like this for the first time"). One plain explanation of one thing: what
+  // it is, why it matters, and numbered steps; a step may carry a button or a box so the work is done right in the
+  // guide. It opens by itself the first time its topic comes up (seen() / mark, kept in ds.guide.<topic>) and again
+  // from the "?" beside the thing. Nothing here calls the app: the caller puts its own buttons in the steps.
+  let open = null;
+  // Whether the owner has already seen the guide for a topic.
+  function seen(topic) { try { return localStorage.getItem('ds.guide.' + topic) === '1'; } catch (e) { return false; } }
+  // Opens the guide: g = { title, what, why, steps: [text or { text, el }], done (button label), pose }.
+  function guide(topic, g) {
+    if (open) open();
+    const box = document.createElement('div'); box.className = 'botguide'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', g.title);
+    const f = figure(g.pose || 'wave', 110);
+    const body = document.createElement('div'); body.className = 'botguide__body';
+    const h = document.createElement('h2'); h.className = 'botguide__h'; h.textContent = g.title;
+    body.append(h);
+    if (g.what) { const p = document.createElement('p'); p.className = 'botguide__what'; p.textContent = g.what; body.append(p); }
+    if (g.why) { const p = document.createElement('p'); p.className = 'botguide__why'; p.textContent = g.why; body.append(p); }
+    if (g.steps && g.steps.length) {
+      const ol = document.createElement('ol'); ol.className = 'botguide__steps';
+      g.steps.forEach((st) => { const li = document.createElement('li'); const t = document.createElement('span'); t.textContent = typeof st === 'string' ? st : st.text; li.append(t); if (st && st.el) li.append(st.el); ol.append(li); });
+      body.append(ol);
+    }
+    if (g.after) { const p = document.createElement('p'); p.className = 'botguide__after'; p.textContent = g.after; body.append(p); }
+    const foot = document.createElement('div'); foot.className = 'botguide__foot';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ghost'; ok.textContent = g.done || 'Got it';
+    foot.append(ok); body.append(foot);
+    box.append(f.wrap, body);
+    document.body.append(box);
+    const stopBlink = blinker(f.img);
+    const close = () => { if (!box.isConnected) return; stopBlink(); box.remove(); document.removeEventListener('keydown', esc); open = null; try { localStorage.setItem('ds.guide.' + topic, '1'); } catch (e) { /* not kept */ } };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    ok.addEventListener('click', close);
+    document.addEventListener('keydown', esc);
+    open = close;
+    setTimeout(() => { setPose(f.img, g.pose || 'idle'); chatter(''); }, reduced() ? 0 : 500);
+    const first = box.querySelector('.botguide__steps button, .botguide__steps input'); (first || ok).focus();
+    return close;
+  }
+  // A small "?" button that opens a topic's guide again.
+  function ask(topic, g, label) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'botask'; b.textContent = '?';
+    b.setAttribute('aria-label', label || ('What is this? ' + g().title)); b.title = 'The robot explains';
+    b.addEventListener('click', () => guide(topic, g()));
+    return b;
+  }
+
+  window.Bot = { POSES, come, sit, setPose, chatter, guide, seen, ask };
 })();

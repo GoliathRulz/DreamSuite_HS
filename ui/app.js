@@ -607,7 +607,8 @@
       loadGate();
       setState('ok', 'Engine running');
       const done = s.steps.filter((x) => x.state === 'done').length;
-      const all = s.steps.length > 0 && done === s.steps.length;
+      // Your AI roles are optional (Goliath, 2026-12-13: only the security steps are the owner's): they never hold setup up.
+      const all = s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai');
       $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
       $('enter').disabled = !all;
@@ -628,6 +629,8 @@
       $('sb-ws').textContent = 'Workspace ' + s.workspace;
       if (!current) go(all ? 'home' : 'setup'); else if (current === 'home') lightLine(true);
       drawNeeds();
+      // THE REQUIRED SETUP WIZARD (wizard.js): while a required step is left, it covers the app until it is done.
+      if (window.Wizard) window.Wizard.need(s.steps); else window.DS_WIZ_STEPS = s.steps; // wizard.js loads after app.js
     } catch (err) {
       $('error').textContent = String(err);
       $('error').hidden = false;
@@ -2751,6 +2754,8 @@
       $('cn-desk').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
       $('cn-gemini').textContent = 'gemini mcp add -s user dreamsuite-keys "' + exe + '" --mcp';
       $('cn-gemini-json').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
+      // Antigravity CLI's shared config (antigravity.google/docs/cli/gcli-migration): the same mcpServers notation.
+      $('cn-agy').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
       $('cn-lms').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
     }
     // CONNECT BUTTONS (Goliath 2026-12-12): a light per agent (grey not set up, green connected, red broken with the
@@ -2821,6 +2826,7 @@
       claudecode: ['Close every Claude Code session that is running (type /exit, or close its terminal).', 'Start claude again in your mission folder. Type /mcp: dreamsuite-keys should be listed.'],
       codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
       gemini: ['Close every Gemini CLI session that is running (type /quit, or close its terminal).', 'Start gemini again. Type /mcp: dreamsuite-keys should be listed.'],
+      antigravity: ['Close every Antigravity CLI session that is running (type /quit, or close its terminal), and the Antigravity app if it is open.', 'Start agy again.'],
       lmstudio: ['Quit LM Studio fully (its icon by the clock, then Quit).', 'Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat\'s tools.'],
     };
     // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
@@ -3099,6 +3105,7 @@
     // A popped window's Open in main window: this window comes forward on that section (popout_back).
     if (listen) listen('ds-goto', (e) => { if (POPS.includes(e.payload)) go(e.payload, true); });
     window.DSOpenVault = openVault;
+    window.DS = { openVault, check, go, vaultOpen };
     $('recheck').addEventListener('click', check);
     $('runx-back').addEventListener('click', () => { const b = runBack; go(b.view, true); requestAnimationFrame(() => { $('stage').scrollTop = b.top; }); });
     wireShell();
@@ -3127,7 +3134,7 @@
       kaNow = asks[0] || null;
       if (!kaNow) { ka.hidden = true; return; }
       $('ka-agent').textContent = kaNow.agent; $('ka-title').textContent = kaNow.title.charAt(0).toLowerCase() + kaNow.title.slice(1);
-      $('ka-key').textContent = kaNow.key; $('ka-what').textContent = kaNow.what;
+      $('ka-key').textContent = kaNow.key; $('ka-key-row').hidden = !kaNow.key; $('ka-what').textContent = kaNow.what;
       $('ka-session-row').hidden = kaNow.confirm !== 'session'; $('ka-session').checked = false;
       $('ka-more').textContent = asks.length > 1 ? (asks.length - 1) + ' more waiting.' : '';
       $('ka-err').hidden = true; $('ka-code').value = '';

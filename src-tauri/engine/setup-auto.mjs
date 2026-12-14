@@ -82,6 +82,12 @@ note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner 
     note('devices', r.status === 200, r.status === 200 ? 'device review set up: ' + ((r.body.done || []).join(', ') || 'already there') + '; it needs Playwright\'s Chromium once: ' + r.body.needs : why(r));
   }
 }
+// 9b GitHub's four settings, when the owner says in the setup wizard that each is made (the kit's own "I set all four";
+// the settings live on github.com, where only the owner can make them).
+if (job.github) {
+  r = await call('POST', '/api/github', {});
+  note('github', r.status === 200, r.status === 200 ? 'GitHub\'s four settings marked made' : why(r));
+}
 // 10 The proof: the kit's own selftest, when asked for.
 if (job.proof) {
   r = await call('POST', '/api/proof', {});

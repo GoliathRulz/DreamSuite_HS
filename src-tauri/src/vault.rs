@@ -44,7 +44,21 @@ struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, Strin
     /// SHA-256 of each unused recovery code (Goliath, 2026-12-12: "a way to re-establish 2FA if something broke").
     #[serde(default)] recovery: Vec<String>,
     /// The key that seals this workspace's backups (backup.rs), hex; made on the first backup, never shown.
-    #[serde(default)] backup: String }
+    #[serde(default)] backup: String,
+    /// THE ADMIN'S OWNER, made by the app (Goliath, card 2026-12-13 "Yes, app makes it (vault-guarded)"): per project
+    /// folder, the owner's name, password and authenticator secret. Only here, so signing the Admin in takes the vault
+    /// open, which takes the owner's 2FA Auth Code plus the passphrase or Windows Hello. Never a command the window
+    /// can call.
+    #[serde(default)] admins: BTreeMap<String, AdminOwner> }
+
+/// One Admin owner the app made and signs in with.
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct AdminOwner { pub name: String, pub password: String, pub secret: String, #[serde(default)] pub last: u64 }
+
+impl Drop for AdminOwner {
+    /// Wipes the owner's password and secret from memory.
+    fn drop(&mut self) { self.password.zeroize(); self.secret.zeroize(); }
+}
 
 impl Drop for Data {
     /// Wipes the open vault's keys from memory when it is dropped.
@@ -214,7 +228,7 @@ impl Vault {
         let b32 = base32::encode(base32::Alphabet::Rfc4648 { padding: false }, secret.as_ref());
         let (shown, kept) = recovery_codes()?;
         let en = enrol_for(&b32, account, shown)?;
-        let data = Data { totp: b32, totp_last: None, keys: BTreeMap::new(), recovery: kept, backup: String::new() };
+        let data = Data { totp: b32, totp_last: None, keys: BTreeMap::new(), recovery: kept, backup: String::new(), admins: BTreeMap::new() };
         self.pending = Some(Open { key, kdf: self.kdf, salt, data, last: Instant::now() });
         Ok(en)
     }
@@ -393,6 +407,18 @@ impl Vault {
         r
     }
 
+    /// Keeps a key the app itself made (the Admin's runner key), in the same lock right after `step_up` passed: the
+    /// one caller, lib.rs admin_runner_key, checks the owner's fresh 2FA Auth Code first. Saves the vault.
+    pub fn put_made(&mut self, name: &str, value: &str) -> Result<(), String> {
+        if !valid_name(name) || value.is_empty() || value.len() > VALUE_MAX { return Err("that key cannot be kept".into()); }
+        let o = self.open.as_mut().ok_or("Open the vault first.")?;
+        if let Some(mut old) = o.data.keys.insert(name.to_string(), value.to_string()) { old.zeroize(); }
+        let o = self.open.take().unwrap();
+        let r = self.save(&o);
+        self.open = Some(o);
+        r
+    }
+
     /// Removes one key, after a fresh 2FA Auth Code, and saves the vault.
     pub fn remove(&mut self, name: &str, code: &str) -> Result<(), String> {
         self.step_up(code)?;
@@ -423,6 +449,27 @@ impl Vault {
         let raw = Zeroizing::new(hex::decode(&o.data.backup).map_err(|_| "The vault's backup key is damaged.")?);
         let arr: [u8; 32] = raw.as_slice().try_into().map_err(|_| "The vault's backup key is damaged.")?;
         Ok(Zeroizing::new(arr))
+    }
+
+    /// The Admin owner the app made for a project folder, while the vault is open. Never a command the window can call.
+    pub fn admin_get(&mut self, project: &str) -> Option<AdminOwner> {
+        self.idle_check();
+        let o = self.open.as_mut()?;
+        o.last = Instant::now();
+        o.data.admins.get(project).cloned()
+    }
+
+    /// Keeps (or updates) the Admin owner for a project folder and saves the vault; the vault must be open. Never a
+    /// command the window can call.
+    pub fn admin_put(&mut self, project: &str, owner: AdminOwner) -> Result<(), String> {
+        self.idle_check();
+        let o = self.open.as_mut().ok_or("Open the vault first: the Admin's owner is kept in it.")?;
+        o.last = Instant::now();
+        o.data.admins.insert(project.to_string(), owner);
+        let o = self.open.take().unwrap();
+        let r = self.save(&o);
+        self.open = Some(o);
+        r
     }
 
     /// For the app's own use on the user's behalf (later phases): never a command the window can call.
