@@ -29,6 +29,8 @@
     "allow-publish-check",
     "allow-publish-public",
     "allow-publish-open",
+    "allow-signing-key-status",
+    "allow-signing-key-make",
     "allow-glossary-view",
     "allow-glossary-save",
     "allow-glossary-remove",

@@ -1516,3 +1516,8 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .gl__list dt .linkish { font-weight: 600; }
 .gl__list dd { margin: 0; color: var(--quiet); }
 @media (max-width: 640px) { .gl__list { grid-template-columns: 1fr; } .gl__list dd { margin-bottom: 6px; } }
+/* Signing key for public releases (Publish card). */
+.pub__key { margin-top: 12px; border-top: 1px solid var(--edge); padding-top: 10px; }
+.pub__key summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.sk__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; align-items: end; margin-top: 8px; }
+.sk__pub { white-space: pre-wrap; word-break: break-all; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); }

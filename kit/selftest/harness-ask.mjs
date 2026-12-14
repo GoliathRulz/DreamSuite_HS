@@ -17,12 +17,12 @@ export function harnessAskSelftest(check) {
   check('ask: a Markdown file gives one answer a heading, code blocks and empty sections left out', ss.length === 1 && ss[0].title === 'Labels' && !/everything/.test(ss[0].text));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-ask-'));
   try {
-    // P-46: a project whose package.json says "type": "module" (a fresh Vite or Node project) still gets the engine.
+    // P-50: a project whose package.json says "type": "module" (a fresh Vite or Node project) still gets the engine.
     fs.mkdirSync(path.join(dir, 'esm', 'ai'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'esm', 'package.json'), '{ "type": "module" }\n');
     fs.copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ai', 'avalon.js'), path.join(dir, 'esm', 'ai', 'avalon.js'));
     const inModule = engine(path.join(dir, 'esm', 'ai', 'avalon.js'));
-    check('ask: the engine loads in a "type": "module" project too (P-46)', typeof inModule.build === 'function' && typeof inModule.ask === 'function');
+    check('ask: the engine loads in a "type": "module" project too (P-50)', typeof inModule.build === 'function' && typeof inModule.ask === 'function');
     fs.writeFileSync(path.join(dir, 'L.md'), lessons);
     fs.mkdirSync(path.join(dir, 'new'));
     fs.writeFileSync(path.join(dir, 'new', 'P-9.md'), '- **P-9. A flaky suite is fixed at its root.** Never retried until green.\n');

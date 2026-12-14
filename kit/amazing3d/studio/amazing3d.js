@@ -513,6 +513,64 @@ export function toStl(THREE, group) {
   return new Uint8Array(buf);
 }
 
+function crc32(bytes) {
+  let c, crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) { c = (crc ^ bytes[i]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; crc = (crc >>> 8) ^ c; }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+export function zipStored(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let at = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const nm = enc.encode(name), crc = crc32(data), lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(8, 0, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, at, true);
+    parts.push(new Uint8Array(lh.buffer), nm, data); central.push(new Uint8Array(ch.buffer), nm); at += 30 + nm.length + data.length;
+  }
+  const size = central.reduce((n, p) => n + p.length, 0), end = new DataView(new ArrayBuffer(22)), count = Object.keys(files).length;
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, count, true); end.setUint16(10, count, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+  const all = parts.concat(central, [new Uint8Array(end.buffer)]), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let o = 0;
+  for (const p of all) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+export function to3mf(THREE, group, name = 'Amazing3D') {
+  const v = new THREE.Vector3(), objs = [], cols = [];
+  let lo = [Infinity, Infinity, Infinity];
+  eachTriangleMesh(THREE, group, (o) => {
+    const pos = o.geometry.attributes.position, ix = o.geometry.index ? o.geometry.index.array : null, n = ix ? ix.length : pos.count;
+    const key = new Map(), pts = [], tri = [];
+    const at = (i) => { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); const p = [v.x * 1000, -v.z * 1000, v.y * 1000]; const k = p.map((x) => x.toFixed(4)).join(','); let j = key.get(k); if (j == null) { j = pts.length; key.set(k, j); pts.push(p); for (let a = 0; a < 3; a++) lo[a] = Math.min(lo[a], p[a]); } return j; };
+    for (let k = 0; k + 2 < n; k += 3) { const a = at(ix ? ix[k] : k), b = at(ix ? ix[k + 1] : k + 1), c = at(ix ? ix[k + 2] : k + 2); if (a !== b && b !== c && a !== c) tri.push(a, b, c); }
+    if (!tri.length) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material, c = m && m.color ? '#' + m.color.getHexString().toUpperCase() : '#B4B4B4';
+    let ci = cols.indexOf(c); if (ci < 0) { ci = cols.length; cols.push(c); }
+    objs.push({ name: String(o.name || 'part'), pts, tri, ci });
+  });
+  if (!objs.length) throw new Error('the model has no triangles');
+  const esc = (s) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]);
+  const f = (x) => (Math.round(x * 1000) / 1000).toString();
+  const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
+    '<metadata name="Title">' + esc(name) + '</metadata><metadata name="Application">Amazing3D</metadata>', '<resources>',
+    '<basematerials id="1">' + cols.map((c, i) => '<base name="colour ' + (i + 1) + '" displaycolor="' + c + '"/>').join('') + '</basematerials>'];
+  objs.forEach((ob, i) => {
+    xml.push('<object id="' + (i + 2) + '" type="model" name="' + esc(ob.name) + '" pid="1" pindex="' + ob.ci + '"><mesh><vertices>');
+    for (const p of ob.pts) xml.push('<vertex x="' + f(p[0] - lo[0]) + '" y="' + f(p[1] - lo[1]) + '" z="' + f(p[2] - lo[2]) + '"/>');
+    xml.push('</vertices><triangles>');
+    for (let k = 0; k < ob.tri.length; k += 3) xml.push('<triangle v1="' + ob.tri[k] + '" v2="' + ob.tri[k + 1] + '" v3="' + ob.tri[k + 2] + '"/>');
+    xml.push('</triangles></mesh></object>');
+  });
+  xml.push('</resources><build>' + objs.map((_, i) => '<item objectid="' + (i + 2) + '"/>').join('') + '</build></model>');
+  const enc = new TextEncoder();
+  return zipStored({
+    '[Content_Types].xml': enc.encode('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
+    '_rels/.rels': enc.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
+    '3D/3dmodel.model': enc.encode(xml.join('\n')),
+  });
+}
+
 export function unpackGlb(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (u8.length < 28) throw new Error('the GLB file is too short');
@@ -702,6 +760,20 @@ function boot(THREE) {
     play(id) { if (state.move && state.move.id === id) stopMove(true); startMove(id); },
     stop() { stopMove(); },
     hold(on) { stage.held = !!on; loop(); },
+    frames: new Set(),
+    redraw() { draw(); },
+    get camera() { return camera; },
+    get canvas() { return canvas; },
+    orbit(on) { if (controls) controls.enabled = !!on; },
+    get stride() { return kit.walk.stride; },
+    set stride(v) { const x = Number(v); if (x > 0 && x <= 2) kit.walk.stride = x; },
+    clock() {
+      const m = state.move; if (!m) return null;
+      if (m.mixer) { const clip = state.model?.animations?.[Number(m.id.slice(5))]; const len = clip ? clip.duration : 0; return { id: m.id, t: len ? m.mixer.time % len : 0, len }; }
+      if (m.id.startsWith('gait:')) { const g = kit.GAITS[m.id.slice(5)]; const len = g && g.rate ? 1 / g.rate : 1; return { id: m.id, t: m.t % len, len }; }
+      const mv = kit.MOVES[m.id.slice(5)]; const len = mv ? mv.len : 1;
+      return { id: m.id, t: mv && mv.loop ? m.t % len : Math.min(m.t, len), len };
+    },
   };
   document.a3dStage = stage;
   const stageSay = (what) => document.dispatchEvent(new CustomEvent('a3d:stage', { detail: { what } }));
@@ -813,6 +885,7 @@ function boot(THREE) {
       const { flash } = weather.tick(now);
       const L = LIGHTS[state.light] || LIGHTS.day;
       hemi.intensity = L.hemi + flash * 1.6;
+      for (const f of stage.frames) { try { f(dt); } catch (err) { /* the Rig workspace's own fault, never the view's */ } }
       draw();
     } : null);
     report();
@@ -848,6 +921,8 @@ function boot(THREE) {
     endDrop(); phys = null; $('phys-box').hidden = true;
     if (lands && lands.active()) { lands.close(); catcher.visible = shadowsOn() && !!catcher.parent; }
     $('body-box').hidden = true;
+    parts.vis = null; parts.pick = null; parts.list = []; parts.picking = false; partBox(); drawParts();   // the part picker lets go (PZ-167)
+    guide.g = null; guide.occ = null; guide.report = null; dropGuide(); drawGuide();
     if (state.model) scene.remove(state.model);
     for (const o of state.owned) { o.dispose(); if (o.isTexture) { o.version = 0; o.image?.close?.(); } }
     if (state.model) stageSay('release');
@@ -970,6 +1045,8 @@ function boot(THREE) {
       report();
       drawInspector(it, measure(THREE, group));
       drawDownloads(it);
+      resetParts();
+      guide.g = null; guide.occ = null; guide.report = null; dropGuide(); drawGuide();
       drawBody();
       setPhysics(it);
       drawRules();
@@ -1371,7 +1448,7 @@ function boot(THREE) {
   }
   function drawDownloads(it) {
     const box = $('insp-dl'); box.textContent = '';
-    const kinds = it.format === 'held' ? [] : (it.format === 'gltf-2' ? [['GLB', 'glb']] : []).concat([['OBJ', 'obj'], ['STL', 'stl']]);
+    const kinds = it.format === 'held' ? [] : (it.format === 'gltf-2' ? [['GLB', 'glb']] : []).concat([['OBJ', 'obj'], ['STL', 'stl'], ['3MF', '3mf']]);
     for (const [label, ext] of kinds) {
       const b = h('button', null, label); b.type = 'button'; b.dataset.format = ext;
       b.addEventListener('click', async () => {
@@ -1380,6 +1457,7 @@ function boot(THREE) {
         try {
           if (ext === 'glb') save(await glbOf(it), it.id + '.glb', 'model/gltf-binary');
           else if (ext === 'obj') save(whole(() => toObj(THREE, state.model)), it.id + '.obj', 'model/obj');
+          else if (ext === '3mf') save(whole(() => to3mf(THREE, state.model, it.name)), it.id + '.3mf', 'model/3mf');
           else save(whole(() => toStl(THREE, state.model)), it.id + '.stl', 'model/stl');
         } catch (err) {
           status('Could not make the ' + label + ' file: ' + (err && err.message ? err.message : 'unknown error') + '.', 'bad');
@@ -1389,6 +1467,129 @@ function boot(THREE) {
     }
     $('insp-dl-box').hidden = false;
   }
+
+  const parts = { list: [], pick: null, alone: false, picking: false, box: null, down: null, vis: null };
+  function partsOf(group) { const out = []; group.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position) out.push(o); }); return out; }
+  function partTris(o) { const g = o.geometry; return Math.floor((g.index ? g.index.count : g.attributes.position.count) / 3); }
+  function partBox() {
+    if (parts.box) { scene.remove(parts.box); parts.box.geometry.dispose(); parts.box.material.dispose(); parts.box = null; }
+    if (parts.pick && state.model) { parts.box = new THREE.BoxHelper(parts.pick, 0xf5c242); parts.box.name = 'a3d-part-box'; parts.box.material.depthTest = false; parts.box.renderOrder = 998; scene.add(parts.box); }
+  }
+  function partShow() {
+    if (parts.alone && parts.pick) { if (!parts.vis) parts.vis = new Map(parts.list.map((o) => [o, o.visible])); for (const o of parts.list) o.visible = o === parts.pick; }
+    else if (parts.vis) { for (const [o, v] of parts.vis) o.visible = v; parts.vis = null; }
+  }
+  function pickPart(o) { parts.pick = parts.pick === o ? null : o; if (!parts.pick) parts.alone = false; partShow(); partBox(); drawParts(); draw(); }
+  function partSave(ext) {
+    const o = parts.pick, it = state.open && state.open.it; if (!o || !it || !state.model) return;
+    const one = { updateMatrixWorld: () => state.model.updateMatrixWorld(true), traverse: (fn) => fn(o) };
+    const nm = it.id + '-' + String(o.name || 'part').replace(/[^A-Za-z0-9_.-]+/g, '-');
+    try {
+      if (ext === 'obj') save(toObj(THREE, one), nm + '.obj', 'model/obj');
+      else if (ext === 'stl') save(toStl(THREE, one), nm + '.stl', 'model/stl');
+      else save(to3mf(THREE, one, (it.name || it.id) + ', ' + (o.name || 'part')), nm + '.3mf', 'model/3mf');
+    } catch (err) { status('Could not make the part file: ' + (err && err.message ? err.message : 'unknown error') + '.', 'bad'); }
+  }
+  function drawParts() {
+    const boxEl = $('insp-parts-box'), ul = $('insp-parts'), acts = $('insp-parts-acts'); if (!boxEl) return;
+    ul.textContent = ''; acts.textContent = '';
+    if (!state.model || !parts.list.length) { boxEl.hidden = true; return; }
+    boxEl.hidden = false;
+    const tog = (label, on, fn, id) => { const b = h('button', null, label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!on)); if (id) b.id = id; b.addEventListener('click', fn); acts.appendChild(b); return b; };
+    tog(parts.picking ? 'Picking: click a part' : 'Pick in the view', parts.picking, () => { parts.picking = !parts.picking; drawParts(); }, 'parts-pick');
+    if (parts.pick) {
+      tog('Show this part alone', parts.alone, () => { parts.alone = !parts.alone; partShow(); draw(); drawParts(); }, 'parts-alone');
+      for (const [label, ext] of [['OBJ', 'obj'], ['STL', 'stl'], ['3MF', '3mf']]) { const b = tog(label + ' of this part', false, () => partSave(ext)); b.dataset.partFormat = ext; b.removeAttribute('aria-pressed'); }
+    }
+    parts.list.slice(0, 200).forEach((o, i) => {
+      const li = h('li'), b = h('button', null, (o.name || 'Part ' + (i + 1)) + ': ' + partTris(o).toLocaleString('en-US') + ' triangles');
+      b.type = 'button'; b.dataset.part = String(i); b.setAttribute('aria-pressed', String(o === parts.pick)); b.addEventListener('click', () => pickPart(o)); li.appendChild(b); ul.appendChild(li);
+    });
+    if (parts.list.length > 200) ul.appendChild(h('li', null, (parts.list.length - 200) + ' more parts not listed.'));
+  }
+  function resetParts() { if (parts.alone) { parts.alone = false; partShow(); } parts.pick = null; parts.picking = false; partBox(); parts.list = state.model ? partsOf(state.model) : []; drawParts(); }
+  const partRay = new THREE.Raycaster();
+  canvas.addEventListener('pointerdown', (e) => { parts.down = parts.picking && e.button === 0 ? [e.clientX, e.clientY] : null; });
+  canvas.addEventListener('pointerup', (e) => {
+    const d = parts.down; parts.down = null; if (!d || !parts.picking || !state.model || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 5) return;
+    const b = canvas.getBoundingClientRect(); partRay.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), camera);
+    const got = partRay.intersectObjects(parts.list.filter((o) => o.visible), false)[0];
+    if (got) { parts.pick = null; pickPart(got.object); }
+  });
+  stage.parts = { list: () => parts.list.map((o) => o.name), pick: (i) => pickPart(parts.list[i]), picked: () => (parts.pick ? parts.list.indexOf(parts.pick) : -1), alone: () => parts.alone };
+
+  const guide = { g: null, occ: null, mesh: null, frame: null, report: null };
+  function readGuide(text) {
+    const g = JSON.parse(text);
+    const num = (x) => typeof x === 'number' && Number.isFinite(x);
+    if (!g || g.frame !== 'kit' || !Array.isArray(g.box) || g.box.length !== 3 || !g.box.every((x) => num(x) && x > 0 && x < 100)) throw new Error('not a shape guide (its frame or box)');
+    if (!num(g.cell) || g.cell <= 0 || !Array.isArray(g.origin) || !g.origin.every(num) || !Array.isArray(g.dims) || !g.dims.every((x) => Number.isInteger(x) && x > 0 && x <= 256)) throw new Error('not a shape guide (its grid)');
+    const n = g.dims[0] * g.dims[1] * g.dims[2];
+    if (typeof g.fill !== 'string' || !/^[0-9a-f]*$/.test(g.fill) || g.fill.length !== 2 * Math.ceil(n / 8)) throw new Error('not a shape guide (its cells)');
+    const occ = new Uint8Array(n);   // x fastest, as the kit packs it (numpy packbits, the high bit first)
+    for (let i = 0; i < n; i++) occ[i] = (parseInt(g.fill.substr((i >> 3) * 2, 2), 16) >> (7 - (i & 7))) & 1;
+    return { g, occ };
+  }
+  function measureGuide() {
+    const { g, occ } = guide; if (!g || !state.model) return null;
+    const pts = [], v = new THREE.Vector3();
+    eachTriangleMesh(THREE, state.model, (o) => { const pos = o.geometry.attributes.position; const step = Math.max(1, Math.floor(pos.count / 20000)); for (let i = 0; i < pos.count; i += step) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); pts.push(v.x, -v.z, v.y); } });
+    if (!pts.length) return null;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pts.length; i += 3) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], pts[i + a]); hi[a] = Math.max(hi[a], pts[i + a]); }
+    const k = g.box.map((b, a) => b / Math.max(hi[a] - lo[a], 1e-9)), u = Math.exp(k.reduce((s2, x) => s2 + Math.log(x), 0) / 3);
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]], [nx, ny, nz] = g.dims;
+    let out = 0, n = 0;
+    for (let i = 0; i < pts.length; i += 3) {
+      const p = [0, 1, 2].map((a) => (pts[i + a] - c[a]) * k[a]);
+      const ix = Math.floor((p[0] - g.origin[0]) / g.cell), iy = Math.floor((p[1] - g.origin[1]) / g.cell), iz = Math.floor((p[2] - g.origin[2]) / g.cell);
+      const inside = ix >= 0 && iy >= 0 && iz >= 0 && ix < nx && iy < ny && iz < nz && occ[ix + nx * (iy + ny * iz)];
+      n++; if (!inside) out++;
+    }
+    return { stretch: k.map((x) => x / u - 1), outside: out / n, points: n, scale: k, at: c, size: hi.map((x, a) => x - lo[a]) };
+  }
+  function dropGuide() { if (guide.mesh) { scene.remove(guide.mesh); guide.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); guide.mesh = null; } }
+  function drawGuideMesh(r) {
+    dropGuide(); const { g, occ } = guide; if (!g || !r || !state.model) return;
+    const [nx, ny, nz] = g.dims, shell = [];
+    const at = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz && occ[x + nx * (y + ny * z)];
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (at(x, y, z) && (!at(x + 1, y, z) || !at(x - 1, y, z) || !at(x, y + 1, z) || !at(x, y - 1, z) || !at(x, y, z + 1) || !at(x, y, z - 1))) shell.push([x, y, z]);
+    const grp = new THREE.Group(); grp.name = 'a3d-guide';
+    const cells = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cell * 0.96, g.cell * 0.96, g.cell * 0.96), new THREE.MeshBasicMaterial({ color: 0x7fe0d6, transparent: true, opacity: 0.16, depthWrite: false }), Math.min(shell.length, 60000));
+    const m = new THREE.Matrix4();
+    shell.slice(0, 60000).forEach(([x, y, z], i) => { const kx = g.origin[0] + (x + 0.5) * g.cell, ky = g.origin[1] + (y + 0.5) * g.cell, kz = g.origin[2] + (z + 0.5) * g.cell; cells.setMatrixAt(i, m.makeTranslation(kx, kz, -ky)); });
+    const bx = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(g.box[0], g.box[2], g.box[1])), new THREE.LineBasicMaterial({ color: 0xf5c242 }));
+    bx.position.set(0, g.box[2] / 2, 0); grp.add(cells, bx);
+    grp.scale.set(1 / r.scale[0], 1 / r.scale[2], 1 / r.scale[1]); grp.position.set(r.at[0], r.at[2], -r.at[1]);
+    scene.add(grp); guide.mesh = grp;
+  }
+  function guideCmds(id) {
+    const q = String(id || '<piece>').replace(/[^A-Za-z0-9_.-]/g, '-'), K = '"$AMAZING3D_KIT"', B = '"$AMAZING3D_PYTHON"';
+    return [
+      '# the guide from the art (the carve of the art views)', 'python3 ' + K + '/tools/shapeguide.py make ' + q + '-rig/carve ' + q + '-guide.json',
+      '# a shape (TripoSG, a download) checked and locked to it', 'python3 ' + K + '/tools/shapeguide.py fit ' + q + '.glb ' + q + '-guide.json ' + q + '-guided.obj',
+      '# the PC and phone versions, the head kept, maps baked', B + ' ' + K + '/tools/gameready.py -- ' + q + '.glb ' + q + '.pc.glb --tris 60000', B + ' ' + K + '/tools/gameready.py -- ' + q + '.glb ' + q + '.phone.glb --tris 20000',
+      '# a drawing made a solid', B + ' ' + K + '/tools/svg3d.py -- drawing.svg drawing.glb --width 0.5 --depth 0.03',
+    ].join('\n');
+  }
+  function drawGuide() {
+    const boxEl = $('insp-guide-box'), acts = $('insp-guide-acts'), say = $('insp-guide-say'), cmd = $('insp-guide-cmd'); if (!boxEl) return;
+    const it = state.open && state.open.it;
+    if (!state.model || !it || it.format === 'held') { boxEl.hidden = true; return; }
+    boxEl.hidden = false; acts.textContent = '';
+    const lab = h('label', null, 'Open a guide file'); lab.className = 'a3d-file-btn'; const inp = h('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.id = 'guide-file'; inp.hidden = true; lab.appendChild(inp); acts.appendChild(lab);
+    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 4e6) { say.textContent = 'That file is too big to be a guide.'; return; } f.text().then((t) => openGuide(t), () => { say.textContent = 'Could not read that file.'; }); });
+    if (guide.g) { const b = h('button', null, 'Hide the guide'); b.type = 'button'; b.id = 'guide-off'; b.addEventListener('click', () => { guide.g = null; guide.occ = null; guide.report = null; dropGuide(); drawGuide(); draw(); }); acts.appendChild(b); }
+    const r = guide.report;
+    say.textContent = r ? 'Against the guide: ' + (100 * r.outside).toFixed(1) + '% of points outside; stretch ' + r.stretch.map((x, a) => 'xyz'[a] + ' ' + (x >= 0 ? '+' : '') + Math.round(100 * x) + '%').join(', ') + (Math.max(...r.stretch.map(Math.abs)) > 0.25 ? '. Over 25%: the wrong shape for this figure.' : r.outside > 0 ? '. The kit pulls the points outside back in (fit).' : '. It fits.') : 'Open a guide the Rig Kit made to see it over this piece and measure the piece against it.';
+    cmd.textContent = guideCmds(it.id);
+  }
+  function openGuide(text) {
+    try { const r0 = readGuide(text); guide.g = r0.g; guide.occ = r0.occ; guide.report = measureGuide(); drawGuideMesh(guide.report); }
+    catch (err) { guide.g = null; guide.occ = null; guide.report = null; dropGuide(); $('insp-guide-say').textContent = 'Not opened: ' + (err && err.message ? err.message : 'bad file') + '.'; drawGuide(); $('insp-guide-say').textContent = 'Not opened: ' + (err && err.message ? err.message : 'bad file') + '.'; return; }
+    drawGuide(); draw();
+  }
+  stage.guide = { open: (text) => openGuide(text), report: () => guide.report, shown: () => !!guide.mesh };
 
   function setBody() { if (state.body && state.model) { applyBody(THREE, state.model, state.body.c, state.body.v); draw(); rulesSoon(); } }
   function drawBody() {

@@ -6,6 +6,7 @@
  "workspaces": [
   "library",
   "build",
+  "rig",
   "author",
   "animate",
   "fit",
@@ -39,7 +40,9 @@
    "title": "The workspaces",
    "ids": [
     "library",
+    "parts",
     "build",
+    "rig",
     "author",
     "author-keep",
     "animate",
@@ -234,7 +237,7 @@
     },
     {
      "ul": [
-      "File: New working copy, Open from the library, Import a GLB into Author, Author a working copy of the open piece, Reopen an Author project, Save, Export (GLB, OBJ, STL, Original GLB from Author), Leave for the entry screen.",
+      "File: New working copy, Open from the library, Import a GLB into Author, Author a working copy of the open piece, Reopen an Author project, Save, Export (GLB, OBJ, STL, 3MF, Original GLB from Author), Leave for the entry screen.",
       "Edit: Undo, Redo (in Author), Reset the body, Fix the pose, Reset the physics, Start the cues again from their kinds.",
       "View: Fit, Grid, Wireframe, Turntable, Shadows, Full screen view, Light (Day, Dusk, Night), Toolbars, Panels, Fold or Open every inspector section, Reset the layout.",
       "Model: Kind of work, Build, Author a working copy, Materials, Library gate, Rig Kit rules for this build, Fit to Art, Versions.",
@@ -252,7 +255,7 @@
     "Open File with no piece open: Save and Export are greyed. Open a piece and look again.",
     "Open a menu, then press the right arrow key to walk to the next one."
    ],
-   "text": "Every command in the studio is in a menu, so nothing has to stay on screen to be found: File: New working copy, Open from the library, Import a GLB into Author, Author a working copy of the open piece, Reopen an Author project, Save, Export (GLB, OBJ, STL, Original GLB from Author), Leave for the entry screen. Edit: Undo, Redo (in Author), Reset the body, Fix the pose, Reset the physics, Start the cues again from their kinds. View: Fit, Grid, Wireframe, Turntable, Shadows, Full screen view, Light (Day, Dusk, Night), Toolbars, Panels, Fold or Open every inspector section, Reset the layout. Model: Kind of work, Build, Author a working copy, Materials, Library gate, Rig Kit rules for this build, Fit to Art, Versions. Animate: Play or stop the move (Play the action in Author), Stop, Signature attack, Power attack, Moves and Sound and FX, Sound and FX cues, Author a new action. Queue: Request queue (where to ask for a model), From a picture. Window: every workspace, Pop out to another screen (each pane), Put every pane back. Help: How to Use, Walkthrough, Keyboard shortcuts, Search everything, Reference sheet prompts, What's new, About Amazing3D. A greyed item cannot be used yet, for example Export with no piece open. Click a menu to open it; once one is open, moving the mouse along the bar opens the next; the arrow keys walk the bar and the items, Enter picks, Esc closes. Open File with no piece open: Save and Export are greyed. Open a piece and look again. Open a menu, then press the right arrow key to walk to the next one."
+   "text": "Every command in the studio is in a menu, so nothing has to stay on screen to be found: File: New working copy, Open from the library, Import a GLB into Author, Author a working copy of the open piece, Reopen an Author project, Save, Export (GLB, OBJ, STL, 3MF, Original GLB from Author), Leave for the entry screen. Edit: Undo, Redo (in Author), Reset the body, Fix the pose, Reset the physics, Start the cues again from their kinds. View: Fit, Grid, Wireframe, Turntable, Shadows, Full screen view, Light (Day, Dusk, Night), Toolbars, Panels, Fold or Open every inspector section, Reset the layout. Model: Kind of work, Build, Author a working copy, Materials, Library gate, Rig Kit rules for this build, Fit to Art, Versions. Animate: Play or stop the move (Play the action in Author), Stop, Signature attack, Power attack, Moves and Sound and FX, Sound and FX cues, Author a new action. Queue: Request queue (where to ask for a model), From a picture. Window: every workspace, Pop out to another screen (each pane), Put every pane back. Help: How to Use, Walkthrough, Keyboard shortcuts, Search everything, Reference sheet prompts, What's new, About Amazing3D. A greyed item cannot be used yet, for example Export with no piece open. Click a menu to open it; once one is open, moving the mouse along the bar opens the next; the arrow keys walk the bar and the items, Enter picks, Esc closes. Open File with no piece open: Save and Export are greyed. Open a piece and look again. Open a menu, then press the right arrow key to walk to the next one."
   },
   {
    "id": "toolbars",
@@ -423,6 +426,9 @@
     "glb",
     "obj",
     "stl",
+    "3mf",
+    "3d print",
+    "printing",
     "download",
     "undo",
     "redo",
@@ -437,7 +443,7 @@
      "p": "Save (Ctrl S, File, Save) saves what the workspace is working on: the Author project in Author, the cue file in Sound and FX, the body settings in Build for a character, the physics for an object or machine, the land file for a land. When there is nothing to save, Save is greyed."
     },
     {
-     "p": "Export (File, Export) downloads the open piece as GLB (Ctrl E), OBJ or STL; in Author, Export working GLB downloads the edited copy and Original GLB from Author the exact starting model. A piece's own files are also under Files in the inspector."
+     "p": "Export (File, Export) downloads the open piece as GLB (Ctrl E), OBJ, STL or 3MF (for 3D printers: each part an object with its colour, in millimetres, standing on the plate); in Author, Export working GLB downloads the edited copy and Original GLB from Author the exact starting model. A piece's own files are also under Files in the inspector."
     },
     {
      "p": "Undo and Redo (Ctrl Z, Ctrl Y) step through Author's changes. Outside Author, each panel has its own Reset (Edit, Reset the body; Reset the physics; Start the cues again from their kinds). The kit has no bin: a piece leaves the library when you take it out of assets/models/library.json."
@@ -447,7 +453,7 @@
     "Open a piece and use File, Export, OBJ.",
     "In Author, make two changes, then press Ctrl Z twice and Ctrl Y once."
    ],
-   "text": "Save (Ctrl S, File, Save) saves what the workspace is working on: the Author project in Author, the cue file in Sound and FX, the body settings in Build for a character, the physics for an object or machine, the land file for a land. When there is nothing to save, Save is greyed. Export (File, Export) downloads the open piece as GLB (Ctrl E), OBJ or STL; in Author, Export working GLB downloads the edited copy and Original GLB from Author the exact starting model. A piece's own files are also under Files in the inspector. Undo and Redo (Ctrl Z, Ctrl Y) step through Author's changes. Outside Author, each panel has its own Reset (Edit, Reset the body; Reset the physics; Start the cues again from their kinds). The kit has no bin: a piece leaves the library when you take it out of assets/models/library.json. Open a piece and use File, Export, OBJ. In Author, make two changes, then press Ctrl Z twice and Ctrl Y once."
+   "text": "Save (Ctrl S, File, Save) saves what the workspace is working on: the Author project in Author, the cue file in Sound and FX, the body settings in Build for a character, the physics for an object or machine, the land file for a land. When there is nothing to save, Save is greyed. Export (File, Export) downloads the open piece as GLB (Ctrl E), OBJ, STL or 3MF (for 3D printers: each part an object with its colour, in millimetres, standing on the plate); in Author, Export working GLB downloads the edited copy and Original GLB from Author the exact starting model. A piece's own files are also under Files in the inspector. Undo and Redo (Ctrl Z, Ctrl Y) step through Author's changes. Outside Author, each panel has its own Reset (Edit, Reset the body; Reset the physics; Start the cues again from their kinds). The kit has no bin: a piece leaves the library when you take it out of assets/models/library.json. Open a piece and use File, Export, OBJ. In Author, make two changes, then press Ctrl Z twice and Ctrl Y once."
   },
   {
    "id": "search",
@@ -527,6 +533,67 @@
    "text": "Ours is your project's pieces, listed in assets/models/library.json with their files under assets/models/; Kit rules is every lesson the Rig Kit has paid for; Lands and Surfaces are the ground. Search names, tags and notes, then pick a category. A piece opens in the view with its facts, its library gate, its tags, materials and files. A new project starts with an empty library; the studio's checks say what a piece's entry needs (its files, at least three tags, its three versions for a GLB) when one is not right. The kit carries no Free shelf of outside models, and no bin: to take a piece out, take it out of the library file. Search Ours for a creature, open it and read its library gate. Open a piece's Files section and download its GLB."
   },
   {
+   "id": "parts",
+   "title": "Parts, shape guides and game-ready versions",
+   "context": [
+    "library"
+   ],
+   "keywords": [
+    "parts",
+    "part picker",
+    "pick a part",
+    "one part",
+    "show alone",
+    "isolate",
+    "download a part",
+    "3mf",
+    "3d print",
+    "shape guide",
+    "guide",
+    "box",
+    "voxel",
+    "block-out",
+    "bounding box",
+    "stretch",
+    "game-ready",
+    "game ready",
+    "budget",
+    "triangles",
+    "pc version",
+    "phone version",
+    "uv",
+    "bake",
+    "normal map",
+    "roughness",
+    "metal",
+    "svg",
+    "drawing",
+    "logo",
+    "sign",
+    "extrude",
+    "shapeguide",
+    "gameready",
+    "svg3d"
+   ],
+   "blocks": [
+    {
+     "p": "Under the open piece in the inspector:"
+    },
+    {
+     "ul": [
+      "Parts lists every part of the piece with its triangles. Pick one from the list, or press Pick in the view and click it on the model: it is boxed in gold. Show this part alone hides the rest (press again to bring them back), and OBJ, STL or 3MF of this part downloads that part on its own, where it stands in the piece.",
+      "Shape guide and game-ready: Open a guide file reads a guide the Rig Kit made (tools/shapeguide.py make, the figure's box and a block-out of cells from the carve of its art). It is read on this machine, never sent. The guide is drawn over the piece (the box in gold, the cells in teal), and the piece is measured against it as the kit does: how far each axis would stretch to fill the box, and the share of points outside the cells. Over 25% stretch means the wrong shape for that figure; points outside are pulled back in by the kit's fit. The commands under it make the guide, lock a shape to it, make the PC and phone versions (tools/gameready.py: under the triangle budget with every point of the head kept, one UV atlas, colour, normal, roughness and metal maps baked) and turn a drawing into a solid (tools/svg3d.py: an SVG's filled shapes given depth and a rounded edge, holes and colours kept)."
+     ]
+    }
+   ],
+   "tryThis": [
+    "Open a character, press Pick in the view and click its head, then Show this part alone.",
+    "With a part picked, download its 3MF and open it in a slicer.",
+    "Copy the game-ready commands for the open piece and read the budget each one asks for."
+   ],
+   "text": "Under the open piece in the inspector: Parts lists every part of the piece with its triangles. Pick one from the list, or press Pick in the view and click it on the model: it is boxed in gold. Show this part alone hides the rest (press again to bring them back), and OBJ, STL or 3MF of this part downloads that part on its own, where it stands in the piece. Shape guide and game-ready: Open a guide file reads a guide the Rig Kit made (tools/shapeguide.py make, the figure's box and a block-out of cells from the carve of its art). It is read on this machine, never sent. The guide is drawn over the piece (the box in gold, the cells in teal), and the piece is measured against it as the kit does: how far each axis would stretch to fill the box, and the share of points outside the cells. Over 25% stretch means the wrong shape for that figure; points outside are pulled back in by the kit's fit. The commands under it make the guide, lock a shape to it, make the PC and phone versions (tools/gameready.py: under the triangle budget with every point of the head kept, one UV atlas, colour, normal, roughness and metal maps baked) and turn a drawing into a solid (tools/svg3d.py: an SVG's filled shapes given depth and a rounded edge, holes and colours kept). Open a character, press Pick in the view and click its head, then Show this part alone. With a part picked, download its 3MF and open it in a slicer. Copy the game-ready commands for the open piece and read the budget each one asks for."
+  },
+  {
    "id": "build",
    "title": "Build",
    "context": [
@@ -571,6 +638,82 @@
     "Open a character, move a body slider, then Edit, Reset the body."
    ],
    "text": "Build changes with the kind of work: A character: body sliders, a face swap and skin tones, then Save settings. Reset puts the body back. When a pose breaks a Rig Kit rule, the panel says so and Fix pose fixes it. A land: New seed, the brushes (look, raise, lower, smooth, flatten, paint), water and its level, grass and pieces (Repaint ground, Replant); Walk to stand in it (W, A, S, D); Save land file or Download GLB. An object or a complex machine: mass, collider, bounce and friction; Drop to test it; Show collider to see it; Save physics. Open a land, press New seed, then Walk and look round. Open an object, raise its bounce and press Drop. Open a character, move a body slider, then Edit, Reset the body."
+  },
+  {
+   "id": "rig",
+   "title": "Rig: bones, mirror, weights and moves",
+   "context": [
+    "rig"
+   ],
+   "keywords": [
+    "rig",
+    "rigging",
+    "skeleton",
+    "bones",
+    "joints",
+    "mirror",
+    "symmetry",
+    "add bones",
+    "tail",
+    "ears",
+    "jaw",
+    "mouth",
+    "wings",
+    "four arms",
+    "fingers",
+    "thumb",
+    "skin weights",
+    "weights",
+    "paint weights",
+    "weight brush",
+    "brush",
+    "face points",
+    "eyes",
+    "eyelids",
+    "brows",
+    "ear",
+    "nose",
+    "mouth corners",
+    "picks",
+    "size",
+    "stride",
+    "timeline",
+    "meshprep",
+    "meshblend",
+    "rigpicks",
+    "paintweights",
+    "joints.py",
+    "addbones"
+   ],
+   "blocks": [
+    {
+     "p": "Rig works on the open piece in eight steps, down the panel beside the view. The view draws its skeleton over the model, a line from each bone to its parent and a dot on each joint, and it follows every move."
+    },
+    {
+     "ol": [
+      "Stand it up: the model's height, width and depth and its skeleton, if it has one. On your build machine the Rig Kit stands any model in its own frame first (tools/meshprep.py).",
+      "The skeleton: every bone by name. Pick one and it turns white in the view; Bones shown hides or shows them. A model with no skeleton gets one guessed from its shape on your build machine (tools/joints.py).",
+      "Mirror and check: each left bone against its right twin, mirrored across the body's middle. A pair more than 3% of the height off its mirror is red in the view and listed; Copy right onto left (or left onto right) puts the side that is right onto the other in your build machine command.",
+      "Add bones: pick Tail, Ears, Jaw, Wings or Second arms, or type them, as in \"add a tail with 6 bones and ears\". The words are read here, from the Rig Kit's own fixed word list, with no AI: Understood says what it will add and Not understood says every word it did not know. Tail bones sets how many. The new bones are drawn in gold as a preview by the body's proportions; the kit places each one from the model's own points.",
+      "Fingers: how many fingers and a thumb each hand has now; 4 fingers or 3 fingers for the kit's hands. The model wears its own look for them (tools/meshblend.py), so a model with no painted art views is rigged too.",
+      "Face points: every face gets its own bones (lids, brows, mouth, nose, ears). The kit finds most of them by itself; a painted eye, or an ear that is part of the skin, it finds from points you pick. Press Pick beside a point, then click it on the model (an ear takes two clicks: its root, then its tip); Eye size sets how big the eyes are. Not on this model skips a part the model does not have. Left is the figure's own left. The points show in gold.",
+      "Skin weights: Show the weights colours each point by the bone that moves it most. Pick a bone in The skeleton to see its own weights: gold where it moves the skin fully, dark where it does not. A point no bone moves is red, and the checks line counts them: such a point stays behind when the body moves. With a bone picked, Paint it on with the brush: Add gives the patch more of that bone, Take away less, Brush sets its size and Strength how much each stroke gives. The view shows the paint at once, and no point is ever left on no bone.",
+      "Moves: play a move in the Moves panel under the view; Stride makes the walks and runs step longer or shorter, Size draws the model bigger or smaller (and stands it at that height in the Rig Kit), and the timeline runs with the move, its keys marked when the move has them."
+     ]
+    },
+    {
+     "p": "The checks line under the steps always says the bones, the mirror and the points on no bone. On your build machine is the Rig Kit command for the step; Copy the whole rig copies every step from standing it up to the skin weights. Copy the picks copies the face points and painted strokes: save them beside the model as <piece>-picks.json, and the kit turns them into its own frame (tools/rigpicks.py), gives the face points to the skin step and lays the paint onto the build after it (rig/paintweights.py). Nothing here changes the library: the rig is made on your build machine and comes back as a new version."
+    }
+   ],
+   "tryThis": [
+    "Open a character, go to Rig, then Mirror and check, and see whether every pair matches.",
+    "In Add bones, type \"a long tail with 6 bones and a mouth\", press Add, and read what it understood.",
+    "In Skin weights, show the weights, then pick the head in The skeleton and look at the neck.",
+    "In Face points, pick the left eye on the model, then copy the picks.",
+    "In Skin weights, pick a thigh in The skeleton, press Paint and brush over the hip.",
+    "In Moves, play the walk and drag Stride to 130% and Size to 80%."
+   ],
+   "text": "Rig works on the open piece in eight steps, down the panel beside the view. The view draws its skeleton over the model, a line from each bone to its parent and a dot on each joint, and it follows every move. Stand it up: the model's height, width and depth and its skeleton, if it has one. On your build machine the Rig Kit stands any model in its own frame first (tools/meshprep.py). The skeleton: every bone by name. Pick one and it turns white in the view; Bones shown hides or shows them. A model with no skeleton gets one guessed from its shape on your build machine (tools/joints.py). Mirror and check: each left bone against its right twin, mirrored across the body's middle. A pair more than 3% of the height off its mirror is red in the view and listed; Copy right onto left (or left onto right) puts the side that is right onto the other in your build machine command. Add bones: pick Tail, Ears, Jaw, Wings or Second arms, or type them, as in \"add a tail with 6 bones and ears\". The words are read here, from the Rig Kit's own fixed word list, with no AI: Understood says what it will add and Not understood says every word it did not know. Tail bones sets how many. The new bones are drawn in gold as a preview by the body's proportions; the kit places each one from the model's own points. Fingers: how many fingers and a thumb each hand has now; 4 fingers or 3 fingers for the kit's hands. The model wears its own look for them (tools/meshblend.py), so a model with no painted art views is rigged too. Face points: every face gets its own bones (lids, brows, mouth, nose, ears). The kit finds most of them by itself; a painted eye, or an ear that is part of the skin, it finds from points you pick. Press Pick beside a point, then click it on the model (an ear takes two clicks: its root, then its tip); Eye size sets how big the eyes are. Not on this model skips a part the model does not have. Left is the figure's own left. The points show in gold. Skin weights: Show the weights colours each point by the bone that moves it most. Pick a bone in The skeleton to see its own weights: gold where it moves the skin fully, dark where it does not. A point no bone moves is red, and the checks line counts them: such a point stays behind when the body moves. With a bone picked, Paint it on with the brush: Add gives the patch more of that bone, Take away less, Brush sets its size and Strength how much each stroke gives. The view shows the paint at once, and no point is ever left on no bone. Moves: play a move in the Moves panel under the view; Stride makes the walks and runs step longer or shorter, Size draws the model bigger or smaller (and stands it at that height in the Rig Kit), and the timeline runs with the move, its keys marked when the move has them. The checks line under the steps always says the bones, the mirror and the points on no bone. On your build machine is the Rig Kit command for the step; Copy the whole rig copies every step from standing it up to the skin weights. Copy the picks copies the face points and painted strokes: save them beside the model as <piece>-picks.json, and the kit turns them into its own frame (tools/rigpicks.py), gives the face points to the skin step and lays the paint onto the build after it (rig/paintweights.py). Nothing here changes the library: the rig is made on your build machine and comes back as a new version. Open a character, go to Rig, then Mirror and check, and see whether every pair matches. In Add bones, type \"a long tail with 6 bones and a mouth\", press Add, and read what it understood. In Skin weights, show the weights, then pick the head in The skeleton and look at the neck. In Face points, pick the left eye on the model, then copy the picks. In Skin weights, pick a thigh in The skeleton, press Paint and brush over the hip. In Moves, play the walk and drag Stride to 130% and Size to 80%."
   },
   {
    "id": "author",
@@ -1312,6 +1455,21 @@
   ],
   "joint": [
    "rig"
+  ],
+  "rigging": [
+   "rig"
+  ],
+  "symmetry": [
+   "mirror"
+  ],
+  "symmetric": [
+   "mirror"
+  ],
+  "weight": [
+   "weights"
+  ],
+  "skinning": [
+   "weights"
   ],
   "terrain": [
    "land"

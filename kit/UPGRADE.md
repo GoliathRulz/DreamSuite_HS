@@ -4,6 +4,35 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.15.0: Amazing3D's studio gains a Rig workspace
+
+Replace `harness/` as usual. Nothing by hand.
+
+## Version 2.14.0: a runner on a Windows PC inside WSL
+
+Replace `harness/` as usual. Nothing by hand: `runner/wsl-runner-setup.sh` and its guide in `runner/RUNNER.md` are new
+and nothing else reads them.
+
+## Version 2.13.2: the device review manual gives the selftest count 25
+
+Replace `harness/` as usual. Nothing by hand: a documentation fix only.
+
+## Version 2.13.1: Ask the harness in a "type": "module" project
+
+Replace `harness/` as usual. Nothing by hand: `bin/harness-ask.mjs` now loads its engine in a project whose package.json
+says `"type": "module"` (P-50). Roll back by restoring the old `bin/harness-ask.mjs`.
+
+## Version 2.13.0: a stopped run keeps what it finished, and gives way to the gate
+
+Replace `harness/` as usual. A stop now halts the running suites at once and every finished suite keeps its row; a
+run killed hard leaves `partial-<ref>.json` in the log folder, which the next sending run logs and sends once (P-46).
+`bin/suite-cost.mjs` gains `watchGate`, `stressBlocked` and their parts (P-47): a project with a stress mode calls
+`stressBlocked({ patterns })` before it starts, with its own list of heavy job names, and `watchGate({ onFound })` for
+the run. `HARNESS_STRESS_MEM_FLOOR_MB` sets the memory floor (4096 by default). Add
+`node harness/bin/fixed-wait-scan.mjs --base origin/main` to the pre-label chain (T-1). Prove it with
+`npm run harness:selftest`. To roll back, restore the previous `bin/precheck.mjs` and `bin/suite-cost.mjs`; the scan
+has no state to undo.
+
 ## Version 2.12.1: the device review works on a fresh project
 
 Replace `harness/` as usual: the device review's own server now serves a folder's index.html once, so a screen at

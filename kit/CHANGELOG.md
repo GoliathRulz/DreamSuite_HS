@@ -7,18 +7,125 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
-## 2.12.2, 2026-12-14
+## 2.17.0, 2026-12-14
 
-Files: sha256 f1167ca662db414d1f862ef8642e59ba8fe2a7c73da981cdc546c168c5efe5d0
+Files: sha256 f88bf92000c89612282a95c47fda589210aacf1e8003dfd3de299b03c6a31320
+
+What changed:
+- Amazing3D's studio (`amazing3d/studio/amazing3d.js`, `index.html`, `amazing3d.css`, `appbar.js`): a **3MF** download
+  (the 3MF Consortium's core format, made in the browser: one object a part with its colour, millimetres, standing on
+  the plate; File, Export, 3MF too), a **part picker** in the inspector (every part listed, one picked from the list or
+  clicked in the view, boxed, shown alone, downloaded on its own as OBJ, STL or 3MF) and **Shape guide and game-ready**
+  (a Rig Kit guide file read on this machine, drawn over the piece and the piece measured against it, and the Rig Kit
+  commands for the guide, the game-ready PC and phone versions and a drawing to 3D: Character Rig Kit PRs 73 to 75,
+  L1153 to L1155). `help-pack.js` and `amazing3d/STUDIO-GUIDE.md` (a new Parts topic) are rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.17.0). The commands need Character Rig Kit at ef4830a
+  or later.
+
+## 2.16.0, 2026-12-14
+
+Files: sha256 5d2816fa58e93b74a8c0e837529ac7377d49460682e5d6e97d6c26a777e73ac7
+
+What changed:
+- Amazing3D's **Rig** workspace (`amazing3d/studio/rig.js`) has eight steps. The new **Face points** step picks a painted
+  eye, a brow, the nose, the mouth's corners or an ear of skin on the model (an ear by its root and its tip), or skips a
+  part the model has not. **Skin weights** has a brush that paints the picked bone on or takes it away, shown at once
+  with every point's weights kept to a total of one. **Moves** has a **Size** slider (the model drawn 50% to 150%, and
+  the height the Rig Kit stands it at). **Copy the picks** gives the file the Rig Kit's `tools/rigpicks.py` reads, and
+  the commands add `tools/meshblend.py` (a model with no art views wears its own look into the rig), `rigpicks.py`,
+  `rig/skel.py --face` and `rig/paintweights.py` (Character Rig Kit PR 72, L1151 and L1152). The stage gives the
+  workspace its camera, canvas and view turning (`amazing3d/studio/amazing3d.js`); `help-pack.js` and
+  `amazing3d/STUDIO-GUIDE.md` (the Rig topic) are rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.16.0). The Rig Kit steps need Character Rig Kit at
+  445b581 or later.
+
+## 2.15.0, 2026-12-14
+
+Files: sha256 ceb9082255e3d4aeca832a0c1437170302de2c7ac6a020057c5cea7e1bceb666
+
+What changed:
+- Amazing3D's studio has a **Rig** workspace (`amazing3d/studio/rig.js`): the open piece's skeleton drawn over the
+  model (it follows every move), the mirror check the Rig Kit's `tools/addbones.py` makes (a left and right pair more
+  than 3% of the height off its mirror is marked red), bones added from a menu or from plain words read with the Rig
+  Kit's own fixed word list (no AI; every word not understood is said back), a gold preview of them by the body's
+  proportions, the fingers on each hand, a skin weights view (each point coloured by its bone, or one bone's own
+  weights, and the points no bone moves counted), the walk's stride and a timeline of the move playing. Each step
+  gives the Rig Kit command for your build machine (`tools/meshprep.py`, `tools/joints.py`, `tools/addbones.py`,
+  `rig/hands.py`, `rig/skel.py`). `amazing3d/studio/studio.js`, `studio.css`, `appbar.js`, `amazing3d.js`,
+  `index.html`, `help-pack.js`, `amazing3d/help-pack.mjs` and `amazing3d/STUDIO-GUIDE.md` (the new Rig topic) are
+  rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.15.0).
+
+## 2.14.0, 2026-12-14
+
+Files: sha256 fb7e0c8b6528a00af3526a4b85917523d0d5288d6fd777b7a2ff9423f79b8f2d
+
+What changed:
+- `runner/wsl-runner-setup.sh`: a self-hosted runner inside a WSL distro of its own on a Windows PC, ported from the
+  home project's Tower runner (its `tools/tower-runner-setup.sh`): systemd on, the Windows drives root's only, interop
+  off, the clock left to WSL, GitHub's runner app checked against its hash before unpacking, its own user with no sudo,
+  a systemd service and a weekly tidy. The registration token is read from standard input (typed hidden or piped in by
+  a program such as DreamSuite) and reaches GitHub's `config.sh` through `ACTIONS_RUNNER_INPUT_TOKEN`, never its
+  command line. For private repositories only.
+- `runner/RUNNER.md`: "A runner on your Windows PC (WSL)", from importing Canonical's checked image to
+  `HARNESS_RUNNER=own`.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.14.0).
+
+## 2.13.2, 2026-12-14
+
+Files: sha256 ae30431b77d31d71191fda862960e99cfe9ee72a714e3502bff796f15ae587ec
+
+What changed:
+- The device review's manual (`adaptive/ADAPTIVE-FRAMEWORK.md`) gives the selftest's count as 25, the number 2.12.1's
+  three new root and folder page cases made it; it still said 22. No code changes.
+
+By hand:
+- Nothing: reinstall or upgrade the kit as usual.
+
+## 2.13.1, 2026-12-14
+
+Files: sha256 6356b1159506a0fc8ea132a36408b4b4325cba219a0f7ec3c8d896721bef771c
 
 What changed:
 - Ask the harness loads its Avalon engine in a project whose package.json says `"type": "module"` (`bin/harness-ask.mjs`,
-  P-46). Node loaded `ai/avalon.js` there as a module with no exports, so `harness:ask` gave nothing and the kit
+  P-50). Node loaded `ai/avalon.js` there as a module with no exports, so `harness:ask` gave nothing and the kit
   selftest (the setup's proof step) threw "Avalon.build is not a function" before its first result. The engine is now
-  run in a fresh context when it comes back empty. The selftest checks a `"type": "module"` project. Rule P-46, 154 rules.
+  run in a fresh context when it comes back empty. The selftest checks a `"type": "module"` project. Rule P-50, 159 rules.
 
 By hand:
 - Nothing: reinstall or upgrade the kit as usual. Roll back by restoring `bin/harness-ask.mjs`.
+
+## 2.13.0, 2026-12-14
+
+Files: sha256 9189212bf151ac2ca2752d57b84aeb738751ee7031373f3a21d5ae2941425cd9
+
+What changed:
+- A stopped run keeps every suite it finished, and stops at once (LESSONS.md P-46): a stop halts the running suites
+  (each a stop from outside, neither a pass nor a fail), a suite waiting for idle cores stops waiting, and
+  `bin/precheck.mjs` writes `partial-<ref>.json` after each suite ends; the next sending run logs and sends a leftover
+  once (`haltSuites`, `partialOf`, `adoptPartials`).
+- A local run on the gate's machine gives way to the gate and to heavy jobs (P-47): `bin/suite-cost.mjs` gains
+  `watchGate` (a gate job looked for every 30 s for the whole run), `stressBlocked` (a gate job, a heavy job from the
+  project's list, memory under `HARNESS_STRESS_MEM_FLOOR_MB`, 4096 by default), `gateJobs`, `heavyJobs`,
+  `memAvailableMB`, `procCmdlines`, and `waitIdle({ stopped })`.
+- `bin/fixed-wait-scan.mjs` (T-1 extended): a branch adds no fixed sleep within three lines after a resize or a
+  navigation; it reads the diff only.
+- New rules P-48 (a carrier stacked on another merges its base each time the base's lessons change), P-49 (a run says
+  its own end, never through the session watching it) and T-40 (a check that needs a page's frames to move on is a
+  needs-idle suite). Each new rule names its public RHE rule (T-2, P-13, P-14, P-17, P-19); the kit's own ids differ.
+  157 rules.
+
+By hand:
+- Add `node harness/bin/fixed-wait-scan.mjs --base origin/main` to the pre-label chain. A project with a stress mode
+  calls `stressBlocked` before it and `watchGate` during it (`UPGRADE.md`, version 2.13.0).
 
 ## 2.12.1, 2026-12-13
 

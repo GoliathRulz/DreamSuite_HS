@@ -408,7 +408,7 @@ mod tests {
     fn test_key() -> (String, impl Fn(&[u8]) -> String) {
         use base64::Engine;
         let b = base64::engine::general_purpose::STANDARD;
-        let kp = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519).unwrap();
+        let kp = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
         let pk = b.encode(kp.pk.to_box().unwrap().to_string());
         let sk = kp.sk;
         (pk, move |data: &[u8]| {

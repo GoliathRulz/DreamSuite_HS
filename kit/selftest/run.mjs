@@ -593,6 +593,31 @@ try {
       }
       ok(C.needsIdleOf('{"suites":["check:a"]}').join() === 'check:a' && C.needsIdleOf('["check:b"]').join() === 'check:b' && C.needsIdleOf('nonsense').length === 0 && C.needsIdleOf(null).length === 0, 'the needs-idle list reads as an object or a list, and nothing from nonsense');
     }
+    {
+      // P-47: the stress guard and the gate watch read the process table and the free memory; P-46: a stopping run ends the idle wait
+      const procs = [{ pid: 5, cmd: '/home/runner/bin/Runner.Worker spawnclient 1 2' }, { pid: 6, cmd: '/opt/blender/blender -b a.blend' }];
+      const why = C.stressBlocked({ patterns: ['(^|[\\\\/ ])blender( |$)'], floorMB: 4096, read: () => procs, mem: () => 1024, self: 1 });
+      const none = C.stressBlocked({ patterns: [], floorMB: 4096, read: () => [], mem: () => 8192, self: 1 });
+      ok(why.length === 3 && !none.length && C.gateJobs(() => procs, 5).length === 0 && C.memAvailableMB('MemAvailable: 1048576 kB') === 1024,
+        'a stress run names each reason it may not start: a gate job, a heavy job, memory under the floor (P-47)');
+      let seenJobs = null;
+      const w = C.watchGate({ everyMs: 5, find: () => procs.slice(0, 1), onFound: (j) => { seenJobs = j; } });
+      w.stop();
+      const stopped = await C.waitIdle('check:x', { sample: async () => 0, maxMs: 3600e3, stopped: () => true });
+      ok(seenJobs && seenJobs[0].pid === 5 && C.watchGate({ env: { HARNESS_GATE_WATCH: '0' } }).off && stopped.stopped && stopped.gaveUp,
+        'the gate watch says the first gate job it sees, and a stopping run ends the idle wait at once (P-46, P-47)');
+      const PC = await import('../bin/precheck.mjs');
+      const h = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-part-'));
+      try {
+        const run = { ref: 'ab12', started: new Date(Date.now() - 5000).toISOString(), why: 'named', result: 'running', suites: [] };
+        fs.writeFileSync(PC.partialFile(h, 'ab12'), JSON.stringify(PC.partialOf(run, [{ s: 'check:a', r: 'pass' }, null])));
+        fs.writeFileSync(PC.partialFile(h, 'cd34'), JSON.stringify(PC.partialOf(Object.assign({}, run, { ref: 'cd34' }), [])));
+        fs.writeFileSync(path.join(h, 'runs.jsonl'), JSON.stringify({ ref: 'cd34' }) + '\n');
+        const got = PC.adoptPartials(h);
+        ok(got.length === 1 && got[0].result === 'cancelled' && got[0].suites.length === 1 && run.result === 'running' && PC.adoptPartials(h).length === 0 && PC.haltSuites() === 0,
+          'a run stopped hard leaves what it finished, logged once by the next run and never twice (P-46)');
+      } finally { fs.rmSync(h, { recursive: true, force: true }); }
+    }
     ok(C.WATCH_MS <= 250 && C.WATCH_MS < C.SAMPLE_MS, 'the watcher reads the running suite at least four times a second, so a short suite is metered');
     const est = C.estimate(['check:a', 'check:b', 'check:c'], new Map([['check:a', 600], ['check:b', 1200]]), new Map([['check:a', { cpuSec: 1200 }]]));
     ok(est.minutes === 30 && est.cpuMinutes === 20 && est.unknown === 1 && !C.overEstimate(2250, { ...est, whole: true }) && C.overEstimate(2251, { ...est, whole: true }) && !C.overEstimate(9999, { sec: 30 }),
@@ -717,6 +742,18 @@ try {
     const extra = find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;']), { gateFiles: L.gatePaths('ci/,scripts/check-') });
     ok(extra.found.length === 1 && !find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;'])).found.length,
       'a project adds its own gate folders by path prefix, and only then is a limit there read');
+    // T-1: an added fixed sleep after a resize or a navigation is named; one already there is left (the markers are built
+    // in pieces, so this file is never itself read as one)
+    const FW = await import('../bin/fixed-wait-scan.mjs');
+    const RS = 'await cdp.send("Emulation.setDevice' + 'MetricsOverride", m);', SL = 'await sle' + 'ep(500);', GO = 'await page.go' + 'to(url);';
+    const hunk = (file, lines) => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1,3 +1,4 @@\n` + lines.join('\n') + '\n';
+    const addedAfter = FW.findWaits(FW.parseDiff(hunk('tools/check-a.mjs', [' ' + RS, '+' + SL])));
+    const navAdded = FW.findWaits(FW.parseDiff(hunk('tools/check-b.mjs', ['+' + GO, ' const x = 1;', ' ' + SL])));
+    const old = FW.findWaits(FW.parseDiff(hunk('tools/check-c.mjs', [' ' + RS, ' ' + SL, '+const y = 2;'])));
+    const far = FW.findWaits(FW.parseDiff(hunk('tools/check-d.mjs', ['+' + RS, '+a();', '+b();', '+c();', '+' + SL])));
+    const doc = FW.findWaits(FW.parseDiff(hunk('docs/HOW.md', ['+' + RS, '+' + SL])));
+    ok(addedAfter.length === 1 && navAdded.length === 1 && !old.length && !far.length && !doc.length && /rule T-1/.test(FW.words(addedAfter)) && /No fixed sleep/.test(FW.words([])),
+      'a fixed sleep added after a resize, or a navigation added before one, is named; one already there, one past three lines and a doc are not');
     const D = await import('../bin/decision-log.mjs');
     const tf = path.join(temp, 'decisions', 'run.tsv');
     D.add(tf, ['merge', 'label #12', 'its precheck passed', 'run 41', '=green'], new Date('2026-11-18T10:00:00Z'));

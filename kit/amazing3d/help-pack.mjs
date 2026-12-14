@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const GUIDE = 'STUDIO-GUIDE.md';
 export const PACK = 'studio/help-pack.js';
-export const WORKSPACES = ['library', 'build', 'author', 'animate', 'fit', 'versions', 'queue', 'picture'];
+export const WORKSPACES = ['library', 'build', 'rig', 'author', 'animate', 'fit', 'versions', 'queue', 'picture'];
 export const SYNONYMS = {
   delete: ['bin'], remove: ['bin'], trash: ['bin'], erase: ['bin'], recycle: ['bin'],
   download: ['export', 'files'], keep: ['save'], store: ['save'],
@@ -19,7 +19,7 @@ export const SYNONYMS = {
   mobile: ['phone'], iphone: ['phone'], ipad: ['tablet'], desktop: ['pc'], computer: ['pc'],
   hotkey: ['shortcuts', 'keys'], hotkeys: ['shortcuts', 'keys'], keyboard: ['keys', 'shortcuts'],
   monitor: ['screen'], monitors: ['screens'], undock: ['pop'], detach: ['pop'],
-  bones: ['rig'], skeleton: ['rig'], joint: ['rig'],
+  bones: ['rig'], skeleton: ['rig'], joint: ['rig'], rigging: ['rig'], symmetry: ['mirror'], symmetric: ['mirror'], weight: ['weights'], skinning: ['weights'],
   terrain: ['land'], landscape: ['land'], ground: ['land'], map: ['land'],
   car: ['machine'], vehicle: ['machine'], robot: ['machine'],
   noise: ['sound'], audio: ['sound'], sfx: ['sound'], particles: ['effects'], vfx: ['effects'],

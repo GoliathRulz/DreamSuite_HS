@@ -238,6 +238,7 @@
     pubLast = s.last || null; pubOn = !!s.offered;
     $('pub-card').hidden = !s.offered;
     $('pub-where').textContent = s.offered ? s.repo + ' to ' + s.public : '';
+    skLoad();
     $('pub-last').textContent = s.last ? 'Last public release: ' + s.last.version + ', ' + ago(new Date(s.last.at * 1000).toISOString()) + '.' : 'Nothing published yet.';
     if (mcLast !== null) missionDraw(mcLast);
   }
@@ -253,11 +254,34 @@
     $('pub-ver').textContent = c.version;
     $('pub-go-form').hidden = !c.ready;
   }
+  // SIGNING KEYS (lib.rs signing_key_status / signing_key_make): the key's names and, once made, its public half.
+  async function skLoad() {
+    let k; try { k = await invoke('signing_key_status'); } catch (x) { return; }
+    if (!$('sk-kn').value) $('sk-kn').value = k.key_name;
+    if (!$('sk-pn').value) $('sk-pn').value = k.pass_name;
+    $('sk-done').hidden = !k.pubkey; $('sk-pub').textContent = k.pubkey || '';
+  }
+  // Hooks up the signing key section of the Publish card.
+  function wireSigning() {
+    const say = (t) => { $('sk-msg').textContent = t || ''; };
+    const open = (which) => (e) => { e.preventDefault(); invoke('publish_open', { which }).catch((x) => say(String(x))); };
+    $('sk-new').onclick = open('new'); $('sk-token').onclick = open('token'); $('sk-secrets').onclick = open('secrets');
+    $('sk-copy').onclick = async () => { try { await navigator.clipboard.writeText($('sk-pub').textContent); say('The public key is copied.'); } catch (x) { say('Select the key above and copy it.'); } };
+    $('sk-form').onsubmit = async (e) => {
+      e.preventDefault(); const b = $('sk-go'); b.disabled = true; say('Making the key and sealing it to GitHub. This takes a few seconds.');
+      try {
+        const r = await invoke('signing_key_make', { keyName: $('sk-kn').value.trim(), passName: $('sk-pn').value.trim(), password: $('sk-pw').value, again: $('sk-pw2').value, code: $('sk-code').value.trim() });
+        say(r); if (window.Bot) window.Bot.come('cheer', 'Key made and locked away on GitHub.', { kind: 'install', always: true });
+        await skLoad(); $('sk-done').scrollIntoView({ block: 'nearest' });
+      } catch (x) { say(String(x)); } finally { $('sk-pw').value = ''; $('sk-pw2').value = ''; $('sk-code').value = ''; b.disabled = false; }
+    };
+  }
   // Hooks up the Publish to public card.
   function wirePublish() {
     if (!$('pub-card')) return;
     const msg = (t) => { $('pub-msg').textContent = t || ''; };
     $('pub-new').onclick = (e) => { e.preventDefault(); invoke('publish_open', { which: 'new' }).catch((x) => msg(String(x))); };
+    wireSigning();
     $('pub-check').onclick = async () => {
       msg('Checking. The full local check can take a few minutes.'); $('pub-check').disabled = true; $('pub-go-form').hidden = true;
       try { const c = await invoke('publish_check'); pubSteps(c); msg(c.ready ? 'Every check passed. Type a 2FA Auth Code to publish ' + c.version + '.' : 'Fix the held checks, then run them again.'); }

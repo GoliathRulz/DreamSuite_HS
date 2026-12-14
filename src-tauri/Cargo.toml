@@ -46,6 +46,12 @@ tauri-plugin-autostart = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy"] }
 minisign-verify = "0.3"
 base64 = "0.22"
+# Signing keys for public releases (signkey.rs), made in the app the same way as tauri-cli 2.13's `signer generate`,
+# which locks minisign 0.10.0 (Ed25519 keys; 0.10.1 makes post-quantum keys by default, which the updater cannot read) ("Careful with updating minisign, often broke our updater signatures"). Also signs with a
+# throwaway key in the install tests.
+minisign = "=0.10.0"
+# GitHub's repository secrets are sent sealed to the repository's public key (libsodium sealed box, GitHub's docs).
+crypto_box = { version = "0.9", features = ["seal"] }
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
 dirs = "7"
@@ -53,8 +59,6 @@ toml_edit = "0.25"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 
 [dev-dependencies]
-# Signs with a throwaway key inside tests only, so the install path is tested end to end.
-minisign = "0.11"
 
 [profile.release]
 codegen-units = 1

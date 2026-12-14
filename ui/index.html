@@ -181,6 +181,33 @@
               <button type="submit" id="pub-go">Publish <span id="pub-ver"></span></button>
             </form>
             <p class="hint" id="pub-last"></p>
+            <details class="pub__key" id="sk">
+              <summary>Signing key for public releases</summary>
+              <p class="tl">In short: for a desktop app released from the public repository. The app makes the key, puts it on GitHub as two secrets and keeps a copy in your vault. No PowerShell, nothing on the clipboard.</p>
+              <ol class="pub__how">
+                <li><b>You do once, on GitHub:</b> the public repository must exist (<a href="#" id="sk-new">open GitHub's form filled in</a>).</li>
+                <li><b>You do once, on GitHub:</b> let your GitHub token manage that repository's secrets. <a href="#" id="sk-token">Open token settings</a>, edit the token in the vault, add the public repository under <i>Repository access</i>, set <i>Repository permissions</i>, <i>Secrets</i>, to <i>Read and write</i>, and save.</li>
+                <li><b>Here:</b> pick a strong password (12 or more characters), type it twice and your 2FA Auth Code. Keep the password somewhere safe of your own too.</li>
+              </ol>
+              <form class="form sk__form" id="sk-form">
+                <label>Key secret name<input id="sk-kn" maxlength="60" autocomplete="off" spellcheck="false" required></label>
+                <label>Password secret name<input id="sk-pn" maxlength="60" autocomplete="off" spellcheck="false" required></label>
+                <label>Password<input id="sk-pw" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+                <label>Password again<input id="sk-pw2" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+                <label>2FA Auth Code<input id="sk-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>
+                <button type="submit" id="sk-go">Make the key and add it to GitHub</button>
+              </form>
+              <p class="hint" id="sk-msg" role="status" aria-live="polite"></p>
+              <div id="sk-done" hidden>
+                <p><b>Your public key</b> (safe to share; the Mission keeps it in <code>.harness/signing-key.pub</code>):</p>
+                <pre class="sk__pub" id="sk-pub"></pre>
+                <div class="row"><button type="button" class="ghost" id="sk-copy">Copy the public key</button><button type="button" class="ghost" id="sk-secrets">Open the secrets page</button></div>
+                <ol class="pub__how">
+                  <li><b>Next, your app:</b> the public key goes in the app's <code>tauri.conf.json</code> under <code>plugins.updater.pubkey</code>. Ask your agent: "put the key from .harness/signing-key.pub in tauri.conf.json".</li>
+                  <li><b>Next, a backup:</b> on <button type="button" class="link" data-goto="data">Data</button>, make a backup so the vault's copy of the key is safe too. A key lost is a key that can never sign an update again.</li>
+                </ol>
+              </div>
+            </details>
           </section>
           <div class="card card--wide">
             <h3>Right now</h3>

@@ -70,7 +70,7 @@ Nothing else in the repository is touched, and nothing is deleted outside `harne
 | `harness/AGENT-ROLES.md` | The agents in the process: the AI roles (code, QC, art), the advisory model, the duties an agent takes on, the automated workers and the people, with what each may do |
 | `harness/admin/README.md` | The Admin: its tiles (Security, Server health, Page errors, Kit, Accounts, Invite codes, the four inboxes, AI roles), your live site's settings, roles and capabilities, adding your own tile, the Team board and agent keys, where its data is kept, putting it online, the audit log |
 | `harness/runner/RUNNER.md` | A self-hosted runner on a spare machine running Ubuntu Server 24.04: one script, its settings, two runners for one gate |
-| `harness/LESSONS.md` | The 154 rules every agent reads before it builds, in six areas, and the done list |
+| `harness/LESSONS.md` | The 159 rules every agent reads before it builds, in six areas, and the done list |
 | `harness/manual/install.html` | The install and use guide |
 | `harness/manual/design.html` | The design manual: how each part works and why |
 | `harness/adaptive/README.md` | The device size walk: every page as each phone (upright and sideways), tablet, laptop and desktop, measured, photographed and ranked in a report, and how to add it as a suite |

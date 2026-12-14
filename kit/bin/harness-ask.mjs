@@ -32,7 +32,7 @@ const require = createRequire(import.meta.url);
 /**
  * The Avalon engine beside the kit (harness/ai/avalon.js); a project may name its own with AVALON_ENGINE. In a project
  * whose package.json says "type": "module", Node loads the file as a module, where it has no module.exports (the
- * engine came back empty and the selftest threw, P-46): the file is then run on its own in a fresh context, where it
+ * engine came back empty and the selftest threw, P-50): the file is then run on its own in a fresh context, where it
  * hands its API to that context's Avalon, the way it does in a page.
  */
 export function engine(file = process.env.AVALON_ENGINE || path.join(HERE, '..', 'ai', 'avalon.js')) {

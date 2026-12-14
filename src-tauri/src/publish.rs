@@ -201,7 +201,8 @@ pub fn licence(repo: &Path, sha: &str) -> Result<String, String> {
 pub fn export(repo: &Path, sha: &str, dest: &Path, scratch_index: &Path) -> Result<(), String> {
     let run = |args: &[&str]| -> Result<(), String> {
         let mut c = Command::new("git");
-        c.args(args).current_dir(repo).env("GIT_INDEX_FILE", scratch_index).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+        // Bytes as committed: a Windows git's core.autocrlf would otherwise turn LF into CRLF in the snapshot.
+        c.args(["-c", "core.autocrlf=false"]).args(args).current_dir(repo).env("GIT_INDEX_FILE", scratch_index).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
         #[cfg(windows)]
         { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
         let o = c.output().map_err(|e| format!("git did not start: {e}"))?;
@@ -238,7 +239,7 @@ pub fn push_snapshot(repo: &Path, sha: &str, work: &Path, url: &str, key: Option
     let parent = work.parent().ok_or("no folder for the public copy")?;
     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let env: Vec<(&str, &str)> = key.map(|k| vec![("DS_PUSH_TOKEN", k)]).unwrap_or_default();
-    let helper = ["-c", "credential.helper=", "-c", "credential.helper=!f() { echo username=x-access-token; echo \"password=$DS_PUSH_TOKEN\"; }; f"];
+    let helper = ["-c", "core.autocrlf=false", "-c", "credential.helper=", "-c", "credential.helper=!f() { echo username=x-access-token; echo \"password=$DS_PUSH_TOKEN\"; }; f"];
     let g = |dir: &Path, args: &[&str]| -> Result<String, String> {
         let mut c = Command::new("git");
         c.args(helper).args(args).current_dir(dir);

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-signing-key-make"
+description = "Enables the signing_key_make command without any pre-configured scope."
+commands.allow = ["signing_key_make"]
+
+[[permission]]
+identifier = "deny-signing-key-make"
+description = "Denies the signing_key_make command without any pre-configured scope."
+commands.deny = ["signing_key_make"]

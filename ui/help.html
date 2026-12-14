@@ -438,7 +438,7 @@
         <h3>What if my Mission needs a core rule to work differently?</h3>
         <p>Pick the core rule in <strong>Changes a core rule</strong>. Such a rule can weaken a rule every other Mission keeps, so it needs a fresh 2FA Auth Code to save, change or remove, and it shows the Changes core rule tag in the list so anyone can see it. The core rule itself never changes: to change a core rule for every Mission, use Propose a change in the Rules studio.</p>
       </section>
-      <section id="m-publish" data-words="publish public private deep space release major version snapshot repository repo _private licence license open source signpath secrets scan key token 2fa github new">
+      <section id="m-publish" data-words="signing key sign updater tauri signer secret secrets password publish public private deep space release major version snapshot repository repo _private licence license open source signpath secrets scan key token 2fa github new">
         <h2>Publish to public: from the Space Station to Deep Space</h2>
         <div class="in-short"><strong>In short</strong><ul><li>All work happens in a private repository named with _private on the end; the public one has the same name without it.</li><li>Publish to public sends one proven release out as a new major version, as a single commit; your private history never leaves.</li><li>It runs only after every check passes and you type a 2FA Auth Code.</li></ul></div>
         <p>On Mission Control, the Space Station is your private repository, where every change is built and checked. A Mission that publishes also shows <strong>Deep Space</strong> past the station: the public repository and its last public version. The Publish to public card under Mission Control walks you through it.</p>
@@ -450,6 +450,8 @@
         <p>Type a 2FA Auth Code and press Publish. The app runs the checks again, makes a backup, copies the files of that release into one new commit on the public repository, and makes a GitHub release with the next major version: v1.0.0 the first time, then v2.0.0 and so on. Nothing is published twice: if nothing changed since the last public release, it stops.</p>
         <h3>Does every push get a secrets scan?</h3>
         <p>Yes. Every push through the app, an agent's or the first push of a Mission, scans the lines it would send first. A find holds the push and names the file and line, never the key itself.</p>
+        <h3>How do I make a signing key for a public desktop app?</h3>
+        <p>A desktop app released from a public repository needs a signing key, so its updates can be trusted. On the Publish card, open <strong>Signing key for public releases</strong>. It is offered only for a Mission headed for a public repository. Before you start, two things on GitHub, each with a link on the card at that step: the public repository must exist, and your GitHub token must be allowed to manage its secrets (<strong>Open token settings</strong>, edit the token, add the public repository under Repository access, set Repository permissions, Secrets, to Read and write, and save). Then pick a strong password (12 or more characters), type it twice with your 2FA Auth Code, and press <strong>Make the key and add it to GitHub</strong>. The app makes the key the same way as Tauri's own signer, seals it to the repository and adds it as two Actions secrets (TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD, or names you pick), and keeps a copy of both in your vault. The private key never touches the clipboard or the screen. It never replaces a secret that is already there. The card then shows the public key with a Copy button and the two next steps: put it in your app's tauri.conf.json (your agent can, from .harness/signing-key.pub), and make a backup on Data.</p>
       </section>
       <section id="m-briefing" data-words="mission briefing release notes releases what changed changes validated validation quality check qc known issues hazards codename version history documentation standard comments code">
         <h2>Mission Briefing: every release explained</h2>
@@ -495,6 +497,7 @@
           <dt>Runner</dt><dd>The machine that runs the gate. Your PC can be the runner for private repositories.</dd>
           <dt>Samantha</dt><dd>Your guide in the app. She answers from this help, reads the forecast and walks you through the tours.</dd>
           <dt>Space Station</dt><dd>Your main build on Mission Control: where every change in flight is heading, in the private repository.</dd>
+          <dt>Signing key</dt><dd>The key that signs a desktop app's public releases so its updates can be trusted. DreamSuite makes it and puts it on GitHub as two secrets.</dd>
           <dt>Start with Windows</dt><dd>The Settings switch that opens DreamSuite each time you sign in to Windows, so a restart does not stop the line.</dd>
           <dt>Suite</dt><dd>One group of checks, such as check:unit. The precheck runs the suites a change can reach.</dd>
           <dt>Team board</dt><dd>Where you and your agents leave messages, decisions and go-aheads for each other.</dd>

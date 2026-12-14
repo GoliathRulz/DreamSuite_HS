@@ -323,7 +323,7 @@ into the lessons file (section 10), so it stays.
 It needs Node 18 or newer and Playwright's Chromium (`npm i -D playwright && npx playwright install chromium`).
 
 ```sh
-node adaptive-run.mjs selftest                                       # proves the kit: 22 passed, 0 failed
+node adaptive-run.mjs selftest                                       # proves the kit: 25 passed, 0 failed
 node adaptive-run.mjs --config adaptive.config.mjs                   # the core matrix
 node adaptive-run.mjs --config adaptive.config.mjs --tier full --transitions --cycles 10   # before a release
 node adaptive-run.mjs report --out adaptive-report                   # rebuild the report after notes.json
@@ -467,7 +467,7 @@ states, whether it draws on a canvas, and whether it has a native wrapper. *Done
 written down.
 
 **Step 1. Install and prove the kit.** Copy `kit/` into the game's repository (`tools/adaptive/` or similar), install
-Playwright's Chromium, and run `node adaptive-run.mjs selftest`. *Done:* 22 passed, 0 failed. If a safe-area case says
+Playwright's Chromium, and run `node adaptive-run.mjs selftest`. *Done:* 25 passed, 0 failed. If a safe-area case says
 NOT RUN, this Chromium cannot emulate insets: say so in every report until it can.
 
 **Step 2. Write the config.** Every screen from step 0 in its fullest state, the player states as variants (the

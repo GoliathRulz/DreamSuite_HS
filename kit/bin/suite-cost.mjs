@@ -310,11 +310,13 @@ export function needsIdleOf(text) {
 }
 /** Waits until `need` cores are idle (or `maxMs` passes): { idle, waitedMs, gaveUp }. `sample` is for the selftest. */
 const spanOf = (ms) => (ms >= 120000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s');
-export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false } = {}) {
+export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false, stopped = () => false } = {}) {
   const t0 = now();
   let told = false, idle = 0;
   for (;;) {
     idle = await sample();
+    // a run that is stopping does not wait out the idle wait (rule P-46): the suite does not run
+    if (stopped()) return { idle, waitedMs: now() - t0, gaveUp: true, stopped: true };
     if (idle >= need) { if (told) say(`${suite} starts: ${idle.toFixed(1)} cores idle after ${Math.round((now() - t0) / 1000)} s`); return { idle, waitedMs: now() - t0, gaveUp: false }; }
     if (now() - t0 >= maxMs) {
       say(strict ? `${suite} does not run: after ${spanOf(maxMs)} only ${idle.toFixed(1)} of ${need} cores are idle, so what it times would read other work (not run, not a pass)`
@@ -401,6 +403,70 @@ export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCo
   })();
   const r1 = (x) => Math.round(x * 10) / 10;
   return { async stop() { on = false; await loop; return { busy, worst: Number.isFinite(worst) ? r1(worst) : null, other: r1(most), samples }; } };
+}
+/**
+ * THE STRESS GUARDS (rules P-46, P-47). A stress run loads every core it can, so two other kinds of work spoil it
+ * and are spoiled by it:
+ * - a gate job (the GitHub runner's Runner.Worker) that starts while it runs: the two fight for the same cores and the
+ *   gate's needs-idle suites wait or go red. Scheduled gate jobs start late (one project, 2026-12-14: the 04:17Z job
+ *   started 06:26Z), so a stress run that looks only at the cron slots misses them. watchGate() looks every 30 s for
+ *   the whole run, and the run stops itself (each finished suite keeps its pass) when one starts.
+ * - heavy jobs that share the same machine or VM (a 3D scene export, a model build, a rig run): on a shared 16 GB
+ *   machine a stress run and a heavy job each take the memory and cores the other needs. stressBlocked() lists why a stress run must not start: a heavy job named in the
+ *   project's list, or less memory free than the floor. Memory is the one sign every distro on a shared VM sees;
+ *   another distro's processes are not in this one's /proc, so the floor is the guard that always holds.
+ * HARNESS_GATE_WATCH=0 turns the gate watch off (a test of the guard itself, never a real run).
+ */
+export function procCmdlines(dir = '/proc') {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (err) { return []; }
+  const out = [];
+  for (const n of names) {
+    if (!/^\d+$/.test(n)) continue;
+    let cmd = '';
+    try { cmd = fs.readFileSync(path.join(dir, n, 'cmdline'), 'utf8').replace(/\0/g, ' ').trim(); } catch (err) { continue; }
+    if (cmd) out.push({ pid: Number(n), cmd });
+  }
+  return out;
+}
+export const GATE_JOB = /(^|[\/\\ ])Runner\.Worker(\.exe|\.dll)?( |$)/;
+/** The gate jobs running now, as { pid, cmd }, never this process. */
+export function gateJobs(read = procCmdlines, self = process.pid) {
+  return read().filter((x) => x.pid !== self && GATE_JOB.test(x.cmd));
+}
+/** The heavy jobs running now: each process whose command line matches one of `patterns` (regular expression sources, case ignored). */
+export function heavyJobs(patterns = [], read = procCmdlines, self = process.pid) {
+  const res = patterns.map((p) => new RegExp(p, 'i'));
+  if (!res.length) return [];
+  return read().filter((x) => x.pid !== self && res.some((r) => r.test(x.cmd))).map((x) => ({ ...x, cmd: x.cmd.slice(0, 160) }));
+}
+/** Memory free now, in MB (MemAvailable of /proc/meminfo); null where it cannot be read. */
+export function memAvailableMB(text) {
+  if (text === undefined) { try { text = fs.readFileSync('/proc/meminfo', 'utf8'); } catch (err) { return null; } }
+  const m = /^MemAvailable:\s+(\d+)\s+kB/m.exec(String(text));
+  return m ? Math.round(Number(m[1]) / 1024) : null;
+}
+export const STRESS_MEM_FLOOR_MB = 4096;
+/** Why a stress run must not start now: [] when nothing stops it. */
+export function stressBlocked({ patterns = [], floorMB = Number(process.env.HARNESS_STRESS_MEM_FLOOR_MB) || STRESS_MEM_FLOOR_MB, read = procCmdlines, mem = memAvailableMB, self = process.pid } = {}) {
+  const why = [];
+  const gates = gateJobs(read, self);
+  if (gates.length) why.push('a gate job is running (pid ' + gates.map((x) => x.pid).join(', ') + ')');
+  const heavy = heavyJobs(patterns, read, self);
+  if (heavy.length) why.push(heavy.length + ' heavy job(s) share this machine: ' + heavy.slice(0, 3).map((x) => 'pid ' + x.pid + ' ' + x.cmd.slice(0, 60)).join('; '));
+  const free = mem();
+  if (free !== null && free < floorMB) why.push('only ' + free + ' MB of memory free, under the ' + floorMB + ' MB floor');
+  return why;
+}
+/** Look for a gate job every `everyMs` until stopped; `onFound(jobs)` once, the first time one is there. */
+export function watchGate({ everyMs = 30000, find = gateJobs, onFound = () => {}, env = process.env } = {}) {
+  if (env.HARNESS_GATE_WATCH === '0') return { stop() {}, off: true };
+  let done = false;
+  const look = () => { if (done) return; const jobs = find(); if (jobs.length) { done = true; clearInterval(t); onFound(jobs); } };
+  const t = setInterval(look, everyMs);
+  if (t.unref) t.unref();
+  look();
+  return { stop() { done = true; clearInterval(t); } };
 }
 export function releaseSuite(suite, dir = SLOT_DIR) {
   let names = [];

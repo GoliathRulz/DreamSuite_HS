@@ -338,6 +338,9 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     `npm run harness:check`; run the checks again until every line says Passed.
 3. Type your 2FA Auth Code and press **Publish v1.0.0**. Open the public repository: one commit, the release, and none
     of your private history. Deep Space now shows v1.0.0.
+4. Open **Signing key for public releases** on the same card. Follow its token step (the link opens GitHub's token
+    settings), then type a practice password twice and a code. Open the secrets page: both secrets are there, and the
+    card shows the public key to copy.
 
 
 ## Lesson 17: Your words, your line, from anywhere (10 minutes)

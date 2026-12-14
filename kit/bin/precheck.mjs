@@ -327,15 +327,43 @@ export function costsHere(home) {
   return usualCosts(rows);
 }
 
+/**
+ * A STOPPED RUN KEEPS WHAT IT FINISHED (LESSONS.md P-46). A stop halts the suites running now (each ends as a stop, neither
+ * a pass nor a fail, T-12) instead of waiting for them, and the run writes partial-<ref>.json after each suite ends, so a
+ * run killed hard before its end still keeps every suite it finished: the next run logs a leftover once and sends it.
+ */
+const LIVE = new Set();
+export function haltSuites() { let n = 0; for (const c of LIVE) { try { c.kill('SIGTERM'); n++; } catch (err) { /* gone */ } } return n; }
+export const partialFile = (home, ref) => path.join(home, 'partial-' + ref + '.json');
+export function partialOf(run, rows, now = Date.now()) {
+  return { ...run, suites: rows.filter(Boolean), result: 'cancelled', seconds: Math.round((now - Date.parse(run.started)) / 1000), why: run.why + '; stopped before its end, so it holds the suites that finished (P-46)' };
+}
+export function adoptPartials(home) {
+  let names = [];
+  try { names = fs.readdirSync(home).filter((n) => /^partial-[0-9a-f]+\.json$/.test(n)); } catch (err) { return []; }
+  const file = path.join(home, 'runs.jsonl');
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) { text = ''; }
+  const out = [];
+  for (const n of names) {
+    const p = path.join(home, n);
+    let r = null;
+    try { r = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (err) { r = null; }
+    if (r && r.ref && !text.includes('"ref":"' + r.ref + '"')) { fs.appendFileSync(file, JSON.stringify(r) + '\n'); out.push(r); }
+    fs.rmSync(p, { force: true });
+  }
+  return out;
+}
 function runSuite(s, logFile, env, { root = ROOT, quiet = false } = {}) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const out = fs.createWriteStream(logFile);
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const child = spawn(npm, ['run', '--silent', s], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+    LIVE.add(child);
     // WHAT IT COSTS (LESSONS.md P-26): its whole process tree's CPU, sampled every 2 s (Linux; elsewhere no figure).
     const cost = meterHere() && child.pid ? meter(child.pid).start() : null;
-    const done = (ok) => { out.end(); resolve({ ok, sec: Math.round((Date.now() - t0) / 1000), cost: cost ? cost.stop() : null }); };
+    const done = (ok) => { LIVE.delete(child); out.end(); resolve({ ok, sec: Math.round((Date.now() - t0) / 1000), cost: cost ? cost.stop() : null }); };
     // quiet (lanes, P-41): the output goes to the suite's log only, so suites side by side never interleave on screen
     child.stdout.on('data', (d) => { if (!quiet) process.stdout.write(d); out.write(d); });
     child.stderr.on('data', (d) => { if (!quiet) process.stderr.write(d); out.write(d); });
@@ -452,6 +480,8 @@ async function main() {
 
     const tidy = tidyHome(HOME, Date.now());
     if (tidy.logs || tidy.runs) console.log('[harness] tidied the log folder: ' + tidy.logs + ' old log folder(s), ' + tidy.runs + ' old line(s) of runs.jsonl');
+    // a run stopped hard before this one: what it finished is logged and sent now, once (P-46)
+    if (o.send) for (const r of adoptPartials(HOME)) { console.log('[harness] a run stopped before its end (' + r.ref.slice(0, 8) + ') left ' + r.suites.filter((x) => x.r === 'pass').length + ' finished pass(es): logged now (P-46)'); console.log(sayResult(await send(r), 'that stopped run')); }
     const run = {
       ref: crypto.randomBytes(12).toString('hex'),
       place: placeHere(process.env),
@@ -478,7 +508,7 @@ async function main() {
     const clear = (root = ROOT) => { for (const a of aside) { try { fs.rmSync(path.join(root, path.relative(ROOT, a.live)), { recursive: true, force: true }); } catch (err) { /* nothing there */ } } };
     const putBack = () => { clear(); for (const a of aside) if (a.moved && fs.existsSync(a.kept)) { moveDir(a.kept, a.live); a.moved = false; } };
     let stopped = false;
-    const onSignal = () => { stopped = true; };
+    const onSignal = () => { if (stopped) return; stopped = true; const n = haltSuites(); console.log('[harness] stop requested; ' + n + ' running suite(s) halted, each finished suite keeps its row (P-46)'); };
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);
 
@@ -522,7 +552,8 @@ async function main() {
     run.lanes = laneList.length;
     if (laneList.length > 1) console.log('[harness] lanes: up to ' + laneList.length + ' suites at once, each in its own copy of the code; output goes to each suite\'s log in ' + logs + ' (P-41)');
     const slots = new Array(picked.length).fill(null), order = new Map(picked.map((p, i) => [p, i]));
-    const put = (p, row) => { slots[order.get(p)] = row; };
+    const part = o.send ? partialFile(HOME, run.ref) : null;
+    const put = (p, row) => { slots[order.get(p)] = row; if (part) { try { fs.writeFileSync(part, JSON.stringify(partialOf(run, slots)) + '\n'); } catch (err) { /* the end writes it whole */ } } };
     async function runPicked(p, ln) {
       if (kept.has(p.s)) { put(p, { s: p.s, r: 'kept' }); console.log('\n[harness] ' + p.s + ' kept: every file it read is unchanged since it passed here'); return; }
       if (stopped) { put(p, { s: p.s, r: 'skip' }); return; }
@@ -544,7 +575,8 @@ async function main() {
       // a needs-idle suite (rule T-37) takes a heavy slot and then waits for idle cores; a heavy one takes a slot
       const idleOne = (config.needsIdle || []).includes(p.s), sayH = (m) => console.log('[harness] ' + m);
       const slot = (idleOne || isHeavy(costs.get(p.s))) && process.platform !== 'win32' ? await takeSlot(p.s, process.pid, { say: sayH }) : null;
-      if (idleOne) await waitIdle(p.s, { say: sayH });
+      if (idleOne) await waitIdle(p.s, { say: sayH, stopped: () => stopped });
+      if (stopped) { releaseSlot(slot); runningNow.delete(p.s); setRunning(); put(p, { s: p.s, r: 'skip' }); return; }
       if (laneList.length > 1) sayH(p.s + ' starts in lane ' + ln.lane);
       const r = await runSuite(p.s, logFile, env, { root: ln.root, quiet: ln.quiet }).finally(() => { releaseSlot(slot); runningNow.delete(p.s); setRunning(); });
       const left = leftIn(own);
@@ -626,6 +658,7 @@ async function main() {
     run.result = stopped ? 'cancelled' : failed || notRun || bare.length ? 'fail' : 'pass';
     live('done');
     fs.appendFileSync(path.join(HOME, 'runs.jsonl'), JSON.stringify(run) + '\n');
+    if (part) fs.rmSync(part, { force: true });
     const leaky = run.suites.filter((x) => x.left);
     if (leaky.length) console.log('\n[harness] ' + leaky.length + ' suite' + (leaky.length === 1 ? '' : 's') + ' left files in the temp folder and failed for it (removed; each must clean up after itself, T-32): ' + leaky.map((x) => x.s + ' ' + x.left.files + ' files, ' + x.left.kb + ' KB').join('; '));
     const hogs = run.suites.filter((x) => x.costFaults);

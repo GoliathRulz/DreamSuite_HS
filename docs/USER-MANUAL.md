@@ -167,6 +167,18 @@ When all pass, a 2FA Auth Code publishes: the app checks again, backs up, pushes
 private history never leaves) and makes the next major release, v1.0.0, then v2.0.0 and so on. Every push through the
 app also scans the lines it would send for anything key shaped, and holds the push if it finds one.
 
+**Signing key for public releases.** A desktop app released from the public repository needs a signing key. On the
+Publish card, open **Signing key for public releases** (offered only for a Mission headed for a public repository).
+Two things first, on GitHub, each linked on the card at that step: the public repository exists, and your GitHub token
+may manage its secrets (**Open token settings**, edit the token, add the public repository under Repository access,
+Repository permissions, Secrets: Read and write, save). Then a password of 12 or more characters, twice, and your 2FA
+Auth Code: **Make the key and add it to GitHub**. The app makes the key the same way as Tauri's own signer (minisign
+0.10.0, the version tauri-cli 2.13 locks), seals it to the repository's secrets key and adds `TAURI_SIGNING_PRIVATE_KEY`
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy of both in the vault. The private key is
+never on the clipboard or the screen, and a secret already there is never replaced. Then: **Copy the public key** for
+your app's `tauri.conf.json` (`plugins.updater.pubkey`; the Mission keeps it in `.harness/signing-key.pub`), and make a
+backup on Data.
+
 **Right now** has six tiles, all counted from the run log: active runs (running now), changes being fixed (a check
 failed on them), items that need action (the run log's own alerts), changes in flight (not live yet), the last change
 that went live, and the share of this week's runs that passed. Home reads them again every minute while it shows.

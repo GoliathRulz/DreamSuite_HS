@@ -13,6 +13,7 @@ mod cleanup;
 mod rollback;
 mod runner;
 mod publish;
+mod signkey;
 mod glossary;
 mod a3d;
 mod starters_gen;
@@ -1940,9 +1941,86 @@ fn publish_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
     let url = match which.as_str() {
         "new" => format!("https://github.com/new?owner={o}&name={p}&visibility=public"),
         "release" => format!("https://github.com/{o}/{p}/releases/latest"),
+        // Signing keys: where the secrets live, and where a fine-grained token gets "Secrets: Read and write".
+        "secrets" => format!("https://github.com/{o}/{p}/settings/secrets/actions"),
+        "token" => "https://github.com/settings/personal-access-tokens".to_string(),
         _ => return Err("not a page this opens".into()),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+// ===== SIGNING KEYS FOR PUBLIC RELEASES (signkey.rs) =====
+#[derive(serde::Serialize, Default)]
+struct SigningStatus { offered: bool, public: Option<String>, pubkey: Option<String>, key_name: String, pass_name: String, note: String }
+
+/// Where the public key is kept in the Mission (safe to share; the private half is never written to the Mission).
+fn signing_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(workspace::Workspace::open(&chosen_root(app)?)?.project()?.join(".harness").join("signing-key.pub"))
+}
+
+/// Whether the boarded Mission can have a signing key made (only one headed for a public repository) and its public
+/// key if one was made. No argument; read only.
+#[tauri::command]
+fn signing_key_status(app: tauri::AppHandle) -> Result<SigningStatus, String> {
+    let p = publish_status(app.clone())?;
+    let pubkey = signing_pub_file(&app).ok().and_then(|f| std::fs::read_to_string(f).ok()).map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && t.len() < 4096);
+    Ok(SigningStatus { offered: p.offered, public: p.public, pubkey, key_name: signkey::KEY_NAME.into(), pass_name: signkey::PASS_NAME.into(),
+        note: if p.offered { String::new() } else { p.note } })
+}
+
+/// Makes a signing key for the Mission's public repository and puts it there as two GitHub Actions secrets, sealed to
+/// the repository's own key, after a fresh 2FA Auth Code. Refuses to replace a secret that already exists. Keeps a copy
+/// in the vault and the public key in the Mission's .harness/signing-key.pub.
+#[tauri::command]
+async fn signing_key_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, key_name: String, pass_name: String,
+    password: String, again: String, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let password = zeroize::Zeroizing::new(password); let again = zeroize::Zeroizing::new(again);
+    if !signkey::name_ok(&key_name) || !signkey::name_ok(&pass_name) || key_name == pass_name {
+        return Err("Secret names are capitals, digits and _ (up to 60, not starting with GITHUB_ or a digit), and the two must differ.".into());
+    }
+    signkey::pass_ok(&password, &again)?;
+    let st = publish_status(app.clone())?;
+    let public = st.public.filter(|_| st.offered).ok_or("Only a Mission headed for a public repository gets a signing key: its repository name ends in _private.")?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    // The public repository must exist and be public: the key is for its releases.
+    let (s0, r0) = runner_api(&app, reqwest::Method::GET, &format!("repos/{public}"), None).await?;
+    if s0 == 404 { return Err(format!("{public} does not exist yet: press Make the public repository on this card, then come back.")); }
+    if s0 != 200 || r0["private"].as_bool() != Some(false) { return Err(format!("{public} is not a public repository GitHub shows (answer {s0}).")); }
+    let perm = "Your GITHUB_TOKEN cannot manage this repository's secrets. Press Open token settings, edit the token, add the public repository under Repository access, set Repository permissions, Secrets, to Read and write, save, then try again.";
+    for n in [&key_name, &pass_name] {
+        let (st, _) = runner_api(&app, reqwest::Method::GET, &format!("repos/{public}/actions/secrets/{n}"), None).await?;
+        match st {
+            404 => {}
+            200 => return Err(format!("{public} already has a secret named {n}: nothing was changed, so a working key is never replaced. To make a new key, delete that secret first (press Open the secrets page) or pick other names.")),
+            401 | 403 => return Err(perm.into()),
+            _ => return Err(format!("GitHub answered {st} for the secret {n}; nothing was changed.")),
+        }
+    }
+    let (sk, k) = runner_api(&app, reqwest::Method::GET, &format!("repos/{public}/actions/secrets/public-key"), None).await?;
+    if sk == 401 || sk == 403 { return Err(perm.into()); }
+    let (key_id, repo_key) = (k["key_id"].as_str().unwrap_or("").to_string(), k["key"].as_str().unwrap_or("").to_string());
+    if sk != 200 || key_id.is_empty() || repo_key.is_empty() { return Err(format!("GitHub did not give the repository's secrets key ({sk}).")); }
+    // The key's password hardening takes a moment: off the async threads.
+    let pw = password.clone();
+    let pair = tauri::async_runtime::spawn_blocking(move || signkey::generate(&pw)).await.map_err(|e| format!("the key maker stopped: {e}"))??;
+    for (n, val) in [(&key_name, pair.private.as_bytes()), (&pass_name, password.as_bytes())] {
+        let body = serde_json::json!({ "encrypted_value": signkey::seal(&repo_key, val)?, "key_id": key_id });
+        let (st, _) = runner_api(&app, reqwest::Method::PUT, &format!("repos/{public}/actions/secrets/{n}"), Some(body)).await?;
+        if st == 401 || st == 403 { return Err(perm.into()); }
+        if st != 201 && st != 204 { return Err(format!("GitHub answered {st} when adding {n}. Check the secrets page: if only one secret is there, delete it and try again.")); }
+    }
+    // A copy in the vault (encrypted there too), so the key is never only on GitHub, where it cannot be read back.
+    let (kn, pn, sk_copy, pw_copy) = (key_name.clone(), pass_name.clone(), pair.private.clone(), password.clone());
+    let kept = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| { v.put_made(&kn, &sk_copy)?; v.put_made(&pn, &pw_copy) });
+    let f = signing_pub_file(&app)?;
+    if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
+    std::fs::write(&f, format!("{}\n", pair.public)).map_err(|e| format!("the public key could not be saved in the Mission: {e}"))?;
+    key_log(&app, "the owner", "signing_key", "done", &format!("{key_name} and {pass_name} added to {public}"));
+    Ok(match kept {
+        Ok(()) => format!("Done. {public} has {key_name} and {pass_name}, and your vault keeps a copy of both."),
+        Err(e) => format!("Done on GitHub: {public} has {key_name} and {pass_name}. The vault copy was not kept ({e}): make a vault backup's recovery sheet before you rely on it."),
+    })
 }
 
 /// What the PC runner looks like now (Settings).
@@ -3937,7 +4015,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
+            app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, signing_key_status, signing_key_make, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,

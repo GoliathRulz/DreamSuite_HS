@@ -404,3 +404,11 @@ html.a3d-full-on, html.a3d-full-on body { overflow: hidden; }
   .a3d-tools button, .a3d-shelves button, .a3d-home { min-height: 44px; }
   .a3d-tools select, .a3d-tools input { min-height: 40px; font-size: 16px; }
 }
+
+.a3d-parts { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; display: grid; gap: 4px; }
+.a3d-parts button { width: 100%; text-align: left; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); background: transparent; color: inherit; font-size: 13px; cursor: pointer; }
+.a3d-parts button[aria-pressed="true"] { border-color: #f5c242; background: rgba(245, 194, 66, .14); }
+.a3d-guide-cmd { display: block; margin-top: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+.a3d-dl .a3d-file-btn { padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 700;
+  color: var(--a3d-gold-hi); background: rgba(7, 11, 30, .7); box-shadow: inset 0 0 0 1px rgba(245, 194, 66, .55); }
+.a3d-dl .a3d-file-btn:focus-within { outline: 2px solid var(--a3d-gold-hi); }

@@ -79,7 +79,7 @@
     const first = sel || all('#moves-list [data-move]')[0];
     if (!press(first)) status('This piece has no moves to play.');
   }
-  function paneOf(w) { return { library: '.a3d-lib', build: '.a3d-insp', animate: '.a3d-moves', fit: '.a3s-panel[data-ws="fit"]', versions: '.a3s-panel[data-ws="versions"]', queue: '#queue', picture: '#pic' }[w] || null; }
+  function paneOf(w) { return { library: '.a3d-lib', build: '.a3d-insp', rig: '.a3s-panel[data-ws="rig"]', animate: '.a3d-moves', fit: '.a3s-panel[data-ws="fit"]', versions: '.a3s-panel[data-ws="versions"]', queue: '#queue', picture: '#pic' }[w] || null; }
   function popCurrent() { const p = paneOf(ws()); if (!p || !S.canPop) { status(S.canPop ? 'This workspace has no pane to pop out: Author keeps its own view.' : 'Pop-out windows need a computer browser.'); return; } S.popOut(p); }
   function scrollTo(id) { const el = $(id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
   function goSection(w, id) { S.setWorkspace(w); setTimeout(() => scrollTo(id), 0); }
@@ -209,6 +209,7 @@
       item('GLB', () => doExport('glb'), { key: CTRL + ' E', off: !usable(exportTarget('glb')) }),
       item('OBJ', () => doExport('obj'), { off: authorOn() || !usable(exportTarget('obj')) }),
       item('STL', () => doExport('stl'), { off: authorOn() || !usable(exportTarget('stl')) }),
+      item('3MF (for printing)', () => doExport('3mf'), { off: authorOn() || !usable(exportTarget('3mf')) }),
       item('Original GLB from Author', () => press($('au-save-original')), { off: !(authorOn() && A() && A().has()) }),
       SEP,
       item('Move to the bin', () => press($('btn-delete')), { key: 'Del', off: authorOn() || !has($('btn-delete')) }),

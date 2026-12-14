@@ -438,7 +438,35 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   exist"). A folder now serves its index.html once, and the gate installs Chromium with its system libraries whenever
   the project has `check:devices`. A part the setup turns on must pass on a project the setup just made, or the setup
   is not done. *Holds it:* the adaptive selftest (root and folder pages), the gate template's browser step.
-- **P-46. The kit's own parts load in any project, whatever its package.json says.** Dream Street's setup proof
+- **P-46. A stopped run keeps every suite it finished, and stops at once.** A stop (a signal, a gate job, P-47) halts
+  the suites running now: each ends as a stop from outside, neither a pass nor a fail (T-12), and every suite that
+  finished keeps its row exactly as a finished run would, with the load it ran under beside it. The run writes its
+  state after each suite ends (`partial-<ref>.json` in its log folder) and the next run logs a leftover once and sends
+  it once, so a run killed hard before its end still keeps what it finished. Waiting for the running suite to end let
+  a stop outlive its grace: one project's named stress run, stopped from outside, recorded no pass for the
+  suites it had already finished. A suite waiting for idle cores stops waiting when the run
+  stops. *Holds it:* `bin/precheck.mjs` (`haltSuites`, `partialOf`, `adoptPartials`), `waitIdle({ stopped })` and the
+  selftest. Public rule: RHE P-19.
+- **P-47. A local run on the gate's machine gives way to the gate and to heavy jobs.** A stress or precheck run that
+  shares the gate's machine looks for a gate job (the runner's `Runner.Worker`) every 30 s for the whole run, never
+  only at the scheduled times, because a scheduled job can start two hours late; when one starts the run stops itself
+  (P-46). A stress run never starts beside a gate job, a heavy job (a 3D scene export, a model build, a rig run, named in the
+  project's list) or with memory under a floor (4 GB by default): it says each reason and runs nothing. On a shared
+  virtual machine another guest's processes are out of sight, so the memory floor is the guard that always holds: on a
+  16 GB shared machine a stress run and a heavy 3D job each take what the other needs. *Holds it:* `bin/suite-cost.mjs` (`watchGate`,
+  `stressBlocked`, `gateJobs`, `heavyJobs`, `memAvailableMB`) and the selftest. Public rule: RHE P-19.
+- **P-48. A carrier stacked on another merges its base each time the base's lessons change.** A carrier built on a
+  carrier that has not landed yet takes the base's newest head whenever the base adds or renumbers a lesson or a rule,
+  not only at the end: two carriers that each take the next free id give the same id to two lessons, and the clash
+  shows only when the second lands, as a red lessons check and a rebuild. A pull request on a stacked carrier takes its
+  ids from the base's newest head. *Holds it:* [doc]; the lessons check finds a clash. Public rule: RHE P-17.
+- **P-49. A run says its own end where the owner sees it, never through the session watching it.** A finished run,
+  green or red, sends its outcome from its own process (`bin/send-run.mjs`), so a watching session that restarts, or a
+  machine's idle sweep that stops it, never hides the end: one run ended at night and sat unseen for four hours, one
+  ended at 08:51 and was reported at 09:30 because its watcher went with the session. An agent's first step after a
+  restart is to read every run it had started. A run killed before it could send leaves its partial log (P-46), sent
+  by the next run. *Holds it:* `bin/send-run.mjs` from the precheck's end and start. Public rule: RHE P-14.
+- **P-50. The kit's own parts load in any project, whatever its package.json says.** Dream Street's setup proof
   failed on its first run because the project's package.json says `"type": "module"` (as a fresh Vite or Node project
   does): Node then loaded the Avalon engine, a plain script, as a module with no exports, and the selftest threw before
   it checked anything. The engine is now run on its own when it comes back empty. A part the kit ships is tested in a
@@ -456,7 +484,11 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   whole run until the runner's wall. So does every call to a browser over its debugging pipe: a browser's own script
   timeout bounds the script's running time, not the wait for its promise, so a page promise that never settles held
   a suite for 45 minutes with no CPU (`vr/chrome.mjs` gives each call a deadline). When the code under test stops waiting by design (a cap on its own wait), the
-  check asks it whether it did, never assumes the cap was not reached.
+  check asks it whether it did, never assumes the cap was not reached. After a resize or a navigation, wait for the very
+  thing the check reads next (the layout as drawn, not a flag set before it is drawn), and check the wait's result: a
+  wait that runs out and carries on reads the stale state and fails only under load (three checks of one project, one
+  release, three fixes and four reruns in a night). `bin/fixed-wait-scan.mjs` names a sleep a branch adds within three
+  lines after a resize or a navigation. Public rule: RHE T-2.
 - **T-2. Capture passing feedback when the action happens.** Read a toast or a flash right after the real press; poll
   the lasting state (balances, rows) separately. Never remove a state check to make a timing failure green.
 - **T-3. "Flake" is not a root cause.** Compare with the default branch, rerun once at most; a second failure is real.
@@ -630,6 +662,12 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   The gate gathers them where the first one was (after the security block when there is one) with `suite-cost.mjs
   together`; each still runs alone and every suite still runs. *Holds it:* `bin/suite-cost.mjs` `idleTogether` and its
   selftest.
+
+- **T-40. A check that needs a page's frames to move on is a needs-idle suite too.** A check that drives a 3D or
+  animated page (a model viewer, a battle scene) waits for drawn frames, so under load it starves as a timing check
+  does even though it times nothing, and goes red only beside other work. Such a suite is on the needs-idle list (T-37),
+  waits for idle cores and gets only the load the gate lets beside it; the list says why each is on it. *Holds it:*
+  the needs-idle list, `stressFor` and `waitIdle` in `bin/suite-cost.mjs`. Public rule: RHE P-13.
 
 ## S. Security
 
