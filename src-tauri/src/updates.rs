@@ -82,6 +82,15 @@ pub struct Item {
     pub deferred: bool,
     /// Set when the check could not be made (offline, rate limit); the item is then left out of the banner.
     pub error: Option<String>,
+    /// A security release is out for what is installed: shown as Required, with no Later (Goliath, 2026-12-14).
+    pub required: bool,
+    /// Why it is required, in plain words (the advisory or release that says so).
+    pub why: Option<String>,
+    /// How it updates: "install" (signed content), "app" (the app's signed updater, which also brings Node) or
+    /// "rust" (rustup update stable).
+    pub action: &'static str,
+    /// Where the newest version was read, named on the Help page's sources list.
+    pub source: &'static str,
 }
 
 /// Builds one banner item from what is installed, the latest version and any Later choice.
@@ -93,7 +102,8 @@ pub fn item(src: &Source, installed: Option<Version>, latest: Option<Version>, d
     };
     let latest_s = latest.map(|v| v.to_string());
     let deferred = newer && latest_s.is_some() && deferred.and_then(Version::parse).map(|d| Some(d) >= latest).unwrap_or(false);
-    Item { id: src.id.into(), name: src.name.into(), installed: installed.map(|v| v.to_string()), latest: latest_s, newer, deferred, error }
+    let action = if src.id == "app" { "app" } else { "install" };
+    Item { id: src.id.into(), name: src.name.into(), installed: installed.map(|v| v.to_string()), latest: latest_s, newer, deferred, error, required: false, why: None, action, source: "GitHub releases" }
 }
 
 /// The page that says what a version holds. Built here from the fixed repository, never taken from the window.
@@ -168,18 +178,24 @@ pub fn verify_sig(data: &[u8], sig_b64: &str, pubkey_b64: &str) -> Result<(), St
 }
 
 /// Largest answer read from GitHub for a check.
-const MAX_BODY: usize = 1 << 20;
+const MAX_BODY: usize = 2 << 20;
 
 /// Calls a fixed GitHub API address and returns its JSON, with a size cap.
-async fn get_json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
-    let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
-    if !res.status().is_success() { return Err(format!("GitHub answered {}", res.status().as_u16())); }
+pub(crate) async fn get_json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
+    let body = get_bytes(client, url, "GitHub").await?;
+    serde_json::from_slice(&body).map_err(|_| "GitHub's answer is not JSON".to_string())
+}
+
+/// Calls a fixed HTTPS address and returns its body, with a size cap; `who` names the site in errors.
+pub(crate) async fn get_bytes(client: &reqwest::Client, url: &str, who: &str) -> Result<Vec<u8>, String> {
+    let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach {who}: {e}"))?;
+    if !res.status().is_success() { return Err(format!("{who} answered {}", res.status().as_u16())); }
     let mut body: Vec<u8> = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(|e| format!("GitHub's answer broke off: {e}"))? {
-        if body.len() + chunk.len() > MAX_BODY { return Err("GitHub's answer is too large".into()); }
+    while let Some(chunk) = res.chunk().await.map_err(|e| format!("{who}'s answer broke off: {e}"))? {
+        if body.len() + chunk.len() > MAX_BODY { return Err(format!("{who}'s answer is too large")); }
         body.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&body).map_err(|_| "GitHub's answer is not JSON".to_string())
+    Ok(body)
 }
 
 /// The version tags a source has published: tag names for "tags", release tags for "releases" (drafts left out).

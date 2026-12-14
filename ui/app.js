@@ -1673,6 +1673,7 @@
     { id: 'local-lane', name: 'Local model lane', what: 'LM Studio on your own machine, no cloud key', phase: 'Phase 3' },
     { id: 'runner', name: 'Test runner', what: 'The gate\'s suites on a machine you pick', phase: 'Phase 3' },
     { id: 'speech', name: 'Samantha\'s speech engine', what: 'She can say anything, offline, in the same voice (about 470 MB)', phase: 'Settings' },
+    { id: 'rust', name: 'Rust and Cargo', what: 'The Rust language and its build tool, for Rust Missions and their agents', phase: 'Settings' },
   ];
   let chosen = [];
   let afterOpt = null;
@@ -1686,7 +1687,7 @@
       const box = document.createElement('input'); box.type = 'checkbox'; box.value = p.id; box.checked = chosen.includes(p.id);
       const t = document.createElement('span'); t.className = 'opt__t';
       const n = document.createElement('strong'); n.textContent = p.name;
-      const w = document.createElement('span'); w.textContent = p.what + '. ' + (p.id === 'speech' ? 'Install it from Settings, with a progress bar.' : chosen.includes(p.id) ? 'Chosen: installs in ' + p.phase + '.' : 'Arrives in ' + p.phase + '.');
+      const w = document.createElement('span'); w.textContent = p.what + '. ' + (p.id === 'speech' || p.id === 'rust' ? 'Install it from Settings, with a progress bar.' : chosen.includes(p.id) ? 'Chosen: installs in ' + p.phase + '.' : 'Arrives in ' + p.phase + '.');
       t.append(n, w); lab.append(box, t); li.append(lab); ul.append(li);
     });
     $('opt-step').hidden = !firstRun;
@@ -1755,10 +1756,17 @@
     app: 'Update now checks the owner\'s signature, installs and restarts the app. Anything running in the app pauses for about a minute. Otherwise it installs by itself when the screen is locked or at the next start.',
     amazing3d: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
     rules: 'Install checks the owner\'s signature and every file first, and keeps your current copy for roll back.',
+    node: 'Node.js comes inside the app and updates with it.',
+    rust: 'Update runs rustup update stable: rustup downloads the newest stable Rust and Cargo from rust-lang.org and checks them.',
   };
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
   const updRows = {};
   if (listen) {
+    // rustup's own lines while Rust updates from the Updates list (rust_update).
+    listen('rust-progress', (e) => {
+      const p = e.payload || {}; const row = updRows.rust; if (!row || p.done) return;
+      row.bar.hidden = false; row.state.textContent = p.step; row.state.dataset.kind = 'busy';
+    });
     listen('update-progress', (e) => {
       const p = e.payload || {}; const row = updRows[p.id]; if (!row) return;
       row.bar.hidden = false;
@@ -1780,16 +1788,21 @@
       if (window.Bot) window.Bot.sit($('upd-bot'), 'idle', 72);
       return;
     }
-    const due = items.filter((i) => i.newer && !i.deferred && !i.error);
+    const due = items.filter((i) => i.newer && (!i.deferred || i.required) && !i.error).sort((a, b) => Number(b.required) - Number(a.required));
+    const appOut = items.some((i) => i.id === 'app' && i.newer && !i.error);
+    const req = due.filter((i) => i.required);
+    $('req-bar').hidden = !req.length;
+    $('req-bar-t').textContent = req.length ? 'Required security update: ' + req.map((i) => i.name + ' ' + i.latest).join(', ') + '.' : '';
     lastDue = due;
-    homeUpdates = due; drawNeeds();
+    homeUpdates = due.filter((i) => i.id !== 'node'); drawNeeds(); // Node.js arrives with the app update
     list.textContent = '';
     for (const i of due) {
       const li = document.createElement('li'); li.className = 'upd';
       const t = document.createElement('p'); t.className = 'upd__t';
       const b = document.createElement('strong'); b.textContent = i.name + ' ' + i.latest;
       t.append(b, document.createTextNode(i.installed ? ' is out. You have ' + i.installed + '.' : ' is out. Not installed yet.'));
-      const n = document.createElement('p'); n.className = 'upd__n'; n.textContent = UPD_NOTE[i.id] || '';
+      if (i.required) { li.classList.add('upd--req'); const pill = document.createElement('span'); pill.className = 'pill upd__req'; pill.dataset.state = 'bad'; pill.textContent = 'Required, security'; t.prepend(pill); }
+      const n = document.createElement('p'); n.className = 'upd__n'; n.textContent = (i.why ? i.why + '. ' : '') + (UPD_NOTE[i.id] || '') + ' Source: ' + i.source + '.';
       const acts = document.createElement('div'); acts.className = 'upd__acts';
       const open = document.createElement('button'); open.type = 'button';
       open.textContent = "What's new";
@@ -1805,7 +1818,21 @@
       meter.append(document.createElement('span'));
       const state = document.createElement('p'); state.className = 'upd__state'; state.setAttribute('aria-live', 'polite');
       bar.append(meter, state);
-      if (i.id === 'app') {
+      if (i.required || (i.action !== 'install' && i.id !== 'app')) later.hidden = true;
+      if (i.action === 'rust') open.hidden = true;
+      if (i.action === 'rust') {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'upd__go'; go.textContent = 'Update';
+        go.addEventListener('click', async () => {
+          go.disabled = true; bar.hidden = false; meter.setAttribute('data-unknown', '');
+          state.textContent = 'Starting rustup'; state.dataset.kind = 'busy';
+          try { const v = await invoke('rust_update'); state.textContent = 'Up to date: ' + v; state.dataset.kind = 'good'; li.classList.add('upd--done'); updCount(); }
+          catch (err) { state.textContent = 'Not updated: ' + err; state.dataset.kind = 'bad'; go.textContent = 'Try again'; go.disabled = false; }
+          meter.removeAttribute('data-unknown');
+        });
+        acts.append(go);
+      } else if (i.id === 'node') {
+        n.textContent += ' ' + (appOut ? 'Press Update now on the app.' : 'The next app build brings it.');
+      } else if (i.id === 'app') {
         const now = document.createElement('button'); now.type = 'button'; now.className = 'upd__go'; now.textContent = 'Update now';
         now.addEventListener('click', async () => {
           now.disabled = true; later.disabled = true; bar.hidden = false; meter.setAttribute('data-unknown', '');
@@ -1842,6 +1869,7 @@
         });
         acts.append(go);
       }
+      if (i.id === 'node') { updRows[i.id] = { bar, meter, state }; acts.append(open); open.hidden = true; li.append(t, n, acts); list.append(li); continue; }
       updRows[i.id] = { bar, meter, state };
       acts.append(open, later);
       li.append(t, n, acts, bar); list.append(li);
@@ -2112,6 +2140,50 @@
     $('sp-try').hidden = !(s.chosen && s.installed) || installing;
     $('sp-remove').hidden = !(s.chosen || s.installed) || installing;
     $('sp-prog').hidden = !installing;
+  }
+  // RUST AND CARGO (Settings; Goliath, 2026-12-14, card "Installer carries rustup, one tap"). One tap: the app checks
+  // the bundled rustup-init's fingerprint and runs it with fixed arguments; rustup's own lines come as `rust-progress`.
+  let rsBusy = false;
+  // Draws the Rust card from rust_status.
+  function rsDraw(r) {
+    const st = $('rs-state');
+    $('rs-ver').textContent = r.rustup;
+    $('rs-host').textContent = r.offered ? (r.msvc ? 'Microsoft\'s C++ build tools are here, so Rust uses them.' : 'Without Microsoft\'s C++ build tools, Rust uses its GNU tools, which need no Visual Studio.') : '';
+    const busy = rsBusy || r.installing;
+    if (r.installed) { st.dataset.state = 'ok'; st.textContent = 'Installed: ' + r.installed; }
+    else if (busy) { st.dataset.state = 'busy'; st.textContent = 'Installing'; }
+    else if (!r.offered) { st.dataset.state = 'bad'; st.textContent = 'The bundled installer is for Windows'; }
+    else if (!r.bundled) { st.dataset.state = 'bad'; st.textContent = 'The installer is missing from this build'; }
+    else { st.dataset.state = 'busy'; st.textContent = 'Not installed'; }
+    $('rs-install').hidden = !!r.installed || !r.offered || !r.bundled || busy;
+    $('rs-prog').hidden = !busy;
+  }
+  // Reads Rust's state and draws its card.
+  async function rsLoad() { try { rsDraw(await invoke('rust_status')); } catch (x) { $('rs-state').textContent = 'Could not be read'; } }
+  // Hooks up the Rust card and the setup screen's Rust button.
+  function wireRust() {
+    if (!$('rs-card')) return;
+    if (listen) listen('rust-progress', (e) => {
+      const p = e.payload || {};
+      $('rs-prog').hidden = false; $('rs-step').textContent = p.error ? p.step + ': ' + p.error : p.step;
+      if (p.done) { rsBusy = false; rsLoad(); }
+    });
+    // Installs Rust and Cargo with the bundled rustup (used by Settings and Setup).
+    async function install() {
+      $('rs-err').hidden = true;
+      try {
+        if (!chosen.includes('rust')) chosen = await invoke('optional_set', { ids: chosen.concat(['rust']) });
+        rsBusy = true; $('rs-prog').hidden = false; $('rs-install').hidden = true; $('rs-step').textContent = 'Starting';
+        $('rs-state').dataset.state = 'busy'; $('rs-state').textContent = 'Installing';
+        const v = await invoke('rust_install');
+        if (window.Bot) window.Bot.come('cheer', 'Rust and Cargo are in: ' + v + '. Your Rust Missions\' agents can build and test now.', { kind: 'install', always: true });
+      } catch (x) { $('rs-err').textContent = String(x); $('rs-err').hidden = false; }
+      rsBusy = false; rsLoad();
+    }
+    $('rs-install').addEventListener('click', install);
+    const s = $('setup-rust'); if (s) s.addEventListener('click', () => { go('settings', true); $('rs-card').scrollIntoView({ block: 'center' }); install(); });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'settings') rsLoad(); });
+    rsLoad();
   }
   // Shows or clears the speech card's error line.
   function spErr(x) { $('sp-err').textContent = x ? String(x) : ''; $('sp-err').hidden = !x; }
@@ -3016,11 +3088,13 @@
       patch();
       const t = view && view.last && view.last.totals;
       const busy = view && view.running;
-      const bad = t && (t.self_bad || t.run_hits || t.critical + t.high);
+      // Platform status (Goliath, 2026-12-14): a required security update counts against it until it is installed.
+      const reqN = (lastDue || []).filter((i) => i.required).length;
+      const bad = t && (t.self_bad || t.run_hits || t.critical + t.high || reqN);
       $('sec-state').dataset.state = busy ? 'busy' : !t ? 'busy' : bad ? 'bad' : 'ok';
-      $('sec-state').textContent = busy ? 'Scanning...' : !t ? 'Not scanned yet' : bad ? 'Needs you' : 'All clear';
+      $('sec-state').textContent = 'Platform status: ' + (busy ? 'scanning...' : !t ? 'not scanned yet' : reqN ? 'required security update' : bad ? 'needs you' : 'all clear');
       const go = !busy && issueTab(t); $('sec-show').hidden = !go; $('sec-show').dataset.tab = go || '';
-      $('sec-when').textContent = t ? 'Last scan ' + when(t.at) : '';
+      $('sec-when').textContent = t ? 'Last scan ' + when(t.at) + ' · scans every 6 hours' : 'Scans every 6 hours';
       $('sec-scan').disabled = !!busy;
     }
     // Draws the Security screen's current tab.
@@ -3142,6 +3216,7 @@
     wireShell();
     wireLock();
     wireSpeech();
+    wireRust();
     wireAdmin();
     wireDevices();
     wirePlay();
@@ -3237,6 +3312,8 @@
     const menu = $('menu');
     $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
     $('menu-setup').addEventListener('click', () => { menu.open = false; showSetup(); });
+    // The required security update bar opens Home's Updates card.
+    $('req-bar-go').addEventListener('click', () => { go('home', true); const c = $('upd-list'); if (c) c.scrollIntoView({ block: 'center' }); });
     // Finish setup (top bar, while setup is left) brings the setup guide back after it was closed for now.
     $('tb-finish').addEventListener('click', () => { if (window.Wizard) window.Wizard.open(); else showSetup(); });
     // Play the demo (setup screen): Samantha's grand tour on pretend data, any time.

@@ -143,6 +143,8 @@
         <span class="hint" id="pop-msg" role="status"></span>
       </div>
       <p class="error" id="pop-err" role="alert" hidden></p>
+      <!-- Required security update (Goliath, 2026-12-14): shown on every screen until it is installed. -->
+      <div class="req-bar" id="req-bar" role="alert" hidden><p id="req-bar-t"></p><button type="button" class="go" id="req-bar-go">Show me</button></div>
       <div class="views">
       <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
         <h2 class="sr" id="home-h">Home</h2>
@@ -193,6 +195,8 @@
         <div class="next-act ini-cta"><p class="next-act__t"><strong>New here?</strong> Initiate Setup Project asks four quick questions and sets up Dream Street, your test project, by itself: each step shows what it did.</p><button type="button" class="go" id="ini-open">Initiate Setup Project</button></div>
         <!-- The demo any time (Goliath, 2026-12-14: "do the demo at any point if the user skips it ... in the setup area"). -->
         <div class="next-act"><p class="next-act__t"><strong>See it first?</strong> Samantha's demo walks every screen with pretend data, so nothing here changes. Setup is still waiting when it ends.</p><button type="button" class="ghost" id="setup-demo">Play the demo</button></div>
+        <!-- Rust and Cargo, one tap (Goliath, 2026-12-14). -->
+        <div class="next-act"><p class="next-act__t"><strong>Building in Rust?</strong> One tap installs Rust and Cargo with the official installer the app carries, with a progress bar. Optional.</p><button type="button" class="ghost" id="setup-rust">Install Rust and Cargo</button></div>
         <!-- One next action, picked from where setup stands (usability review, 2026-12-12; built 2026-12-13). -->
         <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
         <dl class="facts">
@@ -979,6 +983,20 @@
               <button type="button" class="ghost" id="sp-remove" hidden>Turn off and remove</button>
             </div>
             <p class="error" id="sp-err" role="alert" hidden></p>
+          </div>
+          <div class="card form" id="rs-card">
+            <h3>Rust and Cargo</h3>
+            <p class="tl">In short: one tap installs the Rust language and Cargo, its build tool, for your Rust Missions and their agents.</p>
+            <p class="hint">The app carries the official Rust installer (rustup <span id="rs-ver">1.29.3</span>), checked against its pinned fingerprint before it runs. rustup then downloads the newest stable Rust from rust-lang.org (a few hundred MB). <span id="rs-host"></span></p>
+            <p><span class="pill" id="rs-state" data-state="busy">Checking</span></p>
+            <div class="sp-prog" id="rs-prog" hidden>
+              <progress id="rs-bar"></progress>
+              <span class="hint" id="rs-step" aria-live="polite"></span>
+            </div>
+            <div class="lk-acts">
+              <button type="button" class="go" id="rs-install">Install Rust and Cargo</button>
+            </div>
+            <p class="error" id="rs-err" role="alert" hidden></p>
           </div>
           <div class="card form">
             <img class="set-pic set-pic--bot" src="bot/wave.webp" alt="" width="104" height="104">

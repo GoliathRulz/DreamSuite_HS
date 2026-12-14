@@ -94,13 +94,23 @@ pub fn guard(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The program, arguments and answer file for one job. Only fixed text: the role decides between two fixed lists.
-pub fn command(agent: &str, writes: bool, minutes: u64) -> Result<(&'static str, Vec<String>), String> {
+/// Cargo's own commands a build or test job may run in a Rust Mission (Goliath, 2026-12-14: Cargo "integrated into the
+/// flow and Agents' tools where needed"). Each builds, checks, tests, formats or lints the Mission's code; none
+/// installs or publishes (no cargo install, publish, login or run of another program).
+pub const CARGO_TOOLS: &str = ",Bash(cargo build *),Bash(cargo check *),Bash(cargo test *),Bash(cargo fmt *),Bash(cargo clippy *)";
+
+/// True when the Mission is a Rust project: a Cargo.toml at its top or in src-tauri/.
+pub fn rust_mission(dir: &Path) -> bool { dir.join("Cargo.toml").is_file() || dir.join("src-tauri").join("Cargo.toml").is_file() }
+
+/// The program, arguments and answer file for one job. Only fixed text: the role decides between two fixed lists,
+/// and a Rust Mission's build and test jobs add Cargo's fixed commands.
+pub fn command(agent: &str, writes: bool, minutes: u64, rust: bool) -> Result<(&'static str, Vec<String>), String> {
     let s = |x: &str| x.to_string();
     match agent {
         "claudecode" => {
-            let tools = if writes { "Read,Edit,Write,Glob,Grep,Bash(git status *),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit *),Bash(npm test *),Bash(npm run harness:check *)" } else { "Read,Glob,Grep,Bash(git status *),Bash(git diff *),Bash(git log *)" };
-            Ok(("claude", vec![s("-p"), s(PROMPT), s("--permission-mode"), s("dontAsk"), s("--allowedTools"), s(tools), s("--permission-prompts"), s("none"), s("--output-format"), s("json")]))
+            let mut tools = s(if writes { "Read,Edit,Write,Glob,Grep,Bash(git status *),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit *),Bash(npm test *),Bash(npm run harness:check *)" } else { "Read,Glob,Grep,Bash(git status *),Bash(git diff *),Bash(git log *)" });
+            if writes && rust { tools.push_str(CARGO_TOOLS); }
+            Ok(("claude", vec![s("-p"), s(PROMPT), s("--permission-mode"), s("dontAsk"), s("--allowedTools"), tools, s("--permission-prompts"), s("none"), s("--output-format"), s("json")]))
         }
         "codex" => Ok(("codex", vec![s("exec"), s("--sandbox"), s(if writes { "workspace-write" } else { "read-only" }), s("-o"), s(LAST), s(PROMPT)])),
         "antigravity" => Ok(("agy", vec![s("-p"), s(PROMPT), s("--sandbox"), s("--mode"), s(if writes { "accept-edits" } else { "plan" }), s("--output-format"), s("json"), s("--print-timeout"), format!("{}s", minutes * 60)])),
@@ -109,9 +119,9 @@ pub fn command(agent: &str, writes: bool, minutes: u64) -> Result<(&'static str,
 }
 
 /// The command as Code mode shows it: the program and its arguments, quoted where they hold a space.
-pub fn shown(agent: &str, writes: bool, minutes: u64) -> String {
+pub fn shown(agent: &str, writes: bool, minutes: u64, rust: bool) -> String {
     if agent == "lmstudio" { return "POST http://127.0.0.1:1234/api/v1/chat (the loaded model, the task and the branch diff, no tools)".into(); }
-    match command(agent, writes, minutes) {
+    match command(agent, writes, minutes, rust) {
         Ok((p, a)) => std::iter::once(p.to_string()).chain(a.into_iter().map(|x| if x.contains(' ') || x.contains('(') { format!("\"{x}\"") } else { x })).collect::<Vec<_>>().join(" "),
         Err(e) => e,
     }
@@ -207,7 +217,7 @@ pub fn now() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNI
 fn crew_env(c: &mut Command) {
     c.env_clear();
     let mut keep: Vec<&str> = crate::engine::KEEP_ENV.to_vec();
-    keep.extend(["APPDATA", "LOCALAPPDATA", "PATHEXT", "HOMEDRIVE", "HOMEPATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "USER", "USERNAME", "LOGNAME", "SHELL", "TERM"]);
+    keep.extend(["APPDATA", "LOCALAPPDATA", "PATHEXT", "CARGO_HOME", "RUSTUP_HOME", "HOMEDRIVE", "HOMEPATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "USER", "USERNAME", "LOGNAME", "SHELL", "TERM"]);
     for k in keep { if let Some(v) = std::env::var_os(k) { c.env(k, v); } }
     c.env("GIT_TERMINAL_PROMPT", "0");
 }
@@ -397,21 +407,26 @@ mod tests {
     fn commands_are_fixed_and_tight() {
         for a in ["claudecode", "codex", "antigravity"] {
             for w in [true, false] {
-                let (_, args) = command(a, w, 30).unwrap();
+                let (_, args) = command(a, w, 30, true).unwrap();
                 assert!(args.iter().any(|x| x == PROMPT));
                 let all = args.join(" ");
                 for bad in ["danger-full-access", "--dangerously-skip-permissions", "bypassPermissions", "--full-auto", "--yolo"] { assert!(!all.contains(bad), "{a} {bad}"); }
             }
         }
-        let (_, c) = command("claudecode", false, 20).unwrap();
+        let (_, b) = command("claudecode", true, 45, true).unwrap();
+        assert!(b.iter().any(|x| x.contains("Bash(cargo test *)")), "a Rust Mission's build job may run cargo");
+        let (_, n) = command("claudecode", true, 45, false).unwrap();
+        assert!(!n.iter().any(|x| x.contains("cargo")), "other Missions get no cargo");
+        assert!(!CARGO_TOOLS.contains("install") && !CARGO_TOOLS.contains("publish") && !CARGO_TOOLS.contains("cargo run"));
+        let (_, c) = command("claudecode", false, 20, true).unwrap();
         let tools = &c[c.iter().position(|x| x == "--allowedTools").unwrap() + 1];
         assert!(!tools.contains("Edit") && !tools.contains("Write") && !tools.contains("commit"));
         assert!(c.windows(2).any(|w| w[0] == "--permission-mode" && w[1] == "dontAsk"));
-        let (_, x) = command("codex", false, 20).unwrap();
+        let (_, x) = command("codex", false, 20, false).unwrap();
         assert!(x.windows(2).any(|w| w[0] == "--sandbox" && w[1] == "read-only"));
-        let (_, g) = command("antigravity", false, 20).unwrap();
+        let (_, g) = command("antigravity", false, 20, false).unwrap();
         assert!(g.windows(2).any(|w| w[0] == "--mode" && w[1] == "plan"));
-        assert!(command("lmstudio", true, 1).is_err());
+        assert!(command("lmstudio", true, 1, false).is_err());
         assert!(check_pick("build", "lmstudio").is_err() && check_pick("review", "lmstudio").is_ok() && check_pick("nope", "codex").is_err());
     }
 

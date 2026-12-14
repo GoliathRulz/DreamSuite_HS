@@ -837,6 +837,21 @@ It takes about 420 MB on disk and about 800 MB of memory while she talks; it giv
 with nothing said. **Turn off and remove** deletes it. On Windows it needs the Microsoft Visual C++ runtime, which most
 computers already have.
 
+## 8c. Rust and Cargo
+
+> **In short:** one tap installs Rust and Cargo with the official installer the app carries; agents on a Rust Mission can then build and test with Cargo.
+
+1. Open **Settings** (or press **Install Rust and Cargo** on the Setup screen).
+2. Press **Install Rust and Cargo**. The app checks the bundled rustup 1.29.3 installer against its pinned SHA-256,
+   then runs it with fixed choices: no questions, the stable toolchain, the minimal profile plus rustfmt and clippy.
+   rustup downloads Rust from static.rust-lang.org (a few hundred MB) and its lines show under a progress bar.
+3. The card shows the Cargo version. rustup adds Cargo to your user PATH, so new terminals and agents find it.
+
+With Microsoft's C++ build tools installed, Rust uses them; without them it uses its GNU tools, which need no Visual
+Studio (inferred to build most Rust projects; some crates need the C++ tools). A Mission with a Cargo.toml (at its top
+or in src-tauri/) is a Rust Mission: its crew's Build and Test agents may also run `cargo build`, `check`, `test`,
+`fmt` and `clippy`, and nothing else of Cargo's. Rust and Cargo are in the Catalogue.
+
 ## 9. Updates
 
 > **In short:** The app checks for updates by itself; only signed updates install, and the copy before is kept so you can roll back.
@@ -851,6 +866,16 @@ The app checks GitHub when it starts, every 30 minutes, and when you come back t
 | DreamSuite itself | github.com/GoliathRulz/DreamSuite_HS releases |
 | Amazing3D | github.com/GoliathRulz/Amazing3D tags |
 | The rules package | github.com/GoliathRulz/Reactive_Harness_Engineering tags |
+| Node.js, bundled inside the app | nodejs.org's release list (nodejs.org/dist/index.json), which marks security releases |
+| Rust and Cargo, once installed | Rust's stable channel (static.rust-lang.org/dist/channel-rust-stable.toml) |
+
+Each source, and what it watches, is on the Help page "Where updates and security alerts come from". Security
+advisories for the packages the app is built from come from OSV.dev in the security scan (every 6 hours, and Scan now).
+
+**Required security updates.** When a source marks a newer version as a security release, its update shows
+**Required, security** in red, has no Later, and a red bar on every screen stays until it is installed. Node.js comes
+inside the app, so its fix arrives as an app update, which is then Required too. Security's platform status counts it.
+**Rust and Cargo** update with **Update** (the app runs `rustup update stable`, with its lines under a progress bar).
 
 Each update offers **Install now** (Amazing3D and the rules package), **What's new** (its page) and **Later** (hides
 that version until a newer one). For the app itself, **Update now** checks the owner's signature, installs and

@@ -1479,3 +1479,7 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .progress--busy span { width: 35% !important; animation: preup-slide 1.4s ease-in-out infinite; }
 @keyframes preup-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .progress--busy span { animation: none; width: 100% !important; opacity: .5; } }
+.req-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--bad); background: rgba(232, 106, 126, .14); }
+.req-bar p { margin: 0; flex: 1; font-weight: 600; }
+.upd--req { border-color: var(--bad) !important; }
+.upd__req { display: inline-block; white-space: nowrap; margin: 0 8px 4px 0; }

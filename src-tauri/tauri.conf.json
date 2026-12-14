@@ -45,7 +45,8 @@
       "binaries/node"
     ],
     "resources": {
-      "../kit/": "kit/"
+      "../kit/": "kit/",
+      "rustup/": "rustup/"
     },
     "windows": {
       "nsis": {

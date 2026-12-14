@@ -59,7 +59,7 @@ pub struct Settings {
 }
 
 /// The optional parts, by id. Only these ids are ever kept.
-pub const OPTIONAL: [&str; 7] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner", "speech"];
+pub const OPTIONAL: [&str; 8] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner", "speech", "rust"];
 
 /// Keeps only known optional part ids, each once, refusing anything else.
 pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {

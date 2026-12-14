@@ -39,6 +39,8 @@ mod backup;
 mod comms;
 mod initiate;
 mod crew;
+mod rustup;
+mod techwatch;
 mod browser;
 pub mod workspace;
 
@@ -1580,9 +1582,22 @@ fn installed_versions(app: &tauri::AppHandle) -> std::collections::BTreeMap<&'st
 async fn updates_check(app: tauri::AppHandle, last: tauri::State<'_, UpdatesState>) -> Result<Vec<updates::Item>, String> {
     let have = installed_versions(&app);
     let deferred = place::read(&settings_file(&app)?).deferred;
-    let items = updates::check(&have, &deferred).await?;
+    let items = with_tools(updates::check(&have, &deferred).await?).await;
     *last.lock().map_err(|_| "update state is broken")? = items.clone();
     Ok(items)
+}
+
+/// Adds the watched technologies (techwatch.rs: bundled Node.js, Rust and Cargo) to the update items, and marks the
+/// app update Required when it is how a required fix arrives (Goliath, 2026-12-14).
+async fn with_tools(mut items: Vec<updates::Item>) -> Vec<updates::Item> {
+    let cargo = tauri::async_runtime::spawn_blocking(rustup::cargo_version).await.ok().flatten();
+    let tools = techwatch::items(cargo).await;
+    let need_app: Vec<String> = tools.iter().filter(|t| t.required && t.action == "app").filter_map(|t| t.why.clone()).collect();
+    if let Some(a) = items.iter_mut().find(|i| i.id == "app" && i.newer) {
+        if !need_app.is_empty() { a.required = true; a.deferred = false; a.why = Some(need_app.join("; ")); }
+    }
+    items.extend(tools);
+    items
 }
 
 /// The newer version the last update check found for one source, or an error to check first.
@@ -2165,8 +2180,9 @@ async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
     let deferred = settings_file(app).map(|f| place::read(&f).deferred).unwrap_or_default();
     match updates::check(&have, &deferred).await {
         Ok(items) => {
+            let items = with_tools(items).await;
             if let Ok(mut l) = app.state::<UpdatesState>().lock() { *l = items.clone(); }
-            for i in items.iter().filter(|i| i.newer && !i.deferred && i.error.is_none() && i.id != "app") {
+            for i in items.iter().filter(|i| i.newer && !i.deferred && i.error.is_none() && i.action == "install") {
                 match install_content(app, &i.id).await {
                     Ok(v) => health_note(app, "updates", &format!("{} {v} installed by itself (signed, every file checked)", i.name)),
                     Err(e) => health_note(app, "updates", &format!("{} update not installed: {e}; the copy before stays", i.name)),
@@ -2229,8 +2245,9 @@ async fn update_before_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
     let have = installed_versions(&app);
     match updates::check(&have, &std::collections::BTreeMap::new()).await {
         Ok(items) => {
+            let items = with_tools(items).await;
             if let Ok(mut l) = app.state::<UpdatesState>().lock() { *l = items.clone(); }
-            for i in items.iter().filter(|i| i.newer && i.error.is_none() && i.id != "app") {
+            for i in items.iter().filter(|i| i.newer && i.error.is_none() && i.action == "install") {
                 match install_content(&app, &i.id).await {
                     Ok(v) => { health_note(&app, "updates", &format!("{} {v} installed before setup (signed, every file checked)", i.name)); out.installed.push(format!("{} {v}", i.name)); }
                     Err(e) => { health_note(&app, "updates", &format!("{} update not installed before setup: {e}; the copy before stays", i.name)); out.failed.push(format!("{}: {e}", i.name)); }
@@ -2460,7 +2477,7 @@ fn crew_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, cs: tauri::
     let card = missions::card_at(&dir).ok_or("that mission is not in this workspace")?;
     let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
         let pick = card.crew.get(r.id).cloned().unwrap_or_default();
-        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "agent": pick, "command": if pick.is_empty() { String::new() } else { crew::shown(&pick, r.writes, r.minutes) } })
+        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "agent": pick, "command": if pick.is_empty() { String::new() } else { crew::shown(&pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
     }).collect();
     let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
     let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
@@ -2498,7 +2515,7 @@ async fn crew_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, item: 
     let agent = card.crew.get(r.id).cloned().filter(|a| !a.is_empty()).ok_or_else(|| format!("nobody does {} on this Mission yet: pick an agent on the Missions screen, Crew tab", r.title))?;
     crew::check_pick(r.id, &agent)?;
     let program = if agent == "lmstudio" { None } else {
-        let name = crew::command(&agent, r.writes, r.minutes)?.0;
+        let name = crew::command(&agent, r.writes, r.minutes, false)?.0;
         Some(crew::find_program(name).ok_or_else(|| format!("{} is not installed for this user ({name} is not on PATH). Install it and sign in once, then run again.", crew::agent_title(&agent)))?)
     };
     let lm_token = if agent == "lmstudio" { app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.with_key("LM_API_TOKEN", |v| zeroize::Zeroizing::new(v.to_string())) } else { None };
@@ -2560,7 +2577,7 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     let limit = std::time::Duration::from_secs(r.minutes * 60);
     let (result, words, raw) = match (&program, agent.as_str()) {
         (None, "lmstudio") => match crew::lmstudio_review(&dir, &prep.base, &task, lm_token.as_ref().map(|t| t.as_str()), limit) { Ok(w) => ("done".to_string(), w, String::new()), Err(e) => ("failed".to_string(), e, String::new()) },
-        (Some(p), _) => match crew::command(&agent, r.writes, r.minutes).and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop)) {
+        (Some(p), _) => match crew::command(&agent, r.writes, r.minutes, crew::rust_mission(&dir)).and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop)) {
             Ok((crew::Ended::Done(0), out)) => ("done".to_string(), crew::answer(&dir, &agent, &out), crew::clean_words(&crew::tail(&out, 60), 8000)),
             Ok((crew::Ended::Done(c), out)) => ("failed".to_string(), format!("{who} stopped with exit code {c}.\n{}", crew::answer(&dir, &agent, &out)), crew::clean_words(&crew::tail(&out, 60), 8000)),
             Ok((crew::Ended::TimedOut, out)) => ("timed out".to_string(), format!("Stopped after {} minutes, its time limit.", r.minutes), crew::clean_words(&crew::tail(&out, 60), 8000)),
@@ -2812,6 +2829,114 @@ async fn speech_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
     match result {
         Ok(()) => { say("Installed", Some(100), true, None); Ok(()) }
         Err(e) => { let _ = std::fs::remove_dir_all(&part); say("Not installed", None, true, Some(e.clone())); Err(e) }
+    }
+}
+
+// RUST AND CARGO (rustup.rs; Goliath, 2026-12-14, card "Installer carries rustup, one tap").
+static RUST_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Serialize)]
+struct RustInfo { offered: bool, bundled: bool, installed: Option<String>, installing: bool, rustup: &'static str, msvc: bool }
+
+/// Whether Rust and Cargo can be installed here, whether they are, and which version.
+#[tauri::command]
+async fn rust_status(app: tauri::AppHandle) -> Result<RustInfo, String> {
+    let res = app.path().resource_dir().map_err(|e| format!("cannot find the app's resources: {e}"))?;
+    tauri::async_runtime::spawn_blocking(move || RustInfo {
+        offered: rustup::offered(),
+        bundled: rustup::bundled(&res).is_file(),
+        installed: rustup::cargo_version(),
+        installing: RUST_BUSY.load(std::sync::atomic::Ordering::SeqCst),
+        rustup: rustup::VERSION,
+        msvc: rustup::offered() && rustup::has_msvc(),
+    }).await.map_err(|e| format!("the check stopped: {e}"))
+}
+
+/// Runs one fixed program with fixed arguments, sending each output line to the window as `rust-progress`.
+fn rust_run(app: &tauri::AppHandle, program: &std::path::Path, args: &[&str]) -> Result<(), String> {
+    use std::io::{BufRead, Read};
+    use tauri::Emitter;
+    let mut c = std::process::Command::new(program);
+    c.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    rustup::hide(&mut c);
+    let mut child = c.spawn().map_err(|e| format!("cannot start the Rust installer: {e}"))?;
+    let err = child.stderr.take();
+    let app2 = app.clone();
+    // rustup writes its progress to stderr, with carriage returns for its bars: read it in pieces, not lines.
+    let t = std::thread::spawn(move || {
+        let Some(mut e) = err else { return String::new() };
+        let mut buf = [0u8; 4096]; let mut tail = String::new(); let mut last = String::new();
+        while let Ok(n) = e.read(&mut buf) {
+            if n == 0 { break; }
+            tail.push_str(&String::from_utf8_lossy(&buf[..n]));
+            while let Some(i) = tail.find('\n') {
+                let one: String = tail.drain(..=i).collect();
+                if let Some(l) = rustup::line(&one) { last = l.clone(); let _ = app2.emit("rust-progress", install::Progress { id: "rust".into(), step: l, pct: None, done: false, error: None }); }
+            }
+            if tail.len() > 2048 { if let Some(l) = rustup::line(&tail) { let _ = app2.emit("rust-progress", install::Progress { id: "rust".into(), step: l, pct: None, done: false, error: None }); } tail.clear(); }
+        }
+        last
+    });
+    if let Some(out) = child.stdout.take() {
+        for l in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+            if let Some(l) = rustup::line(&l) { let _ = app.emit("rust-progress", install::Progress { id: "rust".into(), step: l, pct: None, done: false, error: None }); }
+        }
+    }
+    let status = child.wait().map_err(|e| format!("the Rust installer stopped: {e}"))?;
+    let last = t.join().unwrap_or_default();
+    if status.success() { Ok(()) } else { Err(format!("the Rust installer ended with {status}: {last}")) }
+}
+
+/// One tap: checks the bundled rustup-init against its pinned SHA-256, runs it with fixed arguments (stable, minimal
+/// plus rustfmt and clippy, no prompt) and checks `cargo --version` after. Takes nothing from the page.
+#[tauri::command]
+async fn rust_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    use tauri::Emitter;
+    unlocked(&lk)?;
+    if !rustup::offered() { return Err("The bundled Rust installer is for Windows on x64.".into()); }
+    if RUST_BUSY.swap(true, Ordering::SeqCst) { return Err("Rust is already installing.".into()); }
+    let say = |step: &str, done: bool, error: Option<String>| { let _ = app.emit("rust-progress", install::Progress { id: "rust".into(), step: step.into(), pct: None, done, error }); };
+    let res = app.path().resource_dir().map_err(|e| format!("cannot find the app's resources: {e}"));
+    let app2 = app.clone();
+    let result = async {
+        let exe = rustup::bundled(&res?);
+        say("Checking the bundled installer", false, None);
+        let exe2 = exe.clone();
+        tauri::async_runtime::spawn_blocking(move || rustup::check(&exe2, rustup::WIN_SHA256)).await.map_err(|e| format!("the check stopped: {e}"))??;
+        tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+            let msvc = rustup::has_msvc();
+            rust_run(&app2, &exe, &rustup::args(msvc))?;
+            rustup::cargo_version().ok_or_else(|| "rustup finished but cargo was not found in .cargo\\bin".to_string())
+        }).await.map_err(|e| format!("the install stopped: {e}"))?
+    }.await;
+    RUST_BUSY.store(false, Ordering::SeqCst);
+    match result {
+        Ok(v) => { say(&format!("Installed: {v}"), true, None); health_note(&app, "updates", &format!("Rust installed by the bundled rustup {}: {v}", rustup::VERSION)); Ok(v) }
+        Err(e) => { say("Not installed", true, Some(e.clone())); Err(e) }
+    }
+}
+
+/// Brings Rust and Cargo up to the newest stable (`rustup update stable`, fixed), with the same progress events.
+#[tauri::command]
+async fn rust_update(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    use tauri::Emitter;
+    unlocked(&lk)?;
+    let Some(home) = rustup::cargo_home() else { return Err("Cargo's home folder was not found.".into()) };
+    let prog = home.join("bin").join(if cfg!(windows) { "rustup.exe" } else { "rustup" });
+    if !prog.is_file() { return Err("Rust was not installed by rustup here; install it from Settings first.".into()); }
+    if RUST_BUSY.swap(true, Ordering::SeqCst) { return Err("Rust is already installing.".into()); }
+    let app2 = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        rust_run(&app2, &prog, &["update", "stable"])?;
+        rustup::cargo_version().ok_or_else(|| "cargo was not found after the update".to_string())
+    }).await.map_err(|e| format!("the update stopped: {e}")).and_then(|r| r);
+    RUST_BUSY.store(false, Ordering::SeqCst);
+    let say = |step: &str, error: Option<String>| { let _ = app.emit("rust-progress", install::Progress { id: "rust".into(), step: step.into(), pct: None, done: true, error }); };
+    match result {
+        Ok(v) => { say(&format!("Up to date: {v}"), None); health_note(&app, "updates", &format!("Rust updated: {v}")); Ok(v) }
+        Err(e) => { say("Not updated", Some(e.clone())); Err(e) }
     }
 }
 
@@ -3114,7 +3239,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,

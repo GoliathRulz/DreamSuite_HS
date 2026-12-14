@@ -47,6 +47,7 @@ jobs:
       # app's WebView2). No installer is built unless it passes.
       - run: node tools/screen-test.mjs --browser msedge
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
+      - run: node tools/fetch-rustup.mjs --target x86_64-pc-windows-msvc
       # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
       # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
       # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
