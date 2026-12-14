@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "Next",
+  "base": "dce4b1fd37deb14eabd0bedda4cb8032994a0595",
+  "sections": {
+   "Summary": "Work since v0.1.58.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- None yet.",
+   "How it was validated": "- Not yet.",
+   "Quality check": "- Not yet.",
+   "Known issues": "- None new."
+  }
+ },
+ {
+  "file": "v0.1.58.md",
+  "version": "0.1.58",
+  "date": "2026-12-14",
+  "codename": "Clean Lines",
   "base": "f24a29f386a7b7686886724753858caf8b7c0126",
   "sections": {
    "Summary": "DreamSuite is now open source under Apache 2.0, ready to apply for free code signing.",
