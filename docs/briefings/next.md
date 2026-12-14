@@ -25,7 +25,10 @@ and you. Each runs on the real screens with pretend data, and Samantha reads eve
 ## How it was validated
 - npm test now also fails when a tour stop opens a screen with no demo data, or when one of Samantha's tour lines has
   no recorded clip.
-- Every tour was played through in the screen test browser; the ring and the voice switch were looked at.
+- All five tours were played to their last stop in a browser with the screen test's mock bridge: 43 stops, no script
+  errors, no demo refusal on any screen. The ring and the voice switch were looked at on screenshots.
+- Samantha's voice re-recorded: 1,479 lines (48 of them tour lines), 142.6 minutes.
+- npm test: briefings, demo data and walkthroughs, code docs, every screen at both sizes, and 160 Rust tests passed.
 
 ## Quality check
 - Tours only read: every command that could change anything is refused while a tour runs, as before.

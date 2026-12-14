@@ -1437,3 +1437,13 @@ body.demo .guide, body.demo .botvisit, body.demo .botguide { display: none !impo
 .ta__opt[aria-pressed="true"] { border-color: var(--good); background: rgba(47, 168, 200, .14); }
 .ta__opt small { color: var(--quiet); }
 .ta__code { display: grid; gap: 4px; font-size: 13px; color: var(--quiet); max-width: 220px; }
+
+/* Walkthroughs: the picker, the card's title row and the ring round the thing a stop points at. */
+.tours__list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.tours__b { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .04); color: var(--ink); }
+.tours__b:hover, .tours__b:focus-visible { border-color: var(--lav); background: rgba(185, 163, 255, .14); }
+.tours__b span { color: var(--quiet); font-size: 13px; }
+.tour__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tour-spot { outline: 3px solid #ffd27a; outline-offset: 3px; border-radius: 10px; box-shadow: 0 0 0 8px rgba(255, 210, 122, .25); animation: spot 1.6s ease-in-out infinite; }
+@keyframes spot { 50% { box-shadow: 0 0 0 14px rgba(255, 210, 122, .08); } }
+@media (prefers-reduced-motion: reduce) { .tour-spot { animation: none; } }

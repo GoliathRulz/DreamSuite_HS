@@ -2,10 +2,13 @@
 // the real screens that is fake projects; fake data; and fake logs"). The tour shows the same made-up runs, checks and
 // team items the screen test draws, so the demo and the test can never drift apart.
 // Flow: read tools/screen-fixtures.mjs, wrap its fixtures(now) function for the browser, then write ui/demo-data.js
-// with --write, or compare it with the written copy (the default, run by npm test) and fail when they differ.
-// Works with: tools/screen-fixtures.mjs (the one source), ui/demo.js (the tour reads window.DS_DEMO_DATA), package.json.
+// with --write, or compare it with the written copy (the default, run by npm test) and fail when they differ. It also
+// fails when a walkthrough stop (ui/tours.js) opens a screen that has no demo data, or when a line Samantha says in
+// a walkthrough has no recorded clip (run tools/samantha-voice.mjs).
+// Works with: tools/screen-fixtures.mjs (the one source), ui/tours.js, ui/voice/lines.js, ui/demo.js (the tour reads window.DS_DEMO_DATA), package.json.
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const SRC = path.join(ROOT, 'tools', 'screen-fixtures.mjs');
@@ -28,3 +31,22 @@ const want = build();
 if (process.argv.includes('--write')) { fs.writeFileSync(OUT, want); console.log('demo data written to ui/demo-data.js'); }
 else if (!fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') !== want) { console.error('ui/demo-data.js is out of date: run node tools/demo-pack.mjs --write'); process.exit(1); }
 else console.log('demo data: up to date');
+
+// Checks every walkthrough: each stop opens a screen the demo can draw, and each of Samantha's lines has its clip.
+function checkTours() {
+  const box = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'tours.js'), 'utf8'), box);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'voice', 'lines.js'), 'utf8'), box);
+  const lines = (box.window.SAMANTHA_VOICE && box.window.SAMANTHA_VOICE.lines) || {};
+  // Screens that draw from the demo answers in ui/demo.js (console_view sections, the hangar and the vault).
+  const OK = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'missions', 'keys'];
+  const bad = [];
+  Object.entries(box.window.DS_TOURS || {}).forEach(([id, t]) => t.stops.forEach((s, i) => {
+    if (s.view && !OK.includes(s.view)) bad.push(id + ' stop ' + (i + 1) + ' opens ' + s.view + ', which has no demo data');
+    if (!lines[s.sam]) bad.push(id + ' stop ' + (i + 1) + ' has no recorded clip: run tools/samantha-voice.mjs');
+    if (!t.stops[t.stops.length - 1].last && i === t.stops.length - 1) bad.push(id + ' has no last stop');
+  }));
+  if (bad.length) { console.error('walkthroughs:\n  ' + bad.join('\n  ')); process.exit(1); }
+  console.log('walkthroughs: ' + Object.keys(box.window.DS_TOURS).length + ' tours, every line recorded');
+}
+if (!process.argv.includes('--write')) checkTours();

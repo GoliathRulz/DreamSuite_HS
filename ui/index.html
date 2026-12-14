@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="samantha.css">
   <script src="demo-data.js" defer></script>
+  <script src="tours.js" defer></script>
   <script src="demo.js" defer></script>
   <script src="popguard.js" defer></script>
   <script src="avatar.js" defer></script>
@@ -66,7 +67,7 @@
           <button type="button" role="menuitem" id="opt-change" aria-haspopup="dialog">Optional installs</button>
           <button type="button" role="menuitem" id="menu-setup">Setup</button>
           <button type="button" role="menuitem" id="menu-initiate">Initiate Setup Project</button>
-          <button type="button" role="menuitem" id="menu-tour">Take the tour with Samantha</button>
+          <button type="button" role="menuitem" id="menu-tour" aria-haspopup="dialog">Walkthroughs with Samantha</button>
           <button type="button" role="menuitem" id="menu-vr-add" class="novr-only">Add VR</button>
           <button type="button" role="menuitem" id="menu-a3d" class="a3d-only">Amazing3D Studio</button>
           <button type="button" role="menuitem" id="menu-play">Play Shadows of the Corn</button>
@@ -1325,6 +1326,15 @@
     </div>
     <div id="ini-body" class="ini__body" aria-live="polite"></div>
     <div class="about__actions" id="ini-actions"></div>
+  </dialog>
+  <dialog class="about vault tours" id="tours-dlg" aria-labelledby="tours-h">
+    <div class="about__head">
+      <img src="samantha.webp" alt="" width="36" height="36">
+      <h2 id="tours-h">Walkthroughs with Samantha</h2>
+    </div>
+    <p class="tl">In short: pick one and Samantha and the robot walk you through it on the real screens, with pretend data. Nothing you press changes anything.</p>
+    <ul class="tours__list" id="tours-list"></ul>
+    <div class="about__actions"><button type="button" class="ghost" id="tours-close">Close</button></div>
   </dialog>
   <dialog class="about vault ask" id="ask-dlg" aria-labelledby="ask-h">
     <div class="about__head">

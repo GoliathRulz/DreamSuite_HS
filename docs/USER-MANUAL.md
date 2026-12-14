@@ -47,8 +47,13 @@ Before the app makes anything on your computer it asks three questions:
 
 Then, the first time only, **Samantha and the robot give you a tour** of the real screens filled with a pretend
 project: the hangar, runs, the line, suites, speed, the Team board, channels, the Reactor and the key vault. A DEMO ribbon
-stays on top, and nothing you press changes anything. Press Next, Back or Skip the tour; take it again any time from
-**Menu, Take the tour with Samantha**. When it ends, the app reloads with your real (still empty) screens.
+stays on top, and nothing you press changes anything. Samantha reads each stop aloud (**Voice: on** on the card turns
+it off). Press Next, Back or Skip the tour. When it ends, the app reloads with your real (still empty) screens.
+
+> **Walkthroughs with Samantha** (top **Menu**): the grand tour again, plus four more on the same pretend project:
+> **Getting started** (fresh install to your first Mission with Claude), **Agent management** (connecting agents, what
+> they may do, talking with them), **The line** (from your computer to live) and **Self-correction and you** (what
+> the harness fixes by itself, what always waits for you). Help links start each one too.
 
 Then the **setup wizard** opens, and it stays in front of the app until setup is done (section 3a).
 

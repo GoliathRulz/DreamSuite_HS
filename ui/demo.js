@@ -4,8 +4,10 @@
 // are filled with made-up data, a DEMO ribbon stays on top, nothing the page asks can change anything, and Samantha
 // and the robot explain each screen in turn. At the end the page reloads with the real data and the setup wizard.
 // Flow: loaded first (index.html), wraps the app bridge once; the wrapper answers from demo data only while the tour
-// runs. wizard.js asks Tour.wanted() before its first page and calls Tour.start(); Menu, Take the tour runs it again.
-// Works with: ui/demo-data.js (made-up runs, checks, team items), ui/app.js (window.DS.go), ui/wizard.js,
+// runs. wizard.js asks Tour.wanted() before its first page and calls Tour.start(); Menu, Walkthroughs with Samantha
+// picks any tour from ui/tours.js (the grand tour, Getting started, Agent management, The line, Self-correction and
+// you), and help.html starts one with ?tour=<id>. Samantha's lines play in her recorded voice (Voice: on or off).
+// Works with: ui/tours.js (the stops), ui/voice/lines.js (her clips), ui/demo-data.js (made-up runs, checks, team items), ui/app.js (window.DS.go), ui/wizard.js,
 // ui/console.js and ui/missions.js (the screens shown), ui/app.css (.tour*, .demo-ribbon).
 (function () {
   'use strict';
@@ -46,30 +48,42 @@
   }
 
   // The stops: which screen, what Samantha says, what the robot adds.
-  const STOPS = [
-    { view: null, sam: 'Hi, I\'m Samantha. Before we set things up, let me show you around with a pretend project, so you can see what DreamSuite looks like when it is busy. Nothing here is real, and nothing you press changes anything.', bot: 'And I\'m the helper robot. I do the jobs; she explains them.' },
-    { view: 'missions', sam: 'This is the hangar. Each ship is a Mission: one project with its own folder, rules and GitHub home. The one On board is what every screen shows.', bot: 'Start Claude on a bay gives your AI helper its instructions, ready to copy.' },
-    { view: 'runs', sam: 'Every check run lands here: when, where it ran, and whether it passed. Open a run to see which check failed and its last lines.', bot: 'Red rows are the ones I would look at first.' },
-    { view: 'line', sam: 'The line is your conveyor belt. Every change travels from your computer, through its pull request, into main. Green is fine, yellow is waiting, red needs you.', bot: 'What needs you sits at the top, so you never have to hunt for it.' },
-    { view: 'suites', sam: 'Suites are the groups of checks. A flaky one, that passes and fails at random, gets flagged so it is fixed instead of ignored.', bot: 'A check is never switched off to get green. That is a rule.' },
-    { view: 'speed', sam: 'Speed watches how long checks take and flags any run that took far longer than usual, so a slow line gets fixed early.', bot: 'Double green means it passed on your computer and on GitHub.' },
-    { view: 'team', sam: 'The Team board is where your AI helpers hand work to each other and ask you to decide things.', bot: 'Press an item to answer it. Ask an agent, top right, sends them a message from any screen.' },
-    { view: 'chan', sam: 'Channels turn a wish of yours into a written contract the AI agrees to, before anything gets built.', bot: 'You approve the contract; then the work starts.' },
-    { view: 'reactor', sam: 'The Reactor holds the mechanical rules checked before every push, like no leftover conflict markers.', bot: 'Same rule, same answer, every time.' },
-    { view: 'keys', sam: 'And this is your key vault. Your keys live here, locked with a code from your phone. Your AI helpers ask for a job to be done; you approve it with a 2FA Auth Code. They never see a key.', bot: 'I keep the vault shut when you walk away.' },
-    { view: null, sam: 'That\'s the tour. Now let\'s set you up for real. It takes a few minutes, the app does the work, and I\'ll be right here.', bot: 'Let\'s go!', last: true },
-  ];
+  // The tours, from ui/tours.js; the grand tour runs on first load.
+  const TOURS = window.DS_TOURS || { first: { title: 'The grand tour', stops: [] } };
+  let STOPS = TOURS.first.stops; let tourId = 'first';
   let at = 0; let box = null; let ribbon = null; let then = null;
 
   // Makes one element with an optional class and text.
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   // True when this computer has not seen the tour yet.
   function wanted() { if (new URLSearchParams(location.search).get('pop')) return false; try { return !localStorage.getItem('ds.tour.done'); } catch (e) { return false; } }
+  // Her recorded voice for a line, when the voice tool has spoken it (ui/voice/lines.js), and the switch for it.
+  let voice = null;
+  const voiceOn = () => { try { return localStorage.getItem('ds.tour.voice') !== 'off'; } catch (e) { return true; } };
+  // Stops her voice if a clip is playing.
+  function hush() { if (voice) { voice.pause(); voice = null; } }
+  // Plays Samantha's line for this stop, if it was recorded and her voice is on.
+  function speak(text) {
+    hush();
+    const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines; const clip = V && V[text];
+    if (!clip || !voiceOn()) return;
+    voice = new Audio('voice/' + clip); voice.play().catch(() => { voice = null; });
+  }
+  // Rings one thing on screen for this stop, and takes the ring off the last one.
+  function ring(id) {
+    document.querySelectorAll('.tour-spot').forEach((x) => x.classList.remove('tour-spot'));
+    const t = id && document.getElementById(id); if (t) t.classList.add('tour-spot');
+  }
   // Draws the tour card for the current stop and shows its screen.
   function draw() {
     const s = STOPS[at];
     if (s.view && window.DS) window.DS.go(s.view);
+    ring(s.spot);
     box.replaceChildren();
+    const head = el('div', 'tour__head'); head.append(el('strong', '', TOURS[tourId].title));
+    const vb = el('button', 'linkish', voiceOn() ? 'Voice: on' : 'Voice: off'); vb.type = 'button'; vb.setAttribute('aria-pressed', String(voiceOn()));
+    vb.addEventListener('click', () => { try { localStorage.setItem('ds.tour.voice', voiceOn() ? 'off' : 'on'); } catch (e) { /* stays as it is */ } if (voiceOn()) speak(s.sam); else hush(); vb.textContent = voiceOn() ? 'Voice: on' : 'Voice: off'; vb.setAttribute('aria-pressed', String(voiceOn())); });
+    head.append(vb);
     const sam = el('div', 'tour__who');
     const sp = el('img', 'tour__face'); sp.src = 'samantha.webp'; sp.alt = '';
     const st = el('p', 'tour__say'); st.append(el('strong', '', 'Samantha: '), document.createTextNode(s.sam));
@@ -81,34 +95,53 @@
     const foot = el('div', 'tour__foot');
     foot.append(el('span', 'tour__n', (at + 1) + ' of ' + STOPS.length));
     const back = el('button', 'ghost', 'Back'); back.type = 'button'; back.disabled = at === 0; back.addEventListener('click', () => { at--; draw(); });
-    const next = el('button', 'go', s.last ? 'Set me up' : 'Next'); next.type = 'button'; next.addEventListener('click', () => { if (s.last) end(); else { at++; draw(); } });
+    const next = el('button', 'go', s.last ? (then ? 'Set me up' : 'Finish') : 'Next'); next.type = 'button'; next.addEventListener('click', () => { if (s.last) end(); else { at++; draw(); } });
     const skip = el('button', 'linkish', 'Skip the tour'); skip.type = 'button'; skip.hidden = !!s.last; skip.addEventListener('click', end);
     foot.append(skip, back, next);
-    box.append(sam, bot, foot);
+    box.append(head, sam, bot, foot);
     next.focus();
+    speak(s.sam);
   }
-  // Starts the tour: the ribbon, the card and the first stop.
-  function start(done) {
+  // Starts a tour (the grand tour unless another is named): the ribbon, the card and the first stop.
+  function start(done, id) {
     if (on) return;
+    tourId = TOURS[id] ? id : 'first'; STOPS = TOURS[tourId].stops; if (!STOPS.length) return;
     on = true; at = 0; then = done || null;
     document.body.classList.add('demo');
     ribbon = el('div', 'demo-ribbon', 'DEMO: pretend data, nothing here is real'); ribbon.setAttribute('role', 'status');
-    box = el('section', 'tour'); box.setAttribute('aria-label', 'Tour with Samantha');
+    box = el('section', 'tour'); box.setAttribute('aria-label', TOURS[tourId].title + ' with Samantha');
     document.body.append(ribbon, box);
     draw();
   }
-  // Ends the tour and reloads, so every screen reads the real data again; the wizard opens next if setup is left.
+  // Ends the tour and opens the page fresh, so every screen reads the real data again; the wizard opens next if
+  // setup is left.
   function end() {
-    try { localStorage.setItem('ds.tour.done', '1'); } catch (e) { /* the tour may show again next start */ }
+    hush(); ring(null);
+    try { localStorage.setItem('ds.tour.done', '1'); localStorage.setItem('ds.tour.' + tourId, '1'); } catch (e) { /* the tour may show again next start */ }
     on = false;
     if (then) { const t = then; then = null; t(); }
-    location.reload();
+    location.replace(location.pathname);
   }
-  // Menu, Take the tour: runs it again from the start.
+  // The walkthrough picker: every tour with its one line and whether it was watched.
+  function pick() {
+    const dlg = document.getElementById('tours-dlg'); const list = document.getElementById('tours-list'); if (!dlg || !list) return;
+    list.replaceChildren(...Object.keys(TOURS).map((id) => {
+      const li = el('li'); const b = el('button', 'tours__b'); b.type = 'button';
+      let seen = false; try { seen = !!localStorage.getItem('ds.tour.' + id); } catch (e) { /* not known */ }
+      b.append(el('strong', '', TOURS[id].title + (seen ? ' (watched)' : '')), el('span', '', TOURS[id].what + ' ' + TOURS[id].stops.length + ' stops.'));
+      b.addEventListener('click', () => { dlg.close(); start(null, id); });
+      li.append(b); return li;
+    }));
+    dlg.showModal();
+  }
+  // Menu, Walkthroughs with Samantha opens the picker; help.html links here with ?tour=<id> to start one at once.
   document.addEventListener('DOMContentLoaded', () => {
     const b = document.getElementById('menu-tour');
-    if (b) b.addEventListener('click', () => { const m = document.getElementById('menu'); if (m) m.open = false; start(); });
+    if (b) b.addEventListener('click', () => { const m = document.getElementById('menu'); if (m) m.open = false; pick(); });
+    const x = document.getElementById('tours-close'); if (x) x.addEventListener('click', () => document.getElementById('tours-dlg').close());
+    const want = new URLSearchParams(location.search).get('tour');
+    if (want && TOURS[want] && !new URLSearchParams(location.search).get('pop')) setTimeout(() => start(null, want), 600);
   });
 
-  window.Tour = { wanted, start, active: () => on };
+  window.Tour = { wanted, start, pick, active: () => on };
 })();
