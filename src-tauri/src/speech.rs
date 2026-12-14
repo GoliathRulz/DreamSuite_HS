@@ -340,7 +340,7 @@ impl Engine {
                 if tx.send(line).is_err() { break; }
             }
         });
-        let mut e = Engine { child, stdin, lines: rx, last: Instant::now() };
+        let e = Engine { child, stdin, lines: rx, last: Instant::now() };
         let first = e.lines.recv_timeout(Duration::from_secs(60))
             .map_err(|_| "the speech engine did not start (on Windows it needs the Microsoft Visual C++ runtime)".to_string())?;
         if !first.contains("\"ready\":true") { return Err("the speech engine did not start".into()); }

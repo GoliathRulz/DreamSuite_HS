@@ -56,6 +56,13 @@ function laneObjects(s, i, n) {
   return g;
 }
 
+// How far the camera stands so a chart half as wide as half fits across a canvas of any shape, never nearer than
+// least (a narrow card cut the first column off when the distance was fixed).
+function fit(camera, half, least) {
+  const across = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.3, camera.aspect);
+  return Math.max(least, half / across + 1.2);
+}
+
 // Frees a three.js object's geometry and materials.
 function disposeTree(o) {
   o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
@@ -72,8 +79,9 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
   scene.add(floor);
   const lanes = new THREE.Group();
   scene.add(lanes);
-  let yaw = -0.55, pitch = 0.42, dist = 11.5, touched = reduced, raf = 0, alive = true, dragging = null;
+  let yaw = -0.55, pitch = 0.42, zoom = 1, touched = reduced, raf = 0, alive = true, dragging = null;
   const place = () => {
+    const dist = fit(camera, W / 2 + 0.8, 11.5) * zoom;
     camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), dist * Math.sin(pitch) + 0.6, dist * Math.cos(yaw) * Math.cos(pitch));
     camera.lookAt(0, H / 3, 0);
   };
@@ -107,7 +115,7 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
     pitch = Math.max(0.05, Math.min(1.35, dragging.pitch + (e.clientY - dragging.y) * 0.006));
   };
   const up = () => { dragging = null; };
-  const wheel = (e) => { e.preventDefault(); touched = true; dist = Math.max(7, Math.min(32, dist * (e.deltaY > 0 ? 1.08 : 0.93))); };
+  const wheel = (e) => { e.preventDefault(); touched = true; zoom = Math.max(0.6, Math.min(2.8, zoom * (e.deltaY > 0 ? 1.08 : 0.93))); };
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
@@ -169,7 +177,7 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
   scene.add(floor);
   const holder = new THREE.Group();
   scene.add(holder);
-  let yaw = -0.35, pitch = 0.3, dist = 8.2, touched = reduced, raf = 0, alive = true, drag = null, t = 0;
+  let yaw = -0.35, pitch = 0.3, zoom = 1, touched = reduced, raf = 0, alive = true, drag = null, t = 0;
   // Rebuilds the columns scene for a new list of bars.
   function build(list) {
     for (const c of [...holder.children]) { holder.remove(c); disposeTree(c); }
@@ -190,6 +198,7 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
     t += 1;
     if (!touched) yaw = -0.35 + 0.28 * Math.sin(t / 420);   // a slow sway, never a full turn: the order stays readable
     size();
+    const dist = fit(camera, CW / 2 + 0.6, 8.2) * zoom;
     camera.position.set(dist * Math.sin(yaw) * Math.cos(pitch), dist * Math.sin(pitch) + 0.4, dist * Math.cos(yaw) * Math.cos(pitch));
     camera.lookAt(0, CH / 3, 0);
     renderer.render(scene, camera);
@@ -197,7 +206,7 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
   const down = (e) => { touched = true; drag = { x: e.clientX, y: e.clientY, yaw, pitch }; canvas.setPointerCapture(e.pointerId); };
   const move = (e) => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * 0.008; pitch = Math.max(0.05, Math.min(1.3, drag.pitch + (e.clientY - drag.y) * 0.006)); };
   const up = () => { drag = null; };
-  const wheel = (e) => { e.preventDefault(); touched = true; dist = Math.max(5, Math.min(30, dist * (e.deltaY > 0 ? 1.08 : 0.93))); };
+  const wheel = (e) => { e.preventDefault(); touched = true; zoom = Math.max(0.6, Math.min(3, zoom * (e.deltaY > 0 ? 1.08 : 0.93))); };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false });

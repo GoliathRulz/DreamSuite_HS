@@ -36,6 +36,12 @@ exported, and the whole setup moves to a new PC in one sealed file.
 - Accessibility: four filter rows (Rules areas, release filters and two more) now say they are a group, so screen
   readers read their names; axe-core found nothing else across every screen, pop-out and dialog.
 - Data and backups: losing the vault no longer means losing its sealed backups, once a recovery sheet is made.
+- Final bug check fixes: a Mission an agent asked for and you approved now shows in the hangar and the picker at once
+  (the app's notice never reached the page before); the robot's rotating fact on Home is back (its line had been left
+  out of the page); 3D charts in narrow cards no longer cut off their first column (the camera now stands back far
+  enough for any card shape); the robot says "1 flaky check" for one; the Settings, Data and Keys screens describe
+  what they hold today; a rule note's state is checked against its list; a Dockerfile line with unusual letters can
+  no longer stop the stack scan.
 
 ## How it was validated
 - New test: the copy holds exactly the kept backups and their record byte for byte, removes files no longer kept,
@@ -58,6 +64,12 @@ exported, and the whole setup moves to a new PC in one sealed file.
   braces or comment marks cannot break out of the files; package.json keeps the owner's scripts and refuses a broken
   file. The part was made for a sample Mission: its pack check passed, refused a page that loads a script from the
   internet, and the generated app compiled and passed its own test (its window may call three commands, nothing more).
+- Final bug check (Goliath's ask, before v1.0): every one of the page's 231 calls to the app matched against the
+  app's 177 commands (name, registered, allowed, argument names): no mismatch. Every event the page waits for matched
+  against what the app sends (one gap found and fixed). Every element the code looks up exists in the page (one
+  missing, restored). Every page script linted for names that are never defined: none. Rust lints (clippy) read: no correctness
+  finding; two leftover warnings fixed. Every byte-position cut and unwrap outside tests read for a panic: one made
+  safe. Every screen pictured at both sizes, empty and full, and looked over by eye.
 - Screen test: every screen passed at both sizes with the new cards.
 
 ## Quality check

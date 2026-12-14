@@ -446,7 +446,7 @@
   const VIEWS = {
     home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
     missions: ['Missions', 'Your projects as ships in the hangar: board one and every screen shows it.', 'hangar', 'Each mission has its own folder and card. Board a ship to switch every screen to it.'],
-    data: ['Data', 'What the mission keeps: its run book, its backups and the app\'s own data.', 'hangar', 'Test-restore a backup now and then: a backup only counts once it has come back whole.'],
+    data: ['Data', 'What the mission keeps and ships: its run book, backups and their safety copy, the live site watch, its own desktop app and roll backs.', 'hangar', 'Test-restore a backup now and then: a backup only counts once it has come back whole.'],
     tech: ['Catalogue', 'The tech every mission may use, and the one path new tech takes in.', 'hangar', 'New tech gets a page, passes its checks and waits for your 2FA Auth Code.'],
     run: ['Failed run', 'The newest failed run: which checks failed, their last lines and the rules they name.', 'sea', 'Read the last lines first; a rule named there opens in Rules.'],
     brief: ['Mission Briefing', 'Every release: what it does, what changed, how it was validated and quality checked.', 'night', 'The newest release is on top. Known hazards lists anything that shipped with a known limit.'],
@@ -469,8 +469,8 @@
     a3d: ['Amazing3D', 'Every 3D rule, the build checklist, and where they came from.', 'aurora', 'Search a word like face or hands, then pick the kind of model you build.'],
     sec: ['Security', 'The app checks itself, its open source and every run, and heals what stops.', 'night', 'Red on Itself or Runs needs you. Advisories are fixed by the next signed release.'],
     pc: ['This machine', 'CPU, memory, disk and network: the harness against the rest.', 'sea', 'The pink slice is the harness. The lavender is everything else.'],
-    keys: ['Keys and vault', 'Your encrypted key vault and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
-    settings: ['Settings', 'The screen lock, and soon 3D and VR.', 'night', 'Turn on the screen lock if others can reach this computer. Your runs keep going while it is locked.'],
+    keys: ['Keys and vault', 'Your encrypted key vault, your agents\' connections and the runners\' keys.', 'night', 'Keys never come back to this window, and every change asks for a fresh code.'],
+    settings: ['Settings', 'The screen lock, notifications, start-up, moving to a new PC, speech, the runner, Rust, the robot, 3D and VR.', 'night', 'Turn on the screen lock if others can reach this computer. Your runs keep going while it is locked.'],
     help: ['Help', 'The manual, Samantha, and how the harness works.', 'dawn', 'Ask me anything about the app. I work offline, with no AI key.'],
   };
   const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
@@ -3553,6 +3553,9 @@
     });
     // input in a popped window counts as being here, for the screen lock's quiet time
     if (listen) listen('ds-input', () => { lastInput = Date.now(); });
+    // a Mission an agent asked for and you approved: the app says so, and the hangar and the picker draw again (the
+    // final bug check, 2026-12-14: the app's missions-changed never reached the page's own missions-changed)
+    if (listen) listen('missions-changed', () => document.dispatchEvent(new Event('missions-changed')));
     // AN AGENT ASKS TO USE A KEY (keyhand.rs): the card shows the oldest waiting request; a yes needs a fresh code.
     const ka = $('keyask');
     let kaNow = null;

@@ -476,7 +476,7 @@
     if (!window.Bot) return;
     let say = null; let pose = 'scan';
     if (section === 'runs' && d.runs && d.runs[0] && d.runs[0].result === 'fail') { say = 'The newest run failed. Press it to read the failed check\'s last lines.'; pose = 'wrench'; }
-    if (section === 'suites' && (d.suites || []).some((s) => s.flaky)) { say = (d.suites.filter((s) => s.flaky).length) + ' flaky checks. Fix the slowest one first.'; pose = 'wrench'; }
+    if (section === 'suites' && (d.suites || []).some((s) => s.flaky)) { { const n = d.suites.filter((s) => s.flaky).length; say = n + (n === 1 ? ' flaky check. Fix it first.' : ' flaky checks. Fix the slowest one first.'); } pose = 'wrench'; }
     if (section === 'speed' && d.double && d.double.percent != null && d.double.percent >= d.double.target) { say = 'Double green is on target this week.'; pose = 'thumb'; }
     if (section === 'line' && (d.builds || []).some((b) => b.light === 'red')) { say = 'A change on the line is red. Its row says which station.'; pose = 'wrench'; }
     if (section === 'team' && (d.items || []).some((x) => x.approval && x.approval.state === 'waiting')) { say = 'An agent is waiting for your go-ahead. Press its row to answer.'; pose = 'wave'; }

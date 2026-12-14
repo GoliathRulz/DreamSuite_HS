@@ -158,6 +158,7 @@ pub fn add(dir: &Path, d: &Draft, title: Option<&str>, now: &str, id: &str) -> R
 
 /// The operator's answer on a note: approve (a loosen only), applied, dropped or reopen. Kept as a history line.
 pub fn act(dir: &Path, id: &str, to: &str, words: &str, now: &str) -> Result<Vec<Note>, String> {
+    if !STATUSES.contains(&to) { return Err(format!("a note's state is one of {}", STATUSES.join(", "))); }
     let mut items = list(dir)?;
     let n = items.iter_mut().find(|n| n.id == id).ok_or("that note is not in this mission")?;
     let loosen = n.way == "loosen";

@@ -151,7 +151,7 @@ pub fn detect(dir: &Path, approved: &[String]) -> Vec<Found> {
     if let Some(t) = small(dir, "Dockerfile") {
         add(&mut out, "Docker", "", "Dockerfile");
         if let Some(l) = t.lines().find(|l| l.to_lowercase().starts_with("from node:")) {
-            add(&mut out, "node", l[10..].split(['-', ' ']).next().unwrap_or(""), "Dockerfile");
+            add(&mut out, "node", l.get(10..).unwrap_or("").split(['-', ' ']).next().unwrap_or(""), "Dockerfile");
         }
     }
     if small(dir, "render.yaml").is_some() { add(&mut out, "render", "", "render.yaml"); }
