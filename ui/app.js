@@ -368,7 +368,7 @@
     line: ['The line', 'Each change and the station it reached: our checks, the gate, the default branch, live.', 'sea', 'Red rows first: the station that went red is where to look.'],
     suites: ['Suites', 'Every check of the last 30 days with its speed and its record.', 'sea', 'Flaky checks waste the most time. Fix the slowest flaky one first.'],
     speed: ['Speed', 'The pace of the line, double green, and where the time went.', 'aurora', 'A lavender bar with a dashed edge went over its allowance. Press its row to see which checks were slower than usual.'],
-    team: ['Team board', 'Items between you and your AI agents, your go-ahead in the middle.', 'dawn', 'Nothing moves until you say so. Answer and approve in the Admin.'],
+    team: ['Team board', 'Items between you and your AI agents, your go-ahead in the middle.', 'dawn', 'Nothing moves until you say so. Press an item to answer it here; a decision or a go-ahead takes your 2FA Auth Code.'],
     chan: ['Channels', 'Your words in, the AI drafts a contract, you decide.', 'dawn', 'A contract waiting is the AI asking you to approve or drop it, in the Admin.'],
     rules: ['Rules', 'Every rule in your harness, searchable, and the Rules studio for feedback and reviewed changes.', 'night', 'Open a rule and pick Feedback for my AI or Propose a change. A loosen waits for your approval.'],
     reactor: ['Reactor', 'Decision tables: the facts, the rows, what they ask of you.', 'night', 'A Refuse row stops a change. Shape problems are listed on top.'],

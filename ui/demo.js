@@ -53,7 +53,7 @@
     { view: 'line', sam: 'The line is your conveyor belt. Every change travels from your computer, through its pull request, into main. Green is fine, yellow is waiting, red needs you.', bot: 'What needs you sits at the top, so you never have to hunt for it.' },
     { view: 'suites', sam: 'Suites are the groups of checks. A flaky one, that passes and fails at random, gets flagged so it is fixed instead of ignored.', bot: 'A check is never switched off to get green. That is a rule.' },
     { view: 'speed', sam: 'Speed watches how long checks take and flags any run that took far longer than usual, so a slow line gets fixed early.', bot: 'Double green means it passed on your computer and on GitHub.' },
-    { view: 'team', sam: 'The Team board is where your AI helpers hand work to each other and ask you to decide things.', bot: 'Anything waiting on you shows here and on Home.' },
+    { view: 'team', sam: 'The Team board is where your AI helpers hand work to each other and ask you to decide things.', bot: 'Press an item to answer it. Ask an agent, top right, sends them a message from any screen.' },
     { view: 'chan', sam: 'Channels turn a wish of yours into a written contract the AI agrees to, before anything gets built.', bot: 'You approve the contract; then the work starts.' },
     { view: 'reactor', sam: 'The Reactor holds the mechanical rules checked before every push, like no leftover conflict markers.', bot: 'Same rule, same answer, every time.' },
     { view: 'keys', sam: 'And this is your key vault. Your keys live here, locked with a code from your phone. Your AI helpers ask for a job to be done; you approve it with a 2FA Auth Code. They never see a key.', bot: 'I keep the vault shut when you walk away.' },

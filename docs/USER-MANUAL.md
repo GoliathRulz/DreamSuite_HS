@@ -101,7 +101,7 @@ The last page says you are all set and opens your Missions. AI roles are optiona
 | Part | What it holds |
 |---|---|
 | **Toolbar** (top) | The app's name, version and build; **Search** (Ctrl K); the **mission picker**; **Drive storage**; **Updates** with a count; the **Key vault** (padlock); **Help**; the **Menu**. The engine's state lives in one place, the status bar at the bottom |
-| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Logic map, Device review, Play tester), Quality (Gate health, Rules), Workspace (Missions, Catalogue, Data, Setup, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup leaves the side menu once every setup step is done; it stays in the top **Menu**. Sections still being built (Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D) are not in the menu; Help, **What is coming next** lists them, and the **Admin** section opens the kit's own Admin, which has most of them today |
+| **Side menu** (left) | Home at the top, then every working section in four groups: Runs (Runs, The line, Suites, Speed, Logic map, Device review, Play tester), Quality (Amazing3D, VR test yard when you have a headset, Reactor, Gate health, Rules), Workspace (Team board, Channels, Missions, Catalogue, Data, Admin) and System (This machine, Security, Keys and vault, Kit releases, Mission Briefing); Settings and Help sit at the bottom. Click a group's name to fold it. The arrow at the top makes the menu slim (icons only). The app remembers both. Setup sits at the bottom under Settings. The **Admin** section opens the kit's own Admin |
 | **Stage** (middle) | One section at a time, under a dreamland banner with its name and purpose |
 | **Status bar** (bottom) | The engine and kit check, the workspace, the vault, the screen lock, and the app and kit versions |
 
@@ -258,8 +258,28 @@ go-ahead, with its history. **Channels** lists your requirements channels: your 
 its status and its pull requests. **Reactor** lists every row of the mission's decision tables (`harness/reactor.json`),
 what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. The
 tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set it up (or opening this
-screen) copies the kit's seed there, and the screen says so. These
-screens never change a record: answer, approve or drop in the Admin, signed in as the owner.
+screen) copies the kit's seed there, and the screen says so. Channels and Reactor never change a record: answer,
+approve or drop a channel in the Admin, signed in as the owner. The Team board is answered right here (next section).
+
+### Talking with your agents: Ask an agent and the Team board
+
+> **In short:** press **Ask an agent** at the top of any screen to message an agent; answer agents on the Team board.
+> Words need no code; a decision, a go-ahead or a queue move needs your 2FA Auth Code.
+
+1. **Ask an agent** (top bar, every screen): pick who it goes to (Claude Code, Codex, Antigravity CLI, LM Studio, the
+   Claude desktop app, or an agent already on the board), the kind of message, how urgent, a title and your words.
+   Chips show what you are looking at (Mission, screen, open item): names and ids only; press one to take it off.
+   **Send it**. The key vault must be open: the app signs in to your Admin as the owner it keeps there.
+2. **The agent** reads it with its `check_messages` tool, answers with `reply_message` and can write to you with
+   `message_owner`. Say "check your DreamSuite messages". The first time, the app makes that agent its own Admin key
+   and keeps it in the vault; the agent never sees it.
+3. **Answer** on the **Team board**: press an item, write in the answer box, pick a status and press **Send the
+   answer**. A **decision**: pick an option, type your 2FA Auth Code, **Decide**. An item one agent sends to another
+   waits for your **Go ahead** or **Not now** (with a code). Work items move up or down the queue (with a code).
+
+Agents can only read items sent to them, answer with words and a status, or post to you; never decide, approve, move
+the queue or message another agent without you. An agent's name comes from the agent program, so it is a label, not a
+proof. Every agent board request is in Security, Agent keys.
 
 ### Amazing3D
 
@@ -931,7 +951,7 @@ on Missions in the side menu and in the window title says how many things wait o
 must give or decide, the scope, what done means, the checks and what it waits on, and lives in the mission's
 `.dreamsuite/contracts.json`. **Write a contract** to add one; **Agree** (with your answer), **Mark done**, **Drop** or
 **Reopen** it. Every save needs a 2FA Auth Code and adds a line to its history, which is never rewritten. Under it,
-**From your agents** lists Team board items that wait on you; answer those in the Admin.
+**From your agents** lists Team board items that wait on you; answer those on the Team board screen or in the Admin.
 
 **Windows notifications:** when something new waits on you and the app is minimized, hidden or behind another window,
 Windows shows "DreamSuite needs you" with the mission's name and a count, never the words of the contract. Turn them off

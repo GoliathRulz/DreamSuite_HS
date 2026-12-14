@@ -117,7 +117,7 @@
     "allow-speech-remove",
     "allow-speech-say",
     "allow-admin-open",
-    "allow-admin-owner-setup", "allow-admin-runner-key", "allow-mission-first-push",
+    "allow-admin-owner-setup", "allow-admin-runner-key", "allow-mission-first-push", "allow-team-board", "allow-team-post", "allow-team-reply",
     "allow-admin-stop",
     "allow-needs-view",
     "allow-notify-set",

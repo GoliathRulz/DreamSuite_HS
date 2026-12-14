@@ -213,7 +213,7 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .vault__pane > .go { justify-self: start; margin-top: 0; }
 .vault__pane h3 { margin: 0; color: var(--ink); font-size: 14px; }
 .vault label, .auto label, .form label { display: grid; gap: 4px; font-size: 13px; color: var(--quiet); }
-.vault input, .auto input, .auto select, .form input:not([type="radio"]), .form select, .form textarea { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
+.vault input, .auto input, .auto select, .form input:not([type="radio"]), .form select, .form textarea, .ta__box textarea, .ta__box select, .ta__code input { font: inherit; color: var(--ink); background: rgba(8, 5, 30, .55); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
 .vault input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .vault__qr-row { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: center; }
 .vault__qr { width: 180px; height: 180px; border-radius: 8px; shape-rendering: crispEdges; }
@@ -1421,3 +1421,19 @@ body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 body.demo .stage { outline: 3px solid rgba(201, 143, 53, .55); outline-offset: -3px; }
 /* During the tour Samantha and the robot speak from the tour card only. */
 body.demo .guide, body.demo .botvisit, body.demo .botguide { display: none !important; }
+
+/* Ask an agent (toolbar) and the Team board's answer box. */
+.tb__ask { margin: 0; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--lav); background: rgba(185, 163, 255, .14); color: var(--ink); font-size: 13px; }
+.tb__ask svg { width: 18px; height: 18px; }
+.tb__ask:hover { background: rgba(185, 163, 255, .28); }
+@media (max-width: 1100px) { .tb__ask span { display: none; } }
+.ask textarea, .ta__box textarea { width: 100%; resize: vertical; font: inherit; }
+.ask__chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; }
+.ask__chips button { border-radius: 999px; padding: 4px 10px; font-size: 12px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .06); color: var(--ink); }
+.ask__chips button::after { content: " x"; color: var(--quiet); }
+.ta__box { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.ta__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ta__opt { display: grid; gap: 2px; text-align: left; border-radius: 10px; padding: 8px 10px; border: 1px solid var(--edge); background: transparent; color: var(--ink); }
+.ta__opt[aria-pressed="true"] { border-color: var(--good); background: rgba(47, 168, 200, .14); }
+.ta__opt small { color: var(--quiet); }
+.ta__code { display: grid; gap: 4px; font-size: 13px; color: var(--quiet); max-width: 220px; }

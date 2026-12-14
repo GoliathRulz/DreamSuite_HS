@@ -43,7 +43,8 @@
       team: {
         section: 'team', found: true, types: ['handoff', 'question', 'dependency', 'decision', 'review', 'work'], statuses: ['new', 'acknowledged', 'working', 'ready', 'resolved'],
         items: [
-          { id: 't1', at: iso(60), updatedAt: iso(30), from: 'claude', to: 'owner', type: 'decision', tier: 1, status: 'new', title: 'Pick the database for the notes API', body: 'Postgres or SQLite?', approval: { state: 'waiting' }, history: [{ at: iso(60), by: 'claude', name: 'Claude', kind: 'opened' }] },
+          { id: 't1', at: iso(60), updatedAt: iso(30), from: 'claude', to: 'owner', type: 'decision', tier: 1, status: 'new', title: 'Pick the database for the notes API', body: 'Postgres or SQLite?', options: [{ label: 'SQLite', consequence: 'One file, nothing to run; fine for one person.' }, { label: 'Postgres', consequence: 'A server to run; ready for many users.' }], recommended: 0, decision: null, approval: null, history: [{ at: iso(60), by: 'claude', name: 'Claude', kind: 'opened' }] },
+          { id: 't3', at: iso(45), updatedAt: iso(40), from: 'claude-code', to: 'codex', type: 'work', tier: 2, status: 'new', title: 'Write the tests for the notes API', body: 'The routes are done on the branch notes-api.', approval: { state: 'waiting' }, history: [{ at: iso(45), by: 'claude-code', name: 'claude-code', kind: 'opened' }] },
           { id: 't2', at: iso(600), updatedAt: iso(500), from: 'codex', to: 'claude', type: 'handoff', tier: 2, status: 'resolved', title: 'Lint fixes handed over', body: '', approval: null, history: [] },
         ],
       },

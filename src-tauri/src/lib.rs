@@ -983,6 +983,7 @@ fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
     }
     if q.op == "relay" { return key_relay(app, &agent, q.id, &q.code); }
     if q.op == "mission" { return key_mission(app, &agent, &q.action); }
+    if matches!(q.op.as_str(), "inbox" | "reply" | "post") { return key_board(app, &agent, &q.op, &q.action); }
     if q.op != "run" { return no("unknown request".into()); }
     let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
     let refuse = |why: &str| { key_log(app, &agent, a.id, "refused", why); no(format!("refused: {why}")) };
@@ -2345,6 +2346,138 @@ async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     }
 }
 
+// THE TEAM BOARD IN THE APP (Goliath, 2026-12-13: "the whole Team Board in app", messages to the agents from any
+// screen). The owner reads and writes as the vault-held Admin owner; a decision pick, a go-ahead between agents or a
+// work queue move needs a fresh 2FA Auth Code first (the plan's recommendation); a message or an answer does not,
+// because the vault is open and nothing on the board can run a key action. Agents read and write with their own keys.
+
+/// Runs `f` with the Admin's port, the vault-held owner (signed in) and its session, then keeps the owner's last step.
+fn with_owner<T>(app: &tauri::AppHandle, f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>) -> Result<T, String> {
+    if !app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false) { return Err("Open the key vault first: the Team board signs in with the Admin owner it keeps.".into()); }
+    let port = tauri::async_runtime::block_on(admin_ensure(app, app.state::<AdminState>().inner()))?;
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    let key = ws.project()?.display().to_string();
+    let mut o = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_get(&key)
+        .ok_or("This Mission's Admin has no owner the app made yet: finish Your Admin in the setup wizard.")?;
+    let r = admin::owner_session(port, &mut o).and_then(|t| f(port, &mut o, &t));
+    let _ = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.admin_put(&key, o);
+    r
+}
+
+/// The Team board as the owner sees it, read from the running Admin. No argument.
+#[tauri::command]
+async fn team_board(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || with_owner(&app, |port, _, t| admin::team_get(port, t))).await.map_err(|e| format!("the board read stopped: {e}"))?
+}
+
+/// A new owner message on the board, from the Team board screen or Ask an agent: to one party, a type, a tier, a
+/// title, words and the context chips (names and ids only), checked here before the Admin checks them again.
+#[derive(serde::Deserialize)]
+struct TeamPost { to: String, kind: String, #[serde(default)] tier: u8, title: String, #[serde(default)] body: String, #[serde(default)] context: Vec<String> }
+
+/// Posts the owner's message to the board. No code: the vault is open, and nothing on the board can run a key action.
+#[tauri::command]
+async fn team_post(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, post: TeamPost) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let to = post.to.trim().to_ascii_lowercase();
+    if !(2..=21).contains(&to.len()) || !to.starts_with(|c: char| c.is_ascii_lowercase()) || !to.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') || to == "owner" { return Err("pick who it goes to".into()); }
+    if !keyhand::BOARD_TYPES.contains(&post.kind.as_str()) { return Err("pick what kind of message it is".into()); }
+    let tier = if post.tier == 0 { 3 } else { post.tier };
+    if !(1..=3).contains(&tier) { return Err("tier is 1, 2 or 3".into()); }
+    let title = post.title.trim();
+    if title.is_empty() || title.chars().count() > 140 { return Err("give a title of 1 to 140 characters".into()); }
+    let ctx: Vec<String> = post.context.iter().take(6).map(|c| c.chars().filter(|ch| !ch.is_control()).take(80).collect::<String>()).filter(|c: &String| !c.trim().is_empty()).collect();
+    let mut body: String = post.body.chars().filter(|c| !c.is_control() || *c == '\n').take(2600).collect();
+    if !ctx.is_empty() { body = format!("{}{}Context (from DreamSuite): {}", body.trim_end(), if body.trim().is_empty() { "" } else { "\n\n" }, ctx.join(" · ")); }
+    let item = serde_json::json!({ "item": { "to": to, "type": post.kind, "tier": tier, "title": title, "body": body } });
+    let app2 = app.clone();
+    let r = tauri::async_runtime::spawn_blocking(move || with_owner(&app2, |port, o, t| admin::team_write(port, t, o, "/api/team/items", item))).await.map_err(|e| format!("the post stopped: {e}"))??;
+    use tauri::Emitter; let _ = app.emit("team-changed", 0);
+    Ok(r)
+}
+
+/// The owner's answer on one item: words, a status, a decision pick, a go-ahead, a tier or a queue move.
+#[derive(serde::Deserialize)]
+struct TeamReply { #[serde(default)] words: String, #[serde(default)] status: Option<String>, #[serde(default)] choice: Option<u8>, #[serde(default, rename = "goAhead")] go_ahead: Option<bool>, #[serde(default)] tier: Option<u8>, #[serde(default)] place: Option<String> }
+
+/// Answers one board item as the owner. A decision pick, a go-ahead or a queue move needs a fresh 2FA Auth Code first.
+#[tauri::command]
+async fn team_reply(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, reply: TeamReply, code: Option<String>) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    if !(id.len() == 13 && id.starts_with('t') && id[1..].bytes().all(|b| b.is_ascii_hexdigit())) { return Err("that is not a board item".into()); }
+    if reply.choice.is_some() || reply.go_ahead.is_some() || reply.place.is_some() {
+        let c = code.unwrap_or_default();
+        app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&c)?;
+    }
+    let words: String = reply.words.chars().filter(|c| !c.is_control() || *c == '\n').take(3000).collect();
+    let body = serde_json::json!({ "id": id, "reply": { "words": words, "status": reply.status, "choice": reply.choice, "goAhead": reply.go_ahead, "tier": reply.tier, "place": reply.place } });
+    let app2 = app.clone();
+    let r = tauri::async_runtime::spawn_blocking(move || with_owner(&app2, |port, o, t| admin::team_write(port, t, o, "/api/team/reply", body))).await.map_err(|e| format!("the answer stopped: {e}"))??;
+    use tauri::Emitter; let _ = app.emit("team-changed", 0);
+    Ok(r)
+}
+
+/// An agent's Team board request through the bridge (check_messages, reply_message, message_owner): checked again
+/// here, then sent with that agent's own Admin key, which the owner makes for it the first time and the vault keeps.
+fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &str) -> keyhand::Reply {
+    let no = |t: String| keyhand::Reply { ok: false, text: t };
+    if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) { return no("DreamSuite is locked: ask the user to unlock it, then check again.".into()); }
+    let party = keyhand::board_party(agent);
+    let parsed: serde_json::Value = if op == "inbox" { serde_json::Value::Null } else { match serde_json::from_str(scope) { Ok(v) => v, Err(_) => return no("bad request".into()) } };
+    // Checked again: the app never trusts what crossed the bridge.
+    let again = match op {
+        "reply" => keyhand::reply_scope(parsed["id"].as_str().unwrap_or(""), parsed["words"].as_str().unwrap_or(""), parsed["status"].as_str().unwrap_or("")).map(|_| ()),
+        "post" => keyhand::post_scope(parsed["title"].as_str().unwrap_or(""), parsed["body"].as_str().unwrap_or(""), parsed["type"].as_str().unwrap_or(""), parsed["tier"].as_u64().unwrap_or(3)).map(|_| ()),
+        _ => Ok(()),
+    };
+    if let Err(e) = again { return no(e); }
+    let res = with_owner(app, |port, o, t| {
+        let key = match o.agents.get(&party) { Some(k) => k.clone(), None => {
+            let k = admin::agent_key(port, t, o, &party).map_err(|e| if e.contains("name-taken") { format!("the Admin already has a key for {party} that the app does not hold: cancel it in the Admin's Agents tile, then ask again") } else { e })?;
+            o.agents.insert(party.clone(), k.clone()); k } };
+        match op {
+            "inbox" => {
+                let (st, b) = admin::team_as_agent(port, &key, "/api/team", None)?;
+                if st != 200 { return Err(format!("the Admin did not show the board ({st})")); }
+                Ok(inbox_text(&b, &party))
+            }
+            "reply" => {
+                let mut r = serde_json::json!({ "words": parsed["words"] });
+                if let Some(s) = parsed["status"].as_str().filter(|s| !s.is_empty()) { r["status"] = serde_json::json!(s); }
+                let (st, b) = admin::team_as_agent(port, &key, "/api/team/reply", Some(&serde_json::json!({ "id": parsed["id"], "reply": r })))?;
+                if st != 200 { return Err(format!("the board refused it ({})", b["reason"].as_str().unwrap_or("no reason"))); }
+                Ok(format!("Answered {} on the Team board; the user sees it in DreamSuite.", parsed["id"].as_str().unwrap_or("")))
+            }
+            _ => {
+                let item = serde_json::json!({ "item": { "to": "owner", "type": parsed["type"], "tier": parsed["tier"], "title": parsed["title"], "body": parsed["body"] } });
+                let (st, b) = admin::team_as_agent(port, &key, "/api/team/items", Some(&item))?;
+                if st != 200 && st != 201 { return Err(format!("the board refused it ({})", b["reason"].as_str().unwrap_or("no reason"))); }
+                Ok(format!("Posted to the user on the Team board as {}: {}", b["item"]["id"].as_str().unwrap_or("a new item"), parsed["title"].as_str().unwrap_or("")))
+            }
+        }
+    });
+    key_log(app, agent, &format!("board_{op}"), if res.is_ok() { "done" } else { "failed" }, &format!("as {party}"));
+    if op != "inbox" && res.is_ok() { use tauri::Emitter; let _ = app.emit("team-changed", 0); }
+    match res { Ok(t) => keyhand::Reply { ok: true, text: t }, Err(e) => no(e) }
+}
+
+/// The open items sent to one party, as plain text for the agent (newest first, at most 20).
+fn inbox_text(board: &serde_json::Value, party: &str) -> String {
+    let items: Vec<&serde_json::Value> = board["open"].as_array().map(|a| a.iter().filter(|x| x["to"].as_str() == Some(party)).take(20).collect()).unwrap_or_default();
+    if items.is_empty() { return format!("No open messages for {party} on the Team board."); }
+    let mut out = format!("{} open message(s) for {party} on DreamSuite's Team board (answer with reply_message):\n", items.len());
+    for x in items {
+        out.push_str(&format!("\n[{}] from {}, {}, tier {}, status {}: {}\n", x["id"].as_str().unwrap_or(""), x["from"].as_str().unwrap_or(""), x["type"].as_str().unwrap_or(""), x["tier"], x["status"].as_str().unwrap_or(""), x["title"].as_str().unwrap_or("")));
+        if let Some(b) = x["body"].as_str().filter(|b| !b.is_empty()) { out.push_str(b); out.push('\n'); }
+        if let Some(h) = x["history"].as_array() {
+            for l in h.iter().rev().take(3).collect::<Vec<_>>().into_iter().rev() { if let Some(w) = l["words"].as_str() { out.push_str(&format!("  {}: {}\n", l["by"].as_str().unwrap_or(""), w)); } }
+        }
+        if x["approval"]["state"].as_str() == Some("waiting") { out.push_str("  (waits for the user's go-ahead before you can act on it)\n"); }
+    }
+    out
+}
+
 /// The running Admin's port, starting it for the picked mission when it is not running.
 async fn admin_ensure(app: &tauri::AppHandle, a: &AdminState) -> Result<u16, String> {
     let app = app.clone();
@@ -2818,7 +2951,7 @@ pub fn run() {
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, admin_stop,
+            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, admin_stop,
             needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])

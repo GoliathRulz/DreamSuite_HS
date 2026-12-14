@@ -2,11 +2,12 @@
 // "finish the platform"): the app's own Runs, The line, Suites, Speed, Team board, Channels and Reactor screens, from
 // the same books the kit's Console and Admin keep, counted by the kit's own code. Every screen opens with an In short
 // line, then number tiles, a filter row, a paged list (20 a page) and, for a row, a detail drawer beside it.
-// Read only: nothing here changes a book; acting on a Team board item or a channel stays in the Admin, signed in.
+// Read only, except the Team board: its items are answered here through ui/team.js (team_reply, team_post); a channel
+// is still answered in the Admin, signed in.
 // Flow: go() in app.js fires linetab with the section; load() asks console_view for it and draws; filters and the
 // pager redraw from the answer already held, so paging is instant. Everything is written with textContent.
 // Works with: src-tauri/src/lib.rs (console_view), src-tauri/engine/console-view.mjs, ui/app.js (go, VIEWS),
-// ui/robot.js (Bot.come), ui/samstage.js (train), ui/app.css (.cv).
+// ui/robot.js (Bot.come), ui/samstage.js (train), ui/team.js (TeamAct), ui/app.css (.cv).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -62,7 +63,7 @@
 
   // Fills the drawer beside the list with a title and labelled lines.
   function drawer(box, title, lines, extra) {
-    box.textContent = ''; box.hidden = false;
+    box.textContent = ''; box.hidden = false; if (window.TeamAct) window.TeamAct.context(['Open item: ' + title]);
     const head = el('div', 'cv__dhead'); head.append(el('h3', '', title)); const x = el('button', 'ghost', 'Close'); x.type = 'button'; x.addEventListener('click', () => { box.hidden = true; }); head.append(x); box.append(head);
     const dl = el('dl', 'cv__dl'); lines.forEach(([k, v]) => { if (v == null || v === '') return; dl.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = String(v); dl.append(dd); }); box.append(dl);
     if (extra) box.append(extra);
@@ -302,17 +303,19 @@
         : [['Change', x.pr ? '#' + x.pr : 'a push to the default branch'], ['When', when(x.at)], ['Failed checks', (x.failed || []).join(', ')], ['Still open', x.open ? 'Yes' : 'No']])));
   }
 
-  // TEAM BOARD: items between the owner and the AI agents; acting on one stays in the signed-in Admin.
+  // TEAM BOARD: items between the owner and the AI agents, answered here with TeamAct (decisions take a 2FA Auth Code).
   function drawTeam(d) {
     const f = held.team.filter; const its = (d.items || []).slice().reverse();
     const waiting = its.filter((x) => x.approval && x.approval.state === 'waiting').length; const open = its.filter((x) => x.status !== 'resolved').length;
     const st = f.status || 'open';
     const rows = its.filter((x) => (st === 'all' || (st === 'open' ? x.status !== 'resolved' : x.status === st)) && (!f.type || f.type === 'all' || x.type === f.type)
       && (!f.q || [x.title, x.body, x.from, x.to].some((v) => String(v || '').toLowerCase().includes(f.q))));
-    const { root, list, box } = frame('team', its.length ? n(open, 'open item') + ', ' + waiting + ' waiting for your go-ahead. To answer or approve one, open the Admin.' : 'the board is empty. Agents post here with their keys, and you answer in the Admin.',
+    const { root, list, box } = frame('team', its.length ? n(open, 'open item') + ', ' + waiting + ' waiting for your go-ahead. Press an item to answer it.' : 'the board is empty. Press New message to ask an agent something; agents post here too.',
       [['open', open], ['waiting for you', waiting, waiting ? 'warn' : 'good'], ['resolved', its.length - open]],
       [select('Status', [['open', 'Open'], ['all', 'All'], ...d.statuses.map((s) => [s, s[0].toUpperCase() + s.slice(1)])], f.status || 'open', (v) => setF('team', 'status', v)),
         select('Type', [['all', 'All'], ...d.types.map((s) => [s, s[0].toUpperCase() + s.slice(1)])], f.type, (v) => setF('team', 'type', v)), search('title, words or agent', f.q, (v) => setF('team', 'q', v))]);
+    const T = window.TeamAct;
+    if (T) { T.parties(its.flatMap((x) => [x.from, x.to])); const top = root.querySelector('.cv__top'); if (top) top.append(T.newButton()); }
     if (its.length) {
       const types = d.types.map((t) => ({ label: t, o: its.filter((x) => x.type === t && x.status !== 'resolved').length, r: its.filter((x) => x.type === t && x.status === 'resolved').length })).filter((x) => x.o + x.r);
       const who = {}; its.forEach((x) => { const k = (x.from || '?') + ' to ' + (x.to || '?'); who[k] = (who[k] || 0) + 1; });
@@ -324,7 +327,8 @@
       (x) => [x.title, x.type, x.from, x.to, word(x.approval && x.approval.state === 'waiting' ? 'needs go-ahead' : x.status, x.approval && x.approval.state === 'waiting' ? 'warn' : tone(x.status)), when(x.updatedAt || x.at)],
       (x) => {
         const ul = el('ul', 'cv__suites'); (x.history || []).slice().reverse().forEach((h) => { const li = el('li'); li.append(el('span', 'hint', when(h.at)), el('strong', '', ' ' + (h.name || h.by) + ' '), el('span', '', h.kind + (h.status ? ' to ' + h.status : '') + (h.words ? ': ' + h.words : ''))); ul.append(li); });
-        drawer(box, x.title, [['Type', x.type], ['Tier', x.tier], ['From', x.from], ['To', x.to], ['Status', x.status], ['Go-ahead', x.approval ? x.approval.state : 'not needed'], ['Words', x.body], ['Opened', when(x.at)]], ul);
+        const more = el('div'); more.append(ul); if (T) more.append(T.panel(x));
+        drawer(box, x.title, [['Type', x.type], ['Tier', x.tier], ['From', x.from], ['To', x.to], ['Status', x.status], ['Go-ahead', x.approval ? x.approval.state : 'not needed'], ['Decided', x.decision ? x.decision.label : ''], ['Words', x.body], ['Opened', when(x.at)]], more);
       }));
   }
 
@@ -475,7 +479,7 @@
     if (section === 'suites' && (d.suites || []).some((s) => s.flaky)) { say = (d.suites.filter((s) => s.flaky).length) + ' flaky checks. Fix the slowest one first.'; pose = 'wrench'; }
     if (section === 'speed' && d.double && d.double.percent != null && d.double.percent >= d.double.target) { say = 'Double green is on target this week.'; pose = 'thumb'; }
     if (section === 'line' && (d.builds || []).some((b) => b.light === 'red')) { say = 'A change on the line is red. Its row says which station.'; pose = 'wrench'; }
-    if (section === 'team' && (d.items || []).some((x) => x.approval && x.approval.state === 'waiting')) { say = 'An agent is waiting for your go-ahead. Answer it in the Admin.'; pose = 'wave'; }
+    if (section === 'team' && (d.items || []).some((x) => x.approval && x.approval.state === 'waiting')) { say = 'An agent is waiting for your go-ahead. Press its row to answer.'; pose = 'wave'; }
     if (section === 'reactor' && (d.problems || []).length) { say = 'The reactor tables have shape problems. They are listed on top.'; pose = 'wrench'; }
     if (section === 'vr' && d.runs && d.runs[0] && d.runs[0].suites.some((x) => x.r === 'fail')) { say = 'The newest VR run failed. Its last lines are open on top.'; pose = 'wrench'; }
     if (section === 'vr' && d.wired && !d.wired.config) { say = 'VR checks are not set up here yet. Four short steps are listed on top.'; pose = 'wave'; }
@@ -483,6 +487,10 @@
   }
 
   // Loads a screen each time it is opened.
-  function wire() { document.addEventListener('linetab', (e) => { if (SECTIONS.includes(e.detail)) load(e.detail); }); }
+  function wire() {
+    document.addEventListener('linetab', (e) => { if (SECTIONS.includes(e.detail)) load(e.detail); });
+    const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+    if (L) L('team-changed', () => { if (held.team && held.team.data) load('team'); });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();

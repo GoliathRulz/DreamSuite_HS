@@ -53,11 +53,13 @@ struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, Strin
 
 /// One Admin owner the app made and signs in with.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub struct AdminOwner { pub name: String, pub password: String, pub secret: String, #[serde(default)] pub last: u64 }
+pub struct AdminOwner { pub name: String, pub password: String, pub secret: String, #[serde(default)] pub last: u64,
+    /// Team board agent keys the app made on this Admin, one per agent party (Ask an agent): party to key.
+    #[serde(default)] pub agents: BTreeMap<String, String> }
 
 impl Drop for AdminOwner {
     /// Wipes the owner's password and secret from memory.
-    fn drop(&mut self) { self.password.zeroize(); self.secret.zeroize(); }
+    fn drop(&mut self) { self.password.zeroize(); self.secret.zeroize(); for v in self.agents.values_mut() { v.zeroize(); } }
 }
 
 impl Drop for Data {

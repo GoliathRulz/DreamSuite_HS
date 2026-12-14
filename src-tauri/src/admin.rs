@@ -84,14 +84,24 @@ fn admin_post(port: u16, path: &str, body: &serde_json::Value) -> Result<(u16, S
 
 /// The same request with the owner's session cookie, for the routes that need a signed-in owner.
 fn admin_post_as(port: u16, path: &str, body: &serde_json::Value, session: Option<&str>) -> Result<(u16, String, serde_json::Value), String> {
+    admin_req(port, "POST", path, Some(body), session, None)
+}
+
+/// One request to the Admin on 127.0.0.1: an optional JSON body, the owner's session cookie or an agent's key
+/// (Authorization: Bearer). Returns (status, set-cookie, JSON body). Answers are read up to 8 MB.
+fn admin_req(port: u16, method: &str, path: &str, body: Option<&serde_json::Value>, session: Option<&str>, bearer: Option<&str>) -> Result<(u16, String, serde_json::Value), String> {
     use std::io::{Read, Write};
-    let cookie = match session { Some(t) if t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => format!("Cookie: hc_session={t}\r\n"), Some(_) => return Err("the Admin session is damaged".into()), None => String::new() };
-    let text = serde_json::to_string(body).map_err(|e| e.to_string())?;
+    let safe = |t: &str| !t.is_empty() && t.len() <= 200 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let cookie = match session { Some(t) if safe(t) => format!("Cookie: hc_session={t}\r\n"), Some(_) => return Err("the Admin session is damaged".into()), None => String::new() };
+    let auth = match bearer { Some(t) if safe(t) => format!("Authorization: Bearer {t}\r\n"), Some(_) => return Err("that agent key is damaged".into()), None => String::new() };
+    if !matches!(method, "GET" | "POST") || !path.starts_with("/api/") || path.contains(|c: char| c.is_whitespace() || c.is_control()) { return Err("not an Admin route".into()); }
+    let text = match body { Some(b) => serde_json::to_string(b).map_err(|e| e.to_string())?, None => String::new() };
     let mut s = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(3)).map_err(|e| format!("the Admin did not answer: {e}"))?;
     s.set_read_timeout(Some(Duration::from_secs(20))).map_err(|e| e.to_string())?;
-    write!(s, "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nx-harness-console: 1\r\n{cookie}Content-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).map_err(|e| e.to_string())?;
+    let typed = if body.is_some() { format!("Content-Type: application/json\r\nContent-Length: {}\r\n", text.len()) } else { String::new() };
+    write!(s, "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nx-harness-console: 1\r\n{typed}{cookie}{auth}Connection: close\r\n\r\n{text}").map_err(|e| e.to_string())?;
     let mut raw = Vec::new();
-    s.take(1024 * 1024).read_to_end(&mut raw).map_err(|e| format!("the Admin's answer could not be read: {e}"))?;
+    s.take(8 * 1024 * 1024).read_to_end(&mut raw).map_err(|e| format!("the Admin's answer could not be read: {e}"))?;
     let raw = String::from_utf8_lossy(&raw).to_string();
     let (head, rest) = raw.split_once("\r\n\r\n").ok_or("the Admin gave no answer")?;
     let status: u16 = head.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or("the Admin gave no status")?;
@@ -139,7 +149,7 @@ pub fn make_owner(port: u16, setup: &str, name: &str) -> Result<crate::vault::Ad
     let step = fresh_step(0);
     let (st, _, b) = admin_post(port, "/api/setup/finish", &serde_json::json!({ "setup": setup, "code": code_for(&secret, step)? }))?;
     if st != 200 { return Err(format!("the Admin refused the owner's first code ({})", b["reason"].as_str().unwrap_or("no reason"))); }
-    Ok(crate::vault::AdminOwner { name: name.into(), password, secret, last: step })
+    Ok(crate::vault::AdminOwner { name: name.into(), password, secret, last: step, agents: Default::default() })
 }
 
 /// Signs the owner in with a fresh code: returns the session token and the step used (to keep as the owner's last).
@@ -162,6 +172,61 @@ pub fn runner_key(port: u16, o: &crate::vault::AdminOwner, name: &str) -> Result
     Ok((key.to_string(), next))
 }
 
+// THE TEAM BOARD FROM THE APP (Goliath, 2026-12-13: "the whole Team Board in app" and messages to the agents from
+// any screen). The owner's writes go in as the vault-held owner with the next fresh authenticator code; each agent
+// reads and writes with its own agent key, made by the owner and kept in the vault, so the board knows who wrote what
+// from the key. The owner's session token is kept in memory only, for this Admin's port.
+static OWNER_SESSION: std::sync::Mutex<Option<(u16, String)>> = std::sync::Mutex::new(None);
+
+/// The owner's session for this Admin: the one held in memory while it still works, else a fresh sign-in.
+pub fn owner_session(port: u16, o: &mut crate::vault::AdminOwner) -> Result<String, String> {
+    let held = OWNER_SESSION.lock().ok().and_then(|g| g.clone()).filter(|(p, _)| *p == port).map(|(_, t)| t);
+    if let Some(t) = held {
+        if admin_req(port, "GET", "/api/team", None, Some(&t), None).map(|r| r.0 == 200).unwrap_or(false) { return Ok(t); }
+    }
+    let (t, step) = sign_in(port, o)?;
+    o.last = step;
+    if let Ok(mut g) = OWNER_SESSION.lock() { *g = Some((port, t.clone())); }
+    Ok(t)
+}
+
+/// Forgets the owner's session (the Admin stopped or the vault closed).
+pub fn forget_session() { if let Ok(mut g) = OWNER_SESSION.lock() { *g = None; } }
+
+/// The whole board as the owner sees it (GET /api/team).
+pub fn team_get(port: u16, token: &str) -> Result<serde_json::Value, String> {
+    let (st, _, b) = admin_req(port, "GET", "/api/team", None, Some(token), None)?;
+    if st != 200 { return Err(format!("the Admin did not show the Team board ({})", b["reason"].as_str().unwrap_or("no reason"))); }
+    Ok(b)
+}
+
+/// One owner write to the board (a new item or a reply), with the next fresh authenticator code; returns its answer.
+pub fn team_write(port: u16, token: &str, o: &mut crate::vault::AdminOwner, path: &str, mut body: serde_json::Value) -> Result<serde_json::Value, String> {
+    if path != "/api/team/items" && path != "/api/team/reply" { return Err("not a Team board route".into()); }
+    let step = fresh_step(o.last);
+    body["code"] = serde_json::Value::String(code_for(&o.secret, step)?);
+    let (st, _, b) = admin_req(port, "POST", path, Some(&body), Some(token), None)?;
+    o.last = step;
+    if st != 200 && st != 201 { return Err(format!("the Admin refused it ({}{})", b["reason"].as_str().unwrap_or("no reason"), b["field"].as_str().map(|f| format!(": {f}")).unwrap_or_default())); }
+    Ok(b)
+}
+
+/// Makes an agent key on the Admin for one board party (as the owner, with the next fresh code); the key is shown once.
+pub fn agent_key(port: u16, token: &str, o: &mut crate::vault::AdminOwner, party: &str) -> Result<String, String> {
+    let step = fresh_step(o.last);
+    let (st, _, b) = admin_req(port, "POST", "/api/admin/agents", Some(&serde_json::json!({ "name": party, "code": code_for(&o.secret, step)? })), Some(token), None)?;
+    o.last = step;
+    if st != 201 { return Err(format!("the Admin did not make the agent key ({})", b["reason"].as_str().unwrap_or("no reason"))); }
+    b["key"].as_str().filter(|k| k.starts_with("ha_") && k.len() <= 200).map(String::from).ok_or_else(|| "the Admin gave no agent key".to_string())
+}
+
+/// One agent's read or write on the board with its own key (GET /api/team, or POST items / reply).
+pub fn team_as_agent(port: u16, key: &str, path: &str, body: Option<&serde_json::Value>) -> Result<(u16, serde_json::Value), String> {
+    if !matches!(path, "/api/team" | "/api/team/items" | "/api/team/reply") { return Err("not a Team board route".into()); }
+    let (st, _, b) = admin_req(port, if body.is_some() { "POST" } else { "GET" }, path, body, None, Some(key))?;
+    Ok((st, b))
+}
+
 /// Picks a free local port for the Admin to listen on.
 fn free_port() -> Result<u16, String> {
     let l = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("no free port on this computer: {e}"))?;
@@ -179,7 +244,7 @@ impl Running {
     /// Forgets the setup code once the app has made the owner with it (the Admin's log line follows too).
     pub fn owner_made(&self) { if let Ok(mut g) = self.setup.lock() { *g = None; } }
     /// Stops the Admin process and waits for it.
-    pub fn stop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
+    pub fn stop(&mut self) { forget_session(); let _ = self.child.kill(); let _ = self.child.wait(); }
 }
 
 impl Drop for Running { fn drop(&mut self) { self.stop(); } }
@@ -294,6 +359,39 @@ mod tests {
     }
 
     /// The real Admin starts on 127.0.0.1 and answers, then stops with its handle.
+    #[test]
+    /// The owner posts to an agent on the Team board, the agent reads it with its own key and answers, and the owner
+    /// sees the answer: the path behind Ask an agent and check_messages, on a real kit Admin.
+    fn the_owner_and_an_agent_talk_on_the_board() {
+        let node = match Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
+        let p = tmp("board");
+        std::fs::write(p.join("package.json"), r#"{"name":"t","private":true}"#).unwrap();
+        if !Command::new("git").args(["init", "-q"]).current_dir(&p).status().map(|s| s.success()).unwrap_or(false) { return; }
+        assert!(Command::new(&node).arg(kit().join("install.mjs")).arg("--target").arg(&p).output().unwrap().status.success());
+        let mut r = start(&node, &kit(), &p, None).expect("starts");
+        std::thread::sleep(Duration::from_millis(300));
+        let port = r.port;
+        let mut o = make_owner(port, &r.setup_code().unwrap(), "tester").expect("owner made");
+        let t = owner_session(port, &mut o).expect("signed in");
+        assert_eq!(owner_session(port, &mut o).expect("held"), t, "a working session is kept, not signed in again");
+        let key = agent_key(port, &t, &mut o, "codex").expect("agent key");
+        let posted = team_write(port, &t, &mut o, "/api/team/items", serde_json::json!({ "item": { "to": "codex", "type": "question", "tier": 2, "title": "Why did check:unit fail?", "body": "Context (from DreamSuite): Screen Runs" } })).expect("posted");
+        let id = posted["item"]["id"].as_str().unwrap().to_string();
+        let (st, b) = team_as_agent(port, &key, "/api/team", None).unwrap();
+        assert_eq!(st, 200);
+        assert!(b["open"].as_array().unwrap().iter().any(|x| x["id"] == id.as_str() && x["to"] == "codex"));
+        let (st, _) = team_as_agent(port, &key, "/api/team/reply", Some(&serde_json::json!({ "id": id, "reply": { "words": "A typo in greet.js; fixing it on a branch.", "status": "working" } }))).unwrap();
+        assert_eq!(st, 200);
+        let seen = team_get(port, &t).unwrap();
+        let item = seen["open"].as_array().unwrap().iter().find(|x| x["id"] == id.as_str()).unwrap().clone();
+        assert_eq!(item["status"], "working");
+        assert!(item["history"].as_array().unwrap().iter().any(|h| h["by"] == "codex" && h["words"].as_str().unwrap_or("").contains("typo")));
+        let (st, _) = team_as_agent(port, "ha_wrongwrongwrongwrongwrongwrongwrongwrongwrong", "/api/team", None).unwrap();
+        assert_eq!(st, 401, "a wrong agent key reads nothing");
+        r.stop();
+        let _ = std::fs::remove_dir_all(&p);
+    }
+
     #[test]
     fn starts_and_stops_the_admin() {
         let node = match Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };

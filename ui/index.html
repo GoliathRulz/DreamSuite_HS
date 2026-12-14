@@ -26,6 +26,7 @@
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
   <script src="console.js" defer></script>
+  <script src="team.js" defer></script>
   <script src="rulestudio.js" defer></script>
   <script src="briefings.js" defer></script>
   <script src="brief.js" defer></script>
@@ -48,6 +49,7 @@
       <div class="drivebar__n" id="drive-n"></div>
     </div>
     <div class="tb__right">
+      <button type="button" class="tb__ask" id="tb-ask" aria-haspopup="dialog" title="Send a message to one of your AI agents, with what you are looking at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ask an agent</span></button>
       <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
       <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
@@ -1323,6 +1325,23 @@
     </div>
     <div id="ini-body" class="ini__body" aria-live="polite"></div>
     <div class="about__actions" id="ini-actions"></div>
+  </dialog>
+  <dialog class="about vault ask" id="ask-dlg" aria-labelledby="ask-h">
+    <div class="about__head">
+      <img src="mark.svg" alt="" width="36" height="36">
+      <h2 id="ask-h">Ask an agent</h2>
+    </div>
+    <p class="tl">In short: write what you need, pick who it goes to, and send. It lands on the Team board; the agent reads it with check_messages and answers there.</p>
+    <form class="form" id="ask-form">
+      <label>To <select id="ask-to"></select></label>
+      <label>Kind of message <select id="ask-kind"><option value="question">Question</option><option value="work">Work to do</option><option value="review">Please review</option><option value="handoff">Handoff</option><option value="dependency">Waiting on something</option></select></label>
+      <label>How urgent <select id="ask-tier"><option value="3">Normal</option><option value="2">Soon</option><option value="1">Urgent</option></select></label>
+      <label>Title <input id="ask-title" maxlength="140" required placeholder="One line: what you need"></label>
+      <label>Your words <textarea id="ask-body" rows="5" maxlength="2600" placeholder="Anything that helps. Never paste a key or password here."></textarea></label>
+      <div class="ask__ctx"><span class="hint">Sent with it (names and ids only; press one to take it off):</span><ul class="ask__chips" id="ask-chips"></ul></div>
+      <p class="ini__ok" id="ask-out" role="status"></p>
+      <div class="about__actions"><button type="submit" class="go" id="ask-send">Send it</button><button type="button" class="ghost" id="ask-close">Close</button></div>
+    </form>
   </dialog>
   <dialog class="about vault" id="vrq-dlg" aria-labelledby="vrq-h">
     <div class="about__head">
