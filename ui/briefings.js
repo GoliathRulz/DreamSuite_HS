@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "eca35bcec3df5fc57db2588fc5ab1e206f86d57d",
+  "sections": {
+   "Summary": "A deep bug and intrusion check of 0.1.71 found five things to fix, and all five are fixed and tested: one known\nweakness in a library, a way to flood the agent bridge, a wrong-try wait that a restart cleared, and two kinds of app\nwrite that a planted link could send somewhere else. The dependency audit now shows no known vulnerabilities.",
+   "What's new": "- Nothing new to use. This release is the fixes from the deep check, ahead of calling DreamSuite 1.0.",
+   "Changes to earlier features": "- Signing key (Publish to public): the sealing step that sends the key to GitHub now uses dryoc 2.1 instead of\n  crypto_box 0.9. crypto_box held curve25519-dalek 4, which has a published weakness (RUSTSEC-2026-0620, fixed in\n  5.1.0); dryoc uses 5.1. The sealed result is the same libsodium sealed box GitHub expects.\n- Agent bridge: at most 16 requests are handled at once; more are dropped instead of each taking a thread.\n- Vault: the wait after wrong tries is kept in vault-tries.json, so closing and opening the app no longer clears it.\n- Mission writes: the Mission card, MISSION.md, starter files, the Mission's Reactor rules, the publish record, the\n  signing public key, the crew task file, the crew job log and the crew's git exclude list all refuse to write through\n  a link. A crew branch that commits its task file as a link to another file can no longer make the app write there.",
+   "How it was validated": "- cargo audit: 0 vulnerabilities (4 unmaintained-crate warnings remain, all pulled in by Tauri itself: chrono,\n  zbus_names, zvariant, zvariant_derive). npm audit: 0.\n- New tests: the sealed key opens with the matching secret key and not with another; a new vault on the same folder\n  still makes you wait after wrong tries; a planted folder link stops a Mission rules or publish write; a planted file\n  link is never written through and its target stays unchanged.\n- cargo test: 206 passed, 1 ignored. npm test (briefing, starters, demo, code docs, screens, Rust) passed.\n- Also reviewed with no change needed: the window's CSP and permissions, page inputs, the local servers (127.0.0.1\n  only), backup unpack, Mission ids, downloads (every one checked by hash or signature), TOTP replay, and the repo\n  for secrets (only test fixtures).",
+   "Quality check": "- Each fix is the smallest change that closes it, with its own test. The threat model has a row for planted links and\n  updated rows for the vault wait, the bridge and the signing key.",
+   "Known issues": "- Windows hand checks still owed on a real PC: Publish to public, Start with Windows, line status, signing key, PC\n  runner setup.\n- A link swapped in between the app's check and its write, by a program already running as you, is not stopped (that\n  program could write those files itself)."
+  }
+ },
+ {
+  "file": "v0.1.71.md",
+  "version": "0.1.71",
+  "date": "2026-12-14",
+  "codename": "Deep Space",
   "base": "d5fab990c9e105b8c86fd5a54aad69128b7ec069",
   "sections": {
    "Summary": "A proven Mission can now go public: Publish to public copies a release from its private repository to its public\ntwin as a new major version, after six checks and a 2FA Auth Code, and Home draws it as Deep Space past the station.\nEvery push is scanned for keys first, and a Mission rule can hold a push that breaks it. Each Mission keeps a shared\nglossary that agents, you and Samantha all use. Agents can read the line for you when you are away, DreamSuite can start\nby itself when you sign in to Windows, and it makes a public app's signing key and puts it on GitHub for you.",

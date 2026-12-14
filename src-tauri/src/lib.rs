@@ -227,12 +227,34 @@ async fn mission_rules(app: tauri::AppHandle) -> Result<MissionRules, String> {
 /// The Mission's Reactor tables file, beside its PROJECT-LESSONS.md.
 fn reactor_file(lessons: &Path) -> PathBuf { lessons.parent().unwrap_or(Path::new(".")).join("harness").join("reactor.json") }
 
+/// A file under a folder the app already checked, refused when any part of the way is a link (the deep check,
+/// 2026-12-14): an agent working in a Mission could otherwise plant a link that sends the app's write outside it.
+pub(crate) fn under_no_link(base: &Path, parts: &[&str]) -> Result<PathBuf, String> {
+    let mut p = base.to_path_buf();
+    for part in parts {
+        p.push(part);
+        if std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+            return Err(format!("{} is a link, so the app will not write through it", p.display()));
+        }
+    }
+    Ok(p)
+}
+
+/// Writes a file at a slash-separated path under a folder, refusing when the file or any folder on the way is a link.
+pub(crate) fn write_no_link(base: &Path, rel: &str, bytes: &[u8]) -> Result<(), String> {
+    let parts: Vec<&str> = rel.split('/').filter(|x| !x.is_empty()).collect();
+    let f = under_no_link(base, &parts)?;
+    if let Some(parent) = f.parent() { std::fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
+    std::fs::write(&f, bytes).map_err(|e| format!("cannot write {rel}: {e}"))
+}
+
 /// Writes the Mission's rule list back, keeping the rest of PROJECT-LESSONS.md word for word, and its checks into the
 /// Mission's Reactor (rules.rs reactor_apply), linted by the kit's own reactor.mjs. A bad table puts both files back.
 fn mission_write(file: &Path, change: impl FnOnce(&mut Vec<rules::MissionRule>) -> Result<(), String>) -> Result<Vec<rules::MissionRule>, String> {
     let text = std::fs::read_to_string(file).unwrap_or_default();
     let mut list = rules::mission_parse(&text);
-    let rf = reactor_file(file);
+    let base = file.parent().ok_or("the Mission's folder cannot be found")?;
+    let rf = under_no_link(base, &["harness", "reactor.json"])?;
     let old_spec = std::fs::read_to_string(&rf).ok();
     let checks = old_spec.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).map(|v| rules::reactor_checks(&v)).unwrap_or_default();
     for r in &mut list { r.check = checks.get(&r.id).cloned(); }
@@ -1809,7 +1831,7 @@ struct PublishStatus { offered: bool, repo: Option<String>, public: Option<Strin
 
 /// The Mission's publish record file.
 fn publish_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(workspace::Workspace::open(&chosen_root(app)?)?.project()?.join(".harness").join("publish.json"))
+    under_no_link(&workspace::Workspace::open(&chosen_root(app)?)?.project()?, &[".harness", "publish.json"])
 }
 
 /// Says whether the boarded Mission can publish (its repository name ends in _private) and its last public release.
@@ -1955,7 +1977,7 @@ struct SigningStatus { offered: bool, public: Option<String>, pubkey: Option<Str
 
 /// Where the public key is kept in the Mission (safe to share; the private half is never written to the Mission).
 fn signing_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(workspace::Workspace::open(&chosen_root(app)?)?.project()?.join(".harness").join("signing-key.pub"))
+    under_no_link(&workspace::Workspace::open(&chosen_root(app)?)?.project()?, &[".harness", "signing-key.pub"])
 }
 
 /// Whether the boarded Mission can have a signing key made (only one headed for a public repository) and its public
@@ -4030,4 +4052,37 @@ pub fn run() {
             // The Admin and the speech engine stop with the app.
             if let tauri::RunEvent::Exit = event { stop_children(app); }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn a_planted_link_stops_a_mission_write() {
+        let d = std::env::temp_dir().join(format!("hs-nolink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("m")).unwrap(); std::fs::create_dir_all(d.join("outside")).unwrap();
+        std::os::unix::fs::symlink(d.join("outside"), d.join("m").join(".harness")).unwrap();
+        assert!(super::under_no_link(&d.join("m"), &[".harness", "publish.json"]).is_err());
+        assert!(super::under_no_link(&d.join("m"), &["harness", "reactor.json"]).is_ok());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A file planted as a link (as a crew branch could commit the task file) is refused and its target untouched.
+    #[cfg(unix)]
+    #[test]
+    fn a_planted_file_link_is_never_written_through() {
+        let d = std::env::temp_dir().join(format!("hs-nolink-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("m/.dreamsuite")).unwrap();
+        std::fs::write(d.join("target.txt"), "mine").unwrap();
+        std::os::unix::fs::symlink(d.join("target.txt"), d.join("m/.dreamsuite/crew-task.md")).unwrap();
+        assert!(super::write_no_link(&d.join("m"), ".dreamsuite/crew-task.md", b"task").is_err());
+        assert_eq!(std::fs::read_to_string(d.join("target.txt")).unwrap(), "mine");
+        std::os::unix::fs::symlink(d.join("target.txt"), d.join("m/MISSION.md")).unwrap();
+        assert!(super::write_no_link(&d.join("m"), "MISSION.md", b"x").is_err());
+        super::write_no_link(&d.join("m"), "docs/new/a.md", b"ok").unwrap();
+        assert_eq!(std::fs::read_to_string(d.join("m/docs/new/a.md")).unwrap(), "ok");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

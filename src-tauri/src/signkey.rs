@@ -50,8 +50,9 @@ pub fn generate(password: &str) -> Result<Pair, String> {
 pub fn seal(repo_key_b64: &str, value: &[u8]) -> Result<String, String> {
     let b = base64::engine::general_purpose::STANDARD;
     let raw = b.decode(repo_key_b64.trim()).map_err(|_| "GitHub's secrets key is not base64".to_string())?;
-    let pk = crypto_box::PublicKey::from_slice(&raw).map_err(|_| "GitHub's secrets key is not 32 bytes".to_string())?;
-    let sealed = pk.seal(&mut crypto_box::aead::OsRng, value).map_err(|_| "the secret could not be sealed".to_string())?;
+    let pk: dryoc::classic::crypto_box::PublicKey = raw.as_slice().try_into().map_err(|_| "GitHub's secrets key is not 32 bytes".to_string())?;
+    let mut sealed = vec![0u8; value.len() + dryoc::constants::CRYPTO_BOX_SEALBYTES];
+    dryoc::classic::crypto_box::crypto_box_seal(&mut sealed, value, &pk).map_err(|_| "the secret could not be sealed".to_string())?;
     Ok(b.encode(sealed))
 }
 
@@ -75,10 +76,14 @@ mod tests {
 
     #[test]
     fn a_sealed_secret_opens_only_with_the_repository_key() {
-        let repo = crypto_box::SecretKey::generate(&mut crypto_box::aead::OsRng);
+        let (pk, sk) = dryoc::classic::crypto_box::crypto_box_keypair();
         let b = base64::engine::general_purpose::STANDARD;
-        let sealed = seal(&b.encode(repo.public_key().as_bytes()), b"secret value").unwrap();
-        assert_eq!(repo.unseal(&b.decode(sealed).unwrap()).unwrap(), b"secret value");
+        let sealed = b.decode(seal(&b.encode(pk), b"secret value").unwrap()).unwrap();
+        let mut out = vec![0u8; sealed.len() - dryoc::constants::CRYPTO_BOX_SEALBYTES];
+        dryoc::classic::crypto_box::crypto_box_seal_open(&mut out, &sealed, &pk, &sk).unwrap();
+        assert_eq!(out, b"secret value");
+        let (pk2, sk2) = dryoc::classic::crypto_box::crypto_box_keypair();
+        assert!(dryoc::classic::crypto_box::crypto_box_seal_open(&mut out, &sealed, &pk2, &sk2).is_err(), "another key cannot open it");
         assert!(seal("not base64!", b"x").is_err());
     }
 

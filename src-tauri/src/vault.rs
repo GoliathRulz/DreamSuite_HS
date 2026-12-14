@@ -73,6 +73,9 @@ impl Drop for Data {
 
 struct Open { key: Zeroizing<[u8; 32]>, kdf: Kdf, salt: [u8; 16], data: Data, last: Instant }
 
+/// The wrong-try count and the end of its wait (seconds since 1970), beside the vault file.
+const TRIES_FILE: &str = "vault-tries.json";
+
 pub struct Vault {
     path: PathBuf,
     kdf: Kdf,
@@ -180,7 +183,23 @@ impl Vault {
     /// Where quick unlock (quick.rs) keeps its wrapped copies: beside the vault file.
     pub fn quick_path(&self) -> PathBuf { self.path.with_file_name(crate::quick::FILE) }
     /// Makes a vault handle with chosen Argon2id settings (smaller ones only in tests).
-    pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self { Vault { path, kdf, open: None, pending: None, fails: 0, wait_until: None } }
+    pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self {
+        // Wrong tries survive a restart (the deep check, 2026-12-14): closing and opening the app is no way round the wait.
+        let (fails, until) = std::fs::read(path.with_file_name(TRIES_FILE)).ok().and_then(|b| serde_json::from_slice::<(u32, u64)>(&b).ok()).unwrap_or((0, 0));
+        let left = until.saturating_sub(now_unix()).min(300);
+        Vault { path, kdf, open: None, pending: None, fails, wait_until: (left > 0).then(|| Instant::now() + Duration::from_secs(left)) }
+    }
+
+    /// Keeps the wrong-try count and the end of its wait beside the vault file; none left after a right try.
+    fn tries_save(&self) {
+        let f = self.path.with_file_name(TRIES_FILE);
+        if self.fails == 0 { let _ = std::fs::remove_file(f); return; }
+        let until = now_unix() + self.waiting();
+        let _ = std::fs::write(f, serde_json::to_vec(&(self.fails, until)).unwrap_or_default());
+    }
+
+    /// Clears the wrong-try count after a right try.
+    fn reset_fails(&mut self) { if self.fails != 0 { self.fails = 0; self.wait_until = None; self.tries_save(); } }
 
     /// Locks the vault when it has been idle longer than the idle limit.
     fn idle_check(&mut self) { if self.open.as_ref().map(|o| o.last.elapsed() > IDLE).unwrap_or(false) { self.lock(); } }
@@ -197,8 +216,9 @@ impl Vault {
         if self.fails >= 3 {
             let secs = (1u64 << (self.fails - 3).min(9)).min(300);
             self.wait_until = Some(Instant::now() + Duration::from_secs(secs));
+            self.tries_save();
             format!("That did not match. Try again in {secs} s.")
-        } else { "That did not match.".to_string() }
+        } else { self.tries_save(); "That did not match.".to_string() }
     }
 
     /// Refuses an unlock while the wait after failed tries is still running.
@@ -241,7 +261,7 @@ impl Vault {
         let mut p = self.pending.take().ok_or("Start again: no vault is being made.")?;
         let secret = base32::decode(base32::Alphabet::Rfc4648 { padding: false }, &p.data.totp).ok_or("bad secret")?;
         match totp::verify(&secret, code, now_unix(), None) {
-            Some(c) => { p.data.totp_last = Some(c); self.fails = 0; }
+            Some(c) => { p.data.totp_last = Some(c); self.reset_fails(); }
             None => { let m = self.failed(); self.pending = Some(p); return Err(m); }
         }
         self.save(&p)?;
@@ -299,7 +319,7 @@ impl Vault {
             Some(c) => data.totp_last = Some(c),
             None => return Err(self.code_refused(&secret, code, data.totp_last)),
         }
-        self.fails = 0;
+        self.reset_fails();
         let o = Open { key, kdf: f.kdf, salt, data, last: Instant::now() };
         self.save(&o)?;
         self.open = Some(o);
@@ -367,7 +387,7 @@ impl Vault {
     /// Forgot the passphrase: the vault cannot be opened, so the only way on is a new, empty one. Deletes the file.
     pub fn forget(&mut self) -> Result<(), String> {
         self.lock();
-        self.fails = 0; self.wait_until = None;
+        self.reset_fails(); self.wait_until = None;
         match std::fs::remove_file(&self.path) { Ok(()) => Ok(()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(e) => Err(format!("cannot delete the vault: {e}")) }
     }
 
@@ -381,7 +401,7 @@ impl Vault {
         let o = self.open.as_mut().ok_or("Open the vault first.")?;
         let secret = Zeroizing::new(base32::decode(base32::Alphabet::Rfc4648 { padding: false }, &o.data.totp).ok_or("bad secret")?);
         match totp::verify(&secret, code, now_unix(), o.data.totp_last) {
-            Some(c) => { o.data.totp_last = Some(c); o.last = Instant::now(); self.fails = 0; Ok(()) }
+            Some(c) => { o.data.totp_last = Some(c); o.last = Instant::now(); self.reset_fails(); Ok(()) }
             None => { let last = o.data.totp_last; Err(self.code_refused(&secret, code, last)) }
         }
     }
@@ -641,6 +661,9 @@ mod tests {
         assert!(v.set("lower", "x", "000000").is_err());
         for _ in 0..3 { let _ = v.set("OK_NAME", "x", "000001"); }
         assert!(v.status().wait_s > 0, "three wrong codes start a wait");
+        // A restart keeps the wait: the app closed and opened is no way round it.
+        let mut again = Vault::with_kdf(p.clone(), FAST);
+        assert!(again.status().wait_s > 0, "the wait survives a restart");
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 }

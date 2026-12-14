@@ -51,7 +51,9 @@ base64 = "0.22"
 # throwaway key in the install tests.
 minisign = "=0.10.0"
 # GitHub's repository secrets are sent sealed to the repository's public key (libsodium sealed box, GitHub's docs).
-crypto_box = { version = "0.9", features = ["seal"] }
+# dryoc is a pure Rust libsodium tested against libsodium itself; 2.1 uses curve25519-dalek 5.1 (crypto_box 0.9 is held
+# on dalek 4, which cargo audit flags as RUSTSEC-2026-0620, fixed in 5.1.0).
+dryoc = { version = "2.1", default-features = false, features = ["std"] }
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
 dirs = "7"

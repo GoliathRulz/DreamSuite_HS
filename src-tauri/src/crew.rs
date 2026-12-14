@@ -172,14 +172,14 @@ pub fn prepare(dir: &Path, item: &str, writes: bool, task: &str) -> Result<Prepa
     if !writes && !exists { return Err("there is no crew branch for this item yet: run a Build job on it first, then Review".into()); }
     let gd = PathBuf::from(git(dir, &["rev-parse", "--git-dir"])?);
     let gd = if gd.is_absolute() { gd } else { dir.join(gd) };
-    let ex = gd.join("info").join("exclude");
+    let ex = crate::under_no_link(&gd, &["info", "exclude"])?;
     let cur = fs::read_to_string(&ex).unwrap_or_default();
     let mut add = String::new();
     for l in [TASK, LAST, JOBS] { let line = format!("/{l}"); if !cur.lines().any(|x| x.trim() == line) { add.push_str(&line); add.push('\n'); } }
     if !add.is_empty() { fs::create_dir_all(gd.join("info")).map_err(|e| e.to_string())?; fs::write(&ex, format!("{}{}{add}", cur, if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" })).map_err(|e| format!("cannot keep the task file out of git: {e}"))?; }
     if exists { git(dir, &["switch", &branch])?; } else { git(dir, &["switch", "-c", &branch, &base])?; }
-    fs::create_dir_all(dir.join(".dreamsuite")).map_err(|e| e.to_string())?;
-    fs::write(dir.join(TASK), task).map_err(|e| format!("cannot write the task file: {e}"))?;
+    // A crew branch could carry the task file as a committed link; the write refuses it.
+    crate::write_no_link(dir, TASK, task.as_bytes()).map_err(|e| format!("cannot write the task file: {e}"))?;
     let _ = fs::remove_file(dir.join(LAST));
     Ok(Prepared { was, base, branch })
 }
@@ -363,7 +363,9 @@ pub fn finish(dir: &Path, p: &Prepared, r: &Role, node: &Path, stop: &AtomicBool
 pub fn record(dir: &Path, rec: &Record) {
     use std::io::Write;
     if let Ok(line) = serde_json::to_string(rec) {
-        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(dir.join(JOBS)) { let _ = writeln!(f, "{line}"); }
+        if let Ok(p) = crate::under_no_link(dir, &[".dreamsuite", "crew-jobs.jsonl"]) {
+            if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) { let _ = writeln!(f, "{line}"); }
+        }
     }
 }
 

@@ -139,10 +139,8 @@ fn fill(t: &str, c: &Card) -> String {
 fn write_starter(dir: &Path, c: &Card) -> Result<Vec<String>, String> {
     let mut added = Vec::new();
     for (rel, t) in STARTER {
-        let f = dir.join(rel);
-        if fs::symlink_metadata(&f).is_ok() { continue; }
-        if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
-        fs::write(&f, fill(t, c)).map_err(|e| format!("cannot write {rel}: {e}"))?;
+        if fs::symlink_metadata(dir.join(rel)).is_ok() { continue; }
+        crate::write_no_link(dir, rel, fill(t, c).as_bytes())?;
         added.push(rel.to_string());
     }
     Ok(added)
@@ -539,10 +537,8 @@ fn now() -> u64 {
 
 /// Saves a mission card as .dreamsuite/mission.json and rewrites its readable MISSION.md page from it.
 fn write_card(dir: &Path, c: &Card) -> Result<(), String> {
-    let cd = dir.join(CARD_DIR);
-    fs::create_dir_all(&cd).map_err(|e| format!("cannot make the mission card folder: {e}"))?;
     let json = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
-    fs::write(cd.join(CARD), json + "\n").map_err(|e| format!("cannot write the mission card: {e}"))?;
+    crate::write_no_link(dir, &format!("{CARD_DIR}/{CARD}"), (json + "\n").as_bytes())?;
     let purpose = if c.purpose.is_empty() { "No purpose written yet.".to_string() } else { c.purpose.clone() };
     let stack = if c.stack.is_empty() { "not picked yet".to_string() } else {
         c.stack.iter().map(|i| if i.version.is_empty() { i.name.clone() } else { format!("{} {}", i.name, i.version) }).collect::<Vec<_>>().join(", ")
@@ -553,7 +549,7 @@ fn write_card(dir: &Path, c: &Card) -> Result<(), String> {
         c.name, purpose, c.id, c.status,
         c.repo.as_deref().and_then(repo_url).unwrap_or_else(|| "not linked yet".into()), stack, ports
     );
-    fs::write(dir.join("MISSION.md"), md).map_err(|e| format!("cannot write MISSION.md: {e}"))
+    crate::write_no_link(dir, "MISSION.md", md.as_bytes())
 }
 
 /// Checks the name, purpose and repository and makes the new card and its folder path, refusing a folder that already
@@ -583,16 +579,12 @@ fn starter_files(kind: &str) -> Option<&'static [(&'static str, &'static str)]> 
 fn write_kind(dir: &Path, c: &Card, kind: &str) -> Result<(), String> {
     if let Some(list) = starter_files(kind) {
         for (rel, t) in list {
-            let f = dir.join(rel);
-            if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
-            fs::write(&f, fill(t, c)).map_err(|e| format!("cannot write {rel}: {e}"))?;
+            crate::write_no_link(dir, rel, fill(t, c).as_bytes())?;
         }
         // A starter's pictures go in byte for byte (Dream Street hides Samantha and the robot).
         if let Some((_, art)) = crate::starters_gen::STARTER_ART.iter().find(|(k, _)| *k == kind) {
             for (rel, bytes) in art.iter() {
-                let f = dir.join(rel);
-                if let Some(parent) = f.parent() { fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
-                fs::write(&f, bytes).map_err(|e| format!("cannot write {rel}: {e}"))?;
+                crate::write_no_link(dir, rel, bytes)?;
             }
         }
     }

@@ -544,6 +544,9 @@ pub fn list_text() -> String {
         .collect::<Vec<_>>().join("\n")
 }
 
+/// Most bridge requests served at once.
+const BRIDGE_MAX: usize = 16;
+
 /// Starts the listener and writes the bridge file (port + a fresh token). `handle` answers one request.
 pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Result<(), String> {
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| format!("cannot open the agent bridge: {e}"))?;
@@ -554,9 +557,16 @@ pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Re
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join(BRIDGE_FILE), serde_json::to_vec(&BridgeFile { port, token: token.clone() }).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::thread::spawn(move || {
+        // At most BRIDGE_MAX requests at once (the deep check, 2026-12-14): a flood of local connections cannot pile up
+        // threads; one past the cap is closed at once.
+        let busy = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         for s in l.incoming().flatten() {
-            let (h, token) = (handle.clone(), token.clone());
+            if busy.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= BRIDGE_MAX { busy.fetch_sub(1, std::sync::atomic::Ordering::SeqCst); drop(s); continue; }
+            let (h, token, busy) = (handle.clone(), token.clone(), busy.clone());
             std::thread::spawn(move || {
+                struct Done(Arc<std::sync::atomic::AtomicUsize>);
+                impl Drop for Done { fn drop(&mut self) { self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst); } }
+                let _done = Done(busy);
                 let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
                 let mut line = String::new();
                 let mut r = BufReader::new(s.take(16 * 1024));
