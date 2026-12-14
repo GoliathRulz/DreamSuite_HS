@@ -332,6 +332,10 @@ proof. Every agent board request is in Security, Agent keys.
    Build 45 min, Test 30, Review 20.
 4. **Read the result.** After Build or Test, DreamSuite runs your harness check itself, then answers on the item:
    what the agent said, its commits, the check, the branch. The folder goes back to the branch it was on.
+5. **See what it cost.** **This Mission's crew spend** on the Crew tab adds up every job: how many, the agent time,
+   the tokens and the estimated cost, and the same per agent. Tokens and cost come from what the agent prints:
+   Claude Code reports both (its cost is its own estimate, not your bill); an agent that prints neither counts time
+   only. Each job in Last jobs shows its own tokens.
 
 **Code mode** (switch on the Crew tab) shows the exact command each pick runs and each job's raw output; off, it is
 plain words. Each agent runs with its tightest documented settings, nothing from the board reaches a command line,
@@ -598,6 +602,17 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
   your key, because the vault is still shut). It starts at sign-in, not before: a computer waiting at the sign-in
   screen does not run it. The screen lock and the vault stay shut until you open them; the line keeps going behind
   them.
+- **Move to a new PC**: on the old PC, type a move passphrase (12 or more characters, twice) and a 2FA Auth Code and
+  press **Make the move file**. The app makes a fresh backup of every Mission, then saves one `.dsmove` file where you
+  pick (a USB drive works well) holding the key vault (still locked by its own passphrase), your settings, the audit
+  log, the 2FA record and those backups, all sealed under the move passphrase (Argon2id, AES-256-GCM): the file shows
+  no names or contents. On the new PC, install DreamSuite and, on the setup wizard's vault page, open **Moving from
+  another PC?** with the move passphrase (a PC that already has a vault refuses, so nothing is replaced). Then unlock
+  the vault with your usual passphrase and 2FA Auth Code (the same authenticator app works), pick the workspace and
+  press **Bring the Missions in** in Settings: each Mission is unpacked into `projects/<id>` and checked file by file;
+  one that already exists is left alone. Settings that belong to one PC (agent folders, window places, the backup copy
+  folder) are dropped, and phone approvals, line status while locked and the runner restart come back off. Set up
+  Windows Hello again on the new PC.
 
 ### Help
 
@@ -868,6 +883,11 @@ lock too.
 **The audit log.** Security, Agent keys lists every request: when, which agent, what, and whether it was done, failed
 or refused, with a short note. The app only adds lines to it, never changes them.
 
+**The 2FA action record.** Every 2FA Auth Code the app asks for is noted: what it was for, when, and whether it was
+taken or refused (never the code). **Export the 2FA action record** (Security, Agent keys, with a 2FA Auth Code)
+saves it with the audit log as one CSV file where you pick, oldest first, and shows the file's SHA-256 so a copy can
+be checked later. A cell that starts like a formula is saved as plain text, so a spreadsheet never runs it.
+
 ## 8. The screen lock
 
 Optional, and off until you turn it on.
@@ -1135,16 +1155,39 @@ page on github.com. Mission Control and Gate health already show the mission on 
   and of each of the last 4 weeks. Each backup and its file
   list are sealed with AES-256-GCM under a backup key kept inside your vault, so the vault must be open to make, test
   or restore one, and a copy of the folder alone shows no names or contents. A new passphrase or a new 2FA setup keeps
-  the same key; losing the vault itself loses its sealed backups. Backups made before 0.1.49 are not sealed and still
+  the same key; if the vault itself is lost, the recovery sheet (below) still opens them. Backups made before 0.1.49 are not sealed and still
   restore. **Test restore** unpacks
   one beside it, checks every file and removes it again, and records the result. **Restore into quarantine** needs a
   2FA Auth Code and never overwrites: it unpacks into `quarantine/restored/` for you to copy back what you need.
+- **Backup safety:** three things that keep backups safe when something bigger breaks. **Copy on another drive:** type a
+  2FA Auth Code and press **Pick the copy folder**; pick a folder on a second disk or a USB drive (the same drive as the
+  workspace, or a folder inside it, is refused). The app makes `DreamSuite-backups/` there and, after every backup,
+  makes `<mission-id>/` in it hold exactly the kept backups and their record, still sealed. **Stop the copy** needs a
+  code too; what was copied stays. **Weekly test restore:** after a backup with the vault open, the newest backup is
+  test-restored in the background when it was never tested or last tested over 7 days ago. **Recovery sheet:** **Show
+  the backup key** (a 2FA Auth Code) shows the key once as 16 groups of four plus a four-character check, with **Print
+  the sheet**; it hides itself after two minutes and the showing goes in the audit log. Keep the sheet away from the
+  PC; never photograph it, save it in a file or paste it in a chat. **Lost the vault? Restore with the recovery
+  sheet** takes a backup and the typed key (a typo is caught by the check) and restores into `quarantine/restored/`.
 - **The app's own data:** the app data folder's files and folders by name and size only; the vault is never read.
 - **Clean up:** every 6 hours and on **Clean up now**, only what can be made again goes: temp folders a stopped check
   run left (a day old), local branches already merged into main (`git branch -d`, which refuses unmerged work), and
   Rust `target/` folders over 10 GB. Unmerged branches stay; ones untouched for 30 days are listed. Under 5% free on
   the workspace drive, crew jobs and roll backs wait. For GitHub's copies, turn on GitHub's **Automatically delete
   head branches** setting.
+- **Live site watch:** save the Mission's live address (https, a public name). After a deploy the app makes (Deploy to
+  Render), it checks the site every 30 seconds for 15 minutes; **Watch it now** starts the same watch after a host's
+  own deploy (Render deploys on every merge). Any answer 200 to 399 counts as up. Three failed checks in a row mark it
+  **failing**: a Windows notification if the app is not in front, the robot, and **Roll it back**, which takes you to
+  Roll back a release. A full 15 minutes with the site up marks it **healthy**. The last ten watches are listed.
+- **Open the live site** (on Live site watch, once an address is saved) opens it in your browser.
+- **Your own desktop app:** a 2FA Auth Code and **Add the desktop app** put the Mission's pages in their own Windows
+  app that updates itself, only with updates you signed. The app writes a `src-tauri` folder, `tools/pack-desktop.mjs`,
+  `desktop/` (the version line and Update bar), a release workflow and `docs/DESKTOP.md`, which walks you through your
+  own signing key; it adds scripts to `package.json` and lines to `.gitignore`, and never replaces a file you have. A
+  Mission with a `src-tauri` folder already, or an API, gets no part. If a build step makes your pages, write
+  `desktop.json` with `{ "root": "dist" }`. The window can do three things only: show its version, check for an
+  update, and install one you pressed **Install** for.
 - **Roll back a release:** pick one of main's 15 newest changes, enter a 2FA Auth Code, press **Roll it back**. The app
   backs up, makes `rollback/<id>`, undoes the change there with a new commit (main never rewritten, no force push) and
   runs the full local check. Green: push it and open a pull request; the gate checks it again. A change later work

@@ -355,7 +355,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="rel-q" type="search" placeholder="Search the releases: a version, a word, a rule id" aria-label="Search the releases" autocomplete="off" spellcheck="false">
       </div>
-      <div class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
+      <div role="group" class="rfilters" id="rel-filters" aria-label="Filter the releases"></div>
       <div class="rfoot"><span class="sub" id="rel-shown" role="status"></span><button type="button" class="linkish" id="rel-clear" hidden>Clear search and filters</button></div>
       <ol class="rel-list" id="rel-list"></ol>
       <nav class="pager" id="rel-pager" aria-label="Pages of releases"></nav>
@@ -452,7 +452,7 @@
         <div class="card" role="tabpanel" id="sec-p-os" aria-labelledby="sec-t-os" tabindex="0" hidden>
           <p class="hint" id="sec-os-sum"></p>
           <div class="rsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="sec-os-q" type="search" placeholder="Search packages and advisories" aria-label="Search packages and advisories" autocomplete="off" spellcheck="false"></div>
-          <div class="areas" id="sec-os-f" aria-label="Show"></div>
+          <div role="group" class="areas" id="sec-os-f" aria-label="Show"></div>
           <table class="procs"><thead><tr><th scope="col">Package</th><th scope="col">Version</th><th scope="col">Used by</th><th scope="col">Advisory</th><th scope="col">Severity</th><th scope="col">Fixed in</th></tr></thead><tbody id="sec-os"></tbody></table>
           <nav class="pager" id="sec-os-pg" aria-label="Pages of packages"></nav>
           <p class="hint">Checked against OSV, the free open source vulnerability database (api.osv.dev). Only package names and versions are sent. A fix comes as a new signed release of the app.</p>
@@ -495,12 +495,20 @@
             <button type="submit" class="ghost">Save</button>
             <span class="sub" id="km-say" aria-live="polite"></span>
           </form>
+          <h3 class="sec-rb__h">Export the 2FA action record</h3>
+          <form class="keys-mail form" id="sec-rec">
+            <p class="tl">In short: save one file listing every 2FA Auth Code the app asked for and every agent key action, oldest first.</p>
+            <p class="hint">A CSV file (opens in any spreadsheet): the time in UTC, what the code was for, and whether it was taken or refused, plus each agent key action from the audit log. Never the codes or any key. The app shows the file's SHA-256 so you can check a copy later.</p>
+            <label>2FA Auth Code<input id="rec-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="submit" class="ghost">Save the record</button>
+            <span class="sub" id="rec-say" aria-live="polite"></span>
+          </form>
           <h3 class="sec-rb__h">Audit log</h3>
           <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Agent</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">Detail</th></tr></thead><tbody id="sec-keys-log"></tbody></table>
           <nav class="pager" id="sec-keys-pg" aria-label="Pages of the audit log"></nav>
         </div>
         <div class="card" role="tabpanel" id="sec-p-log" aria-labelledby="sec-t-log" tabindex="0" hidden>
-          <div class="areas" id="sec-log-f" aria-label="Show"></div>
+          <div role="group" class="areas" id="sec-log-f" aria-label="Show"></div>
           <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Part</th><th scope="col">What happened</th></tr></thead><tbody id="sec-log"></tbody></table>
           <nav class="pager" id="sec-log-pg" aria-label="Pages of the log"></nav>
         </div>
@@ -566,7 +574,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="rule-q" type="search" placeholder="Search the rules: an id, a word, a phrase" aria-label="Search the rules" autocomplete="off" spellcheck="false">
       </div>
-      <div class="areas" id="areas" aria-label="Filter by area"></div>
+      <div role="group" class="areas" id="areas" aria-label="Filter by area"></div>
       <div class="rfoot"><span class="sub" id="rule-shown" role="status"></span><button type="button" class="linkish" id="rule-clear" hidden>Clear search and filters</button></div>
       <ol class="rule-list" id="rule-list"></ol>
       <nav class="pager" id="rule-pager" aria-label="Pages of rules"></nav>
@@ -795,11 +803,59 @@
             <ul class="dt__app" id="dt-app"></ul>
           </section>
         </div>
+        <section class="card tech__intro" aria-labelledby="dt-sf-h">
+          <div class="launch__head"><h3 id="dt-sf-h">Backup safety</h3><span class="launch__n" id="dt-sf-n"></span></div>
+          <p class="hint"><strong class="tl">In short: keep a sealed copy on another drive, print the backup key once, and the app test-restores the newest backup every week.</strong> If the workspace's drive fails, the copy has your backups. If the vault is ever lost, the key on the sheet still opens them.</p>
+          <ul class="tech__reqs">
+            <li class="tech__req"><div class="tech__head"><strong>Copy on another drive</strong><span class="tech__area" id="dt-sf-mirror"></span></div>
+              <p class="hint" id="dt-sf-mirror-note"></p></li>
+            <li class="tech__req"><div class="tech__head"><strong>Weekly test restore</strong><span class="tech__area" id="dt-sf-weekly"></span></div></li>
+            <li class="tech__req"><div class="tech__head"><strong>Recovery sheet</strong><span class="tech__area" id="dt-sf-sheet-at"></span></div>
+              <p class="hint">Show the backup key once, then print it or write it down and keep it away from this PC (a drawer, a safe). Anyone with the sheet and a copy of your backups can open them, so never photograph it, save it in a file or paste it in a chat.</p>
+              <pre class="dt__key" id="dt-sf-key" hidden></pre></li>
+          </ul>
+          <div class="row tech__acts">
+            <label class="tech__code">2FA Auth Code <input id="dt-sf-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></label>
+            <button type="button" class="ghost" id="dt-sf-pick">Pick the copy folder</button>
+            <button type="button" class="ghost" id="dt-sf-off">Stop the copy</button>
+            <button type="button" class="ghost" id="dt-sf-show">Show the backup key</button>
+            <button type="button" class="ghost" id="dt-sf-print" hidden>Print the sheet</button>
+          </div>
+          <details class="dt__typed"><summary>Lost the vault? Restore with the recovery sheet</summary>
+            <p class="hint">Pick a backup, type the key from the sheet (dashes and spaces do not matter) and restore. Like every restore it goes into quarantine/restored/ and never over the Mission.</p>
+            <form class="form" id="dt-sf-typed-form">
+              <label>Backup <select id="dt-sf-name"></select></label>
+              <label>Backup key <input id="dt-sf-typed" autocomplete="off" spellcheck="false" maxlength="120" placeholder="ABCD-1234-... 9F3A"></label>
+              <button type="submit" class="ghost">Restore into quarantine</button>
+            </form>
+          </details>
+          <p class="hint" id="dt-sf-msg" role="status"></p>
+        </section>
         <section class="card tech__intro" aria-labelledby="dt-cl-h">
           <div class="launch__head"><h3 id="dt-cl-h">Clean up</h3><span class="launch__n" id="dt-cl-n"></span><button type="button" id="dt-cl-run">Clean up now</button></div>
           <p class="hint"><strong class="tl">In short: the app tidies by itself every 6 hours, and only removes what can be made again.</strong> Temp folders a stopped check run left (after a day), branches already merged into main (git keeps their work in main), and Rust build folders over 10 GB. Unmerged branches are never removed; ones untouched for 30 days are listed. Under 5% free on the workspace drive, new crew jobs wait.</p>
           <ul class="tech__reqs" id="dt-cl-list"></ul>
           <p class="hint" id="dt-cl-msg" role="status"></p>
+        </section>
+        <section class="card tech__intro" aria-labelledby="dt-lw-h">
+          <div class="launch__head"><h3 id="dt-lw-h">Live site watch</h3><span class="launch__n" id="dt-lw-n"></span><button type="button" class="ghost" id="dt-lw-go">Watch it now</button><button type="button" class="ghost" id="dt-lw-stop" hidden>Stop watching</button><button type="button" class="ghost" id="dt-lw-open" hidden>Open the live site</button></div>
+          <p class="hint"><strong class="tl">In short: after a deploy, the app checks your live site every 30 seconds for 15 minutes, and offers a roll back if it goes down.</strong> It starts by itself after a deploy the app makes. If your host deploys on every merge (Render does), press Watch it now after the merge. Three failed checks in a row mark it failing.</p>
+          <form class="form" id="dt-lw-form">
+            <label>Live site address <input id="dt-lw-url" type="url" maxlength="300" placeholder="https://my-game.onrender.com" autocomplete="off" spellcheck="false"></label>
+            <button type="submit" class="ghost">Save</button>
+          </form>
+          <div id="dt-lw-now"></div>
+          <ul class="tech__reqs" id="dt-lw-list"></ul>
+          <p class="hint" id="dt-lw-msg" role="status"></p>
+        </section>
+        <section class="card tech__intro" aria-labelledby="dt-dk-h" id="dt-dk">
+          <div class="launch__head"><h3 id="dt-dk-h">Your own desktop app</h3><span class="launch__n" id="dt-dk-n"></span></div>
+          <p class="hint"><strong class="tl">In short: put this Mission's pages in their own Windows app that installs like any program and updates itself, only with updates you signed.</strong> The app adds a src-tauri folder, a packing tool, a release workflow and docs/DESKTOP.md, which walks you through your signing key one step at a time. It never replaces a file you already have. The window it makes can do three things only: show its version, check for an update, and install one you pressed Install for.</p>
+          <form class="form dt__q" id="dt-dk-form">
+            <label>2FA Auth Code <input id="dt-dk-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+            <button type="submit" id="dt-dk-go">Add the desktop app</button>
+          </form>
+          <p class="hint" id="dt-dk-msg" role="status"></p>
         </section>
         <section class="card tech__intro" aria-labelledby="dt-rb-h">
           <div class="launch__head"><h3 id="dt-rb-h">Roll back a release</h3><span class="launch__n" id="dt-rb-n"></span></div>
@@ -985,6 +1041,9 @@
           <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
           <div id="crew-live"></div>
           <div class="crew__roles" id="crew-roles"></div>
+          <h4>This Mission's crew spend</h4>
+          <ul class="dt__kpis" id="crew-spend"></ul>
+          <p class="hint" id="crew-spend-note"></p>
           <h4>Last jobs</h4>
           <ol class="crew__jobs" id="crew-jobs"></ol>
           <p class="hint" role="status" id="crew-msg"></p>
@@ -1074,6 +1133,23 @@
             <p class="hint">It starts at sign-in, not before: a computer that restarts and waits at the sign-in screen does not run it until someone signs in. Your screen lock and the key vault stay shut until you open them; checks, the runner and the line keep going behind them.</p>
             <label class="switch"><input type="checkbox" id="as-on"> Start DreamSuite when I sign in</label>
             <p class="hint" id="as-msg" role="status"></p>
+          </div>
+          <div class="card form" id="mv-card">
+            <h3>Move to a new PC</h3>
+            <p class="tl">In short: save one sealed move file here, open it on the new PC after installing DreamSuite, and your vault, settings and Missions come with you.</p>
+            <p class="hint">The file holds your key vault (still locked by its own passphrase), your settings, the audit log, the 2FA record and a fresh backup of every Mission, all sealed under a move passphrase you choose now. On the new PC, open the move file before you make a new vault, then open the vault with your usual passphrase and 2FA Auth Code (the same authenticator app works) and bring the Missions in. Windows Hello, agent folders and phone approvals are set up again on the new PC.</p>
+            <details><summary>On this PC: make the move file</summary>
+              <label>Move passphrase (12 or more characters)<input id="mv-pass" type="password" maxlength="256" autocomplete="new-password"></label>
+              <label>Type it again<input id="mv-again" type="password" maxlength="256" autocomplete="new-password"></label>
+              <label>2FA Auth Code<input id="mv-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+              <button type="button" class="ghost" id="mv-out">Make the move file</button>
+            </details>
+            <details><summary>On the new PC: open a move file</summary>
+              <label>Move passphrase<input id="mv-in-pass" type="password" maxlength="256" autocomplete="off"></label>
+              <button type="button" class="ghost" id="mv-in">Open the move file</button>
+            </details>
+            <button type="button" id="mv-missions" hidden>Bring the Missions in</button>
+            <p class="hint" id="mv-msg" role="status"></p>
           </div>
           </div>
           <div class="set-col">

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-site-set"
+description = "Enables the mission_site_set command without any pre-configured scope."
+commands.allow = ["mission_site_set"]
+
+[[permission]]
+identifier = "deny-mission-site-set"
+description = "Denies the mission_site_set command without any pre-configured scope."
+commands.deny = ["mission_site_set"]

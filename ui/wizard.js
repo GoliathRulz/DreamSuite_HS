@@ -6,7 +6,7 @@
 // Flow: app.js check() calls Wizard.need(steps) after every status read; the wizard picks the first page not done,
 // and each action calls one command and then DS.check() again, which redraws it or closes it once everything is done.
 // Works with: ui/app.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup,
-// admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page, mission_first_push, vault_set,
+// move_import (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page, mission_first_push, vault_set,
 // agent_connect_view, agent_connect; ui/app.css (.wiz*). Every value the page sends is a name, a code or a typed key.
 (function () {
   'use strict';
@@ -111,6 +111,19 @@
     const b = btn(v.exists ? 'Unlock my vault' : 'Make my vault', 'go', () => { if (window.DS) window.DS.openVault(); });
     body.append(el('div', 'about__actions'));
     body.lastChild.append(b);
+    if (!v.exists) {
+      // Moving from another PC: open the move file instead of making a new vault (lib.rs move_import).
+      const mv = el('details', 'wiz__move'); mv.append(el('summary', '', 'Moving from another PC? Open your move file instead'));
+      const pass = el('input'); pass.type = 'password'; pass.maxLength = 256; pass.autocomplete = 'off';
+      const lab = el('label', '', 'Move passphrase '); lab.append(pass);
+      const say = el('p', 'hint'); say.setAttribute('role', 'status');
+      const go = btn('Open the move file', 'ghost', async () => {
+        const p = pass.value; pass.value = ''; say.textContent = 'Opening the move file.';
+        try { const ids = await invoke('move_import', { pass: p }); if (ids) { say.textContent = 'Moved in. Now unlock your vault with your usual passphrase and 2FA Auth Code; your ' + ids.length + ' Missions come in from Settings, Move to a new PC.'; vaultPage(); } else say.textContent = 'Nothing opened.'; }
+        catch (e) { say.textContent = String(e); }
+      });
+      mv.append(lab, go, say); body.append(mv);
+    }
     b.focus();
   }
   // Sends the robot to watch the vault popup: once it closes, the wizard checks again.

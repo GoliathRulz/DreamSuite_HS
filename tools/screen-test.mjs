@@ -6,6 +6,9 @@
 // "undefined", "NaN" or "[object Object]" on screen, a button with no name, or a full chart screen with no chart.
 // The page never reaches the real Rust side here: this proves the screens draw and behave, not that the commands work
 // (cargo test and the real-run test cover those; the owner's Windows checklist covers the two together).
+// Accessibility (Goliath, 2026-12-14, "Do them all"): in the full state at the default size, and in every pop-out,
+// each screen is also checked with axe-core (pinned dev dependency, the WCAG 2.0, 2.1 and 2.2 A and AA rules); any
+// violation fails the test with the rule, its impact and the first elements it found.
 //
 //   node tools/screen-test.mjs [--browser msedge] [--shots <folder>]
 //
@@ -29,6 +32,8 @@ const UI = path.join(ROOT, 'ui');
 const ORIGIN = 'http://app.local';
 const SIZES = [{ name: 'default', width: 1180, height: 760 }, { name: 'smallest', width: 860, height: 560 }];
 const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const AXE = fs.readFileSync(createRequire(path.join(ROOT, 'package.json')).resolve('axe-core/axe.min.js'), 'utf8');
 const CHARTED = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'vr'];
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 
@@ -105,6 +110,17 @@ function inspect(args) {
   return faults;
 }
 
+// Runs axe-core on the screen showing now (its section and the bars around it) and returns each violation as a sentence.
+async function a11y(page, view) {
+  if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: AXE });
+  const v = await page.evaluate(async ([view, tags]) => {
+    const sec = document.querySelector('.view[data-view="' + view + '"]') || document.body;
+    const r = await window.axe.run({ include: [[sec === document.body ? 'body' : '.view[data-view="' + view + '"]'], ['header'], ['nav']] }, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+    return r.violations.map((x) => x.id + ' (' + x.impact + '): ' + x.help + ' at ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | '));
+  }, [view, AXE_TAGS]);
+  return v.map((x) => 'accessibility ' + x);
+}
+
 // Visits every menu screen in one state at one size and returns its faults, labelled.
 async function sweep(browser, state, size, data, shots) {
   const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
@@ -123,6 +139,7 @@ async function sweep(browser, state, size, data, shots) {
     await page.evaluate((v) => { document.querySelectorAll('.nav__grp[aria-expanded="false"]').forEach((g) => g.click()); document.querySelector('.nav__b[data-go="' + v + '"]').click(); }, view);
     await page.waitForTimeout(350);
     const found = await page.evaluate(inspect, [view, state === 'full' && CHARTED.includes(view)]);
+    if (state === 'full' && size.name === 'default') found.push(...await a11y(page, view));
     for (const f of found.concat(errors)) faults.push(state + '/' + size.name + '/' + view + ': ' + f);
     if (shots) await page.screenshot({ path: path.join(shots, state + '-' + size.name + '-' + view + '.png') });
   }
@@ -142,9 +159,33 @@ async function pops(browser, data) {
     await page.goto(ORIGIN + '/index.html?pop=' + view);
     await page.waitForTimeout(900);
     const found = await page.evaluate(inspect, [view, false]);
+    found.push(...await a11y(page, view));
     for (const f of found.concat(errors)) faults.push('pop-out/' + view + ': ' + f);
     await page.close();
   }
+  return faults;
+}
+
+// Opens every dialog in the page once (empty state) and checks it with axe-core.
+async function dialogs(browser) {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  await page.route(ORIGIN + '/**', serve);
+  await page.addInitScript(bridge, null);
+  await page.goto(ORIGIN + '/index.html');
+  await page.waitForTimeout(1200);
+  await page.addScriptTag({ content: AXE });
+  const faults = [];
+  for (const id of await page.$$eval('dialog[id]', (d) => d.map((x) => x.id))) {
+    const v = await page.evaluate(async ([id, tags]) => {
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      const d = document.getElementById(id); try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+      const r = await window.axe.run('#' + id, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+      d.close();
+      return r.violations.map((x) => x.id + ' (' + x.impact + '): ' + x.help + ' at ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | '));
+    }, [id, AXE_TAGS]);
+    for (const f of v) faults.push('dialog/' + id + ': accessibility ' + f);
+  }
+  await page.close();
   return faults;
 }
 
@@ -163,6 +204,7 @@ async function main() {
       faults = faults.concat(await sweep(browser, 'full', size, full, o.shots));
     }
     faults = faults.concat(await pops(browser, full));
+    faults = faults.concat(await dialogs(browser));
   } finally { await browser.close(); }
   const secs = Math.round((Date.now() - started) / 1000);
   if (faults.length) {
@@ -170,7 +212,7 @@ async function main() {
     for (const f of faults) console.error('  ' + f);
     process.exit(1);
   }
-  console.log('screen test: every screen passed, empty and full, at ' + SIZES.map((s) => s.width + 'x' + s.height).join(' and ') + ', plus ' + POPS.length + ' pop-out windows (' + secs + ' s)');
+  console.log('screen test: every screen passed, empty and full, at ' + SIZES.map((s) => s.width + 'x' + s.height).join(' and ') + ', plus ' + POPS.length + ' pop-out windows and every dialog, with no accessibility violations (WCAG A and AA, axe-core) (' + secs + ' s)');
 }
 
 main().catch((e) => { console.error('screen test: ' + (e && e.stack || e)); process.exit(1); });

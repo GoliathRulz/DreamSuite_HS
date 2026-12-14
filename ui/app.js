@@ -2439,6 +2439,36 @@
     document.addEventListener('linetab', (e) => { if (e.detail === 'settings') asLoad(); });
     asLoad();
   }
+  // MOVE TO A NEW PC (lib.rs move_export / move_import / move_staged / move_missions_in): passphrases are cleared from
+  // the fields as soon as they are sent; Bring the Missions in shows while moved Missions wait.
+  async function mvLoad() {
+    try { const ids = await invoke('move_staged'); $('mv-missions').hidden = !ids.length; if (ids.length) $('mv-missions').textContent = 'Bring the Missions in (' + ids.length + ')'; } catch (x) { /* nothing waiting */ }
+  }
+  // Hooks up the Move to a new PC card.
+  function wireMove() {
+    if (!$('mv-card')) return;
+    const msg = $('mv-msg');
+    $('mv-out').addEventListener('click', async () => {
+      const pass = $('mv-pass').value, again = $('mv-again').value, code = $('mv-code').value;
+      $('mv-pass').value = ''; $('mv-again').value = ''; $('mv-code').value = '';
+      msg.textContent = 'Backing up every Mission and sealing the move file. This can take a few minutes.';
+      try { const r = await invoke('move_export', { pass, again, code }); msg.textContent = r ? 'Saved ' + r[0] + ' (' + Math.round(r[1] / 1048576) + ' MB, ' + r[2] + ' Missions). Keep the move passphrase somewhere other than the file.' : 'Not saved: the save window was closed.'; if (r && window.Bot) window.Bot.come('thumb', 'Move file made. Open it on the new PC right after installing.', { kind: 'move', always: true }); }
+      catch (x) { msg.textContent = String(x); }
+    });
+    $('mv-in').addEventListener('click', async () => {
+      const pass = $('mv-in-pass').value; $('mv-in-pass').value = '';
+      msg.textContent = 'Opening the move file.';
+      try { const ids = await invoke('move_import', { pass }); msg.textContent = ids ? 'Moved in: your vault and settings. Next: open the key vault with your usual passphrase and 2FA Auth Code, pick the workspace, then press Bring the Missions in (' + ids.length + ' waiting).' : 'Nothing opened.'; mvLoad(); }
+      catch (x) { msg.textContent = String(x); }
+    });
+    $('mv-missions').addEventListener('click', async () => {
+      msg.textContent = 'Bringing each Mission in and checking every file.';
+      try { const r = await invoke('move_missions_in'); msg.textContent = r.map((x) => x[0] + ': ' + x[1]).join('. ') + '.'; mvLoad(); }
+      catch (x) { msg.textContent = String(x); }
+    });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'settings') mvLoad(); });
+    mvLoad();
+  }
   // Hooks up the PC runner card.
   function wireRunner() {
     if (!$('rn-card')) return;
@@ -3343,6 +3373,13 @@
       try { const on = await invoke('line_lock_set', { on: $('line-on').checked, code: $('line-code').value }); say.textContent = on ? 'On: agents can read the line while the screen is locked.' : 'Off: agents read the line only while the app is unlocked.'; $('line-code').value = ''; }
       catch (err) { say.textContent = String(err); }
     });
+    // 2FA ACTION RECORD: saved as a CSV where the owner picks, with a fresh code (lib.rs code_record_export).
+    $('sec-rec').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const say = $('rec-say'); const code = $('rec-code').value; $('rec-code').value = '';
+      try { const r = await invoke('code_record_export', { code }); say.textContent = r ? 'Saved ' + r[2] + ' rows to ' + r[0] + '. SHA-256 ' + r[1] + '.' : 'Not saved: the save window was closed.'; }
+      catch (err) { say.textContent = String(err); }
+    });
     $('sec-keys-mail').addEventListener('submit', async (e) => {
       e.preventDefault();
       const say = $('km-say');
@@ -3501,6 +3538,7 @@
     wireRust();
     wireRunner();
     wireAutostart();
+    wireMove();
     wireGlossary();
     wireAdmin();
     wireDevices();

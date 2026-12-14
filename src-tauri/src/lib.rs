@@ -48,6 +48,10 @@ mod crew;
 mod rustup;
 mod techwatch;
 mod browser;
+mod watch;
+mod record;
+mod movepc;
+mod desktop_part;
 pub mod workspace;
 
 use serde::Serialize;
@@ -328,7 +332,7 @@ async fn mission_rule_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState
     let loosens = had.is_some() && (had != rule.check || rule.id != key);
     if rule.overrides.is_some() || before.as_ref().is_some_and(|b| b.overrides.is_some()) || loosens {
         let code = code.ok_or(if loosens { "this changes or drops a rule's check, which loosens it: enter a 2FA Auth Code" } else { "this rule changes a core rule: enter a 2FA Auth Code" })?;
-        vault_job(v, move |v| v.step_up(&code)).await?;
+        vault_job(v, move |v| v.step_up_as(&code, "mission_rule_save")).await?;
     }
     tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| {
         match list.iter_mut().find(|r| r.id == key) { Some(r) => *r = rule, None => list.push(rule) }
@@ -402,7 +406,7 @@ async fn mission_rule_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
     let checked = std::fs::read_to_string(reactor_file(&file)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).is_some_and(|v| rules::reactor_checks(&v).contains_key(&id));
     if r.overrides.is_some() || checked {
         let code = code.ok_or(if checked { "this rule has a check that holds pushes: enter a 2FA Auth Code to remove it" } else { "this rule changes a core rule: enter a 2FA Auth Code" })?;
-        vault_job(v, move |v| v.step_up(&code)).await?;
+        vault_job(v, move |v| v.step_up_as(&code, "mission_rule_remove")).await?;
     }
     tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| { list.retain(|r| r.id != id); Ok(()) }))
         .await
@@ -499,7 +503,7 @@ async fn vault_hello_on(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vau
     unlocked(&lk)?;
     vault_job(v, move |v| {
         if !quick::hello_here() { return Err("Windows Hello is not set up on this computer.".into()); }
-        v.step_up(&code)?;
+        v.step_up_as(&code, "vault_hello_on")?;
         let key = v.vault_key().ok_or("Open the vault first.")?;
         let p = v.quick_path();
         let mut q = quick::read(&p);
@@ -515,7 +519,7 @@ async fn vault_quick_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Va
     unlocked(&lk)?;
     vault_job(v, move |v| {
         if which != "hello" { return Err("unknown quick unlock".into()); }
-        v.step_up(&code)?;
+        v.step_up_as(&code, "vault_quick_off")?;
         let p = v.quick_path();
         let mut q = quick::read(&p);
         q.hello = None;
@@ -586,7 +590,7 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
     unlocked(&lk)?;
     job.check()?;
     if workspace::mission().is_none() { admin_idle(a.inner())?; }
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "setup_run")).await?;
     let kit = kit_dir(&app)?;
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
@@ -652,7 +656,7 @@ async fn workspace_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, p
     unlocked(&lk)?;
     // The pick stays held through a wrong code, so the user only types the code again.
     let ws = pending.lock().map_err(|_| "restart the app".to_string())?.clone().ok_or("Pick a folder first.")?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "workspace_set") } else { Ok(()) }).await?;
     pending.lock().map_err(|_| "restart the app".to_string())?.take();
     let file = settings_file(&app)?;
     let root = ws.clone();
@@ -672,7 +676,7 @@ async fn workspace_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, p
 #[tauri::command]
 async fn workspace_reset(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "workspace_reset") } else { Ok(()) }).await?;
     let file = settings_file(&app)?;
     let root = default_workspace(&app)?;
     let r2 = root.clone();
@@ -826,7 +830,7 @@ async fn mission_purpose_set(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
 #[tauri::command]
 async fn mission_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<missions::List, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "mission_approve") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         missions::approve(&ws, &id)?;
@@ -859,7 +863,7 @@ struct StackSaved { list: missions::List, outside: Vec<String> }
 #[tauri::command]
 async fn mission_stack_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, from: String, code: String) -> Result<StackSaved, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "mission_stack_save") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         let (_, outside) = missions::set_stack(&ws, &id, &from, &tech::approved_ids(&tech_file(&app)?))?;
@@ -939,7 +943,7 @@ async fn tech_check(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: 
 #[tauri::command]
 async fn tech_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<(), String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "tech_approve") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || tech::approve(&tech_file(&app)?, &id).map(|_| ()))
         .await.map_err(|e| format!("the approval stopped: {e}"))?
 }
@@ -948,7 +952,7 @@ async fn tech_approve(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
 #[tauri::command]
 async fn tech_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: String) -> Result<(), String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "tech_remove") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let used = tech_used_by(&app)?.remove(&id).unwrap_or_default();
         tech::remove(&tech_file(&app)?, &id, &used)
@@ -1078,8 +1082,11 @@ async fn backup_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: 
     unlocked(&lk)?;
     let id = on_board()?;
     let key = vault_job(v, |v| v.backup_key()).await?;
-    tauri::async_runtime::spawn_blocking(move || backup::make(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &key))
-        .await.map_err(|e| format!("the backup stopped: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = backup::make(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &key)?;
+        after_backup(&app, &id, &key);
+        Ok(e)
+    }).await.map_err(|e| format!("the backup stopped: {e}"))?
 }
 
 /// Test-restores one of the mission's backups into a scratch folder, checks every file and removes the folder.
@@ -1098,9 +1105,398 @@ async fn backup_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: 
 async fn backup_restore(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, name: String, code: String) -> Result<String, String> {
     unlocked(&lk)?;
     let id = on_board()?;
-    let key = vault_job(v, move |v| if v.status().exists { v.step_up(&code)?; v.backup_key().map(Some) } else { Ok(None) }).await?;
+    let key = vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "backup_restore")?; v.backup_key().map(Some) } else { Ok(None) }).await?;
     tauri::async_runtime::spawn_blocking(move || backup::restore(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name, key.as_deref()))
         .await.map_err(|e| format!("the restore stopped: {e}"))?
+}
+
+/// After a backup with the key in hand: copies the Mission's sealed backups to the second-drive folder when one is
+/// picked, and starts the weekly test restore in the background when it is due. Neither stops the step that asked.
+fn after_backup(app: &tauri::AppHandle, id: &str, key: &[u8; 32]) {
+    let Ok(f) = settings_file(app) else { return };
+    let mut st = place::read(&f);
+    let Ok(root) = chosen_root(app) else { return };
+    if let Some(dest) = st.backup_mirror.clone() {
+        let r = workspace::Workspace::open(&root).and_then(|ws| backup::mirror(&ws, id, &dest));
+        st.backup_mirror_at = now_secs();
+        st.backup_mirror_note = match r { Ok(n) => format!("copied {n} new file(s) for {id}"), Err(e) => format!("the copy for {id} failed: {e}") };
+        let _ = place::write(&f, &st);
+    }
+    if let Ok(ws) = workspace::Workspace::open(&root) {
+        if let Some(name) = backup::weekly_due_for(&ws, id, now_secs()) {
+            let (id, k) = (id.to_string(), zeroize::Zeroizing::new(*key));
+            std::thread::spawn(move || { let _ = backup::test(&ws, &id, &name, Some(&k)); });
+        }
+    }
+}
+
+/// Seconds since 1970, for the settings' dates.
+fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+
+/// What the backup safety card shows: the second-drive folder and its last copy, the weekly test and the sheet.
+#[derive(serde::Serialize)]
+struct BackupSafety { mirror: Option<String>, mirror_note: String, mirror_at: u64, weekly_due: Option<String>, sheet_at: u64 }
+
+/// Reads the backup safety state for the Mission on board. Read only, no argument from the page.
+#[tauri::command]
+fn backup_safety(app: tauri::AppHandle) -> Result<BackupSafety, String> {
+    let st = place::read(&settings_file(&app)?);
+    let due = workspace::mission().and_then(|id| chosen_root(&app).ok().and_then(|r| workspace::Workspace::open(&r).ok()).and_then(|ws| backup::weekly_due_for(&ws, &id, now_secs())));
+    Ok(BackupSafety { mirror: st.backup_mirror.map(|p| p.display().to_string()), mirror_note: st.backup_mirror_note, mirror_at: st.backup_mirror_at, weekly_due: due, sheet_at: st.backup_sheet_at })
+}
+
+/// Shows the backup key once, as the recovery sheet prints it, so backups can be opened if the vault is ever lost.
+/// The app unlocked, the vault open and a fresh 2FA Auth Code; the showing goes in the audit log.
+#[tauri::command]
+async fn backup_sheet(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let key = vault_job(v, move |v| { v.step_up_as(&code, "backup_sheet")?; v.backup_key() }).await?;
+    key_log(&app, "owner", "backup_sheet", "shown", "the backup key was shown for the recovery sheet");
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.backup_sheet_at = now_secs();
+    place::write(&f, &st)?;
+    Ok(backup::key_text(&key))
+}
+
+/// Restores a backup with the key typed from the recovery sheet, for when the vault is lost. Like every restore it
+/// goes into quarantine/restored/ and never over the Mission; a wrong key opens nothing.
+#[tauri::command]
+async fn backup_restore_typed(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, name: String, key: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    let k = zeroize::Zeroizing::new(backup::key_parse(&key)?);
+    key_log(&app, "owner", "backup_restore_typed", "asked", &name);
+    tauri::async_runtime::spawn_blocking(move || backup::restore(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &name, Some(&k)))
+        .await.map_err(|e| format!("the restore stopped: {e}"))?
+}
+
+/// Picks the second-drive folder for the backup copy in the OS folder window. It must be on another drive than the
+/// workspace and outside it. The vault open and a fresh 2FA Auth Code first; the first copy runs at once.
+#[tauri::command]
+async fn backup_mirror_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<Option<String>, String> {
+    unlocked(&lk)?;
+    let key = vault_job(v, move |v| { v.step_up_as(&code, "backup_mirror_pick")?; v.backup_key() }).await?;
+    let root = chosen_root(&app)?;
+    use tauri_plugin_dialog::DialogExt;
+    let app2 = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || app2.dialog().file().set_title("Pick a folder on another drive for the backup copy").blocking_pick_folder())
+        .await.map_err(|e| format!("the folder dialog stopped: {e}"))?;
+    let Some(picked) = picked else { return Ok(None) };
+    let picked = dunce::canonicalize(picked.into_path().map_err(|e| format!("that folder cannot be used: {e}"))?).map_err(|e| format!("that folder cannot be read: {e}"))?;
+    let root_c = dunce::canonicalize(&root).unwrap_or(root.clone());
+    if picked.starts_with(&root_c) || root_c.starts_with(&picked) { return Err("Pick a folder outside the DreamSuite workspace: the copy is there for when the workspace's drive is lost.".into()); }
+    if backup::same_drive(&picked, &root_c) { return Err("That folder is on the same drive as the workspace. Pick one on another drive (a second disk or a USB drive), so one failed drive cannot take both.".into()); }
+    let dest = picked.join("DreamSuite-backups");
+    std::fs::create_dir_all(&dest).map_err(|e| format!("cannot make {}: {e}", dest.display()))?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.backup_mirror = Some(dest.clone());
+    st.backup_mirror_note = "picked; the first copy runs now".into();
+    place::write(&f, &st)?;
+    key_log(&app, "owner", "backup_mirror_pick", "set", &dest.display().to_string());
+    if let Some(id) = workspace::mission() {
+        let app3 = app.clone();
+        tauri::async_runtime::spawn_blocking(move || after_backup(&app3, &id, &key)).await.map_err(|e| e.to_string())?;
+    }
+    Ok(Some(dest.display().to_string()))
+}
+
+/// Stops the second-drive copy. What was copied stays there. A fresh 2FA Auth Code, as turning a safety off is loosening.
+#[tauri::command]
+async fn backup_mirror_off(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<(), String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| v.step_up_as(&code, "backup_mirror_off")).await?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.backup_mirror = None;
+    st.backup_mirror_note = "turned off; the copies already made stay in that folder".into();
+    place::write(&f, &st)?;
+    key_log(&app, "owner", "backup_mirror_off", "off", "");
+    Ok(())
+}
+
+/// The post-deploy watch running now (watch.rs), if any: one at a time for the whole app.
+#[derive(Default)]
+struct WatchState(std::sync::Mutex<Option<watch::Watch>>, std::sync::atomic::AtomicBool);
+
+/// Starts a 15-minute watch of the Mission's live site unless one is already running. `why` says what started it.
+fn watch_begin(app: &tauri::AppHandle, why: &str) -> Result<watch::Watch, String> {
+    let id = on_board()?;
+    let dir = mission_dir(app, &id)?;
+    let card = missions::card_at(&dir).ok_or("the Mission's card cannot be read")?;
+    let url = card.live_url.ok_or("Save the live site's address first (Data, Live site watch).")?;
+    let now = now_secs();
+    let w = watch::Watch { mission: id, url, why: why.to_string(), started: now, until: now + watch::SPAN, probes: vec![], verdict: "watching".into() };
+    {
+        let st = app.state::<WatchState>();
+        let mut g = st.0.lock().map_err(|_| "the watch is busy".to_string())?;
+        if g.as_ref().is_some_and(|x| x.verdict == "watching") { return Err("A watch is already running.".into()); }
+        *g = Some(w.clone());
+        st.1.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move { watch_loop(app2, dir).await });
+    Ok(w)
+}
+
+/// Checks the site every 30 seconds until the verdict is in or the owner stops it, then records it; a failing
+/// site sends a Windows notification and asks the robot to offer the roll back.
+async fn watch_loop(app: tauri::AppHandle, dir: std::path::PathBuf) {
+    use tauri::Emitter;
+    let Ok(client) = updates::client() else { return };
+    loop {
+        let st = app.state::<WatchState>();
+        if st.1.load(std::sync::atomic::Ordering::SeqCst) {
+            let done = st.0.lock().ok().and_then(|mut g| g.as_mut().map(|w| { w.verdict = "stopped".into(); w.clone() }));
+            if let Some(w) = done { let _ = watch::record(&dir, &w); }
+            let _ = app.emit("watch-changed", "stopped");
+            return;
+        }
+        let url = match st.0.lock().ok().and_then(|g| g.as_ref().map(|w| w.url.clone())) { Some(u) => u, None => return };
+        let p = watch::probe(&client, &url, now_secs()).await;
+        let finished = {
+            let Ok(mut g) = st.0.lock() else { return };
+            let Some(w) = g.as_mut() else { return };
+            w.probes.push(p);
+            w.verdict = watch::judge(&w.probes, now_secs(), w.until).to_string();
+            if w.verdict != "watching" { Some(w.clone()) } else { None }
+        };
+        let _ = app.emit("watch-changed", "probe");
+        if let Some(w) = finished {
+            let _ = watch::record(&dir, &w);
+            health_note(&app, "watch", &format!("live site watch of {}: {}", w.mission, w.verdict));
+            if w.verdict == "failing" && !app_in_front(&app) {
+                use tauri_plugin_notification::NotificationExt;
+                let _ = app.notification().builder().title("DreamSuite: live site failing").body(format!("{} is failing after a deploy. Open Data to roll it back.", comms::text(&w.mission, 60))).show();
+            }
+            return;
+        }
+        tokio_sleep(watch::EVERY).await;
+    }
+}
+
+/// What the Data screen shows: the Mission's live site address, the watch running now and the last ten.
+#[derive(serde::Serialize)]
+struct WatchView { url: Option<String>, now: Option<watch::Watch>, recent: Vec<watch::Watch>, shape: Option<String>, desktop: bool }
+
+/// Reads the live site watch for the Mission on board. Read only, no argument from the page.
+#[tauri::command]
+fn watch_view(app: tauri::AppHandle) -> Result<WatchView, String> {
+    let id = on_board()?;
+    let dir = mission_dir(&app, &id)?;
+    let card = missions::card_at(&dir);
+    let (url, shape) = (card.as_ref().and_then(|c| c.live_url.clone()), card.and_then(|c| c.shape));
+    let now = app.state::<WatchState>().0.lock().ok().and_then(|g| g.clone()).filter(|w| w.mission == id);
+    let desktop = std::fs::symlink_metadata(dir.join("src-tauri")).is_ok();
+    Ok(WatchView { url, now, recent: watch::recent(&dir), shape, desktop })
+}
+
+/// Saves the live site's address for the Mission on board (https, a public name); empty clears it.
+#[tauri::command]
+fn mission_site_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, url: String) -> Result<Option<String>, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    let c = missions::set_live_url(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &url)?;
+    Ok(c.live_url)
+}
+
+/// Opens the Mission's saved live site in the browser. No argument: the address is the card's, checked again here.
+#[tauri::command]
+fn watch_site_open(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let id = on_board()?;
+    let url = missions::card_at(&mission_dir(&app, &id)?).and_then(|c| c.live_url).ok_or("Save the live site's address first.")?;
+    watch::url_ok(&url)?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// Adds the desktop app part (desktop_part.rs) to the Mission on board, after a fresh 2FA Auth Code: its pages in
+/// their own Windows app with signed updates. Refuses when the Mission already has a src-tauri folder (nothing of the
+/// owner's is replaced) and for an API Mission (no pages to show). Every file goes through write_no_link.
+#[tauri::command]
+async fn mission_desktop_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<Vec<String>, String> {
+    unlocked(&lk)?;
+    let id = on_board()?;
+    let dir = mission_dir(&app, &id)?;
+    let card = missions::card_at(&dir).ok_or("the Mission's card cannot be read")?;
+    if card.shape.as_deref() == Some("api") { return Err("An API Mission has no pages to put in a window, so it gets no desktop app.".into()); }
+    if std::fs::symlink_metadata(dir.join("src-tauri")).is_ok() { return Err("This Mission already has a src-tauri folder, so the desktop app part was not added (nothing of yours is replaced).".into()); }
+    if !dir.join("index.html").is_file() && !dir.join("desktop.json").is_file() {
+        return Err("The desktop app opens the Mission's index.html, and this Mission has none yet. Build its first page, or write a desktop.json that names where the pages are (docs: Help, Your own desktop app).".into());
+    }
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "mission_desktop_add") } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let name = desktop_part::safe_name(&card.name, &id);
+        let pubkey = under_no_link(&dir, &[".harness", "signing-key.pub"]).ok().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| desktop_part::safe_pubkey(&t));
+        let mut wrote = vec![];
+        for (rel, bytes, text) in desktop_part::FILES {
+            if std::fs::symlink_metadata(dir.join(rel)).is_ok() { continue; }
+            write_no_link(&dir, rel, &desktop_part::fill(bytes, *text, &name, &id, pubkey.as_deref()))?;
+            wrote.push(rel.to_string());
+        }
+        let pj = under_no_link(&dir, &["package.json"])?;
+        let old = std::fs::read_to_string(&pj).ok();
+        write_no_link(&dir, "package.json", desktop_part::package_json(old.as_deref(), &id)?.as_bytes())?;
+        wrote.push("package.json".into());
+        let gi = under_no_link(&dir, &[".gitignore"])?;
+        write_no_link(&dir, ".gitignore", desktop_part::gitignore(&std::fs::read_to_string(&gi).unwrap_or_default()).as_bytes())?;
+        wrote.push(".gitignore".into());
+        key_log(&app, "the owner", "desktop_add", "done", &format!("{} files for {id}{}", wrote.len(), if pubkey.is_some() { ", with the app-made public key" } else { "" }));
+        Ok(wrote)
+    }).await.map_err(|e| format!("adding the desktop app stopped: {e}"))?
+}
+
+/// Starts watching the live site now, for deploys the app did not start (a host that deploys on every merge).
+#[tauri::command]
+fn watch_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<watch::Watch, String> {
+    unlocked(&lk)?;
+    watch_begin(&app, "started by hand")
+}
+
+/// Stops the running watch; it is recorded as stopped.
+#[tauri::command]
+fn watch_stop(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<(), String> {
+    unlocked(&lk)?;
+    app.state::<WatchState>().1.store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// Exports the 2FA action record (record.rs) as a CSV file the owner saves where they choose, after a fresh 2FA Auth
+/// Code. Returns where it went and its SHA-256, or None when the save window was closed.
+#[tauri::command]
+async fn code_record_export(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<Option<(String, String, usize)>, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| v.step_up_as(&code, "code_record_export")).await?;
+    let dir = app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))?;
+    let codes = std::fs::read_to_string(dir.join(vault::CODE_RECORD)).unwrap_or_default();
+    let audit = std::fs::read_to_string(audit_file(&app)?).unwrap_or_default();
+    let (text, _bad) = record::csv(&codes, &audit);
+    let rows = text.matches("\r\n").count().saturating_sub(1);
+    use tauri_plugin_dialog::DialogExt;
+    let name = format!("dreamsuite-2fa-record-{}.csv", &comms::iso(now_secs() as i64 * 1000)[..10]);
+    let app2 = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || app2.dialog().file().set_title("Save the 2FA action record").set_file_name(&name).add_filter("CSV", &["csv"]).blocking_save_file())
+        .await.map_err(|e| format!("the save window stopped: {e}"))?;
+    let Some(p) = picked else { return Ok(None) };
+    let p = p.into_path().map_err(|e| format!("that place cannot be used: {e}"))?;
+    if std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(false) { return Err("That file is a link; pick another name.".into()); }
+    std::fs::write(&p, text.as_bytes()).map_err(|e| format!("cannot save {}: {e}", p.display()))?;
+    key_log(&app, "owner", "code_record_export", "saved", &format!("{rows} rows"));
+    Ok(Some((p.display().to_string(), manifest::sha256_hex(text.as_bytes()), rows)))
+}
+
+/// Makes the move file for a new PC (movepc.rs): a fresh backup of every Mission, then the vault, portable settings,
+/// audit log and 2FA record, all sealed under the move passphrase, saved where the owner picks. The app unlocked, the
+/// vault open and a fresh 2FA Auth Code. Returns where it went, its size and how many Missions it carries.
+#[tauri::command]
+async fn move_export(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String, again: String, code: String) -> Result<Option<(String, u64, usize)>, String> {
+    unlocked(&lk)?;
+    let (pass, again) = (zeroize::Zeroizing::new(pass), zeroize::Zeroizing::new(again));
+    movepc::pass_ok(&pass, &again)?;
+    let key = vault_job(v, move |v| { v.step_up_as(&code, "move_export")?; v.backup_key() }).await?;
+    use tauri_plugin_dialog::DialogExt;
+    let name = format!("dreamsuite-move-{}.dsmove", &comms::iso(now_secs() as i64 * 1000)[..10]);
+    let app2 = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || app2.dialog().file().set_title("Save the move file (a USB drive works well)").set_file_name(&name).add_filter("DreamSuite move", &["dsmove"]).blocking_save_file())
+        .await.map_err(|e| format!("the save window stopped: {e}"))?;
+    let Some(p) = picked else { return Ok(None) };
+    let out = p.into_path().map_err(|e| format!("that place cannot be used: {e}"))?;
+    if std::fs::symlink_metadata(&out).map(|m| m.file_type().is_symlink()).unwrap_or(false) { return Err("That file is a link; pick another name.".into()); }
+    let app3 = app.clone();
+    let r = tauri::async_runtime::spawn_blocking(move || -> Result<(String, u64, usize), String> {
+        let data = app3.path().app_data_dir().map_err(|e| e.to_string())?;
+        let ws = workspace::Workspace::open(&chosen_root(&app3)?)?;
+        let stage = data.join("move-out");
+        let _ = std::fs::remove_dir_all(&stage);
+        let mut missions = Vec::new();
+        for c in missions::cards(&ws)? {
+            let e = backup::make(&ws, &c.id, &key).map_err(|e| format!("the backup of {} failed, so no move file was made: {e}", c.name))?;
+            let d = stage.join(&c.id);
+            std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+            let bk = backup::folder_of(&ws, &c.id)?;
+            for f in [e.name.clone(), format!("{}.sums", e.name)] { std::fs::copy(bk.join(&f), d.join(&f)).map_err(|err| err.to_string())?; }
+            std::fs::write(d.join(backup::RECORD_NAME), serde_json::to_string(&vec![e]).map_err(|err| err.to_string())?).map_err(|err| err.to_string())?;
+            missions.push((c.id.clone(), d));
+        }
+        let mut files = Vec::new();
+        for n in movepc::APP_FILES {
+            let b = if n == "settings.json" { serde_json::to_vec_pretty(&movepc::portable(place::read(&settings_file(&app3)?))).map_err(|e| e.to_string())? } else { match std::fs::read(data.join(n)) { Ok(b) => b, Err(_) => continue } };
+            files.push((n.to_string(), b));
+        }
+        let res = movepc::pack(&out, &pass, &files, &missions);
+        let _ = std::fs::remove_dir_all(&stage);
+        Ok((out.display().to_string(), res?, missions.len()))
+    }).await.map_err(|e| format!("the move file stopped: {e}"))??;
+    key_log(&app, "owner", "move_export", "saved", &format!("{} Missions", r.2));
+    Ok(Some(r))
+}
+
+/// Opens a move file on a fresh install (refused when this PC already has a vault, so nothing is ever replaced):
+/// puts the vault, the 2FA record and the audit log in place, takes the portable settings, and stages each Mission
+/// for move_missions_in. Returns the staged Mission ids. The move passphrase is the gate: there is no vault yet.
+#[tauri::command]
+async fn move_import(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, pass: String) -> Result<Option<Vec<String>>, String> {
+    unlocked(&lk)?;
+    let pass = zeroize::Zeroizing::new(pass);
+    if vault_job(v, |v| Ok(v.status().exists)).await? { return Err("This PC already has a key vault, so a move is not opened here (it would replace it). Move into a fresh install.".into()); }
+    use tauri_plugin_dialog::DialogExt;
+    let app2 = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || app2.dialog().file().set_title("Pick the DreamSuite move file").add_filter("DreamSuite move", &["dsmove"]).blocking_pick_file())
+        .await.map_err(|e| format!("the file window stopped: {e}"))?;
+    let Some(p) = picked else { return Ok(None) };
+    let file = p.into_path().map_err(|e| format!("that file cannot be used: {e}"))?;
+    let app3 = app.clone();
+    let ids = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, String> {
+        let data = app3.path().app_data_dir().map_err(|e| e.to_string())?;
+        let u = movepc::unpack(&file, &pass, &data.join("moved-in"))?;
+        for (n, b) in &u.app {
+            let to = data.join(n);
+            match n.as_str() {
+                "vault.json" => { let mut w = std::fs::OpenOptions::new().write(true).create_new(true).open(&to).map_err(|e| format!("cannot place the vault: {e}"))?; use std::io::Write; w.write_all(b).map_err(|e| e.to_string())?; }
+                "settings.json" => {
+                    let moved: place::Settings = serde_json::from_slice(b).map_err(|_| "the moved settings are damaged")?;
+                    let moved = movepc::portable(moved);
+                    let f = settings_file(&app3)?;
+                    let mut cur = place::read(&f);
+                    if cur.workspace.is_none() { cur.workspace = moved.workspace.filter(|w| w.is_dir()); }
+                    cur.optional = moved.optional; cur.optional_asked = true; cur.weather_place = moved.weather_place; cur.key_mail = moved.key_mail;
+                    cur.notify = moved.notify; cur.auto_patch = moved.auto_patch; cur.vr_asked = moved.vr_asked;
+                    place::write(&f, &cur)?;
+                }
+                _ => { let to = if to.exists() { data.join(format!("moved-{n}")) } else { to }; std::fs::write(&to, b).map_err(|e| e.to_string())?; }
+            }
+        }
+        Ok(u.missions)
+    }).await.map_err(|e| format!("the move stopped: {e}"))??;
+    key_log(&app, "owner", "move_import", "opened", &format!("{} Missions staged", ids.len()));
+    Ok(Some(ids))
+}
+
+/// The Missions waiting to come in from a move, by id (read only).
+#[tauri::command]
+fn move_staged(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?.join("moved-in");
+    Ok(std::fs::read_dir(d).map(|r| r.flatten().filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false)).map(|e| e.file_name().to_string_lossy().to_string()).filter(|id| missions::valid_id(id)).collect()).unwrap_or_default())
+}
+
+/// Brings each moved Mission into projects/<id> with the vault's backup key (the vault must be open), checked file by
+/// file; a Mission folder that already exists is left alone and named in the answer.
+#[tauri::command]
+async fn move_missions_in(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>) -> Result<Vec<(String, String)>, String> {
+    unlocked(&lk)?;
+    let key = vault_job(v, |v| v.backup_key()).await?;
+    let ids = move_staged(app.clone())?;
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<(String, String)>, String> {
+        let ws = workspace::Workspace::open(&chosen_root(&app2)?)?;
+        let stage = app2.path().app_data_dir().map_err(|e| e.to_string())?.join("moved-in");
+        Ok(ids.into_iter().map(|id| {
+            let r = backup::move_in(&ws, &id, &stage.join(&id), &key);
+            if r.is_ok() { let _ = std::fs::remove_dir_all(stage.join(&id)); }
+            (id, match r { Ok(n) => format!("in, {n} files checked"), Err(e) => e })
+        }).collect())
+    }).await.map_err(|e| format!("the move stopped: {e}"))?
 }
 
 /// Gate health for the dashboard: pass and fail per day, speed per day and the KPIs, from the project's own run book.
@@ -1277,6 +1673,7 @@ fn safety_backup(app: &tauri::AppHandle, why: &str) -> Result<Option<String>, St
     let key = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.backup_key()
         .map_err(|e| format!("a backup is made before {why}, and it needs the vault open: {e}"))?;
     let e = backup::make(&workspace::Workspace::open(&chosen_root(app)?)?, &id, &key).map_err(|e| format!("held: the backup before {why} failed: {e}"))?;
+    after_backup(app, &id, &key);
     Ok(Some(e.name))
 }
 
@@ -1294,7 +1691,13 @@ fn key_execute(app: &tauri::AppHandle, agent: &str, a: &keyhand::Action, ctx: &k
     let secrets = vec![key.to_string()];
     drop(key);
     match res {
-        Ok(out) => { let out = keyhand::scrub(&out, &secrets); key_log(app, agent, a.id, "done", out.lines().next().unwrap_or("")); keyhand::Reply { ok: true, text: out } }
+        Ok(out) => {
+            let mut out = keyhand::scrub(&out, &secrets);
+            key_log(app, agent, a.id, "done", out.lines().next().unwrap_or(""));
+            // after a deploy, the live site is watched for 15 minutes when the Mission has its address saved
+            if a.id == "deploy_render" { match watch_begin(app, "after a Render deploy") { Ok(_) => out.push_str("\nDreamSuite is watching the live site for 15 minutes."), Err(e) => out.push_str(&format!("\nNo live site watch: {e}")) } }
+            keyhand::Reply { ok: true, text: out }
+        }
         Err(e) => { let e = keyhand::scrub(&e, &secrets); key_log(app, agent, a.id, "failed", e.lines().next().unwrap_or("")); keyhand::Reply { ok: false, text: e } }
     }
 }
@@ -1372,7 +1775,7 @@ fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhan
     let refuse = |why: &str| { if let Ok(mut g) = gate.lock() { g.refused(agent); } key_log(app, agent, a.id, "refused", &format!("request {id} (relayed): {why}")); no(format!("refused: {why}")) };
     if let Some(why) = key_blocked(app) { return refuse(&why); }
     if a.id == keyhand::MISSION.id {
-        let checked = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up(code));
+        let checked = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up_as(code, "key_relay"));
         if let Err(e) = checked { return refuse(&format!("the 2FA Auth Code was not accepted ({e})")); }
         if let Ok(mut g) = gate.lock() { g.passed(agent); }
         key_log(app, agent, a.id, "approved", &format!("request {id}, code relayed through the agent"));
@@ -1381,7 +1784,7 @@ fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhan
     let ctx = match key_ctx(app) { Ok(c) => c, Err(e) => return refuse(&e) };
     let scope = format!("{}|{}", ctx.project.display(), keyhand::current_branch(&ctx).unwrap_or_else(|_| "(no branch)".into()));
     if scope != ask.scope { return refuse("the mission or branch changed since the request was made; ask again"); }
-    let checked = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up(code));
+    let checked = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up_as(code, "key_relay"));
     if let Err(e) = checked { return refuse(&format!("the 2FA Auth Code was not accepted ({e})")); }
     if let Ok(mut g) = gate.lock() { g.passed(agent); }
     key_log(app, agent, a.id, "approved", &format!("request {id}, code relayed through the agent"));
@@ -1392,7 +1795,7 @@ fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhan
 #[tauri::command]
 async fn relay_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, on: bool, code: String) -> Result<bool, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "relay_set")).await?;
     let f = settings_file(&app)?;
     let mut s = place::read(&f);
     s.relay_ok = on;
@@ -1406,7 +1809,7 @@ async fn relay_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
 #[tauri::command]
 async fn line_lock_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, on: bool, code: String) -> Result<bool, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "line_lock_set")).await?;
     let f = settings_file(&app)?;
     let mut s = place::read(&f);
     s.line_locked = on;
@@ -1425,7 +1828,7 @@ fn key_asks(g: tauri::State<'_, KeyGate>) -> Result<Vec<keyhand::Ask>, String> {
 async fn key_answer(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, g: tauri::State<'_, KeyGate>, id: u64, yes: bool, session: bool, code: String) -> Result<(), String> {
     if yes {
         unlocked(&lk)?;
-        vault_job(v, move |v| v.step_up(&code)).await?;
+        vault_job(v, move |v| v.step_up_as(&code, "key_answer")).await?;
     }
     key_gate(&g)?.answer(id, yes, session)
 }
@@ -1460,7 +1863,7 @@ fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
 async fn agent_connect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "agent_connect")).await?;
     let exe = app_exe()?;
     tauri::async_runtime::spawn_blocking(move || agentcfg::connect(a, &exe)).await.map_err(|e| format!("the step stopped: {e}"))?
 }
@@ -1470,7 +1873,7 @@ async fn agent_connect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vaul
 async fn agent_disconnect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "agent_disconnect")).await?;
     tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a)).await.map_err(|e| format!("the step stopped: {e}"))?
 }
 
@@ -1481,7 +1884,7 @@ async fn agent_disconnect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, V
 async fn agent_folder_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<Option<String>, String> {
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "agent_folder_pick")).await?;
     use tauri_plugin_dialog::DialogExt;
     let start = a.place().map(|(d, _)| d).filter(|d| d.is_dir()).or_else(dirs::home_dir);
     let title = format!("Pick the folder that holds {}'s {}", a.title(), a.names().1);
@@ -1501,7 +1904,7 @@ async fn agent_folder_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState
 async fn agent_folder_reset(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<String, String> {
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "agent_folder_reset")).await?;
     agentcfg::set_dir(a, None)
 }
 
@@ -1533,7 +1936,7 @@ async fn uninstall_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v
     unlocked(&lk)?;
     if confirm.trim() != "UNINSTALL" { return Err("Type UNINSTALL to confirm.".into()); }
     let u = uninstall::uninstaller().ok_or("Windows' uninstaller for this app was not found next to it. Uninstall from Windows Settings, Apps, instead.")?;
-    vault_job(v, move |v| { if v.status().exists { v.step_up(&code)?; } v.lock(); Ok(()) }).await?;
+    vault_job(v, move |v| { if v.status().exists { v.step_up_as(&code, "uninstall_run")?; } v.lock(); Ok(()) }).await?;
     if let Ok(mut g) = g.lock() { g.close_all("the app is being uninstalled"); }
     let keep = format!("/DSKEEP={}{}", u8::from(keep_data), u8::from(keep_settings));
     std::process::Command::new(&u).args(["/P", &keep]).spawn().map_err(|e| format!("Windows' uninstaller did not start: {e}"))?;
@@ -1556,7 +1959,7 @@ async fn key_mail_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
     unlocked(&lk)?;
     let (from, to) = (from.trim().to_string(), to.trim().to_string());
     if !keyhand::email_ok(&from) || !keyhand::email_ok(&to) { return Err("type two plain email addresses, like you@example.com".into()); }
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "key_mail_set")).await?;
     let f = settings_file(&app)?;
     let mut st = place::read(&f);
     st.key_mail = Some((from, to));
@@ -1747,7 +2150,7 @@ async fn rollback_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
     unlocked(&lk)?;
     on_board()?;
     disk_floor(&app)?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "rollback_start")).await?;
     let node = engine::node_path()?;
     tauri::async_runtime::spawn_blocking(move || {
         safety_backup(&app, "a roll back")?;
@@ -1922,7 +2325,7 @@ async fn publish_public(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
     unlocked(&lk)?;
     on_board()?;
     disk_floor(&app)?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "publish_public")).await?;
     let (c, dir, head, o, p, branch) = publish_checks(&app).await?;
     if !c.ready {
         let bad: Vec<String> = c.steps.iter().filter(|s| !s.1).map(|s| format!("{}: {}", s.0, s.2)).collect();
@@ -2004,7 +2407,7 @@ async fn signing_key_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>
     signkey::pass_ok(&password, &again)?;
     let st = publish_status(app.clone())?;
     let public = st.public.filter(|_| st.offered).ok_or("Only a Mission headed for a public repository gets a signing key: its repository name ends in _private.")?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "signing_key_make")).await?;
     // The public repository must exist and be public: the key is for its releases.
     let (s0, r0) = runner_api(&app, reqwest::Method::GET, &format!("repos/{public}"), None).await?;
     if s0 == 404 { return Err(format!("{public} does not exist yet: press Make the public repository on this card, then come back.")); }
@@ -2063,7 +2466,7 @@ async fn runner_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
     unlocked(&lk)?;
     if !runner::offered() { return Err("the PC runner is for Windows for now".into()); }
     disk_floor(&app)?;
-    vault_job(v, move |v| v.step_up(&code)).await?;
+    vault_job(v, move |v| v.step_up_as(&code, "runner_setup")).await?;
     if RUNNER_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return Err("the runner is already being set up".into()); }
     let r = runner_setup_steps(&app).await;
     RUNNER_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -2559,7 +2962,7 @@ async fn lock_open_way(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vaul
             lock_job(lk.inner(), |l| l.wait()).await?;
             let by_vault = way == "vault";
             let ok = vault_job(v, move |v| {
-                if by_vault { v.unlock(&value, &code) } else if !v.status().open { Err("The vault is shut, so use your PIN or passcode, or the vault's passphrase.".into()) } else { v.step_up(&value) }
+                if by_vault { v.unlock(&value, &code) } else if !v.status().open { Err("The vault is shut, so use your PIN or passcode, or the vault's passphrase.".into()) } else { v.step_up_as(&value, "lock_open_way") }
             }).await;
             match ok {
                 Ok(()) => lock_job(lk.inner(), |l| { l.open_checked()?; Ok(l.status()) }).await,
@@ -2594,7 +2997,7 @@ async fn lock_off(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultStat
 async fn lock_check_owner(lk: &LockState, v: tauri::State<'_, VaultState>, current: zeroize::Zeroizing<String>, code: String) -> Result<(), String> {
     unlocked(lk)?;
     lock_job(lk, move |l| if l.on() { l.open_with_secret(&current) } else { Ok(()) }).await?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "lock_check_owner") } else { Ok(()) }).await
 }
 
 // POP-OUT WINDOWS (popout.rs, Studio 2 step 7): a showing-only section in a window of its own, on any screen.
@@ -3123,7 +3526,7 @@ async fn admin_owner_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState
 #[tauri::command]
 async fn admin_runner_key(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, a: tauri::State<'_, AdminState>, code: String) -> Result<String, String> {
     unlocked(&lk)?;
-    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "admin_runner_key")?;
     let port = admin_ensure(&app, a.inner()).await?;
     let a2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -3147,7 +3550,7 @@ async fn admin_runner_key(app: tauri::AppHandle, lk: tauri::State<'_, LockState>
 #[tauri::command]
 async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, code: String) -> Result<String, String> {
     unlocked(&lk)?;
-    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "mission_first_push")?;
     let l = mission_sync(&app)?;
     let m = l.missions.iter().find(|m| Some(&m.card.id) == l.current.as_ref()).ok_or("No Mission is on board yet: run Set it up first.")?;
     let repo = m.card.repo.clone().ok_or("Link the Mission's GitHub repository first (the step above).")?;
@@ -3227,7 +3630,7 @@ async fn team_reply(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: 
     if !(id.len() == 13 && id.starts_with('t') && id[1..].bytes().all(|b| b.is_ascii_hexdigit())) { return Err("that is not a board item".into()); }
     if reply.choice.is_some() || reply.go_ahead.is_some() || reply.place.is_some() {
         let c = code.unwrap_or_default();
-        app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&c)?;
+        app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&c, "team_reply")?;
     }
     let words: String = reply.words.chars().filter(|c| !c.is_control() || *c == '\n').take(3000).collect();
     let body = serde_json::json!({ "id": id, "reply": { "words": words, "status": reply.status, "choice": reply.choice, "goAhead": reply.go_ahead, "tier": reply.tier, "place": reply.place } });
@@ -3250,7 +3653,7 @@ fn crew_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, cs: tauri::
     }).collect();
     let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
     let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
-    Ok(serde_json::json!({ "roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir) }))
+    Ok(serde_json::json!({ "roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir), "totals": crew::totals(&dir) }))
 }
 
 /// Saves who does one crew role on a Mission (an empty agent clears the role). Only an agent that may take the role.
@@ -3278,7 +3681,7 @@ async fn crew_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, item: 
     if !crew::item_ok(&item) { return Err("that is not a board item".into()); }
     let r = crew::role(&role).ok_or("that is not a crew role")?;
     disk_floor(&app)?;
-    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "crew_run")?;
     let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
     let dir = ws.project()?;
     let card = missions::card_at(&dir).ok_or("board a Mission first: the crew works in the Mission on board")?;
@@ -3350,11 +3753,12 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     crew_phase(&app, &format!("{who} is working"));
     let t0 = std::time::Instant::now();
     let limit = std::time::Duration::from_secs(r.minutes * 60);
+    let mut usage: Option<crew::Usage> = None;
     let (result, words, raw) = match (&program, agent.as_str()) {
         (None, "lmstudio") => match crew::lmstudio_review(&dir, &prep.base, &task, lm_token.as_ref().map(|t| t.as_str()), limit) { Ok(w) => ("done".to_string(), w, String::new()), Err(e) => ("failed".to_string(), e, String::new()) },
         (Some(p), _) => match crew::command(&agent, r.writes, r.minutes, crew::rust_mission(&dir)).and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop)) {
-            Ok((crew::Ended::Done(0), out)) => ("done".to_string(), crew::answer(&dir, &agent, &out), crew::clean_words(&crew::tail(&out, 60), 8000)),
-            Ok((crew::Ended::Done(c), out)) => ("failed".to_string(), format!("{who} stopped with exit code {c}.\n{}", crew::answer(&dir, &agent, &out)), crew::clean_words(&crew::tail(&out, 60), 8000)),
+            Ok((crew::Ended::Done(0), out)) => { usage = crew::usage_of(&out); ("done".to_string(), crew::answer(&dir, &agent, &out), crew::clean_words(&crew::tail(&out, 60), 8000)) },
+            Ok((crew::Ended::Done(c), out)) => { usage = crew::usage_of(&out); ("failed".to_string(), format!("{who} stopped with exit code {c}.\n{}", crew::answer(&dir, &agent, &out)), crew::clean_words(&crew::tail(&out, 60), 8000)) },
             Ok((crew::Ended::TimedOut, out)) => ("timed out".to_string(), format!("Stopped after {} minutes, its time limit.", r.minutes), crew::clean_words(&crew::tail(&out, 60), 8000)),
             Ok((crew::Ended::Stopped, out)) => ("stopped".to_string(), "Stopped by the owner.".to_string(), crew::clean_words(&crew::tail(&out, 60), 8000)),
             Err(e) => ("failed".to_string(), e, String::new()),
@@ -3369,7 +3773,7 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     let good = result == "done" && check != Some(false);
     let head = format!("[Crew] {who}, {} job: {}{}. Branch {}, {} commit(s), {} min.", r.title, result, match check { Some(true) => ", harness check passed", Some(false) => ", harness check FAILED", None => "" }, prep.branch, commits, minutes);
     let say = crew::clean_words(&format!("{head}\n\n{words}\n\n{notes}"), 2900);
-    crew::record(&dir, &crew::Record { at: crew::now(), item: item.clone(), role: r.id.into(), agent: agent.clone(), result: result.clone(), minutes, branch: prep.branch.clone(), commits, check, words: crew::clean_words(&words, 2400), raw });
+    crew::record(&dir, &crew::Record { at: crew::now(), item: item.clone(), role: r.id.into(), agent: agent.clone(), result: result.clone(), minutes, branch: prep.branch.clone(), commits, check, words: crew::clean_words(&words, 2400), raw, usage });
     crew_say(&app, &item, &say, if good { Some("ready") } else { None });
     key_log(&app, who, &format!("crew_{}", r.id), &result, &format!("item {item}, {commits} commit(s)"));
     crew_clear(&app);
@@ -3868,7 +4272,7 @@ async fn contract_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, i
 #[tauri::command]
 async fn contract_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, draft: comms::Draft, code: String) -> Result<Vec<comms::Contract>, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "contract_add") } else { Ok(()) }).await?;
     let out = tauri::async_runtime::spawn_blocking(move || {
         let d = mission_dir(&app, &id)?;
         let r = comms::add(&d, &draft, &comms::iso(now_ms()), &new_id()?);
@@ -3882,7 +4286,7 @@ async fn contract_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v:
 #[tauri::command]
 async fn contract_act(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, contract: String, to: String, words: String, code: String) -> Result<Vec<comms::Contract>, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "contract_act") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let r = comms::act(&mission_dir(&app, &id)?, &contract, &to, &words, &comms::iso(now_ms()));
         let _ = needs_scan(&app);
@@ -3902,7 +4306,7 @@ async fn rule_note_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
 #[tauri::command]
 async fn rule_note_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, draft: rulenotes::Draft, code: String) -> Result<Vec<rulenotes::Note>, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "rule_note_add") } else { Ok(()) }).await?;
     let kit = kit_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let rules = rules::read(&kit)?;
@@ -3915,7 +4319,7 @@ async fn rule_note_add(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v
 #[tauri::command]
 async fn rule_note_act(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, note: String, to: String, words: String, code: String) -> Result<Vec<rulenotes::Note>, String> {
     unlocked(&lk)?;
-    vault_job(v, move |v| if v.status().exists { v.step_up(&code) } else { Ok(()) }).await?;
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "rule_note_act") } else { Ok(()) }).await?;
     tauri::async_runtime::spawn_blocking(move || rulenotes::act(&mission_dir(&app, &id)?, &note, &to, &words, &comms::iso(now_ms())))
         .await.map_err(|e| format!("the rule note answer stopped: {e}"))?
 }
@@ -4016,6 +4420,7 @@ pub fn run() {
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
             app.manage(CrewShared::default());
+            app.manage(WatchState::default());
             let sp: SpeechState = std::sync::Arc::new(std::sync::Mutex::new(Speech { engine: None, checked: false }));
             app.manage(sp.clone());
             let sb: SpeechBusy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -4039,7 +4444,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, signing_key_status, signing_key_make, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,

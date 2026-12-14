@@ -53,6 +53,9 @@ pub struct Card {
     /// (Goliath's card pick 2026-12-14, "Approve, build step 1").
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub crew: std::collections::BTreeMap<String, String>,
+    /// The live site's address (https only, watch.rs url_ok), checked after each deploy by the post-deploy watch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_url: Option<String>,
 }
 
 /// The first block starts here (a round number inside the dynamic range, RFC 6335 section 6).
@@ -457,6 +460,16 @@ pub fn set_purpose(ws: &Workspace, id: &str, purpose: &str) -> Result<Card, Stri
     Ok(c)
 }
 
+/// Saves the live site's address (checked by watch.rs url_ok); an empty one clears it.
+pub fn set_live_url(ws: &Workspace, id: &str, url: &str) -> Result<Card, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    c.live_url = if url.trim().is_empty() { None } else { Some(crate::watch::url_ok(url)?) };
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
 /// The card of the mission in `dir`, when `dir` is a real mission folder.
 pub fn card_at(dir: &Path) -> Option<Card> { card_in(dir) }
 
@@ -566,7 +579,7 @@ fn new_card(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<(Ca
     };
     let taken: Vec<u16> = cards(ws)?.iter().map(|c| c.ports).collect();
     let ports = free_block(&taken)?;
-    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0, ports, crew: Default::default() }, dir))
+    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0, ports, crew: Default::default(), live_url: None }, dir))
 }
 
 /// The files of one starter project, or None for "blank" (and for a kind that does not exist).

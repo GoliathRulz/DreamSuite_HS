@@ -62,11 +62,11 @@ fn chunk_nonce(prefix: &[u8; 7], n: u32, last: bool) -> [u8; 12] {
 }
 
 /// Writes a sealed file: the header, then each 64 KiB of plain bytes as one sealed chunk; finish() seals the last.
-struct Sealer<W: Write> { out: W, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, buf: Vec<u8> }
+pub(crate) struct Sealer<W: Write> { out: W, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, buf: Vec<u8> }
 
 impl<W: Write> Sealer<W> {
     /// Starts a sealed file on `out` under `key`, with a fresh random prefix.
-    fn new(mut out: W, key: &[u8; 32]) -> Result<Self, String> {
+    pub(crate) fn new(mut out: W, key: &[u8; 32]) -> Result<Self, String> {
         let mut prefix = [0u8; 7];
         getrandom::fill(&mut prefix).map_err(|e| format!("no secure random numbers: {e}"))?;
         let mut head = [0u8; 13];
@@ -86,7 +86,7 @@ impl<W: Write> Sealer<W> {
     }
 
     /// Seals what is left as the last chunk (it may be empty) and hands back the writer.
-    fn finish(mut self) -> Result<W, String> {
+    pub(crate) fn finish(mut self) -> Result<W, String> {
         let rest = std::mem::take(&mut self.buf);
         self.seal(&rest, true).map_err(|e| format!("cannot finish the backup: {e}"))?;
         self.out.flush().map_err(|e| format!("cannot finish the backup: {e}"))?;
@@ -115,11 +115,11 @@ impl<W: Write> Write for Sealer<W> {
 }
 
 /// Reads a sealed file back as plain bytes, checking every chunk; a missing last chunk or any change is an error.
-struct Opener<R: Read> { inp: R, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, next: Option<Vec<u8>>, plain: Vec<u8>, pos: usize, done: bool }
+pub(crate) struct Opener<R: Read> { inp: R, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, next: Option<Vec<u8>>, plain: Vec<u8>, pos: usize, done: bool }
 
 impl<R: Read> Opener<R> {
     /// Checks the header and gets ready to open chunks under `key`.
-    fn new(mut inp: R, key: &[u8; 32]) -> Result<Self, String> {
+    pub(crate) fn new(mut inp: R, key: &[u8; 32]) -> Result<Self, String> {
         let mut head = [0u8; 13];
         inp.read_exact(&mut head).map_err(|_| "the backup is not a sealed backup")?;
         if &head[..6] != MAGIC { return Err("the backup is not a sealed backup".into()); }
@@ -422,7 +422,7 @@ pub fn key_parse(text: &str) -> Result<[u8; 32], String> {
 /// all still sealed. Files there that are no longer kept are removed; nothing outside `dest/<id>/` is touched.
 pub fn mirror(ws: &Workspace, id: &str, dest: &Path) -> Result<usize, String> {
     let src = folder(ws, id)?;
-    let out = dest.join(id);
+    let out = crate::under_no_link(dest, &[id])?;
     fs::create_dir_all(&out).map_err(|e| format!("cannot make the copy folder: {e}"))?;
     let keep: Vec<String> = list(ws, id)?.into_iter().map(|e| e.name).chain(std::iter::once(RECORD.to_string())).collect();
     let mut n = 0usize;
@@ -438,6 +438,51 @@ pub fn mirror(ws: &Workspace, id: &str, dest: &Path) -> Result<usize, String> {
         if e.file_type().map(|t| t.is_file()).unwrap_or(false) && !keep.contains(&name) { let _ = fs::remove_file(e.path()); }
     }
     Ok(n)
+}
+
+/// Brings a moved Mission in (move.rs): `staged` holds one sealed backup, its file list and a one-entry record. The
+/// backup is unpacked into projects/<id> (which must not exist) and checked file by file, then the three files join
+/// the Mission's backups folder. Nothing is overwritten; a failed check removes what it unpacked.
+pub fn move_in(ws: &Workspace, id: &str, staged: &Path, key: &[u8; 32]) -> Result<usize, String> {
+    if !crate::missions::valid_id(id) { return Err("not a Mission id".into()); }
+    let rec: Vec<Entry> = serde_json::from_str(&fs::read_to_string(staged.join(RECORD)).map_err(|_| "the moved record is missing")?).map_err(|_| "the moved record is damaged")?;
+    let e = rec.first().ok_or("the moved record is empty")?.clone();
+    if e.name.contains(['/', '\\']) || e.name.starts_with('.') { return Err("the moved backup has an unsafe name".into()); }
+    let dest = ws.resolve("projects")?.join(id);
+    if fs::symlink_metadata(&dest).is_ok() { return Err(format!("projects/{id} already exists; it was left as it is")); }
+    let n = match unpack_checked(staged, &e, Some(key), &dest) { Ok(n) => n, Err(err) => { let _ = fs::remove_dir_all(&dest); return Err(err); } };
+    let dir = folder(ws, id)?;
+    for f in [e.name.clone(), format!("{}.sums", e.name)] {
+        let to = dir.join(&f);
+        if fs::symlink_metadata(&to).is_err() { fs::copy(staged.join(&f), &to).map_err(|err| format!("cannot keep the moved backup: {err}"))?; }
+    }
+    let mut v = list(ws, id)?;
+    if !v.iter().any(|x| x.name == e.name) { v.push(e); v.sort_by(|a, b| b.at.cmp(&a.at)); save(&dir, &v)?; }
+    Ok(n)
+}
+
+/// The record file's name inside a Mission's backups folder, for the move package.
+pub const RECORD_NAME: &str = RECORD;
+
+/// The folder that holds a Mission's backups (made when missing), for the move package.
+pub fn folder_of(ws: &Workspace, id: &str) -> Result<PathBuf, String> { folder(ws, id) }
+
+/// The weekly test due for one Mission, read from its backup record (None when not due or no backups).
+pub fn weekly_due_for(ws: &Workspace, id: &str, now: u64) -> Option<String> { weekly_due(&list(ws, id).ok()?, now) }
+
+/// Whether two folders are on the same drive: the drive letter on Windows, the device number elsewhere. A folder that
+/// cannot be read counts as the same, so the copy is refused rather than guessed.
+pub fn same_drive(a: &Path, b: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let pre = |p: &Path| p.components().next().map(|c| c.as_os_str().to_string_lossy().to_ascii_uppercase());
+        pre(a) == pre(b)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::metadata(a), fs::metadata(b)) { (Ok(x), Ok(y)) => x.dev() == y.dev(), _ => true }
+    }
 }
 
 /// The weekly test restore (Goliath, 2026-12-14): the newest backup is tested again once a week. Returns its name when
@@ -583,5 +628,36 @@ mod tests {
         assert_eq!(weekly_due(&[e(100)], 100 + 86_400), None);
         assert_eq!(weekly_due(&[e(100)], 100 + 8 * 86_400).as_deref(), Some("b"));
         assert_eq!(weekly_due(&[], 5), None);
+    }
+
+    /// The second-drive copy holds exactly the kept backups and the record, stays sealed, and refuses a planted link.
+    #[test]
+    fn the_copy_mirrors_kept_backups_and_refuses_a_link() {
+        let d = std::env::temp_dir().join(format!("hs-bk-mirror-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let ws = Workspace::open(&d.join("ws")).unwrap();
+        crate::missions::create(&ws, "Lab", "x", "", "blank").unwrap();
+        let key = [7u8; 32];
+        let e = make(&ws, "lab", &key).unwrap();
+        let out = d.join("copy");
+        fs::create_dir_all(out.join("lab")).unwrap();
+        fs::write(out.join("lab").join("stale.tar.gz.sealed"), "old").unwrap();
+        assert!(mirror(&ws, "lab", &out).unwrap() >= 2);
+        let names: Vec<String> = fs::read_dir(out.join("lab")).unwrap().flatten().map(|x| x.file_name().to_string_lossy().to_string()).collect();
+        assert!(names.contains(&e.name), "{names:?}");
+        assert!(names.contains(&RECORD.to_string()));
+        assert!(!names.iter().any(|n| n == "stale.tar.gz.sealed"), "a file no longer kept is removed");
+        assert_eq!(fs::read(out.join("lab").join(&e.name)).unwrap(), fs::read(folder(&ws, "lab").unwrap().join(&e.name)).unwrap(), "copied byte for byte, still sealed");
+        assert!(same_drive(&d, &out), "two folders in one temp folder share a drive");
+        #[cfg(unix)]
+        {
+            let out2 = d.join("copy2");
+            fs::create_dir_all(&out2).unwrap(); fs::create_dir_all(d.join("elsewhere")).unwrap();
+            std::os::unix::fs::symlink(d.join("elsewhere"), out2.join("lab")).unwrap();
+            assert!(mirror(&ws, "lab", &out2).is_err(), "a planted link is refused");
+            assert_eq!(fs::read_dir(d.join("elsewhere")).unwrap().count(), 0);
+        }
+        assert_eq!(weekly_due_for(&ws, "lab", now()).as_deref(), Some(e.name.as_str()), "a new backup is due its first test");
+        let _ = fs::remove_dir_all(&d);
     }
 }

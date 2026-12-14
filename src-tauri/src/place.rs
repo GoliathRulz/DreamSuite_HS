@@ -64,6 +64,18 @@ pub struct Settings {
     /// optional part: without it every headset screen and button stays hidden until the Add VR wizard.
     #[serde(default)]
     pub vr_asked: bool,
+    /// The second-drive folder that holds a sealed copy of every Mission's backups (backup.rs mirror; vault-loss
+    /// safety, Goliath 2026-12-14). Picked in the OS folder window with a 2FA Auth Code; None = no copy.
+    #[serde(default)]
+    pub backup_mirror: Option<PathBuf>,
+    /// What the last copy to that folder did, in words, with its time (seconds since 1970).
+    #[serde(default)]
+    pub backup_mirror_note: String,
+    #[serde(default)]
+    pub backup_mirror_at: u64,
+    /// When the owner last showed the backup key for the recovery sheet (0 = never).
+    #[serde(default)]
+    pub backup_sheet_at: u64,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

@@ -75,6 +75,8 @@ struct Open { key: Zeroizing<[u8; 32]>, kdf: Kdf, salt: [u8; 16], data: Data, la
 
 /// The wrong-try count and the end of its wait (seconds since 1970), beside the vault file.
 const TRIES_FILE: &str = "vault-tries.json";
+/// The record of every 2FA Auth Code asked for (what for, when, accepted or not), one line each, beside the vault.
+pub const CODE_RECORD: &str = "2fa-record.jsonl";
 
 pub struct Vault {
     path: PathBuf,
@@ -404,6 +406,21 @@ impl Vault {
             Some(c) => { o.data.totp_last = Some(c); o.last = Instant::now(); self.reset_fails(); Ok(()) }
             None => { let last = o.data.totp_last; Err(self.code_refused(&secret, code, last)) }
         }
+    }
+
+    /// Checks a 2FA Auth Code like step_up and writes what it was for, when and whether it was taken to the code record.
+    pub fn step_up_as(&mut self, code: &str, what: &str) -> Result<(), String> {
+        let r = self.step_up(code);
+        self.code_log(what, r.is_ok());
+        r
+    }
+
+    /// Appends one line to the 2FA code record: the time, the action's name and the result. Never the code itself.
+    pub fn code_log(&self, what: &str, ok: bool) {
+        use std::io::Write;
+        let f = self.path.with_file_name(CODE_RECORD);
+        let line = serde_json::json!({ "at": now_unix(), "what": what.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(60).collect::<String>(), "ok": ok });
+        if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(f) { let _ = writeln!(h, "{line}"); }
     }
 
     /// Counts a refused 2FA Auth Code as a failed try and says why: a code already used gets its own message (the

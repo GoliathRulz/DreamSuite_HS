@@ -1,7 +1,7 @@
 // THE CREW SCREENS (Goliath's card pick 2026-12-14, "Approve, build step 1"; 4:52 AM: "I would also prefer that it
 // works as much as possible with buttons do the commands. Make it easy anyone as much as possible. You could do a
 // switch and have it switch to code mode"): the Missions screen's Crew tab (an agent button per role, the job running
-// now with Stop, the last jobs) and the Run with the crew box in a Team board item's drawer (a button per role, the
+// now with Stop, the Mission's crew spend (jobs, time, tokens, cost; 2026-12-14), the last jobs) and the Run with the crew box in a Team board item's drawer (a button per role, the
 // 2FA Auth Code, Run). Code mode, one switch kept on this computer, shows the exact command each pick runs and the
 // agents' raw output; with it off, everything is plain words.
 // Flow: comms.js fires crew-open when the tab opens; load() asks crew_view for the Mission on board and draws; a tap
@@ -76,14 +76,30 @@
       if (code && r.command) { const pre = el('pre', 'crew__cmd', r.command); pre.setAttribute('aria-label', 'The command this pick runs'); card.append(pre); }
       return card;
     }));
+    drawSpend(view.totals);
     const jobs = view.recent || [];
     $('crew-jobs').replaceChildren(...(jobs.length ? jobs.map((j) => {
       const li = el('li', 'crew__job'); li.dataset.r = j.result;
       li.append(el('strong', '', roleName(j.role) + ' by ' + name(j.agent) + ': ' + j.result), el('span', 'hint', when(j.at) + ', ' + j.minutes + ' min, ' + j.commits + ' commit(s)' + (j.check == null ? '' : j.check ? ', check passed' : ', check failed') + ', branch ' + j.branch));
+      if (j.usage) li.append(el('span', 'hint', tokens(j.usage.input + j.usage.output) + ' tokens' + (j.usage.cost_usd != null ? ', about $' + j.usage.cost_usd.toFixed(2) : '')));
       if (j.words) li.append(el('p', '', j.words));
       if (code && j.raw) { const d = el('details'); d.append(el('summary', '', 'Raw output (last lines)'), el('pre', 'crew__cmd', j.raw)); li.append(d); }
       return li;
     }) : [el('li', 'hint', 'No crew jobs yet on this Mission.')]));
+  }
+
+  // A token count as a short number a person reads at a glance (1.2k, 3.4M).
+  function tokens(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n); }
+  // Draws the Mission's crew spend: jobs, agent time, tokens and estimated cost, and what each agent reports.
+  function drawSpend(t) {
+    const ul = $('crew-spend'); if (!ul) return; ul.replaceChildren();
+    if (!t || !t.jobs) { $('crew-spend-note').textContent = 'Nothing yet: the first crew job starts the count.'; return; }
+    const tile = (v, l) => { const li = el('li', 'dt__kpi'); li.append(el('strong', '', v), el('span', '', l)); ul.append(li); };
+    const h = Math.floor(t.minutes / 60);
+    tile(String(t.jobs), 'jobs'); tile((h ? h + ' h ' : '') + (t.minutes % 60) + ' min', 'agent time');
+    tile(tokens(t.input + t.output), 'tokens (' + tokens(t.cached) + ' cached reads)'); tile(t.reported ? '$' + t.cost_usd.toFixed(2) : 'n/a', 'estimated cost');
+    const per = Object.keys(t.by_agent).map((a) => { const [j, m, tk, c] = t.by_agent[a]; return name(a) + ': ' + j + ' job(s), ' + m + ' min' + (tk ? ', ' + tokens(tk) + ' tokens' : ', tokens not reported') + (c ? ', about $' + c.toFixed(2) : ''); });
+    $('crew-spend-note').textContent = 'Since ' + when(t.since) + '. ' + per.join('. ') + '. Tokens and cost come from what each agent prints: Claude Code reports both (its cost is its own estimate, not your bill); agents that print neither count time only.';
   }
 
   // The Run with the crew box for one Team board item: a button per role that has an agent, the code, and Run.

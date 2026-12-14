@@ -2,6 +2,10 @@
 // and a filtered, paged, read-only table of its runs; its backups, each with when it was made and its last test
 // restore, plus Back it up now, Test restore and Restore (into quarantine, with a 2FA Auth Code); and the app's own
 // data folder by name and size, never its contents. Clean up (2026-12-14) shows the newest tidy and runs one now.
+// Backup safety (2026-12-14): the second-drive copy, the weekly test and the recovery sheet (backup_safety, backup_sheet,
+// backup_mirror_pick, backup_mirror_off, backup_restore_typed); the shown key is cleared after two minutes. Live
+// site watch (2026-12-14): the address (mission_site_set), Watch it now / Stop (watch_start, watch_stop), the checks so
+// far and the last ten (watch_view, redrawn on watch-changed); a failing site offers Roll it back below.
 // Flow: load() asks data_view with the filter and draws; the backup buttons call backup_make, backup_test and
 // backup_restore and draw again; Clean up now calls cleanup_run; Roll it back calls rollback_list and rollback_start. Everything is written with textContent.
 // Works with: src-tauri/src/lib.rs (data_view, backup_*, cleanup_*, rollback_*), src-tauri/src/cleanup.rs, src-tauri/src/rollback.rs, src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
@@ -94,8 +98,132 @@
   async function load() {
     if (!invoke) return;
     const query = { kind: $('dt-kind').value, result: $('dt-result').value, place: $('dt-place').value, text: $('dt-text').value.trim(), page };
-    try { const v = await invoke('data_view', { query }); drawBook(v.book); drawBackups(v); drawApp(v); }
+    try { const v = await invoke('data_view', { query }); drawBook(v.book); drawBackups(v); drawApp(v); drawSafetyNames(v); loadSafety(); loadWatch(); }
     catch (e) { $('dt-book-n').textContent = String(e); }
+  }
+
+  // Fills the recovery sheet restore's backup picker from the list just drawn.
+  function drawSafetyNames(v) {
+    const sel = $('dt-sf-name'); if (!sel) return; sel.replaceChildren();
+    v.backups.forEach((b) => { const o = document.createElement('option'); o.value = b.name; o.textContent = when(b.at) + ' (' + b.files + ' files)'; sel.append(o); });
+  }
+  // Reads and draws the backup safety card: copy folder, weekly test and when the sheet was last shown.
+  async function loadSafety() {
+    if (!$('dt-sf-n')) return;
+    try {
+      const s = await invoke('backup_safety');
+      $('dt-sf-mirror').textContent = s.mirror ? 'on: ' + s.mirror : 'off';
+      $('dt-sf-mirror-note').textContent = s.mirror_at ? 'Last copy ' + when(s.mirror_at) + ': ' + s.mirror_note + '.' : (s.mirror_note || 'Pick a folder on a second disk or a USB drive. The copy runs after every backup and stays sealed.');
+      $('dt-sf-weekly').textContent = s.weekly_due ? 'due: it runs after the next backup while the vault is open' : 'up to date';
+      $('dt-sf-sheet-at').textContent = s.sheet_at ? 'last shown ' + when(s.sheet_at) : 'not made yet';
+      const n = (s.mirror ? 1 : 0) + (s.weekly_due ? 0 : 1) + (s.sheet_at ? 1 : 0);
+      $('dt-sf-n').textContent = n + ' of 3 in place';
+    } catch (e) { $('dt-sf-n').textContent = String(e); }
+  }
+  // Reads the 2FA Auth Code from the card, or says what to type.
+  function sfCode() {
+    const c = $('dt-sf-code').value.trim(); $('dt-sf-code').value = '';
+    if (!/^[0-9]{6}$/.test(c)) { $('dt-sf-msg').textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app first.'; $('dt-sf-code').focus(); return null; }
+    return c;
+  }
+  let keyTimer = null;
+  // Hides the shown backup key and its print button.
+  function hideKey() { const k = $('dt-sf-key'); k.textContent = ''; k.hidden = true; $('dt-sf-print').hidden = true; clearTimeout(keyTimer); }
+  // Wires the backup safety buttons.
+  function wireSafety() {
+    if (!$('dt-sf-pick')) return;
+    const msg = $('dt-sf-msg');
+    $('dt-sf-pick').addEventListener('click', async () => {
+      const c = sfCode(); if (!c) return; msg.textContent = 'Pick a folder on another drive in the window that opens.';
+      try { const d = await invoke('backup_mirror_pick', { code: c }); msg.textContent = d ? 'The copy goes to ' + d + ' after every backup. The first copy is done.' : 'No folder picked.'; await loadSafety(); } catch (e) { msg.textContent = String(e); }
+    });
+    $('dt-sf-off').addEventListener('click', async () => {
+      const c = sfCode(); if (!c) return;
+      try { await invoke('backup_mirror_off', { code: c }); msg.textContent = 'The copy is off. What was copied stays in that folder.'; await loadSafety(); } catch (e) { msg.textContent = String(e); }
+    });
+    $('dt-sf-show').addEventListener('click', async () => {
+      const c = sfCode(); if (!c) return;
+      try {
+        const k = await invoke('backup_sheet', { code: c });
+        const pre = $('dt-sf-key'); pre.textContent = 'DreamSuite backup key\n' + k + '\nMade ' + new Date().toLocaleString(); pre.hidden = false; $('dt-sf-print').hidden = false;
+        msg.textContent = 'Write it down or print it now. It hides itself in two minutes.';
+        clearTimeout(keyTimer); keyTimer = setTimeout(hideKey, 120000); await loadSafety();
+      } catch (e) { msg.textContent = String(e); }
+    });
+    $('dt-sf-print').addEventListener('click', () => { document.body.classList.add('print-key'); window.print(); document.body.classList.remove('print-key'); });
+    $('dt-sf-typed-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const key = $('dt-sf-typed').value; const name = $('dt-sf-name').value; $('dt-sf-typed').value = '';
+      if (!name) { msg.textContent = 'There is no backup to restore yet.'; return; }
+      msg.textContent = 'Restoring and checking every file.';
+      try { const where = await invoke('backup_restore_typed', { name, key }); msg.textContent = 'Restored into ' + where + '. Your Mission folder was not touched.'; } catch (e) { msg.textContent = String(e); }
+    });
+  }
+
+  let botWatch = 0;
+  // Reads and draws the live site watch: the saved address, the watch running now and the last ten.
+  async function loadWatch() {
+    if (!$('dt-lw-n')) return;
+    try {
+      const v = await invoke('watch_view');
+      if (document.activeElement !== $('dt-lw-url')) $('dt-lw-url').value = v.url || '';
+      const w = v.now; const box = $('dt-lw-now'); box.replaceChildren();
+      const running = w && w.verdict === 'watching';
+      $('dt-lw-go').hidden = running; $('dt-lw-stop').hidden = !running; $('dt-lw-go').disabled = !v.url; $('dt-lw-open').hidden = !v.url;
+      drawDesk(v);
+      $('dt-lw-n').textContent = running ? 'watching' : w ? w.verdict : v.url ? 'ready' : 'no address yet';
+      if (w) {
+        const ok = w.probes.filter((p) => p.ok).length; const last = w.probes[w.probes.length - 1];
+        box.append(el('p', 'hint', (running ? 'Watching ' : 'Last watch of ') + w.url + ' (' + w.why + '): ' + w.probes.length + ' checks, ' + ok + ' up' + (last ? ', last ' + (last.ok ? 'up (' + last.status + ', ' + last.ms + ' ms)' : 'down (' + (last.note || last.status) + ')') : '') + (running ? ', until ' + when(w.until) : '') + '.'));
+        if (w.verdict === 'failing') {
+          const b = el('button', '', 'Roll it back'); b.type = 'button';
+          b.addEventListener('click', () => { const r = $('dt-rb-pick'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); r.focus(); } });
+          box.append(el('p', 'hint', 'The site went down after the deploy. Check your host first; if the new release is the cause, roll it back: pick the change below, type a 2FA Auth Code, Roll it back.'), b);
+          if (window.Bot && botWatch !== w.started) { botWatch = w.started; window.Bot.come('wrench', 'The live site is failing after the deploy. I can help you roll it back below.', { kind: 'watch', always: true }); }
+        }
+      }
+      const ul = $('dt-lw-list'); ul.replaceChildren();
+      v.recent.forEach((r) => { const li = el('li', 'tech__req'); const h = el('div', 'tech__head'); h.append(el('strong', '', when(r.started)), el('span', 'tech__area', r.why + ', ' + r.probes.length + ' checks'), el('span', 'tech__origin' + (r.verdict === 'healthy' ? ' tech__origin--new' : ''), r.verdict)); li.append(h); ul.append(li); });
+    } catch (e) { $('dt-lw-n').textContent = String(e); }
+  }
+  // Shows the desktop app card's state: added already, not for an API Mission, or ready to add.
+  function drawDesk(v) {
+    if (!$('dt-dk')) return;
+    const api = v.shape === 'api';
+    $('dt-dk-n').textContent = v.desktop ? 'added' : api ? 'not for an API' : 'not added';
+    $('dt-dk-form').hidden = v.desktop || api;
+    if (v.desktop) $('dt-dk-msg').textContent = 'This Mission has its desktop app part (a src-tauri folder). Follow docs/DESKTOP.md in the Mission for your key and first release.';
+    else if (api) $('dt-dk-msg').textContent = 'An API has no pages to show in a window, so it gets no desktop app.';
+    if (v.shape === 'desktop-app') $('dt-lw-msg').textContent = $('dt-lw-msg').textContent || 'A desktop app has no live site to watch: its users update through the signed Update bar instead. Use this only if it also has a web site.';
+  }
+  // Wires the desktop app card: one press with a 2FA Auth Code adds the part, and lists what it wrote.
+  function wireDesk() {
+    if (!$('dt-dk-form')) return;
+    $('dt-dk-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const msg = $('dt-dk-msg'); $('dt-dk-go').disabled = true; msg.textContent = 'Adding the desktop app...';
+      try {
+        const wrote = await invoke('mission_desktop_add', { code: $('dt-dk-code').value.trim() });
+        msg.textContent = 'Added ' + wrote.length + ' files. Next: open docs/DESKTOP.md in the Mission and follow Step 0 (npm install) and Step 1 (your own key). Ask your agent to commit them on a branch.';
+        if (window.Bot) window.Bot.come('cheer', 'Your desktop app part is in. docs/DESKTOP.md walks you through your own signing key, step by step.', { kind: 'desktop' });
+        await loadWatch();
+      } catch (e) { msg.textContent = String(e); }
+      $('dt-dk-code').value = ''; $('dt-dk-go').disabled = false;
+    });
+  }
+  // Wires the live site watch: save the address, start and stop a watch, redraw on each check.
+  function wireWatch() {
+    if (!$('dt-lw-form')) return;
+    const msg = $('dt-lw-msg');
+    $('dt-lw-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try { const u = await invoke('mission_site_set', { url: $('dt-lw-url').value }); msg.textContent = u ? 'Saved. Deploys are watched from now on.' : 'Cleared: no live site watch for this Mission.'; await loadWatch(); } catch (e) { msg.textContent = String(e); }
+    });
+    $('dt-lw-go').addEventListener('click', async () => { try { await invoke('watch_start'); msg.textContent = 'Watching for 15 minutes. You can leave this screen.'; await loadWatch(); } catch (e) { msg.textContent = String(e); } });
+    $('dt-lw-open').addEventListener('click', async () => { try { await invoke('watch_site_open'); } catch (e) { msg.textContent = String(e); } });
+    $('dt-lw-stop').addEventListener('click', async () => { try { await invoke('watch_stop'); msg.textContent = 'Stopping after the current check.'; } catch (e) { msg.textContent = String(e); } });
+    const ev = window.__TAURI__ && window.__TAURI__.event;
+    if (ev) ev.listen('watch-changed', () => { if (!document.querySelector('[data-view="data"]').hidden) loadWatch(); });
   }
 
   // Draws the newest clean up: what went, what it freed and the stale branches it only lists.
@@ -111,6 +239,7 @@
   }
   // Hooks up the filter, the pager and Back it up now.
   function wire() {
+    wireSafety(); wireWatch(); wireDesk();
     ['dt-kind', 'dt-result', 'dt-place'].forEach((id) => $(id).addEventListener('change', () => { page = 0; load(); }));
     $('dt-text').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { page = 0; load(); }, 300); });
     $('dt-q').addEventListener('submit', (e) => e.preventDefault());

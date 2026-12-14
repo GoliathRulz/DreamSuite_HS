@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-staged"
+description = "Enables the move_staged command without any pre-configured scope."
+commands.allow = ["move_staged"]
+
+[[permission]]
+identifier = "deny-move-staged"
+description = "Denies the move_staged command without any pre-configured scope."
+commands.deny = ["move_staged"]

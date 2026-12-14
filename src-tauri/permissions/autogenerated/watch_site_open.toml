@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-watch-site-open"
+description = "Enables the watch_site_open command without any pre-configured scope."
+commands.allow = ["watch_site_open"]
+
+[[permission]]
+identifier = "deny-watch-site-open"
+description = "Denies the watch_site_open command without any pre-configured scope."
+commands.deny = ["watch_site_open"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-mirror-pick"
+description = "Enables the backup_mirror_pick command without any pre-configured scope."
+commands.allow = ["backup_mirror_pick"]
+
+[[permission]]
+identifier = "deny-backup-mirror-pick"
+description = "Denies the backup_mirror_pick command without any pre-configured scope."
+commands.deny = ["backup_mirror_pick"]

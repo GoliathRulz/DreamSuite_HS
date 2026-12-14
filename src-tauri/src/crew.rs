@@ -338,8 +338,8 @@ pub fn harness_check(dir: &Path, node: &Path, stop: &AtomicBool) -> Result<(bool
 }
 
 /// What a finished job says on the board and in the record.
-#[derive(Serialize, Clone)]
-pub struct Record { pub at: u64, pub item: String, pub role: String, pub agent: String, pub result: String, pub minutes: u64, pub branch: String, pub commits: u32, pub check: Option<bool>, pub words: String, #[serde(default)] pub raw: String }
+#[derive(Serialize, serde::Deserialize, Clone)]
+pub struct Record { pub at: u64, pub item: String, pub role: String, pub agent: String, pub result: String, pub minutes: u64, pub branch: String, pub commits: u32, pub check: Option<bool>, pub words: String, #[serde(default)] pub raw: String, #[serde(default)] pub usage: Option<Usage> }
 
 /// After the agent: the commits it made, the check, and the folder put back on the branch it was on when clean.
 pub fn finish(dir: &Path, p: &Prepared, r: &Role, node: &Path, stop: &AtomicBool) -> (u32, Option<bool>, String) {
@@ -367,6 +367,48 @@ pub fn record(dir: &Path, rec: &Record) {
             if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(p) { let _ = writeln!(f, "{line}"); }
         }
     }
+}
+
+/// Tokens and cost one job reported, when its agent prints them. Claude Code's JSON result carries `usage` and
+/// `total_cost_usd` (code.claude.com/docs/en/headless, a client-side estimate); other agents' output may not, and then
+/// the job counts its minutes only.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default, Debug, PartialEq)]
+pub struct Usage { pub input: u64, pub output: u64, pub cached: u64, pub cost_usd: Option<f64> }
+
+/// Reads the usage from an agent's output: the last JSON object that has a `usage` with token counts.
+pub fn usage_of(out: &str) -> Option<Usage> {
+    let pick = |v: &serde_json::Value| -> Option<Usage> {
+        let u = v.get("usage")?;
+        let n = |k: &str| u.get(k).and_then(|x| x.as_u64()).unwrap_or(0).min(1_000_000_000_000);
+        let (input, output) = (n("input_tokens") + n("cache_creation_input_tokens"), n("output_tokens"));
+        if input == 0 && output == 0 { return None; }
+        let cost = v.get("total_cost_usd").and_then(|x| x.as_f64()).filter(|c| c.is_finite() && *c >= 0.0 && *c < 1_000_000.0);
+        Some(Usage { input, output, cached: n("cache_read_input_tokens") + n("cached_input_tokens"), cost_usd: cost })
+    };
+    out.lines().rev().find_map(|l| serde_json::from_str::<serde_json::Value>(l.trim()).ok().and_then(|v| pick(&v)))
+        .or_else(|| serde_json::from_str::<serde_json::Value>(out.trim()).ok().and_then(|v| pick(&v)))
+}
+
+/// A Mission's crew spend: jobs, agent minutes and the tokens and cost the agents reported, in all and per agent.
+#[derive(serde::Serialize, Default, Debug)]
+pub struct Totals { pub jobs: u64, pub minutes: u64, pub reported: u64, pub input: u64, pub output: u64, pub cached: u64, pub cost_usd: f64, pub since: u64, pub by_agent: std::collections::BTreeMap<String, (u64, u64, u64, f64)> }
+
+/// Adds up every job in the Mission's job record (the whole file, one line per job).
+pub fn totals(dir: &Path) -> Totals {
+    let mut t = Totals::default();
+    let text = fs::read_to_string(dir.join(JOBS)).unwrap_or_default();
+    for r in text.lines().filter_map(|l| serde_json::from_str::<Record>(l).ok()) {
+        t.jobs += 1; t.minutes += r.minutes;
+        if t.since == 0 || r.at < t.since { t.since = r.at; }
+        let e = t.by_agent.entry(r.agent.clone()).or_default();
+        e.0 += 1; e.1 += r.minutes;
+        if let Some(u) = &r.usage {
+            t.reported += 1; t.input += u.input; t.output += u.output; t.cached += u.cached;
+            e.2 += u.input + u.output;
+            if let Some(c) = u.cost_usd { t.cost_usd += c; e.3 += c; }
+        }
+    }
+    t
 }
 
 /// The last jobs of a Mission, newest first (at most 20).
@@ -499,5 +541,25 @@ mod tests {
         let m = serde_json::json!({ "models": [ { "type": "embedding", "key": "e", "loaded_instances": [ {"id": "e"} ] }, { "type": "llm", "key": "idle", "loaded_instances": [] }, { "type": "llm", "key": "qwen", "loaded_instances": [ {"id": "q"} ] } ] });
         assert_eq!(pick_model(&m).as_deref(), Some("qwen"));
         assert!(item_ok("t0123456789ab") && !item_ok("t01;rm"));
+    }
+
+    /// Claude Code's JSON result gives tokens and cost; plain output gives none; the totals add up per agent.
+    #[test]
+    fn usage_is_read_from_the_result_and_added_per_mission() {
+        let out = "starting\n{\"type\":\"result\",\"result\":\"ok\",\"total_cost_usd\":0.42,\"usage\":{\"input_tokens\":1000,\"cache_creation_input_tokens\":200,\"cache_read_input_tokens\":5000,\"output_tokens\":300}}";
+        assert_eq!(usage_of(out), Some(Usage { input: 1200, output: 300, cached: 5000, cost_usd: Some(0.42) }));
+        assert_eq!(usage_of("just words"), None);
+        assert_eq!(usage_of("{\"usage\":{\"input_tokens\":-5}}"), None, "nonsense counts are ignored");
+        let d = tmp();
+        fs::create_dir_all(d.path().join(".dreamsuite")).unwrap();
+        let r = |agent: &str, min: u64, u: Option<Usage>| Record { at: 10 + min, item: "i".into(), role: "build".into(), agent: agent.into(), result: "done".into(), minutes: min, branch: "b".into(), commits: 1, check: Some(true), words: String::new(), raw: String::new(), usage: u };
+        record(d.path(), &r("claudecode", 5, usage_of(out)));
+        record(d.path(), &r("claudecode", 3, usage_of(out)));
+        record(d.path(), &r("codex", 7, None));
+        let t = totals(d.path());
+        assert_eq!((t.jobs, t.minutes, t.reported, t.input, t.output), (3, 15, 2, 2400, 600));
+        assert!((t.cost_usd - 0.84).abs() < 1e-9);
+        assert_eq!(t.by_agent["codex"], (1, 7, 0, 0.0));
+        assert_eq!(t.since, 13);
     }
 }
