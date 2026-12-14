@@ -189,6 +189,12 @@ pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, Str
         // 4 The harness's own precheck with every suite, as a person runs it: the run goes in the run book, so Runs,
         // Data, the Logic map and Gate health fill in.
         _ => {
+            // A mission written by an older DreamSuite, or touched by Git with core.autocrlf, can hold CRLF copies of
+            // files Git saved with LF. The kit's own repair puts back only files whose sole change is the line
+            // endings (it refuses real edits), so the check sees the bytes Git saved.
+            if dir.join("harness/bin/checkout-bytes.mjs").is_file() {
+                let _ = run(node, &["harness/bin/checkout-bytes.mjs", "--repair"], dir, Duration::from_secs(120));
+            }
             let (ok, t) = run(node, &["harness/bin/precheck.mjs", "--all", "--base", "main", "--no-keep"], dir, Duration::from_secs(20 * 60))?;
             r(ok, if ok { "Every check passed. The run is in the run book: Runs, Data, the Logic map and Gate health show it.".into() } else { "A check failed. Its last lines are below; the run is in the run book.".into() }, &t,
               if ok { None } else { Some("Open Runs to see which check failed and why, or ask your AI agent to fix it, then press Try again.".into()) })
@@ -199,6 +205,15 @@ pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_file_the_app_writes_into_a_mission_has_lf_line_endings() {
+        // A Windows build checked out with CRLF would bake it into every mission (owner's report, 2026-12-13).
+        for (kind, list) in crate::starters_gen::STARTERS {
+            for (rel, t) in *list { assert!(!t.contains('\r'), "{kind}/{rel} has a CR"); }
+        }
+        assert!(!crate::engine::STACK_CHECK.contains('\r'), "stack-check.mjs has a CR");
+    }
 
     #[test]
     fn only_listed_answers_are_taken_and_written_as_words() {
