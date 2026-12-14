@@ -44,10 +44,49 @@ def load_voice(model=None):
     return Kokoro.from_session(session, str(PROFILE))
 
 
+# Separate the two parts at synthesis time. Spaces alone can be normalized away.
+TERMS = re.compile(r"\b(?:(?i:dream\s*suite)|A(?:\.\s*|\s+)?I)\b")
+PRONUNCIATIONS = {
+    "brand": ("dɹˈiːm", "swˈiːt", 145),
+    "letters": ("ˈeɪ", "ˈaɪ", 135),
+}
+
+
+def chunks(engine, text):
+    """Yield phonemes and the minimum following pause in milliseconds."""
+    text = text.replace("GitHub", "Git Hub")
+    text = re.sub(r"\bRHE\b", "R H E", text)
+    start, carry = 0, ""
+    for term in TERMS.finditer(text):
+        key = "brand" if term[0].lower().startswith("dream") else "letters"
+        first, carry_next, pause = PRONUNCIATIONS[key]
+        prefix = text[start:term.start()].strip()
+        phones = engine.tokenizer.phonemize(prefix, "en-us") if prefix else ""
+        yield " ".join(filter(None, [carry, phones, first])), pause
+        start, carry = term.end(), carry_next
+    tail = text[start:].strip()
+    phones = engine.tokenizer.phonemize(tail, "en-us") if tail else ""
+    sep = "" if phones.startswith((".", ",", "!", "?", ":", ";")) else " "
+    yield (carry + sep + phones).strip(), 0
+
+
 def speak(engine, text):
-    text = text.replace("DreamSuite", "Dream Suite").replace("GitHub", "Git Hub")
-    text = re.sub(r"\b(RHE|AI)\b", lambda m: " ".join(m[0]), text)
-    return engine.create(text, voice="af_heart", speed=0.99, lang="en-us")
+    parts = []
+    for phones, gap in chunks(engine, text):
+        samples, rate = engine.create(phones, voice="af_heart", speed=0.99,
+                                      lang="en-us", is_phonemes=True)
+        # Remove model padding only at internal joins. Keep a small guard
+        # on both sides so quiet consonants survive the cut.
+        active = np.flatnonzero(np.abs(samples) > 0.002)
+        if active.size:
+            margin = round(rate * 0.012)
+            lo = max(0, active[0] - margin) if parts else 0
+            hi = active[-1] + margin if gap else len(samples)
+            samples = samples[lo:hi]
+        parts.append(samples)
+        if gap:
+            parts.append(np.zeros(round(rate * gap / 1000), dtype=samples.dtype))
+    return np.concatenate(parts), rate
 
 
 def main():

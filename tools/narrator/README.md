@@ -10,7 +10,11 @@ python narrate.py sample.txt preview.wav
 python narrate.py my-script.txt narration.wav
 ```
 
-Use UTF-8 text, one phrase per line. Each line adds a quarter-second pause. Choose an unused WAV filename. Output is mono 24 kHz, 16-bit PCM. The preset uses af_heart, en-us and speed 0.99. It expands DreamSuite, GitHub, RHE and AI for speech. Keep this preset for the overview series.
+Use UTF-8 text, one phrase per line. Each line adds a quarter-second pause. Choose an unused WAV filename. Output is mono 24 kHz, 16-bit PCM. The preset uses af_heart, en-us and speed 0.99. It expands GitHub and RHE for speech.
+
+## Pronunciation rules
+
+Keep the original spelling in scripts and captions. Always call speak() from narrate.py. It synthesizes "Dream" and "Suite" separately with a 145 ms gap, and says "AI" as the two letter names "ay" and "eye" with a 135 ms gap. It also accepts "Dream Suite", "A.I." and "A I". It trims excess model silence at those joins. Listen to sample.txt after any engine or profile change. Keep this preset for the overview series.
 
 ## Offline recovery
 
