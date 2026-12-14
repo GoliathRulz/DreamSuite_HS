@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "4c006e9d0845491f58fa5b1be09d2e704835b9b5",
+  "sections": {
+   "Summary": "Nothing yet since 0.1.74.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Nothing yet.",
+   "How it was validated": "- Nothing yet.",
+   "Quality check": "- Nothing yet.",
+   "Known issues": "- Windows hand checks owed (Goliath's clean install of 0.1.74)."
+  }
+ },
+ {
+  "file": "v0.1.74.md",
+  "version": "0.1.74",
+  "date": "2026-12-14",
+  "codename": "Smooth Start",
   "base": "96147c33d058987d3d2e45b4a0760ddd0b87f284",
   "sections": {
    "Summary": "First-time setup now works on Windows and never leaves you stuck. The kit's own self-check (the setup proof) failed 6\nof 538 checks on every Windows computer; that is fixed at its source (Harness Kit 2.17.1). Setup also checks the\ncomputer before it starts, shows live progress, repairs what it can by itself, names exactly what failed, and when\nonly the proof is left it lets you start using DreamSuite anyway.",
