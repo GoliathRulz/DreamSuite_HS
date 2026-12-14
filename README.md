@@ -10,6 +10,7 @@ against its manifest first, and shows where setup stands. The approved plan is
 
 ## Video overviews
 
+- **[DreamSuite: Beyond the Context Window](overviews/beyond-the-context-window.mp4)** (3:38). A customer changes her email address. Her tickets arrive in both inboxes. See how a team turns that discovery into a lasting check, saves testing time and lets an AI agent request a push without seeing the key.
 - **[Reactive Harness Engineering](https://github.com/GoliathRulz/DreamSuite_HS/blob/main/overviews/reactive-harness-engineering.mp4)** (1:05). A checkout button slips out of reach on a phone. Follow the team as it turns that miss into a rule the Reactor applies to future changes.
 - **[DreamSuite: From Request to Release](https://github.com/GoliathRulz/DreamSuite_HS/blob/main/overviews/dreamsuite-end-to-end.mp4)** (2:01). Follow a developer and an AI assistant as they trace a duplicate invoice, test the fix against a network retry, and carry the evidence through review and release.
 - **[DreamSuite Quality: Build the Feature. Prove the Promise.](https://github.com/GoliathRulz/DreamSuite_HS/blob/main/overviews/dreamsuite-quality.mp4)** (2:04). A game writes a save file, yet the player loses a hard-earned victory. See how teams test what people count on in games, scheduling software, and accessible music tools.
