@@ -1392,14 +1392,24 @@ body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 .wiz__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 8px 0; }
 .wiz__row input:not([type]), .wiz__row input[type="password"] { flex: 1 1 260px; min-width: 0; }
 .wiz__part { border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
-.wiz__part.is-done { border-color: rgba(143, 227, 192, .5); }
+.wiz__part.is-done { border-color: rgba(143, 227, 192, .5); padding-block: 8px; }
+.wiz__part.is-done h4 { margin: 0; color: var(--teal); }
+.wiz__part.is-now { border-color: var(--lav); box-shadow: 0 0 0 1px var(--lav); }
+.wiz__part.is-later { opacity: .55; padding-block: 8px; }
+.wiz__part.is-later h4 { margin: 0; }
 .wiz__part h4 { margin: 0 0 6px; font-size: 15px; }
 .wiz__sets { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .wiz__set { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; }
 .wiz__set > .wiz__row { grid-column: 1 / -1; }
 .wiz__secret { font-family: ui-monospace, monospace; flex: 1 1 260px; }
 .wiz__agents { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.wiz__agent { display: flex; align-items: center; gap: 10px; }
+.wiz__agent { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
+.wiz__agent .wiz__code { margin-left: auto; }
+.wiz__agent .wiz__code input { width: 7.5em; }
+.wiz__tests { margin-top: 8px; }
+.wiz__test { margin: 4px 0; font-size: 14px; }
+.wiz__test.ok { color: var(--teal); }
+.wiz__test.bad { color: var(--rose); }
 .wiz__aname { flex: 1; }
 .wiz__light { width: 10px; height: 10px; border-radius: 50%; background: #6c6890; }
 .wiz__light.is-on { background: #3fd69a; }

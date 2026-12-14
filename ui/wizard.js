@@ -18,6 +18,7 @@
     { id: 'owner', title: 'Your Admin' },
     { id: 'agents', title: 'Your AI helpers' },
     { id: 'github', title: 'Put it on GitHub' },
+    { id: 'settings', title: 'GitHub settings' },
   ];
   let dlg = null; let body = null; let rail = null; let steps = []; let busy = false; let agentsSeen = false;
   let ownerTried = false; let shown = null; let closed = false;
@@ -44,7 +45,8 @@
     if (id === 'setup') return SETUP_IDS.some((x) => stateOf(x) === 'todo');
     if (id === 'owner') return stateOf('owner') === 'todo';
     if (id === 'agents') return !agentsSeen && !localStorage.getItem('ds.wiz.agents');
-    if (id === 'github') return stateOf('github') === 'todo';
+    if (id === 'github') { if (stateOf('github') !== 'todo') return false; const f = await githubFacts(); return !(f.m && f.repo && f.hasKey && f.pushed); }
+    if (id === 'settings') return stateOf('github') === 'todo';
     return false;
   }
   // True when every required step is done (AI roles never count).
@@ -268,56 +270,81 @@
       'I found the AI helpers below. Connect lets a helper ask DreamSuite to do key jobs (push code, open a pull request) while you approve each one with a code. The helper never sees a key.');
     let list = []; try { list = await invoke('agent_connect_view'); } catch (err) { status(String(err), true); }
     const found = list.filter((a) => a.installed);
-    const c = codeBox();
     if (!found.length) body.append(el('p', 'hint', 'No AI helper was found on this computer yet. That is fine: install one later and connect it from Agents.'));
+    // One row per helper (Goliath, 2026-12-14): its own 2FA Auth Code box beside its Connect button, so each connect
+    // clearly takes a fresh code; once connected the box goes and the button becomes Test, whose result shows below.
     const ul = el('ul', 'wiz__agents');
-    found.forEach((a) => {
-      const li = el('li', 'wiz__agent');
-      li.append(el('span', 'wiz__light is-' + a.status), el('span', 'wiz__aname', a.title));
-      if (a.status === 'on') li.append(el('span', 'pill', 'Connected'));
-      else li.append(btn('Connect', 'ghost', (e) => run(e.target, 'Connecting...', async () => {
+    const out = el('div', 'wiz__tests'); out.setAttribute('aria-live', 'polite');
+    // Shows one helper's test result under the list.
+    const said = (a, ok, text) => { const p = el('p', ok ? 'wiz__test ok' : 'wiz__test bad', (ok ? '✓ ' : '✗ ') + a.title + ': ' + text); out.append(p); p.scrollIntoView({ block: 'nearest' }); };
+    // Draws one helper's row: light, name, then a code box and Connect, or Test once connected.
+    const rowFor = (a, li) => {
+      li.replaceChildren(el('span', 'wiz__light is-' + a.status), el('span', 'wiz__aname', a.title));
+      if (a.status === 'on') {
+        li.append(el('span', 'pill', 'Connected'));
+        const t = btn('Test', 'ghost', () => run(t, 'Testing...', async () => {
+          try { said(a, true, await invoke('agent_test', { agent: a.id })); } catch (err) { said(a, false, String(err)); }
+        }));
+        li.append(t);
+        return;
+      }
+      const c = codeBox();
+      const b = btn('Connect', 'go', () => run(b, 'Connecting...', async () => {
         const code = c.input.value.trim(); c.input.value = '';
-        if (!/^[0-9]{6}$/.test(code)) throw new Error('Type a fresh 2FA Auth Code first (each code works once).');
-        status(await invoke('agent_connect', { agent: a.id, code })); pose('thumb'); agentsPage();
-      })));
-      ul.append(li);
-    });
-    if (found.length) body.append(c.label, ul, el('p', 'hint', 'Restart a helper after connecting it so it sees DreamSuite.'));
+        if (!/^[0-9]{6}$/.test(code)) throw new Error('Type a fresh 2FA Auth Code beside ' + a.title + ' first (each code works once).');
+        status(await invoke('agent_connect', { agent: a.id, code })); pose('thumb');
+        a.status = 'on'; rowFor(a, li);
+      }));
+      li.append(c.label, b);
+    };
+    found.forEach((a) => { const li = el('li', 'wiz__agent'); rowFor(a, li); ul.append(li); });
+    if (found.length) body.append(ul, el('p', 'hint', 'Each Connect takes its own fresh 2FA Auth Code. Restart a helper after connecting it so it sees DreamSuite.'), out);
     const next = btn('Next: Put it on GitHub', 'go', () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); });
     const row = el('div', 'about__actions'); row.append(next); body.append(row);
   }
 
-  // One numbered part of the GitHub page, with a done mark.
-  function part(n, title, done) {
-    const box = el('section', 'wiz__part' + (done ? ' is-done' : ''));
-    box.append(el('h4', '', (done ? '✓ ' : n + '. ') + title));
+  // One numbered part of a GitHub page. Only the part to do now is open (Goliath, 2026-12-14: "This screen either
+  // needs to be broken up into two steps or better designed and smoother flow"): done parts fold to one line with a
+  // tick, later parts show only their name, dimmed, until their turn.
+  function part(n, title, state) {
+    const box = el('section', 'wiz__part is-' + state);
+    box.append(el('h4', '', (state === 'done' ? '✓ ' : n + '. ') + title));
     body.append(box); return box;
   }
-  // PAGE 5: GitHub, in four small parts; the app opens each GitHub page already filled in.
-  async function githubPage() {
-    page('Put it on GitHub', 'GitHub keeps your code safe online and runs its checks. Four short parts.',
-      'GitHub is where your project lives online. I open each GitHub page for you with everything filled in; you press GitHub\'s own buttons and type codes. I explain each part as we go.');
-    let l = null; try { l = await invoke('missions_list'); } catch (err) { status(String(err), true); return; }
+  // What the GitHub pages need to know about the current Mission: its repository, the GitHub key and the first push.
+  async function githubFacts() {
+    let l = null; try { l = await invoke('missions_list'); } catch (err) { return { err: String(err) }; }
     const m = l && l.missions.find((x) => x.id === l.current);
-    if (!m) { body.append(el('p', 'warn-line', 'Your project is not set up yet. Go back one step.')); return; }
-    const repo = m.repo || m.repo_found;
+    if (!m) return { m: null };
     let keys = []; try { const v = await invoke('vault_status'); keys = v.names || []; } catch (e) { /* none */ }
-    const hasKey = keys.includes('GITHUB_TOKEN');
+    return { m, repo: m.repo || m.repo_found, hasKey: keys.includes('GITHUB_TOKEN'), pushed: !!m.repo_found };
+  }
+  // PAGE 5: put the project on GitHub in three parts, one at a time; the app opens each GitHub page already filled in.
+  async function githubPage() {
+    page('Put it on GitHub', 'your project\'s online home, in three short parts, one at a time.',
+      'GitHub is where your project lives online. I open each GitHub page for you with everything filled in; you press GitHub\'s own buttons and type codes. The four GitHub settings come on the next page.');
+    const f = await githubFacts();
+    if (f.err) { status(f.err, true); return; }
+    const m = f.m;
+    if (!m) { body.append(el('p', 'warn-line', 'Your project is not set up yet. Go back one step.')); return; }
+    const { repo, hasKey, pushed } = f;
+    const now = !repo ? 1 : !hasKey ? 2 : !pushed ? 3 : 4;
+    const st = (n) => (n < now ? 'done' : n === now ? 'now' : 'later');
     // Part 1: the repository.
-    const p1 = part(1, 'Make the repository', !!repo);
+    const p1 = part(1, 'Make the repository', st(1));
     if (repo) p1.append(el('p', 'hint', 'github.com/' + repo));
     else {
       p1.append(el('p', 'hint', 'A repository is your project\'s home on GitHub. Press the button: GitHub opens with the name filled in and Private picked. Press GitHub\'s green Create repository, then copy the address from your browser and paste it here.'));
       const open = btn('Open GitHub', 'go', () => invoke('mission_repo_new', { id: m.id }).catch((e) => status(String(e), true)));
-      const f = el('form', 'wiz__row'); const i = el('input'); i.placeholder = 'Paste the address, like github.com/you/my-project'; i.maxLength = 200;
+      const fm = el('form', 'wiz__row'); const i = el('input'); i.placeholder = 'Paste the address, like github.com/you/my-project'; i.maxLength = 200;
       const save = el('button', 'ghost', 'Save'); save.type = 'submit';
-      f.append(i, save);
-      f.addEventListener('submit', (e) => { e.preventDefault(); run(save, 'Saving...', async () => { await invoke('mission_repo_set', { id: m.id, repo: i.value.trim() }); githubPage(); }); });
-      p1.append(open, f);
+      fm.append(i, save);
+      fm.addEventListener('submit', (e) => { e.preventDefault(); run(save, 'Saving...', async () => { await invoke('mission_repo_set', { id: m.id, repo: i.value.trim() }); githubPage(); }); });
+      p1.append(open, fm);
     }
     // Part 2: the GitHub key, kept in the vault.
-    const p2 = part(2, 'Give the app a GitHub key', hasKey);
-    if (!hasKey) {
+    const p2 = part(2, 'Give the app a GitHub key', st(2));
+    if (now === 2) {
       p2.append(el('p', 'hint', 'A GitHub key lets the app send your code up for you. It goes straight into your vault.'));
       const how = el('ol', 'wiz__how');
       ['On github.com: your picture (top right), Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.',
@@ -335,59 +362,83 @@
       p2.append(how, row);
     }
     // Part 3: send the project up (only into a repository that is still empty).
-    const pushed = !!m.repo_found;
-    const p3 = part(3, 'Send your project up', pushed);
-    if (!pushed) {
+    const p3 = part(3, 'Send your project up', st(3));
+    if (now === 3) {
       p3.append(el('p', 'hint', 'The app sends your project to the new repository. It only ever does this into an empty repository, so nothing on GitHub can be overwritten.'));
       const c = codeBox();
       const up = btn('Send it up', 'go', () => run(up, 'Sending...', async () => {
         const code = c.input.value.trim(); c.input.value = '';
-        if (!repo) throw new Error('Do part 1 first.'); if (!hasKey) throw new Error('Do part 2 first.');
-        status(await invoke('mission_first_push', { code })); pose('thumb'); document.dispatchEvent(new Event('missions-changed')); githubPage();
+        status(await invoke('mission_first_push', { code })); pose('thumb'); document.dispatchEvent(new Event('missions-changed'));
+        // Waits a moment for GitHub to show the push, then redraws (the next part opens).
+        await new Promise((r) => setTimeout(r, 1500)); githubPage();
       }));
       const row = el('div', 'wiz__row'); row.append(c.label, up); p3.append(row);
     }
-    // Part 4: GitHub's four settings, each page opened by the app.
-    const p4 = part(4, 'Four GitHub settings', false);
-    const ticks = [];
-    // One setting: the button that opens its page, what to do there, and a tick.
-    const setting = (page, label, what, extra) => {
-      const li = el('li', 'wiz__set');
-      const t = el('input'); t.type = 'checkbox'; t.setAttribute('aria-label', label + ' done'); ticks.push(t);
-      li.append(t, btn(label, 'ghost', () => { if (!repo) return status('Do part 1 first.', true); invoke('mission_repo_page', { id: m.id, page }).catch((e) => status(String(e), true)); }), el('span', 'hint', what));
-      if (extra) li.append(extra);
-      return li;
-    };
-    const ul = el('ul', 'wiz__sets');
-    ul.append(setting('labels', 'Open Labels', 'New label, name it ready-for-ci, Create label.'));
-    // The runner key: the app makes it on your Admin and shows it once to copy.
-    const keyBox = el('div', 'wiz__row'); const kc = codeBox();
-    const shownKey = el('input'); shownKey.readOnly = true; shownKey.hidden = true; shownKey.className = 'wiz__secret';
-    const copy = btn('Copy', 'ghost', async () => { try { await navigator.clipboard.writeText(shownKey.value); status('Copied. Paste it in GitHub now; it is not shown again.'); } catch (e) { shownKey.select(); } });
-    copy.hidden = true;
-    const mk = btn('Make the key', 'ghost', () => run(mk, 'Making it (about 30 s)...', async () => {
-      const code = kc.input.value.trim(); kc.input.value = '';
-      shownKey.value = await invoke('admin_runner_key', { code }); shownKey.hidden = false; copy.hidden = false;
-      // Shown once, then cleared from the page.
-      setTimeout(() => { shownKey.value = ''; shownKey.hidden = true; copy.hidden = true; }, 120000);
-    }));
-    keyBox.append(kc.label, mk, shownKey, copy);
-    ul.append(setting('secrets', 'Open Secrets', 'New repository secret, name HARNESS_KEY, paste the key the app makes here, Add secret.', keyBox));
-    ul.append(setting('variables', 'Open Variables', 'Only if your Admin has a web address: New repository variable, name HARNESS_URL, the address. If the Admin runs on this computer only, tick this and leave it out (DreamSuite reports runs for you).'));
-    ul.append(setting('branches', 'Open Branches', 'Add classic branch protection rule, pattern main, tick Require status checks to pass, add harness-gate (it shows once a first check has run), Create.'));
-    p4.append(ul);
-    const fc = codeBox();
-    const fin = btn('I did all four', 'go', () => run(fin, 'Saving...', async () => {
-      if (ticks.some((t) => !t.checked)) throw new Error('Tick each of the four once it is done.');
-      const code = fc.input.value.trim(); fc.input.value = '';
-      const r = await invoke('setup_run', { job: await job(true), code }); await refresh();
-      const bad = ((r && r.did) || []).filter((d) => !d.ok);
-      if (bad.length) { status('Not finished: ' + bad.map((d) => d.what).join('; ') + '. Fix that part, type a new 2FA Auth Code and press I did all four again.', true); return; }
-      // Closes out like every page (Goliath, 2026-12-14: "Check all the steps so they closeout correctly"): the
-      // button steps aside and Next takes the owner on, here to the last page.
-      row.hidden = true; pose('thumb'); status('GitHub is set up.'); nextRow('Next: Finish');
-    }));
-    const row = el('div', 'about__actions'); row.append(fc.label, fin); p4.append(row);
+    if (now === 4) { pose('thumb'); status('Your project is on GitHub.'); nextRow('Next: GitHub settings'); }
+  }
+
+  // PAGE 6: GitHub's four settings, one at a time: open the page, do what it says, then Done takes you to the next.
+  const SETTINGS = [
+    { page: 'labels', title: 'A label for the checks', open: 'Open Labels', what: 'Press New label, name it ready-for-ci, press Create label.' },
+    { page: 'secrets', title: 'Your runner key', open: 'Open Secrets', what: 'Make the key below, copy it, then on GitHub press New repository secret, name it HARNESS_KEY, paste the key and press Add secret.', key: true },
+    { page: 'variables', title: 'Your Admin\'s address', open: 'Open Variables', what: 'Only if your Admin has a web address: New repository variable, name it HARNESS_URL, paste the address. If your Admin runs on this computer only, skip this one (DreamSuite reports runs for you).', skip: true },
+    { page: 'branches', title: 'Protect main', open: 'Open Branches', what: 'Add classic branch protection rule, pattern main, tick Require status checks to pass, add harness-gate (it shows once a first check has run), press Create.' },
+  ];
+  // How many of the four settings are done on this computer (kept so a restart resumes at the right one).
+  function setsDone() { try { return Math.min(SETTINGS.length, Number(localStorage.getItem('ds.wiz.sets') || 0)); } catch (e) { return 0; } }
+  // Remembers how many settings are done.
+  function setSets(n) { try { localStorage.setItem('ds.wiz.sets', String(n)); } catch (e) { /* kept for this run */ } }
+  // Draws the GitHub settings page with only the current setting open.
+  async function settingsPage() {
+    page('GitHub settings', 'four small settings on GitHub, one at a time.',
+      'Last stretch. For each one I open the right GitHub page; you do what it says there, come back and press Done.');
+    const f = await githubFacts();
+    if (f.err) { status(f.err, true); return; }
+    const m = f.m;
+    if (!m || !f.repo) { body.append(el('p', 'warn-line', 'Put your project on GitHub first. Go back one step.')); return; }
+    const done = setsDone();
+    SETTINGS.forEach((x, n) => {
+      const box = part(n + 1, x.title, n < done ? 'done' : n === done ? 'now' : 'later');
+      if (n !== done) return;
+      box.append(el('p', 'hint', x.what));
+      const acts = el('div', 'wiz__row');
+      acts.append(btn(x.open, 'ghost', () => invoke('mission_repo_page', { id: m.id, page: x.page }).catch((e) => status(String(e), true))));
+      if (x.key) {
+        // The runner key: the app makes it on your Admin and shows it once to copy, with its own code.
+        const kc = codeBox();
+        const shownKey = el('input'); shownKey.readOnly = true; shownKey.hidden = true; shownKey.className = 'wiz__secret';
+        const copy = btn('Copy', 'ghost', async () => { try { await navigator.clipboard.writeText(shownKey.value); status('Copied. Paste it in GitHub now; it is not shown again.'); } catch (e) { shownKey.select(); } });
+        copy.hidden = true;
+        const mk = btn('Make the key', 'go', () => run(mk, 'Making it (about 30 s)...', async () => {
+          const code = kc.input.value.trim(); kc.input.value = '';
+          shownKey.value = await invoke('admin_runner_key', { code }); shownKey.hidden = false; copy.hidden = false; kc.label.hidden = true; mk.hidden = true;
+          // Shown once, then cleared from the page.
+          setTimeout(() => { shownKey.value = ''; shownKey.hidden = true; copy.hidden = true; }, 120000);
+        }));
+        const kr = el('div', 'wiz__row'); kr.append(kc.label, mk, shownKey, copy); box.append(kr);
+      }
+      box.append(acts);
+      const last = n === SETTINGS.length - 1;
+      if (!last) {
+        acts.append(btn('Done, next', 'go', () => { setSets(n + 1); settingsPage(); }));
+        if (x.skip) acts.append(btn('Skip this one', 'ghost', () => { setSets(n + 1); settingsPage(); }));
+      } else {
+        // The last one saves all four with one code, and the page closes out with Next.
+        const fc = codeBox();
+        const fin = btn('Done, save all four', 'go', () => run(fin, 'Saving...', async () => {
+          const code = fc.input.value.trim(); fc.input.value = '';
+          const r = await invoke('setup_run', { job: await job(true), code }); await refresh();
+          const bad = ((r && r.did) || []).filter((d) => !d.ok);
+          if (bad.length) { status('Not finished: ' + bad.map((d) => d.what).join('; ') + '. Fix that one, type a new 2FA Auth Code and press Done, save all four again.', true); return; }
+          setSets(SETTINGS.length); acts.hidden = true; body.querySelectorAll('.wiz__back').forEach((x) => { x.hidden = true; }); pose('thumb'); status('GitHub is set up.'); nextRow('Next: Finish');
+        }));
+        acts.append(fc.label, fin);
+      }
+    });
+    if (done > 0) {
+      const back = btn('Back one setting', 'ghost', () => { setSets(done - 1); settingsPage(); });
+      const r = el('div', 'about__actions wiz__back'); r.append(back); body.append(r);
+    }
   }
 
   // The last page: what to do next, with the Claude guide.
@@ -415,13 +466,14 @@
     for (const p of PAGES) { if (await pageLeft(p.id)) { now = p.id; break; } }
     if (!now) { if (allDone() && shown) donePage(); else close(); return; }
     shown = now;
-    pose(now === 'vault' ? 'wave' : now === 'github' ? 'scan' : 'idle');
+    pose(now === 'vault' ? 'wave' : now === 'github' || now === 'settings' ? 'scan' : 'idle');
     await drawRail(now);
     if (now === 'vault') await vaultPage();
     else if (now === 'setup') await setupPage();
     else if (now === 'owner') await ownerPage();
     else if (now === 'agents') await agentsPage();
-    else await githubPage();
+    else if (now === 'github') await githubPage();
+    else await settingsPage();
     if (!dlg.open) dlg.showModal();
   }
   // Called by app.js after each status read: opens, redraws or closes the wizard.

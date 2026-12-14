@@ -65,7 +65,7 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 
 ## 3a. The setup wizard
 
-In short: the app updates itself first, then one popup with five steps; the app does the work and you do only the
+In short: the app updates itself first, then one popup with six steps; the app does the work and you do only the
 security parts. Until setup is done, only Home (its Updates card), Setup, Settings and Help show. The robot says what
 each step is and why. The list on the left shows which steps are done.
 
@@ -95,9 +95,10 @@ each step is and why. The list on the left shows which steps are done.
    the Admin's own authenticator secret), keeps both in your vault and signs you in by itself whenever the vault is
    open. An Admin with an owner the app did not make is left alone: sign in on its page, or reset its owner.
 4. **Your AI helpers.** Every AI helper found on this computer (Claude, Claude Code, Codex, Antigravity CLI, LM Studio)
-   gets a **Connect** button: type a fresh 2FA Auth Code and press it. Restart the helper afterwards. With none
-   installed, press Continue and connect one later from Agents.
-5. **Put it on GitHub**, in four parts:
+   gets its own 2FA Auth Code box beside its **Connect** button: type a fresh code there and press it (each connect
+   takes its own code). Once connected the box goes and the button becomes **Test**; its result shows under the list.
+   Restart the helper afterwards. With none installed, press Next and connect one later from Agents.
+5. **Put it on GitHub**, in three parts shown one at a time (done parts fold to a tick, later ones wait dimmed):
    - **Make the repository**: Open GitHub opens GitHub's new repository page with the name filled in and Private picked;
      press Create repository, copy the address from your browser and paste it here.
    - **Give the app a GitHub key**: the steps for a fine-grained token are on the page; paste it with a 2FA Auth Code
@@ -105,12 +106,14 @@ each step is and why. The list on the left shows which steps are done.
    - **Send your project up**: one 2FA Auth Code. The app makes the first commit and pushes it, only into a repository
      that is still empty on GitHub, so nothing can be overwritten. It refuses files that look like secrets (.env, private
      keys) and checks git ignores the Admin's book first.
-   - **Four GitHub settings**: each button opens the right GitHub page. Labels: make ready-for-ci. Secrets: press Make
+6. **GitHub settings**, one at a time; each has a button that opens the right GitHub page and **Done, next**:
+   Labels: make ready-for-ci. Secrets: press Make
      the key (a 2FA Auth Code; it takes about 30 seconds), copy it and add it as HARNESS_KEY; the page shows it once and
      clears it after 2 minutes, and your vault keeps a copy. Variables: HARNESS_URL only if your Admin has a web address;
      if it runs on this computer only, leave it out (DreamSuite reports runs for you; inferred from the kit's report
      step, not yet tried on GitHub's machines). Branches: protect main and require the harness-gate check (it shows in
-     GitHub's list once a first check has run). Tick each, then **I did all four** with a 2FA Auth Code.
+     GitHub's list once a first check has run). The last one has **Done, save all four** with a 2FA Auth Code;
+     **Back one setting** goes back. Every page ends with a Next button once its work is done.
 
 The last page says you are all set and opens your Missions. AI roles are optional and never hold setup up.
 
