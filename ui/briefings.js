@@ -8,12 +8,12 @@ window.DS_BRIEFINGS = [
   "codename": "Next",
   "base": "f24a29f386a7b7686886724753858caf8b7c0126",
   "sections": {
-   "Summary": "Work since v0.1.57.",
-   "What's new": "- Nothing yet.",
-   "Changes to earlier features": "- None yet.",
+   "Summary": "DreamSuite is now open source under Apache 2.0, ready to apply for free code signing.",
+   "What's new": "- LICENSE (Apache 2.0) and NOTICE, listing every bundled part's own licence.\n- A code signing policy page (docs/CODE-SIGNING-POLICY.md): what is signed, team roles and privacy, as SignPath Foundation asks.",
+   "Changes to earlier features": "- Release notes and the manual's troubleshooting now explain that Windows Smart App Control blocks unsigned test builds, and how to install by hand meanwhile.",
    "How it was validated": "- Not yet.",
    "Quality check": "- Not yet.",
-   "Known issues": "- None new."
+   "Known issues": "- Builds stay unsigned until SignPath Foundation accepts the project; Smart App Control blocks them until then."
   }
  },
  {

@@ -53,8 +53,9 @@ package and GitHub action; nothing merges by itself.
 
 ## Licence
 
-To be confirmed with the owner before the public release (the plan suggests Apache 2.0, as the RHE repository uses).
-Every bundled part must carry an OSI-approved licence for free signing (docs/PLAN.md).
+Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), the owner's pick on 2026-12-13, the same as RHE and
+Amazing3D. Every bundled part carries an OSI-approved licence, listed in NOTICE, so the app can be signed free through
+SignPath Foundation: see the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 
 ## Art
 
