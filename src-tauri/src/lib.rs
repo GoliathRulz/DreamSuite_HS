@@ -1985,7 +1985,11 @@ async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
 /// waiting; otherwise marks it waiting. Returns the version found.
 async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result<Option<String>, String> {
     use tauri_plugin_updater::UpdaterExt;
-    let up = app.updater().map_err(|e| format!("the updater is not ready: {e}"))?;
+    // On Windows the updater starts the installer and ends the app at once (std::process::exit), so the app's exit
+    // event never runs: the Admin's and the speech engine's node.exe kept running from the install folder, the
+    // installer could not replace them, and the update never applied (Goliath, 0.1.56, 2026-12-13). Stop them first.
+    let a2 = app.clone();
+    let up = app.updater_builder().on_before_exit(move || stop_children(&a2)).build().map_err(|e| format!("the updater is not ready: {e}"))?;
     let found = match up.check().await { Ok(f) => f, Err(e) => { health_note(app, "updates", &format!("could not check for an app update: {e}")); return Err(e.to_string()); } };
     let Some(update) = found else { return Ok(None) };
     let v = update.version.clone();
@@ -2001,6 +2005,14 @@ async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result
     }
     if !waiting { st.app_update_waiting = Some(v.clone()); let _ = place::write(&file, &st); health_note(app, "updates", &format!("app {v} is ready; it installs when the app is locked or at the next start")); }
     Ok(Some(v))
+}
+
+/// Stops the programs the app started (the Admin's server and the speech engine, both the bundled node.exe), so
+/// nothing of the app keeps running when it exits or hands over to an update's installer.
+fn stop_children(app: &tauri::AppHandle) {
+    if let Ok(mut w) = ADMIN_WANT.lock() { *w = None; }
+    if let Some(s) = app.try_state::<SpeechState>() { if let Ok(mut g) = s.lock() { g.engine = None; } }
+    if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
 }
 
 /// Install now, for the app itself (Security tab): the signed update, then a restart.
@@ -2508,10 +2520,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running DreamSuite Harness Studio")
         .run(|app, event| {
-            // The Admin stops with the app.
-            if let tauri::RunEvent::Exit = event {
-                if let Some(s) = app.try_state::<SpeechState>() { if let Ok(mut g) = s.lock() { g.engine = None; } }
-                if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
-            }
+            // The Admin and the speech engine stop with the app.
+            if let tauri::RunEvent::Exit = event { stop_children(app); }
         });
 }

@@ -1011,6 +1011,7 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 | Install now says the release is not signed | Expected for a release made before the signing key was set up; wait for the next signed release |
 | The lock screen will not take my PIN | Use **Vault passphrase** with a code. After 3 wrong tries each waits longer |
 | The speech engine "did not start" | On Windows, install the Microsoft Visual C++ Redistributable (x64) from Microsoft, then press Hear her again |
+| An app update downloads, the app closes and comes back on the old version | Fixed in 0.1.57: the app now stops its Admin and speech engine before handing over to the installer, and the installer stops anything still running from the install folder (left by an older version, or a copy an agent started). If it still happens, close Claude, Codex or Gemini first, then use Check for updates again |
 | Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
 
 ## 14. Coming next
