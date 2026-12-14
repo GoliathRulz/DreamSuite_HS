@@ -7,6 +7,23 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.17.1, 2026-12-14
+
+Files: sha256 db00097ffea29cb6bcda597f6146d604703c3bae8b67e0adc805183f6730f6be
+
+What changed:
+- The selftest passes on Windows (CI-434). DreamSuite's setup proof, the kit's selftest run in a fresh project, failed
+  6 of 538 on Windows: five clean-up (housekeep) cases built their fake folders with `/` while the clean-up joins paths
+  with `path.join`, which writes `\` there, and the lanes case cloned with the machine's `core.autocrlf` (Git for
+  Windows turns it on), so the clone held converted line endings and the precheck's checkout byte check refused it, as
+  it should. The fake folders are now keyed the way the clean-up joins them, and the lanes clone keeps the committed
+  bytes (`core.autocrlf=false`). Only `selftest/housekeep.mjs` and `selftest/run.mjs` changed; nothing the clean-up or
+  the precheck does changed. On a clean Windows machine (GitHub's windows-latest) the selftest now reads 538 passed,
+  0 failed, from the kit folder and from a project set up by DreamSuite.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.17.1).
+
 ## 2.17.0, 2026-12-14
 
 Files: sha256 f88bf92000c89612282a95c47fda589210aacf1e8003dfd3de299b03c6a31320

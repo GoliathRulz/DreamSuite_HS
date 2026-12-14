@@ -82,7 +82,15 @@ each step is and why. The list on the left shows which steps are done.
    codes), or unlock it. Everything after this is guarded by its 2FA Auth Code.
 2. **Set up your project.** Type one 2FA Auth Code and press **Set it all up for me**. The app installs the kit, makes
    the project, turns on its tiles, picks GitHub's machines for the checks and runs a first proof. It takes a few
-   minutes; the list underneath says what each part did.
+   minutes. Before it starts, the page checks this computer: Git (missing? **Install Git for me** installs it with
+   Windows' own winget after a 2FA Auth Code, or **Open the Git download page**), a workspace that takes files, free
+   space, and warns about a OneDrive folder or a very long path, each with its fix; an item marked ✗ holds the button
+   until it is fixed. While it runs, a bar fills step by step and a line says what runs now (the proof counts its
+   seconds); each result lands in the list as it comes. If a step fails, the app first tries the fixes it knows (for
+   the proof: line endings, then the kit's self-check run again in full, with every failed check named). Everything
+   that passed is kept: a new code and **Set it all up for me** tries the rest, and **Copy the details** copies the
+   steps and results (never a key) to send to your agent or to us. When only the proof is left, **Use DreamSuite now,
+   run the proof later** lets you in; the proof stays on Home's What needs you until it passes.
 3. **Your Admin.** Nothing to type: the app starts the project's Admin, makes its owner (a long random password and
    the Admin's own authenticator secret), keeps both in your vault and signs you in by itself whenever the vault is
    open. An Admin with an owner the app did not make is left alone: sign in on its page, or reset its owner.

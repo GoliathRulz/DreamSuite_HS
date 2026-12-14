@@ -33,7 +33,11 @@
     l.append(i); return { label: l, input: i };
   }
   // The state of one kit step by its id ('todo' when the kit did not list it).
-  function stateOf(id) { const s = steps.find((x) => x.id === id); return s ? s.state : 'todo'; }
+  function stateOf(id) { const s = steps.find((x) => x.id === id); if (id === 'proof' && proofLater() && (!s || s.state === 'todo')) return 'later'; return s ? s.state : 'todo'; }
+  // A WAY THROUGH (Goliath, 2026-12-14: "At no time should this fail and the person have no way to use the software"):
+  // when only the proof is left and it failed, the owner may use the app now; the proof stays on Home's What needs you
+  // until it passes, and a pass clears this.
+  function proofLater() { try { return localStorage.getItem('ds.proofLater') === '1'; } catch (e) { return false; } }
   // True while a page still has work the owner must finish.
   async function pageLeft(id) {
     if (id === 'vault') { try { const v = await invoke('vault_status'); return !(v.exists && v.open); } catch (e) { return true; } }
@@ -44,7 +48,7 @@
     return false;
   }
   // True when every required step is done (AI roles never count).
-  function allDone() { return steps.length > 0 && steps.every((x) => x.state === 'done' || x.id === 'ai'); }
+  function allDone() { return steps.length > 0 && steps.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && proofLater())); }
 
   // Builds the popup once: the robot, the step rail on the left and the page on the right.
   function make() {
@@ -145,22 +149,89 @@
     page('Set up your project', 'one code and the app does the rest. It takes a few minutes.',
       'I install the harness, make your project folder, turn on its tiles, pick where checks run and run a first proof that it all works. You just type the code.');
     const left = steps.filter((x) => SETUP_IDS.includes(x.id) && x.state === 'todo').map((x) => x.title);
-    if (left.length) { const ul = el('ul', 'wiz__list'); left.forEach((t) => ul.append(el('li', '', t))); body.append(ul); }
-    const c = codeBox(); const bar = el('div', 'wiz__bar'); bar.hidden = true; bar.append(el('span'));
+    const todo = el('ul', 'wiz__list'); left.forEach((t) => todo.append(el('li', '', t))); todo.hidden = !left.length; body.append(todo);
+    const c = codeBox();
+    // Live progress (Goliath, 2026-12-14: "It just sits there and nothing shows"): the bar fills step by step, the
+    // line under it says what runs now (the proof counts its seconds), and each result lands in the list as it comes.
+    const prog = el('div', 'wiz__prog'); prog.hidden = true;
+    const bar = el('div', 'wiz__bar wiz__bar--steps'); const fill = el('span'); bar.append(fill);
+    bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Setup progress'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+    const now = el('p', 'hint wiz__now'); now.setAttribute('aria-live', 'polite');
+    prog.append(bar, now);
     const did = el('ol', 'wiz__did');
+    const setFill = (n, of) => { const pct = Math.max(4, Math.min(100, Math.round(100 * n / Math.max(1, of)))); fill.style.width = pct + '%'; bar.setAttribute('aria-valuenow', String(pct)); };
+    let curTitle = '';
+    const onProgress = (e) => {
+      const p = e && e.payload; if (!p || !p.at) return;
+      const a = p.at;
+      if (p.kind === 'step') { curTitle = a.title; setFill(a.n - 1, a.of); now.textContent = 'Now: ' + a.title + ' (step ' + a.n + ' of ' + a.of + ')' + (a.id === 'proof' ? '. The kit runs its own checks on this computer; this takes a minute or two.' : '...'); }
+      else if (p.kind === 'did') { setFill(a.n, a.of); did.append(el('li', a.ok ? 'ok' : 'bad', (a.ok ? '✓ ' : '✗ ') + a.what)); }
+      else if (p.kind === 'tick') { now.textContent = 'Now: ' + curTitle + ', ' + a.secs + ' seconds so far. The kit runs its own checks on this computer; this takes a minute or two.'; }
+    };
     const go = btn('Set it all up for me', 'go', () => run(go, 'Setting it up...', async () => {
       const code = c.input.value.trim(); c.input.value = '';
       if (!/^[0-9]{6}$/.test(code)) throw new Error('Type the 6-digit 2FA Auth Code from your authenticator app.');
-      pose('wrench'); bar.hidden = false; status('Working. Leave this open; it can take a few minutes.');
-      try {
-        const r = await invoke('setup_run', { job: await job(false), code });
-        did.replaceChildren(); r.did.forEach((d) => did.append(el('li', d.ok ? 'ok' : 'bad', (d.ok ? '✓ ' : '✗ ') + d.what)));
-        document.dispatchEvent(new Event('missions-changed'));
-      } finally { bar.hidden = true; }
+      pose('wrench'); did.replaceChildren(); setFill(0, 1); now.textContent = 'Starting...'; prog.hidden = false;
+      // While it runs, the list of what is left and the preflight give way to the live progress, kept in view.
+      todo.hidden = true; pre.hidden = true; prog.scrollIntoView({ block: 'nearest' });
+      status('Working. Leave this open; it takes a few minutes.');
+      const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+      const stop = L ? await L('setup-progress', onProgress) : null;
+      let r;
+      try { r = await invoke('setup_run', { job: await job(false), code }); }
+      finally { if (stop) stop(); }
+      did.replaceChildren(); r.did.forEach((d) => did.append(el('li', d.ok ? 'ok' : 'bad', (d.ok ? '✓ ' : '✗ ') + d.what)));
+      document.dispatchEvent(new Event('missions-changed'));
+      const bad = r.did.filter((d) => !d.ok);
+      setFill(1, 1); now.textContent = bad.length ? '' : 'All done.';
+      if (bad.length) {
+        pose('scan');
+        const onlyProof = bad.every((d) => d.id === 'proof');
+        status(bad.length + (bad.length === 1 ? ' step' : ' steps') + ' did not finish (marked ✗ above); the app already tried the fixes it knows. Every step that passed is kept: type a new 2FA Auth Code and press Set it all up for me again to try the rest.'
+          + (onlyProof ? ' Your project is set up; only the kit\'s own self-check failed on this computer, so you can start using DreamSuite now and run the proof again later from Home.' : ' If it fails the same way, press Copy the details and send them to your agent or to us.'), true);
+        copyRow(r, onlyProof);
+      } else { try { localStorage.removeItem('ds.proofLater'); } catch (e) { /* nothing kept */ } pose('thumb'); status('Your project is set up.'); }
+      const st = body.querySelector('.wiz__status'); if (st) st.scrollIntoView({ block: 'nearest' });
       await refresh();
     }));
     const row = el('div', 'about__actions'); row.append(c.label, go);
-    body.append(row, bar, did);
+    // PREFLIGHT (preflight.rs): what this computer needs, checked before anything runs, each gap with its fix. A gap
+    // that would fail setup holds the button until it is fixed; a warning only says so.
+    const pre = el('ul', 'wiz__pre'); pre.setAttribute('aria-label', 'Before setup');
+    // Asks the app for the checks again and draws each one with its fix.
+    async function preflight() {
+      let list = [];
+      try { list = await invoke('setup_preflight'); } catch (e) { list = []; }
+      pre.replaceChildren();
+      list.forEach((k) => {
+        const li = el('li', 'wiz__pre-' + k.state); li.append(el('span', '', (k.state === 'ok' ? '✓ ' : k.state === 'warn' ? '⚠ ' : '✗ ') + k.say));
+        if (k.fix === 'git-install') li.append(btn('Install Git for me', 'go', () => run(go, 'Installing Git...', async () => {
+          const code = c.input.value.trim(); c.input.value = '';
+          if (!/^[0-9]{6}$/.test(code)) throw new Error('Type the 6-digit 2FA Auth Code first, then press Install Git for me.');
+          pose('wrench'); status('Installing Git with Windows\' own installer (winget). This takes a minute or two.');
+          status(await invoke('setup_fix_git', { code })); await preflight();
+        })), btn('Open the Git download page', 'ghost', () => invoke('setup_fix_open', { which: 'git' }).catch((e) => status(String(e), true))));
+        else if (k.fix === 'git-page') li.append(btn('Open the Git download page', 'ghost', () => invoke('setup_fix_open', { which: 'git' }).catch((e) => status(String(e), true))));
+        else if (k.fix === 'workspace') li.append(btn('Pick another workspace', 'ghost', () => closeForNow()));
+        pre.append(li);
+      });
+      const stop = list.some((k) => k.state === 'stop');
+      go.disabled = stop; go.title = stop ? 'Fix the item marked ✗ first' : '';
+      if (stop) { const again = btn('Check again', 'ghost', preflight); const li = el('li'); li.append(again); pre.append(li); }
+    }
+    body.append(pre, row, prog, did);
+    preflight();
+    // A Copy the details button after a failed step: the steps and their results as plain text, never a key.
+    function copyRow(r, onlyProof) {
+      const row2 = el('div', 'about__actions');
+      const b = btn('Copy the details', 'ghost', async () => {
+        const text = 'DreamSuite setup\n' + r.did.map((d) => (d.ok ? 'ok   ' : 'FAIL ') + d.id + ': ' + d.what).join('\n');
+        try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Could not copy'; }
+      });
+      row2.append(b);
+      if (onlyProof) row2.append(btn('Use DreamSuite now, run the proof later', 'go', async () => { try { localStorage.setItem('ds.proofLater', '1'); } catch (e) { /* asked again next start */ } await refresh(); if (window.Wizard) window.Wizard.show(); }));
+      body.append(row2);
+    }
     c.input.focus();
   }
 

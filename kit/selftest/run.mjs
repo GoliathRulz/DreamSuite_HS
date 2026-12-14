@@ -405,7 +405,9 @@ try {
     // LANES (P-41): on a clean checkout two suites run side by side, one in a worktree of the commit, rows in picked
     // order, the worktrees gone after; HARNESS_LANES picks the count, and 1 stays 1.
     const lr = path.join(temp, 'repo-lanes');
-    sh(temp, 'git', ['clone', '-q', repo, lr]);
+    // a clone keeps the committed LF bytes on Windows too, whatever core.autocrlf the machine sets (Git for Windows
+    // turns it on): the precheck's checkout byte check refuses a converted clone, as it should
+    sh(temp, 'git', ['-c', 'core.autocrlf=false', 'clone', '-q', '--config', 'core.autocrlf=false', repo, lr]);
     const lp = spawnSync(process.execPath, [path.join(lr, 'harness', 'bin', 'precheck.mjs'), '--no-send', 'check:unit', 'check:other'], { cwd: lr, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '2' }) });
     const lrun = (() => { try { return JSON.parse(fs.readFileSync(path.join(lr, '.harness', 'runs.jsonl'), 'utf8').trim().split('\n').pop()); } catch (err) { return {}; } })();
     check('lanes: two suites side by side on a clean checkout, rows in picked order, the lane worktrees gone after (P-41)', lp.status === 0 && /lanes: up to 2 suites at once/.test(lp.stdout) && /starts in lane 1/.test(lp.stdout)

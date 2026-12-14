@@ -52,6 +52,7 @@ mod watch;
 mod record;
 mod movepc;
 mod desktop_part;
+mod preflight;
 pub mod workspace;
 
 use serde::Serialize;
@@ -601,7 +602,16 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
             let c = missions::for_setup(&ws, &job.project)?;
             mission_save(&app, &c.id)?;
         }
-        let r = engine::setup(&node, &kit, &ws, &job)?;
+        // Each step the engine starts or finishes goes to the window at once (setup-progress), so the owner sees what
+        // runs now (Goliath, 2026-12-14: "It just sits there and nothing shows").
+        let a2 = app.clone();
+        let live: engine::Live = Box::new(move |l: &str| {
+            let Some(rest) = l.strip_prefix("@@") else { return };
+            let Some((kind, body)) = rest.split_once(' ') else { return };
+            if !matches!(kind, "step" | "did" | "tick") || body.len() > 4000 { return; }
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) { use tauri::Emitter; let _ = a2.emit_to("main", "setup-progress", serde_json::json!({ "kind": kind, "at": v })); }
+        });
+        let r = engine::setup(&node, &kit, &ws, &job, Some(live))?;
         // The kit's install writes harness.config.json; a mission whose stack check is already in place gets
         // check:stack into its suites now too (adding it again changes nothing).
         let target = ws.project()?;
@@ -617,6 +627,60 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
     })
     .await
     .map_err(|e| format!("the setup stopped: {e}"))?
+}
+
+/// The setup page's preflight (preflight.rs): Git, a workspace that takes files, free space, OneDrive and path length,
+/// each with the fix the app offers. Read only; no argument.
+#[tauri::command]
+async fn setup_preflight(app: tauri::AppHandle) -> Result<Vec<preflight::Check>, String> {
+    let ws = workspace_root(&app)?;
+    let m = app.state::<MonitorState>().inner().clone();
+    let ws2 = ws.clone();
+    let drive = with_monitor(m, move |x| x.drive_space(&ws2).drive).ok().flatten();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (git, winget, ok) = (preflight::git_version(), preflight::winget_here(), preflight::writable(&ws));
+        preflight::checks(&ws, git, winget, ok, drive.as_ref().map(|d| d.free), drive.as_ref().map(|d| d.level.as_str()))
+    }).await.map_err(|e| format!("the check stopped: {e}"))
+}
+
+/// Installs Git with winget (Windows' own package manager, the winget source, Git's own package id Git.Git) after a
+/// fresh 2FA Auth Code when the vault exists. Fixed arguments only; the page passes the code and nothing else. Then the
+/// app finds Git where its installer puts it, so setup goes on without a restart.
+#[tauri::command]
+async fn setup_fix_git(lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    if !cfg!(windows) { return Err("Installing Git for you works on Windows; install it with your system's package manager.".into()); }
+    if preflight::git_version().is_some() { return Ok("Git is already here.".into()); }
+    vault_job(v, move |v| if v.status().exists { v.step_up_as(&code, "setup_fix_git") } else { Ok(()) }).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut c = std::process::Command::new("winget");
+        c.args(["install", "--id", "Git.Git", "--exact", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]);
+        let (code, out) = keyhand::run_child(c, &[], std::time::Duration::from_secs(15 * 60))?;
+        if preflight::git_version().is_none() {
+            for d in [std::env::var_os("ProgramFiles"), std::env::var_os("LOCALAPPDATA").map(|l| std::path::PathBuf::from(l).join("Programs").into_os_string())].into_iter().flatten() {
+                let cmd = std::path::PathBuf::from(d).join("Git").join("cmd");
+                if cmd.join("git.exe").is_file() {
+                    let path = std::env::var_os("PATH").unwrap_or_default();
+                    let mut parts: Vec<std::path::PathBuf> = std::env::split_paths(&path).collect();
+                    parts.insert(0, cmd);
+                    if let Ok(joined) = std::env::join_paths(parts) { std::env::set_var("PATH", joined); }
+                    break;
+                }
+            }
+        }
+        match preflight::git_version() {
+            Some(ver) => Ok(format!("Git is installed ({ver}).")),
+            None => Err(format!("winget could not install Git (exit {code}). Press Open the Git download page and install it yourself. winget said: {}", out.lines().rev().take(3).collect::<Vec<_>>().join(" / "))),
+        }
+    }).await.map_err(|e| format!("the install stopped: {e}"))?
+}
+
+/// Opens a fixed page for a setup fix: "git" is Git's Windows download page. No address comes from the page.
+#[tauri::command]
+fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = match which.as_str() { "git" => "https://git-scm.com/downloads/win", _ => return Err("unknown page".into()) };
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
 
 /// A workspace folder the user picked and has not confirmed yet. Only the app's own folder dialog fills it.
@@ -4444,7 +4508,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, signing_key_status, signing_key_make, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,

@@ -1402,6 +1402,12 @@ body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 .wiz__bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; margin: 10px 0; }
 .wiz__bar span { display: block; height: 100%; width: 30%; background: linear-gradient(90deg, #2fa8c8, #9a86f5); animation: wizbar 1.4s ease-in-out infinite; }
 @keyframes wizbar { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.wiz__bar--steps span { width: 4%; animation: none; transition: width .4s ease; }
+.wiz__now { margin: 4px 0 0; }
+.wiz__pre { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.wiz__pre li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wiz__pre-stop { color: #ff9aa9; }
+.wiz__pre-warn { color: #f4c56a; }
 .wiz__did { margin: 8px 0; padding-left: 20px; }
 .wiz__did .bad { color: #ff9aa9; }
 .wiz__status { margin-top: 10px; }

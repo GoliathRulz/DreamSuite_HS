@@ -720,7 +720,10 @@
       setState('ok', 'Engine running');
       const done = s.steps.filter((x) => x.state === 'done').length;
       // Your AI roles are optional (Goliath, 2026-12-13: only the security steps are the owner's): they never hold setup up.
-      const all = s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai');
+      // The owner may use the app while only a failed proof is left (wizard.js proofLater); a later pass clears it.
+      const later = (() => { try { return localStorage.getItem('ds.proofLater') === '1'; } catch (e) { return false; } })();
+      if (later && s.steps.some((x) => x.id === 'proof' && x.state === 'done')) { try { localStorage.removeItem('ds.proofLater'); } catch (e) { /* nothing kept */ } }
+      const all = s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
       $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
       // Update before setup: once a run, while setup is left, the newest signed versions install first (Goliath,

@@ -58,6 +58,14 @@ fn run_for(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duratio
 
 /// Runs a program like run_for, but hands back its output whether it passed or not: (passed, stdout, stderr, status).
 fn run_out(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duration) -> Result<(bool, String, String, String), String> {
+    run_live(program, args, cwd, limit, None)
+}
+
+/// A line the engine prints on its error stream as it works, handed over at once (setup progress).
+pub type Live = Box<dyn Fn(&str) + Send + 'static>;
+
+/// Runs a program like run_out, handing each error-stream line to live as it comes, when given.
+fn run_live(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duration, live: Option<Live>) -> Result<(bool, String, String, String), String> {
     let mut cmd = Command::new(program);
     cmd.args(args).current_dir(cwd).env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     for k in KEEP_ENV {
@@ -77,7 +85,21 @@ fn run_out(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duratio
     // otherwise block the program and run it into the time limit.
     let drain = |p: Option<Box<dyn Read + Send>>| std::thread::spawn(move || { let mut b = Vec::new(); if let Some(mut r) = p { let _ = r.read_to_end(&mut b); } b });
     let out_t = drain(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
-    let err_t = drain(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let err_pipe = child.stderr.take();
+    let err_t = std::thread::spawn(move || {
+        let mut all = Vec::new();
+        if let Some(r) = err_pipe {
+            use std::io::BufRead;
+            let mut br = std::io::BufReader::new(r);
+            let mut line = Vec::new();
+            while br.read_until(b'\n', &mut line).map(|n| n > 0).unwrap_or(false) {
+                if let Some(f) = live.as_ref() { f(String::from_utf8_lossy(&line).trim_end()); }
+                all.extend_from_slice(&line);
+                line.clear();
+            }
+        }
+        all
+    });
     let started = Instant::now();
     loop {
         match child.try_wait().map_err(|e| e.to_string())? {
@@ -199,18 +221,20 @@ pub struct SetupStep { pub id: String, pub state: String, pub title: String, pub
 pub struct SetupResult { pub did: Vec<Did>, pub steps: Vec<SetupStep> }
 
 /// Does the kit's setup steps in the workspace's project folder, after the kit passes its manifest check.
-pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob) -> Result<SetupResult, String> {
+pub fn setup(node: &Path, kit: &Path, ws: &Workspace, job: &SetupJob, live: Option<Live>) -> Result<SetupResult, String> {
     job.check()?;
     let kit = dunce::simplified(kit);
     manifest::verify(kit)?;
     let target = ws.project()?;
     let job_json = serde_json::to_string(&SetupJob { project: job.project.trim().to_string(), ..job.clone() }).map_err(|e| e.to_string())?;
-    let out = run_for(
+    let (ok, out, err, status) = run_live(
         node,
         &["--input-type=module".as_ref(), "-e".as_ref(), SETUP_AUTO.as_ref(), kit.as_os_str(), target.as_os_str(), job_json.as_ref()],
         ws.root(),
         SETUP_LIMIT,
+        live,
     )?;
+    if !ok { return Err(format!("the engine stopped with {status}: {}", err.lines().filter(|l| !l.starts_with("@@")).collect::<Vec<_>>().join("\n").trim())); }
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the setup gave no answer")?;
     serde_json::from_str(line).map_err(|e| format!("the setup's answer could not be read: {e}"))
 }
@@ -571,8 +595,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
         for _ in 0..2 {
-            let r = setup(&node, &kit, &ws, &job()).unwrap();
+            let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+            let s2 = seen.clone();
+            let r = setup(&node, &kit, &ws, &job(), Some(Box::new(move |l: &str| s2.lock().unwrap().push(l.to_string())))).unwrap();
             assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
+            // each step the setup starts and finishes reaches the window as it happens (setup progress)
+            let lines = seen.lock().unwrap().clone();
+            assert!(lines.iter().any(|l| l.starts_with("@@step {\"id\":\"install\"")) && lines.iter().any(|l| l.starts_with("@@did {\"id\":\"runner\"")), "{lines:?}");
             for id in ["machine", "install", "project", "tiles", "runner"] {
                 assert_eq!(r.steps.iter().find(|s| s.id == id).map(|s| s.state.as_str()), Some("done"), "{id}");
             }
@@ -630,7 +659,7 @@ mod tests {
         }
         // 1 Set it up, as the button does: every step it does comes back done.
         let job = SetupJob { project: "Hello Harness".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false, github: false };
-        let r = setup(&node, &kit, &ws, &job).unwrap();
+        let r = setup(&node, &kit, &ws, &job, None).unwrap();
         assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
         for id in ["machine", "install", "project", "tiles", "runner"] {
             assert_eq!(r.steps.iter().find(|s| s.id == id).map(|s| s.state.as_str()), Some("done"), "{id}: {:?}", r.steps);
@@ -698,7 +727,7 @@ mod tests {
         let (_, art) = crate::starters_gen::STARTER_ART.iter().find(|(k, _)| *k == "dream-street").unwrap();
         for (rel, b) in art.iter() { let f = target.join(rel); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(&f, b).unwrap(); }
         let job = SetupJob { project: "Dream Street".into(), branch: "main".into(), marker: "".into(), runner: "local".into(), proof: false, github: false };
-        let r = setup(&node, &kit, &ws, &job).unwrap();
+        let r = setup(&node, &kit, &ws, &job, None).unwrap();
         assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
         assert!(std::fs::read_to_string(target.join("package.json")).unwrap().contains("harness:check"));
         // The device review is set up (the game has a screen); it needs a browser, which a build machine may not have,
@@ -796,7 +825,7 @@ mod tests {
         std::fs::create_dir_all(target.join("public")).unwrap();
         std::fs::write(target.join("public").join("index.html"), "<!doctype html><title>My App</title>").unwrap();
         for round in 0..2 {
-            let r = setup(&node, &kit, &ws, &job()).unwrap();
+            let r = setup(&node, &kit, &ws, &job(), None).unwrap();
             assert!(r.did.iter().all(|d| d.ok), "{:?}", r.did);
             assert_eq!(r.steps.iter().find(|s| s.id == "devices").map(|s| s.state.as_str()), Some("done"));
             assert_eq!(r.did.iter().any(|d| d.id == "devices"), round == 0, "{:?}", r.did);

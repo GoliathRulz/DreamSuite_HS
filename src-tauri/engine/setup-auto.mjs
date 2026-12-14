@@ -39,7 +39,13 @@ function call(method, url, body) {
 }
 
 const did = [];
-const note = (id, ok, what) => did.push({ id, ok, what });
+// Progress for the window (lib.rs setup_run passes @@ lines on as setup-progress): the step starting now, each step's
+// result as it lands, and a tick every 5 seconds while the proof runs. Never a key or a password: titles and results only.
+const TITLES = { machine: 'This machine', install: 'Install the kit', project: 'Your project', tiles: 'The Admin\'s tiles', runner: 'Where the checks run', devices: 'Device review', github: 'GitHub\'s settings', proof: 'The proof' };
+const PLAN = ['machine', 'install', 'project', 'tiles', 'runner', 'devices'].concat(job.github ? ['github'] : [], job.proof ? ['proof'] : []);
+const say = (kind, v) => { try { process.stderr.write('@@' + kind + ' ' + JSON.stringify(v) + '\n'); } catch (err) { /* the window only misses a line */ } };
+const step = (id) => say('step', { id, title: TITLES[id] || id, n: PLAN.indexOf(id) + 1, of: PLAN.length });
+const note = (id, ok, what) => { did.push({ id, ok, what }); say('did', { id, ok, what, n: PLAN.indexOf(id) + 1, of: PLAN.length }); };
 const why = (r) => (r.body && (r.body.detail || r.body.reason)) || ('status ' + r.status);
 
 const open = await call('POST', '/api/open', { code: app.code });
@@ -48,26 +54,34 @@ if (!m) { note('open', false, 'the kit\'s setup did not open'); finish(); }
 cookie = 'hs=' + m[1];
 
 // 1 This machine: the project folder must be a git repository. A new one is made here, on the branch the user named.
+step('machine');
 if (!fs.existsSync(path.join(target, '.git'))) {
   fs.mkdirSync(target, { recursive: true });
   const g = spawnSync('git', ['init', '-b', job.branch], { cwd: target, encoding: 'utf8' });
   if (g.error) { note('machine', false, 'Git is not installed. Install it from https://git-scm.com, then press Set it up again.'); finish(); }
   note('machine', g.status === 0, g.status === 0 ? 'made a new git repository on ' + job.branch : 'git init failed: ' + String(g.stderr).trim());
   if (g.status !== 0) finish();
+  // The kit's checks hold every file to the bytes committed (LF); Git for Windows turns core.autocrlf on, which would
+  // convert them in every clone. This repository keeps the bytes as they are (Goliath's Windows setup, 2026-12-14).
+  spawnSync('git', ['config', 'core.autocrlf', 'false'], { cwd: target, encoding: 'utf8' });
 }
 // 2 Install the kit (the kit refuses a downgrade itself).
+step('install');
 let r = await call('POST', '/api/install', { dry: false });
 note('install', r.status === 200, r.status === 200 ? 'installed ' + ((r.body.done || []).length) + ' files' : why(r));
 if (r.status !== 200) finish();
 // 3 The project.
+step('project');
 r = await call('POST', '/api/project', { project: job.project, branch: job.branch, marker: job.marker || '' });
 note('project', r.status === 200, r.status === 200 ? 'named "' + job.project + '" on ' + job.branch : why(r));
 // 4 The Admin's tiles: every tile that is ready, unless the user already chose.
 if (!fs.existsSync(path.join(target, 'admin.tiles.json'))) {
+  step('tiles');
   r = await call('POST', '/api/tiles', { on: KIT_TILES.filter((t) => t.ready).map((t) => t.id) });
   note('tiles', r.status === 200, r.status === 200 ? 'every ready tile on' : why(r));
 }
 // 6 Where the checks run.
+step('runner');
 r = await call('POST', '/api/runner', { runner: job.runner });
 note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner : why(r));
 // 9 Device review (kit 2.4.0 and later): a project with pages gets the device size walk as its check:devices suite, so
@@ -78,6 +92,7 @@ note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner 
   try { list = steps(target); } catch (err) { list = []; }
   const dv = list.find((s) => s.id === 'devices');
   if (dv && dv.state === 'todo') {
+    step('devices');
     r = await call('POST', '/api/devices', {});
     note('devices', r.status === 200, r.status === 200 ? 'device review set up: ' + ((r.body.done || []).join(', ') || 'already there') + '; it needs Playwright\'s Chromium once: ' + r.body.needs : why(r));
   }
@@ -85,14 +100,43 @@ note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner 
 // 9b GitHub's four settings, when the owner says in the setup wizard that each is made (the kit's own "I set all four";
 // the settings live on github.com, where only the owner can make them).
 if (job.github) {
+  step('github');
   r = await call('POST', '/api/github', {});
   note('github', r.status === 200, r.status === 200 ? 'GitHub\'s four settings marked made' : why(r));
 }
 // 10 The proof: the kit's own selftest, when asked for.
 if (job.proof) {
+  step('proof');
+  const t0 = Date.now();
+  const tick = setInterval(() => say('tick', { id: 'proof', secs: Math.round((Date.now() - t0) / 1000) }), 5000);
   r = await call('POST', '/api/proof', {});
-  const passed = r.status === 200 && r.body && r.body.passed;
-  note('proof', !!passed, passed ? 'the selftest passed' : r.status === 200 ? 'the selftest failed: ' + proofWhy(r.body.tail) : why(r));
+  let passed = r.status === 200 && r.body && r.body.passed;
+  let detail = passed ? 'the selftest passed' : r.status === 200 ? 'the selftest failed: ' + proofWhy(r.body.tail) : why(r);
+  // SELF-REPAIR (Goliath, 2026-12-14: "the system should try to fix the issue if there is one or propose a path"):
+  // a failed proof is fixed where the fix is known and safe, then run once more in full, so every failed check is
+  // named (the kit hands back only the last 40 lines). Nothing is loosened: the proof passes only when the kit's
+  // own selftest passes.
+  if (!passed && r.status === 200) {
+    const fixed = [];
+    if (/checkout converted committed LF bytes/.test(String(r.body.tail))) {
+      const c = spawnSync('git', ['config', 'core.autocrlf', 'false'], { cwd: target, encoding: 'utf8' });
+      if (c.status === 0) fixed.push('set this repository to keep its files\' line endings as committed');
+    }
+    say('step', { id: 'proof', title: 'The proof, checked again in full', n: PLAN.indexOf('proof') + 1, of: PLAN.length });
+    const full = spawnSync(process.execPath, [path.join('harness', 'selftest', 'run.mjs')], { cwd: target, encoding: 'utf8', timeout: 15 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
+    const all = String(full.stdout || '') + String(full.stderr || '');
+    if (full.status === 0) {
+      r = await call('POST', '/api/proof', {});
+      passed = r.status === 200 && r.body && r.body.passed;
+      detail = passed ? 'the selftest passed on the second run' + (fixed.length ? ' after the app ' + fixed.join(' and ') : '') : 'the selftest passed once and failed once: ' + proofWhy(r.body && r.body.tail);
+    } else {
+      const fails = all.split('\n').map((l) => l.trim()).filter((l) => /^FAIL /.test(l)).map((l) => l.slice(5, 200));
+      const count = (all.match(/(\d+) passed, (\d+) failed/) || []);
+      detail = 'the selftest failed' + (count[2] ? ' (' + count[2] + ' of ' + (Number(count[1]) + Number(count[2])) + ' checks)' : '') + ': ' + (fails.length ? fails.slice(0, 6).join(' / ') : proofWhy(all.slice(-4000)));
+    }
+  }
+  clearInterval(tick);
+  note('proof', !!passed, detail);
 }
 finish();
 
