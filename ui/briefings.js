@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "9768c75e69f15e40c16316009acc340160be39fa",
+  "sections": {
+   "Summary": "Work in progress since v0.1.64.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Nothing yet.",
+   "How it was validated": "- Not yet.",
+   "Quality check": "- Not yet.",
+   "Known issues": "- None recorded yet."
+  }
+ },
+ {
+  "file": "v0.1.64.md",
+  "version": "0.1.64",
+  "date": "2026-12-14",
+  "codename": "Guided Tour",
   "base": "97db9cd2f79dff42515268f37eadbafe2dfedea1",
   "sections": {
    "Summary": "The first start now opens with a tour: Samantha and the robot show the real screens filled with a pretend project, then the setup wizard takes over.",
