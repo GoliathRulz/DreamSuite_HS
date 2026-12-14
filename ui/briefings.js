@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "96147c33d058987d3d2e45b4a0760ddd0b87f284",
+  "sections": {
+   "Summary": "Nothing yet since 0.1.73.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Nothing yet.",
+   "How it was validated": "- Nothing yet.",
+   "Quality check": "- Nothing yet.",
+   "Known issues": "- Windows hand checks of 0.1.73 owed (Goliath's clean install)."
+  }
+ },
+ {
+  "file": "v0.1.73.md",
+  "version": "0.1.73",
+  "date": "2026-12-14",
+  "codename": "Full House",
   "base": "2c388f3a6629f6d7a0643b417be05596503278fd",
   "sections": {
    "Summary": "Backups get their safety net: a sealed copy on another drive after every backup, a weekly test restore of the newest\nbackup, and a recovery sheet that opens your backups even if the vault is ever lost. The Crew tab also shows what each\nMission's agents cost in time, tokens and dollars, live sites are watched after a deploy, every 2FA approval can be\nexported, and the whole setup moves to a new PC in one sealed file.",
