@@ -158,6 +158,26 @@ export function keepHere(picked, book, state, fp, now, freshHours, always) {
   return keepChoose(picked, [{ fingerprint: fp, suites: usable }], state, fp, now, freshHours, always);
 }
 
+/**
+ * WHY NO PASS HERE IS KEPT, SAID ONCE (rule P-4): a pass under freshHours old made under another identity (another
+ * Node, Chrome or key file) is never kept, and a run that ran everything for that reason said nothing, so its owner
+ * asked whether a keep was lost. Returns { suites, parts: [[part, count]] }, most common first, or null. It only says.
+ */
+export function keepLost(picked, book, fp, now, freshHours = 24, always = new Set()) {
+  if (!fp) return null;
+  const parts = new Map();
+  let suites = 0;
+  for (const s of picked) {
+    const e = book && book[s];
+    if (always.has(s) || !e || e.result !== 'pass' || !e.fp || now - Date.parse(e.at || 0) >= freshHours * 3600e3 || sameFingerprint(e.fp, fp)) continue;
+    const differ = [...new Set(Object.keys(fp).concat(Object.keys(e.fp)))].filter((k) => JSON.stringify(e.fp[k]) !== JSON.stringify(fp[k]));
+    if (!differ.length) continue;
+    suites++;
+    for (const k of differ) parts.set(k, (parts.get(k) || 0) + 1);
+  }
+  return suites ? { suites, parts: [...parts].sort((a, b) => b[1] - a[1]) } : null;
+}
+
 export function readBook(home) {
   try { const b = JSON.parse(fs.readFileSync(path.join(home, 'local-map.json'), 'utf8')); return b && b.v === 1 && b.suites ? b.suites : {}; } catch (err) { return {}; }
 }
@@ -425,6 +445,8 @@ async function main() {
     const kept = keep.reused;
     const how = o.all ? 'every suite' : byChange && !(nowState && baseState) ? 'every suite, as there is nothing to compare with' : o.only.length ? 'the named suites' : 'the suites that read what the ' + changed.length + ' changed file' + (changed.length === 1 ? '' : 's') + ' touched (against ' + base + '), and the alwaysRun suites';
     console.log('[harness] ' + picked.length + ' of ' + list.length + ' suites: ' + how + '.' + (kept.size ? ' ' + kept.size + ' of them keep a pass from this machine (every file they read unchanged), so ' + (picked.length - kept.size) + ' run.' : ''));
+    const lost = byChange && o.keep && fp ? keepLost(picked.map((p) => p.s).filter((s) => !kept.has(s)), book, fp, Date.now(), config.freshHours, strict) : null;
+    if (lost) console.log('[harness] ' + lost.suites + ' suite(s) passed here lately under another identity, so none of those passes is kept: ' + lost.parts.map(([w, n]) => w + ' (' + n + ')').join(', ') + '. It runs them once and keeps from this run on.');
     if (o.why || o.dry) for (const p of picked) console.log('  ' + p.s.padEnd(28) + ' ' + (kept.has(p.s) ? 'kept: passed here at ' + String(kept.get(p.s).at).slice(0, 16).replace('T', ' ') + 'Z, every file it read unchanged' : p.why));
     if (o.dry) return 0;
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-crew-view"
+description = "Enables the crew_view command without any pre-configured scope."
+commands.allow = ["crew_view"]
+
+[[permission]]
+identifier = "deny-crew-view"
+description = "Denies the crew_view command without any pre-configured scope."
+commands.deny = ["crew_view"]

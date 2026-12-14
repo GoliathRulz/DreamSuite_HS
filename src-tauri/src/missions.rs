@@ -49,6 +49,10 @@ pub struct Card {
     /// reserves a block of ten in the dynamic range 49152 to 65535 (RFC 6335), so no two missions clash.
     #[serde(default)]
     pub ports: u16,
+    /// The crew: which AI agent does each role (crew.rs ROLES to an agent id), set on the Missions screen's Crew tab
+    /// (Goliath's card pick 2026-12-14, "Approve, build step 1").
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub crew: std::collections::BTreeMap<String, String>,
 }
 
 /// The first block starts here (a round number inside the dynamic range, RFC 6335 section 6).
@@ -454,6 +458,19 @@ pub fn set_purpose(ws: &Workspace, id: &str, purpose: &str) -> Result<Card, Stri
     Ok(c)
 }
 
+/// The card of the mission in `dir`, when `dir` is a real mission folder.
+pub fn card_at(dir: &Path) -> Option<Card> { card_in(dir) }
+
+/// Saves who does one crew role (an empty agent clears it); the role and agent were checked by crew.rs.
+pub fn set_crew(ws: &Workspace, id: &str, role: &str, agent: &str) -> Result<Card, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    if agent.is_empty() { c.crew.remove(role); } else { c.crew.insert(role.to_string(), agent.to_string()); }
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
 /// Records the owner's approval of the start-up, only once every other start-up step is done.
 pub fn approve(ws: &Workspace, id: &str) -> Result<Card, String> {
     if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
@@ -552,7 +569,7 @@ fn new_card(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<(Ca
     };
     let taken: Vec<u16> = cards(ws)?.iter().map(|c| c.ports).collect();
     let ports = free_block(&taken)?;
-    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0, ports }, dir))
+    Ok((Card { id, name, purpose, status: active(), created: now(), repo, approved: false, approved_at: 0, shape: None, stack: vec![], stack_at: 0, ports, crew: Default::default() }, dir))
 }
 
 /// The files of one starter project, or None for "blank" (and for a kind that does not exist).

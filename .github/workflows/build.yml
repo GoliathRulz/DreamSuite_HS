@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Publish the installer as a GitHub prerelease (keeps the newest two)
+        description: Publish the installer as the Latest GitHub release (keeps the newest two)
         type: boolean
         default: true
       build:
@@ -70,9 +70,9 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe.sig
           retention-days: 3
 
-  # Publishes the installer as a prerelease so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
+  # Publishes the installer as the Latest release so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
   # old links after it has been replaced by 2 releases"). Only this job can write, and only releases: it keeps the
-  # newest two of its own (prereleases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
+  # newest two of its own (releases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
   # touched.
   release:
     needs: windows
@@ -96,7 +96,7 @@ jobs:
         with:
           name: dreamsuite-windows-unsigned
           path: out
-      - name: Publish the prerelease
+      - name: Publish the release
         run: |
           set -euo pipefail
           base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
@@ -126,7 +126,9 @@ jobs:
             echo
             echo "Only the newest two test builds are kept."
           } > notes.md
-          gh release create "$tag" "$asset" "${asset}.sig" --prerelease --target "$GITHUB_SHA" \
+          # Marked Latest (Goliath, 2026-12-14: the README always links the newest install), so the fixed address
+          # /releases/latest opens it; the updater feed below stays a prerelease and is never Latest.
+          gh release create "$tag" "$asset" "${asset}.sig" --latest --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (test build)" --notes-file notes.md
           # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
           # its address and its signature (the app refuses it unless the signature matches the owner's key).
@@ -140,8 +142,8 @@ jobs:
       - name: Keep the newest two test builds
         run: |
           set -euo pipefail
-          gh release list --limit 100 --json tagName,createdAt,isPrerelease \
-            --jq '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[].tagName' \
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
             | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +3 \
             | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
 

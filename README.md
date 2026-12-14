@@ -4,6 +4,15 @@ The Harness Kit as one secure desktop app: a guided setup, an encrypted key vaul
 folder it never leaves, one connection point for Claude Code, Codex or LM Studio, and an animated dashboard of the
 whole delivery line.
 
+## Download
+
+**[Get the newest DreamSuite Harness Studio](https://github.com/GoliathRulz/DreamSuite_HS/releases/latest)**: the
+release page of the newest build. Under Assets, the `_x64-setup.exe` is the Windows installer, and Source code (zip)
+is the whole project at that build. This link never changes: every build is published as the Latest release, and only
+the newest two are kept. Test builds are not code signed yet, so Windows may warn (see
+[docs/CODE-SIGNING-POLICY.md](docs/CODE-SIGNING-POLICY.md)). Once installed, the app updates itself from the signed
+feed.
+
 **Status: Phase 0 (private).** The window starts the bundled kit engine with the bundled Node, checks every kit file
 against its manifest first, and shows where setup stands. The approved plan is
 [docs/PLAN.md](docs/PLAN.md); what Phase 0 must prove is [docs/PHASE-0.md](docs/PHASE-0.md).

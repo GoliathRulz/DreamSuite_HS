@@ -414,6 +414,14 @@ try {
       && PC.laneCount({ lanes: 2 }, 28, { HARNESS_LANES: '1' }, 'linux') === 2 && PC.laneCount({}, 28, { HARNESS_LANES: '1' }, 'linux') === 1 && PC.laneCount({}, 28, { HARNESS_LANES: '9' }, 'linux') === 4);
     fs.rmSync(lr, { recursive: true, force: true });
   }
+  {
+    // a pass lost to another identity is named once, by the part that differs (P-36); a match, an old pass or an always-run suite is not counted
+    const fpA = { schema: 2, complete: true, node: 'v1', keys: 'k1' }, fpB = { schema: 2, complete: true, node: 'v2', keys: 'k1' };
+    const at = new Date(Date.now() - 3600e3).toISOString(), old = new Date(Date.now() - 48 * 3600e3).toISOString();
+    const bk = { 'check:a': { result: 'pass', at, fp: fpA }, 'check:b': { result: 'pass', at, fp: fpB }, 'check:c': { result: 'pass', at: old, fp: fpA }, 'check:s': { result: 'pass', at, fp: fpA } };
+    const kl = PC.keepLost(['check:a', 'check:b', 'check:c', 'check:s'], bk, fpB, Date.now(), 24, new Set(['check:s']));
+    check('a run that keeps no pass because the identity changed names the part (P-4)', kl && kl.suites === 1 && kl.parts[0][0] === 'node' && PC.keepLost(['check:b'], bk, fpB, Date.now(), 24) === null, JSON.stringify(kl));
+  }
   // Keep a real candidate delta: selection must still include unit before testing proof reuse.
   fs.appendFileSync(path.join(repo, 'src', 'a.js'), '\n// candidate delta\n');
   const pre = (args, env) => spawnSync(process.execPath, [path.join(repo, 'harness', 'bin', 'precheck.mjs'), '--no-send', '--base', 'base'].concat(args || []), { cwd: repo, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '1' }, env || {}) });
@@ -510,7 +518,7 @@ try {
     // WHAT A SUITE COSTS (LESSONS.md P-26): the meter counts a tree from when it starts, a process born later in full, and
     // never the watcher itself; budgets come from three runs; faults name the budget or the threads; slots are shared.
     const C = await import('../bin/suite-cost.mjs');
-    ok(JSON.stringify(C.parseStat('42 (a b) c) S 7 1 1 0 -1 0 0 0 0 0 150 50 0 0')) === '{"pid":42,"ppid":7,"cpu":200,"kids":0}', 'a stat line with a ") " in its name is read from its last ")"');
+    ok(JSON.stringify(C.parseStat('42 (a b) c) S 7 1 1 0 -1 0 0 0 0 0 150 50 0 0 20 0 1 0 777')) === '{"pid":42,"ppid":7,"cpu":200,"kids":0,"start":777}', 'a stat line with a ") " in its name is read from its last ")", its start time too');
     const tbl = (rows) => new Map(rows.map(([pid, ppid, cpu, kids = 0]) => [pid, { pid, ppid, cpu, kids }]));
     ok([...C.treeOf(tbl([[1, 0, 0], [2, 1, 0], [3, 2, 0], [4, 9, 0]]), 1)].sort().join() === '1,2,3', 'a tree is its root and everything under it');
     let clock = 0, table = tbl([[10, 1, 500], [11, 10, 300]]);
@@ -563,6 +571,25 @@ try {
         await new Promise((r) => setTimeout(r, 30));
         const sa = await wa.stop(), sb = await wb.stop();
         ok(!sa.busy && sa.other === 0 && sb.busy && sb.other === 11, 'a mid-run watch counts only work outside the run\'s own tree (its suite and its stress) as other work: ' + JSON.stringify([sa, sb]));
+      }
+      {
+        // CI-419 / T-37: a process once in the run's tree stays its own while it lives (Chrome's GPU process left to init as
+        // its browser closes), a reaped child is counted once, a short child whose whole life fell between samples is
+        // counted through its reaper, and a reused pid is never the run's
+        const P = (pid, ppid, cpu, kids = 0, start = pid) => [pid, { pid, ppid, cpu, kids, start }];
+        const tables = [
+          new Map([P(1, 0, 10), P(2, 1, 100), P(3, 2, 500)]),
+          new Map([P(1, 0, 10), P(2, 1, 110), P(3, 2, 600)]),
+          new Map([P(1, 0, 10, 110), P(3, 999, 700), P(999, 0, 0)]),
+          new Map([P(1, 0, 10, 150), P(3, 500, 50, 0, 99), P(500, 0, 0), P(999, 0, 0, 800)]),
+        ];
+        let i = 0;
+        const own = C.ownMeter(1, () => tables[Math.min(i++, tables.length - 1)]);
+        const seen = [own(), own(), own(), own()];
+        let j = 0;
+        const fresh = [1, 2, 3].map(() => C.ownTicks(1, () => tables[j++]));
+        ok(seen.join() === '0,110,210,250' && fresh[1] - fresh[0] === 110 && fresh[2] < fresh[1] && C.ownMeter(7, () => tables[0])() === null,
+          'the run\'s own ticks keep a process that left its tree, count a reaped child once and a reused pid never (read afresh, the tree fell by ' + (fresh[1] - fresh[2]) + '): ' + seen.join());
       }
       ok(C.needsIdleOf('{"suites":["check:a"]}').join() === 'check:a' && C.needsIdleOf('["check:b"]').join() === 'check:b' && C.needsIdleOf('nonsense').length === 0 && C.needsIdleOf(null).length === 0, 'the needs-idle list reads as an object or a list, and nothing from nonsense');
     }

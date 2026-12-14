@@ -22,14 +22,29 @@
 //
 // What it never does: decide anything. An answer is where to read, not a ruling; the lesson itself is the rule.
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-/** The Avalon engine beside the kit (harness/ai/avalon.js); a project may name its own with AVALON_ENGINE. */
-export function engine(file = process.env.AVALON_ENGINE || path.join(HERE, '..', 'ai', 'avalon.js')) { return require(path.resolve(file)); }
+/**
+ * The Avalon engine beside the kit (harness/ai/avalon.js); a project may name its own with AVALON_ENGINE. In a project
+ * whose package.json says "type": "module", Node loads the file as a module, where it has no module.exports (the
+ * engine came back empty and the selftest threw, P-46): the file is then run on its own in a fresh context, where it
+ * hands its API to that context's Avalon, the way it does in a page.
+ */
+export function engine(file = process.env.AVALON_ENGINE || path.join(HERE, '..', 'ai', 'avalon.js')) {
+  const at = path.resolve(file);
+  let m = null;
+  try { m = require(at); } catch (e) { if (e.code !== 'ERR_REQUIRE_ESM') throw e; }
+  if (m && typeof m.build === 'function') return m;
+  const box = {};
+  vm.runInNewContext(fs.readFileSync(at, 'utf8'), box, { filename: at });
+  if (box.Avalon && typeof box.Avalon.build === 'function') return box.Avalon;
+  throw new Error('the Avalon engine at ' + at + ' gave no build(): is it the Avalon kit\'s avalon.js?');
+}
 
 const LESSON = /^- \*\*([A-Z][A-Z0-9]*-\d+)\.\s*(.*?)\*\*\s*(.*)$/;
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;

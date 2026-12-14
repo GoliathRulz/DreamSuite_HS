@@ -28,6 +28,7 @@
   <script src="data.js" defer></script>
   <script src="console.js" defer></script>
   <script src="team.js" defer></script>
+  <script src="crew.js" defer></script>
   <script src="rulestudio.js" defer></script>
   <script src="briefings.js" defer></script>
   <script src="brief.js" defer></script>
@@ -51,6 +52,7 @@
     </div>
     <div class="tb__right">
       <button type="button" class="tb__ask" id="tb-ask" aria-haspopup="dialog" title="Send a message to one of your AI agents, with what you are looking at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ask an agent</span></button>
+      <button type="button" class="go tb__finish" id="tb-finish" hidden>Finish setup</button>
       <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
       <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
@@ -165,7 +167,7 @@
             <div class="needs__head"><img src="mc/helper.webp" alt="" width="56" height="56" class="needs__bot"><h3>What needs you</h3></div>
             <ul class="needs" id="needs"></ul>
           </div>
-          <div class="card">
+          <div class="card upd-card">
             <h3>Updates</h3>
             <div class="updates" id="updates" role="region" aria-label="Updates" aria-live="polite">
               <ul class="updates__list" id="upd-list"></ul>
@@ -189,6 +191,8 @@
         <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
         <!-- Initiate Setup Project (Goliath, 2026-12-13): the guided way, every step done by the app and confirmed. -->
         <div class="next-act ini-cta"><p class="next-act__t"><strong>New here?</strong> Initiate Setup Project asks four quick questions and sets up Dream Street, your test project, by itself: each step shows what it did.</p><button type="button" class="go" id="ini-open">Initiate Setup Project</button></div>
+        <!-- The demo any time (Goliath, 2026-12-14: "do the demo at any point if the user skips it ... in the setup area"). -->
+        <div class="next-act"><p class="next-act__t"><strong>See it first?</strong> Samantha's demo walks every screen with pretend data, so nothing here changes. Setup is still waiting when it ends.</p><button type="button" class="ghost" id="setup-demo">Play the demo</button></div>
         <!-- One next action, picked from where setup stands (usability review, 2026-12-12; built 2026-12-13). -->
         <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
         <dl class="facts">
@@ -737,6 +741,7 @@
           <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
           <button type="button" role="tab" id="mi-t-comms" aria-controls="mi-p-comms" aria-selected="false" tabindex="-1" data-tab="comms">Communication board <span class="tabn" id="mi-n-comms" hidden></span></button>
           <button type="button" role="tab" id="mi-t-carriers" aria-controls="mi-p-carriers" aria-selected="false" tabindex="-1" data-tab="carriers">Carriers</button>
+          <button type="button" role="tab" id="mi-t-crew" aria-controls="mi-p-crew" aria-selected="false" tabindex="-1" data-tab="crew">Crew</button>
         </div>
         <div class="hangar" role="tabpanel" id="mi-p-hangar" aria-labelledby="mi-t-hangar">
           <div class="hangar__bot" id="mi-bot">
@@ -866,6 +871,18 @@
         </div>
         <!-- CARRIERS (Goliath, 2026-12-13: "proper grouping of PRs and conflict management/resolution ... as a standard";
              kit P-43, RHE P-17): the mission's own kit plans carriers A, B ... from its pull requests, reading git only. -->
+        <!-- THE CREW (Goliath's card pick 2026-12-14, "Approve, build step 1"; 4:52 AM: "works as much as possible with
+             buttons ... a switch ... to code mode"): who does each role on this Mission, the job running now, the last
+             jobs. Buttons only; Code mode shows the exact commands and the agents' raw output. Drawn by ui/crew.js. -->
+        <div class="card comms crew" role="tabpanel" id="mi-p-crew" aria-labelledby="mi-t-crew" tabindex="0" hidden>
+          <div class="launch__head"><h3>Crew</h3><label class="crew__mode"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
+          <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
+          <div id="crew-live"></div>
+          <div class="crew__roles" id="crew-roles"></div>
+          <h4>Last jobs</h4>
+          <ol class="crew__jobs" id="crew-jobs"></ol>
+          <p class="hint" role="status" id="crew-msg"></p>
+        </div>
         <div class="card comms" role="tabpanel" id="mi-p-carriers" aria-labelledby="mi-t-carriers" tabindex="0" hidden>
           <div class="launch__head"><h3>Carriers</h3><span class="launch__n" id="cr-next"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
           <p class="tl">In short: ready pull requests land together as one carrier, conflicts settled first.</p>

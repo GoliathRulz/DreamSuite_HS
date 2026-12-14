@@ -115,6 +115,14 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts; else echo "no package-lock.json: nothing to install"; fi
 
+      # The device review (check:devices) drives a real browser: npm ci installs Playwright but not its browser, so the
+      # suite failed with "Executable doesn't exist" (found by Dream Street's first gate run, LESSONS.md P-45).
+      - name: Browser for the device review (when the project has one)
+        if: steps.same.outputs.skip != 'true'
+        shell: bash
+        run: |
+          if grep -q '"check:devices"' package.json && [ -d node_modules/playwright ]; then npx --no-install playwright install --with-deps chromium; else echo "no device review here"; fi
+
       # TEST WHAT WILL LAND (LESSONS.md P-34): a pull request's run checks out the host's test merge as it stood when the
       # event fired; labelled right after another merge, that test merge is still on the older default branch. This step
       # waits up to 3 minutes for the rebuilt test merge on the branch's head and checks it out, never a newer head of

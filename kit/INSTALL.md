@@ -148,6 +148,10 @@ rename its folder to `harness/`; run the desk with `node harness/amazing3d/desk.
 **An older Amazing3D already on a server.** Use the Amazing3D upgrade download instead: it holds the newest rules and
 art audit, the newer Amazing3D parts (the self-run loop and dashboard, sound and effects, the picture decoder) under
 `kit/`, and an `UPGRADE.md` that the server's AI agent follows step by step.
+8. A newer Amazing3D than this kit carries: the public Amazing3D repository on GitHub publishes the same
+   `amazing3d/` folder by signed tag (`vX.Y.Z`, with `SHA256SUMS` and its minisign signature `SHA256SUMS.sig` on each
+   release) and the art checks in `checks/`. Take a tag, check every file against `SHA256SUMS`, and copy `amazing3d/`
+   over `harness/amazing3d/` whole (its README, "Updates and releases").
 
 ## 7. RHE: the Reactor and requirements channels
 

@@ -16,7 +16,7 @@
  * It needs Node 18+ and Playwright's Chromium:  npm i -D playwright  and  npx playwright install chromium
  * (or PLAYWRIGHT_MODULE=<path to playwright>, CHROMIUM_PATH=<a Chrome or Chromium binary>).
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -107,8 +107,9 @@ function serve(folder) {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let f = resolve(join(root, p));
     if (!f.startsWith(root)) { res.writeHead(403); res.end(); return; }
-    if (existsSync(f) && !f.includes('.') && existsSync(join(f, 'index.html'))) f = join(f, 'index.html');
-    if (p.endsWith('/')) f = join(f, 'index.html');
+    // A folder (the site's root "/" included) serves its index.html, once: "/" used to become index.html/index.html
+    // and answer 404, so every project whose screens start at "/" failed its device review (found by Dream Street).
+    if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
     try { const body = readFileSync(f); res.writeHead(200, { 'content-type': types[f.slice(f.lastIndexOf('.'))] || 'application/octet-stream' }); res.end(body); }
     catch (e) { res.writeHead(404); res.end('not found'); }
   });
@@ -300,6 +301,16 @@ async function selftest(opts) {
   const checks = [];
   const t = (name, ok) => { checks.push({ name, ok }); console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}`); };
   console.log('\nselftest\n');
+  // The review's own server: the site root and a folder each serve their index.html (LESSONS.md P-45).
+  const site = join(out, 'site');
+  mkdirSync(join(site, 'sub'), { recursive: true });
+  writeFileSync(join(site, 'index.html'), 'root page'); writeFileSync(join(site, 'sub', 'index.html'), 'sub page');
+  const srv = await serve(site);
+  const get = async (u) => { const r = await fetch(srv.base + u); return r.status === 200 ? await r.text() : String(r.status); };
+  t('the site root "/" serves index.html', (await get('/')) === 'root page');
+  t('a folder serves its index.html, with or without the slash', (await get('/sub/')) === 'sub page' && (await get('/sub')) === 'sub page');
+  t('a missing page is 404', (await get('/nope.html')) === '404');
+  srv.server.close(); rmSync(site, { recursive: true, force: true });
   const fp = by('faults', 'pc-1280x720'), fu = by('faults', 'iphone-14-up'), fs = by('faults', 'iphone-14-side-l');
   t('a button over another button', has(fp, 'AF-OVERLAP', 'over the control'));
   t('a button over words', has(fp, 'AF-OVERLAP', 'over the words'));

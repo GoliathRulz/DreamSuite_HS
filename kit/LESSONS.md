@@ -150,6 +150,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   request is labelled, `node harness/bin/proven-suites.mjs forecast` on its trial merge says how many passes the gate
   would keep, from every recent record, and which inputs void the most (a file both sides of a merge changed is new
   to every record); a suite that runs is given the newest record's reason. *Held by:* `harness/bin/proven-suites.mjs`.
+  When recent passes are not kept because the identity changed, the precheck says so once, naming the parts that
+  differ and for how many suites (`keepLost`); it keeps and drops nothing.
 - **P-5. A pull request runs on the hosted CI once, when it is ready.** Run the checks that read the changed files
   locally first (`npm run harness:check`), push, and put the `ready-for-ci` label on last. A push before the label makes
   a run whose job is skipped and bills nothing; every push after the label runs again. *Learned:* on the line this kit
@@ -408,7 +410,6 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   call, asked with what it costs. Security suites are never touched. Flake is still not a root cause (T-3): a record
   open more than a day, or one that came back, is under What needs you. *Holds it:* `console/flow.mjs` and its
   selftest (every action it can take is listed and none loosens). *Measures:* open, fixed and came-back records.
-
 - **P-43. Ready pull requests land together as a carrier, named in order, with their conflicts settled when it is
   made.** Pull requests that sit next to each other in the line land as one carrier (Carrier A, B ... Z, then AA, AB),
   up to `carrier.batchMax` (5), with one gate run and one deploy. A pull request goes alone only for a stated reason:
@@ -430,6 +431,19 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   another fell is named. Targets are the project's own (`value.targets`); security and quality misses are red. It only
   measures and names: no check is loosened or skipped to lift a number (P-42). *Holds it:* `console/value.mjs` and its
   selftest. *Measures:* weeks with every measure ok.
+- **P-45. The device review works from a fresh project on the first run, on the owner's machine and on the gate.**
+  Dream Street, a new project set up by the kit, failed its first device review twice for reasons of the kit's own:
+  the review's server turned the site root "/" into index.html/index.html (404 on every screen that starts at "/", the
+  setup's own default), and the gate installed Playwright with `npm ci` but never its browser ("Executable doesn't
+  exist"). A folder now serves its index.html once, and the gate installs Chromium with its system libraries whenever
+  the project has `check:devices`. A part the setup turns on must pass on a project the setup just made, or the setup
+  is not done. *Holds it:* the adaptive selftest (root and folder pages), the gate template's browser step.
+- **P-46. The kit's own parts load in any project, whatever its package.json says.** Dream Street's setup proof
+  failed on its first run because the project's package.json says `"type": "module"` (as a fresh Vite or Node project
+  does): Node then loaded the Avalon engine, a plain script, as a module with no exports, and the selftest threw before
+  it checked anything. The engine is now run on its own when it comes back empty. A part the kit ships is tested in a
+  project shaped like the ones people make, not only in the kit's home. *Holds it:* the ask selftest's
+  `"type": "module"` project.
 
 ## T. Writing checks that hold
 
@@ -601,8 +615,9 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   idle), never every core but one, and says what it gave. In a precheck such a suite never runs on a busy machine
   (`waitIdle(..., { strict: true, need: strictNeed(load) })`: past the wait it is not run), and `watchIdle` beside it
   turns a fail while other work arrived mid-run into one more run on an idle machine. Other work is what is busy
-  outside the run's own process tree (`ownTicks`): the suite and its stress are never other work, so a fail under its
-  own load stays a fail. Under a stress run's load a VR frame time over budget is measured, not judged (`vr/run.mjs`
+  outside the run's own process tree (`ownMeter`): the suite and its stress are never other work, so a fail under its
+  own load stays a fail; a process once in the tree stays the run's own while it lives (a browser's GPU process left
+  to init as the browser closes), so a closing page never reads as other work. Under a stress run's load a VR frame time over budget is measured, not judged (`vr/run.mjs`
   status `load`, from `HARNESS_STRESS_LOAD`, never in a CI job): beside busy processes it reads the machine, not the
   page, and the quiet run of the same commit is where it must pass. Draw calls and triangles are judged as always.
 - **T-38. A test that presses something names what the press landed on, and one miss fails only its own case.** A

@@ -38,6 +38,7 @@ mod tech;
 mod backup;
 mod comms;
 mod initiate;
+mod crew;
 mod browser;
 pub mod workspace;
 
@@ -2211,6 +2212,38 @@ fn stop_children(app: &tauri::AppHandle) {
     if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
 }
 
+#[derive(Serialize)]
+struct PreSetup { installed: Vec<String>, failed: Vec<String>, app: Option<String>, skipped: Option<String> }
+
+/// UPDATE BEFORE SETUP (Goliath, 2026-12-14: "the first thing the application does after install is to find the latest
+/// version and then do the install automatically before the setup is started", and on every later start while setup is
+/// left, "so anything broken is automatically fixed before they start"). The page calls it once a run while setup is
+/// left. It takes nothing from the page: signed Amazing3D and rules updates install (every file and the owner's
+/// signature checked, as always), then a signed app update installs and the app restarts. Off when the user turned
+/// self-patching off.
+#[tauri::command]
+async fn update_before_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<PreSetup, String> {
+    unlocked(&lk)?;
+    let mut out = PreSetup { installed: Vec::new(), failed: Vec::new(), app: None, skipped: None };
+    if !auto_patch_on(&app) { out.skipped = Some("self-patching is off in Security".into()); return Ok(out); }
+    let have = installed_versions(&app);
+    match updates::check(&have, &std::collections::BTreeMap::new()).await {
+        Ok(items) => {
+            if let Ok(mut l) = app.state::<UpdatesState>().lock() { *l = items.clone(); }
+            for i in items.iter().filter(|i| i.newer && i.error.is_none() && i.id != "app") {
+                match install_content(&app, &i.id).await {
+                    Ok(v) => { health_note(&app, "updates", &format!("{} {v} installed before setup (signed, every file checked)", i.name)); out.installed.push(format!("{} {v}", i.name)); }
+                    Err(e) => { health_note(&app, "updates", &format!("{} update not installed before setup: {e}; the copy before stays", i.name)); out.failed.push(format!("{}: {e}", i.name)); }
+                }
+            }
+        }
+        Err(e) => { health_note(&app, "updates", &format!("could not check for updates before setup: {e}")); out.failed.push(format!("the update check: {e}")); }
+    }
+    // Last, because a found app update installs and restarts the app here.
+    match app_update(&app, false, true).await { Ok(v) => out.app = v, Err(e) => out.failed.push(format!("the app update: {e}")) }
+    Ok(out)
+}
+
 /// Install now, for the app itself (Security tab): the signed update, then a restart.
 #[tauri::command]
 async fn app_update_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<Option<String>, String> {
@@ -2416,6 +2449,138 @@ async fn team_reply(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: 
     let r = tauri::async_runtime::spawn_blocking(move || with_owner(&app2, |port, o, t| admin::team_write(port, t, o, "/api/team/reply", body))).await.map_err(|e| format!("the answer stopped: {e}"))??;
     use tauri::Emitter; let _ = app.emit("team-changed", 0);
     Ok(r)
+}
+
+/// The Crew tab for one Mission: the roles, who does each, which agent programs this computer has, the command Code
+/// mode shows for each pick, the job running now and the Mission's last jobs.
+#[tauri::command]
+fn crew_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, cs: tauri::State<'_, CrewShared>, id: String) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let dir = mission_dir(&app, &id)?;
+    let card = missions::card_at(&dir).ok_or("that mission is not in this workspace")?;
+    let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
+        let pick = card.crew.get(r.id).cloned().unwrap_or_default();
+        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "agent": pick, "command": if pick.is_empty() { String::new() } else { crew::shown(&pick, r.writes, r.minutes) } })
+    }).collect();
+    let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
+    let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
+    Ok(serde_json::json!({ "roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir) }))
+}
+
+/// Saves who does one crew role on a Mission (an empty agent clears the role). Only an agent that may take the role.
+#[tauri::command]
+fn crew_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, role: String, agent: String) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    crew::check_pick(&role, &agent)?;
+    let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+    let c = missions::set_crew(&ws, &id, &role, &agent)?;
+    Ok(serde_json::json!({ "crew": c.crew }))
+}
+
+/// Stops the crew job that is running, with everything it started. No argument.
+#[tauri::command]
+fn crew_stop(cs: tauri::State<'_, CrewShared>) -> Result<(), String> {
+    let g = cs.lock().map_err(|_| "the crew state is busy")?;
+    match &g.stop { Some(f) => { f.store(true, std::sync::atomic::Ordering::SeqCst); Ok(()) } None => Err("no crew job is running".into()) }
+}
+
+/// Runs one Team board item with the Mission's agent for that role (the Mission on board), after a fresh 2FA Auth Code.
+/// Returns once the job has started; the job reports on the board item and the app sends crew-changed as it moves.
+#[tauri::command]
+async fn crew_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, item: String, role: String, code: String) -> Result<crew::Live, String> {
+    unlocked(&lk)?;
+    if !crew::item_ok(&item) { return Err("that is not a board item".into()); }
+    let r = crew::role(&role).ok_or("that is not a crew role")?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
+    let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+    let dir = ws.project()?;
+    let card = missions::card_at(&dir).ok_or("board a Mission first: the crew works in the Mission on board")?;
+    let agent = card.crew.get(r.id).cloned().filter(|a| !a.is_empty()).ok_or_else(|| format!("nobody does {} on this Mission yet: pick an agent on the Missions screen, Crew tab", r.title))?;
+    crew::check_pick(r.id, &agent)?;
+    let program = if agent == "lmstudio" { None } else {
+        let name = crew::command(&agent, r.writes, r.minutes)?.0;
+        Some(crew::find_program(name).ok_or_else(|| format!("{} is not installed for this user ({name} is not on PATH). Install it and sign in once, then run again.", crew::agent_title(&agent)))?)
+    };
+    let lm_token = if agent == "lmstudio" { app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.with_key("LM_API_TOKEN", |v| zeroize::Zeroizing::new(v.to_string())) } else { None };
+    {
+        let g = app.state::<CrewShared>().inner().lock().map_err(|_| "the crew state is busy".to_string())?;
+        if let Some(l) = &g.live { return Err(format!("a crew job is already running ({} on {}): one at a time for now", l.role, l.title)); }
+    }
+    let app2 = app.clone();
+    let board = tauri::async_runtime::spawn_blocking(move || with_owner(&app2, |port, _, t| admin::team_get(port, t))).await.map_err(|e| format!("the board read stopped: {e}"))??;
+    let it = board["open"].as_array().and_then(|a| a.iter().find(|x| x["id"].as_str() == Some(item.as_str()))).cloned().ok_or("that item is not open on the Team board")?;
+    let title: String = it["title"].as_str().unwrap_or("").chars().take(80).collect();
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let live = crew::Live { mission: card.id.clone(), item: item.clone(), title: title.clone(), role: r.id.into(), agent: agent.clone(), started: crew::now(), phase: "Getting the folder ready".into() };
+    {
+        let mut g = app.state::<CrewShared>().inner().lock().map_err(|_| "the crew state is busy".to_string())?;
+        if g.live.is_some() { return Err("a crew job is already running: one at a time for now".into()); }
+        g.live = Some(live.clone()); g.stop = Some(stop.clone());
+    }
+    let base_now = crew::base_branch(&dir).unwrap_or_else(|_| "main".into());
+    let task = crew::task_text(r, &it, &base_now, &crew::branch_for(&item));
+    let prep = { let d = dir.clone(); let i = item.clone(); let t = task.clone(); tauri::async_runtime::spawn_blocking(move || crew::prepare(&d, &i, r.writes, &t)).await.map_err(|e| format!("the folder check stopped: {e}"))? };
+    let prep = match prep { Ok(p) => p, Err(e) => { crew_clear(&app); return Err(e); } };
+    key_log(&app, crew::agent_title(&agent), &format!("crew_{}", r.id), "started", &format!("item {item} on {}", prep.branch));
+    use tauri::Emitter; let _ = app.emit("crew-changed", 0);
+    let app3 = app.clone();
+    std::thread::spawn(move || crew_job(app3, dir, prep, r, agent, program, lm_token, item, title, task, stop));
+    Ok(live)
+}
+
+/// The shared crew state.
+type CrewShared = std::sync::Arc<crew::CrewState>;
+
+/// Clears the running job and tells the screens.
+fn crew_clear(app: &tauri::AppHandle) {
+    if let Ok(mut g) = app.state::<CrewShared>().inner().lock() { g.live = None; g.stop = None; }
+    use tauri::Emitter; let _ = app.emit("crew-changed", 0);
+}
+
+/// Sets the phase the screens show for the running job.
+fn crew_phase(app: &tauri::AppHandle, phase: &str) {
+    if let Ok(mut g) = app.state::<CrewShared>().inner().lock() { if let Some(l) = g.live.as_mut() { l.phase = phase.into(); } }
+    use tauri::Emitter; let _ = app.emit("crew-changed", 0);
+}
+
+/// Answers a board item as the owner with the crew's words (and a status), quietly when the board is not reachable.
+fn crew_say(app: &tauri::AppHandle, item: &str, words: &str, status: Option<&str>) {
+    let body = serde_json::json!({ "id": item, "reply": { "words": words, "status": status } });
+    let _ = with_owner(app, |port, o, t| admin::team_write(port, t, o, "/api/team/reply", body));
+    use tauri::Emitter; let _ = app.emit("team-changed", 0);
+}
+
+/// One crew job from start to report, on its own thread.
+#[allow(clippy::too_many_arguments)]
+fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared, r: &'static crew::Role, agent: String, program: Option<std::path::PathBuf>, lm_token: Option<zeroize::Zeroizing<String>>, item: String, _title: String, task: String, stop: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    let who = crew::agent_title(&agent);
+    crew_say(&app, &item, &format!("[Crew] {who} started the {} job on branch {}. It has up to {} minutes.", r.title, prep.branch, r.minutes), Some("working"));
+    crew_phase(&app, &format!("{who} is working"));
+    let t0 = std::time::Instant::now();
+    let limit = std::time::Duration::from_secs(r.minutes * 60);
+    let (result, words, raw) = match (&program, agent.as_str()) {
+        (None, "lmstudio") => match crew::lmstudio_review(&dir, &prep.base, &task, lm_token.as_ref().map(|t| t.as_str()), limit) { Ok(w) => ("done".to_string(), w, String::new()), Err(e) => ("failed".to_string(), e, String::new()) },
+        (Some(p), _) => match crew::command(&agent, r.writes, r.minutes).and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop)) {
+            Ok((crew::Ended::Done(0), out)) => ("done".to_string(), crew::answer(&dir, &agent, &out), crew::clean_words(&crew::tail(&out, 60), 8000)),
+            Ok((crew::Ended::Done(c), out)) => ("failed".to_string(), format!("{who} stopped with exit code {c}.\n{}", crew::answer(&dir, &agent, &out)), crew::clean_words(&crew::tail(&out, 60), 8000)),
+            Ok((crew::Ended::TimedOut, out)) => ("timed out".to_string(), format!("Stopped after {} minutes, its time limit.", r.minutes), crew::clean_words(&crew::tail(&out, 60), 8000)),
+            Ok((crew::Ended::Stopped, out)) => ("stopped".to_string(), "Stopped by the owner.".to_string(), crew::clean_words(&crew::tail(&out, 60), 8000)),
+            Err(e) => ("failed".to_string(), e, String::new()),
+        },
+        _ => ("failed".to_string(), "no program for this agent".to_string(), String::new()),
+    };
+    drop(lm_token);
+    crew_phase(&app, if r.writes { "Running the harness check" } else { "Writing the report" });
+    let node = engine::node_path().unwrap_or_else(|_| std::path::PathBuf::from("node"));
+    let (commits, check, notes) = crew::finish(&dir, &prep, r, &node, &stop);
+    let minutes = t0.elapsed().as_secs().div_ceil(60);
+    let good = result == "done" && check != Some(false);
+    let head = format!("[Crew] {who}, {} job: {}{}. Branch {}, {} commit(s), {} min.", r.title, result, match check { Some(true) => ", harness check passed", Some(false) => ", harness check FAILED", None => "" }, prep.branch, commits, minutes);
+    let say = crew::clean_words(&format!("{head}\n\n{words}\n\n{notes}"), 2900);
+    crew::record(&dir, &crew::Record { at: crew::now(), item: item.clone(), role: r.id.into(), agent: agent.clone(), result: result.clone(), minutes, branch: prep.branch.clone(), commits, check, words: crew::clean_words(&words, 2400), raw });
+    crew_say(&app, &item, &say, if good { Some("ready") } else { None });
+    key_log(&app, who, &format!("crew_{}", r.id), &result, &format!("item {item}, {commits} commit(s)"));
+    crew_clear(&app);
 }
 
 /// An agent's Team board request through the bridge (check_messages, reply_message, message_owner): checked again
@@ -2925,6 +3090,7 @@ pub fn run() {
             app.manage(lk);
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
+            app.manage(CrewShared::default());
             let sp: SpeechState = std::sync::Arc::new(std::sync::Mutex::new(Speech { engine: None, checked: false }));
             app.manage(sp.clone());
             let sb: SpeechBusy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -2948,10 +3114,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, admin_stop,
+            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
             needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])

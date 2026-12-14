@@ -23,8 +23,9 @@
   function setTab(t, focus) {
     tab = t;
     document.querySelectorAll('.mi-tabs [role="tab"]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    $('mi-p-hangar').hidden = t !== 'hangar'; $('mi-p-contracts').hidden = t !== 'contracts'; $('mi-p-comms').hidden = t !== 'comms'; $('mi-p-carriers').hidden = t !== 'carriers';
+    $('mi-p-hangar').hidden = t !== 'hangar'; $('mi-p-contracts').hidden = t !== 'contracts'; $('mi-p-comms').hidden = t !== 'comms'; $('mi-p-carriers').hidden = t !== 'carriers'; if ($('mi-p-crew')) $('mi-p-crew').hidden = t !== 'crew';
     if (t === 'carriers') document.dispatchEvent(new CustomEvent('carriers-open'));
+    if (t === 'crew') document.dispatchEvent(new CustomEvent('crew-open'));
     if (t === 'contracts') loadContracts(); else if (t === 'comms') loadBoard();
   }
 

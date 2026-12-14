@@ -20,7 +20,7 @@
     { id: 'github', title: 'Put it on GitHub' },
   ];
   let dlg = null; let body = null; let rail = null; let steps = []; let busy = false; let agentsSeen = false;
-  let ownerTried = false; let shown = null;
+  let ownerTried = false; let shown = null; let closed = false;
 
   // Makes one element with an optional class and text.
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -49,13 +49,17 @@
   // Builds the popup once: the robot, the step rail on the left and the page on the right.
   function make() {
     dlg = el('dialog', 'about vault wiz'); dlg.id = 'wiz-dlg'; dlg.setAttribute('aria-labelledby', 'wiz-h');
-    // Required: Esc never closes it while a step is left.
-    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    // Close for now (Goliath, 2026-12-14): Esc or the button puts it away; the screens past setup stay hidden until it
+    // is done, and Finish setup in the top bar brings it back. Never while an action is running.
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!busy) closeForNow(); });
     const head = el('div', 'about__head wiz__head');
     const img = el('img', 'wiz__bot'); img.src = 'bot/wave.webp'; img.alt = ''; img.width = 72; img.height = 72;
     const ht = el('div'); const h = el('h2', '', 'Let\'s get you set up'); h.id = 'wiz-h';
     ht.append(h, el('p', 'tl', 'In short: a few minutes, the app does the work, you only do the security parts.'));
-    head.append(img, ht);
+    const acts = el('div', 'wiz__acts');
+    acts.append(btn('Play the demo', 'ghost', () => { if (busy) return; closeForNow(); if (window.Tour) window.Tour.start(null, 'first'); }),
+      btn('Close for now', 'ghost', () => { if (!busy) closeForNow(); }));
+    head.append(img, ht, acts);
     rail = el('ol', 'wiz__rail'); body = el('div', 'wiz__body');
     const main = el('div', 'wiz__main'); main.append(rail, body);
     dlg.append(head, main);
@@ -295,8 +299,12 @@
     row.append(btn('Show me my Missions', 'go', () => { close(); if (window.DS) window.DS.go('missions'); }), btn('Open DreamSuite', 'ghost', close));
     body.append(row);
   }
-  // Closes the wizard (only once every required step is done).
+  // Closes the wizard once every required step is done.
   function close() { if (dlg && dlg.open) dlg.close(); }
+  // Puts the wizard away until Finish setup or the next start; the app shows only the screens open during setup.
+  function closeForNow() { closed = true; close(); if (window.DS) window.DS.go('setup'); }
+  // Brings the wizard back after Close for now (Finish setup in the top bar).
+  function open() { closed = false; show(); }
 
   // Picks the first page with work left and draws it.
   async function show() {
@@ -319,13 +327,13 @@
   function need(list) {
     steps = Array.isArray(list) ? list : [];
     if (allDone() && !(dlg && dlg.open)) return;
-    if (busy) return;
+    if (busy || closed) return;
     // The first load shows the demo tour first; it reloads the page at its end and the wizard opens then.
     if (window.Tour && (window.Tour.active() || window.Tour.wanted())) { if (!window.Tour.active()) window.Tour.start(); return; }
     show();
   }
 
-  window.Wizard = { need, show };
+  window.Wizard = { need, show, open };
   // The first status read can finish before this file loads: app.js leaves its steps here for it.
   if (window.DS_WIZ_STEPS) { const st = window.DS_WIZ_STEPS; window.DS_WIZ_STEPS = null; need(st); }
 })();

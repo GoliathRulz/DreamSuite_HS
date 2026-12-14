@@ -65,9 +65,18 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 
 ## 3a. The setup wizard
 
-In short: one popup, five steps, the app does the work and you do only the security parts. You cannot use the rest of
-the app until it is done, and it comes back at every start while a required step is left. The robot says what each step
-is and why. The list on the left shows which steps are done.
+In short: the app updates itself first, then one popup with five steps; the app does the work and you do only the
+security parts. Until setup is done, only Home (its Updates card), Setup, Settings and Help show. The robot says what
+each step is and why. The list on the left shows which steps are done.
+
+- **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
+  the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
+  which restarts on the newest build. A box says what it did. Nothing unsigned installs; with self-patching turned off
+  in Security, this step is skipped. If there is no connection, setup still goes ahead.
+- **Close for now.** The button at the top right of the popup (or Esc) puts it away. The other screens stay hidden
+  until setup is done; **Finish setup** in the top bar brings the popup back, and it opens again at the next start.
+- **Play the demo.** The button beside it, and the one on the Setup screen, start Samantha's demo of every screen on
+  pretend data, any time. Setup is waiting when it ends.
 
 1. **Your key vault.** Make the vault (a passphrase and an authenticator app on your phone; write down the recovery
    codes), or unlock it. Everything after this is guarded by its 2FA Auth Code.
@@ -285,6 +294,25 @@ approve or drop a channel in the Admin, signed in as the owner. The Team board i
 Agents can only read items sent to them, answer with words and a status, or post to you; never decide, approve, move
 the queue or message another agent without you. An agent's name comes from the agent program, so it is a label, not a
 proof. Every agent board request is in Security, Agent keys.
+
+### The crew: an agent for each job
+
+> **In short:** Missions, **Crew** tab: tap which agent does Build, Test and Review. On a Team board item, tap a job,
+> type your 2FA Auth Code and press **Run**. The agent works on its own branch and answers on the item.
+
+1. **Pick the crew.** Each job shows a button per agent that may do it (Claude Code, Codex, Antigravity CLI; LM
+   Studio reviews only). Tap to pick, tap again to clear. Not installed means install it and sign in once yourself:
+   DreamSuite never sees or keeps an AI login.
+2. **Run a job.** Team board, press an item, **Run with the crew**: tap the job, type the code, **Run**. One job at a
+   time, from a folder with no unsaved changes, on the branch `crew/<item id>` (never main). Review needs that branch.
+3. **Watch or stop it.** The Crew tab shows who is working and for how long, with **Stop the job**. Time limits:
+   Build 45 min, Test 30, Review 20.
+4. **Read the result.** After Build or Test, DreamSuite runs your harness check itself, then answers on the item:
+   what the agent said, its commits, the check, the branch. The folder goes back to the branch it was on.
+
+**Code mode** (switch on the Crew tab) shows the exact command each pick runs and each job's raw output; off, it is
+plain words. Each agent runs with its tightest documented settings, nothing from the board reaches a command line,
+and a Mission with a `.mcp.json` or hooks in `.claude/settings.json` is refused until you remove them.
 
 ### Amazing3D
 

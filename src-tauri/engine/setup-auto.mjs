@@ -92,9 +92,17 @@ if (job.github) {
 if (job.proof) {
   r = await call('POST', '/api/proof', {});
   const passed = r.status === 200 && r.body && r.body.passed;
-  note('proof', !!passed, passed ? 'the selftest passed' : r.status === 200 ? 'the selftest failed: ' + String(r.body.tail || '').split('\n').filter(Boolean).slice(-3).join(' / ') : why(r));
+  note('proof', !!passed, passed ? 'the selftest passed' : r.status === 200 ? 'the selftest failed: ' + proofWhy(r.body.tail) : why(r));
 }
 finish();
+
+// Picks the lines that say why the selftest failed: its FAIL lines or the error itself, never the stack's last frames
+// (Goliath's setup, 2026-12-14, showed only "at ... run.mjs:65:3 / Node.js v26.15.0").
+function proofWhy(tail) {
+  const lines = String(tail || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const said = lines.filter((l) => /^FAIL |^\w*Error\b|^Error:/.test(l));
+  return (said.length ? said.slice(0, 3) : lines.filter((l) => !/^at |^Node\.js v/.test(l)).slice(-3)).join(' / ') || 'no output';
+}
 
 // Prints what was done and every step's state as JSON, then exits.
 function finish() {

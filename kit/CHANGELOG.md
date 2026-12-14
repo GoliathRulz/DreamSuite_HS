@@ -7,9 +7,57 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.12.2, 2026-12-14
+
+Files: sha256 f1167ca662db414d1f862ef8642e59ba8fe2a7c73da981cdc546c168c5efe5d0
+
+What changed:
+- Ask the harness loads its Avalon engine in a project whose package.json says `"type": "module"` (`bin/harness-ask.mjs`,
+  P-46). Node loaded `ai/avalon.js` there as a module with no exports, so `harness:ask` gave nothing and the kit
+  selftest (the setup's proof step) threw "Avalon.build is not a function" before its first result. The engine is now
+  run in a fresh context when it comes back empty. The selftest checks a `"type": "module"` project. Rule P-46, 154 rules.
+
+By hand:
+- Nothing: reinstall or upgrade the kit as usual. Roll back by restoring `bin/harness-ask.mjs`.
+
+## 2.12.1, 2026-12-13
+
+Files: sha256 a2ca9420ba9e47f922033ed60b18394feb3d625ffc5fe4a162cc82f37fe79b76
+
+What changed:
+- The device review's own server serves a folder's index.html once (`adaptive/adaptive-run.mjs`, P-45). The site root
+  "/" became index.html/index.html and answered 404, so a project whose screens start at "/" (the setup's own default
+  `adaptive.config.mjs`) failed every device on its first review. The selftest now asks for "/", a folder with and
+  without its slash, and a missing page. Rule P-45, 153 rules.
+- The gate template installs the browser the device review needs (`templates/harness.yml`, step "Browser for the
+  device review"): `npm ci` installs Playwright but not Chromium, so `check:devices` failed on the gate with
+  "Executable doesn't exist". It runs only when package.json has `check:devices` and Playwright is installed.
+
+By hand:
+- Projects set up before this version: copy the new step from `templates/harness.yml` into
+  `.github/workflows/harness.yml`, after "Install the project's packages" (UPGRADE.md). Roll back by restoring the two
+  files.
+
+## 2.12.0, 2026-12-13
+
+Files: sha256 2cb4c83e0a61ad301e9f10ae38eaf2ff3e490ba043642d054b5698e6926fac86
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit c58d714 (2.2.0 took them at 505d56e): 1009 rules kept, 61
+  left out because they name this project's own characters or places. New among them: an outline score never proves a
+  face, so a face is checked close up against the art (L1109), and a face is checked in every view and in clay, and a
+  model whose triangles share no vertices fails (L1110, standard S127). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay where they were.
+- `INSTALL.md` section 6, step 8: a newer Amazing3D than the kit carries comes from the public Amazing3D repository by
+  signed tag.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.12.0).
+
+
 ## 2.11.0, 2026-12-13
 
-Files: sha256 b26a4475f97d5bd09e9da1debc05b2e1150fb304419685c65c399594dce86a09
+Files: sha256 fdc5ecdc407cc78e6fafbac5c429abe19517cbc28bce95bce08b36531e965a61
 
 What changed:
 - Carriers (`bin/carrier.mjs`, `npm run harness:carrier`, LESSONS.md P-43): `plan <pull requests in order>` trial
@@ -27,6 +75,34 @@ By hand:
   to harness.config.json; left out, the starting values hold. Add the script `"harness:carrier": "node
   harness/bin/carrier.mjs"` to package.json (the installer adds it to a new install). Roll back by restoring the
   previous kit; nothing else reads the new files.
+
+## 2.10.5, 2026-12-13
+
+Files: sha256 cfd170e1d8edb32ec8d54602a0766e9085eea2156a33156b5a07a34540ee82ae
+
+What changed:
+- A precheck whose picked suites have recent passes made under another identity (another Node, Chrome or key file)
+  says so once, naming the parts that differ and for how many suites (`keepLost` in `bin/precheck.mjs`, LESSONS.md
+  P-4). It keeps and drops nothing; before, it ran them all and said nothing about why.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/precheck.mjs`.
+
+## 2.10.4, 2026-12-13
+
+Files: sha256 d7a67e07ede5a8284df0f24a058f9cffa71d5b37a7cac9777dc8b3b77a96ee8f
+
+What changed:
+- The mid-run idle watch's own-work meter keeps a process that left the run's tree (`bin/suite-cost.mjs` `ownMeter`,
+  T-37). Reading the tree afresh each sample, a browser closing a page left its GPU and renderer processes to init for a
+  moment, the run's own total fell by their whole CPU time, and that window read every busy core as other work: a VR
+  suite under a stress pass was recorded as not proven on a machine with nothing else on it. Now a process once in
+  the tree stays the run's own while it lives (pid and start time, so a reused pid is never taken for it), each
+  sample adds only what each process used since the last, and a reaped child is counted once. `parseStat` also
+  returns `start`. `ownTicks` stays for a one-off read.
+
+By hand:
+- Nothing to set. Roll back by restoring the previous `bin/suite-cost.mjs`.
 
 ## 2.10.3, 2026-12-13
 

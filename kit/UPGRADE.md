@@ -4,6 +4,26 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.12.1: the device review works on a fresh project
+
+Replace `harness/` as usual: the device review's own server now serves a folder's index.html once, so a screen at
+"/" no longer answers 404 (P-45). Then copy the step "Browser for the device review" from
+`harness/templates/harness.yml` into `.github/workflows/harness.yml`, right after "Install the project's packages", so
+the gate installs Chromium when the project has `check:devices`. A screen written as "/index.html" to work around the
+old server may go back to "/". Prove it with `npm run check:devices` on your machine and one gate run. To roll back,
+restore the previous `adaptive/adaptive-run.mjs` and remove the step.
+
+## Version 2.10.5: a lost keep says why
+
+Replace `harness/` as usual: the precheck names why recent passes were not kept (P-4). Nothing to set. Prove it with
+`npm run harness:selftest`. To roll back, restore the previous `bin/precheck.mjs`.
+
+## Version 2.10.4: a closing browser is never other work
+
+Replace `harness/` as usual: `bin/suite-cost.mjs`'s mid-run watch keeps counting a process that left the run's tree
+while it lives (T-37). Nothing to set. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`bin/suite-cost.mjs`.
+
 ## Version 2.10.3: frame time under load is measured, not judged
 
 Replace `harness/` as usual: `vr/run.mjs` reads `HARNESS_STRESS_LOAD` (T-37). If your precheck has a stress mode, set

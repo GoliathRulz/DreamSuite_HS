@@ -40,12 +40,12 @@ export const HISTORY = 10;
 export const STALL_SEC = 300;
 const TICK = 100;                        // USER_HZ: /proc's clock ticks a second on Linux
 
-/** One /proc/<pid>/stat line: { pid, ppid, cpu, kids } in ticks: its own user and system time, and its reaped children's. */
+/** One /proc/<pid>/stat line: { pid, ppid, cpu, kids, start } in ticks: its own user and system time, its reaped children's, and when it started. */
 export function parseStat(text) {
   const close = text.lastIndexOf(')');
   if (close < 0) return null;
   const f = text.slice(close + 2).split(' ');
-  return { pid: Number(text.slice(0, text.indexOf(' '))), ppid: Number(f[1]), cpu: Number(f[11]) + Number(f[12]), kids: (Number(f[13]) + Number(f[14])) || 0 };
+  return { pid: Number(text.slice(0, text.indexOf(' '))), ppid: Number(f[1]), cpu: Number(f[11]) + Number(f[12]), kids: (Number(f[13]) + Number(f[14])) || 0, start: Number(f[19]) || 0 };
 }
 function procTable(proc = '/proc') {
   const out = new Map();
@@ -351,8 +351,38 @@ export function ownTicks(root = process.pid, read = procTable) {
   for (const pid of treeOf(table, root)) { const x = table.get(pid); n += x.cpu + (x.kids || 0); }
   return n;
 }
-const ownDefault = () => (process.platform === 'linux' ? ownTicks() : null);
-export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores, own = ownDefault, cores = os.cpus().length, now = Date.now } = {}) {
+/**
+ * THE RUN'S OWN TICKS, KEPT ACROSS SAMPLES (rule T-37): a meter that returns the CPU ticks this run's own work has used
+ * so far, for watchIdle. ownTicks reads the tree afresh each time, so a process that leaves it took its whole time with it:
+ * Chrome closing a page leaves its GPU and renderer processes to init for a moment, the run's own total fell by
+ * minutes of CPU, the window read 0 of the run's own cores and every busy core as other work (a stress pass of a VR
+ * suite read "up to 21.9 cores of other work" on a machine with nothing else on it). Here a process once in
+ * the tree stays the run's own while it lives (and so do its children), known by its pid and start time so a reused pid
+ * is never taken for it; each sample adds only what each process used since the last one, and what a reaped child used
+ * is counted once (its reaper's reaped time less what the child was already counted for). Null while the root is unread.
+ */
+export function ownMeter(root = process.pid, read = procTable) {
+  let ours = null, total = 0;
+  const key = (x) => x.pid + ':' + (x.start || 0);
+  return () => {
+    const table = read();
+    if (!table || !table.has(root)) return ours ? total : null;
+    const cur = new Set(treeOf(table, root));
+    if (ours) for (const [, x] of ours) { const y = table.get(x.pid); if (y && key(y) === key(x)) for (const pid of treeOf(table, x.pid)) cur.add(pid); }
+    const next = new Map();
+    for (const pid of cur) { const x = table.get(pid); next.set(key(x), x); }
+    if (ours) {
+      let add = 0;
+      for (const [k, x] of next) { const p = ours.get(k); add += p ? Math.max(0, x.cpu - p.cpu) + Math.max(0, x.kids - p.kids) : x.cpu + x.kids; }
+      // a child that ended since the last sample: its reaper's reaped time now holds all of it, of which this much was counted
+      for (const [k, p] of ours) if (!next.has(k) && cur.has(p.ppid)) add -= p.cpu + p.kids;
+      total += Math.max(0, add);
+    }
+    ours = next;
+    return total;
+  };
+}
+export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores, own = process.platform === 'linux' ? ownMeter() : null, cores = os.cpus().length, now = Date.now } = {}) {
   let on = true, low = 0, busy = false, worst = Infinity, most = 0, samples = 0;
   const loop = (async () => {
     while (on) {

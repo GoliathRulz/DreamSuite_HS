@@ -8,7 +8,7 @@
 // vault-held Admin owner; the app emits team-changed and console.js reads the board again. Everything is written
 // with textContent; nothing here holds a key.
 // Works with: src-tauri/src/lib.rs (team_post, team_reply), ui/console.js (drawTeam), ui/index.html (#tb-ask,
-// #ask-dlg), ui/app.js (window.DS.openVault), ui/robot.js (Bot.come), ui/app.css (.ask, .ta__*).
+// #ask-dlg), ui/crew.js (Crew.runBox), ui/app.js (window.DS.openVault), ui/robot.js (Bot.come), ui/app.css (.ask, .ta__*).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -75,6 +75,7 @@
       }
     }
     box.append(out);
+    if (window.Crew) box.append(window.Crew.runBox(x));
     return box;
   }
 

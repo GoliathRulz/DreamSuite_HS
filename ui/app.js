@@ -395,9 +395,33 @@
   // Every section pops out but Keys and vault, Setup, Settings and the Admin (popout.rs VIEWS; Goliath, 2026-12-13).
   const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
+  // While setup is left, only these screens open (Goliath, 2026-12-14: "required before folks get into the rest of the
+  // screens ... hide the screens that they should not see"; the Updates card on Home stays, so an update can install).
+  const OPEN_IN_SETUP = ['setup', 'settings', 'help', 'home'];
+  let setupLeft = false;
+  let preUpdated = false;
+  // Shows "Updating before setup" while the app brings in the newest signed versions, then says what it did.
+  async function updateBeforeSetup() {
+    const d = document.createElement('dialog'); d.className = 'about preup'; d.setAttribute('aria-labelledby', 'preup-h');
+    d.addEventListener('cancel', (e) => e.preventDefault());
+    const h = document.createElement('h2'); h.id = 'preup-h'; h.textContent = 'Updating before setup';
+    const t = document.createElement('p'); t.className = 'tl'; t.textContent = 'In short: the app gets its newest signed versions first, so setup runs on the newest build.';
+    const bar = document.createElement('div'); bar.className = 'progress progress--busy'; bar.setAttribute('aria-hidden', 'true'); bar.append(document.createElement('span'));
+    const say = document.createElement('p'); say.setAttribute('role', 'status'); say.textContent = 'Looking for updates...';
+    d.append(h, t, bar, say); document.body.append(d); d.showModal();
+    try {
+      const r = await invoke('update_before_setup');
+      if (r.skipped) say.textContent = 'Skipped: ' + r.skipped + '.';
+      else if (r.installed.length) say.textContent = 'Installed ' + r.installed.join(', ') + '.';
+      else say.textContent = r.failed.length ? 'Could not update: ' + r.failed.join('; ') + '. Setup can still go ahead.' : 'Everything is up to date.';
+      await new Promise((res) => setTimeout(res, r.failed.length ? 3500 : 900));
+    } catch (err) { say.textContent = 'Could not update: ' + String(err) + '. Setup can still go ahead.'; await new Promise((res) => setTimeout(res, 3500)); }
+    d.close(); d.remove();
+  }
   // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
     if (!VIEWS[view]) view = 'home';
+    if (setupLeft && !document.body.classList.contains('demo') && !OPEN_IN_SETUP.includes(view)) view = 'setup';
     // Opening the failed run remembers where it was opened from and how far down, so Back returns to that place.
     const from = { view: current || 'home', top: $('stage').scrollTop };
     if (view === 'run' && current !== 'run') runBack = from;
@@ -611,6 +635,13 @@
       const all = s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai');
       $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
+      // Update before setup: once a run, while setup is left, the newest signed versions install first (Goliath,
+      // 2026-12-14); a found app update restarts the app here, so setup starts on the newest build.
+      if (!all && !preUpdated && !POP) { preUpdated = true; await updateBeforeSetup(); }
+      setupLeft = !all;
+      document.body.classList.toggle('setup-pending', !all);
+      $('tb-finish').hidden = all;
+      if (!all && current && !OPEN_IN_SETUP.includes(current) && !document.body.classList.contains('demo')) go('setup');
       $('enter').disabled = !all;
       $('enter-preview').hidden = all;
       const autoIds = AUTO_IDS;
@@ -3206,6 +3237,10 @@
     const menu = $('menu');
     $('about-open').addEventListener('click', () => { menu.open = false; dlg.showModal(); });
     $('menu-setup').addEventListener('click', () => { menu.open = false; showSetup(); });
+    // Finish setup (top bar, while setup is left) brings the setup guide back after it was closed for now.
+    $('tb-finish').addEventListener('click', () => { if (window.Wizard) window.Wizard.open(); else showSetup(); });
+    // Play the demo (setup screen): Samantha's grand tour on pretend data, any time.
+    $('setup-demo').addEventListener('click', () => { if (window.Tour) window.Tour.start(null, 'first'); });
     $('menu-initiate').addEventListener('click', () => { menu.open = false; if (window.Initiate) window.Initiate.open(); });
     // Check for updates now (Goliath, 2026-12-13: the app found 0.1.45 only after a restart): the same signed check
     // the app runs every 30 minutes, shown in Home's Updates card, with the robot saying what it found.

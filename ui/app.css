@@ -1447,3 +1447,35 @@ body.demo .guide, body.demo .botvisit, body.demo .botguide { display: none !impo
 .tour-spot { outline: 3px solid #ffd27a; outline-offset: 3px; border-radius: 10px; box-shadow: 0 0 0 8px rgba(255, 210, 122, .25); animation: spot 1.6s ease-in-out infinite; }
 @keyframes spot { 50% { box-shadow: 0 0 0 14px rgba(255, 210, 122, .08); } }
 @media (prefers-reduced-motion: reduce) { .tour-spot { animation: none; } }
+
+/* The crew: a card per role with an agent button each, the running job, the last jobs, Code mode's commands. */
+.crew__mode { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--quiet); margin-left: auto; }
+.crew__roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+.crew__role h4 { margin: 0 0 4px; }
+.crew__pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.crew__agent { display: grid; gap: 2px; text-align: left; border-radius: 10px; padding: 8px 10px; border: 1px solid var(--edge); background: transparent; color: var(--ink); }
+.crew__agent small { color: var(--quiet); font-size: 12px; }
+.crew__agent[aria-pressed="true"] { border-color: var(--good); background: rgba(47, 168, 200, .16); }
+.crew__agent:disabled { opacity: .55; }
+.crew__live { display: grid; gap: 4px; border-color: var(--lav); margin: 10px 0; }
+.crew__live button { justify-self: start; }
+.crew__jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.crew__job { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; }
+.crew__job[data-r="done"] { border-left: 4px solid var(--good); }
+.crew__job[data-r="failed"], .crew__job[data-r="timed out"] { border-left: 4px solid var(--bad); }
+.crew__job p { margin: 4px 0 0; white-space: pre-wrap; }
+.crew__cmd { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(8, 5, 30, .7); border: 1px solid var(--edge); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: #cfe9ff; }
+
+/* Setup left (Goliath, 2026-12-14): only Home (its Updates card), Setup, Settings and Help show until it is done. */
+body.setup-pending:not(.demo) .nav__grp,
+body.setup-pending:not(.demo) .nav__items:not(.nav__solo),
+body.setup-pending:not(.demo) .home__grid > :not(.upd-card),
+body.setup-pending:not(.demo) #tb-ask,
+body.setup-pending:not(.demo) #tb-mission { display: none !important; }
+body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
+.tb__finish { white-space: nowrap; }
+.wiz__acts { margin-left: auto; display: flex; gap: .5rem; align-items: flex-start; flex-wrap: wrap; }
+.preup { max-width: 520px; }
+.progress--busy span { width: 35% !important; animation: preup-slide 1.4s ease-in-out infinite; }
+@keyframes preup-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .progress--busy span { animation: none; width: 100% !important; opacity: .5; } }
