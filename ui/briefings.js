@@ -5,6 +5,21 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-14",
+  "codename": "Next",
+  "base": "f24a29f386a7b7686886724753858caf8b7c0126",
+  "sections": {
+   "Summary": "Work since v0.1.57.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- None yet.",
+   "How it was validated": "- Not yet.",
+   "Quality check": "- Not yet.",
+   "Known issues": "- None new."
+  }
+ },
+ {
+  "file": "v0.1.57.md",
+  "version": "0.1.57",
+  "date": "2026-12-14",
   "codename": "Clean Handover",
   "base": "f2276cbe34f9d96c9c4713dcbb147d90f0d182fc",
   "sections": {
