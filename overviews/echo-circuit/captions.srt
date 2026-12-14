@@ -1,0 +1,97 @@
+1
+00:00:00,340 --> 00:00:02,921
+Imagine a racer where you can rewind time.
+
+2
+00:00:03,051 --> 00:00:05,611
+Grab a boost. Rewind. Grab it again.
+
+3
+00:00:05,741 --> 00:00:08,088
+Wait. Did you just unlock infinite speed?
+
+4
+00:00:09,132 --> 00:00:11,052
+Meet DreamSuite Harness Studio.
+
+5
+00:00:11,182 --> 00:00:17,816
+It's a desktop workspace for building
+software with AI, using Reactive Harness
+Engineering, or RHE.
+
+6
+00:00:18,840 --> 00:00:21,251
+Prompt engineering sharpens what you ask
+for.
+
+7
+00:00:21,381 --> 00:00:23,855
+Give each racer one boost per gate, per lap.
+
+8
+00:00:23,985 --> 00:00:27,953
+Clear instructions. But did the game follow
+them when you rewound time?
+
+9
+00:00:29,007 --> 00:00:33,721
+With RHE, your team turns that mistake into
+a rule the project remembers.
+
+10
+00:00:33,851 --> 00:00:37,414
+Write a test that crosses the gate, rewinds,
+and crosses again.
+
+11
+00:00:37,544 --> 00:00:39,336
+Two boosts. The test fails.
+
+12
+00:00:40,382 --> 00:00:42,451
+Fix the bug and run the same test.
+
+13
+00:00:42,581 --> 00:00:44,672
+One boost. Now start a new lap.
+
+14
+00:00:44,802 --> 00:00:47,042
+You can earn it again. Both checks pass.
+
+15
+00:00:48,090 --> 00:00:50,223
+Here's the advantage over prompts alone.
+
+16
+00:00:50,353 --> 00:00:54,492
+When someone changes rewind physics, the
+harness runs those checks again.
+
+17
+00:00:54,622 --> 00:00:57,331
+Even if nobody mentions the bug in the next
+prompt.
+
+18
+00:00:58,382 --> 00:01:05,080
+Your team catches repeat mistakes earlier,
+spends less time on rework, and has evidence
+for the release decision.
+
+19
+00:01:06,132 --> 00:01:07,070
+You dream it.
+
+20
+00:01:07,450 --> 00:01:08,261
+Make it.
+
+21
+00:01:08,641 --> 00:01:10,177
+Deliver it with confidence.
+
+22
+00:01:10,557 --> 00:01:11,560
+DreamSuite.
