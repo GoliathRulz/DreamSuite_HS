@@ -375,6 +375,21 @@ rule notes in the mission on board: `.dreamsuite/rule-notes.json` (the record, e
 
 ![Rules studio with a loosen waiting on the owner](manual/img/rules-studio.jpg)
 
+#### Mission rules
+
+> **In short:** core rules come down from RHE and are the same in every Mission. Mission rules are yours, for one
+> Mission only. Both show in one list, tagged **Core (RHE)** or **This Mission**.
+
+A Mission's own rules live in its `PROJECT-LESSONS.md`, under `## Rules`, one line a rule (`- **DS-1** Title words.`).
+Your agents read that file with the core rules. The app keeps the rest of the file word for word when it saves.
+
+- **Add:** board the Mission, open Rules, press **Add a Mission rule**: an id (letters, a dash and a number), a title
+  and the words. **Before** and **After** show the saved line.
+- **Change or remove:** open the rule, press **Edit or remove**.
+- **Changes a core rule:** pick the core rule it changes. Saving, changing or removing such a rule needs a fresh
+  2FA Auth Code, and the list marks it **Changes core rule** with the id. The core rule itself never changes; to change
+  it for every Mission, use **Propose a change** in the Rules studio.
+
 ### This machine
 
 What your computer is doing, read every 2 seconds while the section is open: CPU, memory, disk, network, programs and
@@ -417,7 +432,11 @@ belt and a nebula. Drag to turn it, scroll to zoom, click a planet to fly to it 
 runs, its seconds, its last result and what it is tied to; click a name there to jump to it); double click or press
 Escape to fly back out. **Full screen** fills the screen, or a headset's virtual screen through Windows Mixed Reality
 Link. **Enter VR** shows only when this window can reach a headset through WebXR: the system floats in front of you;
-point and pull the trigger to pick a planet, squeeze and sweep to turn it. With reduced motion nothing flies or spins.
+point and pull the trigger to pick a planet, squeeze and sweep to turn it. **Passthrough** shows only when the headset
+offers it: the same system with your room around it, so your desk stays in sight. In both, the keyboard and mouse on
+your desk work: arrows or A and D turn, W and S or + and - grow and shrink, Tab picks the next planet, Enter flies to it,
+Escape lets go; hold the mouse button and move to turn, scroll to resize, click to pick the planet ahead of you. With
+reduced motion nothing flies or spins.
 **Flat view** draws the same map on a page.
 
 ![The Logic map's space view](manual/img/space-view.jpg) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
@@ -439,6 +458,7 @@ For a Meta Quest 3 showing this computer through Windows Mixed Reality Link (Win
 Mixed Reality Link app from the Microsoft Store on the PC). Windows treats the headset's virtual screens as real
 screens, so every window of the app can go there. Turn on **VR mode** in Settings, under 3D and VR:
 
+- Your keyboard and mouse work on the headset's screens as on any monitor.
 - Text and buttons get bigger, for reading in the headset and aiming with the controller's pointer.
 - The 3D views come on (the 3D switch can still turn them off). Drag a 3D chart to spin it.
 - **Spread to screens** opens Gate health, the Logic map and the Play tester and sends each to a screen of its own,
@@ -723,6 +743,11 @@ it at once.
 
 Your agents (Claude Code, Codex, Gemini CLI, Antigravity CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
+
+**Nothing leaves untested.** Push a branch and Open a pull request need a **green receipt** first: the full local check
+(`npm run harness:check`) finished green on that exact commit, with nothing uncommitted (the kit's
+`harness/bin/green-receipt.mjs`). Without it the action is held and the agent gets the kit's reason. A backup of the
+Mission is made before every push.
 
 **The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
 sends a command, a file path, an address or a key.
@@ -1059,7 +1084,9 @@ page on github.com. Mission Control and Gate health already show the mission on 
   deploys (runner keys counted, never shown), and its runs 25 a page, newest first, filtered by kind, result, where it
   ran, or a search of branch, title, pull request, commit or check name.
 - **Backups:** **Back it up now** copies the mission folder into `backups/<mission-id>/` with a SHA-256 for every file
-  (node_modules, target, dist, .harness-local and links left out); the newest five are kept. Each backup and its file
+  (node_modules, target, dist, .harness-local and links left out). A backup is also made by itself before every push,
+  every crew job that writes and every roll back. The newest five are kept, plus the newest of each of the last 7 days
+  and of each of the last 4 weeks. Each backup and its file
   list are sealed with AES-256-GCM under a backup key kept inside your vault, so the vault must be open to make, test
   or restore one, and a copy of the folder alone shows no names or contents. A new passphrase or a new 2FA setup keeps
   the same key; losing the vault itself loses its sealed backups. Backups made before 0.1.49 are not sealed and still
@@ -1067,6 +1094,15 @@ page on github.com. Mission Control and Gate health already show the mission on 
   one beside it, checks every file and removes it again, and records the result. **Restore into quarantine** needs a
   2FA Auth Code and never overwrites: it unpacks into `quarantine/restored/` for you to copy back what you need.
 - **The app's own data:** the app data folder's files and folders by name and size only; the vault is never read.
+- **Clean up:** every 6 hours and on **Clean up now**, only what can be made again goes: temp folders a stopped check
+  run left (a day old), local branches already merged into main (`git branch -d`, which refuses unmerged work), and
+  Rust `target/` folders over 10 GB. Unmerged branches stay; ones untouched for 30 days are listed. Under 5% free on
+  the workspace drive, crew jobs and roll backs wait. For GitHub's copies, turn on GitHub's **Automatically delete
+  head branches** setting.
+- **Roll back a release:** pick one of main's 15 newest changes, enter a 2FA Auth Code, press **Roll it back**. The app
+  backs up, makes `rollback/<id>`, undoes the change there with a new commit (main never rewritten, no force push) and
+  runs the full local check. Green: push it and open a pull request; the gate checks it again. A change later work
+  builds on cannot be undone cleanly: the app stops and leaves everything as it was.
 
 **Ports:** every mission holds its own block of ten local ports in the dynamic range (49152 to 65535, RFC 6335),
 starting at 49160 and given in order, so two missions never clash. The block shows on the launch checklist and in

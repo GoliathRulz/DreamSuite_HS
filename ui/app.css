@@ -1483,3 +1483,14 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .req-bar p { margin: 0; flex: 1; font-weight: 600; }
 .upd--req { border-color: var(--bad) !important; }
 .upd__req { display: inline-block; white-space: nowrap; margin: 0 8px 4px 0; }
+
+/* Mission rules (2026-12-14): Core (RHE) and This Mission tags, the before-and-after view. */
+.rtag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(255,255,255,.18); color: var(--ink); opacity: .8; white-space: nowrap; }
+.rtag--mission { border-color: var(--teal); opacity: 1; }
+.rtag--over { border-color: #e8a33a; opacity: 1; }
+.area--mission { border-color: var(--teal); }
+.mr-prev { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mr-prev pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; }
+@media (max-width: 720px) { .mr-prev { grid-template-columns: 1fr; } }
+/* Roll back a release (2026-12-14): the check's last lines. */
+.dt__out { white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; max-height: 180px; overflow: auto; }

@@ -14,7 +14,8 @@
 // lane with ships flying along it towards the suite that feeds on the other; shared files are faint lanes with slow
 // freighters. Comets, an asteroid belt, a nebula and three layers of stars fill the sky. Drag turns, the wheel zooms,
 // a click flies to a planet, a double click or Escape flies back out. In VR the system floats in front of you: point
-// and pull the trigger to pick a planet, squeeze and twist to turn the whole system. Reduced motion stops every ship,
+// and pull the trigger to pick a planet, squeeze and twist to turn the whole system; the keyboard and mouse on your
+// desk work too, and Passthrough hides the sky so the room (and the desk) shows around it. Reduced motion stops every ship,
 // comet and spin. Everything is made here from code: no picture or model is loaded from anywhere.
 // Flow: app.js lmDraw calls cosmos with the run's nodes and links; it lays them out, draws the sky, and calls onPick
 // when a planet is touched (by mouse or by a VR controller).
@@ -167,9 +168,15 @@ export async function xrSupported() {
   try { return !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch (err) { return false; }
 }
 
+// Whether this window can open passthrough (WebXR immersive-ar: the headset's cameras show the room, so the desk,
+// keyboard and mouse stay in sight; Meta documents it for the Quest browser as WebXR mixed reality).
+export async function passthroughSupported() {
+  try { return !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch (err) { return false; }
+}
+
 // Draws the logic map as a living solar system, with planets the user can fly to and pick.
 export async function cosmos(canvas, { nodes = [], links = [], colors = {}, reduced = false, onPick = () => {} } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });   // throws with no WebGL: the caller shows the flat map
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws with no WebGL: the caller shows the flat map
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -316,7 +323,50 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     return hit ? hit.object.userData.id : null;
   }
   renderer.xr.addEventListener('sessionstart', () => { world.scale.setScalar(0.045); world.position.set(0, 1.35, -1.6); });
-  renderer.xr.addEventListener('sessionend', () => { world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); });
+  renderer.xr.addEventListener('sessionend', () => {
+    world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0);
+    sky.visible = true; galaxy.visible = true; for (const p of stars) p.visible = true;
+    window.removeEventListener('keydown', deskKey); window.removeEventListener('wheel', deskWheel);
+    window.removeEventListener('mousemove', deskMove); window.removeEventListener('mousedown', deskDown); window.removeEventListener('mouseup', deskUp);
+  });
+
+  // THE DESK (Goliath, 2026-12-14: "keyboard and mouse sitting on someone's desk"): in the headset, the keyboard and
+  // mouse still work. Arrow keys or A and D turn the system, W and S or + and - grow and shrink it, Tab picks the next
+  // planet, Enter flies to it, Escape lets go. Hold the mouse button and move to turn, the wheel grows and shrinks,
+  // a click picks the planet straight ahead of you.
+  const order = () => [...planets.keys()].sort();
+  const grow = (k) => world.scale.setScalar(Math.max(0.01, Math.min(0.2, world.scale.x * k)));
+  let deskDrag = null;
+  // Finds the planet the headset is looking at.
+  function gazePick() {
+    const cam = renderer.xr.getCamera();
+    tmpM.identity().extractRotation(cam.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(cam.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    const hit = ray.intersectObjects([...planets.values()].map((p) => p.userData.hit), false)[0];
+    return hit ? hit.object.userData.id : null;
+  }
+  // Desk keyboard in VR: turn, grow, select, open, clear.
+  function deskKey(e) {
+    if (!renderer.xr.isPresenting) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') world.rotation.y -= 0.12;
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') world.rotation.y += 0.12;
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === '+' || k === '=') grow(1.12);
+    else if (k === 'ArrowDown' || k === 's' || k === 'S' || k === '-') grow(1 / 1.12);
+    else if (k === 'Tab') { const o = order(); if (!o.length) return; const i = (o.indexOf(pickId) + (e.shiftKey ? o.length - 1 : 1)) % o.length; select(o[i < 0 ? 0 : i], true); }
+    else if (k === 'Enter' && pickId) onPick(pickId);
+    else if (k === 'Escape') { onPick(null); select(null); }
+    else return;
+    e.preventDefault();
+  }
+  // Desk mouse wheel in VR grows or shrinks the map.
+  function deskWheel(e) { if (renderer.xr.isPresenting) grow(e.deltaY > 0 ? 1 / 1.08 : 1.08); }
+  // Desk mouse press in VR starts a drag.
+  function deskDown(e) { if (renderer.xr.isPresenting) deskDrag = { x: e.clientX, yaw: world.rotation.y, moved: 0 }; }
+  // Desk mouse drag in VR turns the map.
+  function deskMove(e) { if (!deskDrag) return; deskDrag.moved = Math.max(deskDrag.moved, Math.abs(e.clientX - deskDrag.x)); world.rotation.y = deskDrag.yaw + (e.clientX - deskDrag.x) * 0.006; }
+  // Desk mouse release: a short click picks what you look at.
+  function deskUp() { const d = deskDrag; deskDrag = null; if (d && d.moved < 5 && renderer.xr.isPresenting) { const id = gazePick(); onPick(id || null); if (!id) select(null); } }
 
   // Draws one frame: everything that orbits, flies and glows.
   function frame() {
@@ -405,11 +455,16 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     select(id) { if (id !== pickId) select(id); },
     home() { select(null); },
     // Opens the system in the headset, in front of the person, when the browser offers immersive VR.
-    async enterVR() {
+    // With passthrough the space sky is hidden, so the room shows behind the planets.
+    async enterVR(passthrough = false) {
       if (!navigator.xr) throw new Error('this window has no WebXR');
-      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      const session = await navigator.xr.requestSession(passthrough ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: ['local-floor'] });
       renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+      sky.visible = !passthrough; galaxy.visible = !passthrough; for (const p of stars) p.visible = !passthrough;
+      renderer.setClearColor(0x000000, passthrough ? 0 : 1);
       await renderer.xr.setSession(session);
+      window.addEventListener('keydown', deskKey); window.addEventListener('wheel', deskWheel, { passive: true });
+      window.addEventListener('mousemove', deskMove); window.addEventListener('mousedown', deskDown); window.addEventListener('mouseup', deskUp);
       return session;
     },
     dispose() {

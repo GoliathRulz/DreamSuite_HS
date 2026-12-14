@@ -332,6 +332,38 @@ fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i
     Ok((code, text))
 }
 
+/// FLOW CONTROL (Goliath, 2026-12-14: "not committing anything to permanency unless it's been fully tested"): a branch
+/// leaves this computer, or a pull request opens, only with a green receipt from the kit (harness/bin/green-receipt.mjs,
+/// lesson P-36): the full local check finished green on this exact commit, from a clean tree. Fixed program and
+/// arguments; the page and the agent send nothing.
+pub fn receipt(project: &Path, node: &Path) -> Result<String, String> {
+    let bin = project.join("harness").join("bin").join("green-receipt.mjs");
+    if !bin.is_file() { return Err("the project has no harness/bin/green-receipt.mjs: run Set it up first".into()); }
+    let mut c = Command::new(node);
+    c.arg(bin).arg("--json").current_dir(project);
+    let (code, out) = run_child(c, &[], Duration::from_secs(60))?;
+    verdict(code, &out)
+}
+
+/// Runs the kit's full local check (harness/bin/precheck.mjs, every suite the change reaches) in the project, with no
+/// key, fixed arguments and the same time limit as an action. Returns the exit code and its output.
+pub fn precheck(project: &Path, node: &Path) -> Result<(i32, String), String> {
+    let bin = project.join("harness").join("bin").join("precheck.mjs");
+    if !bin.is_file() { return Err("the project has no harness/bin/precheck.mjs: run Set it up first".into()); }
+    let mut c = Command::new(node);
+    c.arg(bin).current_dir(project);
+    run_child(c, &[], RUN_LIMIT)
+}
+
+/// Reads the kit's receipt answer: Ok with the tree checked when green, otherwise why not, in the kit's own words.
+pub fn verdict(code: i32, out: &str) -> Result<String, String> {
+    let v: serde_json::Value = out.lines().rev().find_map(|l| serde_json::from_str(l.trim()).ok()).ok_or("the receipt check gave no answer: run Set it up again")?;
+    let tree: String = v["tree"].as_str().unwrap_or("").chars().take(9).collect();
+    if code == 0 && v["green"].as_bool() == Some(true) { return Ok(format!("green receipt for tree {tree} (run {})", v["run"].as_str().unwrap_or("?"))); }
+    let reds: Vec<&str> = v["reds"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).take(4).collect()).unwrap_or_default();
+    Err(format!("held: no green receipt for this commit. Run the full local check (npm run harness:check) on it first. {}", if reds.is_empty() { "The check said red.".to_string() } else { reds.join("; ") }))
+}
+
 /// What an action needs from the app besides its key.
 pub struct Ctx { pub project: PathBuf, pub node: PathBuf, pub admin_port: Option<u16>, pub mail: Option<(String, String)> }
 
@@ -349,6 +381,7 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
             Ok(format!("precheck exit code {code}\n{out}"))
         }
         "push_branch" => {
+            let green = receipt(&ctx.project, &ctx.node)?;
             let (o, r) = repo(ctx)?;
             let branch = current_branch(ctx)?;
             guard_branch(&o, &r, &branch, key).await?;
@@ -358,9 +391,10 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
                 "push", "--no-verify", &format!("https://github.com/{o}/{r}.git"), &format!("HEAD:refs/heads/{branch}")]).current_dir(&ctx.project);
             let (code, out) = run_child(c, &[("DS_PUSH_TOKEN", key)], RUN_LIMIT)?;
             if code != 0 { return Err(format!("git push failed (exit {code}):\n{out}")); }
-            Ok(format!("pushed {branch} to github.com/{o}/{r}\n{out}"))
+            Ok(format!("pushed {branch} to github.com/{o}/{r} with a {green}\n{out}"))
         }
         "open_pull_request" => {
+            receipt(&ctx.project, &ctx.node)?;
             let (o, r) = repo(ctx)?;
             let branch = current_branch(ctx)?;
             let base = default_branch(&o, &r, key).await?;
@@ -944,4 +978,18 @@ mod tests {
         assert_eq!((rows.len(), rows[0].at), (2, 2));
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    #[test]
+    fn nothing_leaves_without_a_green_receipt() {
+        assert!(verdict(0, "{\"green\":true,\"tree\":\"abcdef1234567\",\"run\":\"r9\",\"reds\":[]}").unwrap().contains("abcdef123"));
+        let e = verdict(1, "noise\n{\"green\":false,\"tree\":\"abc\",\"run\":null,\"reds\":[\"no finished preflight on this tree\"]}").unwrap_err();
+        assert!(e.starts_with("held:") && e.contains("no finished preflight"));
+        assert!(verdict(1, "{\"green\":true,\"tree\":\"abc\"}").is_err(), "a red exit code is never green");
+        assert!(verdict(0, "not json").is_err());
+        let dir = std::env::temp_dir().join(format!("hs-rcpt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(receipt(&dir, Path::new("node")).unwrap_err().contains("Set it up"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 }

@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   if (!new URLSearchParams(location.search).get('pop')) return;
-  const READS = ['app_info', 'kit_releases', 'kit_rules', 'gate_stats', 'devices_view', 'devices_shot', 'playtest_view',
+  const READS = ['app_info', 'kit_releases', 'kit_rules', 'mission_rules', 'gate_stats', 'devices_view', 'devices_shot', 'playtest_view',
     'playtest_run', 'playtest_shot', 'logicmap_view', 'console_view', 'drive_space', 'machine_health', 'lock_status',
     'screens_list', 'popout_place', 'popout_back', 'home_view', 'needs_view', 'missions_list', 'contract_list',
     'comms_view', 'data_view', 'security_view', 'health_view', 'tech_view', 'mission_releases', 'mission_stack_view',

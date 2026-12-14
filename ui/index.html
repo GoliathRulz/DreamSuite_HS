@@ -477,6 +477,19 @@
         <nav class="pager" id="rs-pager" aria-label="Rule note pages"></nav>
         <p class="hint" role="status" id="rs-msg"></p>
       </div>
+      <div class="launch mr" id="mr">
+        <div class="launch__head"><h3>This Mission's own rules</h3><span class="launch__n" id="mr-n"></span><button type="button" class="ghost" id="mr-new-open">Add a Mission rule</button></div>
+        <p class="hint"><strong class="tl">In short: core rules come down from RHE and stay the same everywhere; Mission rules are yours, for this Mission only, saved in its PROJECT-LESSONS.md.</strong> Both show in one list below, tagged Core (RHE) or This Mission. A Mission rule that changes a core rule needs a 2FA Auth Code.</p>
+        <form class="form ct-new rs-new" id="mr-form" hidden>
+          <label>Rule id<input id="mr-id" maxlength="13" placeholder="DS-1" autocomplete="off" spellcheck="false" required></label>
+          <label>Changes a core rule<select id="mr-over"><option value="">No, it adds to the core rules</option></select></label>
+          <label class="rs-full">Title<input id="mr-title" maxlength="160" placeholder="Every screen has a Back" required></label>
+          <label class="rs-full">The rule's words<textarea id="mr-text" maxlength="1600" rows="3" placeholder="What the rule asks, in plain words."></textarea></label>
+          <div class="rs-full mr-prev" id="mr-prev" hidden><div><span class="sub">Before</span><pre id="mr-before"></pre></div><div><span class="sub">After</span><pre id="mr-after"></pre></div></div>
+          <div class="row"><label class="mr-code" hidden>2FA Auth Code <input id="mr-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit" id="mr-save">Save the rule</button><button type="button" class="ghost danger" id="mr-remove" hidden>Remove this rule</button><button type="button" class="ghost" id="mr-cancel">Cancel</button></div>
+        </form>
+        <p class="hint" role="status" id="mr-msg"></p>
+      </div>
       <div class="rsearch">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="rule-q" type="search" placeholder="Search the rules: an id, a word, a phrase" aria-label="Search the rules" autocomplete="off" spellcheck="false">
@@ -572,7 +585,7 @@
               <label>Show <select id="lm-only"><option value="">Every suite</option><option value="run">This run only</option><option value="fail">Failed, with their links</option></select></label>
               <label class="dv-only"><input type="checkbox" id="lm-shares" checked> Shared files links</label>
             </div>
-            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">Space view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button><button type="button" class="ghost" id="lm-full">Full screen</button><button type="button" class="ghost vr-only" id="lm-vr" hidden>Enter VR</button></div>
+            <div class="pt-toggle" role="group" aria-label="Map view"><button type="button" class="ghost" id="lm-3d" aria-pressed="true">Space view</button><button type="button" class="ghost" id="lm-flat" aria-pressed="false">Flat view</button><button type="button" class="ghost" id="lm-full">Full screen</button><button type="button" class="ghost vr-only" id="lm-vr" hidden>Enter VR</button><button type="button" class="ghost vr-only" id="lm-pt" hidden>Passthrough</button></div>
           </div>
           <ul class="pt-legend" id="lm-legend"></ul>
           <div class="pt-3d lm-3d" id="lm-3d-box">
@@ -710,6 +723,23 @@
             <ul class="dt__app" id="dt-app"></ul>
           </section>
         </div>
+        <section class="card tech__intro" aria-labelledby="dt-cl-h">
+          <div class="launch__head"><h3 id="dt-cl-h">Clean up</h3><span class="launch__n" id="dt-cl-n"></span><button type="button" id="dt-cl-run">Clean up now</button></div>
+          <p class="hint"><strong class="tl">In short: the app tidies by itself every 6 hours, and only removes what can be made again.</strong> Temp folders a stopped check run left (after a day), branches already merged into main (git keeps their work in main), and Rust build folders over 10 GB. Unmerged branches are never removed; ones untouched for 30 days are listed. Under 5% free on the workspace drive, new crew jobs wait.</p>
+          <ul class="tech__reqs" id="dt-cl-list"></ul>
+          <p class="hint" id="dt-cl-msg" role="status"></p>
+        </section>
+        <section class="card tech__intro" aria-labelledby="dt-rb-h">
+          <div class="launch__head"><h3 id="dt-rb-h">Roll back a release</h3><span class="launch__n" id="dt-rb-n"></span></div>
+          <p class="hint"><strong class="tl">In short: pick the change on main to undo; the app undoes it on a branch of its own and runs the full check.</strong> Main is never rewritten and nothing is force pushed. A backup is made first. When the check is green, push the rollback branch and open a pull request like any other change, and the gate checks it again before it merges.</p>
+          <form class="form dt__q" id="dt-rb">
+            <label class="rs-full">Change on main <select id="dt-rb-pick"></select></label>
+            <label>2FA Auth Code <input id="dt-rb-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+            <button type="submit" id="dt-rb-go">Roll it back</button>
+          </form>
+          <pre class="dt__out" id="dt-rb-out" hidden></pre>
+          <p class="hint" id="dt-rb-msg" role="status"></p>
+        </section>
       </section>
       <!-- CATALOGUE (Missions plan step 3): the tech every mission may use, one page each, and the one path new tech
            takes in: asked for with a reason, page drafted, checked (licence, OSV, threat model row), approved with 2FA. -->
@@ -983,6 +1013,20 @@
               <button type="button" class="ghost" id="sp-remove" hidden>Turn off and remove</button>
             </div>
             <p class="error" id="sp-err" role="alert" hidden></p>
+          </div>
+          <div class="card form" id="rn-card">
+            <h3>Your PC as the gate's runner</h3>
+            <p class="tl">In short: the Mission's gate runs on this PC for free instead of GitHub's paid machines. Private repositories only.</p>
+            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder), the way the Tower runs Shadows of the Corn's gate. It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Your GITHUB_TOKEN needs Administration and Variables (write) on the repository. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
+            <p><span class="pill" id="rn-state" data-state="busy">Checking</span> <span class="hint" id="rn-repo"></span></p>
+            <div class="sp-prog" id="rn-prog" hidden><progress id="rn-bar"></progress><span class="hint" id="rn-step" aria-live="polite"></span></div>
+            <div class="lk-acts">
+              <label>2FA Auth Code <input id="rn-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+              <button type="button" class="go" id="rn-setup">Set up the runner</button>
+              <button type="button" id="rn-start" hidden>Start taking jobs</button>
+              <button type="button" class="ghost" id="rn-stop" hidden>Stop</button>
+            </div>
+            <p class="error" id="rn-err" role="alert" hidden></p>
           </div>
           <div class="card form" id="rs-card">
             <h3>Rust and Cargo</h3>

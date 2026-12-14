@@ -294,6 +294,37 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     from the Amazing3D section and send it to another screen.
 4. Lock the app from the toolbar: every popped window and studio window hides. Open the lock: they come back.
 
+## Lesson 13: Your Mission's own rules (10 minutes)
+
+> **In short:** add a rule for one Mission, see it beside the core rules, and see why changing a core rule needs a code.
+
+1. Board **hello-harness**, open **Rules** and press **Add a Mission rule**. Id **HH-1**, title "Every page says what
+    it is for", and a sentence of words. Before and After show the line. Save it: no code needed.
+2. Search **page**: HH-1 shows tagged **This Mission** beside the **Core (RHE)** rules. Press the **This Mission**
+    area button to see only yours. Open `PROJECT-LESSONS.md` in the Mission folder: the rule is under `## Rules`.
+3. Press **Edit or remove** on HH-1 and pick a core rule in **Changes a core rule**. Save without a code: the app
+    refuses. Enter your 2FA Auth Code and save: the rule now shows **Changes core rule** with its id. Remove it with
+    your code: this was practice.
+
+## Lesson 14: Nothing leaves untested, and how to undo a release (15 minutes)
+
+> **In short:** see a push held without a green receipt, then roll back a change on its own branch.
+
+1. In **hello-harness**, change a file and commit it. Ask your connected agent to push the branch. The app holds it:
+    no green receipt for this commit. Run `npm run harness:check`, then ask again: it pushes, and Data shows a new
+    backup made just before.
+2. On **Data**, **Roll back a release**: pick your last change on main, enter your 2FA Auth Code and press **Roll it
+    back**. The app makes `rollback/<id>`, undoes the change there and runs the full check. Main is untouched.
+3. Press **Clean up now**: once the rollback branch is merged (or you delete it), merged branches go by themselves.
+
+## Lesson 15: Keyboard, mouse and passthrough in VR (10 minutes, optional)
+
+> **In short:** steer the Logic map in a headset with the keyboard and mouse on your desk.
+
+1. Open the **Logic map**, press **Enter VR** (or **Passthrough**, to keep your room and desk in sight).
+2. Arrow keys turn the system, W and S grow and shrink it, Tab picks the next planet and Enter flies to it. Hold the
+    mouse button and move to turn; click to pick the planet straight ahead. Escape lets go.
+
 ## Finished
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked

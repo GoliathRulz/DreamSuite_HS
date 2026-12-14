@@ -9,6 +9,9 @@
 //! Works with: every module in src-tauri/src, build.rs and capabilities/main.json (the allowed commands), ui/ (the window).
 
 mod admin;
+mod cleanup;
+mod rollback;
+mod runner;
 mod a3d;
 mod starters_gen;
 mod health;
@@ -45,7 +48,7 @@ mod browser;
 pub mod workspace;
 
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 #[derive(Serialize)]
@@ -189,6 +192,80 @@ async fn kit_rules(app: tauri::AppHandle) -> Result<rules::Rules, String> {
     tauri::async_runtime::spawn_blocking(move || rules::read(&kit))
         .await
         .map_err(|e| format!("the rules could not be read: {e}"))?
+}
+
+/// The picked Mission's own rules, read from its PROJECT-LESSONS.md, beside the core (RHE) rules.
+#[derive(serde::Serialize)]
+struct MissionRules { mission: Option<String>, rules: Vec<rules::MissionRule> }
+
+/// The Mission's PROJECT-LESSONS.md path, or an error when no Mission is picked yet.
+fn mission_file(app: &tauri::AppHandle) -> Result<(String, PathBuf), String> {
+    let id = workspace::mission().ok_or("pick a Mission first: its rules live in its own folder")?;
+    let ws = workspace::Workspace::open(&chosen_root(app)?)?;
+    Ok((id.clone(), ws.resolve(&format!("projects/{id}/{}", rules::MISSION_FILE))?))
+}
+
+/// Reads the picked Mission's own rules (an empty list when it has none, or no Mission is picked yet).
+#[tauri::command]
+async fn mission_rules(app: tauri::AppHandle) -> Result<MissionRules, String> {
+    let Ok((id, file)) = mission_file(&app) else { return Ok(MissionRules { mission: None, rules: vec![] }) };
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        Ok(MissionRules { mission: Some(id), rules: rules::mission_parse(&text) })
+    })
+    .await
+    .map_err(|e| format!("the Mission rules could not be read: {e}"))?
+}
+
+/// Writes the Mission's rule list back, keeping the rest of PROJECT-LESSONS.md word for word.
+fn mission_write(file: &Path, change: impl FnOnce(&mut Vec<rules::MissionRule>) -> Result<(), String>) -> Result<Vec<rules::MissionRule>, String> {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let mut list = rules::mission_parse(&text);
+    change(&mut list)?;
+    std::fs::write(file, rules::mission_render(&text, &list)).map_err(|e| format!("PROJECT-LESSONS.md could not be saved: {e}"))?;
+    Ok(list)
+}
+
+/// Adds or changes one Mission rule. A rule that changes a core rule (now or before) needs a fresh 2FA Auth Code.
+#[tauri::command]
+async fn mission_rule_save(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, rule: rules::MissionRule, was: Option<String>, code: Option<String>) -> Result<Vec<rules::MissionRule>, String> {
+    unlocked(&lk)?;
+    let core = rules::read(&kit_dir(&app)?)?;
+    rules::mission_check(&rule, &core)?;
+    let (_, file) = mission_file(&app)?;
+    let old = rules::mission_parse(&std::fs::read_to_string(&file).unwrap_or_default());
+    let key = was.clone().unwrap_or_else(|| rule.id.clone());
+    let before = old.iter().find(|r| r.id == key).cloned();
+    if was.is_some() && before.is_none() { return Err(format!("no Mission rule {key} to change")); }
+    if rule.id != key && old.iter().any(|r| r.id == rule.id) { return Err(format!("{} is already a Mission rule", rule.id)); }
+    if was.is_none() && before.is_some() { return Err(format!("{} is already a Mission rule", rule.id)); }
+    if rule.overrides.is_some() || before.as_ref().is_some_and(|b| b.overrides.is_some()) {
+        let code = code.ok_or("this rule changes a core rule: enter a 2FA Auth Code")?;
+        vault_job(v, move |v| v.step_up(&code)).await?;
+    }
+    tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| {
+        match list.iter_mut().find(|r| r.id == key) { Some(r) => *r = rule, None => list.push(rule) }
+        Ok(())
+    }))
+    .await
+    .map_err(|e| format!("the Mission rule was not saved: {e}"))?
+}
+
+/// Removes one Mission rule. Removing a rule that changes a core rule needs a fresh 2FA Auth Code too.
+#[tauri::command]
+async fn mission_rule_remove(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, code: Option<String>) -> Result<Vec<rules::MissionRule>, String> {
+    unlocked(&lk)?;
+    if !rules::mission_id_ok(&id) { return Err("not a Mission rule id".into()); }
+    let (_, file) = mission_file(&app)?;
+    let old = rules::mission_parse(&std::fs::read_to_string(&file).unwrap_or_default());
+    let r = old.iter().find(|r| r.id == id).ok_or(format!("no Mission rule {id}"))?;
+    if r.overrides.is_some() {
+        let code = code.ok_or("this rule changes a core rule: enter a 2FA Auth Code")?;
+        vault_job(v, move |v| v.step_up(&code)).await?;
+    }
+    tauri::async_runtime::spawn_blocking(move || mission_write(&file, |list| { list.retain(|r| r.id != id); Ok(()) }))
+        .await
+        .map_err(|e| format!("the Mission rule was not removed: {e}"))?
 }
 
 /// The key vault (Phase 1). It lives in the app's own data folder, never in the workspace the agents can read.
@@ -1051,8 +1128,21 @@ fn key_ctx(app: &tauri::AppHandle) -> Result<keyhand::Ctx, String> {
     Ok(keyhand::Ctx { project: ws.project()?, node: engine::node_path()?, admin_port, mail: st.key_mail })
 }
 
+/// A backup of the Mission on board before a step that changes it or sends it out (Goliath, 2026-12-14: backups
+/// before merges and crew jobs). No Mission on board means nothing to back up. A failed backup stops the step.
+fn safety_backup(app: &tauri::AppHandle, why: &str) -> Result<Option<String>, String> {
+    let Some(id) = workspace::mission() else { return Ok(None) };
+    let key = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.backup_key()
+        .map_err(|e| format!("a backup is made before {why}, and it needs the vault open: {e}"))?;
+    let e = backup::make(&workspace::Workspace::open(&chosen_root(app)?)?, &id, &key).map_err(|e| format!("held: the backup before {why} failed: {e}"))?;
+    Ok(Some(e.name))
+}
+
 /// Runs one approved action with its one key, scrubs what comes back and audits it.
 fn key_execute(app: &tauri::AppHandle, agent: &str, a: &keyhand::Action, ctx: &keyhand::Ctx) -> keyhand::Reply {
+    if a.id == "push_branch" {
+        if let Err(e) = safety_backup(app, "a push") { key_log(app, agent, a.id, "refused", &e); return keyhand::Reply { ok: false, text: e }; }
+    }
     // the one key, read in this process for this call only
     let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(a.key, |k| zeroize::Zeroizing::new(k.to_string())));
     let Some(key) = key else { key_log(app, agent, a.id, "refused", "no key"); return keyhand::Reply { ok: false, text: format!("refused: the vault has no {} key; add it in the Key vault", a.key) } };
@@ -1483,6 +1573,217 @@ async fn machine_health(app: tauri::AppHandle, mon: tauri::State<'_, MonitorStat
         .await
         .map_err(|e| format!("the machine reading stopped: {e}"))?
 }
+
+/// Main's newest changes on the Mission on board, to pick one to roll back.
+#[tauri::command]
+async fn rollback_list(app: tauri::AppHandle) -> Result<(String, Vec<rollback::Change>), String> {
+    on_board()?;
+    let dir = workspace::Workspace::open(&chosen_root(&app)?)?.project()?;
+    tauri::async_runtime::spawn_blocking(move || rollback::list(&dir)).await.map_err(|e| format!("the list stopped: {e}"))?
+}
+
+/// Rolls back one of main's changes on a rollback/ branch and runs the full local check (rollback.rs). It changes the
+/// Mission folder's branch, so it needs a fresh 2FA Auth Code, and a backup is made first.
+#[tauri::command]
+async fn rollback_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, sha: String, code: String) -> Result<rollback::Started, String> {
+    unlocked(&lk)?;
+    on_board()?;
+    disk_floor(&app)?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    let node = engine::node_path()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        safety_backup(&app, "a roll back")?;
+        let dir = workspace::Workspace::open(&chosen_root(&app)?)?.project()?;
+        let r = rollback::start(&dir, &node, &sha)?;
+        health_note(&app, "rollback", &format!("{} reverted on {}: check {}", r.reverted, r.branch, if r.green { "green" } else { "red" }));
+        Ok(r)
+    }).await.map_err(|e| format!("the roll back stopped: {e}"))?
+}
+
+/// The keep-awake child of the PC runner's distro, while the runner should take jobs (runner.rs).
+static RUNNER_CHILD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+/// One runner setup at a time.
+static RUNNER_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the keep-awake child is still running.
+fn runner_running() -> bool {
+    RUNNER_CHILD.lock().ok().map(|mut g| match g.as_mut() { Some(c) => matches!(c.try_wait(), Ok(None)), None => false }).unwrap_or(false)
+}
+
+/// The Mission on board's github.com repository, from its origin remote.
+fn runner_repo(app: &tauri::AppHandle) -> Result<(String, String), String> {
+    on_board()?;
+    let dir = workspace::Workspace::open(&chosen_root(app)?)?.project()?;
+    let url = crew::git(&dir, &["remote", "get-url", "origin"]).map_err(|_| "the Mission has no GitHub repository yet: finish Put it on GitHub in setup first".to_string())?;
+    keyhand::github_repo(&url).ok_or_else(|| "the Mission's origin is not a github.com repository".to_string())
+}
+
+/// Calls the GitHub API with the vault's GITHUB_TOKEN (read here, for this call only) and returns (status, JSON).
+async fn runner_api(app: &tauri::AppHandle, method: reqwest::Method, path: &str, body: Option<serde_json::Value>) -> Result<(u16, serde_json::Value), String> {
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
+        .ok_or("open the vault: the runner needs your GITHUB_TOKEN (with Administration and Variables access to this repository)")?;
+    let mut rq = updates::client()?.request(method, format!("https://api.github.com/{path}")).header("Authorization", format!("Bearer {}", key.as_str()))
+        .header("Accept", "application/vnd.github+json").header("X-GitHub-Api-Version", "2022-11-28");
+    if let Some(b) = body { rq = rq.json(&b); }
+    let res = rq.send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    let st = res.status().as_u16();
+    let v: serde_json::Value = res.json().await.unwrap_or_default();
+    Ok((st, if st == 404 { serde_json::Value::Null } else { v }))
+}
+
+/// Checks GitHub says the Mission's repository is private (the only place the PC runner is offered).
+async fn runner_private(app: &tauri::AppHandle) -> Result<(String, String), String> {
+    let (o, r) = runner_repo(app)?;
+    let (_, v) = runner_api(app, reqwest::Method::GET, &format!("repos/{o}/{r}"), None).await?;
+    runner::private_ok(&v)?;
+    Ok((o, r))
+}
+
+/// What the PC runner looks like now (Settings).
+#[tauri::command]
+async fn runner_status(app: tauri::AppHandle) -> Result<runner::Info, String> {
+    let running = runner_running();
+    let mut i = tauri::async_runtime::spawn_blocking(move || runner::probe(running)).await.map_err(|e| e.to_string())?;
+    if let Ok((o, r)) = runner_repo(&app) { i.repo = Some(format!("{o}/{r}")); }
+    i.kit = kit_dir(&app).map(|d| d.join("runner").join("wsl-runner-setup.sh").is_file()).unwrap_or(false);
+    Ok(i)
+}
+
+/// Sets up the PC runner for the Mission on board (runner.rs): private repositories only, a fresh 2FA Auth Code, the
+/// distro imported after a hash check, the kit's script run with the token on standard input, HARNESS_RUNNER=own set,
+/// then started. Progress goes to the window as runner-progress.
+#[tauri::command]
+async fn runner_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    if !runner::offered() { return Err("the PC runner is for Windows for now".into()); }
+    disk_floor(&app)?;
+    vault_job(v, move |v| v.step_up(&code)).await?;
+    if RUNNER_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return Err("the runner is already being set up".into()); }
+    let r = runner_setup_steps(&app).await;
+    RUNNER_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+    match &r { Ok(m) => health_note(&app, "runner", m), Err(e) => health_note(&app, "runner", &format!("setup stopped: {e}")) }
+    r
+}
+
+/// The runner setup's steps, in order.
+async fn runner_setup_steps(app: &tauri::AppHandle) -> Result<String, String> {
+    use tauri::Emitter;
+    let say = { let a = app.clone(); move |m: String| { let _ = a.emit("runner-progress", m); } };
+    say("Checking GitHub says the repository is private".into());
+    let (o, r) = runner_private(app).await?;
+    let info = tauri::async_runtime::spawn_blocking(|| runner::probe(false)).await.map_err(|e| e.to_string())?;
+    if !info.wsl { return Err(info.note); }
+    if !info.distro {
+        let root = chosen_root(app)?;
+        let dir = runner::disk_dir(&root);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
+        say("Reading Canonical's hash list".into());
+        let sums = updates::get_bytes(&updates::client()?, runner::SUMS_URL, "Canonical's hash list").await?;
+        let want = runner::sum_for(&String::from_utf8_lossy(&sums), runner::IMAGE_NAME).ok_or("Canonical's hash list does not name the Ubuntu 24.04 WSL image")?;
+        let tar = root.join("runner").join("ubuntu.rootfs.tar.gz");
+        runner::download(runner::IMAGE_URL, &tar, &want, &say).await?;
+        say("Importing Ubuntu into its own WSL distro".into());
+        let args = vec!["--import".into(), runner::DISTRO.into(), dir.display().to_string(), tar.display().to_string(), "--version".into(), "2".into()];
+        let (c, out) = tauri::async_runtime::spawn_blocking(move || runner::wsl(&args, None)).await.map_err(|e| e.to_string())??;
+        let _ = std::fs::remove_file(&tar);
+        if c != 0 { return Err(format!("wsl --import failed: {}", out.trim())); }
+    }
+    let script = std::fs::read(kit_dir(app)?.join("runner").join("wsl-runner-setup.sh")).map_err(|_| "this app's kit has no runner/wsl-runner-setup.sh (kit 2.14.0 or newer)".to_string())?;
+    let copy = vec!["-d".into(), runner::DISTRO.into(), "-u".into(), "root".into(), "-e".into(), "sh".into(), "-c".into(), "cat > /root/wsl-runner-setup.sh".into()];
+    let (c, out) = tauri::async_runtime::spawn_blocking(move || runner::wsl(&copy, Some(&script))).await.map_err(|e| e.to_string())??;
+    if c != 0 { return Err(format!("the setup script could not be copied in: {}", out.trim())); }
+    say("Asking GitHub for a one-hour registration token".into());
+    let (st, tv) = runner_api(app, reqwest::Method::POST, &format!("repos/{o}/{r}/actions/runners/registration-token"), None).await?;
+    let token = zeroize::Zeroizing::new(tv.get("token").and_then(|t| t.as_str()).unwrap_or("").to_string());
+    if st != 201 || token.is_empty() { return Err(format!("GitHub answered {st} for a registration token: your GITHUB_TOKEN needs Administration (write) on {o}/{r}")); }
+    let host = std::env::var("COMPUTERNAME").unwrap_or_default();
+    let args = runner::setup_args(&format!("https://github.com/{o}/{r}"), &runner::runner_name(&host));
+    let mut last = String::new();
+    for round in 0..3 {
+        say(if round == 0 { "Setting up the runner inside the distro (packages, Chrome, GitHub's runner app). This takes a while.".into() } else { "Restarting the distro and running the setup again".into() });
+        let (a, input) = (args.clone(), format!("{}\n", token.as_str()).into_bytes());
+        let (c, out) = tauri::async_runtime::spawn_blocking(move || runner::wsl(&a, Some(&input))).await.map_err(|e| e.to_string())??;
+        last = keyhand::scrub(&out, &[token.to_string()]);
+        if c == 0 && last.contains("RUNNER READY") { break; }
+        if last.contains("RESTART NEEDED") {
+            let t = vec!["--terminate".to_string(), runner::DISTRO.to_string()];
+            let _ = tauri::async_runtime::spawn_blocking(move || runner::wsl(&t, None)).await;
+            continue;
+        }
+        return Err(format!("the runner setup stopped: {}", last.lines().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" ")));
+    }
+    drop(token);
+    if !last.contains("RUNNER READY") { return Err("the runner setup did not finish after restarting the distro twice".into()); }
+    say("Sending the gate to this PC (HARNESS_RUNNER = own)".into());
+    let body = serde_json::json!({ "name": "HARNESS_RUNNER", "value": "own" });
+    let (st, _) = runner_api(app, reqwest::Method::POST, &format!("repos/{o}/{r}/actions/variables"), Some(body.clone())).await?;
+    if st == 409 { let (st2, _) = runner_api(app, reqwest::Method::PATCH, &format!("repos/{o}/{r}/actions/variables/HARNESS_RUNNER"), Some(body)).await?; if st2 != 204 { return Err(format!("GitHub answered {st2} setting HARNESS_RUNNER")); } }
+    else if st != 201 { return Err(format!("GitHub answered {st} setting HARNESS_RUNNER: your GITHUB_TOKEN needs Variables (write)")); }
+    runner_keep(app)?;
+    Ok(format!("The runner is set up for {o}/{r} and taking jobs."))
+}
+
+/// Starts the keep-awake child (the runner's service runs while its distro does).
+fn runner_keep(_app: &tauri::AppHandle) -> Result<(), String> {
+    let mut g = RUNNER_CHILD.lock().map_err(|_| "the runner state is busy".to_string())?;
+    if let Some(c) = g.as_mut() { if matches!(c.try_wait(), Ok(None)) { return Ok(()); } }
+    *g = Some(runner::keep_awake()?);
+    Ok(())
+}
+
+/// Starts the PC runner, after GitHub confirms again that the repository is private.
+#[tauri::command]
+async fn runner_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<(), String> {
+    unlocked(&lk)?;
+    disk_floor(&app)?;
+    runner_private(&app).await?;
+    runner_keep(&app)
+}
+
+/// Stops the PC runner: the keep-awake child ends and the distro is shut down.
+#[tauri::command]
+async fn runner_stop() -> Result<(), String> {
+    if let Ok(mut g) = RUNNER_CHILD.lock() { if let Some(mut c) = g.take() { let _ = c.kill(); let _ = c.wait(); } }
+    if runner::offered() {
+        let t = vec!["--terminate".to_string(), runner::DISTRO.to_string()];
+        let _ = tauri::async_runtime::spawn_blocking(move || runner::wsl(&t, None)).await;
+    }
+    Ok(())
+}
+
+/// The disk floor (Goliath, 2026-12-14): new runs and crew jobs are held while the workspace drive is under 5% free.
+fn disk_floor(app: &tauri::AppHandle) -> Result<(), String> {
+    let ws = workspace_root(app)?;
+    let m = app.state::<MonitorState>().inner().clone();
+    let level = with_monitor(m, move |x| x.drive_space(&ws).drive.map(|d| d.level))?;
+    cleanup::floor(level.as_deref())
+}
+
+/// The newest clean up's report, kept for the Data screen until the app closes.
+static LAST_CLEAN: std::sync::Mutex<Option<cleanup::Report>> = std::sync::Mutex::new(None);
+
+/// Tidies the Mission on board and the temp folder now (cleanup.rs), keeps the report and notes it in the log.
+fn cleanup_now(app: &tauri::AppHandle) -> Result<cleanup::Report, String> {
+    let dir = match workspace::mission() { Some(_) => Some(workspace::Workspace::open(&chosen_root(app)?)?.project()?), None => None };
+    let r = cleanup::run(dir.as_deref(), &std::env::temp_dir());
+    let mb = r.bytes_freed / (1024 * 1024);
+    if r.temp_removed + r.branches_removed.len() + r.targets_cleared.len() > 0 {
+        health_note(app, "cleanup", &format!("{} temp folders, {} merged branches, {} build folders, {mb} MB freed", r.temp_removed, r.branches_removed.len(), r.targets_cleared.len()));
+    }
+    if let Ok(mut g) = LAST_CLEAN.lock() { *g = Some(r.clone()); }
+    Ok(r)
+}
+
+/// Clean up now (Data screen). Deletes only what git or Cargo can make again; takes nothing from the page.
+#[tauri::command]
+async fn cleanup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<cleanup::Report, String> {
+    unlocked(&lk)?;
+    tauri::async_runtime::spawn_blocking(move || cleanup_now(&app)).await.map_err(|e| format!("the clean up stopped: {e}"))?
+}
+
+/// The newest clean up's report, or none yet this run.
+#[tauri::command]
+fn cleanup_view() -> Option<cleanup::Report> { LAST_CLEAN.lock().ok().and_then(|g| g.clone()) }
 
 /// Whether the user has a VR headset set up (the "vr" optional part). Read fresh from the settings each time.
 fn vr_on(app: &tauri::AppHandle) -> bool { settings_file(app).map(|f| place::read(&f).optional.iter().any(|o| o == "vr")).unwrap_or(false) }
@@ -2223,6 +2524,7 @@ async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result
 /// Stops the programs the app started (the Admin's server and the speech engine, both the bundled node.exe), so
 /// nothing of the app keeps running when it exits or hands over to an update's installer.
 fn stop_children(app: &tauri::AppHandle) {
+    if let Ok(mut g) = RUNNER_CHILD.lock() { if let Some(mut c) = g.take() { let _ = c.kill(); } }
     if let Ok(mut w) = ADMIN_WANT.lock() { *w = None; }
     if let Some(s) = app.try_state::<SpeechState>() { if let Ok(mut g) = s.lock() { g.engine = None; } }
     if let Some(a) = app.try_state::<AdminState>() { if let Ok(mut g) = a.lock() { if let Some(mut r) = g.take() { r.stop(); } } }
@@ -2508,6 +2810,7 @@ async fn crew_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, item: 
     unlocked(&lk)?;
     if !crew::item_ok(&item) { return Err("that is not a board item".into()); }
     let r = crew::role(&role).ok_or("that is not a crew role")?;
+    disk_floor(&app)?;
     app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up(&code)?;
     let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
     let dir = ws.project()?;
@@ -2533,6 +2836,11 @@ async fn crew_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, item: 
         let mut g = app.state::<CrewShared>().inner().lock().map_err(|_| "the crew state is busy".to_string())?;
         if g.live.is_some() { return Err("a crew job is already running: one at a time for now".into()); }
         g.live = Some(live.clone()); g.stop = Some(stop.clone());
+    }
+    if r.writes {
+        let app4 = app.clone();
+        let b = tauri::async_runtime::spawn_blocking(move || safety_backup(&app4, "a crew job")).await.map_err(|e| format!("the backup stopped: {e}"));
+        if let Err(e) = b.and_then(|x| x) { crew_clear(&app); return Err(e); }
     }
     let base_now = crew::base_branch(&dir).unwrap_or_else(|_| "main".into());
     let task = crew::task_text(r, &it, &base_now, &crew::branch_for(&item));
@@ -3189,6 +3497,7 @@ pub fn run() {
                     if std::time::Instant::now() >= next_scan {
                         next_scan = std::time::Instant::now() + SCAN_EVERY;
                         if let Err(e) = tauri::async_runtime::block_on(security_run(watcher.clone())) { health_note(&watcher, "security", &format!("scan did not finish: {e}")); }
+                        if let Err(e) = cleanup_now(&watcher) { health_note(&watcher, "cleanup", &format!("did not finish: {e}")); }
                     }
                     if std::time::Instant::now() >= next_patch {
                         next_patch = std::time::Instant::now() + PATCH_EVERY;
@@ -3237,7 +3546,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            app_info, engine_status, open_game, kit_releases, kit_rules,
+            app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,

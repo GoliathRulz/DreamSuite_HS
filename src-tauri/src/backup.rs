@@ -252,8 +252,21 @@ fn walk(dir: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Which backups stay, newest first (Goliath, 2026-12-14: a backup before every push and crew job): the newest KEEP,
+/// plus the newest of each of the last 7 days and the newest of each of the last 4 weeks, so automatic backups
+/// never push out last week's.
+pub fn kept(ats: &[u64], now: u64) -> Vec<bool> {
+    let (mut days, mut weeks) = (std::collections::HashSet::new(), std::collections::HashSet::new());
+    ats.iter().enumerate().map(|(i, &at)| {
+        let age = now.saturating_sub(at);
+        let day = age < 7 * 86_400 && days.insert(at / 86_400);
+        let week = age < 28 * 86_400 && weeks.insert(at / 604_800);
+        i < KEEP || day || week
+    }).collect()
+}
+
 /// Makes a dated backup of the mission folder: the files go into a tar.gz and their hashes into a list beside it.
-/// Both are sealed with `key` (the vault's backup key). A failed backup leaves nothing half made. Keeps the newest KEEP.
+/// Both are sealed with `key` (the vault's backup key). A failed backup leaves nothing half made. Old ones go by `kept`.
 pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     let src = crate::missions::dir_of(ws, id)?;
     let dir = folder(ws, id)?;
@@ -287,7 +300,11 @@ pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     let mut v = list(ws, id)?;
     v.retain(|e| e.name != name);
     v.insert(0, entry.clone());
-    for old in v.split_off(KEEP.min(v.len())) {
+    v.sort_by(|a, b| b.at.cmp(&a.at));
+    let keep = kept(&v.iter().map(|e| e.at).collect::<Vec<_>>(), t);
+    let (stay, gone): (Vec<_>, Vec<_>) = v.into_iter().zip(keep).partition(|(_, k)| *k);
+    let v: Vec<Entry> = stay.into_iter().map(|(e, _)| e).collect();
+    for (old, _) in gone {
         let _ = fs::remove_file(dir.join(&old.name));
         let _ = fs::remove_file(dir.join(format!("{}.sums.json", old.name)));
         let _ = fs::remove_file(dir.join(format!("{}.sums", old.name)));
@@ -482,4 +499,18 @@ mod tests {
         assert_eq!(test(&ws, "lab", name, None).unwrap().test_ok, Some(true));
         let _ = fs::remove_dir_all(&d);
     }
+
+    #[test]
+    fn automatic_backups_never_push_out_last_weeks() {
+        let now = 100 * 86_400 + 50_000;
+        // Ten made in the last hour, then one a day for the 9 days before.
+        let mut ats: Vec<u64> = (0..10).map(|i| now - i * 300).collect();
+        ats.extend((1..10).map(|d| now - d * 86_400));
+        let k = kept(&ats, now);
+        assert!(k[..KEEP].iter().all(|x| *x));
+        assert!(!k[KEEP], "a sixth from the same hour goes");
+        assert!(k[10] && k[15], "one a day for the last week stays");
+        assert!(k.iter().filter(|x| **x).count() < ats.len(), "something old goes");
+    }
+
 }

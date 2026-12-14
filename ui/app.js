@@ -679,12 +679,17 @@
   // find everything"). The search reads every word of every rule (id, title and full wording); area buttons filter
   // (several at once; none picked = all); each rule opens to show all its words. Matches are marked with <mark>
   // elements built by DOM calls, never HTML strings.
-  function drawRules(r) {
-    const total = r.areas.reduce((n, a) => n + a.rules.length, 0);
-    $('rules-count').textContent = total + ' rules in ' + r.areas.length + ' areas';
+  function drawRules(core, m) {
+    const mine = (m && m.rules) || [];
+    const name = (m && m.mission) || '';
+    // The Mission's own rules are one more area, after the core (RHE) areas, so search and filters cover both.
+    const r = { done_checklist: core.done_checklist, areas: core.areas.concat(name ? [{ letter: 'MISSION', title: 'This Mission (' + name + ')', rules: mine, mission: true }] : []) };
+    const total = core.areas.reduce((n, a) => n + a.rules.length, 0);
+    $('rules-count').textContent = total + ' core rules in ' + core.areas.length + ' areas' + (name ? ' · ' + mine.length + ' Mission rules' : '');
     const all = [];
-    r.areas.forEach((a) => a.rules.forEach((x) => all.push({ area: a.letter, id: x.id, title: x.title, text: x.text,
-      hay: (x.id + ' ' + x.title + ' ' + x.text).toLowerCase() })));
+    r.areas.forEach((a) => a.rules.forEach((x) => all.push({ area: a.letter, id: x.id, title: x.title, text: x.text, mission: !!a.mission, overrides: x.overrides || null,
+      hay: (x.id + ' ' + x.title + ' ' + x.text + (a.mission ? ' mission' : ' core rhe')).toLowerCase() })));
+    drawMissionPanel(core, m);
     const max = Math.max(1, ...r.areas.map((a) => a.rules.length));
     const picked = new Set();
     const pg = { page: 0, size: 20 };
@@ -696,7 +701,8 @@
       b.type = 'button';
       b.className = 'area';
       b.setAttribute('aria-pressed', 'false');
-      const name = document.createElement('span'); name.className = 'area__name'; name.textContent = a.letter + '. ' + a.title;
+      const name = document.createElement('span'); name.className = 'area__name'; name.textContent = a.mission ? a.title : a.letter + '. ' + a.title;
+      if (a.mission) b.classList.add('area--mission');
       const n = document.createElement('span'); n.className = 'area__n';
       const bar = document.createElement('span'); bar.className = 'area__bar';
       const fill = document.createElement('span'); fill.style.width = Math.round((a.rules.length / max) * 100) + '%';
@@ -750,11 +756,20 @@
         const sm = document.createElement('summary');
         const id = document.createElement('span'); id.className = 'rule__id'; id.append(marked(x.id, words));
         const t = document.createElement('span'); t.className = 'rule__t'; t.append(marked(x.title, words));
+        const tag = document.createElement('span'); tag.className = 'rtag' + (x.mission ? ' rtag--mission' : ''); tag.textContent = x.mission ? 'This Mission' : 'Core (RHE)';
+        t.append(tag);
+        if (x.overrides) { const o = document.createElement('span'); o.className = 'rtag rtag--over'; o.textContent = 'Changes core rule ' + x.overrides; t.append(o); }
         sm.append(id, t);
         const body = document.createElement('p'); body.className = 'rule__body'; body.append(x.text ? marked(x.text, words) : 'This rule is all in its title.');
         d.append(sm, body);
         // Rules studio: feedback to the AI or a proposed change, as a note in the mission (ui/rulestudio.js).
-        {
+        if (x.mission) {
+          const row = document.createElement('div'); row.className = 'rule__acts';
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost tiny'; b.textContent = 'Edit or remove';
+          b.addEventListener('click', () => missionForm(x));
+          row.append(b);
+          d.append(row);
+        } else {
           const row = document.createElement('div'); row.className = 'rule__acts';
           [['feedback', 'Feedback for my AI'], ['change', 'Propose a change']].forEach(([k, label]) => {
             const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost tiny'; b.textContent = label;
@@ -767,17 +782,82 @@
         ol.append(li);
       });
     }
-    $('rule-q').addEventListener('input', () => { pg.page = 0; render(); });
-    $('rule-q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('rule-q').value = ''; pg.page = 0; render(); } });
-    $('rule-clear').addEventListener('click', () => { $('rule-q').value = ''; picked.clear(); pg.page = 0; render(); $('rule-q').focus(); });
+    // Assigned, not added, because the Rules screen is drawn again on every visit and after every Mission rule save.
+    $('rule-q').oninput = () => { pg.page = 0; render(); };
+    $('rule-q').onkeydown = (e) => { if (e.key === 'Escape') { $('rule-q').value = ''; pg.page = 0; render(); } };
+    $('rule-clear').onclick = () => { $('rule-q').value = ''; picked.clear(); pg.page = 0; render(); $('rule-q').focus(); };
     render();
     const dl = $('done-list');
     dl.replaceChildren();
     r.done_checklist.forEach((x) => { const li = document.createElement('li'); li.textContent = x; dl.append(li); });
   }
+  // MISSION RULES (2026-12-14): the picked Mission's own rules in its PROJECT-LESSONS.md, written through the app
+  // (mission_rule_save / mission_rule_remove). The page sends only the rule's words; the app checks them, finds the
+  // file itself and asks for a 2FA Auth Code when a rule changes a core rule.
+  let mrCore = null, mrList = [], mrWas = null;
+  // The one-line form a Mission rule takes in PROJECT-LESSONS.md, for the before-and-after view.
+  function missionLine(x) {
+    if (!x) return '(none)';
+    return '- **' + x.id + '** ' + x.title + (x.text ? ' ' + x.text : '') + (x.overrides ? ' (Changes core rule ' + x.overrides + '.)' : '');
+  }
+  // Reads the form into a rule, with empty words and no core rule left out.
+  function missionFromForm() {
+    return { id: $('mr-id').value.trim(), title: $('mr-title').value.trim(), text: $('mr-text').value.trim().replace(/\s+/g, ' '), overrides: $('mr-over').value || null };
+  }
+  // Shows the 2FA box when the rule changes a core rule now or did before, and the before-and-after lines.
+  function missionPreview() {
+    const now = missionFromForm();
+    const before = mrWas ? mrList.find((x) => x.id === mrWas) : null;
+    document.querySelector('.mr-code').hidden = !(now.overrides || (before && before.overrides));
+    $('mr-prev').hidden = !(now.id || now.title);
+    $('mr-before').textContent = missionLine(before);
+    $('mr-after').textContent = missionLine(now.id || now.title ? now : null);
+  }
+  // Opens the Mission rule form, empty for a new rule or filled with one to change.
+  function missionForm(x) {
+    mrWas = x ? x.id : null;
+    $('mr-id').value = x ? x.id : ''; $('mr-title').value = x ? x.title : ''; $('mr-text').value = x ? x.text : '';
+    $('mr-over').value = (x && x.overrides) || ''; $('mr-code').value = ''; $('mr-msg').textContent = '';
+    $('mr-remove').hidden = !x; $('mr-save').textContent = x ? 'Save the change' : 'Save the rule';
+    $('mr-form').hidden = false; missionPreview();
+    $('mr').scrollIntoView({ block: 'start', behavior: 'smooth' }); $(x ? 'mr-title' : 'mr-id').focus();
+  }
+  // Draws the Mission panel: its count, the core rule picker, and the form's buttons.
+  function drawMissionPanel(core, m) {
+    mrCore = core; mrList = (m && m.rules) || [];
+    const name = m && m.mission;
+    $('mr-n').textContent = name ? mrList.length + (mrList.length === 1 ? ' rule' : ' rules') + ' in ' + name : 'Pick a Mission first';
+    $('mr-new-open').disabled = !name;
+    const sel = $('mr-over'); const keep = sel.value;
+    sel.replaceChildren(sel.options[0]);
+    core.areas.forEach((a) => { const g = document.createElement('optgroup'); g.label = a.letter + '. ' + a.title;
+      a.rules.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.id + ' ' + x.title.slice(0, 70); g.append(o); }); sel.append(g); });
+    sel.value = keep;
+    $('mr-new-open').onclick = () => missionForm(null);
+    $('mr-cancel').onclick = () => { $('mr-form').hidden = true; mrWas = null; };
+    ['mr-id', 'mr-title', 'mr-text', 'mr-over'].forEach((id) => { $(id).oninput = missionPreview; });
+    $('mr-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const code = $('mr-code').value.trim() || null;
+      try {
+        await invoke('mission_rule_save', { rule: missionFromForm(), was: mrWas, code });
+        $('mr-form').hidden = true; mrWas = null;
+        await loadRules(); $('mr-msg').textContent = 'Saved in PROJECT-LESSONS.md. Your agents read it from there.';
+      } catch (err) { $('mr-msg').textContent = 'Not saved: ' + String(err); }
+    };
+    $('mr-remove').onclick = async () => {
+      if (!mrWas) return;
+      const code = $('mr-code').value.trim() || null;
+      try {
+        await invoke('mission_rule_remove', { id: mrWas, code });
+        $('mr-form').hidden = true; const gone = mrWas; mrWas = null;
+        await loadRules(); $('mr-msg').textContent = gone + ' removed from PROJECT-LESSONS.md.';
+      } catch (err) { $('mr-msg').textContent = 'Not removed: ' + String(err); }
+    };
+  }
   // Reads the kit's rules and draws the Rules screen.
   async function loadRules() {
-    try { drawRules(await invoke('kit_rules')); }
+    try { const [core, m] = await Promise.all([invoke('kit_rules'), invoke('mission_rules').catch(() => null)]); drawRules(core, m); }
     catch (err) { $('rules-count').textContent = 'The rules could not be read: ' + String(err); }
   }
 
@@ -2185,6 +2265,32 @@
     document.addEventListener('linetab', (e) => { if (e.detail === 'settings') rsLoad(); });
     rsLoad();
   }
+  // THE PC RUNNER (2026-12-14, plan step 4): its state, and Set up, Start and Stop (runner.rs).
+  async function rnLoad() {
+    try {
+      const i = await invoke('runner_status');
+      const st = !i.offered ? ['off', 'Windows only for now'] : !i.kit ? ['off', 'Comes with the next kit update'] : !i.wsl ? ['bad', 'WSL needed'] : !i.distro ? ['off', 'Not set up'] : i.running ? ['ok', 'Taking jobs'] : ['off', 'Set up, stopped'];
+      $('rn-state').dataset.state = st[0]; $('rn-state').textContent = st[1];
+      $('rn-repo').textContent = (i.repo ? 'For ' + i.repo + '. ' : '') + (i.note || '');
+      $('rn-setup').hidden = !i.offered || !i.kit || !i.wsl; $('rn-setup').textContent = i.distro ? 'Set it up again' : 'Set up the runner';
+      $('rn-start').hidden = !i.distro || i.running; $('rn-stop').hidden = !i.running;
+    } catch (x) { $('rn-state').textContent = 'Could not be read'; }
+  }
+  // Hooks up the PC runner card.
+  function wireRunner() {
+    if (!$('rn-card')) return;
+    if (listen) listen('runner-progress', (e) => { $('rn-prog').hidden = false; $('rn-step').textContent = String(e.payload || ''); });
+    const err = (x) => { $('rn-err').textContent = x ? String(x) : ''; $('rn-err').hidden = !x; };
+    $('rn-setup').addEventListener('click', async () => {
+      err(''); const b = $('rn-setup'); b.disabled = true; $('rn-prog').hidden = false; $('rn-step').textContent = 'Starting';
+      try { const m = await invoke('runner_setup', { code: $('rn-code').value.trim() }); $('rn-step').textContent = m; $('rn-code').value = ''; if (window.Bot) window.Bot.come('cheer', 'Your PC is the gate\'s runner now. GitHub minutes saved.', { kind: 'install', always: true }); }
+      catch (x) { err(x); } finally { b.disabled = false; rnLoad(); }
+    });
+    $('rn-start').addEventListener('click', async () => { err(''); try { await invoke('runner_start'); } catch (x) { err(x); } rnLoad(); });
+    $('rn-stop').addEventListener('click', async () => { err(''); try { await invoke('runner_stop'); } catch (x) { err(x); } rnLoad(); });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'settings') rnLoad(); });
+    rnLoad();
+  }
   // Shows or clears the speech card's error line.
   function spErr(x) { $('sp-err').textContent = x ? String(x) : ''; $('sp-err').hidden = !x; }
   // Reads the speech engine's state and draws its card.
@@ -2559,6 +2665,7 @@
         // Enter VR shows only when this window can reach a headset (WebXR immersive-vr); full screen always works,
         // including on a headset's virtual monitor.
         if (await m.xrSupported()) $('lm-vr').hidden = false;
+        if (await m.passthroughSupported()) $('lm-pt').hidden = false;
       } else lmMap.update(g.nodes, g.links);
       lmMap.select(lmPick);
     } catch (err) {
@@ -2640,10 +2747,11 @@
     // Full screen: the space view fills the screen (or the headset's virtual monitor); Esc leaves.
     $('lm-full').addEventListener('click', () => { const b = $('lm-3d-box'); if (document.fullscreenElement) document.exitFullscreen(); else if (b.requestFullscreen) b.requestFullscreen().catch((e) => { $('lm-err').hidden = false; $('lm-err').textContent = 'Full screen was refused: ' + String(e); }); });
     // Enter VR: opens the system in the headset; the robot says how to steer it there.
-    $('lm-vr').addEventListener('click', async () => {
-      try { await lmMap.enterVR(); if (window.Bot) window.Bot.come('wave', 'Look around: you are among the planets. Point and pull the trigger to pick one, squeeze and sweep to turn the system.', { kind: 'lm-vr', always: true, from: 'map' }); }
-      catch (e) { $('lm-err').hidden = false; $('lm-err').textContent = 'VR could not start: ' + String((e && e.message) || e); }
-    });
+    // Passthrough (2026-12-14): the same, with the room showing around the planets, so the desk stays in sight.
+    [['lm-vr', false], ['lm-pt', true]].forEach(([id, pt]) => $(id).addEventListener('click', async () => {
+      try { await lmMap.enterVR(pt); if (window.Bot) window.Bot.come('wave', 'Look around: you are among the planets. Point and pull the trigger, or use your keyboard: arrows turn, Tab picks, Enter flies there.', { kind: 'lm-vr', always: true, from: 'map' }); }
+      catch (e) { $('lm-err').hidden = false; $('lm-err').textContent = (pt ? 'Passthrough' : 'VR') + ' could not start: ' + String((e && e.message) || e); }
+    }));
     $('lm-3d').addEventListener('click', () => { lmFlat = false; store.set('lm.flat', '0'); if (lm) lmDraw(); });
     $('lm-flat').addEventListener('click', () => { lmFlat = true; store.set('lm.flat', '1'); if (lm) lmDraw(); });
     document.addEventListener('linetab', (e) => { clearTimeout(lmTimer); if (e.detail === 'map') lmRead(); });
@@ -3217,6 +3325,7 @@
     wireLock();
     wireSpeech();
     wireRust();
+    wireRunner();
     wireAdmin();
     wireDevices();
     wirePlay();

@@ -1,10 +1,10 @@
 // DATA (Missions plan step 5, approved by Goliath 2026-12-13): what the mission on board keeps. The run book's counts
 // and a filtered, paged, read-only table of its runs; its backups, each with when it was made and its last test
 // restore, plus Back it up now, Test restore and Restore (into quarantine, with a 2FA Auth Code); and the app's own
-// data folder by name and size, never its contents.
+// data folder by name and size, never its contents. Clean up (2026-12-14) shows the newest tidy and runs one now.
 // Flow: load() asks data_view with the filter and draws; the backup buttons call backup_make, backup_test and
-// backup_restore and draw again. Everything is written with textContent.
-// Works with: src-tauri/src/lib.rs (data_view, backup_*), src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
+// backup_restore and draw again; Clean up now calls cleanup_run; Roll it back calls rollback_list and rollback_start. Everything is written with textContent.
+// Works with: src-tauri/src/lib.rs (data_view, backup_*, cleanup_*, rollback_*), src-tauri/src/cleanup.rs, src-tauri/src/rollback.rs, src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -45,8 +45,8 @@
   // Draws the mission's backups with their buttons.
   function drawBackups(v) {
     $('dt-bk-make').disabled = !v.mission;
-    $('dt-bk-n').textContent = v.mission ? v.backups.length + ' of ' + v.keep + ' kept' : 'board a mission first';
-    $('dt-bk-rule').textContent = 'A backup copies the mission folder into backups/' + (v.mission || '<mission>') + '/ in your workspace, with a SHA-256 for every file, sealed with AES-256-GCM under a backup key kept in your vault: the vault must be open to make, test or restore one, and a copy of the folder alone shows no file names or contents. ' + v.skip.join(', ') + ' are left out, since they are rebuilt from the project\'s own files. The newest ' + v.keep + ' are kept. Test restore unpacks one beside it, checks every file and removes it again. Restore never overwrites: it unpacks into quarantine/restored/ for you to copy back what you need.';
+    $('dt-bk-n').textContent = v.mission ? v.backups.length + ' kept' : 'board a mission first';
+    $('dt-bk-rule').textContent = 'A backup copies the mission folder into backups/' + (v.mission || '<mission>') + '/ in your workspace, with a SHA-256 for every file, sealed with AES-256-GCM under a backup key kept in your vault: the vault must be open to make, test or restore one, and a copy of the folder alone shows no file names or contents. ' + v.skip.join(', ') + ' are left out, since they are rebuilt from the project\'s own files. A backup is also made by itself before every push and every crew job that writes. The newest ' + v.keep + ' are kept, plus the newest of each of the last 7 days and of each of the last 4 weeks. Test restore unpacks one beside it, checks every file and removes it again. Restore never overwrites: it unpacks into quarantine/restored/ for you to copy back what you need.';
     const ul = $('dt-bk-list'); ul.textContent = '';
     if (v.mission && !v.backups.length) ul.append(el('li', 'stackp__none', 'No backups yet. Press Back it up now.'));
     v.backups.forEach((b) => {
@@ -80,6 +80,17 @@
   }
 
   // Reads the Data page for the current filter and page, then draws it.
+  // Fills the roll back picker with main's newest changes.
+  async function loadRollback() {
+    const sel = $('dt-rb-pick'); sel.replaceChildren();
+    try {
+      const [base, list] = await invoke('rollback_list');
+      $('dt-rb-n').textContent = list.length + ' newest on ' + base;
+      list.forEach((c) => { const o = document.createElement('option'); o.value = c.sha; o.textContent = c.short + ' ' + new Date(c.at * 1000).toLocaleDateString() + ' ' + c.subject + (c.merge ? ' (merge)' : ''); sel.append(o); });
+      $('dt-rb-go').disabled = !list.length;
+    } catch (e) { $('dt-rb-n').textContent = String(e); $('dt-rb-go').disabled = true; }
+  }
+  // Reads backups, clean up and roll back for the Data screen.
   async function load() {
     if (!invoke) return;
     const query = { kind: $('dt-kind').value, result: $('dt-result').value, place: $('dt-place').value, text: $('dt-text').value.trim(), page };
@@ -87,6 +98,17 @@
     catch (e) { $('dt-book-n').textContent = String(e); }
   }
 
+  // Draws the newest clean up: what went, what it freed and the stale branches it only lists.
+  function drawClean(r) {
+    const ul = $('dt-cl-list'); ul.replaceChildren();
+    if (!r) { $('dt-cl-n').textContent = 'not run yet this session'; return; }
+    $('dt-cl-n').textContent = 'last ' + new Date(r.at * 1000).toLocaleString();
+    const mb = Math.round(r.bytes_freed / 1048576);
+    const rows = [r.temp_removed + ' left-behind temp folders removed', r.branches_removed.length + ' merged branches removed' + (r.branches_removed.length ? ': ' + r.branches_removed.slice(0, 6).join(', ') : ''),
+      r.targets_cleared.length + ' Rust build folders cleared' + (r.targets_cleared.length ? ': ' + r.targets_cleared.join(', ') : ''), mb + ' MB freed']
+      .concat(r.stale.map(([b, d]) => 'Not merged, untouched ' + d + ' days (kept): ' + b)).concat(r.notes);
+    rows.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.append(li); });
+  }
   // Hooks up the filter, the pager and Back it up now.
   function wire() {
     ['dt-kind', 'dt-result', 'dt-place'].forEach((id) => $(id).addEventListener('change', () => { page = 0; load(); }));
@@ -99,7 +121,25 @@
       try { const e = await invoke('backup_make'); $('dt-bk-msg').textContent = 'Backed up ' + e.files + ' files. Press Test restore to prove it comes back whole.'; await load(); if (window.Bot) window.Bot.come('cheer', 'Backed up and sealed: ' + e.files + ' files. A test restore proves it.', { kind: 'backup', always: true }); }
       catch (e) { $('dt-bk-msg').textContent = String(e); } finally { b.disabled = false; }
     });
-    document.addEventListener('linetab', (e) => { if (e.detail === 'data') load(); });
+    $('dt-cl-run').addEventListener('click', async () => {
+      const b = $('dt-cl-run'); b.disabled = true; $('dt-cl-msg').textContent = 'Cleaning up.';
+      try { drawClean(await invoke('cleanup_run')); $('dt-cl-msg').textContent = 'Done.'; } catch (e) { $('dt-cl-msg').textContent = String(e); } finally { b.disabled = false; }
+    });
+    invoke('cleanup_view').then(drawClean).catch(() => {});
+    $('dt-rb').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const sha = $('dt-rb-pick').value; const code = $('dt-rb-code').value.trim();
+      if (!sha) return;
+      const b = $('dt-rb-go'); b.disabled = true; $('dt-rb-out').hidden = true;
+      $('dt-rb-msg').textContent = 'Backing up, undoing the change on its own branch, then running the full check. This can take a few minutes.';
+      try {
+        const r = await invoke('rollback_start', { sha, code });
+        $('dt-rb-msg').textContent = (r.green ? 'Green: ' : 'The check is red: ') + r.reverted + ' is undone on ' + r.branch + '.' + (r.green ? ' Push it and open a pull request; the gate checks it before it merges.' : ' Look at what failed below before you push.');
+        $('dt-rb-out').textContent = r.summary; $('dt-rb-out').hidden = !r.summary;
+        $('dt-rb-code').value = '';
+      } catch (err) { $('dt-rb-msg').textContent = String(err); } finally { b.disabled = false; }
+    });
+    document.addEventListener('linetab', (e) => { if (e.detail === 'data') { load(); loadRollback(); } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();

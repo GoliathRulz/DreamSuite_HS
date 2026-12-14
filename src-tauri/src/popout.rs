@@ -112,7 +112,7 @@ mod tests {
     fn popped_windows_hold_read_only_permissions() {
         let cap: serde_json::Value = serde_json::from_str(include_str!("../capabilities/popout.json")).unwrap();
         assert_eq!(cap["windows"], serde_json::json!(["pop-*"]));
-        let ok = ["core:event:default", "core:window:default", "allow-app-info", "allow-kit-releases", "allow-kit-rules",
+        let ok = ["core:event:default", "core:window:default", "allow-app-info", "allow-kit-releases", "allow-kit-rules", "allow-mission-rules",
             "allow-gate-stats", "allow-devices-view", "allow-devices-shot", "allow-playtest-view", "allow-playtest-run",
             "allow-playtest-shot", "allow-logicmap-view", "allow-drive-space", "allow-machine-health", "allow-lock-status",
             "allow-screens-list", "allow-popout-place", "allow-console-view", "allow-home-view", "allow-needs-view", "allow-missions-list", "allow-contract-list", "allow-comms-view", "allow-data-view", "allow-security-view", "allow-health-view", "allow-tech-view", "allow-mission-releases", "allow-mission-stack-view", "allow-rule-note-list", "allow-speech-status", "allow-updates-installed", "allow-popout-back"];
