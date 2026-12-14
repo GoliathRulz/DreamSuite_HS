@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "next",
+  "base": "269dafdbbb66fe1910448c793d3efcc484aa6b22",
+  "sections": {
+   "Summary": "Work in progress since v0.1.66.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Nothing yet.",
+   "How it was validated": "- Not yet.",
+   "Quality check": "- Not yet.",
+   "Known issues": "- None recorded yet."
+  }
+ },
+ {
+  "file": "v0.1.66.md",
+  "version": "0.1.66",
+  "date": "2026-12-14",
+  "codename": "Guided Voices",
   "base": "0e064511b9c974250ca887acef7417266912cc42",
   "sections": {
    "Summary": "Four new walkthroughs with Samantha and the robot: Getting started, Agent management, The line, and Self-correction\nand you. Each runs on the real screens with pretend data, and Samantha reads every stop aloud in her own voice.",
