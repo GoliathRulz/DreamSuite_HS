@@ -37,6 +37,10 @@ pub struct Settings {
     /// The test email's from and to addresses (keyhand.rs, Send a test email), typed by the user.
     #[serde(default)]
     pub key_mail: Option<(String, String)>,
+    /// Phone approvals (keyhand.rs RELAYABLE): an agent may carry the owner's 2FA Auth Code for one request. Off unless
+    /// the owner turned it on in the app with a code.
+    #[serde(default)]
+    pub relay_ok: bool,
     /// An agent's own settings folder when it is not in the usual place (Goliath, 2026-12-12: "I need to be able to point
     /// to where the installation is"), by agent id. Picked in the OS folder window and checked by agentcfg::check_dir.
     #[serde(default)]

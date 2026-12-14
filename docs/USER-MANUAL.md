@@ -676,6 +676,26 @@ otherwise the request is refused at once. A request nobody answers in 5 minutes 
 three times in a row pauses it until you press Resume in Security, Agent keys. Locking the app or closing the vault
 refuses everything waiting and ends every 30-minute yes.
 
+**Phone approvals (away from this computer).** In short: turn it on once here, then approve an agent's push, pull
+request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for
+Claude Code, the Claude desktop app, Codex, Gemini CLI and LM Studio.
+
+1. On this computer: Security, Agent keys, **Phone approvals**. Tick "Allow approvals relayed through an agent", type a
+   2FA Auth Code and press Save. It is off until you do.
+2. Work with your agent from anywhere, for example a Claude Code session on this computer driven from your phone.
+3. When the agent asks to push a branch, open a pull request or report a run, DreamSuite answers with a request line:
+   "Request 12: Push a branch to GitHub, branch level-4 of dream-street". Where the agent shows cards, the line appears
+   on a card from DreamSuite first: **Decline** refuses it; **Approve** lets the agent ask you for the code.
+4. Read the request line. If it is what you want, open your authenticator app and type in the chat
+   "approve 12 with 123456". The agent passes it on; DreamSuite runs the action and the agent gets the result.
+
+What keeps it safe: the code works once, for that request only, within 5 minutes, and only if the mission and branch are
+still the ones the request named. Each request takes one try; a wrong code refuses it, and three refusals in a row
+pause the agent. A card alone never approves anything, because some agents can be started so they answer cards by
+themselves. Deploys and test emails reach real people, so they are never approved this way: they wait for you at this
+computer. Every step is in the audit log ("Waiting for code", "Approved by code", "Refused"). A request waiting for a
+phone approval shows here too, where you can only refuse it. Only ever type a code for a request line you just read.
+
 **What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
 fixed address. Everything the agent gets back has the key and anything shaped like a key taken out first.

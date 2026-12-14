@@ -198,6 +198,22 @@ mod tests {
     }
 
     #[test]
+    /// Every command that makes a window is async: Tauri documents that a synchronous one deadlocks WebView2 on Windows,
+    /// leaving a blank white window (Goliath's Windows install, 2026-12-13: the Amazing3D Studio window came up blank).
+    fn every_command_that_makes_a_window_is_async() {
+        let lib = include_str!("lib.rs");
+        let mut n = 0;
+        for (at, _) in lib.match_indices("WebviewWindowBuilder::new(") {
+            let before = &lib[..at];
+            let f = before.rfind("\nfn ").max(before.rfind("\nasync fn ")).expect("a function around the window");
+            let head = &lib[f + 1..f + 60.min(lib.len() - f - 1)];
+            assert!(head.starts_with("async fn "), "a window is made in a synchronous function: {head}");
+            n += 1;
+        }
+        assert!(n >= 3, "found {n} windows");
+    }
+
+    #[test]
     fn security_badges_match_the_help_page() {
         let js = include_str!("../../ui/badges.js");
         let help = include_str!("../../ui/help.html");

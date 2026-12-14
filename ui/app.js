@@ -2915,7 +2915,7 @@
     // addresses and the audit log.
     const keyPg = { page: 0, size: 20 };
     let kv = null;
-    const OUT = { done: ['Done', 'ok'], failed: ['Failed', 'bad'], refused: ['Refused', ''] };
+    const OUT = { done: ['Done', 'ok'], failed: ['Failed', 'bad'], refused: ['Refused', ''], waiting: ['Waiting for code', ''], approved: ['Approved by code', 'ok'], 'turned on': ['Phone approvals on', ''], 'turned off': ['Phone approvals off', ''] };
     document.addEventListener('linetab', (e) => { if (e.detail === 'keys') keys(); });
     // Draws Keys and vault's actions, paused agents and audit log.
     async function keys() {
@@ -2933,6 +2933,7 @@
         p.append(name + ' is paused after three refusals in a row. ', b);
         return p;
       }));
+      if (document.activeElement !== $('relay-on')) $('relay-on').checked = !!kv.relay;
       if (kv.mail && !$('km-from').value) { $('km-from').value = kv.mail[0]; $('km-to').value = kv.mail[1]; }
       const rows = kv.audit;
       const [a, b] = pager($('sec-keys-pg'), rows.length, keyPg, keys, 'requests');
@@ -2944,6 +2945,13 @@
         return row(when(r.at), r.agent, act, c, r.detail);
       }) : [row('No agent has asked yet.', '', '', '', '')]));
     }
+    // PHONE APPROVALS: on or off, with a fresh code (lib.rs relay_set).
+    $('sec-relay').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const say = $('relay-say');
+      try { const on = await invoke('relay_set', { on: $('relay-on').checked, code: $('relay-code').value }); say.textContent = on ? 'On: agents can carry your code for one request.' : 'Off: every approval waits for you here.'; $('relay-code').value = ''; }
+      catch (err) { say.textContent = String(err); }
+    });
     $('sec-keys-mail').addEventListener('submit', async (e) => {
       e.preventDefault();
       const say = $('km-say');
@@ -3123,7 +3131,12 @@
       $('ka-session-row').hidden = kaNow.confirm !== 'session'; $('ka-session').checked = false;
       $('ka-more').textContent = asks.length > 1 ? (asks.length - 1) + ' more waiting.' : '';
       $('ka-err').hidden = true; $('ka-code').value = '';
-      ka.hidden = false; $('ka-code').focus();
+      // A phone approval: the code comes through the agent, so this card can only refuse it.
+      const relay = !!kaNow.relay;
+      $('ka-relay').hidden = !relay; $('ka-code-row').hidden = relay; $('ka-code').required = !relay;
+      ka.querySelector('.keyask__go .go').hidden = relay;
+      if (relay) $('ka-session-row').hidden = true;
+      ka.hidden = false; if (!relay) $('ka-code').focus();
     }
     // Answers the shown key ask yes or no, with a code where needed.
     async function kaAnswer(yes) {

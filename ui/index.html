@@ -406,6 +406,15 @@
           <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
           <p class="hint">Connecting an agent is on the <button type="button" class="link" data-goto="keys">Keys and vault</button> screen.</p>
           <div id="sec-keys-paused"></div>
+          <h3 class="sec-rb__h">Phone approvals</h3>
+          <form class="keys-mail form" id="sec-relay">
+            <p class="tl">In short: away from this computer, approve an agent's push, pull request or run report by giving it your 2FA Auth Code for that one request.</p>
+            <p class="hint">The agent shows DreamSuite's request line (its number, what it does, the branch). Read it, then type "approve &lt;number&gt; with &lt;code&gt;" in the agent's chat. The code works once, for that request only, within 5 minutes, and only if the mission and branch are still the same. Where the agent shows cards, the request appears on a card first, and Decline there refuses it. Deploys and emails are never approved this way: they wait for you here. Three wrong codes pause the agent. Only ever type a code for a request line you just read.</p>
+            <label class="keyask__session"><input type="checkbox" id="relay-on"> Allow approvals relayed through an agent</label>
+            <label>2FA Auth Code<input id="relay-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="submit" class="ghost">Save</button>
+            <span class="sub" id="relay-say" aria-live="polite"></span>
+          </form>
           <h3 class="sec-rb__h">Test email addresses</h3>
           <form class="keys-mail form" id="sec-keys-mail">
             <label>From<input id="km-from" type="email" maxlength="254" autocomplete="off" placeholder="you@your-domain.com"></label>
@@ -1341,7 +1350,8 @@
       <h2 id="ka-h">An agent asks to use a key</h2>
       <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong>, with your <code id="ka-key"></code> key.</p>
       <p class="hint" id="ka-what"></p>
-      <label>2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <p class="warn-line" id="ka-relay" hidden>This request waits for your 2FA Auth Code typed in the agent's chat (a phone approval). You can only refuse it here.</p>
+      <label id="ka-code-row">2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
       <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Let this agent do this again for 30 minutes without asking</label>
       <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
       <p class="hint">The agent never sees the key. Three refusals in a row pause it. <span id="ka-more"></span></p>

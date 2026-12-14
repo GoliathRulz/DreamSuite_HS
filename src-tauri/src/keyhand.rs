@@ -52,6 +52,12 @@ pub const ACTIONS: [Action; 5] = [
         what: "One Resend API call: a short test email from and to the addresses saved in Security, Agent keys." },
 ];
 
+/// PHONE APPROVALS (owner, 2026-12-13: "I need a safe way to do it from my phone", card "Card, plus code for pushes",
+/// tightened to a code for every relayed approval because an agent can be started so it answers cards by itself). The
+/// actions an approval relayed through the agent may cover: none that reach live users (deploys, emails stay at the
+/// computer). Off until the owner turns it on in the app with a code.
+pub const RELAYABLE: [&str; 3] = ["push_branch", "open_pull_request", "report_run"];
+
 /// Finds one of the fixed agent actions by its id.
 pub fn action(id: &str) -> Option<&'static Action> { ACTIONS.iter().find(|a| a.id == id) }
 
@@ -87,7 +93,7 @@ pub fn audit_read(file: &Path, limit: usize) -> Vec<Row> {
 
 // ===== the approvals =====
 #[derive(Serialize, Clone, Debug)]
-pub struct Ask { pub id: u64, pub agent: String, pub action: String, pub title: String, pub key: String, pub confirm: Confirm, pub what: String, pub at: u64 }
+pub struct Ask { pub id: u64, pub agent: String, pub action: String, pub title: String, pub key: String, pub confirm: Confirm, pub what: String, pub at: u64, #[serde(default)] pub relay: bool, #[serde(default)] pub scope: String }
 
 pub enum Answer { Yes, No(String) }
 
@@ -108,15 +114,40 @@ impl Gate {
     pub fn open_ask(&mut self, agent: &str, a: &Action) -> (u64, mpsc::Receiver<Answer>) {
         self.next += 1;
         let (tx, rx) = mpsc::channel();
-        self.asks.push(Ask { id: self.next, agent: agent.into(), action: a.id.into(), title: a.title.into(), key: a.key.into(), confirm: a.confirm, what: a.what.into(), at: now_s() });
+        self.asks.push(Ask { id: self.next, agent: agent.into(), action: a.id.into(), title: a.title.into(), key: a.key.into(), confirm: a.confirm, what: a.what.into(), at: now_s(), relay: false, scope: String::new() });
         self.waiting.insert(self.next, tx);
         (self.next, rx)
     }
+    /// Records an ask that waits for a code relayed through the agent (no waiter: the agent comes back with the code).
+    /// `scope` is what the request covers (mission folder and branch), checked again before it runs.
+    pub fn open_relay(&mut self, agent: &str, a: &Action, scope: &str) -> u64 {
+        self.next += 1;
+        self.asks.push(Ask { id: self.next, agent: agent.into(), action: a.id.into(), title: a.title.into(), key: a.key.into(), confirm: a.confirm, what: a.what.into(), at: now_s(), relay: true, scope: scope.into() });
+        self.next
+    }
+    /// Takes a relayed ask for its code: it must be waiting, a relayed one, this agent's, and under 5 minutes old.
+    /// It is removed either way, so one request takes one try with a code and never a second.
+    pub fn take_relay(&mut self, id: u64, agent: &str) -> Result<Ask, String> {
+        let ask = self.asks.iter().find(|a| a.id == id && a.relay).cloned().ok_or("that request is not waiting for a code (it was answered, refused or never made)")?;
+        self.asks.retain(|a| a.id != id);
+        if ask.agent != agent { return Err("that request belongs to another agent".into()); }
+        if now_s().saturating_sub(ask.at) > ASK_WAIT.as_secs() { return Err("that request waited more than 5 minutes; ask again".into()); }
+        Ok(ask)
+    }
+    /// Counts a refused relay (wrong code, declined card) like a refusal at the computer: the third in a row pauses.
+    pub fn refused(&mut self, agent: &str) {
+        let n = self.refusals.entry(agent.to_string()).or_insert(0);
+        *n += 1;
+        if *n >= PAUSE_AFTER && !self.paused.contains(&agent.to_string()) { self.paused.push(agent.to_string()); self.sessions.remove(agent); }
+    }
+    /// A relayed approval that passed clears the agent's refusals.
+    pub fn passed(&mut self, agent: &str) { self.refusals.remove(agent); }
     /// Forgets an ask once it is answered or timed out.
     pub fn drop_ask(&mut self, id: u64) { self.asks.retain(|a| a.id != id); self.waiting.remove(&id); }
     /// The user's answer. A yes clears the agent's refusals; the third no in a row pauses it.
     pub fn answer(&mut self, id: u64, yes: bool, session: bool) -> Result<(), String> {
         let ask = self.asks.iter().find(|a| a.id == id).cloned().ok_or("that request is no longer waiting")?;
+        if ask.relay && yes { return Err("this request waits for the code typed in the agent's chat; you can only refuse it here".into()); }
         let tx = self.waiting.remove(&id);
         self.asks.retain(|a| a.id != id);
         if yes {
@@ -289,7 +320,7 @@ fn repo(ctx: &Ctx) -> Result<(String, String), String> {
 }
 
 /// Reads the project's current git branch name.
-fn current_branch(ctx: &Ctx) -> Result<String, String> {
+pub fn current_branch(ctx: &Ctx) -> Result<String, String> {
     let b = git(&ctx.project, &["symbolic-ref", "--short", "HEAD"])?;
     if branch_ok(&b) { Ok(b) } else { Err("the current branch has a name this action does not take".into()) }
 }
@@ -326,7 +357,7 @@ async fn guard_branch(o: &str, r: &str, branch: &str, key: &str) -> Result<(), S
 pub struct BridgeFile { pub port: u16, pub token: String }
 
 #[derive(Serialize, Deserialize, Debug)]
-pub struct Req { pub token: String, pub op: String, #[serde(default)] pub action: String, #[serde(default)] pub agent: String }
+pub struct Req { pub token: String, pub op: String, #[serde(default)] pub action: String, #[serde(default)] pub agent: String, #[serde(default)] pub id: u64, #[serde(default)] pub code: String }
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Reply { pub ok: bool, pub text: String }
@@ -376,7 +407,7 @@ pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Re
 fn bridge_dir() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(IDENTIFIER)) }
 
 /// Sends one request from the bridge to the running app and returns its reply.
-fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
+fn ask_app(op: &str, action: &str, agent: &str, id: u64, code: &str) -> Reply {
     let Some(f) = bridge_dir().map(|d| d.join(BRIDGE_FILE)) else { return Reply { ok: false, text: "cannot find DreamSuite's data folder".into() } };
     let Ok(b) = std::fs::read(&f).map_err(|_| ()).and_then(|b| serde_json::from_slice::<BridgeFile>(&b).map_err(|_| ())) else {
         return Reply { ok: false, text: "DreamSuite Harness Studio is not running: open it, then ask again".into() };
@@ -384,7 +415,7 @@ fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
     let go = || -> Result<Reply, String> {
         let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port)).map_err(|_| "DreamSuite Harness Studio is not running: open it, then ask again".to_string())?;
         s.set_read_timeout(Some(ASK_WAIT + RUN_LIMIT + Duration::from_secs(30))).map_err(|e| e.to_string())?;
-        let q = Req { token: b.token.clone(), op: op.into(), action: action.into(), agent: agent.into() };
+        let q = Req { token: b.token.clone(), op: op.into(), action: action.into(), agent: agent.into(), id, code: code.into() };
         writeln!(s, "{}", serde_json::to_string(&q).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         let mut line = String::new();
         BufReader::new(s.take(1024 * 1024)).read_line(&mut line).map_err(|e| e.to_string())?;
@@ -398,46 +429,82 @@ fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
 pub const NOT_RUNNING: &str = "Note: DreamSuite did not answer:";
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-/// The MCP tool list the bridge offers agents: list actions and ask for one.
+/// The first line of a run reply that waits for a relayed code: RELAY_MARK then the request number.
+pub const RELAY_MARK: &str = "RELAY ";
+
+/// The MCP tool list the bridge offers agents: list actions, ask for one, and pass on the owner's code for a request.
 pub fn tools_json() -> serde_json::Value {
     let ids: Vec<&str> = ACTIONS.iter().map(|a| a.id).collect();
     serde_json::json!({ "tools": [
         { "name": "list_key_actions", "description": "Lists the actions DreamSuite can run with the user's keys. Keys are never shown; the user confirms each action in the app.",
           "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false } },
-        { "name": "run_key_action", "description": "Asks DreamSuite to run one action from list_key_actions with the user's key. The user confirms it in the app; you get the outcome and output with any key removed. Send only the action's id.",
-          "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ids } }, "required": ["action"], "additionalProperties": false } }
+        { "name": "run_key_action", "description": "Asks DreamSuite to run one action from list_key_actions with the user's key. The user confirms it in the app, or (when the owner allows phone approvals) DreamSuite answers with a request number and the user gives you their 2FA Auth Code for it. You get the outcome and output with any key removed. Send only the action's id.",
+          "inputSchema": { "type": "object", "properties": { "action": { "type": "string", "enum": ids } }, "required": ["action"], "additionalProperties": false } },
+        { "name": "approve_request", "description": "Passes the user's own 2FA Auth Code for one DreamSuite request (the number run_key_action gave). Only ever send a code the user typed to you for that request number; never guess, reuse or make one up. The code works once, for that request only.",
+          "inputSchema": { "type": "object", "properties": { "request": { "type": "integer", "minimum": 1 }, "code": { "type": "string", "pattern": "^[0-9]{6}$" } }, "required": ["request", "code"], "additionalProperties": false } }
     ]})
 }
 
-/// One MCP message in, at most one out. `agent` is set from initialize.
-pub fn mcp_handle(msg: &serde_json::Value, agent: &mut String, ask: &dyn Fn(&str, &str, &str) -> Reply) -> Option<serde_json::Value> {
+/// What the bridge knows about the agent: its name from initialize, and whether its client shows cards (MCP
+/// elicitation, form mode) so DreamSuite can show a request there.
+pub struct Peer { pub agent: String, pub cards: bool }
+
+/// The bridge's ways out: ask the running app (op, action, agent, request number, code), and show a card in the agent's
+/// client (Some(true) approve, Some(false) decline, None no card or dismissed).
+pub struct Out<'a> { pub ask: &'a dyn Fn(&str, &str, &str, u64, &str) -> Reply, pub card: &'a mut dyn FnMut(&str) -> Option<bool> }
+
+/// One MCP message in, at most one out.
+pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Option<serde_json::Value> {
     let id = msg.get("id").cloned()?; // notifications get no answer
     let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let ok = |r: serde_json::Value| Some(serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": r }));
     let text = |t: String, err: bool| serde_json::json!({ "content": [{ "type": "text", "text": t }], "isError": err });
     match method {
         "initialize" => {
-            *agent = agent_name(msg.pointer("/params/clientInfo/name").and_then(|n| n.as_str()).unwrap_or(""));
+            peer.agent = agent_name(msg.pointer("/params/clientInfo/name").and_then(|n| n.as_str()).unwrap_or(""));
+            // Form mode only: an empty elicitation object means form mode (MCP 2025-11-25, client/elicitation).
+            peer.cards = msg.pointer("/params/capabilities/elicitation").map(|e| e.is_object() && (e.as_object().map(|o| o.is_empty()).unwrap_or(false) || e.get("form").is_some())).unwrap_or(false);
             let want = msg.pointer("/params/protocolVersion").and_then(|v| v.as_str()).unwrap_or("");
             let v = if PROTOCOLS.contains(&want) { want } else { PROTOCOLS[0] };
             ok(serde_json::json!({ "protocolVersion": v, "capabilities": { "tools": {} },
                 "serverInfo": { "name": "dreamsuite-keys", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys. You never receive a key; the user approves each action in DreamSuite Harness Studio." }))
+                "instructions": "Use run_key_action to push, open a pull request, deploy, report a run or send a test email with the user's keys. You never receive a key; the user approves each action in DreamSuite Harness Studio, or gives you their 2FA Auth Code for a request number, which you pass with approve_request. Always show the user DreamSuite's request line word for word before asking for a code." }))
         }
         "ping" => ok(serde_json::json!({})),
         "tools/list" => ok(tools_json()),
         "tools/call" => {
             let name = msg.pointer("/params/name").and_then(|n| n.as_str()).unwrap_or("");
+            let agent = peer.agent.clone();
             match name {
                 // Asks the running app, so an agent (and Test connection) learns at once whether the app is there.
                 "list_key_actions" => {
-                    let r = ask("list", "", agent);
+                    let r = (out.ask)("list", "", &agent, 0, "");
                     if r.ok { ok(text(r.text, false)) } else { ok(text(format!("{}\n\n{NOT_RUNNING} {}", list_text(), r.text), false)) }
                 }
                 "run_key_action" => {
                     let a = msg.pointer("/params/arguments/action").and_then(|n| n.as_str()).unwrap_or("");
                     if action(a).is_none() { return ok(text(format!("unknown action {:?}; ask list_key_actions", a.chars().take(40).collect::<String>()), true)); }
-                    let r = ask("run", a, agent);
+                    let r = (out.ask)("run", a, &agent, 0, "");
+                    // A request waiting for a relayed code: show it on a card where the client has them; a decline there
+                    // refuses it at once. Either way the code comes next, typed by the user in the chat.
+                    if let Some(rest) = r.text.strip_prefix(RELAY_MARK) {
+                        let (num, line) = rest.split_once('\n').unwrap_or((rest, ""));
+                        let n: u64 = num.trim().parse().unwrap_or(0);
+                        if peer.cards {
+                            if (out.card)(line) == Some(false) {
+                                let d = (out.ask)("decline", "", &agent, n, "");
+                                return ok(text(format!("The user declined request {n} on DreamSuite's card. {}", d.text), true));
+                            }
+                        }
+                        return ok(text(format!("{line}\n\nShow the user the line above word for word, then ask for their 2FA Auth Code for request {n} and call approve_request with request {n} and the code they type. It works once, within 5 minutes."), false));
+                    }
+                    ok(text(r.text, !r.ok))
+                }
+                "approve_request" => {
+                    let n = msg.pointer("/params/arguments/request").and_then(|n| n.as_u64()).unwrap_or(0);
+                    let code = msg.pointer("/params/arguments/code").and_then(|n| n.as_str()).unwrap_or("");
+                    if n == 0 || code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) { return ok(text("send the request number and the 6-digit code the user typed".into(), true)); }
+                    let r = (out.ask)("relay", "", &agent, n, code);
                     ok(text(r.text, !r.ok))
                 }
                 _ => Some(serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32602, "message": "unknown tool" } })),
@@ -447,17 +514,56 @@ pub fn mcp_handle(msg: &serde_json::Value, agent: &mut String, ask: &dyn Fn(&str
     }
 }
 
-/// Runs the MCP bridge on stdin and stdout when the app starts with --mcp.
+/// Runs the MCP bridge on stdin and stdout when the app starts with --mcp. A card is an elicitation request sent to the
+/// client; messages that arrive while it waits are kept and handled after, in order.
 pub fn mcp_main() -> i32 {
-    let mut agent = String::from("an agent");
+    let mut peer = Peer { agent: String::from("an agent"), cards: false };
     let stdin = std::io::stdin();
-    let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        if line.trim().is_empty() || line.len() > 1024 * 1024 { continue; }
-        let Ok(msg) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
-        if let Some(r) = mcp_handle(&msg, &mut agent, &ask_app) {
-            if writeln!(out, "{r}").and_then(|_| out.flush()).is_err() { break; }
+    let lines = std::cell::RefCell::new(stdin.lock().lines());
+    let held = std::cell::RefCell::new(std::collections::VecDeque::<serde_json::Value>::new());
+    let out = std::cell::RefCell::new(std::io::stdout());
+    let next_id = std::cell::Cell::new(0u64);
+    // Reads the next JSON message from the client, or None when it is gone.
+    let read = || -> Option<serde_json::Value> {
+        loop {
+            let line = lines.borrow_mut().next()?.ok()?;
+            if line.trim().is_empty() || line.len() > 1024 * 1024 { continue; }
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) { return Some(v); }
+        }
+    };
+    // Shows one request on a card: one Approve or Decline choice, no code (the spec keeps credentials off cards).
+    let mut card = |line: &str| -> Option<bool> {
+        next_id.set(next_id.get() + 1);
+        let my = format!("ds-card-{}", next_id.get());
+        let req = serde_json::json!({ "jsonrpc": "2.0", "id": my, "method": "elicitation/create", "params": { "mode": "form",
+            "message": format!("DreamSuite: {line}. Approve, then type your 2FA Auth Code for it in the chat. Decline refuses it."),
+            "requestedSchema": { "type": "object", "properties": { "decision": { "type": "string", "title": "Your answer", "enum": ["Approve", "Decline"] } }, "required": ["decision"] } } });
+        { let mut o = out.borrow_mut(); if writeln!(o, "{req}").and_then(|_| o.flush()).is_err() { return None; } }
+        let start = Instant::now();
+        while start.elapsed() < ASK_WAIT {
+            let m = read()?;
+            if m.get("id").and_then(|i| i.as_str()) == Some(my.as_str()) && m.get("method").is_none() {
+                let accepted = m.pointer("/result/action").and_then(|a| a.as_str()) == Some("accept");
+                let choice = m.pointer("/result/content/decision").and_then(|d| d.as_str());
+                return match (m.pointer("/result/action").and_then(|a| a.as_str()), choice) {
+                    (Some("decline"), _) => Some(false),
+                    _ if accepted && choice == Some("Decline") => Some(false),
+                    _ if accepted && choice == Some("Approve") => Some(true),
+                    _ => None,
+                };
+            }
+            held.borrow_mut().push_back(m);
+        }
+        None
+    };
+    let ask = |op: &str, a: &str, who: &str, id: u64, code: &str| ask_app(op, a, who, id, code);
+    loop {
+        let next = held.borrow_mut().pop_front();
+        let Some(msg) = next.or_else(|| read()) else { break };
+        let r = { let mut o = Out { ask: &ask, card: &mut card }; mcp_handle(&msg, &mut peer, &mut o) };
+        if let Some(r) = r {
+            let mut o = out.borrow_mut();
+            if writeln!(o, "{r}").and_then(|_| o.flush()).is_err() { break; }
         }
     }
     0
@@ -526,22 +632,67 @@ mod tests {
 
     #[test]
     fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
-        let mut agent = String::new();
-        let asked = std::cell::RefCell::new(Vec::<(String, String, String)>::new());
-        let ask = |op: &str, a: &str, who: &str| { asked.borrow_mut().push((op.into(), a.into(), who.into())); Reply { ok: true, text: "done".into() } };
+        let asked = std::cell::RefCell::new(Vec::<(String, String, String, String)>::new());
+        let ask = |op: &str, a: &str, who: &str, _n: u64, code: &str| { asked.borrow_mut().push((op.into(), a.into(), who.into(), code.into())); Reply { ok: true, text: "done".into() } };
+        let mut card = |_: &str| -> Option<bool> { panic!("no card for a client without them") };
+        let mut peer = Peer { agent: "an agent".into(), cards: false };
         let init = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code<script>"}}});
-        let r = mcp_handle(&init, &mut agent, &ask).unwrap();
+        let mut o = Out { ask: &ask, card: &mut card };
+        let r = mcp_handle(&init, &mut peer, &mut o).unwrap();
         assert_eq!(r.pointer("/result/protocolVersion").unwrap(), "2025-06-18");
-        assert_eq!(agent, "claude-codescript");
-        assert!(mcp_handle(&serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &mut agent, &ask).is_none());
-        let l = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &mut agent, &ask).unwrap();
-        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 2);
-        let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut agent, &ask).unwrap();
+        assert_eq!(peer.agent, "claude-codescript");
+        assert!(!peer.cards);
+        assert!(mcp_handle(&serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}), &mut peer, &mut o).is_none());
+        let l = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &mut peer, &mut o).unwrap();
+        assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 3);
+        let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
         assert_eq!(bad.pointer("/result/isError").unwrap(), true);
         assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");
-        let good = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"deploy_render","key":"x","cmd":"y"}}}), &mut agent, &ask).unwrap();
+        let good = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"deploy_render","key":"x","cmd":"y"}}}), &mut peer, &mut o).unwrap();
         assert_eq!(good.pointer("/result/isError").unwrap(), false);
-        assert_eq!(asked.borrow()[0], ("run".into(), "deploy_render".into(), "claude-codescript".into()));
+        assert_eq!(asked.borrow()[0], ("run".into(), "deploy_render".into(), "claude-codescript".into(), String::new()));
+        let wrong = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"approve_request","arguments":{"request":4,"code":"12a456"}}}), &mut peer, &mut o).unwrap();
+        assert_eq!(wrong.pointer("/result/isError").unwrap(), true, "a code must be 6 digits");
+        mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"approve_request","arguments":{"request":4,"code":"123456"}}}), &mut peer, &mut o).unwrap();
+        assert_eq!(asked.borrow()[1], ("relay".into(), "".into(), "claude-codescript".into(), "123456".into()));
+    }
+
+    #[test]
+    fn a_relayed_request_shows_a_card_and_a_decline_refuses_it() {
+        let asked = std::cell::RefCell::new(Vec::<String>::new());
+        let ask = |op: &str, _a: &str, _w: &str, n: u64, _c: &str| { asked.borrow_mut().push(format!("{op} {n}")); if op == "run" { Reply { ok: true, text: format!("{RELAY_MARK}7\nRequest 7: Push a branch to GitHub, branch level-4 of dream-street") } } else { Reply { ok: true, text: "refused".into() } } };
+        let shown = std::cell::RefCell::new(String::new());
+        let mut card = |line: &str| { *shown.borrow_mut() = line.to_string(); Some(false) };
+        let mut peer = Peer { agent: "codex".into(), cards: false };
+        let mut o = Out { ask: &ask, card: &mut card };
+        mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"elicitation":{}},"clientInfo":{"name":"codex"}}}), &mut peer, &mut o);
+        assert!(peer.cards, "an empty elicitation object means form cards");
+        let r = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"push_branch"}}}), &mut peer, &mut o).unwrap();
+        assert!(shown.borrow().contains("Request 7"));
+        assert_eq!(r.pointer("/result/isError").unwrap(), true);
+        assert_eq!(*asked.borrow(), vec!["run 0".to_string(), "decline 7".to_string()]);
+        // Without cards the line goes to the chat and the code is asked for.
+        let mut none = |_: &str| -> Option<bool> { None };
+        let mut peer = Peer { agent: "gemini".into(), cards: false };
+        let mut o = Out { ask: &ask, card: &mut none };
+        let r = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"push_branch"}}}), &mut peer, &mut o).unwrap();
+        let t = r.pointer("/result/content/0/text").unwrap().as_str().unwrap();
+        assert!(t.starts_with("Request 7: Push a branch") && t.contains("approve_request with request 7"), "{t}");
+    }
+
+    #[test]
+    fn a_relayed_ask_takes_one_try_from_its_own_agent_only() {
+        let mut g = Gate::default();
+        let a = action("push_branch").unwrap();
+        let id = g.open_relay("claude-code", a, "x");
+        assert!(g.answer(id, true, false).is_err(), "a relayed ask cannot be allowed at the computer");
+        assert!(g.take_relay(id, "codex").is_err(), "another agent's request");
+        assert!(g.take_relay(id, "claude-code").is_err(), "gone after one try");
+        let id = g.open_relay("claude-code", a, "x");
+        assert_eq!(g.take_relay(id, "claude-code").unwrap().action, "push_branch");
+        for _ in 0..3 { g.refused("claude-code"); }
+        assert!(g.paused.contains(&"claude-code".to_string()));
+        assert!(RELAYABLE.iter().all(|r| action(r).is_some()) && !RELAYABLE.contains(&"deploy_render") && !RELAYABLE.contains(&"send_test_email"));
     }
 
     #[test]
@@ -552,7 +703,7 @@ mod tests {
         assert_eq!(b.token.len(), 64);
         let call = |tok: &str| {
             let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port)).unwrap();
-            writeln!(s, "{}", serde_json::to_string(&Req { token: tok.into(), op: "list".into(), action: String::new(), agent: String::new() }).unwrap()).unwrap();
+            writeln!(s, "{}", serde_json::to_string(&Req { token: tok.into(), op: "list".into(), action: String::new(), agent: String::new(), id: 0, code: String::new() }).unwrap()).unwrap();
             let mut l = String::new(); BufReader::new(s).read_line(&mut l).unwrap();
             serde_json::from_str::<Reply>(&l).unwrap()
         };

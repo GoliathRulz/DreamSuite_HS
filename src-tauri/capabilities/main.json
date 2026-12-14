@@ -73,6 +73,7 @@
     "allow-key-view",
     "allow-key-resume",
     "allow-key-mail-set",
+    "allow-relay-set",
     "allow-weather-place-clear",
     "allow-weather-now",
     "allow-devices-view",
