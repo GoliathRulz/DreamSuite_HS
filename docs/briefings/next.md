@@ -2,67 +2,51 @@
 version: next
 date: 2026-12-14
 codename: next
-base: 269dafdbbb66fe1910448c793d3efcc484aa6b22
+base: ffc27a9aff5a74a90fa0c90d30befe2889e887c8
 ---
 ## Summary
-Crew, step 1: each Mission can name an AI agent for Build, Test and Review, and a Team board item can be run with
-that agent at the press of a button, behind your 2FA Auth Code. The agent works on its own branch with its tightest
-settings, DreamSuite runs the harness check after it, and the answer comes back on the item. A Code mode switch
-shows the exact commands and raw output. Setup now updates the app first, can be closed for now with the other
-screens hidden until it is done, and offers the demo any time; the setup proof no longer fails on projects like
-Dream Street.
+Rust and Cargo come with the app: the installer carries the official rustup, and one tap in Settings or on the Setup
+screen installs them with a progress bar. Agents on a Rust Mission can build and test with Cargo. The Updates list now
+watches every technology built in (Node.js and Rust beside the app, Amazing3D and the rules), and a security release
+makes its update Required. Security shows the platform status and the last scan.
 
 ## What's new
-- Missions, Crew tab: a card per job (Build, Test, Review) with an agent button each (Claude Code, Codex, Antigravity
-  CLI; LM Studio reviews only). Not installed agents are marked. The running job shows with Stop the job; the last
-  jobs list each result, commits, the harness check and the branch.
-- Run with the crew, in a Team board item's drawer: tap a job, type the 2FA Auth Code, Run. One job at a time.
-- Build and Test run on the branch crew/<item id> from a clean folder; Review reads that branch. Time limits 45, 30
-  and 20 minutes; at the limit the agent and everything it started are stopped.
-- After Build or Test the app runs the Mission's harness check itself, answers on the board item, and puts the folder
-  back on its branch.
-- Code mode (switch on the Crew tab): the exact command each pick runs, and each job's raw output (last lines).
-- LM Studio reviews with the model loaded on this computer, given the task and the branch diff, with no tools.
-- Updating before setup: at every start while setup is left, the newest signed Amazing3D and rules versions install,
-  then the app's own signed update (it restarts on the newest build), before the setup popup opens.
-- Setup popup: Close for now and Play the demo. Finish setup in the top bar brings it back. The Setup screen has
-  Play the demo too.
-- README: a Download link that always opens the newest release (installer and Source code zip).
+- Rust and Cargo (Settings, and Install Rust and Cargo on the Setup screen): the installer carries rustup 1.29.3,
+  pinned by SHA-256. One tap checks it again and runs it with fixed choices (stable, minimal plus rustfmt and clippy,
+  the GNU host when Microsoft's C++ build tools are missing). rustup's lines show under a progress bar; the card then
+  shows the Cargo version.
+- Cargo in the Catalogue, and Rust and Cargo in Optional installs.
+- The crew's Build and Test agents on a Rust Mission (a Cargo.toml at its top or in src-tauri/) may run cargo build,
+  check, test, fmt and clippy.
+- Updates watches Node.js (bundled; nodejs.org's release list) and, once installed, Rust and Cargo (Rust's stable
+  channel), each with where it was checked. Rust updates with one button (rustup update stable).
+- Required security updates: when a source marks a newer version as a security release, the update shows Required,
+  security, has no Later, and a red bar on every screen stays until it is installed. A Node.js security release makes
+  the app update Required, since Node.js comes inside the app.
+- Help: Where updates and security alerts come from (OSV.dev, nodejs.org, Rust's stable channel, our own signed
+  releases), and Rust and Cargo.
 
 ## Changes to earlier features
-- A Team board item's drawer has a Run with the crew box under the answer box.
-- Mission cards keep the crew (which agent does each job).
-- While setup is left, only Home (its Updates card), Setup, Settings and Help show; before, the popup could not be
-  closed at all.
-- Kit 2.12.2 (from 2.11.0): Ask the harness loads in a project whose package.json says "type": "module", which made
-  the setup proof fail with "Avalon.build is not a function" (Dream Street). The proof step now shows the failing
-  line, not the last lines of the stack.
-- Builds are published as GitHub's Latest release (were prereleases), so the README link never changes.
+- Security's header reads Platform status, counts a required security update, and says the scan runs every 6 hours.
+- Self-patching installs only signed content updates (the new tool items are never installed by it).
+- Help covers the setup changes of 0.1.67: Updating before setup, Close for now, Finish setup and Play the demo.
 
 ## How it was validated
-- New Rust tests: every command is fixed text with no unsafe mode (no danger-full-access, no skip-permissions,
-  Review cannot edit or commit); the folder guard refuses .mcp.json and hooks or allow rules in .claude settings;
-  a job starts clean on its own branch with the task file kept out of git, and finish puts the folder back on main;
-  a job is stopped with its whole process tree at its limit and by Stop; no variable named like a key reaches the
-  agent; answers are read from each agent's output shape and key-shaped lines are taken out; LM Studio's loaded model
-  is found.
-- Every flag was checked against the makers' own docs on 2026-12-14 (Claude Code headless, Codex non-interactive,
-  Antigravity CLI reference, LM Studio REST and MCP).
-- The Crew tab was looked at in a browser with sample data, Code mode on.
-- The kit selftest passes inside this repository, whose package.json says "type": "module" (536 passed, 0 failed);
-  before the kit fix it threw at the same place as the owner's setup.
+- New Rust tests: the installer's arguments are fixed and pick the host; the bundled file's SHA-256 is checked
+  (match, mismatch, missing); the pins match tools/fetch-rustup.mjs; rustup's progress lines come out as plain text.
+- Tech watch tests: the bundled Node.js version is read from its pin; a newer security release in the same major
+  line is Required, an older one is not, and a new major line is never offered; Rust's version is read from the
+  stable channel's rust package, not Cargo's own number.
+- Crew tests: a Rust Mission's build job gets the five Cargo commands, others get none, and no install or publish.
+- rustup-init 1.29.3's flags were read from its own --help, and its Windows and Linux files matched the published
+  SHA-256 (2026-12-14). nodejs.org's list and Rust's channel file were read live to confirm their fields.
 
 ## Quality check
-- Four new threat model rows: unattended agent runs, folder settings that widen an agent, words on an item that try
-  to steer the agent, and keys in a job's words or output.
-- A 2FA Auth Code for every job; nothing from the page or the board reaches a command line.
-- DreamSuite never sees or keeps an AI login: each agent uses its own sign-in.
-- Update before setup takes nothing from the page and installs only signed versions, through the same checks as
-  self-patching (new threat model row).
+- Four new threat model rows: a swapped Rust installer, the Rust update, the two new read-only hosts (nodejs.org and
+  static.rust-lang.org), and agents running Cargo.
+- Nothing from the page reaches a command line; every address is built in.
 
 ## Known issues
-- Not yet run against the real agents on Windows: each agent's sign-in, Antigravity's sandbox on Windows, and npm
-  .cmd agents need the owner's hand check.
-- A build agent can change the project's scripts and run its tests, which runs the project's own code.
-- Handoffs between jobs and a queue come in later steps, after the owner's OK.
-- Update before setup needs the owner's check on Windows (the restart into the new build).
+- Not yet run on Windows by hand: the Rust install (both hosts), its PATH change, and Rust's update.
+- The GNU host building most Rust projects is inferred; some crates need Microsoft's C++ build tools.
+- OSV findings for the app's own packages still need a new app build to fix; the scan names them.
