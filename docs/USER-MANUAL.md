@@ -555,8 +555,10 @@ and what comes next (or what to do):
 | Set it up | The kit's setup: git, the harness, the checks, device review, the Reactor seed and, with VR, `check:vr` |
 | Save it on a branch | The first commit on main, then a branch `first-test`, so the test compares a change with main |
 | Install the tools | `npm install` in the mission with the app's own Node (up to 15 minutes) |
-| Get the test browser | Playwright's Chromium, once per computer |
+| Get the test browser | On Windows, the Google Chrome or Microsoft Edge already on the computer (signed by its maker, so Windows Smart App Control lets it run and nothing is downloaded); elsewhere Playwright's Chromium, once per computer |
 | Run the first test | The full precheck (`--all --base main`), every check the harness has (up to 20 minutes) |
+
+While a step runs, the window shows a bar, what runs now (for the first test, each check by name with how many are done) and the last few lines it printed, with a running clock. If a check fails, the window names it and shows that check's own lines first, then the run's last lines.
 
 **Continue** goes on, **Try again** repeats the step, **Stop here** finishes later: press Initiate Setup Project again
 and **Carry on** starts at the step that was next. The mission is never made twice; a failed setup asks only for a

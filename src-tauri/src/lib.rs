@@ -38,6 +38,7 @@ mod tech;
 mod backup;
 mod comms;
 mod initiate;
+mod browser;
 pub mod workspace;
 
 use serde::Serialize;
@@ -1342,11 +1343,15 @@ async fn first_test(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, step
     if !initiate::STEPS.contains(&step.as_str()) { return Err("that is not a step of the first test".into()); }
     let root = chosen_root(&app)?;
     let node = engine::node_path()?;
+    let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Emitter;
         let ws = workspace::Workspace::open(&root)?;
         let dir = ws.project()?;
         if workspace::mission().is_none() { return Err("board a mission first".to_string()); }
-        initiate::first_test(&node, &dir, &step)
+        // Each printed line goes to the main window as it comes, for the step's live progress.
+        let live = |l: &str| { let _ = app.emit_to("main", "ds-first-line", l.chars().take(300).collect::<String>()); };
+        initiate::first_test(&node, &dir, &step, &live)
     }).await.map_err(|e| format!("the first test stopped: {e}"))?
 }
 

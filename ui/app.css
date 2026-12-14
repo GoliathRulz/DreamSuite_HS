@@ -1342,4 +1342,10 @@ body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 .ini__ok { color: #8ff0e4; }
 .ini__bad { color: #ff9fb0; }
 .ini__tail pre { max-height: 180px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.ini__bar { margin: 0; }
+.ini__bar[data-unknown] span { width: 30%; animation: ini-slide 1.6s ease-in-out infinite; }
+@keyframes ini-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .ini__bar[data-unknown] span { animation: none; width: 100%; opacity: .4; } }
+.ini__now { margin: 0; font-weight: 600; }
+.ini__live { margin: 0; max-height: 84px; overflow: hidden; font-size: 12px; white-space: pre-wrap; color: var(--quiet); }
 .ini-cta { margin-bottom: 12px; }

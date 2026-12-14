@@ -63,6 +63,7 @@ fn run_out(program: &Path, args: &[&std::ffi::OsStr], cwd: &Path, limit: Duratio
             cmd.env(k, v);
         }
     }
+    crate::browser::add_env(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

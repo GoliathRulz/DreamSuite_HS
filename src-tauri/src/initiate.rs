@@ -9,11 +9,11 @@
 //!
 //! Flow: lib.rs mission_create(choices) -> write_choices(); mission_vr_add -> add_vr(); first_test(step) -> commit(),
 //! install(), browser(), check(). Each runs in the boarded mission's folder only.
-//! Works with: missions.rs (the starter files), engine.rs (wire, KEEP_ENV), ui/initiate.js (the wizard),
+//! Works with: missions.rs (the starter files), engine.rs (wire, KEEP_ENV), browser.rs (the signed browser), ui/initiate.js (the wizard),
 //! src-tauri/starters/dream-street (src/mission.js, vr.html, src/vr.js, harness.vr.json).
 
 use serde::{Deserialize, Serialize};
-use std::io::Read;
+use std::io::{BufRead, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -95,24 +95,68 @@ const STEP_ENV: [&str; 13] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOME", "USERP
 
 /// Runs one program in the mission with a time limit and the short environment, and gives back (passed, output).
 fn run(program: &Path, args: &[&str], dir: &Path, limit: Duration) -> Result<(bool, String), String> {
+    run_live(program, args, dir, limit, &|_| {})
+}
+
+/// Like run, and hands each line to `live` as it is printed (the window's progress), in the order it arrived.
+fn run_live(program: &Path, args: &[&str], dir: &Path, limit: Duration, live: &dyn Fn(&str)) -> Result<(bool, String), String> {
     let mut cmd = Command::new(program);
     cmd.args(args).current_dir(dir).env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     for k in STEP_ENV { if let Some(v) = std::env::var_os(k) { cmd.env(k, v); } }
+    crate::browser::add_env(&mut cmd);
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
     let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", program.display()))?;
-    let drain = |p: Option<Box<dyn Read + Send>>| std::thread::spawn(move || { let mut b = Vec::new(); if let Some(mut r) = p { let _ = r.read_to_end(&mut b); } b });
-    let o = drain(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
-    let e = drain(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    // Reads one pipe line by line into the channel, so stdout and stderr keep the order they were printed in.
+    let pump = |p: Option<Box<dyn Read + Send>>, tx: std::sync::mpsc::Sender<String>| std::thread::spawn(move || {
+        if let Some(r) = p { for l in std::io::BufReader::new(r).lines() { match l { Ok(l) => { if tx.send(l).is_err() { break; } } Err(_) => break } } }
+    });
+    let a = pump(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), tx.clone());
+    let b = pump(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>), tx);
     let start = Instant::now();
+    let mut text = String::new();
     let status = loop {
+        while let Ok(l) = rx.recv_timeout(Duration::from_millis(100)) {
+            live(&l); text.push_str(&l); text.push('\n');
+            if start.elapsed() > limit { break; }
+        }
         if let Some(s) = child.try_wait().map_err(|e| e.to_string())? { break s; }
         if start.elapsed() > limit { let _ = child.kill(); let _ = child.wait(); return Err(format!("it took longer than {} minutes and was stopped", limit.as_secs() / 60)); }
-        std::thread::sleep(Duration::from_millis(100));
     };
-    let mut text = String::from_utf8_lossy(&o.join().unwrap_or_default()).to_string();
-    text.push_str(&String::from_utf8_lossy(&e.join().unwrap_or_default()));
+    let _ = a.join(); let _ = b.join();
+    while let Ok(l) = rx.try_recv() { live(&l); text.push_str(&l); text.push('\n'); }
     Ok((status.success(), text))
+}
+
+/// The suites a precheck run failed, read from the kit's own "[harness] <suite> FAILED in" lines.
+fn failed_suites(text: &str) -> Vec<String> {
+    text.lines().filter_map(|l| {
+        let r = l.trim().strip_prefix("[harness] ")?;
+        let (name, rest) = r.split_once(' ')?;
+        (rest.starts_with("FAILED in") || rest.starts_with("stopped in") || rest.starts_with("NOT RUN IN FULL")).then(|| name.to_string())
+    }).collect()
+}
+
+/// The lines that explain a failed run first: each failed suite's own last lines (up to 10) before its verdict, then
+/// the run's own last lines.
+fn failed_first(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).collect();
+    let mut out: Vec<String> = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        let Some(r) = l.trim().strip_prefix("[harness] ") else { continue };
+        let Some((name, rest)) = r.split_once(' ') else { continue };
+        if !(rest.starts_with("FAILED in") || rest.starts_with("stopped in") || rest.starts_with("NOT RUN IN FULL")) { continue; }
+        // The suite's own section starts at its "[harness] <suite> (why)" line.
+        let head = format!("[harness] {name} (");
+        let from = lines[..i].iter().rposition(|x| x.trim().starts_with(&head)).map(|p| p + 1).unwrap_or(0);
+        let from = from.max(i.saturating_sub(10));
+        out.push(format!("--- {name} ---"));
+        out.extend(lines[from..=i].iter().map(|x| x.chars().take(240).collect::<String>()));
+    }
+    if !out.is_empty() { out.push("--- the run's last lines ---".into()); }
+    out.extend(tail(text, 6));
+    out
 }
 
 /// The last lines a step printed, trimmed, for the confirmation window.
@@ -150,7 +194,7 @@ fn which(name: &str) -> Option<PathBuf> {
 }
 
 /// Runs one step of the first test in the mission folder and says what happened, with what to do when it did not pass.
-pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, String> {
+pub fn first_test(node: &Path, dir: &Path, step: &str, live: &dyn Fn(&str)) -> Result<StepResult, String> {
     if !STEPS.contains(&step) { return Err("that is not a step of the first test".into()); }
     let r = |ok: bool, said: String, text: &str, needs: Option<String>| Ok(StepResult { step: step.into(), ok, said, tail: tail(text, 12), needs });
     match step {
@@ -175,15 +219,20 @@ pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, Str
         "install" => {
             let Some(npm) = npm_cli() else { return r(false, "npm was not found on this computer.".into(), "", Some("Install Node.js LTS from https://nodejs.org (it brings npm), close and open DreamSuite, then press Try again.".into())) };
             let p = npm.to_string_lossy().to_string();
-            let (ok, t) = run(node, &[&p, "install", "--no-audit", "--no-fund"], dir, Duration::from_secs(15 * 60))?;
+            let (ok, t) = run_live(node, &[&p, "install", "--no-audit", "--no-fund"], dir, Duration::from_secs(15 * 60), live)?;
             r(ok, if ok { "Installed the game's tools from its package.json.".into() } else { "npm install did not finish.".into() }, &t, if ok { None } else { Some("Check the internet connection, then press Try again. The last lines above say what npm stopped on.".into()) })
         }
         // 3 The browser the device review and the play tester drive (Playwright's own Chromium, once per computer).
         "browser" => {
+            // Windows: the signed Chrome or Edge already installed, so Smart App Control has nothing to block.
+            if let Some(b) = crate::browser::found() {
+                crate::browser::allow_in_mission(dir);
+                return r(true, format!("Using {} already on this computer for the device review and the play tester. It is signed by its maker, so nothing is downloaded.", crate::browser::name(&b)), "", None);
+            }
             let cli = dir.join("node_modules").join("playwright").join("cli.js");
             if !cli.is_file() { return r(false, "Playwright is not installed in the mission yet.".into(), "", Some("Run the step before this one (Install the tools) first.".into())); }
             let p = cli.to_string_lossy().to_string();
-            let (ok, t) = run(node, &[&p, "install", "chromium"], dir, Duration::from_secs(15 * 60))?;
+            let (ok, t) = run_live(node, &[&p, "install", "chromium"], dir, Duration::from_secs(15 * 60), live)?;
             r(ok, if ok { "Chromium is ready for the device review and the play tester.".into() } else { "The browser download did not finish.".into() }, &t, if ok { None } else { Some("Check the internet connection, then press Try again.".into()) })
         }
         // 4 The harness's own precheck with every suite, as a person runs it: the run goes in the run book, so Runs,
@@ -192,12 +241,15 @@ pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, Str
             // A mission written by an older DreamSuite, or touched by Git with core.autocrlf, can hold CRLF copies of
             // files Git saved with LF. The kit's own repair puts back only files whose sole change is the line
             // endings (it refuses real edits), so the check sees the bytes Git saved.
+            if crate::browser::found().is_some() { crate::browser::allow_in_mission(dir); }
             if dir.join("harness/bin/checkout-bytes.mjs").is_file() {
                 let _ = run(node, &["harness/bin/checkout-bytes.mjs", "--repair"], dir, Duration::from_secs(120));
             }
-            let (ok, t) = run(node, &["harness/bin/precheck.mjs", "--all", "--base", "main", "--no-keep"], dir, Duration::from_secs(20 * 60))?;
-            r(ok, if ok { "Every check passed. The run is in the run book: Runs, Data, the Logic map and Gate health show it.".into() } else { "A check failed. Its last lines are below; the run is in the run book.".into() }, &t,
-              if ok { None } else { Some("Open Runs to see which check failed and why, or ask your AI agent to fix it, then press Try again.".into()) })
+            let (ok, t) = run_live(node, &["harness/bin/precheck.mjs", "--all", "--base", "main", "--no-keep"], dir, Duration::from_secs(20 * 60), live)?;
+            if ok { return r(true, "Every check passed. The run is in the run book: Runs, Data, the Logic map and Gate health show it.".into(), &t, None); }
+            let bad = failed_suites(&t);
+            let said = if bad.is_empty() { "A check failed. Its lines are below; the run is in the run book.".to_string() } else { format!("{} failed. Its own lines come first below; the run is in the run book.", bad.join(", ")) };
+            Ok(StepResult { step: step.into(), ok: false, said, tail: failed_first(&t), needs: Some("Open Runs to see the whole log of the check that failed, or ask your AI agent to fix it, then press Try again.".into()) })
         }
     }
 }
@@ -205,6 +257,16 @@ pub fn first_test(node: &Path, dir: &Path, step: &str) -> Result<StepResult, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_run_names_the_failed_check_and_shows_its_lines_first() {
+        let t = "[harness] 2 of 2 suites: all.\n\n[harness] check:devices (changed)\nP1 sideways phone: the menu covers the score\n[harness] check:devices FAILED in 40 s\n\n[harness] check:vr (changed)\n48 passed\n[harness] check:vr passed in 59 s\n[harness] FAIL: 1 passed, 1 failed, in 99 s.\n";
+        assert_eq!(failed_suites(t), vec!["check:devices".to_string()]);
+        let f = failed_first(t);
+        assert_eq!(f[0], "--- check:devices ---");
+        assert!(f[1].contains("menu covers the score"), "{f:?}");
+        assert!(f.iter().any(|l| l.contains("FAIL: 1 passed")), "{f:?}");
+    }
 
     #[test]
     fn every_file_the_app_writes_into_a_mission_has_lf_line_endings() {

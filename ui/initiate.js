@@ -118,7 +118,32 @@
       : [['Try again', 'go', retry], ['Stop here', 'ghost', () => { $('ini-dlg').close(); recheck(); }]]);
   }
   // Shows that a step is running, with the robot at work.
-  function busy(i) { page(STEPS[i][1], [strip(i, i), el('p', 'hint', 'Working on it. This window shows what happened as soon as it is done.')], []); }
+  function busy(i) {
+    const bar = el('div', 'progress ini__bar'); const fill = el('span'); bar.append(fill);
+    const now = el('p', 'ini__now', 'Starting...'); const seen = el('pre', 'ini__live');
+    const clock = el('p', 'hint', ''); const t0 = Date.now();
+    page(STEPS[i][1], [strip(i, i), el('p', 'hint', 'Working on it. The bar and the lines below move as it goes; this window says what happened when it is done.'), bar, now, seen, clock], []);
+    live = { fill, now, seen, total: 0, done: 0, lines: [], t0, clock };
+    bar.dataset.unknown = '';
+    clearInterval(tick); tick = setInterval(() => { if (!live || live.clock !== clock || !$('ini-dlg').open) { clearInterval(tick); return; } const s = Math.round((Date.now() - t0) / 1000); clock.textContent = 'Running for ' + (s >= 60 ? Math.floor(s / 60) + ' min ' : '') + (s % 60) + ' s.'; }, 1000);
+  }
+  let tick = 0;
+  // The step's live state: the bar, what runs now and the last few printed lines (from the app's ds-first-line event).
+  let live = null;
+  // Reads one printed line: a precheck's suite count, the suite that starts and each that ends move the bar.
+  function onLine(l) {
+    if (!live || !$('ini-dlg').open) return;
+    const t = String(l);
+    let m = /^\[harness\] (\d+) of (\d+) suites:.*?(?:so (\d+) run)?\.?$/.exec(t);
+    if (m) { live.total = Number(m[1]); }
+    m = /^\[harness\] (\S+) \((.+)\)$/.exec(t);
+    if (m) live.now.textContent = 'Now running: ' + m[1] + (live.total ? ' (' + (live.done + 1) + ' of ' + live.total + ')' : '');
+    m = /^\[harness\] (\S+) (passed in|FAILED in|stopped in|NOT RUN IN FULL|kept:)/.exec(t);
+    if (m) { live.done++; live.now.textContent = m[1] + (m[2] === 'FAILED in' ? ' failed' : m[2] === 'passed in' ? ' passed' : m[2] === 'kept:' ? ' kept its pass' : ' did not finish') + (live.total ? ' (' + live.done + ' of ' + live.total + ' done)' : ''); }
+    if (live.total) { live.fill.style.width = Math.min(100, Math.round(100 * live.done / live.total)) + '%'; live.fill.parentNode.removeAttribute('data-unknown'); }
+    if (t.trim()) { live.lines.push(t.slice(0, 200)); if (live.lines.length > 4) live.lines.shift(); live.seen.textContent = live.lines.join('\n'); }
+  }
+  { const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen; if (L) L('ds-first-line', (e) => onLine(e.payload)); }
   // Tells the rest of the app that the mission and setup changed.
   function recheck() { document.dispatchEvent(new Event('missions-changed')); document.dispatchEvent(new Event('ds-recheck')); }
 
