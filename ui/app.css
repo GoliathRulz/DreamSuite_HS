@@ -1404,3 +1404,20 @@ body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 .wiz__status.is-bad { color: #ff9aa9; }
 @media (max-width: 720px) { .wiz__main { grid-template-columns: 1fr; } .wiz__rail { flex-direction: row; flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .wiz__bar span { animation: none; width: 100%; } }
+
+/* THE FIRST-LOAD DEMO TOUR (demo.js): a ribbon on top and Samantha's card bottom right, over the real screens. */
+.demo-ribbon { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 6px 16px; border-radius: 999px;
+  background: #c98f35; color: #1a1040; font-weight: 800; font-size: 13px; letter-spacing: .4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
+.tour { position: fixed; right: 20px; bottom: 44px; z-index: 60; width: min(460px, calc(100vw - 40px)); padding: 16px; border-radius: 16px;
+  background: #1b1450; border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(0, 0, 0, .55); color: var(--ink); }
+.tour__who { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.tour__who--bot { padding-top: 10px; border-top: 1px solid var(--edge); }
+.tour__face { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; background: rgba(255, 255, 255, .06); }
+.tour__who--bot .tour__face { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; }
+.tour__say { margin: 0; font-size: 14px; line-height: 1.45; }
+.tour__foot { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.tour__foot button { margin-top: 0; }
+.tour__n { margin-right: auto; font-size: 13px; color: var(--muted, #b9b3e6); }
+body.demo .stage { outline: 3px solid rgba(201, 143, 53, .55); outline-offset: -3px; }
+/* During the tour Samantha and the robot speak from the tour card only. */
+body.demo .guide, body.demo .botvisit, body.demo .botguide { display: none !important; }

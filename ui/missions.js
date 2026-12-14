@@ -67,7 +67,7 @@
     else if (cur) say('thumb', (l.missions.length === 1 ? 'One ship docked. ' : l.missions.length + ' ships docked. ') + 'Every screen shows ' + cur.name + '. Board another ship to switch.');
     else say('idle', 'Pick a ship to board. Every screen then shows that mission.');
     // The first visit to the hangar: the robot walks through it once (Goliath, 2026-12-13: "a full walkthrough on first time").
-    if (window.Bot && !window.Bot.seen('hangar') && $('mi-bays').offsetParent && !document.querySelector('dialog[open]')) {
+    if (window.Bot && !window.Bot.seen('hangar') && !document.body.classList.contains('demo') && $('mi-bays').offsetParent && !document.querySelector('dialog[open]')) {
       window.Bot.guide('hangar', { title: 'Welcome to the hangar', pose: 'wave',
         what: 'Each ship is a Mission: one project with its own folder, rules and GitHub home. The one On board is what every screen shows.',
         steps: ['Board a ship to switch every screen to that Mission.', 'Start-up shows what the Mission still needs before an AI starts on it.',

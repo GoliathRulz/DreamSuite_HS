@@ -45,6 +45,11 @@ Before the app makes anything on your computer it asks three questions:
 3. **Do you have VR?** Say no and every headset screen (the VR test yard, VR mode, the VR parts of Device review)
     stays hidden until you run **Add VR** (section 6b). The 3D views stay for everyone either way.
 
+Then, the first time only, **Samantha and the robot give you a tour** of the real screens filled with a pretend
+project: the hangar, runs, the line, suites, speed, the Team board, channels, the Reactor and the key vault. A DEMO ribbon
+stays on top, and nothing you press changes anything. Press Next, Back or Skip the tour; take it again any time from
+**Menu, Take the tour with Samantha**. When it ends, the app reloads with your real (still empty) screens.
+
 Then the **setup wizard** opens, and it stays in front of the app until setup is done (section 3a).
 
 The setup screen also offers **Initiate Setup Project**: the guided way to make and test your first project, Dream

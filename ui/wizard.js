@@ -320,6 +320,8 @@
     steps = Array.isArray(list) ? list : [];
     if (allDone() && !(dlg && dlg.open)) return;
     if (busy) return;
+    // The first load shows the demo tour first; it reloads the page at its end and the wizard opens then.
+    if (window.Tour && (window.Tour.active() || window.Tour.wanted())) { if (!window.Tour.active()) window.Tour.start(); return; }
     show();
   }
 
