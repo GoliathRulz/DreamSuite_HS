@@ -6,6 +6,21 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-14",
   "codename": "Next",
+  "base": "917f1c98bcbd38de17cf2674689f8c83b8e32a4d",
+  "sections": {
+   "Summary": "Claude Code joins the Connect buttons.",
+   "What's new": "- Connect, Disconnect, Reconnect and Test connection for Claude Code: the app adds its dreamsuite-keys entry to ~/.claude.json (user-scope MCP servers, as `claude mcp add --scope user` writes), with a backup.",
+   "Changes to earlier features": "- Agent connections now lists five agents. The other four were checked against their makers' docs: same files as before.",
+   "How it was validated": "- npm test: a new test merges, reads and removes the Claude Code entry and keeps every other key of the file.\n- Not yet tried on Windows by hand.",
+   "Quality check": "- Not yet.",
+   "Known issues": "- Close Claude Code before pressing Connect: it rewrites ~/.claude.json while it runs."
+  }
+ },
+ {
+  "file": "v0.1.59.md",
+  "version": "0.1.59",
+  "date": "2026-12-14",
+  "codename": "Live Wire",
   "base": "dce4b1fd37deb14eabd0bedda4cb8032994a0595",
   "sections": {
    "Summary": "The first test no longer needs a downloaded browser on Windows, shows live progress, and names the check that failed.",
