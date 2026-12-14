@@ -2862,7 +2862,19 @@ async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<String, Str
     if id == "app" { return Err("The app updates itself through its own signed updater.".into()); }
     let last = app.state::<UpdatesState>();
     let busy = app.state::<InstallBusy>();
-    let (src, version) = seen(last.inner(), &id)?;
+    // A check that ran in the background since the card was drawn (self-patching, the update before setup) may have
+    // replaced what this card saw (Goliath, 2026-12-14: "Not installed: check for updates first"). Check again here
+    // instead of asking the user to, and say plainly when nothing newer is left to install.
+    let (src, version) = match seen(last.inner(), &id) {
+        Ok(found) => found,
+        Err(_) => {
+            let have = installed_versions(app);
+            let deferred = settings_file(app).map(|f| place::read(&f).deferred).unwrap_or_default();
+            let items = with_tools(updates::check(&have, &deferred).await?).await;
+            if let Ok(mut l) = last.lock() { *l = items; }
+            seen(last.inner(), &id).map_err(|_| "Already up to date: nothing newer to install.".to_string())?
+        }
+    };
     if updates::UPDATE_PUBKEY.is_empty() {
         return Err("Updates install only when signed, and the signing key is not set up yet.".into());
     }

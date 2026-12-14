@@ -173,10 +173,28 @@ pub fn shapes_in(line: &str, secrets: &[(String, String)]) -> Vec<String> {
             from = from + i + pre.len();
         }
     }
-    if line.contains("-----BEGIN") && line.contains("PRIVATE KEY-----") { out.push("Private key".into()); }
+    if pem_private_header(line) { out.push("Private key".into()); }
     for (name, value) in secrets { if value.len() >= 8 && line.contains(value.as_str()) { out.push(format!("Vault key {name}")); } }
     out.sort(); out.dedup();
     out
+}
+
+/// True when the line holds a real PEM private key header: `-----BEGIN `, words of capitals (RSA, EC, OPENSSH,
+/// ENCRYPTED, PGP...), then `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----`. A pattern written to FIND such headers,
+/// like the kit's own `-----BEGIN (RSA |EC )?PRIVATE KEY-----`, is not one (Goliath's first push, 2026-12-14, was held
+/// on the kit's harness/admin/security.mjs). Every real header still matches, PGP blocks now too.
+fn pem_private_header(line: &str) -> bool {
+    let mut from = 0;
+    while let Some(i) = line[from..].find("-----BEGIN ") {
+        let s = from + i + "-----BEGIN ".len();
+        if let Some(j) = line[s..].find("PRIVATE KEY") {
+            let words = &line[s..s + j];
+            let after = &line[s + j + "PRIVATE KEY".len()..];
+            if words.bytes().all(|c| c.is_ascii_uppercase() || c == b' ') && (after.starts_with("-----") || after.starts_with(" BLOCK-----")) { return true; }
+        }
+        from = s;
+    }
+    false
 }
 
 /// Scans every project's `.harness/` folder under `projects`. Returns (files read, findings).
@@ -297,6 +315,12 @@ mod tests {
         assert_eq!(shapes_in("x AKIAABCDEFGHIJKLMNOP y", &[]), vec!["AWS access key".to_string()]);
         assert!(shapes_in("AKIAabcdefghijklmnop", &[]).is_empty());
         assert_eq!(shapes_in("-----BEGIN OPENSSH PRIVATE KEY-----", &[]), vec!["Private key".to_string()]);
+        for h in ["-----BEGIN PRIVATE KEY-----", "-----BEGIN RSA PRIVATE KEY-----", "x -----BEGIN ENCRYPTED PRIVATE KEY----- y", "-----BEGIN PGP PRIVATE KEY BLOCK-----"] {
+            assert_eq!(shapes_in(h, &[]), vec!["Private key".to_string()], "{h}");
+        }
+        // The kit's own finder pattern is not a key (it held the first push of a new project, 2026-12-14).
+        assert!(shapes_in("  ['a private key', new RegExp('-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----')],", &[]).is_empty());
+        assert!(shapes_in("-----BEGIN PUBLIC KEY-----", &[]).is_empty());
         let v = vec![("RENDER_KEY".to_string(), "s3cret-value-123".to_string())];
         assert_eq!(shapes_in("log: s3cret-value-123", &v), vec!["Vault key RENDER_KEY".to_string()]);
         assert!(shapes_in("nothing here", &v).is_empty());
@@ -327,5 +351,25 @@ mod tests {
         for _ in 0..(HISTORY_KEEP + 5) { save(&f, Report::default()).unwrap(); }
         assert_eq!(read_store(&f).history.len(), HISTORY_KEEP);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The kit a new project gets must never hold its own first push (Goliath, 2026-12-14): no line of any kit
+    /// file may look like a key to the push scan.
+    #[test]
+    fn the_bundled_kit_holds_nothing_the_push_scan_calls_a_key() {
+        fn walk(d: &std::path::Path, hits: &mut Vec<String>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() { walk(&p, hits); continue; }
+                let Ok(text) = std::fs::read_to_string(&p) else { continue };
+                for (n, line) in text.lines().enumerate() {
+                    let found = super::shapes_in(line, &[]);
+                    if !found.is_empty() { hits.push(format!("{}:{} {:?}", p.display(), n + 1, found)); }
+                }
+            }
+        }
+        let mut hits = Vec::new();
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit"), &mut hits);
+        assert!(hits.is_empty(), "kit lines the push scan would hold: {hits:?}");
     }
 }

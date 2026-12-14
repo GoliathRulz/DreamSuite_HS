@@ -100,6 +100,13 @@
     try { await fn(); } catch (err) { status(String(err), true); pose('scan'); }
     finally { busy = false; b.disabled = false; b.textContent = was; }
   }
+  // A Next button once a page's work is done (Goliath, 2026-12-14: "shouldn't there be a Next button?"): it takes the
+  // owner to the next page with work left. Pages never jump on their own, so the results stay readable first.
+  function nextRow(label) {
+    const row = el('div', 'about__actions wiz__next');
+    const b = btn(label, 'go', () => { if (!busy) show(); });
+    row.append(b); body.append(row); b.focus();
+  }
   // Refreshes the kit's steps and redraws (or closes) the wizard.
   async function refresh() { if (window.DS) await window.DS.check(); }
 
@@ -173,19 +180,22 @@
       if (!/^[0-9]{6}$/.test(code)) throw new Error('Type the 6-digit 2FA Auth Code from your authenticator app.');
       pose('wrench'); did.replaceChildren(); setFill(0, 1); now.textContent = 'Starting...'; prog.hidden = false;
       // While it runs, the list of what is left and the preflight give way to the live progress, kept in view.
-      todo.hidden = true; pre.hidden = true; prog.scrollIntoView({ block: 'nearest' });
+      // The code box and the button step aside too (Goliath, 2026-12-14: "the button should hide while it is doing the
+      // other stuff"); they come back only when a retry needs a new code.
+      todo.hidden = true; pre.hidden = true; row.hidden = true; prog.scrollIntoView({ block: 'nearest' });
       status('Working. Leave this open; it takes a few minutes.');
       const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
       const stop = L ? await L('setup-progress', onProgress) : null;
       let r;
       try { r = await invoke('setup_run', { job: await job(false), code }); }
+      catch (err) { row.hidden = false; throw err; }
       finally { if (stop) stop(); }
       did.replaceChildren(); r.did.forEach((d) => did.append(el('li', d.ok ? 'ok' : 'bad', (d.ok ? '✓ ' : '✗ ') + d.what)));
       document.dispatchEvent(new Event('missions-changed'));
       const bad = r.did.filter((d) => !d.ok);
       setFill(1, 1); now.textContent = bad.length ? '' : 'All done.';
       if (bad.length) {
-        pose('scan');
+        pose('scan'); row.hidden = false;
         const onlyProof = bad.every((d) => d.id === 'proof');
         status(bad.length + (bad.length === 1 ? ' step' : ' steps') + ' did not finish (marked ✗ above); the app already tried the fixes it knows. Every step that passed is kept: type a new 2FA Auth Code and press Set it all up for me again to try the rest.'
           + (onlyProof ? ' Your project is set up; only the kit\'s own self-check failed on this computer, so you can start using DreamSuite now and run the proof again later from Home.' : ' If it fails the same way, press Copy the details and send them to your agent or to us.'), true);
@@ -193,6 +203,7 @@
       } else { try { localStorage.removeItem('ds.proofLater'); } catch (e) { /* nothing kept */ } pose('thumb'); status('Your project is set up.'); }
       const st = body.querySelector('.wiz__status'); if (st) st.scrollIntoView({ block: 'nearest' });
       await refresh();
+      if (!bad.length) nextRow('Next: Your Admin');
     }));
     const row = el('div', 'about__actions'); row.append(c.label, go);
     // PREFLIGHT (preflight.rs): what this computer needs, checked before anything runs, each gap with its fix. A gap
@@ -242,8 +253,9 @@
     const b = btn('Make it for me', 'go', () => run(b, 'Making it...', async () => {
       pose('wrench');
       const say = await invoke('admin_owner_setup');
-      status(say); pose('thumb');
+      status(say); pose('thumb'); row.hidden = true;
       await refresh();
+      nextRow('Next: Your AI helpers');
     }));
     const row = el('div', 'about__actions'); row.append(b); body.append(row);
     // As much as possible without the owner: the first time this page shows, the app just does it.
@@ -271,7 +283,7 @@
       ul.append(li);
     });
     if (found.length) body.append(c.label, ul, el('p', 'hint', 'Restart a helper after connecting it so it sees DreamSuite.'));
-    const next = btn('Continue', 'go', () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); });
+    const next = btn('Next: Put it on GitHub', 'go', () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); });
     const row = el('div', 'about__actions'); row.append(next); body.append(row);
   }
 
@@ -368,7 +380,12 @@
     const fin = btn('I did all four', 'go', () => run(fin, 'Saving...', async () => {
       if (ticks.some((t) => !t.checked)) throw new Error('Tick each of the four once it is done.');
       const code = fc.input.value.trim(); fc.input.value = '';
-      await invoke('setup_run', { job: await job(true), code }); await refresh();
+      const r = await invoke('setup_run', { job: await job(true), code }); await refresh();
+      const bad = ((r && r.did) || []).filter((d) => !d.ok);
+      if (bad.length) { status('Not finished: ' + bad.map((d) => d.what).join('; ') + '. Fix that part, type a new 2FA Auth Code and press I did all four again.', true); return; }
+      // Closes out like every page (Goliath, 2026-12-14: "Check all the steps so they closeout correctly"): the
+      // button steps aside and Next takes the owner on, here to the last page.
+      row.hidden = true; pose('thumb'); status('GitHub is set up.'); nextRow('Next: Finish');
     }));
     const row = el('div', 'about__actions'); row.append(fc.label, fin); p4.append(row);
   }
