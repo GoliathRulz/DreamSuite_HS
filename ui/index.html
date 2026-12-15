@@ -757,7 +757,8 @@
           </div>
           <div class="card card--wide">
           <h3>Agent connections</h3>
-            <p class="tl">In short: press Connect for each agent, then restart that agent.</p>
+            <p class="tl">In short: press Connect for each agent, restart that agent, then Prove it: the light turns green only when the agent itself calls DreamSuite.</p>
+            <p class="hint">Only agents that run on this computer can use the keys tool. A Claude chat that runs in the cloud (claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite here: give that work to Claude Code or the Claude desktop app on this computer, or push it yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
             <div class="agents__go form">
@@ -922,6 +923,15 @@
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
           <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
+          <!-- WORK ONLY ON THIS PC (Goliath, 2026-12-15): a branch with commits no remote holds, and the owner's own push
+               (lib.rs mission_push_branch, the agents' push_branch with the same holds) after a 2FA Auth Code. -->
+          <section class="card launch" id="mi-push" aria-labelledby="mi-push-h" role="region" hidden>
+            <div class="launch__head"><h3 id="mi-push-h">Work waiting on this PC</h3></div>
+            <p id="mi-push-t"></p>
+            <p class="hint">Your AI helper pushes through DreamSuite's keys tool. If it says it has no dreamsuite-keys tool, open Keys and vault, press Connect on that helper under Agent connections, then restart it. Or push it yourself here: DreamSuite checks the green receipt, makes a backup, scans for secrets and never pushes to main.</p>
+            <form class="form launch__approve" id="mi-push-form"><label>2FA Auth Code <input id="mi-push-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit" id="mi-push-go">Push this branch</button><button type="button" class="ghost" id="mi-push-agents">Open Agent connections</button></form>
+            <p class="hint" id="mi-push-msg" role="status"></p>
+          </section>
           <section class="card launch" id="mi-launch" aria-labelledby="mi-launch-h" hidden>
             <div class="launch__head">
               <h3 id="mi-launch-h">Launch checklist</h3>

@@ -3278,10 +3278,15 @@
       try { list = await invoke('agent_connect_view'); } catch (err) { $('sec-agents').textContent = String(err); return; }
       $('sec-agents').replaceChildren(...list.map((a) => {
         const row = document.createElement('div'); row.className = 'agent';
-        const dot = document.createElement('span'); dot.className = 'agent__dot'; dot.dataset.s = a.status;
-        dot.setAttribute('aria-label', a.status === 'on' ? 'Connected' : a.status === 'bad' ? 'Needs attention' : 'Not set up');
+        // Green only once the agent itself has called in with a check code (Goliath, 2026-12-15); set up but not proven is amber.
+        const proof = proofs()[a.id];
+        const proven = a.status === 'on' && !!proof;
+        const dot = document.createElement('span'); dot.className = 'agent__dot'; dot.dataset.s = a.status === 'on' && !proven ? 'wait' : a.status;
+        dot.setAttribute('aria-label', proven ? 'Connected and proven' : a.status === 'on' ? 'Set up, not proven yet' : a.status === 'bad' ? 'Needs attention' : 'Not set up');
         const name = document.createElement('strong'); name.textContent = a.title;
-        const why = document.createElement('span'); why.className = 'sub'; why.textContent = a.reason;
+        const why = document.createElement('span'); why.className = 'sub';
+        why.textContent = proven ? 'Connected and proven: ' + proof.client + ' called DreamSuite on ' + new Date(proof.at * 1000).toLocaleString() + '.'
+          : a.status === 'on' ? 'Set up, not proven yet: restart ' + a.title + ', then press Prove it. ' + a.reason : a.reason;
         const said = document.createElement('p'); said.className = 'agent__said'; said.hidden = !agentSaid[a.id];
         if (agentSaid[a.id]) { said.textContent = agentSaid[a.id][1]; said.dataset.ok = agentSaid[a.id][0]; }
         const main = document.createElement('button'); main.type = 'button'; main.className = a.status === 'on' ? 'ghost' : 'go';
@@ -3289,6 +3294,9 @@
         main.disabled = !a.installed;
         const test = document.createElement('button'); test.type = 'button'; test.className = 'ghost'; test.textContent = 'Test connection';
         test.disabled = a.status === 'off';
+        const prove = document.createElement('button'); prove.type = 'button'; prove.className = proven ? 'ghost' : 'go'; prove.textContent = 'Prove it';
+        prove.hidden = a.status !== 'on';
+        prove.addEventListener('click', () => proveFlow(a));
         // CHOOSE FOLDER (Goliath, 2026-12-12): the OS folder window picks it (agent_folder_pick); the page sends no path.
         const where = document.createElement('button'); where.type = 'button'; where.className = 'ghost';
         where.textContent = a.chosen ? 'Use usual folder' : 'Choose folder';
@@ -3309,7 +3317,7 @@
         main.addEventListener('click', () => withCode(a, (code) => go(a.status === 'on' ? 'agent_disconnect' : 'agent_connect', { agent: a.id, code })));
         test.addEventListener('click', () => { said.hidden = false; said.dataset.ok = ''; said.textContent = 'Testing...'; go('agent_test', { agent: a.id }); });
         const text = document.createElement('div'); text.className = 'agent__text'; text.append(name, why, said);
-        const btns = document.createElement('div'); btns.className = 'agent__btns'; btns.append(main, test, where);
+        const btns = document.createElement('div'); btns.className = 'agent__btns'; btns.append(main, prove, test, where);
         row.append(dot, text, btns);
         return row;
       }));
@@ -3351,7 +3359,7 @@
         $('ag-flow-end').textContent = 'Nothing was changed. Fix what it says, then try again.'; $('ag-flow-end').dataset.ok = '0'; $('ag-flow-end').hidden = false;
         agents(); return;
       }
-      s1('ok'); s2('ok'); agentSaid[a.id] = ['1', said]; agents();
+      s1('ok'); s2('ok'); agentSaid[a.id] = ['1', said]; proofSet(a.id, null); agents();
       pose('thumb');
       const s3 = flowStep('Ready: restart ' + a.title);
       $('ag-restart-say').textContent = a.title + ' reads its settings only when it starts, so restart it now:';
@@ -3364,16 +3372,70 @@
         if (!connect) { pose('cheer'); $('ag-flow-end').textContent = a.title + ' is disconnected.'; $('ag-flow-end').dataset.ok = '1'; $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Done'; return; }
         pose('scan');
         const s4 = flowStep('Testing the connection');
-        try { const t = await invoke('agent_test', { agent: a.id }); s4('ok'); agentSaid[a.id] = ['1', t]; pose('cheer');
-          $('ag-flow-end').textContent = t; $('ag-flow-end').dataset.ok = '1'; }
+        try { const t = await invoke('agent_test', { agent: a.id }); s4('ok', t); agentSaid[a.id] = ['1', t]; }
         catch (err) { s4('bad', String(err)); agentSaid[a.id] = ['0', String(err)]; pose('idle');
-          $('ag-flow-end').textContent = 'The test did not pass. Check what it says, then press Test connection again.'; $('ag-flow-end').dataset.ok = '0'; }
-        $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Done';
+          $('ag-flow-end').textContent = 'The test did not pass. Check what it says, then press Test connection again.'; $('ag-flow-end').dataset.ok = '0';
+          $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Close'; agents(); return; }
         agents();
+        proveSteps(a, pose);
       };
       $('ag-restart-later').onclick = () => d.close();
     }
     $('ag-restart-later').onclick = () => $('ag-restart').close();
+    // Proven connections, kept on this computer: { agent id: { client, at } } from the agent's own connection_check.
+    function proofs() { try { return JSON.parse(localStorage.getItem('ds.agent.proof') || '{}') || {}; } catch { return {}; } }
+    // Saves or clears one agent's proof (Disconnect clears it; a new Connect must be proven again).
+    function proofSet(id, v) { const p = proofs(); if (v) p[id] = v; else delete p[id]; try { localStorage.setItem('ds.agent.proof', JSON.stringify(p)); } catch { /* storage off */ } }
+    // Prove it on a connected agent's row: the same check as after Connect, in the connecting box.
+    function proveFlow(a) {
+      const d = $('ag-restart');
+      $('ag-restart-h').textContent = 'Proving ' + a.title;
+      $('ag-flow').replaceChildren(); $('ag-restart-box').hidden = true; $('ag-flow-end').hidden = true;
+      $('ag-restart-ok').hidden = true; $('ag-restart-later').textContent = 'Close';
+      const bot = window.Bot ? window.Bot.sit($('ag-bot'), 'wrench', 84) : null;
+      d.showModal();
+      proveSteps(a, (p) => { if (bot && window.Bot) window.Bot.setPose(bot.img, p); });
+    }
+    // CONNECTION PROOF (Goliath, 2026-12-15: "asks you to go into Claude, put a command in, and then it will validate that
+    // it received the command"): a one-time code, the line to type into the agent, and green only when the agent's own
+    // session sends it back (lib.rs agent_proof_start, agent_proof_status; keyhand.rs connection_check).
+    async function proveSteps(a, pose) {
+      pose('scan');
+      const s5 = flowStep('Waiting for ' + a.title + ' to call DreamSuite');
+      let code;
+      try { code = await invoke('agent_proof_start'); } catch (err) { s5('bad', String(err)); return; }
+      const line = 'Run the DreamSuite connection check with code ' + code;
+      $('ag-restart-say').textContent = 'Last step, the real proof: type this into ' + a.title + ' (in a new chat or session started after the restart):';
+      const li1 = document.createElement('li');
+      const pre = document.createElement('code'); pre.className = 'ag-proof__line'; pre.textContent = line;
+      const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'ghost'; cp.textContent = 'Copy';
+      cp.addEventListener('click', () => { try { navigator.clipboard.writeText(line); cp.textContent = 'Copied'; } catch { /* select by hand */ } });
+      li1.append(pre, ' ', cp);
+      const li2 = document.createElement('li'); li2.textContent = 'If ' + a.title + ' asks to allow the dreamsuite-keys tool, allow it. Nothing runs and no key is used: it only sends the code back.';
+      const li3 = document.createElement('li'); li3.textContent = 'This box turns green by itself when the call arrives. The code works for 10 minutes.';
+      $('ag-restart-steps').replaceChildren(li1, li2, li3);
+      $('ag-restart-box').hidden = false;
+      const d = $('ag-restart');
+      const t0 = Date.now();
+      const tick = async () => {
+        if (!d.open) return;
+        let st; try { st = await invoke('agent_proof_status'); } catch { st = null; }
+        const seen = st && st[1];
+        if (seen) {
+          proofSet(a.id, seen); s5('ok', '', seen.client + ' called DreamSuite with the code'); pose('cheer');
+          $('ag-restart-box').hidden = true;
+          $('ag-flow-end').textContent = a.title + ' is connected and proven: ' + seen.client + ' reached DreamSuite from its own session. Its keys tool works.';
+          $('ag-flow-end').dataset.ok = '1'; $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Done'; agents(); return;
+        }
+        if ((st && !st[0]) || Date.now() - t0 > 600000) {
+          s5('bad', 'no call arrived in 10 minutes'); pose('idle'); $('ag-restart-box').hidden = true;
+          $('ag-flow-end').textContent = 'Not proven: ' + a.title + ' did not call DreamSuite. Check it was fully restarted (or start a new session), then press Prove it again. In Claude Code or Gemini CLI, /mcp shows whether dreamsuite-keys is listed.';
+          $('ag-flow-end').dataset.ok = '0'; $('ag-flow-end').hidden = false; $('ag-restart-later').textContent = 'Close'; return;
+        }
+        setTimeout(tick, 1500);
+      };
+      setTimeout(tick, 1500);
+    }
     // A key's last failed use, read from the audit log, in plain words (Goliath: "display what the error is, like maybe
     // the key expired"). Only the newest outcome per key counts: a later success clears it.
     function keyHealth(audit, actions) {

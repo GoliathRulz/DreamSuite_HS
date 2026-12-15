@@ -916,6 +916,8 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .agent__dot { width: 14px; height: 14px; border-radius: 50%; background: #8a86a0; box-shadow: 0 0 0 3px rgba(138, 134, 160, .2); }
 .agent__dot[data-s=on] { background: #3fd08a; box-shadow: 0 0 10px #3fd08a; }
 .agent__dot[data-s=bad] { background: #e8586e; box-shadow: 0 0 10px #e8586e; }
+.agent__dot[data-s=wait] { background: #f2b544; box-shadow: 0 0 10px #f2b544; }
+.ag-proof__line { display: inline-block; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.08); font-size: 14px; user-select: all; }
 .agent__text { display: grid; gap: 2px; min-width: 0; }
 .agent__btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .agent__btns button { margin: 0; }

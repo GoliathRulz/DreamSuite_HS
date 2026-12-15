@@ -2,7 +2,8 @@
 // in where it makes sense"). Each mission is a ship in a bay of the hangar; the helper robot says what is going on.
 // The commands take names only (missions.rs checks them against the workspace's own mission folders).
 // Flow: load() asks missions_list and draws the hangar; Board, Launch, Dock, Link and Approve each call one
-// mission_* command and redraw (or reload when the mission changes).
+// mission_* command and redraw (or reload when the mission changes); pushState() shows work only on this PC with the
+// owner's Push this branch (mission_push_state, mission_push_branch).
 // Works with: src-tauri/src/missions.rs and lib.rs (the commands), ui/index.html (the Missions view), ui/robot.js,
 // ui/samstage.js (Train with Samantha).
 (function () {
@@ -112,15 +113,28 @@
         'Paste it in the box on this bay and press Link.'],
       after: 'The setup wizard does the rest for the Mission on board: it sends your project up and walks you through GitHub\'s four settings.' };
   }
-  // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste.
+  // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste (Goliath, 2026-12-15:
+  // "make it really, really clear that these are the instructions that you give Claude on setup", "click on this to
+  // copy it ... you paste it, and there you go"). It says this is a DreamSuite project, where the work runs (on this
+  // computer, or from the cloud through a Remote Control session here), and to check the keys tool before any work.
   function claudeText(m) {
-    return 'You are working on my DreamSuite Mission "' + m.name + '" (id ' + m.id + ').\n'
-      + (m.purpose ? 'What it is for: ' + m.purpose + '\n' : '')
-      + 'Its folder on my computer: ' + (m.dir || 'shown on its bay in DreamSuite') + '\n'
-      + (m.repo ? 'Its GitHub repository: https://github.com/' + m.repo + '\n' : '')
-      + 'Before any work, read its CLAUDE.md (or AGENTS.md) and docs/STARTUP.md, and follow every rule in them.\n'
-      + 'Never ask me for a key or a password, and never put one in a file or a chat. When a step needs a key (push a branch, open a pull request, report a run, deploy), use the dreamsuite-keys tool: I approve it in DreamSuite with my 2FA Auth Code. If you have no dreamsuite-keys tool, stop and tell me: "In DreamSuite open Agents, press Connect for me, then restart me." Never push another way.\n'
-      + 'If the work needs a new Mission, ask with request_mission; I approve that with a code too.';
+    const dir = m.dir || 'the folder shown on its bay in DreamSuite';
+    return 'THIS IS A DREAMSUITE PROJECT. Every thread in it works with DreamSuite Harness Studio, for the whole project.\n'
+      + 'Mission: "' + m.name + '" (id ' + m.id + ').' + (m.purpose ? ' What it is for: ' + m.purpose : '') + '\n'
+      + 'Its folder on my computer: ' + dir + '\n'
+      + (m.repo ? 'Its GitHub repository: https://github.com/' + m.repo + ' (the only repository for this project)\n' : '')
+      + '\nWHERE THE WORK RUNS\n'
+      + '- The work and the dreamsuite-keys tool live on my computer, in that folder. If you run on my computer (Claude Code there, or the Claude desktop app), work in that folder.\n'
+      + '- If you run in the cloud (a Claude project thread, claude.ai or the phone app), do the work through a Remote Control session on my computer in that folder, started at the beginning of each thread. Never work on a cloud copy of the repository, and never push from the cloud.\n'
+      + '\nFIRST, IN EVERY THREAD, BEFORE ANY WORK\n'
+      + '1. Check that the session doing the work lists the dreamsuite-keys tool. If it does not, stop and tell me exactly: "DreamSuite is not connected here. In DreamSuite open Keys and vault, press Connect on Claude Code under Agent connections, then Prove it, then start a new thread." Do no work until it is there.\n'
+      + '2. Tell me in one line what I will be asked to approve: my Claude app may ask me once to allow the dreamsuite-keys tool or a Remote Control session, and DreamSuite asks for my 2FA Auth Code for each push, pull request or deploy.\n'
+      + '3. Read the Mission\'s CLAUDE.md (or AGENTS.md) and docs/STARTUP.md, and follow every rule in them.\n'
+      + '\nALWAYS\n'
+      + '- Never ask me for a key or a password, and never put one in a file or a chat.\n'
+      + '- Push a branch, open a pull request, report a run or deploy only with the dreamsuite-keys tool. Never push another way, and never to main.\n'
+      + '- If the work needs a new Mission, ask with request_mission; I approve that with a code too.\n'
+      + '\nIf I set up a project that should NOT use DreamSuite, I will not paste these instructions into it.';
   }
   // The robot's guide to starting Claude on a mission: two things to copy, then where to paste them.
   function claudeGuide(m) {
@@ -130,9 +144,10 @@
     return { title: 'Start Claude on ' + m.name, pose: 'thumb',
       what: 'A Mission is like a Project in Claude: one goal, its own folder, its own rules.',
       why: 'Claude reads the Mission\'s rules first, works in its folder, and asks DreamSuite (and you) whenever it needs a key.',
-      steps: ['Make sure Claude is connected: Agents, Connect (the setup wizard did this if Claude was installed).',
-        { text: 'Copy the instructions for this Mission.', el: copy('Copy instructions', claudeText(m)) },
-        'Claude app: make a new Project named ' + m.name + ' and paste them into its instructions. Claude Code: open the folder below and paste them as your first message.',
+      steps: ['Make sure Claude Code (and the Claude desktop app, if you use it) is connected and proven: Keys and vault, Agent connections, Connect, then Prove it. The light must be green.',
+        { text: 'Press this to copy the project instructions for this Mission.', el: copy('Copy project instructions', claudeText(m)) },
+        'In Claude (phone, claude.ai or the desktop app), make a new Project named ' + m.name + ' and paste them into its instructions. In Claude Code, open the folder below and paste them as your first message.',
+        'Working from your phone or the cloud: in the Claude desktop app, Settings, Claude Code, Remote Control, turn it on and add the Mission\'s folder, so the project can run the work on this computer.',
         { text: 'Copy the Mission\'s folder, for Claude Code or Codex.', el: copy('Copy folder', m.dir || '') },
         'Ask Claude: "Read the start-up checklist and tell me the first step."'],
       after: 'Codex, Antigravity CLI and LM Studio take the same instructions.' };
@@ -287,6 +302,25 @@
   async function load() {
     if (!invoke) { say('idle', 'Missions open in the app.'); return; }
     try { state = await invoke('missions_list'); draw(); } catch (e) { say('scan', String(e)); }
+    pushState();
+  }
+
+  // Shows the Mission's branch that has commits only on this PC, with the owner's own push (lib.rs mission_push_state).
+  async function pushState() {
+    let w = null;
+    try { w = await invoke('mission_push_state'); } catch { w = null; }
+    $('mi-push').hidden = !w;
+    if (w) $('mi-push-t').textContent = 'The branch ' + w.branch + ' has ' + w.ahead + (w.ahead === 1 ? ' commit' : ' commits') + ' that are only on this PC. GitHub, and so DreamSuite\'s line, see it only once it is pushed.';
+  }
+  // Pushes the waiting branch with the owner's 2FA Auth Code (lib.rs mission_push_branch, the same holds as an agent's push).
+  async function pushBranch(e) {
+    e.preventDefault();
+    const code = $('mi-push-code').value.trim();
+    if (!/^[0-9]{6}$/.test(code)) { $('mi-push-msg').textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app first.'; $('mi-push-code').focus(); return; }
+    $('mi-push-go').disabled = true; $('mi-push-msg').textContent = 'Checking the green receipt, making a backup, scanning for secrets, then pushing.';
+    try { const out = await invoke('mission_push_branch', { code }); $('mi-push-msg').textContent = String(out).split('\n')[0] + '. The line picks it up from GitHub now.'; }
+    catch (err) { $('mi-push-msg').textContent = String(err); }
+    $('mi-push-code').value = ''; $('mi-push-go').disabled = false; pushState();
   }
 
   // Boards another mission and reloads every screen for it.
@@ -360,6 +394,8 @@
     $('mi-use-shape').addEventListener('click', () => preview($('mi-shape').value));
     $('mi-use-found').addEventListener('click', () => preview('found'));
     $('mi-drift-pin').addEventListener('click', () => preview('found'));
+    $('mi-push-form').addEventListener('submit', pushBranch);
+    $('mi-push-agents').addEventListener('click', () => { if (window.DS) window.DS.go('keys'); });
     $('mi-stack-cancel').addEventListener('click', () => { $('mi-stack-change').hidden = true; });
     $('mi-stack-form').addEventListener('submit', saveStack);
     $('mi-train').addEventListener('click', () => { if (window.SamStage && window.SamStage.train) window.SamStage.train('m-mtrain'); });

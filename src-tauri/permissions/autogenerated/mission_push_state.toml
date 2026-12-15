@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-push-state"
+description = "Enables the mission_push_state command without any pre-configured scope."
+commands.allow = ["mission_push_state"]
+
+[[permission]]
+identifier = "deny-mission-push-state"
+description = "Denies the mission_push_state command without any pre-configured scope."
+commands.deny = ["mission_push_state"]

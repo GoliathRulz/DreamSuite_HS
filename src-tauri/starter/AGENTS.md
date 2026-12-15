@@ -8,8 +8,12 @@ This mission was started by DreamSuite Harness Studio. These rules hold from the
    a placeholder, never invent facts. Ask the owner when you do not know.
 2. **Security beats speed.** No secrets in the repository, logs, comments, tests or chat. Keys live only in the
    DreamSuite vault; name them in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), never their values. Use a key only through DreamSuite's `dreamsuite-keys` tools, which ask the owner each time. If you have no
-   `dreamsuite-keys` tool, stop and tell the owner: "In DreamSuite open Agents, press Connect for me, then restart me."
-   Never push or deploy another way.
+   `dreamsuite-keys` tool, stop and tell the owner: "In DreamSuite open Keys and vault, press Connect on my line under Agent connections, then restart me."
+   Never push or deploy another way. Check for the tool at the start of the session, before any work, so the owner
+   never learns it is missing only when the work is done. Tell the owner up front what to expect when you use it: their
+   agent app may ask once to allow the `dreamsuite-keys` tool, then DreamSuite asks for their 2FA Auth Code. A chat that
+   runs in the cloud (claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite on the owner's computer:
+   say so plainly and suggest Claude Code or the Claude desktop app on that computer, or Push this branch in DreamSuite.
    Anything that widens what the project can reach (a new host, port, permission or dependency) gets a threat model
    row in the same change. Never loosen or skip a check without the owner's approval.
 3. **Repository.** One GitHub repository: {{REPO_URL}}. `main` is protected; every change goes on its own branch and
