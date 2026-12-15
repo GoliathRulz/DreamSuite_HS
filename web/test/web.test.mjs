@@ -85,7 +85,7 @@ test('the web edition, end to end', { skip }, async () => {
     const ownerCookie = cookie; cookie = '';
     const en2 = (await call('/api/invite/start', { method: 'POST', body: { invite: token, name: 'sam', pass: 'another long passphrase' } })).json;
     assert.equal((await call('/api/enrol/confirm', { method: 'POST', body: { pending: en2.pending, code: totp(en2.secret, -1) } })).status, 200);
-    st = await call('/api/state'); assert.equal(st.json.role, 'member');
+    st = await call('/api/state'); assert.equal(st.json.role, 'power');
     assert.equal((await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf: st.json.csrf })).status, 403, 'members cannot read the audit log');
     cookie = '';
     assert.equal((await call('/api/invite/start', { method: 'POST', body: { invite: token, name: 'sam2', pass: 'another long passphrase' } })).status, 410, 'an invite works once');
@@ -103,7 +103,7 @@ test('the web edition, end to end', { skip }, async () => {
     // Files, Admin only: "/" opens the Admin suite's Home; from ui/ only what its pages share with the app.
     const home = await fetch(origin + '/', { redirect: 'manual' });
     assert.equal(home.status, 302); assert.equal(home.headers.get('location'), '/web/home.html');
-    for (const p of ['/web/home.html', '/web/account.html', '/web/account.js', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
+    for (const p of ['/web/home.html', '/web/account.html', '/web/account.js', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/missions.html', '/web/missions.js', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
     for (const p of ['/index.html', '/help.html', '/app.js', '/missions.js', '/vendor/', '/sam/../app.js', '/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p, { redirect: 'manual' })).status === 200, false, p);
     for (const p of ['/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p)).status, 404, p);
   } finally {
@@ -298,7 +298,7 @@ test('people, your account and a lost authenticator', { skip }, async () => {
     await sam.state();
     // People: the owner sees everyone and the open invites; a member cannot list or remove anyone.
     let pp = (await own.inv('web_people')).json.value;
-    assert.deepEqual(pp.people.map((p) => [p.name, p.role, p.on]), [['owner', 'owner', true], ['sam', 'member', true]]);
+    assert.deepEqual(pp.people.map((p) => [p.name, p.role, p.on]), [['owner', 'owner', true], ['sam', 'power', true]]);
     assert.equal(pp.invites, 0);
     assert.equal((await sam.inv('web_people')).status, 403);
     const samId = pp.people[1].id; const ownerId = pp.people[0].id;
@@ -336,6 +336,107 @@ test('people, your account and a lost authenticator', { skip }, async () => {
     const re2 = (await sam.call('/api/recover/start', { name: 'sam', pass: 'a brand new passphrase', recovery: nr.json.value.recovery[0] })).json;
     for (let i = 0; i < 4; i++) assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 401);
     assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 410);
+  } finally {
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+test('roles, switches, Missions and the inventory', { skip }, async () => {
+  const pg = (await import('pg')).default;
+  const db = new pg.Client({ connectionString: DB }); await db.connect();
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await db.end();
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const origin = 'http://localhost:' + port;
+  let setupCode = '';
+  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const { start } = await import('../server/server.mjs');
+  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  console.log = log;
+  // One browser per person, each with its own cookie.
+  const browser = () => {
+    const b = { cookie: '', csrf: '' };
+    b.call = async (p, body) => {
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin }; if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+      const sc = r.headers.get('set-cookie'); if (sc) b.cookie = sc.split(';')[0];
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    b.state = async () => { const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json(); b.csrf = s.csrf || ''; return s; };
+    b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
+    b.val = async (cmd, args) => { const r = await b.inv(cmd, args); assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json)); return r.json.value; };
+    return b;
+  };
+  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+  // Joins one person from an invite link; returns their browser and authenticator secret.
+  const join = async (link, name) => {
+    const b = browser();
+    const en = (await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })).json;
+    assert.equal((await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200, name);
+    await b.state();
+    return { b, secret: en.secret };
+  };
+  const own = browser();
+  try {
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
+    assert.equal((await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    await own.state();
+    // Invites carry a role. The Owner invites an Admin and a Mission lead; the Admin invites a Viewer and a Power user
+    // but not another Admin.
+    const ad = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'admin' })).link, 'ada');
+    const ld = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'lead' })).link, 'lee');
+    assert.equal((await ad.b.inv('web_invite', { code: totp(ad.secret, 0), role: 'admin' })).status, 403, 'only the Owner invites Admins');
+    const vw = await join((await ad.b.val('web_invite', { code: totp(ad.secret, 0), role: 'viewer' })).link, 'vic');
+    const pw = await join((await ad.b.val('web_invite', { code: totp(ad.secret, 1), role: 'power' })).link, 'pat');
+    assert.equal((await own.state()).role, 'owner'); assert.equal((await vw.b.state()).role, 'viewer');
+    // Account management data stays out of reach of the roles below Admin.
+    for (const [who, b] of [['lead', ld.b], ['power', pw.b], ['viewer', vw.b]]) {
+      for (const cmd of ['web_people', 'web_inventory', 'web_audit', 'web_switches', 'web_device_unlink_any']) assert.equal((await b.inv(cmd, {})).status, 403, who + ' ' + cmd);
+      const me = await b.val('web_whoami');
+      assert.ok(!me.perms.some((p) => ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all'].includes(p)), who + ' has no account switch');
+    }
+    assert.equal((await vw.b.inv('web_devices')).status, 403, 'a Viewer links no devices');
+    assert.equal((await pw.b.inv('web_devices')).status, 200, 'a Power user has their own devices');
+    assert.equal((await vw.b.inv('web_directory')).status, 403);
+    // The inventory: every account with role, Missions and devices.
+    const iv = await ad.b.val('web_inventory');
+    assert.deepEqual(iv.people.map((p) => [p.name, p.role]), [['owner', 'owner'], ['ada', 'admin'], ['lee', 'lead'], ['pat', 'power'], ['vic', 'viewer']]);
+    // Missions: an Admin makes one; a lead on it adds and removes people; others see only the Missions they are on.
+    assert.equal((await ld.b.inv('web_mission_make', { name: 'Apollo' })).status, 403);
+    assert.equal((await ad.b.inv('web_mission_make', { name: 'Bad', repo: 'http://example.com' })).status, 400, 'https only');
+    let ms = await ad.b.val('web_mission_make', { name: 'Apollo', repo: 'https://github.com/example/apollo' });
+    const apollo = ms.missions[0].id;
+    const ids = Object.fromEntries((await ad.b.val('web_directory')).map((p) => [p.name, p.id]));
+    assert.equal((await ld.b.inv('web_mission_person', { mission: apollo, account: ids.vic, on: true })).status, 403, 'a lead not on the Mission cannot change it');
+    await ad.b.val('web_mission_person', { mission: apollo, account: ids.lee, on: true });
+    ms = await ld.b.val('web_mission_person', { mission: apollo, account: ids.vic, on: true });
+    assert.equal(ms.missions[0].manage, true);
+    assert.deepEqual((await vw.b.val('web_missions')).missions.map((m) => [m.name, m.manage]), [['Apollo', false]]);
+    assert.equal((await vw.b.inv('web_mission_person', { mission: apollo, account: ids.pat, on: true })).status, 403, 'a Viewer cannot change a Mission');
+    assert.deepEqual((await pw.b.val('web_missions')).missions, [], 'not on it, not shown');
+    await ld.b.val('web_mission_person', { mission: apollo, account: ids.vic, on: false });
+    assert.deepEqual((await vw.b.val('web_missions')).missions, []);
+    assert.deepEqual((await ad.b.val('web_inventory')).people.find((p) => p.name === 'lee').missions.map((m) => m.name), ['Apollo']);
+    // Switches: locked account switches never turn on below Admin; only the Owner changes Admin switches.
+    assert.equal((await ad.b.inv('web_switch_set', { role: 'lead', perm: 'people_view', on: true, code: '123456' })).status, 400);
+    assert.equal((await ad.b.inv('web_switch_set', { role: 'admin', perm: 'audit_view', on: false, code: '123456' })).status, 403);
+    // Roles: never the Owner, and an Admin never makes Admins.
+    assert.equal((await ad.b.inv('web_role_set', { id: ids.owner, role: 'viewer', code: '123456' })).status, 400);
+    assert.equal((await ad.b.inv('web_role_set', { id: ids.lee, role: 'admin', code: '123456' })).status, 403);
+    await nextWindow();
+    // The Owner lets Viewers link devices: everyone with that role is signed out so the new switch holds.
+    const sw = await own.val('web_switch_set', { role: 'viewer', perm: 'devices_own', on: true, code: totp(en.secret, 1) });
+    assert.equal(sw.grid.find((g) => g.role === 'viewer').perms.find((p) => p.perm === 'devices_own').on, true);
+    assert.equal((await vw.b.state()).signedIn, false, 'a switch change signs that role out');
+    assert.equal((await ld.b.state()).signedIn, true, 'other roles stay signed in');
+    // An Admin makes a Power user a Viewer: they are signed out, and the inventory shows the new role.
+    await ad.b.val('web_role_set', { id: ids.pat, role: 'viewer', code: totp(ad.secret, 1) });
+    assert.equal((await pw.b.state()).signedIn, false);
+    assert.equal((await ad.b.val('web_inventory')).people.find((p) => p.name === 'pat').role, 'viewer');
+    const audit = await own.val('web_audit');
+    assert.ok(audit.some((r) => r.what === 'role changed' && r.name === 'ada'), 'the audit log names who changed the role');
+    assert.ok(audit.some((r) => r.what === 'switch on' && r.name === 'owner'));
   } finally {
     await new Promise((r) => srv.close(r));
     fs.rmSync(data, { recursive: true, force: true });

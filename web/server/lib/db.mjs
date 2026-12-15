@@ -80,6 +80,42 @@ const MIGRATIONS = [
      result text NOT NULL DEFAULT ''
    );
    CREATE INDEX jobs_device_state ON jobs (device, state);`,
+  // 3: roles and Missions (lib/roles.mjs, lib/missions.mjs). Members become Power users; an invite carries its role;
+  // a changed switch is one row; a Mission keeps its people and devices as rows of their own.
+  `ALTER TABLE accounts DROP CONSTRAINT accounts_role_check;
+   UPDATE accounts SET role = 'power' WHERE role = 'member';
+   ALTER TABLE accounts ADD CONSTRAINT accounts_role_check CHECK (role IN ('owner', 'admin', 'lead', 'power', 'viewer', 'client'));
+   ALTER TABLE invites ADD COLUMN role text NOT NULL DEFAULT 'power' CHECK (role IN ('admin', 'lead', 'power', 'viewer', 'client'));
+   CREATE TABLE role_switches (
+     role text NOT NULL,
+     perm text NOT NULL,
+     on_ boolean NOT NULL,
+     set_by text NOT NULL REFERENCES accounts (id),
+     set_at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (role, perm)
+   );
+   CREATE TABLE missions (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     name text NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 60),
+     repo text NOT NULL DEFAULT '' CHECK (length(repo) <= 200),
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     archived timestamptz
+   );
+   CREATE TABLE mission_people (
+     mission text NOT NULL REFERENCES missions (id),
+     account text NOT NULL REFERENCES accounts (id),
+     added_by text NOT NULL REFERENCES accounts (id),
+     added timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (mission, account)
+   );
+   CREATE TABLE mission_devices (
+     mission text NOT NULL REFERENCES missions (id),
+     device text NOT NULL REFERENCES devices (id),
+     added_by text NOT NULL REFERENCES accounts (id),
+     added timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (mission, device)
+   );`,
 ];
 
 let pool = null;

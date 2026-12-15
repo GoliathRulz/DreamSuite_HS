@@ -630,9 +630,10 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Page | What you do there |
 |---|---|
 | Home | See your devices, the jobs waiting for you, versions and the latest results |
-| Devices | Add a device with a pairing code, ask a device for a job, approve it with that device's 2FA Auth Code, rename or unlink |
-| Jobs and deploys | Read every job of the last 30 days on every device |
-| People | Invite someone (owner, with a fresh 2FA Auth Code), see everyone, remove a member or let them back in, cancel open invites, and read the audit log |
+| Your devices | Add a device with a pairing code, ask a device for a job, approve it with that device's 2FA Auth Code, rename or unlink |
+| Jobs and deploys | Read every job of the last 30 days on your devices |
+| Missions | The projects you are on, with their people and devices; Owner and Admins make and archive them, a Mission lead manages who is on theirs |
+| People | Owner and Admins: invite someone for a role, change roles, remove someone or let them back in, the inventory (devices, Missions, last sign-in), the role switches, cancel open invites, and the audit log |
 | Help | The Admin suite's help, with Play lesson and the architecture picture |
 | Account | Everyone's own page: new recovery codes, a new passphrase, Sign out everywhere |
 
@@ -642,6 +643,8 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 - **Versions:** each device shows its DreamSuite version beside the web Admin's: up to date, behind or ahead. A device
   older than 1.1.0 gets no jobs until it is updated. Update the web Admin first (Render: Manual Deploy, then Deploy
   latest commit), then each PC with its Update button.
+- **Roles:** Owner, Admin, Mission lead, Power user, Viewer and Client. You see only the pages your role allows. Account
+  data (people, the inventory, roles, the audit log) stays with the Owner and Admins; no switch can open it to the other roles.
 - **Lost your authenticator app?** On the sign-in page, use your passphrase and one recovery code to set up a new one.
 - **Signed out after 30 quiet minutes,** with a warning and Stay signed in two minutes before. **Motion on/off** in the top bar stills the sky and the robot. Every page is tested against Section 508 (WCAG 2.0 AA).
 - **Admin only or Full:** the site shows only the Admin suite unless the server's `DREAMSUITE_MODE` is set to `full`,

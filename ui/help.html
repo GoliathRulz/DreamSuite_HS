@@ -579,11 +579,11 @@
         <h3>What if it does not link?</h3>
         <p>The card says why. "That pairing code was already used or has run out": make a new one. "The device clock is more than two minutes off": set the PC's time to automatic. "Cannot reach": check the address and the PC's internet. "This device is not linked to this Admin": it was unlinked; pair it again.</p>
       </section>
-      <section id="m-adminsuite" data-words="admin suite web admin architecture how it fits together home devices jobs deploys people help version versions update mismatch behind ahead runner manual deploy admin only full mode where work runs account recovery code lost authenticator new phone passphrase remove member signed out timeout motion accessibility">
+      <section id="m-adminsuite" data-words="admin suite web admin architecture how it fits together home devices jobs deploys people help version versions update mismatch behind ahead runner manual deploy admin only full mode where work runs account recovery code lost authenticator new phone passphrase remove member signed out timeout motion accessibility roles role owner admin mission lead power user viewer client switches permissions inventory missions team">
         <h2>The Admin suite</h2>
-        <div class="in-short"><strong>In short</strong><ul><li>The web Admin is the meeting point between your devices and your deploys. It is not a runner.</li><li>Your PCs do the work with their own keys; the web Admin shows them and asks them for jobs you approve.</li><li>Every page shows which DreamSuite version each device runs, and flags one that is behind.</li></ul></div>
+        <div class="in-short"><strong>In short</strong><ul><li>The web Admin is the meeting point between your devices and your deploys. It is not a runner.</li><li>Your PCs do the work with their own keys; the web Admin shows them and asks them for jobs you approve.</li><li>Every page shows which DreamSuite version each device runs, and flags one that is behind.</li><li>Six roles decide who sees what; account data stays with the Owner and Admins.</li></ul></div>
         <figure class="fig"><img src="admin-suite.svg" alt="The Admin suite: your phone or browser signs in to the web Admin; each PC, laptop and Tower dials out to it with signed calls; each device keeps its own key vault and runs jobs with its own keys on GitHub and Render." width="760" height="420"></figure>
-        <p>The Admin suite is the web Admin you open at your own address, such as admin.dreamsuitehe.com. It has six pages: Home, Devices, Jobs and deploys, People, Help and Account. Samantha and the robot are there too.</p>
+        <p>The Admin suite is the web Admin you open at your own address, such as admin.dreamsuitehe.com. It has seven pages: Home, Your devices, Jobs and deploys, Missions, People, Help and Account. You see only the pages your role allows. Samantha and the robot are there too.</p>
         <h3>What is the Admin suite?</h3>
         <p>It is the control room for all your DreamSuite devices in one place on the web. You sign in from your phone or any browser with your passphrase and your 2FA Auth Code. You see every linked device, ask one of them for a job, approve it, and read what happened.</p>
         <h3>Where does the work run?</h3>
@@ -591,7 +591,15 @@
         <h3>How do the parts talk?</h3>
         <p>Each device dials out to the web Admin every few seconds with a signed call. The web Admin answers with any job you approved for it. Nothing on the internet ever connects into your PCs, and your laptop and Tower never talk to each other directly: they both meet at the web Admin.</p>
         <h3>What is on each page?</h3>
-        <p>Home shows your devices at a glance, the jobs waiting for you, versions and recent results. Devices is where you add, rename and unlink devices and ask them for jobs. Jobs and deploys lists every job of the last 30 days on every device. People is where the owner invites someone, sees everyone, removes a member or lets them back in, and reads the audit log. Help is this guide, with Samantha. Account is your own page: new recovery codes, a new passphrase and Sign out everywhere.</p>
+        <p>Home shows your devices at a glance, the jobs waiting for you, versions and recent results. Your devices is where you add, rename and unlink your devices and ask them for jobs. Jobs and deploys lists every job of the last 30 days on your devices. Missions lists the projects you are on, with their people and devices. People is for the Owner and Admins: invites, roles, everyone, the inventory, the role switches and the audit log. Help is this guide, with Samantha. Account is your own page: new recovery codes, a new passphrase and Sign out everywhere.</p>
+        <h3>What are the roles?</h3>
+        <p>There are six. The Owner is you, the one who set the Admin up; nobody can remove or change the Owner. Admins run the system with you. A Mission lead runs a team: they add and take people and devices off the Missions they are on. A Power user builds: they link their own devices and run jobs on them. A Viewer reads the Missions they are on. A Client is a Viewer for a client's people.</p>
+        <h3>Who sees account data?</h3>
+        <p>Only the Owner and Admins. People, the inventory, roles, the switches, the audit log and everyone's devices stay locked for Mission leads, Power users, Viewers and Clients. No switch can turn them on, and the server checks every request, not just the menu.</p>
+        <h3>What are role switches?</h3>
+        <p>Each role has switches for what it may do, such as link own devices or make Missions. On People, the Owner can change any role's switches, and an Admin can change the four roles below Admin. Type your 2FA Auth Code, then tick or untick a switch. Everyone with that role is signed out so the change holds at once.</p>
+        <h3>What is a Mission on the web Admin?</h3>
+        <p>The team's record of a project: its name, its repository address, who is on it and which devices work on it. The files and keys stay on the PCs. Owners and Admins make and archive Missions; a Mission lead manages who is on theirs; anyone on a Mission adds their own devices. Taking someone off a Mission takes their devices off it too.</p>
         <h3>What if I lose my authenticator app?</h3>
         <p>On the sign-in page, press Lost your authenticator app? Type your name, your passphrase and one of your recovery codes, then scan the new code with your new app. Each recovery code works once, and your old authenticator entry stops working.</p>
         <h3>Why did it sign me out?</h3>
@@ -615,15 +623,17 @@
         <h3>Signing in</h3>
         <p>Type your name, your passphrase and your 2FA Auth Code. A session lasts until 30 quiet minutes pass, or 12 hours at most. Press Sign out when you are done on a shared computer.</p>
         <h3>Inviting someone</h3>
-        <p>On People, type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours, and the person picks their own name, passphrase and authenticator. People you invite can sign in and read Help; only the owner manages devices and jobs.</p>
+        <p>On People, pick a role, type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours, and the person picks their own name, passphrase and authenticator. They get the role you picked. Only the Owner invites Admins.</p>
+        <h3>Changing a role or removing someone</h3>
+        <p>On People, find the person under Everyone, pick a role or press Remove, and type your 2FA Auth Code. They are signed out at once. An Admin can change or remove only the roles below Admin, and nobody can change the Owner.</p>
         <h3>Linking a device</h3>
-        <p>On Devices, type your web 2FA Auth Code and press Make a pairing code. On the PC, open DreamSuite, go to the Admin screen and the card Several devices, one Admin, then type the address, a name, the pairing code and that PC's own 2FA Auth Code. The PC makes its own signing key, keeps it in its vault and sends only the public half. It shows on Devices with a green light.</p>
+        <p>On Your devices, type your web 2FA Auth Code and press Make a pairing code. On the PC, open DreamSuite, go to the Admin screen and the card Several devices, one Admin, then type the address, a name, the pairing code and that PC's own 2FA Auth Code. The PC makes its own signing key, keeps it in its vault and sends only the public half. It shows on Your devices with a green light.</p>
         <h3>A job from ask to done</h3>
         <p>On a device's card, pick a job and press Ask. It waits for you. Type that device's 2FA Auth Code and press Approve. The device collects the job on its next call, checks the code against its own vault, runs the job with its own key and sends the result back. The card and Jobs and deploys show Done or Failed with the device's words.</p>
         <h3>When a device is off</h3>
         <p>Its light turns grey. A job you ask for waits up to 24 hours. Approve it once the light is green again, because the code you type lasts only seconds.</p>
         <h3>Unlinking a device</h3>
-        <p>On Devices, open Rename or unlink, type your web 2FA Auth Code and press Unlink. The device is refused from its very next call, and its waiting jobs are cancelled. To link it again, make a new pairing code.</p>
+        <p>On Your devices, open Rename or unlink, type your web 2FA Auth Code and press Unlink. The device is refused from its very next call, and its waiting jobs are cancelled. To link it again, make a new pairing code. The Owner and Admins can also unlink anyone's device from the inventory on People, for example a lost laptop.</p>
       </section>
       <section id="m-safety" data-words="safe safety security shield shields badges encryption aes 2fa data network website deploy agents scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>

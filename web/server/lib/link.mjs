@@ -1,14 +1,14 @@
 // link.mjs - several devices, one Admin (docs/WEB-EDITION.md, "Several devices, one Admin"). A DreamSuite on a PC,
 // laptop or Tower links to this web Admin by dialing OUT to it: nothing on the internet ever reaches into the PC. The
-// owner makes a one-use pairing code here (with a fresh 2FA Auth Code); the PC sends it back with its own public
+// person makes a one-use pairing code here (with a fresh 2FA Auth Code); the PC sends it back with its own public
 // signing key, after its own 2FA Auth Code. From then on every call from that device is signed with its Ed25519 key,
 // numbered (a number used once is refused) and time-limited (two minutes), so a copied call cannot be sent again.
 // The web holds no keys and runs nothing: it can only ask a device for one job from a fixed list (push this branch,
-// open a pull request, deploy to Render, send a test email). The owner approves each job with the 2FA Auth Code of
+// open a pull request, deploy to Render, send a test email). The person approves each job on their device with the 2FA Auth Code of
 // THAT device's vault; the code is held in this process's memory only until the device collects it, never written to
 // the database, and the device checks it against its own vault before it runs the job with its own key.
 // Flow: routes.mjs sends /api/link/pair, /api/link/sync and /api/link/unlink here (no cookie, no Origin: devices are
-// not browsers) and the owner's commands (web_pair_make, web_devices, web_device_rename, web_device_unlink,
+// not browsers) and each person's commands (web_pair_make, web_devices, web_device_rename, web_device_unlink,
 // web_job_ask, web_job_approve, web_job_cancel, web_jobs) through COMMANDS; a device's sync waits up to 20 seconds
 // for a job. VERSIONS: each device says which DreamSuite it runs; the Admin compares it with its own version, shows
 // same, behind or ahead, and hands no job to a device older than LINK_MIN (it is told to update first).
@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
+import { need } from './roles.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -44,8 +45,6 @@ const waiters = new Map();  // device id -> Set of wake functions (a waiting syn
 const fail = (status, msg) => Object.assign(new Error(msg), { status });
 // SHA-256 as hex.
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
-// Only the owner manages devices.
-function owner(s) { if (s.role !== 'owner') throw fail(403, 'Only the owner manages devices.'); }
 
 // A version's three numbers (1.1.0 -> [1, 1, 0]), or null when it is not one.
 export function vparts(v) { const m = /^(\d{1,4})\.(\d{1,4})\.(\d{1,6})$/.exec(String(v || '').trim()); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; }
@@ -110,9 +109,9 @@ function raw(req, cap = 64 * 1024) {
   });
 }
 
-// OWNER: makes a pairing code with a fresh 2FA Auth Code: 8 characters, 10 minutes, one use.
+// EACH PERSON (devices_own): makes a pairing code with a fresh 2FA Auth Code: 8 characters, 10 minutes, one use.
 export async function pairMake(config, s, code, ip) {
-  owner(s);
+  need(s, 'devices_own');
   s.vault.stepUp(String(code || ''), 'web_pair_make');
   // Each character drawn evenly from the 31 (randomInt has no modulo bias).
   const c = Array.from({ length: 8 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
@@ -222,9 +221,9 @@ async function unlinkRow(id) {
   wake(id);
 }
 
-// OWNER: every linked device with its light, what it says it is doing, and its jobs of the last day.
+// EACH PERSON (devices_own): their own linked devices with their light, what it says it is doing, and its jobs of the last day.
 export async function devices(s) {
-  owner(s);
+  need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q('SELECT id, name, created, seen, info FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created', [s.id]);
   const jobs = await q("SELECT j.id, j.device, j.action, j.state, j.made, j.ended, j.result FROM jobs j JOIN devices d ON d.id = j.device WHERE d.account = $1 AND d.unlinked IS NULL AND j.made > now() - interval '24 hours' ORDER BY j.id DESC LIMIT 100", [s.id]);
@@ -240,25 +239,25 @@ export async function devices(s) {
   };
 }
 
-// The owner's own linked device by id, or a 404.
+// The person's own linked device by id, or a 404.
 async function mine(s, id) {
   const r = await q('SELECT id, name FROM devices WHERE id = $1 AND account = $2 AND unlinked IS NULL', [String(id || ''), s.id]);
   if (!r.length) throw fail(404, 'No linked device by that id.');
   return r[0];
 }
 
-// OWNER: renames one of their linked devices.
+// EACH PERSON (devices_own): renames one of their linked devices.
 export async function rename(s, { id, name }, ip) {
-  owner(s);
+  need(s, 'devices_own');
   const d = await mine(s, id); const n = deviceName(name);
   await q('UPDATE devices SET name = $2 WHERE id = $1', [d.id, n]);
   await log(s.id, 'device renamed', true, d.name + ' -> ' + n, ip);
   return devices(s);
 }
 
-// OWNER: unlinks a device with a fresh 2FA Auth Code; it is refused from its next call on.
+// EACH PERSON (devices_own): unlinks one of their devices with a fresh 2FA Auth Code; it is refused from its next call on.
 export async function unlink(s, { id, code }, ip) {
-  owner(s);
+  need(s, 'devices_own');
   const d = await mine(s, id);
   s.vault.stepUp(String(code || ''), 'web_device_unlink');
   await unlinkRow(d.id);
@@ -266,9 +265,9 @@ export async function unlink(s, { id, code }, ip) {
   return devices(s);
 }
 
-// OWNER: asks a device for one job from the fixed list. It waits (24 hours at most) for the owner's approval.
+// EACH PERSON (jobs_own): asks one of their devices for one job from the fixed list. It waits (24 hours at most) for their approval.
 export async function ask(s, { id, action }, ip) {
-  owner(s);
+  need(s, 'jobs_own');
   const d = await mine(s, id);
   if (!Object.hasOwn(ACTIONS, String(action))) throw fail(400, 'That job is not on the list.');
   const open = await q("SELECT count(*)::int AS n FROM jobs WHERE device = $1 AND state IN ('waiting', 'approved', 'sent')", [d.id]);
@@ -278,10 +277,10 @@ export async function ask(s, { id, action }, ip) {
   return devices(s);
 }
 
-// OWNER: approves a waiting job with the 2FA Auth Code of the DEVICE's vault. The device must be on: the code is
+// EACH PERSON (jobs_own): approves a waiting job with the 2FA Auth Code of the DEVICE's vault. The device must be on: the code is
 // short-lived, so it waits in memory only, for 90 seconds, and the device checks it against its own vault.
 export async function approve(s, { job, code }, ip) {
-  owner(s);
+  need(s, 'jobs_own');
   const c = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(c)) throw fail(400, 'Type the 6-digit 2FA Auth Code from that device\'s DreamSuite entry in your authenticator app.');
   const r = await q("SELECT j.id, j.device, j.action, d.seen, d.name, d.info FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
@@ -296,9 +295,9 @@ export async function approve(s, { job, code }, ip) {
   return devices(s);
 }
 
-// OWNER: cancels a job that has not run yet.
+// EACH PERSON (jobs_own): cancels a job on their own device that has not run yet.
 export async function cancel(s, { job }, ip) {
-  owner(s);
+  need(s, 'jobs_own');
   const r = await q("UPDATE jobs SET state = 'cancelled', ended = now() WHERE id = $1 AND state IN ('waiting', 'approved') AND device IN (SELECT id FROM devices WHERE account = $2) RETURNING id", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
   if (!r.length) throw fail(404, 'That job cannot be cancelled now.');
   codes.delete(String(r[0].id));
@@ -306,15 +305,34 @@ export async function cancel(s, { job }, ip) {
   return devices(s);
 }
 
-// OWNER: every job of the last 30 days on every device (linked or not), newest first: the Jobs and deploys page.
+// EACH PERSON (devices_own): every job of the last 30 days on their devices (linked or not), newest first: the Jobs and deploys page.
 export async function history(s) {
-  owner(s);
+  need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q("SELECT j.id, j.action, j.state, j.made, j.sent, j.ended, j.result, d.name, d.unlinked FROM jobs j JOIN devices d ON d.id = j.device WHERE d.account = $1 AND j.made > now() - interval '30 days' ORDER BY j.id DESC LIMIT 200", [s.id]);
   return {
     actions: Object.entries(ACTIONS).map(([id, title]) => ({ id, title })),
     jobs: rows.map((j) => ({ id: String(j.id), action: j.action, title: ACTIONS[j.action] || j.action, state: j.state, device: j.name, unlinked: !!j.unlinked, made: j.made, sent: j.sent, ended: j.ended, result: j.result })),
   };
+}
+
+// OWNER AND ADMINS (devices_all): unlinks anyone's device with a fresh 2FA Auth Code (a lost laptop, someone who left).
+export async function unlinkAny(s, { id, code }, ip) {
+  need(s, 'devices_all');
+  const r = await q('SELECT d.id, d.name, a.name AS who FROM devices d JOIN accounts a ON a.id = d.account WHERE d.id = $1 AND d.unlinked IS NULL', [String(id || '')]);
+  if (!r.length) throw fail(404, 'No linked device by that id.');
+  s.vault.stepUp(String(code || ''), 'web_device_unlink');
+  await unlinkRow(r[0].id);
+  await log(s.id, 'device unlinked', true, r[0].who + ': ' + r[0].name, ip);
+  return { ok: true };
+}
+
+// Every linked device of every person, for the inventory (the caller checks people_view): name, version, light, last
+// seen and the Missions it reports.
+export async function allDevices() {
+  const rows = await q('SELECT id, account, name, created, seen, info FROM devices WHERE unlinked IS NULL ORDER BY created');
+  const now = Date.now(); const admin = adminVersion();
+  return rows.map((r) => ({ id: r.id, account: r.account, name: r.name, linked: r.created, seen: r.seen, online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS, version: (r.info && r.info.app) || '', vstate: versionState(r.info && r.info.app, admin), missions: (r.info && r.info.missions) || [] }));
 }
 
 // Lets every waiting sync go (the server is stopping).

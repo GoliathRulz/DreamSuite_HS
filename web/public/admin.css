@@ -178,3 +178,4 @@ dialog.idle h2 { margin: 0 0 8px; font: 700 18px/1.3 'Orbitron', "Segoe UI", san
 dialog.idle .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
 .tablewrap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .grid > .wide { grid-column: 1 / -1; }
+#sw-code { max-width: 14ch; }

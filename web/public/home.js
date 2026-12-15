@@ -1,7 +1,7 @@
 // home.js - runs the Admin suite's Home (home.html): devices at a glance with their lights, the jobs waiting for
-// the owner's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel:
-// a thumbs up when all match, a wrench when one is behind) and the latest results. A member sees a welcome instead.
-// Flow: Suite.who (shell.js) -> (owner) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me through
+// the person's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel:
+// a thumbs up when all match, a wrench when one is behind) and the latest results. Someone whose role links no devices sees a welcome instead.
+// Flow: Suite.who (shell.js) -> (devices_own) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me through
 // -> WebSam.walk('home').
 // Works with: web/public/home.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs (devices, history).
 (function () {
@@ -20,7 +20,7 @@
   function draw(v, h) {
     const on = v.devices.filter((d) => d.online).length;
     $('h-devices-n').textContent = on + ' of ' + v.devices.length + ' on';
-    fill('h-devices-list', v.devices.map((d) => row(el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'), d.name + (d.info && d.info.mission ? ', ' + d.info.mission : ''), null)), 'No devices yet. Open Devices to add one.');
+    fill('h-devices-list', v.devices.map((d) => row(el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'), d.name + (d.info && d.info.mission ? ', ' + d.info.mission : ''), null)), 'No devices yet. Open Your devices to add one.');
     const waiting = v.devices.flatMap((d) => d.jobs.filter((j) => j.state === 'waiting').map((j) => ({ d, j })));
     $('h-waiting-n').textContent = String(waiting.length);
     fill('h-waiting-list', waiting.map(({ d, j }) => { const a = el('a', null, 'Approve on Devices'); a.href = '/web/devices.html'; return row(null, j.title + ' on ' + d.name, a); }), 'Nothing is waiting for you.');
@@ -36,7 +36,7 @@
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
   S.who.then((w) => {
     $('hello').textContent = 'Welcome, ' + w.name;
-    if (w.role !== 'owner') { $('member').hidden = false; return; }
+    if (!S.can(w, 'devices_own')) { $('member').hidden = false; return; }
     $('owner').hidden = false; refresh(); setInterval(refresh, 10000);
   }).catch((x) => S.err(String(x)));
 })();

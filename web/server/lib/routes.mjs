@@ -15,6 +15,8 @@ import * as auth from './auth.mjs';
 import { get as core } from './core.mjs';
 import { recent } from './audit.mjs';
 import * as link from './link.mjs';
+import * as roles from './roles.mjs';
+import * as missions from './missions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
@@ -45,11 +47,12 @@ const COMMANDS = {
   // The web screen lock is the session's own 30-minute limit, so there is no separate lock to set.
   lock_status: async () => ({ set: false, locked: false, kind: 'none' }),
   // Who is signed in, the server's edition, mode and version.
-  web_whoami: async (c, s) => ({ name: s.name, role: s.role, edition: 'web', mode: c.mode, version: link.adminVersion() }),
-  // The owner makes an invite link (fresh code).
-  web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a.code, ctx.ip),
-  // Several devices, one Admin (lib/link.mjs): the owner pairs, lists, renames and unlinks devices and asks them
-  // for jobs from the fixed list, each approved with that device's own 2FA Auth Code.
+  // Who is signed in, their role and switches (the pages show only what the role allows; the server checks again).
+  web_whoami: async (c, s) => ({ name: s.name, role: s.role, role_label: roles.ROLES[s.role] || s.role, perms: Object.keys(roles.PERMS).filter((p) => roles.can(s, p)), edition: 'web', mode: c.mode, version: link.adminVersion() }),
+  // The Owner or an Admin makes an invite link for one role (fresh code).
+  web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a, ctx.ip),
+  // Several devices, one Admin (lib/link.mjs): each person with devices_own pairs, lists, renames and unlinks their own
+  // devices and (jobs_own) asks them for jobs from the fixed list, each approved with that device's own 2FA Auth Code.
   web_pair_make: async (c, s, a, ctx) => link.pairMake(c, s, a.code, ctx.ip),
   web_devices: async (c, s) => link.devices(s),
   web_device_rename: async (c, s, a, ctx) => link.rename(s, a, ctx.ip),
@@ -57,24 +60,38 @@ const COMMANDS = {
   web_job_ask: async (c, s, a, ctx) => link.ask(s, a, ctx.ip),
   web_job_approve: async (c, s, a, ctx) => link.approve(s, a, ctx.ip),
   web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
-  // The owner reads every job of the last 30 days on every device (the Jobs and deploys page).
+  // Each person reads every job of the last 30 days on their own devices (the Jobs and deploys page).
   web_jobs: async (c, s) => link.history(s),
-  // People (lib/auth.mjs): the owner lists everyone, removes a member or lets them back in, and cancels open invites.
+  // The Owner and Admins unlink anyone's device (devices_all).
+  web_device_unlink_any: async (c, s, a, ctx) => link.unlinkAny(s, a, ctx.ip),
+  // People (lib/auth.mjs, lib/roles.mjs): the Owner and Admins list everyone, remove someone or let them back in,
+  // change roles, cancel open invites, read and change the role switches, and read the inventory.
   web_people: async (c, s) => auth.people(s),
   web_person_set: async (c, s, a, ctx) => auth.personSet(s, a, ctx.ip),
+  web_role_set: async (c, s, a, ctx) => auth.roleSet(s, a, ctx.ip),
   web_invites_cancel: async (c, s, a, ctx) => auth.invitesCancel(s, a, ctx.ip),
+  web_switches: async (c, s) => { roles.need(s, 'people_view'); return roles.table(s); },
+  web_switch_set: async (c, s, a, ctx) => { const t = await roles.switchSet(s, a, ctx.ip); await auth.endRole(String(a.role), 'switches changed'); return t; },
+  web_inventory: async (c, s) => missions.inventory(s),
+  // Missions (lib/missions.mjs): the team's record of each project, its people and its devices.
+  web_missions: async (c, s) => missions.list(s),
+  web_mission_make: async (c, s, a, ctx) => missions.make(s, a, ctx.ip),
+  web_mission_set: async (c, s, a, ctx) => missions.set(s, a, ctx.ip),
+  web_mission_person: async (c, s, a, ctx) => missions.person(s, a, ctx.ip),
+  web_mission_device: async (c, s, a, ctx) => missions.device(s, a, ctx.ip),
+  web_directory: async (c, s) => missions.directory(s),
   // Each person's own account: recovery codes left, new recovery codes, a new passphrase, Sign out everywhere.
   web_account: async (c, s) => auth.account(s),
   web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
   web_pass_change: async (c, s, a, ctx) => auth.passChange(s, a, ctx.ip, ctx.sid),
   web_signout_all: async (c, s, a, ctx) => { await auth.signOutAll(s); http.cookie(ctx.res, c, ''); return null; },
-  // The owner reads the newest audit rows.
-  web_audit: async (c, s) => { if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can read the audit log.'), { status: 403 }); return recent(200); },
+  // The Owner and Admins read the newest audit rows (audit_view).
+  web_audit: async (c, s) => { roles.need(s, 'audit_view'); return recent(200); },
 };
 
-// The commands the Admin suite answers in Admin only mode: devices, jobs, people, the audit log. Nothing here reads or
+// The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log. Nothing here reads or
 // writes keys, files or Missions on the server.
-export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_invites_cancel', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
+export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_role_set', 'web_invites_cancel', 'web_switches', 'web_switch_set', 'web_inventory', 'web_missions', 'web_mission_make', 'web_mission_set', 'web_mission_person', 'web_mission_device', 'web_directory', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_device_unlink_any', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
 // The names of the commands the site answers in a mode, for the page and the docs.

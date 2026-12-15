@@ -2,7 +2,7 @@
 // PostgreSQL and applies its migrations, prints the one-time owner setup code when there is no owner yet, then serves
 // HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS (DREAMSUITE_TRUST_PROXY=1),
 // or plain HTTP on localhost only. Every quiet session is closed each minute.
-// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> listen -> routes.handle.
+// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen -> routes.handle.
 // Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,6 +11,7 @@ import * as config from './lib/config.mjs';
 import * as core from './lib/core.mjs';
 import * as db from './lib/db.mjs';
 import * as auth from './lib/auth.mjs';
+import * as roles from './lib/roles.mjs';
 import { handle } from './lib/routes.mjs';
 import { stopAll } from './lib/link.mjs';
 
@@ -20,6 +21,7 @@ export async function start(env = process.env) {
   core.load(env);
   db.open(c);
   await db.migrate();
+  await roles.load();
   if (await auth.needsOwner()) auth.newSetupCode();
   const onReq = (req, res) => { handle(req, res, c).catch((e) => { console.error('[web] ' + e.message); try { res.statusCode = 500; res.end(); } catch (x) { /* closed */ } }); };
   const srv = c.tlsCert

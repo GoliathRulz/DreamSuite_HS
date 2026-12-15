@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-15",
   "codename": "Next Up",
-  "base": "e3521161f836ed432febe81e647728e3b9518c0c",
+  "base": "7721b852524f3c27703c2ff79e6931df3f293e1a",
   "sections": {
-   "Summary": "Work since 1.2.1, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.3.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.2.1 until fixed: see v1.2.1."
+   "Known issues": "- Carried from 1.3.0 until fixed: see v1.3.0."
+  }
+ },
+ {
+  "file": "v1.3.0.md",
+  "version": "1.3.0",
+  "date": "2026-12-15",
+  "codename": "Team Roles",
+  "base": "7721b852524f3c27703c2ff79e6931df3f293e1a",
+  "sections": {
+   "Summary": "The web Admin becomes a team Admin: six roles (Owner, Admin, Mission lead, Power user, Viewer, Client) with switches for what each may do, Missions with their people and devices, an inventory of every account, and Your devices for everyone who links one. Account data stays with the Owner and Admins: no switch can open it to the other roles.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. The database gains its roles and Missions tables by itself on start; members from before become Power users. Everyone is signed out by the deploy, as with every restart.",
+   "What's new": "- Six roles. Invites carry a role; the Owner and Admins change a role or remove someone with a fresh 2FA Auth Code, and the person is signed out at once. Only the Owner gives or changes the Admin role; nobody changes the Owner.\n- Role switches on People: what each role may do, as a table of switches. The Owner changes any role's switches, an Admin the four below Admin; a change signs that role's people out so it holds at once.\n- Account data is locked: people, the inventory, roles, switches, the audit log and everyone's devices are refused for Mission leads, Power users, Viewers and Clients, on the server, whatever a switch says.\n- Missions page: each project's name, repository address, people and devices. Owner and Admins make, rename and archive them; a Mission lead adds and takes off people and devices on theirs; anyone on a Mission adds their own devices; others see only the Missions they are on.\n- Inventory on People: every account with role, status, last sign-in, devices (light, version, Missions) and Missions; Unlink this device for anyone's device, with a fresh code.\n- Your devices: Devices is now each person's own (for every role with Link own devices); Home shows Your devices; Viewers and Clients see a welcome with Missions and Help.\n- Help: the Admin suite section explains the roles, who sees account data, role switches and Missions, with Samantha's walks for Missions and the new People panels, voiced.",
+   "Changes to earlier features": "- Members from before 1.3.0 are Power users: they now link their own devices and run jobs on them.\n- The audit log and People are for the Owner and Admins; the top bar shows only the pages a role allows.\n- Each person's Jobs and deploys lists the jobs on their own devices.",
+   "How it was validated": "- npm test.\n- Web tests against PostgreSQL 18 and the real core, 7 of 7, with a new end-to-end test: invites per role, an Admin cannot invite or make Admins, every account command refused for Mission lead, Power user and Viewer, Missions made and changed by the right roles only and hidden from people not on them, locked switches refused, a switch change and a role change sign the right people out, and the audit log names who did each.\n- Section 508: axe-core 4.14 with every WCAG 2.0 A and AA rule on all Admin pages signed in as the Owner and as a Viewer, desktop and phone with the menu open: no violations; the first Tab reaches Skip to main content.",
+   "Quality check": "- New reach: 13 commands and one migration, each command checked on the server against the role's switches; six THREAT-MODEL rows. None reads a key or runs code.",
+   "Known issues": "- On Render the per-address wrong-try wait counts a Cloudflare edge, not each person (the per-name wait holds); see THREAT-MODEL.\n- Screen reader passes with NVDA and VoiceOver are still to do; the desktop app has not had its Section 508 review yet.\n- A Client is a Viewer until clients arrive with the Portfolio release."
   }
  },
  {

@@ -24,6 +24,7 @@ His four picks were:
 - [Install by hand](#install-by-hand)
 - [First start: the owner account](#first-start-the-owner-account)
 - [Inviting people](#inviting-people)
+- [Roles, switches and Missions](#roles-switches-and-missions)
 - [Your account](#your-account)
 - [Several devices, one Admin](#several-devices-one-admin)
 - [Settings](#settings)
@@ -147,14 +148,44 @@ disk with Argon2id and AES-256-GCM, as on desktop.
 
 ## Inviting people
 
-The owner makes invite links on the **People** page (`/web/team.html`): type a fresh 2FA Auth Code and press
-**Make an invite link**, then send the link to the person yourself. Each link works **once**, for **72 hours**, and the person picks their own name, passphrase and
-authenticator. Members have their own vault and cannot read the audit log.
+The Owner and Admins make invite links on the **People** page (`/web/team.html`): pick a **role**, type a fresh 2FA
+Auth Code and press **Make an invite link**, then send the link to the person yourself. Each link works **once**, for
+**72 hours**, gives the role picked, and the person picks their own name, passphrase and authenticator. Only the Owner
+invites Admins.
 
-The same page lists **everyone** with an account: whether they are signed in now and when they last signed in. The
-owner **removes** a member with a fresh 2FA Auth Code (they are signed out at once and cannot sign in again) or lets
-them back in the same way, and can **cancel every open invite link**. The audit log shows who did each thing and the
-address it came from.
+The same page lists **everyone** with an account: role, whether they are signed in now and when they last signed in.
+With a fresh 2FA Auth Code the Owner and Admins **change a role** or **remove** someone (signed out at once, cannot
+sign in again) or let them back in, and **cancel every open invite link**. An Admin handles only the roles below
+Admin; nobody changes or removes the Owner. The audit log shows who did each thing and the address it came from.
+
+## Roles, switches and Missions
+
+Six roles (`web/server/lib/roles.mjs`):
+
+| Role | Meant for | Default switches |
+|---|---|---|
+| Owner | The one who set the Admin up; exactly one | Every switch, always |
+| Admin | Runs the system with the Owner | Every switch (the Owner can turn any off) |
+| Mission lead | Runs a team | Link own devices, run jobs on them, add or remove people and devices on own Missions |
+| Power user | Builds | Link own devices, run jobs on them |
+| Viewer | Reads the Missions they are on | None |
+| Client | A client's people; a Viewer for now | None |
+
+**Account management is locked.** See people and the inventory, invite and remove people, change roles and switches,
+read the audit log and manage everyone's devices can never be on for a Mission lead, Power user, Viewer or Client,
+whatever a switch says (Goliath, 2026-12-15). The Owner changes switches for every role but Owner; an Admin for the
+four below Admin. A switch change needs a fresh 2FA Auth Code and signs that role's people out so it holds at once.
+Members from before 1.3.0 became Power users.
+
+**Missions** (`/web/missions.html`, `web/server/lib/missions.mjs`) are the team's record of each project: name,
+repository address (https only), its people and its devices. Files and keys stay on the PCs. The Owner and Admins make,
+rename and archive Missions; a Mission lead adds and takes off people and devices on the Missions they are on; anyone
+on a Mission adds or takes off their own devices; taking someone off takes their devices off too. Everyone else sees
+only the Missions they are on, with teammates' names and device names, never account data.
+
+**The inventory** (People, Owner and Admins) lists every account: role, status, last sign-in, each device (light,
+version, last seen, the Missions it reports and the Missions it is on) and their Missions. **Unlink this device**
+there unlinks anyone's device with a fresh code.
 
 ## Your account
 
@@ -302,12 +333,13 @@ Migrations run by themselves at start. Each runs once, under a lock.
 
 | Part | Web edition today |
 |---|---|
-| Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites, lists everyone, removes a member or lets them back in, cancels open invites and shows the audit log |
+| Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites for a role, lists everyone, changes roles, removes someone or lets them back in, cancels open invites and shows the audit log |
+| Roles, switches, Missions, inventory | Six roles with switches (account switches locked below Admin), Missions with people and devices, the inventory with Unlink for any device; tested end to end (`web/test/web.test.mjs`, "roles, switches, Missions and the inventory") |
 | Your account, lost authenticator | The Account page (`/web/account.html`): new recovery codes, new passphrase, Sign out everywhere; Lost your authenticator app? on the sign-in page; tested end to end |
-| Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); the Devices page (`/web/devices.html`) is the owner's home |
-| The Admin suite (Admin only, the default) | Home, Devices, Jobs and deploys, People, Help and Account, with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
+| Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
+| The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, People, Help and Account (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_invites_cancel`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |

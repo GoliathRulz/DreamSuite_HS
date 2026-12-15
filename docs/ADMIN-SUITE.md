@@ -53,9 +53,10 @@ flowchart LR
 |---|---|---|---|
 | Sign in | `/web/start.html` | Everyone | Sign in; first start makes the owner with the console's setup code; invite links join here; Lost your authenticator app? |
 | Home | `/web/home.html` | Everyone | Owner: devices at a glance, jobs waiting, versions (with the robot), latest results. Member: a welcome and Help |
-| Devices | `/web/devices.html` | Owner | Every linked device with its light, Mission, version and vault state; Add a device; ask, approve, cancel jobs; rename, unlink |
+| Your devices | `/web/devices.html` | Roles with Link own devices (Owner, Admin, Mission lead, Power user by default) | Every linked device with its light, Mission, version and vault state; Add a device; ask, approve, cancel jobs; rename, unlink |
 | Jobs and deploys | `/web/jobs.html` | Owner | Every job of the last 30 days on every device, with filters |
-| People | `/web/team.html` | Everyone (invites, people and audit: owner) | Who is signed in; invite links; everyone with an account, remove or let back in, cancel open invites; the audit log with who and from where |
+| Missions | `/web/missions.html` | Everyone (only the Missions they are on; Owner and Admins see all) | Each project's people and devices; make, rename, archive (Owner, Admin); add or take off people and devices (Mission lead on it); add own devices (anyone on it) |
+| People | `/web/team.html` | Owner and Admins only (account data) | Invite links for a role; everyone with an account, change role, remove or let back in, cancel open invites; the inventory (devices, Missions, last sign-in, Unlink any device); the role switches; the audit log with who and from where |
 | Account | `/web/account.html` | Everyone | Recovery codes left and new ones; change passphrase; Sign out everywhere |
 | Help | `/web/help.html` | Everyone | The Admin suite's help sections, the architecture picture, Play lesson |
 
@@ -82,7 +83,7 @@ sequenceDiagram
 
 1. Name, passphrase and 2FA Auth Code. Wrong tries wait 30 s doubling to 15 minutes; every refusal reads the same.
 2. A session ends after 30 quiet minutes or 12 hours.
-3. The owner makes an invite link on People with a fresh 2FA Auth Code: it works once, for 72 hours. The person picks
+3. The Owner or an Admin makes an invite link for a role on People with a fresh 2FA Auth Code: it works once, for 72 hours. The person picks
    their own name, passphrase and authenticator. Members can sign in and read Help; only the owner manages devices.
 
 ### Linking a device
@@ -131,7 +132,7 @@ send a test email. The device checks the name against its own list again.
 
 - Off: its light turns grey after 45 s without a sync. A job waits; approve it once the light is green, because the
   code lasts only seconds.
-- Unlink from the web: Devices > Rename or unlink, with the web 2FA Auth Code. The device is refused from its next call
+- Unlink from the web: Your devices > Rename or unlink (or, for the Owner and Admins, People > Inventory > Unlink this device), with the web 2FA Auth Code. The device is refused from its next call
   and its waiting jobs are cancelled.
 - Unlink from the PC: the card's Unlink this device, with that PC's code; its link key leaves the vault.
 
@@ -163,6 +164,7 @@ send a test email. The device checks the name against its own list again.
 | Server, settings, mode | `web/server/server.mjs`, `lib/config.mjs` (`DREAMSUITE_MODE`), `lib/routes.mjs` (`ADMIN`, `SHARED`) |
 | Sign-in, sessions, invites | `lib/auth.mjs`, `lib/http.mjs` |
 | Devices, jobs, versions | `lib/link.mjs`, `lib/db.mjs` (migration 2) |
+| Roles, switches, Missions, inventory | `lib/roles.mjs`, `lib/missions.mjs`, `lib/db.mjs` (migration 3) |
 | Pages | `web/public/*.html`, `shell.js`, `websam.js`, `admin.css`, `start.css` |
 | Desktop side of the link | `src-tauri/src/link.rs`, `lib.rs` (`link_status`, `link_pair`, `link_forget`, `link_loop`), `ui/link.js` |
 | Help and voice | `ui/help.html`, `ui/help-pack.js`, `ui/webtours.js`, `ui/voice/` |

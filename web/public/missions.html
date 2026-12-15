@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- missions.html - the Admin suite's Missions page: the team's record of each project (name, repository address, its people and its devices). The Owner and Admins make, rename and archive Missions; a Mission lead adds and removes people and devices on the Missions they are on; anyone on a Mission adds or takes off their own devices; everyone else sees only the Missions they are on. Files and keys stay on the PCs. Values go in as text only.
+     Flow: missions.js asks web_whoami, web_missions and (managers) web_directory; the forms call web_mission_make, web_mission_set, web_mission_person and web_mission_device. Works with: web/public/missions.js, shell.js, websam.js, web/server/lib/missions.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/missions.js" defer></script>
+  <title>DreamSuite Admin suite: Missions</title>
+</head>
+<body data-page="missions">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Missions</h1>
+      <p>Each Mission is one project: who is on it and which devices work on it. The files and keys stay on the PCs; this is the team's record.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="m-make" hidden><h2>Make a Mission</h2>
+      <form id="f-make" class="stack"><label>Name<input id="mk-name" maxlength="60" required></label><label>Repository address (optional)<input id="mk-repo" type="url" maxlength="200" placeholder="https://github.com/you/project"></label><button type="submit">Make it</button></form>
+    </section>
+    <section class="panel gap" id="m-list-p" aria-labelledby="m-list-t"><h2 id="m-list-t">Your Missions <span class="count" id="m-n">0</span></h2>
+      <div id="m-list" class="cards"></div>
+      <p class="empty" id="m-none" hidden>You are not on any Mission yet. An Admin or a Mission lead adds you.</p>
+    </section>
+  </main>
+</body>
+</html>

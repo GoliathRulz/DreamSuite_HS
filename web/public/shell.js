@@ -2,19 +2,21 @@
 // Sign out), the footer that always says this is built with DreamSuite HE, and Suite, the small helper the pages use
 // (invoke, el, err, who, ago, versions), and a Skip to main content link first. Account (everyone) and Sign out sit in a
 // group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person out,
-// a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. A member
-// (not the owner) sees Home, People and Help; the owner also sees Devices and Jobs and deploys.
+// a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
+// only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
+// needs people_view; everyone sees Home, Missions, Help and Account. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
-// Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, team.js, help.js.
+// Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
 (function () {
   'use strict';
   const invoke = window.__TAURI__.core.invoke;
   const PAGES = [
     { id: 'home', href: '/web/home.html', label: 'Home' },
-    { id: 'devices', href: '/web/devices.html', label: 'Devices', owner: true },
-    { id: 'jobs', href: '/web/jobs.html', label: 'Jobs and deploys', owner: true },
-    { id: 'people', href: '/web/team.html', label: 'People' },
+    { id: 'devices', href: '/web/devices.html', label: 'Your devices', perm: 'devices_own' },
+    { id: 'jobs', href: '/web/jobs.html', label: 'Jobs and deploys', perm: 'devices_own' },
+    { id: 'missions', href: '/web/missions.html', label: 'Missions' },
+    { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },
     { id: 'account', href: '/web/account.html', label: 'Account', you: true },
   ];
@@ -78,7 +80,7 @@
     // The pages, then a small group for the person: Account and Sign out.
     const you = el('span', 'nav__you');
     for (const p of PAGES) {
-      if (p.owner && (!me || me.role !== 'owner')) continue;
+      if (p.perm && !(me && me.perms && me.perms.includes(p.perm))) continue;
       const a = el('a', null, p.label); a.href = p.href; if (p.id === pageId()) a.setAttribute('aria-current', 'page');
       (p.you ? you : nav).append(a);
     }
@@ -112,6 +114,8 @@
   // The session's CSRF token (asked again, as the bridge keeps its own copy private).
   function csrf() { return fetch('/api/state', { credentials: 'same-origin' }).then((r) => r.json()).then((s) => s.csrf || ''); }
 
-  window.Suite = Object.freeze({ invoke, el, err, ago, vtag, VWORDS, who, get page() { return pageId(); } });
+  // True when the signed-in person's role has that switch (the pages decide what to show; the server decides again).
+  const can = (me, perm) => !!(me && me.perms && me.perms.includes(perm));
+  window.Suite = Object.freeze({ invoke, el, err, ago, vtag, VWORDS, who, can, get page() { return pageId(); } });
   document.addEventListener('DOMContentLoaded', () => { who.then((me) => { frame(me); idleWatch(); }, () => frame(null)); });
 })();
