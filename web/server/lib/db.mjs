@@ -45,6 +45,41 @@ const MIGRATIONS = [
      fails integer NOT NULL DEFAULT 0,
      until timestamptz NOT NULL DEFAULT now()
    );`,
+  // 2: several devices, one Admin (lib/link.mjs). A device row keeps its public signing key only; a pairing keeps the
+  // code's hash; a job keeps its action and result, never a 2FA Auth Code.
+  `CREATE TABLE devices (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     account text NOT NULL REFERENCES accounts (id),
+     name text NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+     pubkey text NOT NULL UNIQUE,
+     created timestamptz NOT NULL DEFAULT now(),
+     seen timestamptz,
+     seq bigint NOT NULL DEFAULT 0,
+     ip text NOT NULL DEFAULT '',
+     info jsonb NOT NULL DEFAULT '{}',
+     unlinked timestamptz
+   );
+   CREATE TABLE pairings (
+     code_hash text PRIMARY KEY,
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     expires timestamptz NOT NULL,
+     used timestamptz,
+     device text
+   );
+   CREATE TABLE jobs (
+     id bigserial PRIMARY KEY,
+     device text NOT NULL REFERENCES devices (id),
+     action text NOT NULL,
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     expires timestamptz NOT NULL,
+     state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'approved', 'sent', 'done', 'failed', 'cancelled', 'expired')),
+     sent timestamptz,
+     ended timestamptz,
+     result text NOT NULL DEFAULT ''
+   );
+   CREATE INDEX jobs_device_state ON jobs (device, state);`,
 ];
 
 let pool = null;

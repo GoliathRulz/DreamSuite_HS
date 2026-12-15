@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- devices.html - the web Admin's Devices page (Several devices, one Admin): every DreamSuite linked to this Admin
+     (PC, laptop, Tower) with its light and what it is doing, the Add a device steps with a one-use pairing code, and
+     the jobs the owner asks a device for, each approved with that device's own 2FA Auth Code. Phone first.
+     Flow: devices.js asks web_devices every few seconds and sends web_pair_make, web_job_ask, web_job_approve,
+     web_job_cancel, web_device_rename and web_device_unlink through the web bridge. Values go in as text only.
+     Works with: web/public/devices.js, web/public/bridge.js, web/server/lib/link.mjs. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DreamSuite: devices</title>
+  <link rel="stylesheet" href="/web/start.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/devices.js" defer></script>
+</head>
+<body>
+  <main class="door wide">
+    <nav class="tabs" aria-label="Admin"><a href="/web/devices.html" aria-current="page">Devices</a><a href="/web/team.html">People</a><a href="/">DreamSuite screens</a><button type="button" id="out" class="link">Sign out</button></nav>
+    <h1>Devices</h1>
+    <p class="sub" id="who">Every DreamSuite linked to this Admin. Each one dials out to here; nothing reaches into your PCs.</p>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section id="owner" hidden>
+      <div id="list" class="cards" aria-live="polite"></div>
+      <p class="hint" id="none" hidden>No devices yet. Add your first one below.</p>
+      <h2>Add a device</h2>
+      <ol class="steps">
+        <li>Type your 2FA Auth Code for this web Admin and press <b>Make a pairing code</b>.</li>
+        <li>On the PC, laptop or Tower, open DreamSuite: <b>Admin</b> &gt; <b>Several devices, one Admin</b>.</li>
+        <li>Type this Admin's address, a name for the device, the pairing code and that DreamSuite's own 2FA Auth Code, then press <b>Link this device</b>.</li>
+        <li>It shows up here with a green light within a few seconds.</li>
+      </ol>
+      <form id="f-pair"><label>2FA Auth Code<input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make a pairing code</button></form>
+      <div id="pair-out" class="pair" hidden>
+        <p class="hint">Pairing code (one use, <span id="pair-left">10 minutes</span>):</p>
+        <p class="big" id="pair-show"></p>
+        <p class="hint">This Admin's address: <code id="pair-addr"></code></p>
+      </div>
+    </section>
+    <p class="hint" id="member" hidden>Only the owner manages devices.</p>
+  </main>
+</body>
+</html>

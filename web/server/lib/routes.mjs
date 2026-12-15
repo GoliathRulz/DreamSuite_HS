@@ -3,7 +3,7 @@
 // small JSON body, never a path, program or flag. Every change needs a session, its CSRF token in X-CSRF-Token and the
 // site's own Origin. Everything else is a file from the app's ui/ folder or web/public/, read only, no listing.
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
-// Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, web/public/bridge.js (the page side).
+// Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ import * as http from './http.mjs';
 import * as auth from './auth.mjs';
 import { get as core } from './core.mjs';
 import { recent } from './audit.mjs';
+import * as link from './link.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
@@ -44,6 +45,15 @@ const COMMANDS = {
   web_whoami: async (c, s) => ({ name: s.name, role: s.role, edition: 'web' }),
   // The owner makes an invite link (fresh code).
   web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a.code, ctx.ip),
+  // Several devices, one Admin (lib/link.mjs): the owner pairs, lists, renames and unlinks devices and asks them
+  // for jobs from the fixed list, each approved with that device's own 2FA Auth Code.
+  web_pair_make: async (c, s, a, ctx) => link.pairMake(c, s, a.code, ctx.ip),
+  web_devices: async (c, s) => link.devices(s),
+  web_device_rename: async (c, s, a, ctx) => link.rename(s, a, ctx.ip),
+  web_device_unlink: async (c, s, a, ctx) => link.unlink(s, a, ctx.ip),
+  web_job_ask: async (c, s, a, ctx) => link.ask(s, a, ctx.ip),
+  web_job_approve: async (c, s, a, ctx) => link.approve(s, a, ctx.ip),
+  web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
   // The owner reads the newest audit rows.
   web_audit: async (c, s) => { if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can read the audit log.'), { status: 403 }); return recent(200); },
 };
@@ -71,6 +81,14 @@ export async function handle(req, res, config) {
 
 // The API: state, setup, invites, sign-in and -out, and the fixed command list.
 async function api(req, res, config, p, ip) {
+  // Linked devices are not browsers: no cookie, no Origin; every call but pairing is signed by the device's own key.
+  if (p.startsWith('/api/link/')) {
+    if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
+    if (p === '/api/link/pair') return http.json(res, 200, await link.pair(config, req, ip, auth.gate, auth.failed));
+    if (p === '/api/link/sync') return http.json(res, 200, await link.sync(req, ip));
+    if (p === '/api/link/unlink') return http.json(res, 200, await link.unlinkSelf(req, ip));
+    return http.json(res, 404, { error: 'not found' });
+  }
   const sid = http.readCookie(req, config);
   const s = await auth.session(config, sid);
   if (req.method === 'GET' && p === '/api/state') {

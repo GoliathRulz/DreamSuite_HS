@@ -1,0 +1,281 @@
+// link.mjs - several devices, one Admin (docs/WEB-EDITION.md, "Several devices, one Admin"). A DreamSuite on a PC,
+// laptop or Tower links to this web Admin by dialing OUT to it: nothing on the internet ever reaches into the PC. The
+// owner makes a one-use pairing code here (with a fresh 2FA Auth Code); the PC sends it back with its own public
+// signing key, after its own 2FA Auth Code. From then on every call from that device is signed with its Ed25519 key,
+// numbered (a number used once is refused) and time-limited (two minutes), so a copied call cannot be sent again.
+// The web holds no keys and runs nothing: it can only ask a device for one job from a fixed list (push this branch,
+// open a pull request, deploy to Render, send a test email). The owner approves each job with the 2FA Auth Code of
+// THAT device's vault; the code is held in this process's memory only until the device collects it, never written to
+// the database, and the device checks it against its own vault before it runs the job with its own key.
+// Flow: routes.mjs sends /api/link/pair, /api/link/sync and /api/link/unlink here (no cookie, no Origin: devices are
+// not browsers) and the owner's commands (web_pair_make, web_devices, web_device_rename, web_device_unlink,
+// web_job_ask, web_job_approve, web_job_cancel) through COMMANDS; a device's sync waits up to 20 seconds for a job.
+// Works with: lib/db.mjs (devices, pairings, jobs), lib/audit.mjs, lib/routes.mjs, web/public/devices.js,
+// src-tauri/src/link.rs (the device side; its test signs the same message this file checks).
+import crypto from 'node:crypto';
+import { q } from './db.mjs';
+import { log } from './audit.mjs';
+
+// The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
+// only agents use. The device checks the name against its own list again.
+export const ACTIONS = {
+  push_branch: 'Push this branch to GitHub',
+  open_pull_request: 'Open a pull request',
+  deploy_render: 'Deploy to Render',
+  send_test_email: 'Send a test email',
+};
+const PAIR_MS = 10 * 60 * 1000;          // a pairing code lasts 10 minutes, one use
+const SKEW_S = 120;                       // a signed call is good for two minutes either side
+const WAIT_MS = 20 * 1000;                // how long a sync may wait for a job
+const ONLINE_MS = 45 * 1000;              // a device that synced this recently shows as on
+const CODE_MS = 90 * 1000;                // an approval's 2FA Auth Code is held this long for the device
+const JOB_HOURS = 24;                     // an asked job waits this long for approval
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const codes = new Map();    // job id -> { code, until }: approvals waiting for their device, memory only
+const waiters = new Map();  // device id -> Set of wake functions (a waiting sync)
+
+// An error with an HTTP status and a sentence for the person.
+const fail = (status, msg) => Object.assign(new Error(msg), { status });
+// SHA-256 as hex.
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+// Only the owner manages devices.
+function owner(s) { if (s.role !== 'owner') throw fail(403, 'Only the owner manages devices.'); }
+
+// A device's name as people see it: 1 to 40 letters, digits, spaces, dots, dashes or underscores.
+export function deviceName(n) {
+  const t = String(n || '').trim().replace(/\s+/g, ' ');
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(t)) throw fail(400, 'A device name is 1 to 40 letters, digits, spaces, dots, dashes or underscores, like "Tower" or "Laptop".');
+  return t;
+}
+
+// A pairing code as typed: capitals and digits with the dash and spaces taken out.
+const pairKey = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// The message a device signs for one call: fixed lines, so no field can run into the next.
+export function signedText(method, path, device, seq, at, bodyHash) {
+  return ['dreamsuite-link/1', method, path, device, String(seq), String(at), bodyHash].join('\n');
+}
+// The message a device signs when it pairs: the code, its name and this Admin's own address.
+export function pairText(code, name, origin) { return ['dreamsuite-pair/1', pairKey(code), name, origin].join('\n'); }
+
+// A public key from its 32 raw bytes (base64url), or an error.
+function publicKey(b64) {
+  const raw = Buffer.from(String(b64 || ''), 'base64url');
+  if (raw.length !== 32) throw fail(400, 'That is not a device key.');
+  return crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: raw.toString('base64url') }, format: 'jwk' });
+}
+// True when sig (base64url, 64 bytes) is the key's Ed25519 signature of text.
+function verify(key, text, sig) {
+  const s = Buffer.from(String(sig || ''), 'base64url');
+  if (s.length !== 64) return false;
+  try { return crypto.verify(null, Buffer.from(text, 'utf8'), key, s); } catch (e) { return false; }
+}
+
+// Reads a request body of at most 64 KB as bytes and JSON together (the bytes are hashed for the signature).
+function raw(req, cap = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > cap) { reject(fail(413, 'too large')); req.destroy(); return; } chunks.push(c); });
+    req.on('end', () => {
+      const bytes = Buffer.concat(chunks);
+      try { const v = JSON.parse(bytes.toString('utf8') || '{}'); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('x'); resolve({ bytes, v }); }
+      catch (e) { reject(fail(400, 'not JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+// OWNER: makes a pairing code with a fresh 2FA Auth Code: 8 characters, 10 minutes, one use.
+export async function pairMake(config, s, code, ip) {
+  owner(s);
+  s.vault.stepUp(String(code || ''), 'web_pair_make');
+  const bytes = crypto.randomBytes(8);
+  const c = Array.from(bytes, (b) => ALPHA[b % ALPHA.length]).join('');
+  await q("INSERT INTO pairings (code_hash, made_by, expires) VALUES ($1, $2, now() + make_interval(secs => $3))", [sha(c), s.id, PAIR_MS / 1000]);
+  await log(s.id, 'pairing code made', true, '', ip);
+  return { code: c.slice(0, 4) + '-' + c.slice(4), minutes: PAIR_MS / 60000, address: config.origin };
+}
+
+// DEVICE: pairs with a live code, its name and its public key, signed by that key (it proves it holds the secret half).
+export async function pair(config, req, ip, gate, failed) {
+  await gate('ip:' + ip);
+  const { v } = await raw(req);
+  const name = deviceName(v.name);
+  const key = publicKey(v.pubkey);
+  if (!verify(key, pairText(v.code, name, config.origin), v.sig)) { await failed('ip:' + ip); throw fail(401, 'That pairing was not signed by the device.'); }
+  const used = await q('UPDATE pairings SET used = now() WHERE code_hash = $1 AND used IS NULL AND expires > now() RETURNING made_by', [sha(pairKey(v.code))]);
+  if (!used.length) { await failed('ip:' + ip); await log('', 'device pairing', false, 'bad or used code', ip); throw fail(410, 'That pairing code was already used or has run out. Make a new one on the Devices page.'); }
+  const id = crypto.randomBytes(12).toString('hex');
+  try {
+    await q('INSERT INTO devices (id, account, name, pubkey) VALUES ($1, $2, $3, $4)', [id, used[0].made_by, name, String(v.pubkey)]);
+  } catch (e) { throw fail(409, /duplicate key/.test(e.message) ? 'This device is already linked. Unlink it first, then pair again.' : e.message); }
+  await q('UPDATE pairings SET device = $2 WHERE code_hash = $1', [sha(pairKey(v.code)), id]);
+  await log(used[0].made_by, 'device linked', true, name, ip);
+  return { device: id, name, address: config.origin };
+}
+
+// Checks a device's signed call: the device is linked, the time is within two minutes, the signature matches, and
+// the number is higher than any before (taken in the same statement, so two copies cannot both pass).
+async function signed(req, bytes) {
+  const id = String(req.headers['x-ds-device'] || ''); const seq = String(req.headers['x-ds-seq'] || ''); const at = String(req.headers['x-ds-at'] || '');
+  if (!/^[0-9a-f]{24}$/.test(id) || !/^[0-9]{1,18}$/.test(seq) || !/^[0-9]{1,12}$/.test(at)) throw fail(401, 'not signed');
+  if (Math.abs(Math.floor(Date.now() / 1000) - Number(at)) > SKEW_S) throw fail(401, 'The device clock is more than two minutes off. Set its time automatically.');
+  const r = await q('SELECT pubkey, name, account FROM devices WHERE id = $1 AND unlinked IS NULL', [id]);
+  if (!r.length) throw fail(401, 'This device is not linked to this Admin.');
+  const path = new URL(req.url, 'http://x').pathname;
+  if (!verify(publicKey(r[0].pubkey), signedText(req.method, path, id, seq, at, sha(bytes)), req.headers['x-ds-sig'])) throw fail(401, 'not signed');
+  const took = await q('UPDATE devices SET seq = $2 WHERE id = $1 AND seq < $2 RETURNING id', [id, seq]);
+  if (!took.length) throw fail(401, 'That call was already used.');
+  return { id, name: r[0].name, account: r[0].account };
+}
+
+// What a device may say about itself: known fields only, short text, at most 50 Mission names.
+function cleanInfo(i) {
+  const t = (x, n) => String(x == null ? '' : x).slice(0, n);
+  const o = i && typeof i === 'object' ? i : {};
+  return {
+    app: t(o.app, 20), os: t(o.os, 20), mission: t(o.mission, 80), busy: t(o.busy, 120),
+    missions: Array.isArray(o.missions) ? o.missions.slice(0, 50).map((m) => t(m, 80)) : [],
+    vault: !!o.vault, locked: !!o.locked,
+  };
+}
+
+// The approved jobs ready for a device, marked sent in the database as they leave; their codes leave memory here.
+async function collect(device) {
+  const out = [];
+  for (const r of await q("SELECT id, action FROM jobs WHERE device = $1 AND state = 'approved' ORDER BY id", [device])) {
+    const held = codes.get(String(r.id)); codes.delete(String(r.id));
+    if (!held || Date.now() > held.until) { await q("UPDATE jobs SET state = 'waiting' WHERE id = $1 AND state = 'approved'", [r.id]); continue; }
+    const s = await q("UPDATE jobs SET state = 'sent', sent = now() WHERE id = $1 AND state = 'approved' RETURNING id", [r.id]);
+    if (s.length) out.push({ id: String(r.id), action: r.action, title: ACTIONS[r.action], code: held.code });
+  }
+  return out;
+}
+
+// Wakes a device's waiting sync (a job was approved, or it was unlinked).
+function wake(device) { const set = waiters.get(device); if (set) for (const f of set) f(); }
+
+// DEVICE: one signed sync. Saves what the device says about itself and the results of jobs it ran, then hands over
+// the jobs approved for it, waiting up to 20 seconds for one when it asks to wait.
+export async function sync(req, ip) {
+  const { bytes, v } = await raw(req);
+  const d = await signed(req, bytes);
+  await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [d.id, JSON.stringify(cleanInfo(v.info)), String(ip).slice(0, 64)]);
+  for (const r of Array.isArray(v.results) ? v.results.slice(0, 20) : []) {
+    const done = await q("UPDATE jobs SET state = $3, result = $4, ended = now() WHERE id = $1 AND device = $2 AND state = 'sent' RETURNING action", [String(r.job || '0').replace(/\D/g, '') || '0', d.id, r.ok ? 'done' : 'failed', String(r.text || '').slice(0, 2000)]);
+    if (done.length) await log(d.account, 'device job ' + (r.ok ? 'done' : 'failed'), !!r.ok, d.name + ': ' + done[0].action, ip);
+  }
+  let jobs = await collect(d.id);
+  if (!jobs.length && v.wait) {
+    await new Promise((resolve) => {
+      const set = waiters.get(d.id) || new Set(); waiters.set(d.id, set);
+      const done = () => { clearTimeout(t); set.delete(done); if (!set.size) waiters.delete(d.id); resolve(); };
+      const t = setTimeout(done, WAIT_MS); t.unref();
+      set.add(done);
+    });
+    jobs = await collect(d.id);
+  }
+  const linked = (await q('SELECT 1 FROM devices WHERE id = $1 AND unlinked IS NULL', [d.id])).length > 0;
+  return { linked, jobs, name: d.name };
+}
+
+// DEVICE: unlinks itself (its owner pressed Unlink on the PC).
+export async function unlinkSelf(req, ip) {
+  const { bytes } = await raw(req);
+  const d = await signed(req, bytes);
+  await unlinkRow(d.id);
+  await log(d.account, 'device unlinked', true, d.name + ' (from the device)', ip);
+  return { ok: true };
+}
+
+// Marks a device unlinked and drops its waiting jobs.
+async function unlinkRow(id) {
+  await q('UPDATE devices SET unlinked = now() WHERE id = $1 AND unlinked IS NULL', [id]);
+  for (const r of await q("UPDATE jobs SET state = 'cancelled', ended = now() WHERE device = $1 AND state IN ('waiting', 'approved') RETURNING id", [id])) codes.delete(String(r.id));
+  wake(id);
+}
+
+// OWNER: every linked device with its light, what it says it is doing, and its jobs of the last day.
+export async function devices(s) {
+  owner(s);
+  await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
+  const rows = await q('SELECT id, name, created, seen, info FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created', [s.id]);
+  const jobs = await q("SELECT j.id, j.device, j.action, j.state, j.made, j.ended, j.result FROM jobs j JOIN devices d ON d.id = j.device WHERE d.account = $1 AND d.unlinked IS NULL AND j.made > now() - interval '24 hours' ORDER BY j.id DESC LIMIT 100", [s.id]);
+  const now = Date.now();
+  return {
+    actions: Object.entries(ACTIONS).map(([id, title]) => ({ id, title })),
+    devices: rows.map((r) => ({
+      id: r.id, name: r.name, linked: r.created, seen: r.seen, online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS, info: r.info || {},
+      jobs: jobs.filter((j) => j.device === r.id).map((j) => ({ id: String(j.id), action: j.action, title: ACTIONS[j.action] || j.action, state: j.state, made: j.made, ended: j.ended, result: j.result })),
+    })),
+  };
+}
+
+// The owner's own linked device by id, or a 404.
+async function mine(s, id) {
+  const r = await q('SELECT id, name FROM devices WHERE id = $1 AND account = $2 AND unlinked IS NULL', [String(id || ''), s.id]);
+  if (!r.length) throw fail(404, 'No linked device by that id.');
+  return r[0];
+}
+
+// OWNER: renames one of their linked devices.
+export async function rename(s, { id, name }, ip) {
+  owner(s);
+  const d = await mine(s, id); const n = deviceName(name);
+  await q('UPDATE devices SET name = $2 WHERE id = $1', [d.id, n]);
+  await log(s.id, 'device renamed', true, d.name + ' -> ' + n, ip);
+  return devices(s);
+}
+
+// OWNER: unlinks a device with a fresh 2FA Auth Code; it is refused from its next call on.
+export async function unlink(s, { id, code }, ip) {
+  owner(s);
+  const d = await mine(s, id);
+  s.vault.stepUp(String(code || ''), 'web_device_unlink');
+  await unlinkRow(d.id);
+  await log(s.id, 'device unlinked', true, d.name, ip);
+  return devices(s);
+}
+
+// OWNER: asks a device for one job from the fixed list. It waits (24 hours at most) for the owner's approval.
+export async function ask(s, { id, action }, ip) {
+  owner(s);
+  const d = await mine(s, id);
+  if (!Object.hasOwn(ACTIONS, String(action))) throw fail(400, 'That job is not on the list.');
+  const open = await q("SELECT count(*)::int AS n FROM jobs WHERE device = $1 AND state IN ('waiting', 'approved', 'sent')", [d.id]);
+  if (open[0].n >= 10) throw fail(429, 'This device already has 10 jobs waiting. Finish or cancel some first.');
+  await q("INSERT INTO jobs (device, action, made_by, expires) VALUES ($1, $2, $3, now() + make_interval(hours => $4))", [d.id, action, s.id, JOB_HOURS]);
+  await log(s.id, 'device job asked', true, d.name + ': ' + action, ip);
+  return devices(s);
+}
+
+// OWNER: approves a waiting job with the 2FA Auth Code of the DEVICE's vault. The device must be on: the code is
+// short-lived, so it waits in memory only, for 90 seconds, and the device checks it against its own vault.
+export async function approve(s, { job, code }, ip) {
+  owner(s);
+  const c = String(code || '').trim();
+  if (!/^[0-9]{6}$/.test(c)) throw fail(400, 'Type the 6-digit 2FA Auth Code from that device\'s DreamSuite entry in your authenticator app.');
+  const r = await q("SELECT j.id, j.device, j.action, d.seen, d.name FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
+  if (!r.length) throw fail(404, 'That job is not waiting any more.');
+  if (!r[0].seen || Date.now() - new Date(r[0].seen).getTime() > ONLINE_MS) throw fail(409, r[0].name + ' is off or not linked right now. The job waits; approve it when the device shows a green light.');
+  await q("UPDATE jobs SET state = 'approved' WHERE id = $1 AND state = 'waiting'", [r[0].id]);
+  codes.set(String(r[0].id), { code: c, until: Date.now() + CODE_MS });
+  setTimeout(() => { if (codes.has(String(r[0].id))) { codes.delete(String(r[0].id)); q("UPDATE jobs SET state = 'waiting' WHERE id = $1 AND state = 'approved'", [r[0].id]).catch(() => {}); } }, CODE_MS + 1000).unref();
+  await log(s.id, 'device job approved', true, r[0].name + ': ' + r[0].action, ip);
+  wake(r[0].device);
+  return devices(s);
+}
+
+// OWNER: cancels a job that has not run yet.
+export async function cancel(s, { job }, ip) {
+  owner(s);
+  const r = await q("UPDATE jobs SET state = 'cancelled', ended = now() WHERE id = $1 AND state IN ('waiting', 'approved') AND device IN (SELECT id FROM devices WHERE account = $2) RETURNING id", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
+  if (!r.length) throw fail(404, 'That job cannot be cancelled now.');
+  codes.delete(String(r[0].id));
+  await log(s.id, 'device job cancelled', true, String(r[0].id), ip);
+  return devices(s);
+}
+
+// Lets every waiting sync go (the server is stopping).
+export function stopAll() { for (const id of [...waiters.keys()]) wake(id); }

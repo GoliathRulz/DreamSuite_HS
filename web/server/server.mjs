@@ -12,6 +12,7 @@ import * as core from './lib/core.mjs';
 import * as db from './lib/db.mjs';
 import * as auth from './lib/auth.mjs';
 import { handle } from './lib/routes.mjs';
+import { stopAll } from './lib/link.mjs';
 
 // Starts everything and returns the listening server (tests stop it with close()).
 export async function start(env = process.env) {
@@ -30,6 +31,9 @@ export async function start(env = process.env) {
   await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
   console.log('[web] DreamSuite web edition ' + core.get().coreVersion() + ' on ' + c.origin + ' (listening on ' + c.listen + ':' + srv.address().port + ')');
   srv.on('close', () => { clearInterval(timer); db.close().catch(() => {}); });
+  // Stopping lets every waiting device sync go first, so close() does not wait 20 seconds for them.
+  const close = srv.close.bind(srv);
+  srv.close = (cb) => { stopAll(); return close(cb); };
   return srv;
 }
 

@@ -18,6 +18,7 @@
   <script src="help-pack.js" defer></script>
   <script src="glossary.js" defer></script>
   <script src="webhelp.js" defer></script>
+  <script src="link.js" defer></script>
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
@@ -745,8 +746,37 @@
               <li><strong>Make the owner.</strong> In Render, open the service's Logs and copy the line's code after "setup code". Open your address, type it, and follow the steps (passphrase, authenticator, recovery codes).
                 <div class="lk-acts"><button type="button" class="ghost" id="webh-open" disabled>Open my web Admin</button></div></li>
             </ol>
-            <p class="hint">The web edition is early access: sign-in, People and invites work today. Moving this PC's Admin there and linking your PCs to it come in the next releases. Help, "Put DreamSuite on the web", has every step with screenshots in words, and Samantha can walk you through it.</p>
+            <p class="hint">The web edition is early access: sign-in, People, invites and linking your devices (the card below) work today. Moving this PC's Admin there comes in a next release. Help, "Put DreamSuite on the web", has every step in words, and Samantha can walk you through it.</p>
             <p class="hint" id="webh-msg" role="status"></p>
+          </div>
+          <div class="card card--wide web-help" id="link">
+            <h3>Several devices, one Admin</h3>
+            <p class="tl">In short: link this PC, your laptop and your Tower to your web Admin. Each one dials out to it, so nothing on the internet reaches into your PCs; keys stay in each device's own vault; and from your phone you see every device and approve jobs with that device's 2FA Auth Code.</p>
+            <p><span class="vstate" id="link-state" data-state="busy">Checking</span></p>
+            <div id="link-new" hidden>
+              <ol class="web-help__steps">
+                <li><strong>Make a pairing code.</strong> On your web Admin's <b>Devices</b> page, type your web 2FA Auth Code and press <b>Make a pairing code</b>. It lasts 10 minutes and works once.</li>
+                <li><strong>Fill these in and link.</strong>
+                  <form id="link-form" class="web-help__form">
+                    <div class="web-help__row"><label for="link-addr">Your web Admin's address</label><input id="link-addr" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://admin.yourdomain.com" required></div>
+                    <div class="web-help__row"><label for="link-name">A name for this device</label><input id="link-name" maxlength="40" autocomplete="off" placeholder="Tower" required></div>
+                    <div class="web-help__row"><label for="link-pair">Pairing code</label><input id="link-pair" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ABCD-EF23" required></div>
+                    <div class="web-help__row"><label for="link-code">2FA Auth Code (this DreamSuite's)</label><input id="link-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
+                    <div class="lk-acts"><button type="submit" class="go" id="link-go">Link this device</button></div>
+                  </form></li>
+                <li><strong>See it on the web.</strong> It shows on the Devices page with a green light within a few seconds. Do the same on each PC, laptop or Tower you use.</li>
+              </ol>
+            </div>
+            <div id="link-on" hidden>
+              <p class="hint" id="link-where"></p>
+              <ul class="web-help__lights" id="link-recent" aria-live="polite"></ul>
+              <form id="link-forget" class="web-help__form">
+                <div class="web-help__row"><label for="link-fcode">2FA Auth Code</label><input id="link-fcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
+                <div class="lk-acts"><button type="submit" class="ghost">Unlink this device</button></div>
+              </form>
+            </div>
+            <p class="hint">The link runs while this app is open and the key vault is open. Jobs come only from a fixed list (push this branch, open a pull request, deploy to Render, send a test email) and each one needs this device's 2FA Auth Code, typed on the web. Help, "Several devices, one Admin", has the whole walk-through.</p>
+            <p class="hint" id="link-msg" role="status"></p>
           </div>
         </div>
       </section>

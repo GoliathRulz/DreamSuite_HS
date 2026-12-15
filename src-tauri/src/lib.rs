@@ -16,6 +16,7 @@ use dreamsuite_core::runner;
 use dreamsuite_core::publish;
 use dreamsuite_core::signkey;
 use dreamsuite_core::glossary;
+use dreamsuite_core::link;
 mod a3d;
 use dreamsuite_core::health;
 use dreamsuite_core::security;
@@ -4539,6 +4540,160 @@ async fn carrier_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id:
         .await.map_err(|e| format!("the carrier step stopped: {e}"))?
 }
 
+// SEVERAL DEVICES, ONE ADMIN (link.rs). This DreamSuite dials out to the owner's web Admin and keeps asking it for
+// jobs; nothing on the internet can call in. A job runs only after this vault takes the 2FA Auth Code the owner typed
+// on the web for this device, and only from the fixed list in link::JOBS (the app's own key actions).
+
+/// What the link is doing now, for the Admin card: on or off, when it last got through, the last problem, results
+/// waiting to be sent, and the last jobs it ran.
+#[derive(Default)]
+struct LinkLive { online: bool, last_ok: u64, error: String, outbox: Vec<link::Done>, recent: Vec<serde_json::Value> }
+type LinkState = std::sync::Arc<std::sync::Mutex<LinkLive>>;
+
+/// The app's data folder (where web-link.json lives).
+fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().app_data_dir().map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// The link as the Admin card shows it. No argument.
+#[tauri::command]
+fn link_status(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let cfg = link::read(&data_dir(&app)?);
+    let live = app.state::<LinkState>();
+    let l = live.lock().map_err(|_| "the link is busy".to_string())?;
+    Ok(serde_json::json!({
+        "linked": cfg.is_some(),
+        "origin": cfg.as_ref().map(|c| c.origin.clone()),
+        "name": cfg.as_ref().map(|c| c.name.clone()),
+        "online": cfg.is_some() && l.online,
+        "last_ok": l.last_ok,
+        "error": l.error,
+        "recent": l.recent,
+        "jobs": link::JOBS,
+    }))
+}
+
+/// Links this DreamSuite to a web Admin: its address, a name for this device, the pairing code from the web's Devices
+/// page and this vault's fresh 2FA Auth Code. Makes this device's signing key, keeps it in the vault, and sends only
+/// the public half, signed. Nothing else leaves the PC.
+#[tauri::command]
+async fn link_pair(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, address: String, pair_code: String, name: String, code: String) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let origin = watch::web_origin(&address)?;
+    let name = link::device_name(&name)?;
+    let pair = link::pair_key(&pair_code)?;
+    let dir = data_dir(&app)?;
+    if let Some(c) = link::read(&dir) { return Err(format!("This DreamSuite is already linked to {} as {}. Unlink it first.", c.origin, c.name)); }
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "link_pair")?;
+    let seed = zeroize::Zeroizing::new(link::new_seed()?);
+    let p = link::pair(&link::client()?, &origin, &pair, &name, &seed).await?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.put_made(link::KEY_NAME, &hex::encode(seed.as_ref()))?;
+    link::write(&dir, &link::Cfg { origin, device: p.device, name: p.name, seq: 0 })?;
+    if let Ok(mut l) = app.state::<LinkState>().lock() { *l = LinkLive::default(); }
+    link_status(app)
+}
+
+/// Unlinks this DreamSuite from its web Admin with a fresh 2FA Auth Code: tells the web (if it can be reached), then
+/// removes the signing key from the vault and the link file. Pairing again needs a new code.
+#[tauri::command]
+async fn link_forget(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, code: String) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let dir = data_dir(&app)?;
+    let Some(mut cfg) = link::read(&dir) else { return link_status(app) };
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "link_forget")?;
+    let seed = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(link::KEY_NAME, |h| link::seed_from_hex(h).ok()).flatten());
+    if let (Some(seed), Ok(c)) = (seed, link::client()) {
+        let _ = link::call::<serde_json::Value>(&c, &mut cfg, &seed, "/api/link/unlink", &serde_json::json!({})).await;
+    }
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.drop_made(link::KEY_NAME)?;
+    link::remove(&dir);
+    if let Ok(mut l) = app.state::<LinkState>().lock() { *l = LinkLive::default(); }
+    link_status(app)
+}
+
+/// What this device tells its web Admin: version, system, the Mission on board, the Missions' names, vault and lock.
+fn link_info(app: &tauri::AppHandle) -> link::Info {
+    let mut i = link::Info { app: app.package_info().version.to_string(), os: std::env::consts::OS.into(), vault: true, ..Default::default() };
+    if let (Ok(file), Ok(root)) = (settings_file(app), chosen_root(app)) {
+        let st = place::read(&file);
+        if let Ok(ws) = workspace::Workspace::open(&root) {
+            if let Ok(l) = missions::list(&ws, st.mission.as_deref()) {
+                i.missions = l.missions.iter().take(50).map(|m| m.card.name.clone()).collect();
+                i.mission = l.current.as_ref().and_then(|id| l.missions.iter().find(|m| &m.card.id == id)).map(|m| m.card.name.clone()).unwrap_or_default();
+            }
+        }
+    }
+    i
+}
+
+/// Runs one job the web handed over: on the list, this vault takes the code, then the app's own key action runs.
+fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
+    let no = |t: String| link::Done { job: j.id.clone(), ok: false, text: t };
+    if !link::JOBS.contains(&j.action.as_str()) { return no("This DreamSuite does not take that job from the web.".into()); }
+    let Some(a) = keyhand::action(&j.action) else { return no("This DreamSuite does not know that job.".into()) };
+    if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) { return no("The app on this device is locked. Open it, then ask again.".into()); }
+    let what = format!("web_job_{}", j.action);
+    if let Err(e) = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string()).and_then(|mut v| v.step_up_as(&j.code, &what)) {
+        return no(format!("This device's vault did not take that 2FA Auth Code: {e}"));
+    }
+    let ctx = match key_ctx(app) { Ok(c) => c, Err(e) => return no(e) };
+    let r = key_execute(app, "web", a, &ctx);
+    link::Done { job: j.id.clone(), ok: r.ok, text: r.text.chars().take(2000).collect() }
+}
+
+/// The link's loop, from launch to exit: while linked, unlocked and with the vault open it syncs with the web Admin
+/// (the web holds each sync up to 20 seconds), runs the jobs it hands over and sends their results on the next sync.
+/// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
+async fn link_loop(app: tauri::AppHandle) {
+    let mut pause = 5u64;
+    let client = match link::client() { Ok(c) => c, Err(e) => { health_note(&app, "link", &e); return; } };
+    loop {
+        let say = |online: bool, err: &str| { if let Ok(mut l) = app.state::<LinkState>().lock() { l.online = online; l.error = err.to_string(); if online { l.last_ok = link::now(); } } };
+        let Ok(dir) = data_dir(&app) else { tokio_sleep(30).await; continue };
+        let Some(mut cfg) = link::read(&dir) else { say(false, ""); tokio_sleep(5).await; continue };
+        let locked = app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true);
+        let seed = if locked { None } else { app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key(link::KEY_NAME, |h| link::seed_from_hex(h).ok()).flatten()) };
+        let Some(seed) = seed.map(zeroize::Zeroizing::new) else {
+            say(false, "Paused: open the app and the key vault on this device to keep it linked.");
+            tokio_sleep(10).await; continue
+        };
+        let a2 = app.clone();
+        let info = tauri::async_runtime::spawn_blocking(move || link_info(&a2)).await.unwrap_or_default();
+        let outbox: Vec<link::Done> = app.state::<LinkState>().lock().map(|l| l.outbox.clone()).unwrap_or_default();
+        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true });
+        let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
+        let _ = link::write(&dir, &cfg);
+        match r {
+            Ok(rep) => {
+                pause = 5;
+                if let Ok(mut l) = app.state::<LinkState>().lock() { let n = outbox.len().min(l.outbox.len()); l.outbox.drain(..n); }
+                say(true, "");
+                if !rep.linked {
+                    if let Ok(mut v) = app.state::<VaultState>().lock() { let _ = v.drop_made(link::KEY_NAME); }
+                    link::remove(&dir);
+                    say(false, "The web Admin unlinked this device. Pair it again with a new code to link it back.");
+                    continue;
+                }
+                for j in rep.jobs {
+                    let a2 = app.clone(); let j2 = j.clone();
+                    let done = tauri::async_runtime::spawn_blocking(move || link_job(&a2, &j2)).await
+                        .unwrap_or_else(|e| link::Done { job: j.id.clone(), ok: false, text: format!("the job stopped: {e}") });
+                    if let Ok(mut l) = app.state::<LinkState>().lock() {
+                        l.recent.insert(0, serde_json::json!({ "title": if j.title.is_empty() { j.action.clone() } else { j.title.clone() }, "ok": done.ok, "text": done.text.lines().next().unwrap_or(""), "at": link::now() }));
+                        l.recent.truncate(10);
+                        l.outbox.push(done);
+                    }
+                }
+            }
+            Err(e) => {
+                say(false, &e);
+                tokio_sleep(pause).await;
+                pause = (pause * 2).min(60);
+            }
+        }
+    }
+}
+
 /// Builds and starts the app: plugins, shared states, background jobs and the command list.
 pub fn run() {
     // An agent's MCP config starts this app with --mcp: then it is only the stdio bridge to the running app.
@@ -4616,6 +4771,9 @@ pub fn run() {
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
             app.manage(ProofState::default());
+            let ls: LinkState = Default::default();
+            app.manage(ls);
+            tauri::async_runtime::spawn(link_loop(app.handle().clone()));
             if std::env::args().any(|a| a == "--autostart") { tauri::async_runtime::spawn(autostart_resume(app.handle().clone())); }
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
@@ -4644,7 +4802,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, signing_key_status, signing_key_make, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, web_site_check, web_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, web_site_check,
+            link_status,
+            link_pair,
+            link_forget, web_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, mission_label_make, mission_push_state, mission_push_branch, agent_proof_start, agent_proof_status, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
@@ -4661,6 +4822,42 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// The desktop link against a real web Admin (web/test/link-e2e.mjs starts one on localhost and runs this with
+    /// DS_LINK_ORIGIN and DS_LINK_CODE): pairs as "Tower" (a second pairing with the same code is refused), syncs its
+    /// info, collects the job the driver approved, reports its result, then unlinks itself and is refused after. Plain http is allowed
+    /// here only because the driver's server is on localhost; the app's own client is https only.
+    #[test]
+    #[ignore]
+    fn the_link_against_a_running_web_admin() {
+        use super::link;
+        let origin = std::env::var("DS_LINK_ORIGIN").expect("DS_LINK_ORIGIN");
+        let code = std::env::var("DS_LINK_CODE").expect("DS_LINK_CODE");
+        assert!(origin.starts_with("http://localhost:"));
+        let c = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(std::time::Duration::from_secs(35)).build().unwrap();
+        tauri::async_runtime::block_on(async {
+            let seed = link::new_seed().unwrap();
+            let key = link::pair_key(&code).unwrap();
+            let p = link::pair(&c, &origin, &key, "Tower", &seed).await.unwrap();
+            assert!(link::valid_device(&p.device));
+            assert!(link::pair(&c, &origin, &key, "Again", &link::new_seed().unwrap()).await.unwrap_err().contains("already used"));
+            let mut cfg = link::Cfg { origin: origin.clone(), device: p.device.clone(), name: p.name.clone(), seq: 0 };
+            let info = link::Info { app: "1.1.0".into(), os: "linux".into(), mission: "dream-street".into(), missions: vec!["dream-street".into()], vault: true, ..Default::default() };
+            let r: link::SyncReply = link::call(&c, &mut cfg, &seed, "/api/link/sync", &serde_json::json!({ "info": info })).await.unwrap();
+            assert!(r.linked);
+            // the driver asks for a push_branch job and approves it once it sees this device on
+            let mut r: link::SyncReply = link::SyncReply { linked: true, jobs: vec![], name: String::new() };
+            for _ in 0..3 { r = link::call(&c, &mut cfg, &seed, "/api/link/sync", &serde_json::json!({ "info": info, "wait": true })).await.unwrap(); if !r.jobs.is_empty() { break; } }
+            assert_eq!(r.jobs.len(), 1, "the approved job arrived");
+            assert_eq!(r.jobs[0].action, "push_branch");
+            assert!(link::JOBS.contains(&r.jobs[0].action.as_str()));
+            let done = link::Done { job: r.jobs[0].id.clone(), ok: true, text: "Pushed claude/e2e.".into() };
+            let _: link::SyncReply = link::call(&c, &mut cfg, &seed, "/api/link/sync", &serde_json::json!({ "info": info, "results": [done] })).await.unwrap();
+            let _: serde_json::Value = link::call(&c, &mut cfg, &seed, "/api/link/unlink", &serde_json::json!({})).await.unwrap();
+            let e = link::call::<link::SyncReply>(&c, &mut cfg, &seed, "/api/link/sync", &serde_json::json!({})).await.unwrap_err();
+            assert!(e.contains("not linked"), "{e}");
+        });
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_planted_link_stops_a_mission_write() {

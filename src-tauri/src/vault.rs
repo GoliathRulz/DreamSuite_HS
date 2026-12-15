@@ -446,12 +446,24 @@ impl Vault {
         r
     }
 
-    /// Keeps a key the app itself made (the Admin's runner key), in the same lock right after `step_up` passed: the
-    /// one caller, lib.rs admin_runner_key, checks the owner's fresh 2FA Auth Code first. Saves the vault.
+    /// Keeps a key the app itself made (the Admin's runner key, the web link's signing key), in the same lock right
+    /// after `step_up` passed: the callers, lib.rs admin_runner_key and link_pair, check the owner's fresh 2FA Auth Code
+    /// first. Saves the vault.
     pub fn put_made(&mut self, name: &str, value: &str) -> Result<(), String> {
         if !valid_name(name) || value.is_empty() || value.len() > VALUE_MAX { return Err("that key cannot be kept".into()); }
         let o = self.open.as_mut().ok_or("Open the vault first.")?;
         if let Some(mut old) = o.data.keys.insert(name.to_string(), value.to_string()) { old.zeroize(); }
+        let o = self.open.take().unwrap();
+        let r = self.save(&o);
+        self.open = Some(o);
+        r
+    }
+
+    /// Removes a key the app itself made (the web link's signing key), right after the caller's own `step_up` passed:
+    /// the one caller, lib.rs link_forget, checks the owner's fresh 2FA Auth Code first. Saves the vault.
+    pub fn drop_made(&mut self, name: &str) -> Result<(), String> {
+        let o = self.open.as_mut().ok_or("Open the vault first.")?;
+        if let Some(mut v) = o.data.keys.remove(name) { v.zeroize(); } else { return Ok(()); }
         let o = self.open.take().unwrap();
         let r = self.save(&o);
         self.open = Some(o);

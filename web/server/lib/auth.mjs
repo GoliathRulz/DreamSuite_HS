@@ -40,12 +40,12 @@ export function newSetupCode() {
 }
 
 // Fails after too many wrong tries for one name or address, kept in PostgreSQL so a restart does not reset it.
-async function gate(who) {
+export async function gate(who) {
   const r = await q('SELECT fails, until FROM tries WHERE who = $1', [who]);
   if (r.length && new Date(r[0].until) > new Date()) throw Object.assign(new Error('Too many tries. Wait ' + Math.ceil((new Date(r[0].until) - Date.now()) / 1000) + ' seconds.'), { status: 429 });
 }
 // Counts one wrong try: after 5 in a row the wait is 30 seconds, doubling to at most 15 minutes.
-async function failed(who) {
+export async function failed(who) {
   const r = await q(`INSERT INTO tries (who, fails) VALUES ($1, 1) ON CONFLICT (who) DO UPDATE SET fails = tries.fails + 1 RETURNING fails`, [who]);
   const n = r[0].fails;
   if (n >= 5) { const s = Math.min(900, 30 * 2 ** (n - 5)); await q("UPDATE tries SET until = now() + make_interval(secs => $2) WHERE who = $1", [who, s]); }

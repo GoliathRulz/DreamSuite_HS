@@ -577,9 +577,49 @@ and a domain name of your own.
 5. **Make the owner**: copy the setup code from the service's Logs in Render, open your address and follow the steps.
 
 Home shows a quiet, optional reminder, **Optional: put your Admin on the web**, after setup; **Not now** hides it and
-a passed check ends it. The web edition is early access: sign-in, People and invites today; moving this PC's Admin
-there and linking your computers come in the next releases. Help, **Put DreamSuite on the web**, has every step and
-Samantha reads it as a lesson.
+a passed check ends it. The web edition is early access: sign-in, People, invites and linked devices today; moving
+this PC's Admin there comes in a next release. Help, **Put DreamSuite on the web**, has every step and Samantha reads
+it as a lesson.
+
+#### Several devices, one Admin
+
+Link this PC, your laptop and your Tower to your web Admin. Each device dials out to the web, so nothing on the
+internet reaches into your PCs; keys stay in each device's own vault; and from your phone you see every device and
+approve jobs with that device's own 2FA Auth Code. Signed in as the owner, the web Admin opens on its **Devices** page.
+
+**Add a device** (once per device, about a minute):
+1. On the web Admin's **Devices** page, type your web 2FA Auth Code and press **Make a pairing code** (10 minutes, one
+   use).
+2. On the device, open DreamSuite, the **Admin** screen, card **Several devices, one Admin**.
+3. Type the web Admin's address, a name for the device (such as Tower), the pairing code and this DreamSuite's own
+   2FA Auth Code. Press **Link this device**.
+4. It shows on the Devices page with a green light within a few seconds.
+
+**Which code goes where.** Your authenticator app has one DreamSuite entry for the web Admin and one for each PC.
+Making a pairing code and unlinking from the web take the web Admin's code. Linking on a PC, and approving a job for
+that PC, take that PC's own code. The Devices page names the device in the code box.
+
+**Jobs.** On a device's card pick a job (push this branch to GitHub, open a pull request, deploy to Render, send a
+test email) and press **Ask**. It waits for you, up to 24 hours. Type that device's 2FA Auth Code and press **Approve**
+while its light is green. The device checks the code against its own vault, runs the job with its own key and sends the
+result back to the card.
+
+**Off, rename, unlink, replace.** A device that is off shows a grey light, and its jobs wait. The link runs while
+DreamSuite is open on that device and its vault is open; otherwise the card on the PC says **Paused**. Under each
+device, **Rename or unlink**: unlink takes your web code, and the device is refused from its next call. On the PC,
+**Unlink this device** takes its own code. To replace a device, unlink the old one and add the new one.
+
+| You see | Do this |
+|---|---|
+| That pairing code was already used or has run out | Make a new code on the Devices page |
+| That pairing was not signed by the device | Type the web Admin's address again, exactly as you open it |
+| The device clock is more than two minutes off | Set the PC's clock to automatic |
+| This device is not linked to this Admin | It was unlinked: link it again with a new code |
+| Paused: open the app and the key vault | Open the app and its key vault on that device |
+| ... is off or not linked right now | Wait for the green light, then approve |
+| This device's vault did not take that 2FA Auth Code | Use that device's DreamSuite entry in your authenticator, not the web Admin's |
+
+Help, **Several devices, one Admin**, has the same steps, and Samantha reads it as a lesson.
 
 ### Security
 
