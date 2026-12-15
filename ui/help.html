@@ -69,6 +69,8 @@
         <li><a href="#m-publish">Publish to public: from the Space Station to Deep Space</a></li>
         <li><a href="#m-glossary">Glossary: the words we share</a></li>
         <li><a href="#m-briefing">Mission Briefing: every release explained</a></li>
+        <li><a href="#m-webadmin">PC Admin or web Admin</a></li>
+        <li><a href="#m-webput">Put DreamSuite on the web</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
         <li><a href="#m-badges">Security badges</a></li>
         <li><a href="#m-logs">Logs and run history</a></li>
@@ -514,6 +516,42 @@
           <dt>Team board</dt><dd>Where you and your agents leave messages, decisions and go-aheads for each other.</dd>
           <dt>Workspace</dt><dd>The folder on your computer that holds every Mission, the backups and the app's working files.</dd>
         </dl>
+      </section>
+      <section id="m-webadmin" data-words="pc admin web admin website web server phone away online hub several computers devices laptop tower move admin cost render optional where admin lives">
+        <h2>PC Admin or web Admin</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Your Admin runs on this PC, and that is all you need.</li><li>Put it on the web only if you want it from your phone when you are away.</li><li>Your keys stay on your PC either way.</li></ul></div>
+        <p>Every project has an Admin: its control room, with the Console, the Team board, Security and the inboxes. DreamSuite starts it on this PC for you. The setup wizard never asks about a website; it says where your Admin lives once the owner is made, and the Admin screen's card, <strong>Your Admin on the web</strong>, is there for later.</p>
+        <h3>Do I need the web?</h3>
+        <p>No. Your Admin works whenever DreamSuite is open on this PC. The web is for when you want to look in from your phone or another computer while you are away, or to let people you invite sign in.</p>
+        <h3>What stays on my PC?</h3>
+        <p>Your key vault and every key in it, the building, the checks, the runners, Amazing3D and the deep checks. The web holds the sign-in, the people you invite and, in the next releases, the Admin itself. Anything that needs a key is approved with your 2FA Auth Code and run by your PC.</p>
+        <h3>What does it cost?</h3>
+        <p>DreamSuite is free. The web server is yours: on Render, DreamSuite's blueprint picks the smallest paid plans, a small server with a disk and a small database (prices are on Render's site). A domain name costs a few dollars a year at a domain company. You can also use a server of your own.</p>
+        <h3>Can several computers use one web Admin?</h3>
+        <p>That is the plan: your laptop, your PC and your Tower each link to the same web Admin with their own pairing code and your 2FA Auth Code, and each keeps its own vault. Linking computers comes in a coming release, with its own guide and lesson. Today the web edition has sign-in, People and invites.</p>
+        <h3>Is it safe?</h3>
+        <p>The web edition signs in with a passphrase and a 2FA Auth Code for everyone, has no open sign-up, works over HTTPS only and never holds your keys. Your PC will dial out to it, so no door is opened into your PC. Every guard is in the threat model in the repository.</p>
+        <h3>How do I put it on the web?</h3>
+        <p>Open the Admin screen and follow the card <strong>Your Admin on the web</strong>, or read <a href="#m-webput">Put DreamSuite on the web</a>. Home shows a quiet, optional reminder after setup; press <strong>Not now</strong> to hide it.</p>
+      </section>
+      <section id="m-webput" data-words="put on the web render deploy blueprint domain subdomain godaddy dns cname record https certificate custom domain dreamsuite_origin setup code logs check health healthz web admin address verify">
+        <h2>Put DreamSuite on the web</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Pick an address on your own domain, start DreamSuite on Render, and point your domain at it.</li><li>The Admin screen's card has a button for each step and checks it for you.</li><li>Make the owner with the one-time setup code from Render's Logs.</li></ul></div>
+        <p>You need a Render account and a domain name of your own, for example from GoDaddy. Open the Admin screen: the card <strong>Your Admin on the web</strong> has these steps, each with its button. It takes about half an hour, most of it waiting for the first build.</p>
+        <h3>Which address should I use?</h3>
+        <p>A name on your own domain with a word in front, such as admin dot your domain. Keep the domain itself free for a website of your own. Type the address in the card's box: it makes the two values you need, the DREAMSUITE_ORIGIN setting and the DNS record's name, each with a Copy button.</p>
+        <h3>How do I start it on Render?</h3>
+        <p>Press <strong>Open Render's Deploy page</strong>. Render reads DreamSuite's blueprint and lists the DreamSuite service and its database. When it asks for DREAMSUITE_ORIGIN, paste the value you copied, then press Deploy Blueprint. The first build takes 10 to 20 minutes.</p>
+        <h3>How do I point my domain at it?</h3>
+        <p>First in Render: open your DreamSuite service, Settings, Custom Domains, press Add Custom Domain, type your address and press Save. Then at your domain company: on GoDaddy, open Domain Portfolio, your domain, DNS, and press Add New Record. Pick CNAME, paste the Name from the card, and for Value give the service's own address that Render shows, the one ending in onrender dot com. Save it. Back in Render, press Verify. Render makes the HTTPS certificate by itself.</p>
+        <h3>How do I know it worked?</h3>
+        <p>Press <strong>Check my web Admin</strong>. Three lights come back: the name is found on the internet, HTTPS works with a valid certificate, and DreamSuite answers its health check. When all three are green, <strong>Open my web Admin</strong> opens it.</p>
+        <h3>What if a light stays red?</h3>
+        <p>Each light says what to fix. Name not found: check the DNS record; a new one can take a few minutes, sometimes hours. HTTPS not working: Render makes the certificate only after it sees the record, so press Verify again a few minutes later. Health check failing: open the service's Logs in Render; a line names the setting to fix.</p>
+        <h3>How do I make the owner?</h3>
+        <p>In Render, open the service's Logs and find the line with setup code. Open your address, type that code, pick a name and a passphrase, scan the picture with your authenticator app, write the recovery codes down and type the 6-digit code. The setup code works for an hour; a new one is printed after that.</p>
+        <h3>How do I update it?</h3>
+        <p>In Render, open the service and press Manual Deploy, then Deploy latest commit. A signed Update button in the web edition comes in a later release.</p>
       </section>
       <section id="m-safety" data-words="safe safety security shield shields badges encryption aes 2fa data network website deploy agents scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>

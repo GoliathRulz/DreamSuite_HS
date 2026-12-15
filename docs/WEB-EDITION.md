@@ -35,7 +35,7 @@ His four picks were:
 
 | What | Needs | Why |
 |---|---|---|
-| A server | Linux, 64-bit (x86-64 or ARM64), 2 CPU cores and 2 GB of memory or more, 20 GB of disk | The kit runs project checks; each open vault and Mission run takes memory |
+| A server | Linux, 64-bit (x86-64 or ARM64). Today (sign-in, People, the Admin): half a CPU core, 512 MB of memory, 1 GB of disk. To run project checks on the server too (phase 4): 2 CPU cores, 2 GB, 20 GB | The server peaked at 148 MB in its tests and opens one vault at a time; Mission runs take much more |
 | A domain name | A name such as `dreamsuite.example.com` whose DNS points at the server | HTTPS needs a name; the server refuses plain HTTP except on localhost |
 | Node.js | 26 LTS, 26.15.0 or later (the Docker image brings it) | The server; it is the Node line the desktop app ships |
 | PostgreSQL | 18 or later (Docker Compose and Render bring it) | Accounts, sessions, invites, wrong-try counts and the audit log |
@@ -74,20 +74,41 @@ If Docker Hub limits your pulls, the build takes mirrors:
 ## Install on Render
 
 The repository has a Render Blueprint (`render.yaml`). It sets up the following in **your own** Render account:
-- a Docker web service with a 10 GB persistent disk for vaults and Missions,
+- a Docker web service with a 1 GB persistent disk for vaults and Missions,
 - a Render PostgreSQL 18 database.
 
-1. In Render: New, Blueprint, then pick your fork of DreamSuite_HS. Render reads `render.yaml`.
+1. Open Render's Deploy page for DreamSuite: `https://render.com/deploy?repo=https://github.com/GoliathRulz/DreamSuite_HS`
+   (DreamSuite's Admin screen has a button for it, in the card **Your Admin on the web**). Render reads `render.yaml`.
+   Or in Render: New, Blueprint, then pick your fork of DreamSuite_HS.
 2. When Render asks for `DREAMSUITE_ORIGIN`, give the address people will open: `https://<service>.onrender.com`,
    or your own domain once you add it in Render.
 3. Apply. When the deploy is live, open the service's Logs and find the line with `setup code`.
 4. Open the address and follow [First start](#first-start-the-owner-account).
 
 Render does HTTPS at its edge and passes requests to the service, so the Blueprint sets `DREAMSUITE_TRUST_PROXY=1`. A
-persistent disk needs a paid instance type; the Blueprint uses `1c-2g` for the service and `0.5c-1g` for the
-database (plan names from [Render's Blueprint reference](https://render.com/docs/blueprint-spec); prices are on
-Render's site). A service with a disk runs as one instance, which is what DreamSuite needs: open vaults live in
+persistent disk needs a paid instance type ([Render's disk page](https://render.com/docs/disks): "a paid Render web
+service"). The Blueprint uses the smallest paid plans: `0.5c-512mb` for the service and `0.1c-256mb` for the
+database (plan names from [Render's compute plans](https://render.com/docs/compute-plans); prices are on Render's
+site). That is enough for an Admin with a few people: the server peaked at 148 MB in its own tests and opens one
+vault at a time (Argon2id with 64 MiB). For Full mode, or a bigger team, raise the plan in Render's dashboard. The
+disk can grow later but never shrink, and a service with a disk restarts briefly on every deploy (no zero-downtime
+deploys), both per Render's disk page. A service with a disk runs as one instance, which is what DreamSuite needs: open vaults live in
 that one server's memory.
+
+### Your own address on Render
+
+Use a name on your own domain with a word in front (for example `admin.yourdomain.com`), and keep the bare domain
+for a website. Decide it before step 1, since `DREAMSUITE_ORIGIN` is asked when the Blueprint is first made.
+
+1. In Render, open the DreamSuite service, Settings, Custom Domains, **Add Custom Domain**, type the address, Save.
+2. At your domain company add a **CNAME** record: Name = the word in front (`admin`), Value = the service's own
+   address that Render shows (it ends in `.onrender.com`). On GoDaddy: Domain Portfolio, your domain, DNS,
+   Add New Record. A new record can take minutes, sometimes up to 48 hours.
+3. Back in Render, press **Verify**. Render issues and renews the HTTPS certificate by itself.
+4. In DreamSuite, the Admin screen's card **Your Admin on the web** checks it: the name is found (and points at
+   public addresses only), HTTPS works with a valid certificate, and `/healthz` answers `{"ok":true}`.
+
+Sources: Render's custom domains and Deploy to Render docs, GoDaddy's "Add a CNAME record" help (checked 2026-12-15).
 
 ## Install by hand
 
@@ -195,7 +216,7 @@ the desktop core's vault code then runs unchanged, wrong-try wait included. The 
 Phase 5 adds an owner-only Update button that installs only a release signed with the DreamSuite key, after a fresh
 2FA Auth Code, and keeps the old version for roll back. Until then, update by hand:
 - **Docker Compose:** `git pull && docker compose up -d --build`
-- **Render:** a new commit on your fork deploys by itself
+- **Render:** the Blueprint turns automatic deploys off, so nothing new reaches your server by itself. Open the service and press Manual Deploy, then Deploy latest commit
 - **By hand:** `git pull && npm ci --omit=dev && npm run build-core`, then restart
 
 Migrations run by themselves at start. Each runs once, under a lock.

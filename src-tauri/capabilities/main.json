@@ -96,6 +96,8 @@
     "allow-mission-site-set",
     "allow-mission-desktop-add",
     "allow-watch-site-open",
+    "allow-web-site-check",
+    "allow-web-site-open",
     "allow-setup-preflight",
     "allow-setup-fix-git",
     "allow-setup-fix-open",

@@ -664,6 +664,10 @@ fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
         "github-token" => "https://github.com/settings/personal-access-tokens/new?name=DreamSuite&description=DreamSuite%20Harness%20Studio%3A%20push%20code%2C%20open%20pull%20requests%2C%20update%20workflow%20files&contents=write&pull_requests=write&workflows=write",
         // The owner's fine-grained token list, to delete the short-lived runner setup key (Goliath, 2026-12-15).
         "github-tokens" => "https://github.com/settings/personal-access-tokens",
+        // Put DreamSuite on the web (Goliath, 2026-12-15): Render's Deploy button page for the public repository's
+        // render.yaml (format from Render's "Deploy to Render" docs), and Render's dashboard.
+        "render-deploy" => "https://render.com/deploy?repo=https://github.com/GoliathRulz/DreamSuite_HS",
+        "render-dashboard" => "https://dashboard.render.com/",
         _ => return Err("unknown page".into()),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
@@ -1356,6 +1360,47 @@ fn mission_site_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, url:
     let id = on_board()?;
     let c = missions::set_live_url(&workspace::Workspace::open(&chosen_root(&app)?)?, &id, &url)?;
     Ok(c.live_url)
+}
+
+/// The web Admin check (Help, Put DreamSuite on the web): for the address the owner typed, one light each for the name
+/// being found, HTTPS working and DreamSuite's health check. Read only: a plain GET of /healthz, no cookie, no key, the
+/// address pinned to the public addresses just found, 4 KB read at most. Returns the tidy address (the value for
+/// DREAMSUITE_ORIGIN) and the lights.
+#[tauri::command]
+async fn web_site_check(lk: tauri::State<'_, LockState>, address: String) -> Result<(String, Vec<watch::Light>), String> {
+    unlocked(&lk)?;
+    let origin = watch::web_origin(&address)?;
+    let host = origin.trim_start_matches("https://").to_string();
+    let h = host.clone();
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        use std::net::ToSocketAddrs;
+        (h.as_str(), 443).to_socket_addrs().map(|a| a.map(|x| x.ip()).collect::<Vec<_>>()).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?;
+    let dns = watch::dns_light(&host, &found);
+    let mut lights = vec![dns.clone()];
+    if !dns.ok {
+        for w in ["HTTPS works, with a valid certificate", "DreamSuite answers its health check"] { lights.push(watch::Light { what: w.into(), ok: false, say: "Waits for the name.".into() }); }
+        return Ok((origin, lights));
+    }
+    let addrs: Vec<std::net::SocketAddr> = found.unwrap_or_default().into_iter().map(|ip| std::net::SocketAddr::new(ip, 443)).collect();
+    let client = reqwest::Client::builder()
+        .user_agent("DreamSuite-Harness-Studio")
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(15))
+        .resolve_to_addrs(&host, &addrs)
+        .build()
+        .map_err(|e| format!("cannot start the check: {e}"))?;
+    lights.extend(watch::web_check(&client, &origin).await);
+    Ok((origin, lights))
+}
+
+/// Opens the owner's web Admin in the browser: the address is checked again here (https, a bare public name).
+#[tauri::command]
+fn web_site_open(app: tauri::AppHandle, address: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let origin = watch::web_origin(&address)?;
+    app.opener().open_url(origin, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
 
 /// Opens the Mission's saved live site in the browser. No argument: the address is the card's, checked again here.
@@ -4599,7 +4644,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, engine_status, open_game, kit_releases, kit_rules, cleanup_run, cleanup_view, rollback_list, rollback_start, runner_status, runner_setup, runner_start, runner_stop, autostart_get, autostart_set, line_lock_set, publish_status, publish_check, publish_public, publish_open, signing_key_status, signing_key_make, glossary_view, glossary_save, glossary_remove, mission_rules, mission_rule_save, mission_rule_remove,
             vault_status, vault_create, vault_confirm, vault_unlock, vault_close, vault_set, vault_remove, vault_quick_status, vault_hello_on, vault_quick_off, vault_open_hello, vault_change_pass, vault_forget, vault_reenrol, vault_recovery_new, agent_connect_view, agent_connect, agent_disconnect, agent_test, agent_folder_pick, agent_folder_reset, uninstall_view, uninstall_run, setup_run,
-            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
+            workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, web_site_check, web_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
             admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, mission_label_make, mission_push_state, mission_push_branch, agent_proof_start, agent_proof_status, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,

@@ -17,6 +17,7 @@
   <script src="persona.js" defer></script>
   <script src="help-pack.js" defer></script>
   <script src="glossary.js" defer></script>
+  <script src="webhelp.js" defer></script>
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
@@ -723,6 +724,29 @@
               <li>The app makes its owner sign-in for you (a long random password and its own authenticator secret) and keeps it in your key vault; it signs you in by itself only while the vault is open, so your vault's passphrase and 2FA Auth Code guard the Admin too.</li>
               <li>It stops when you press Stop it, or when the app closes.</li>
             </ul>
+          </div>
+          <div class="card card--wide web-help" id="webh">
+            <h3>Your Admin on the web (optional)</h3>
+            <p class="tl">In short: your Admin runs on this PC, and that is all you need. To open it from your phone when you are away, put DreamSuite on the web: five steps, each with a button. You need a Render account and a domain name of your own.</p>
+            <ol class="web-help__steps">
+              <li><strong>Pick its address.</strong> A name on your own domain, such as https://admin.yourdomain.com.
+                <div class="web-help__row"><label for="webh-addr">Your web Admin's address</label><input id="webh-addr" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://admin.yourdomain.com"></div>
+                <dl class="web-help__vals" id="webh-vals" hidden>
+                  <dt>DREAMSUITE_ORIGIN (for Render)</dt><dd><code id="webh-origin"></code> <button type="button" class="ghost" data-copy="webh-origin">Copy</button></dd>
+                  <dt>DNS record (at your domain company)</dt><dd>Type <code>CNAME</code>, Name <code id="webh-name"></code> <button type="button" class="ghost" data-copy="webh-name">Copy</button>, Value: your service's address from Render (it ends in .onrender.com).</dd>
+                </dl></li>
+              <li><strong>Start it on Render.</strong> Render makes the DreamSuite server and its database in your own Render account from DreamSuite's blueprint. When it asks for DREAMSUITE_ORIGIN, paste the value from step 1 (Copy above), then press Deploy Blueprint. The first build takes 10 to 20 minutes.
+                <div class="lk-acts"><button type="button" class="go" id="webh-deploy">Open Render's Deploy page</button></div></li>
+              <li><strong>Add the domain.</strong> In Render: your service, Settings, Custom Domains, Add Custom Domain, type the address, Save. At your domain company (GoDaddy: Domain Portfolio, your domain, DNS, Add New Record): add the CNAME from step 1, its Value the service's address Render shows (it ends in .onrender.com). Back in Render, press Verify; Render makes the HTTPS certificate by itself.
+                <div class="lk-acts"><button type="button" class="ghost" id="webh-dash">Open Render's dashboard</button></div></li>
+              <li><strong>Check it.</strong> DreamSuite looks the name up, tries HTTPS and asks the server's health check.
+                <div class="lk-acts"><button type="button" class="go" id="webh-check">Check my web Admin</button></div>
+                <ul class="web-help__lights" id="webh-lights" aria-live="polite"></ul></li>
+              <li><strong>Make the owner.</strong> In Render, open the service's Logs and copy the line's code after "setup code". Open your address, type it, and follow the steps (passphrase, authenticator, recovery codes).
+                <div class="lk-acts"><button type="button" class="ghost" id="webh-open" disabled>Open my web Admin</button></div></li>
+            </ol>
+            <p class="hint">The web edition is early access: sign-in, People and invites work today. Moving this PC's Admin there and linking your PCs to it come in the next releases. Help, "Put DreamSuite on the web", has every step with screenshots in words, and Samantha can walk you through it.</p>
+            <p class="hint" id="webh-msg" role="status"></p>
           </div>
         </div>
       </section>

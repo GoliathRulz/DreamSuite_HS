@@ -325,7 +325,7 @@
       'Labels: make a label named ready-for-ci. A pull request runs the gate only once it has it.',
       'Branches: protect your main branch and make the check named harness-gate required.',
       'Secrets: on the Console, make a runner key (it needs a fresh authenticator code), then add it as the Actions secret HARNESS_KEY. Never paste it in a chat.',
-      'Variables: add HARNESS_URL, the https address where your Admin answers.',
+      'Variables: only if your Admin has a web address, add HARNESS_URL with it. An Admin on this computer needs none (DreamSuite reports runs for you).',
       'Then mark it done on the kit\'s setup page (npm run harness:setup, GitHub\'s settings, I set all four).'],
   };
   // Says a kit step's detail in plain words where the kit's own words are technical (Goliath, 2026-12-13: "The first
@@ -689,6 +689,8 @@
     try { const d = await invoke('drive_space'); if (d.drive && d.drive.level !== 'ok') out.push({ t: 'Your workspace drive is ' + (d.drive.level === 'critical' ? 'under 5% free' : 'under 10% free'), tip: 'Free space on ' + d.drive.mount + ' before runs start to fail.', level: d.drive.level === 'critical' ? 'red' : 'amber', go: 'pc' }); } catch (e) { /* no drive */ }
     moreList = out; return out;
   }
+  // True while the optional web Admin to do should show: not dismissed and no passed web check kept.
+  function webTodo() { try { return localStorage.getItem('ds.web.todo') !== 'off' && localStorage.getItem('ds.web.up') !== '1'; } catch (e) { return false; } }
   // Draws the What needs you list from setup steps and checks.
   async function drawNeeds() {
     const ul = $('needs'); const items = [];
@@ -706,6 +708,9 @@
       Object.keys(n.by_mission).forEach((id) => { const [c, b] = n.by_mission[id]; if (c + b) items.push({ t: id + ': ' + (c ? c + (c === 1 ? ' contract needs' : ' contracts need') + ' you' : '') + (c && b ? ', ' : '') + (b ? b + ' from your agents' : ''), tip: 'Missions, Contracts: answer with a 2FA Auth Code.', level: 'amber', go: 'contracts' }); });
     } catch (e) { /* locked or no workspace */ }
     (await needsMore()).forEach((x) => items.push(x));
+    // A quiet, optional to do once setup is done (plan card, 2026-12-15): never a warning, gone when dismissed or once
+    // the Admin screen's web check has passed.
+    if (!lastSteps.some((x) => x.state === 'todo') && webTodo()) items.push({ t: 'Optional: put your Admin on the web', tip: 'Only if you want it from your phone when you are away. The Admin screen walks you through it; Not now hides this.', level: 'quiet', go: 'admin', btn: 'Show me how', hide: 'ds.web.todo' });
     if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('All clear. Anything that needs you, now or later, shows up here: setup, updates, security findings, paused agents, failing checks and a filling drive.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
       const li = document.createElement('li'); const d = document.createElement('span'); d.className = 'dot';
@@ -713,7 +718,8 @@
       if (x.level) li.dataset.level = x.level;
       if (x.tip) { t.title = x.tip; const s = document.createElement('small'); s.className = 'needs__act'; s.textContent = x.tip; t.append(s); }
       li.append(d, t);
-      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => { if (x.go === 'contracts') { go('missions', true); document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'contracts' })); } else go(x.go, true); }); li.append(b); }
+      if (x.hide) { const n = document.createElement('button'); n.type = 'button'; n.className = 'ghost'; n.textContent = 'Not now'; n.addEventListener('click', () => { try { localStorage.setItem(x.hide, 'off'); } catch (e) { /* shown again */ } drawNeeds(); }); li.append(n); }
+      if (x.go !== 'home') { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.btn || GO_SAYS[x.go] || 'Open ' + VIEWS[x.go][0]; b.addEventListener('click', () => { if (x.go === 'contracts') { go('missions', true); document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'contracts' })); } else go(x.go, true); }); li.append(b); }
       return li;
     }));
   }

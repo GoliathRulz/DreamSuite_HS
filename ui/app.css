@@ -514,6 +514,8 @@ body.nav-slim .nav__top { justify-content: center; }
 .needs .ok .dot { background: var(--good); }
 .needs li[data-level="red"] .dot { background: var(--bad); }
 .needs__act { display: block; font-size: 12px; color: var(--quiet); margin-top: 2px; }
+.needs li button + button { margin-left: 6px; }
+.needs li[data-level="quiet"] .dot { background: var(--later); }
 .coming__card { background: var(--panel); border: 1px dashed var(--edge); border-radius: 14px; padding: 18px 20px; max-width: 820px; }
 .coming__tag { display: inline-block; margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #1c1450; background: var(--warn); border-radius: 999px; padding: 2px 10px; }
 .coming__card ul { margin: 8px 0 0; padding-left: 20px; color: var(--quiet); display: grid; gap: 4px; }
@@ -1578,3 +1580,16 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .dt__typed { margin-top: 10px; }
 .dt__typed summary { cursor: pointer; }
 @media print { body.print-key * { visibility: hidden; } body.print-key #dt-sf-key, body.print-key #dt-sf-key * { visibility: visible; } body.print-key #dt-sf-key { position: fixed; left: 24px; top: 24px; color: #000; background: #fff; border-color: #000; } }
+
+/* Your Admin on the web (webhelp.js): numbered steps, the made values with Copy, and one light per check. */
+.web-help__steps { margin: .5rem 0; padding-left: 1.4rem; display: grid; gap: .8rem; }
+.web-help__steps .lk-acts { margin-top: .4rem; }
+.web-help__row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
+.web-help__row input { flex: 1 1 18rem; min-width: 0; }
+.web-help__vals { margin: .5rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; align-items: center; }
+.web-help__vals dt { font-weight: 600; }
+.web-help__vals dd { margin: 0; overflow-wrap: anywhere; }
+.web-help__lights { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.web-help__lights li[data-ok='1'] strong { color: var(--good); }
+.web-help__lights li[data-ok='0'] strong { color: var(--bad); }
+@media (max-width: 640px) { .web-help__vals { grid-template-columns: 1fr; } }

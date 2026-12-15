@@ -94,6 +94,8 @@ each step is and why. The list on the left shows which steps are done.
 3. **Your Admin.** Nothing to type: the app starts the project's Admin, makes its owner (a long random password and
    the Admin's own authenticator secret), keeps both in your vault and signs you in by itself whenever the vault is
    open. An Admin with an owner the app did not make is left alone: sign in on its page, or reset its owner.
+   Then the page says **where your Admin lives**: on this PC, which is all you need. There is no web question to
+   answer; **I already have a web server** only notes it, and the web comes later from the Admin screen.
 4. **Your AI helpers.** Every AI helper found on this computer (Claude, Claude Code, Codex, Antigravity CLI, LM Studio)
    gets its own 2FA Auth Code box beside its **Connect** button: type a fresh code there and press it (each connect
    takes its own code). Once connected the box goes and the button becomes **Test**; its result shows under the list.
@@ -110,15 +112,13 @@ each step is and why. The list on the left shows which steps are done.
      If GitHub says your key cannot see the repository (a key made before the repository existed cannot), or that it
      lacks the Workflows permission (your project has workflow files), or no longer takes the key (expired or deleted), a popup lists what to do with a button to GitHub's new key page, and the key part opens again: make a new key that
      includes the repository with Contents, Pull requests and Workflows set to Read and write, keep it in your vault (it replaces the old one) and press Send it up again.
-6. **GitHub settings**, one at a time; each has a button that opens the right GitHub page and **Done, next**:
+6. **GitHub settings**, three, one at a time; each has a button that opens the right GitHub page and **Done, next**:
    Labels: already done when Send it up made ready-for-ci; otherwise type a 2FA Auth Code and press **Make it for me**.
      Secrets: press Make the key (a 2FA Auth Code; it takes about 30 seconds); it is copied for you, so open Secrets and
      add it as HARNESS_KEY; the page shows it once and
-     clears it after 2 minutes, and your vault keeps a copy. Variables: HARNESS_URL only if your Admin has a web address;
-     if it runs on this computer only, leave it out (DreamSuite reports runs for you; inferred from the kit's report
-     step, not yet tried on GitHub's machines). Variables' main button is Skip. Branches: protect main, require a pull request and the harness-gate check (it shows in
+     clears it after 2 minutes, and your vault keeps a copy. Branches: protect main, require a pull request and the harness-gate check (it shows in
      GitHub's list once a first check has run; until then make the rule without it and add it after your first pull
-     request's checks). The last one has **Done, save all four** with a 2FA Auth Code;
+     request's checks). The last one has **Done, save all three** with a 2FA Auth Code;
      **Back one setting** goes back. Every page ends with a Next button once its work is done.
 
 The last page says you are all set and opens your Missions. AI roles are optional and never hold setup up.
@@ -559,6 +559,27 @@ Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, t
 It runs only when your project's copy of the kit matches the kit this app carries, file for file, listens on this
 computer only, and its window cannot call the app or go to any other address. If your project has another kit
 version, the page says so: upgrade the project's kit first.
+
+#### Your Admin on the web (optional)
+
+Your Admin runs on this PC, and that is all you need. To open it from your phone when you are away, the Admin screen's
+card **Your Admin on the web** puts DreamSuite on the web in five steps, each with a button. You need a Render account
+and a domain name of your own.
+
+1. **Pick its address**, such as `https://admin.yourdomain.com`. The card makes the two values you need, each with
+   **Copy**: DREAMSUITE_ORIGIN (for Render) and the DNS record's name.
+2. **Start it on Render**: **Open Render's Deploy page**, paste DREAMSUITE_ORIGIN when asked, Deploy Blueprint
+   (10 to 20 minutes the first time). The blueprint uses Render's smallest paid plans and never updates by itself.
+3. **Add the domain**: in Render, Settings, Custom Domains, Add Custom Domain, Save; at your domain company a CNAME
+   with that name and, as Value, the service's `.onrender.com` address; then Verify in Render.
+4. **Check it**: **Check my web Admin** shows three lights: the name is found, HTTPS works, DreamSuite's health
+   check answers. Each red light says what to fix.
+5. **Make the owner**: copy the setup code from the service's Logs in Render, open your address and follow the steps.
+
+Home shows a quiet, optional reminder, **Optional: put your Admin on the web**, after setup; **Not now** hides it and
+a passed check ends it. The web edition is early access: sign-in, People and invites today; moving this PC's Admin
+there and linking your computers come in the next releases. Help, **Put DreamSuite on the web**, has every step and
+Samantha reads it as a lesson.
 
 ### Security
 

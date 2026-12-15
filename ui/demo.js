@@ -37,6 +37,7 @@
       }
       if (cmd === 'missions_list') return Promise.resolve(missions());
       if (cmd === 'mission_push_state') return Promise.resolve({ branch: 'notes-search', ahead: 2 });
+      if (cmd === 'web_site_check') return Promise.resolve([String((args && args.address) || 'https://admin.example.com'), [{ what: 'The name is found on the internet', ok: true, say: 'Found (2 addresses).' }, { what: 'HTTPS works, with a valid certificate', ok: true, say: 'Working.' }, { what: 'DreamSuite answers its health check', ok: true, say: 'Running.' }]]);
       if (cmd === 'mission_releases') return Promise.resolve(['notes-app-v0.2.0', 'notes-app-v0.1.0']);
       if (cmd === 'mission_stack_view') return Promise.resolve({ stack: [{ name: 'Node.js', version: '24', source: 'card' }, { name: 'HTML and CSS', version: '', source: 'card' }],
         found: [{ name: 'Node.js', version: '24', found_in: 'package.json', catalogue: true }], shapes: [{ id: 'web', title: 'Web app', what: 'A page and a small server', items: ['node', 'html'] }], shape: 'web', suggest: 'web' });
