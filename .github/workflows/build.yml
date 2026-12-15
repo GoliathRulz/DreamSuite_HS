@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Publish the installer as the Latest GitHub release (keeps the newest two)
+        description: Publish the installer as the Latest GitHub release (then keeps only the newest two releases)
         type: boolean
         default: true
       build:
@@ -12,9 +12,13 @@ on:
         type: boolean
         default: true
       version:
-        description: A named release such as 1.0.0 (empty = a numbered build, major.minor.<run number>); kept, never pruned
+        description: A named release such as 1.0.0 (empty = a numbered build, major.minor.<run number>)
         type: string
         default: ''
+      prune:
+        description: Only tidy the releases page (keep the newest two releases and the updater feed); use with build and release off
+        type: boolean
+        default: false
       speech:
         description: Check Samantha's optional speech engine end to end on Windows (downloads about 470 MB)
         type: boolean
@@ -164,14 +168,34 @@ jobs:
               --notes "The app's self-update feed: latest.json names the newest build and carries its signature. Not an installer."
           fi
           gh release upload updater out/latest.json --clobber
-      # Only numbered test builds are pruned (their title ends "(test build)"); a named release such as v1.0.0 stays.
-      - name: Keep the newest two test builds
+
+  # Keeps the releases page short (Goliath, 2026-12-15: "We should only be keeping the latest (beta) and the prior stable
+  # one"): after a release, or when started with prune alone, it keeps the newest two vX.Y.Z releases and deletes every
+  # older one. The updater feed release is never touched. A numbered test build loses its tag too; a named release
+  # keeps its tag, so its source stays reachable for a roll back (docs/SELF-HOSTING.md). Only this job deletes.
+  prune:
+    needs: release
+    if: ${{ !cancelled() && (inputs.prune || needs.release.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Keep the newest two releases
         run: |
           set -euo pipefail
           gh release list --limit 100 --json tagName,name,createdAt \
-            --jq 'map(select(.name | endswith("(test build)"))) | sort_by(.createdAt) | reverse | .[].tagName' \
-            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +3 \
-            | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
+            --jq 'map(select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | sort_by(.createdAt) | reverse | .[2:] | .[] | [.tagName, .name] | @tsv' \
+            | while IFS=$'\t' read -r old title; do
+                case "$title" in
+                  *"(test build)") echo "Removing test build ${old} and its tag"; gh release delete "$old" --cleanup-tag --yes ;;
+                  *) echo "Removing release ${old} (tag kept)"; gh release delete "$old" --yes ;;
+                esac
+              done
+          echo "Kept:"; gh release list --limit 10
 
   # Samantha's optional speech engine, end to end on Windows: downloads the pinned files (src-tauri/speech-pins.json),
   # checks each SHA-256, installs, checks every kept file, starts the engine with the bundled Node and its permission

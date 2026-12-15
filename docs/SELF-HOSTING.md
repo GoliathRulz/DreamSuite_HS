@@ -23,6 +23,8 @@ is in [ADMIN-SUITE.md](ADMIN-SUITE.md).
 
 Install a **release**, not whatever is newest on `main`: releases are tagged `vX.Y.Z` on
 [the releases page](https://github.com/GoliathRulz/DreamSuite_HS/releases). `main` can hold work between releases.
+The releases page keeps only the newest release and the one before it (a rolling window); older installers are
+removed, and their `vX.Y.Z` tags stay so their source can still be checked out.
 
 ## 2. Make the owner
 

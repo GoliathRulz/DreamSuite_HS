@@ -13,7 +13,7 @@ Update: filled in with the release (order, steps by hand, database changes).
 - Nothing yet.
 
 ## Changes to earlier features
-- Nothing yet.
+- The releases page keeps only the newest two releases, test builds and named releases alike (Goliath: "only keeping the latest (beta) and the prior stable one"); older ones are removed after each release, their named tags kept. build.yml's new prune input tidies the page without a build.
 
 ## How it was validated
 - Not yet: filled in with the release.
