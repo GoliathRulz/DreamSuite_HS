@@ -4,7 +4,7 @@
 // group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person out,
 // a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
-// needs people_view; everyone sees Home, Missions, Help and Account. The server checks every call again.
+// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
 // Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
@@ -16,6 +16,8 @@
     { id: 'devices', href: '/web/devices.html', label: 'Your devices', perm: 'devices_own' },
     { id: 'jobs', href: '/web/jobs.html', label: 'Jobs and deploys', perm: 'devices_own' },
     { id: 'missions', href: '/web/missions.html', label: 'Missions' },
+    { id: 'board', href: '/web/board.html', label: "Who's on what" },
+    { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },
     { id: 'account', href: '/web/account.html', label: 'Account', you: true },
@@ -65,6 +67,35 @@
   // The page's id (data-page on <body>), read once the body exists: this script runs in <head>.
   const pageId = () => (document.body && document.body.dataset.page) || '';
 
+  // MISSIONS IN THE MENU (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project ... where they are all
+  // listed"; "We need a way to get to the archives though"): Missions opens a list of every Mission the person sees, then
+  // Archived. The list is asked for on first open only (web_missions, the same answer the Missions page uses).
+  function missionMenu(p) {
+    const box = el('span', 'mmenu');
+    const btn = el('button', 'mmenu__b', p.label); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'ds-mmenu');
+    if (p.id === pageId()) btn.setAttribute('aria-current', 'page');
+    const list = el('ul', 'mmenu__l'); list.id = 'ds-mmenu'; list.hidden = true;
+    const item = (text, href, cls) => { const li = el('li'); const a = el('a', cls || null, text); a.href = href; li.append(a); list.append(li); return a; };
+    let filled = false;
+    // Fills the list the first time it opens: All Missions, each active Mission, then Archived.
+    const fill = async () => {
+      if (filled) return; filled = true;
+      item('All Missions', p.href);
+      try {
+        const ms = ((await invoke('web_missions')) || {}).missions || [];
+        ms.filter((m) => !m.archived).forEach((m) => item(m.name, p.href + '#m-' + encodeURIComponent(m.id)));
+        const gone = ms.filter((m) => m.archived).length;
+        if (gone) item('Archived (' + gone + ')', p.href + '#m-arch-p', 'mmenu__sub');
+      } catch (e) { item('Missions could not be read', p.href, 'mmenu__sub'); }
+    };
+    const set = (open) => { btn.setAttribute('aria-expanded', String(open)); list.hidden = !open; if (open) fill(); };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { set(false); btn.focus(); } });
+    document.addEventListener('click', (e) => { if (!box.contains(e.target)) set(false); });
+    box.append(btn, list);
+    return box;
+  }
+
   // Draws the sky, the top bar and the footer, then marks the pages the person may open.
   function frame(me) {
     const sky = el('div', 'sky'); sky.setAttribute('aria-hidden', 'true');
@@ -81,6 +112,7 @@
     const you = el('span', 'nav__you');
     for (const p of PAGES) {
       if (p.perm && !(me && me.perms && me.perms.includes(p.perm))) continue;
+      if (p.id === 'missions') { nav.append(missionMenu(p)); continue; }
       const a = el('a', null, p.label); a.href = p.href; if (p.id === pageId()) a.setAttribute('aria-current', 'page');
       (p.you ? you : nav).append(a);
     }

@@ -52,10 +52,13 @@ flowchart LR
 | Page | Address | Who | What it does |
 |---|---|---|---|
 | Sign in | `/web/start.html` | Everyone | Sign in; first start makes the owner with the console's setup code; invite links join here; Lost your authenticator app? |
-| Home | `/web/home.html` | Everyone | Owner: devices at a glance, jobs waiting, versions (with the robot), latest results. Member: a welcome and Help |
+| Home | `/web/home.html` | Everyone | Everyone: Your work (work you own, handoffs waiting on you). Owner: devices at a glance, jobs waiting, versions (with the robot), latest results. Member: a welcome and Help |
 | Your devices | `/web/devices.html` | Roles with Link own devices (Owner, Admin, Mission lead, Power user by default) | Every linked device with its light, Mission, version and vault state; Add a device; ask, approve, cancel jobs; rename, unlink |
 | Jobs and deploys | `/web/jobs.html` | Owner | Every job of the last 30 days on every device, with filters |
-| Missions | `/web/missions.html` | Everyone (only the Missions they are on; Owner and Admins see all) | Each project's people and devices; make, rename, archive (Owner, Admin); add or take off people and devices (Mission lead on it); add own devices (anyone on it) |
+| Missions | `/web/missions.html` | Everyone (only the Missions they are on; Owner and Admins see all) | Each project's people and devices; make, rename, archive, delete an archived one with its name and a 2FA Auth Code (Owner, Admin); the menu's Missions lists every Mission, then Archived; add or take off people and devices (Mission lead on it); add own devices (anyone on it); links to its brief and its board |
+| Who's on what | `/web/board.html` | Everyone on a Mission | Work by stage (Development, Pre-production, Production) with owner, device, branch, what the PC reports, handoffs and a timeline; add, move, hand off, finish (work switch) |
+| Reports | `/web/report.html` | Everyone (their Missions) | Who's on what across Missions, one table each; print or save as PDF |
+| Mission brief | `/web/brief.html?m=<id>` | Everyone on a Mission | The Mission's full description; every version kept; edit and answer suggestions (brief switch), suggest (work switch); agents suggest through a linked PC |
 | People | `/web/team.html` | Owner and Admins only (account data) | Invite links for a role; everyone with an account, change role, remove or let back in, cancel open invites; the inventory (devices, Missions, last sign-in, Unlink any device); the role switches; the audit log with who and from where |
 | Account | `/web/account.html` | Everyone | Recovery codes left and new ones; change passphrase; Sign out everywhere |
 | Help | `/web/help.html` | Everyone | The Admin suite's help sections, the architecture picture, Play lesson |

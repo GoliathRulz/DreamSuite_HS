@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- brief.html - the Admin suite's Mission brief page: the full description of one Mission that people and agents use as context for building, documents and outputs. Every version is kept. People with the brief switch edit it and answer suggestions; people with the work switch suggest changes; an agent on a linked PC can suggest one through DreamSuite, and nothing changes until a person says yes.
+     Flow: brief.js asks web_brief for the Mission in the address (?m=id); the forms call web_brief_save, web_brief_suggest, web_brief_answer and web_brief_version. Works with: web/public/brief.js, shell.js, websam.js, web/server/lib/work.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/brief.js" defer></script>
+  <title>DreamSuite Admin suite: Mission brief</title>
+</head>
+<body data-page="brief">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1 id="br-h">Mission brief</h1>
+      <p>The full description of this Mission: what it is, who it is for, what done looks like. People and agents use it as context for building, documents and outputs. Every version is kept, and nothing changes without a person's yes.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <p class="ok-note" id="ok" role="status"></p>
+    <section class="panel" id="br-cur-p" aria-labelledby="br-cur-t"><h2 id="br-cur-t">Current brief</h2>
+      <p class="hint" id="br-by"></p>
+      <div class="brieftext" id="br-cur" tabindex="0" aria-labelledby="br-cur-t"></div>
+      <p><a id="br-board" href="/web/board.html">Who's on what for this Mission</a></p>
+    </section>
+    <section class="panel gap" id="br-sug-p" hidden aria-labelledby="br-sug-t"><h2 id="br-sug-t">Suggestions waiting <span class="count" id="br-sug-n">0</span></h2><div id="br-sug" class="cards"></div></section>
+    <section class="panel gap" id="br-edit-p" hidden><h2 id="br-edit-t">Edit the brief</h2>
+      <form id="f-edit" class="stack">
+        <label>Brief<textarea id="br-body" rows="14" maxlength="20000"></textarea></label>
+        <label>What changed (optional)<input id="br-note" maxlength="200"></label>
+        <p class="hint">Never put a key, token or password here. The Admin refuses anything that looks like one.</p>
+        <button type="submit" id="br-save">Save a new version</button>
+      </form>
+    </section>
+    <section class="panel gap" id="br-ver-p"><details><summary id="br-ver-t">Versions (0)</summary><ul class="mini" id="br-ver"></ul><div class="brieftext" id="br-old" hidden tabindex="0"></div></details></section>
+  </main>
+</body>
+</html>

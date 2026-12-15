@@ -1,9 +1,11 @@
 // home.js - runs the Admin suite's Home (home.html): devices at a glance with their lights, the jobs waiting for
 // the person's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel:
 // a thumbs up when all match, a wrench when one is behind) and the latest results. Someone whose role links no devices sees a welcome instead.
+// Everyone sees Your work: the open work they own and any handoff waiting on them, with Accept and Turn down.
 // Flow: Suite.who (shell.js) -> (devices_own) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me through
-// -> WebSam.walk('home').
-// Works with: web/public/home.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs (devices, history).
+// -> WebSam.walk('home'); web_my_work now and every 30 seconds -> drawWork(); Accept or Turn down -> web_handoff_answer.
+// Works with: web/public/home.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs (devices, history),
+// web/server/lib/work.mjs (your work, handoffs).
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -33,9 +35,25 @@
   }
   // Asks for the devices and the jobs and redraws.
   async function refresh() { try { draw(await window.DS_WEB.poll('web_devices'), await window.DS_WEB.poll('web_jobs')); S.err(''); } catch (x) { S.err(String(x)); } }
+  // Draws Your work: handoffs waiting on this person first, then the work they own.
+  function drawWork(v) {
+    $('h-work-n').textContent = String(v.mine.length + v.waiting.length);
+    $('h-hand-list').replaceChildren(...v.waiting.map((i) => {
+      const li = row(el('span', 'vtag behind', 'Handoff'), i.title + ' on ' + i.mission_name + ', from ' + (i.owner ? i.owner.name : 'the team') + ': ' + i.handoff.why + (i.handoff.owed ? '. Still owed: ' + i.handoff.owed : ''));
+      const yes = el('button', null, 'Accept'); yes.type = 'button'; yes.setAttribute('aria-label', 'Accept ' + i.title);
+      const no = el('button', 'ghost', 'Turn down'); no.type = 'button'; no.setAttribute('aria-label', 'Turn down ' + i.title);
+      const answer = (accept) => S.invoke('web_handoff_answer', { id: i.id, accept }).then(drawWork, (x) => S.err(String(x)));
+      yes.addEventListener('click', () => answer(true)); no.addEventListener('click', () => answer(false));
+      li.append(yes, no); return li;
+    }));
+    fill('h-work-list', v.mine.map((i) => row(el('span', 'vtag same', i.stage_label), i.title + ' on ' + i.mission_name + (i.evidence.words ? '. ' + i.evidence.words : ''))), 'No open work with your name on it.');
+  }
+  // Asks for this person's work and redraws it.
+  async function refreshWork() { try { drawWork(await window.DS_WEB.poll('web_my_work')); } catch (x) { S.err(String(x)); } }
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
   S.who.then((w) => {
     $('hello').textContent = 'Welcome, ' + w.name;
+    refreshWork(); setInterval(refreshWork, 30000);
     if (!S.can(w, 'devices_own')) { $('member').hidden = false; return; }
     $('owner').hidden = false; refresh(); setInterval(refresh, 10000);
   }).catch((x) => S.err(String(x)));

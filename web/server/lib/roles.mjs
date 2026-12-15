@@ -25,6 +25,8 @@ export const PERMS = {
   jobs_own: 'Run and approve jobs on own devices',
   missions_make: 'Make and archive Missions',
   missions_members: 'Add or remove people and devices on own Missions',
+  work_edit: "Add and move work on own Missions (who's on what)",
+  brief_edit: 'Edit Mission briefs and answer suggestions',
 };
 // Account management: never on for these roles, whatever a switch says.
 export const LOCKED = ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all'];
@@ -32,8 +34,8 @@ const BELOW = ['lead', 'power', 'viewer', 'client'];
 // Each role's switches before anyone changes them.
 export const DEFAULTS = {
   admin: Object.keys(PERMS),
-  lead: ['devices_own', 'jobs_own', 'missions_members'],
-  power: ['devices_own', 'jobs_own'],
+  lead: ['devices_own', 'jobs_own', 'missions_members', 'work_edit', 'brief_edit'],
+  power: ['devices_own', 'jobs_own', 'work_edit'],
   viewer: [],
   client: [],
 };

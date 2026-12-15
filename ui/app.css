@@ -477,6 +477,12 @@ body.nav-slim .nav__grp { justify-content: center; padding: 4px; }
 body.nav-slim .nav__grp::after { content: ""; display: block; width: 24px; height: 1px; background: var(--edge); }
 body.nav-slim .nav__fold svg { transform: rotate(180deg); }
 body.nav-slim .nav__items[hidden] { display: flex; }
+body.nav-slim .nav__msn, body.nav-slim .nav__items.nav__msn[hidden] { display: none; }
+.nav__m { margin: 0; display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px 5px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav__m:hover { background: rgba(185, 163, 255, .12); }
+.nav__m[aria-current="true"] { color: var(--teal); font-weight: 600; }
+.nav__m[aria-current="true"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); flex: none; }
+.nav__m--sub { color: #b4aade; }
 body.nav-slim .nav__top { justify-content: center; }
 
 .stage { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px 18px; overflow-y: auto; position: relative; align-items: stretch; }
@@ -1053,6 +1059,13 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .hangar__say { position: relative; flex: 1; padding: 12px 16px; border-radius: 14px; background: rgba(31, 23, 82, .92); border: 1px solid rgba(143, 240, 228, .35); }
 .hangar__say::before { content: ""; position: absolute; left: -8px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%) rotate(45deg); background: inherit; border-left: 1px solid rgba(143, 240, 228, .35); border-bottom: 1px solid rgba(143, 240, 228, .35); }
 .hangar__line { position: relative; margin: 0; font-size: 15px; }
+.mi-shelf { margin-top: 14px; }
+.mi-shelf summary { cursor: pointer; }
+.mi-shelf summary h3 { display: inline; margin: 0; font-size: 15px; }
+.shelf { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.shelf > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; }
+.shelf__name { font-weight: 600; }
+.shelf__form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .bays { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .bay { position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid rgba(143, 240, 228, .3); overflow: hidden;
   background: radial-gradient(80% 60% at 50% 38%, rgba(143, 240, 228, .16), transparent 70%), linear-gradient(180deg, rgba(36, 28, 96, .95), rgba(20, 16, 62, .95)); }

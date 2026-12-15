@@ -633,6 +633,9 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Your devices | Add a device with a pairing code, ask a device for a job, approve it with that device's 2FA Auth Code, rename or unlink |
 | Jobs and deploys | Read every job of the last 30 days on your devices |
 | Missions | The projects you are on, with their people and devices; Owner and Admins make and archive them, a Mission lead manages who is on theirs |
+| Who's on what | Every piece of work on a Mission by stage: Development (on a PC, in a branch), Pre-production (on the private GitHub main), Production (live); who owns it, what its PC reports, handoffs waiting |
+| Reports | Who's on what for every Mission you see, ready to print or save as PDF |
+| Mission brief | Each Mission's full description, every version kept; agents read it as context and can only suggest changes a person accepts |
 | People | Owner and Admins: invite someone for a role, change roles, remove someone or let them back in, the inventory (devices, Missions, last sign-in), the role switches, cancel open invites, and the audit log |
 | Help | The Admin suite's help, with Play lesson and the architecture picture |
 | Account | Everyone's own page: new recovery codes, a new passphrase, Sign out everywhere |
@@ -1006,6 +1009,11 @@ phone approval shows here too, where you can only refuse it. Only ever type a co
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
 fixed address. Everything the agent gets back has the key and anything shaped like a key taken out first.
 
+**The Mission brief from your agent.** When this PC is linked to a web Admin, a connected agent has `mission_brief`
+(read the brief of the open Mission, as context for building, documents and outputs) and `suggest_brief` (send a whole
+new version with a one-line note). A suggestion waits on the web Admin's brief page; nothing changes until a person on
+the team says yes there.
+
 **The line from your agent.** A connected agent has a read-only `line_status` tool: ask it "how is the line?" from
 wherever you talk to it (for example Claude on your phone through Remote Control) and it reads the picked Mission's
 line: runs going now, each change in flight and its stage, failures being fixed, what needs you, this week's pass
@@ -1183,6 +1191,12 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   from the starter list). The ask card in the app (or a phone approval, when those are on) shows DreamSuite's own line
   for it; the Mission is made only after your 2FA Auth Code, and the agent is told its folder.
 - **The first visit** to the hangar has the robot walk through it once.
+- **Missions in the side menu:** the Missions group under Home lists every Mission in a bay (the one on board has a
+  dot), then Archived and Bin rows. Press a name to board it. Fold the group by its name.
+- **Archive, Bring back and Delete draft:** Archive on a bay moves the Mission to Archived Missions with nothing moved
+  or deleted; Bring back docks it again. Delete draft (archived Missions only) needs its name typed exactly and a 2FA
+  Auth Code, and is refused while it is on board, has changes not committed or has commits GitHub does not have. It
+  waits in the Bin for 30 days, where Restore brings it back archived; then the app removes it for good.
 
 **Stack** (under the launch checklist) shows what the mission is built with. **Found in its files** lists what its
 own files name (package.json, Cargo.toml, requirements.txt, pyproject.toml, go.mod, Dockerfile, render.yaml, GitHub

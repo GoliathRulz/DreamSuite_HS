@@ -12,13 +12,14 @@
 // web_job_ask, web_job_approve, web_job_cancel, web_jobs) through COMMANDS; a device's sync waits up to 20 seconds
 // for a job. VERSIONS: each device says which DreamSuite it runs; the Admin compares it with its own version, shows
 // same, behind or ahead, and hands no job to a device older than LINK_MIN (it is told to update first).
-// Works with: lib/db.mjs (devices, pairings, jobs), lib/audit.mjs, lib/routes.mjs, web/public/devices.js,
+// Works with: lib/work.mjs (briefs and the branch a device reports), lib/db.mjs (devices, pairings, jobs), lib/audit.mjs, lib/routes.mjs, web/public/devices.js,
 // src-tauri/src/link.rs (the device side; its test signs the same message this file checks).
 import crypto from 'node:crypto';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
 import { need } from './roles.mjs';
+import * as work from './work.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -161,7 +162,16 @@ function cleanInfo(i) {
     app: t(o.app, 20), os: t(o.os, 20), mission: t(o.mission, 80), busy: t(o.busy, 120),
     missions: Array.isArray(o.missions) ? o.missions.slice(0, 50).map((m) => t(m, 80)) : [],
     vault: !!o.vault, locked: !!o.locked,
+    work: cleanWork(o.work),
   };
+}
+
+// What a device says about the branch open in its current Mission (1.4.0, who's on what): the branch name, how many
+// commits are not on GitHub, whether the branch is on GitHub. Never code, file names or commit text.
+function cleanWork(w) {
+  if (!w || typeof w !== 'object') return null;
+  const b = String(w.branch == null ? '' : w.branch).slice(0, 120);
+  return { branch: /^[A-Za-z0-9._/-]*$/.test(b) ? b : '', ahead: Math.max(0, Math.min(100000, Math.floor(Number(w.ahead) || 0))), pushed: !!w.pushed };
 }
 
 // The approved jobs ready for a device, marked sent in the database as they leave; their codes leave memory here.
@@ -183,7 +193,8 @@ function wake(device) { const set = waiters.get(device); if (set) for (const f o
 // DEVICE: one signed sync. Saves what the device says about itself and the results of jobs it ran, then hands over
 // the jobs approved for it, waiting up to 20 seconds for one when it asks to wait.
 export async function sync(req, ip) {
-  const { bytes, v } = await raw(req);
+  // 128 KiB: room for one brief suggestion of 20,000 characters with the device's own details.
+  const { bytes, v } = await raw(req, 128 * 1024);
   const d = await signed(req, bytes);
   const info = cleanInfo(v.info);
   await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [d.id, JSON.stringify(info), String(ip).slice(0, 64)]);
@@ -191,6 +202,7 @@ export async function sync(req, ip) {
     const done = await q("UPDATE jobs SET state = $3, result = $4, ended = now() WHERE id = $1 AND device = $2 AND state = 'sent' RETURNING action", [String(r.job || '0').replace(/\D/g, '') || '0', d.id, r.ok ? 'done' : 'failed', String(r.text || '').slice(0, 2000)]);
     if (done.length) await log(d.account, 'device job ' + (r.ok ? 'done' : 'failed'), !!r.ok, d.name + ': ' + done[0].action, ip);
   }
+  const said = await work.fromDevice(d, v.suggestions, ip);
   let jobs = await collect(d.id, info.app);
   if (!jobs.length && v.wait && versionState(info.app) !== 'old') {
     await new Promise((resolve) => {
@@ -202,7 +214,10 @@ export async function sync(req, ip) {
     jobs = await collect(d.id, info.app);
   }
   const linked = (await q('SELECT 1 FROM devices WHERE id = $1 AND unlinked IS NULL', [d.id])).length > 0;
-  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN };
+  // The open Mission's brief, its text only when the device does not hold that version yet.
+  const brief = linked ? await work.briefFor(d, info.mission) : null;
+  if (brief && brief.version && brief.version === String(v.brief_have || '')) brief.body = null;
+  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN, brief, said };
 }
 
 // DEVICE: unlinks itself (its owner pressed Unlink on the PC).

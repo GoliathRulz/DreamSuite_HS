@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-bin"
+description = "Enables the mission_bin command without any pre-configured scope."
+commands.allow = ["mission_bin"]
+
+[[permission]]
+identifier = "deny-mission-bin"
+description = "Denies the mission_bin command without any pre-configured scope."
+commands.deny = ["mission_bin"]

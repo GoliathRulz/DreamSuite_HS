@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- report.html - the Admin suite's Reports page: Who's on what across every Mission this person sees, by stage, ready to print or save as PDF from the browser. Read only.
+     Flow: report.js asks web_report and draws one table per Mission; Print calls window.print() and admin.css @media print hides the rest. Works with: web/public/report.js, shell.js, web/server/lib/work.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/report.js" defer></script>
+  <title>DreamSuite Admin suite: Reports</title>
+</head>
+<body data-page="report">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Reports</h1>
+      <p>Who's on what, for every Mission you can see: open work by stage, its owner, where it lives and any handoff waiting. Print it, or save it as a PDF from the print window.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="r-head"><h2>Who's on what</h2>
+      <p class="hint" id="r-at"></p>
+      <p><button type="button" id="r-print">Print or save as PDF</button></p>
+    </section>
+    <div id="r-list"></div>
+    <p class="empty" id="r-none" hidden>No open Missions to report on yet.</p>
+  </main>
+</body>
+</html>

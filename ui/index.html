@@ -89,6 +89,11 @@
       <div class="nav__items nav__solo">
         <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
       </div>
+      <!-- MISSIONS IN THE LEFT BAR (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project from the left
+           bar where they are all listed"; "a way to get to the archives"): missions.js fills it with every active Mission,
+           then Archived and Bin rows. Hidden in the slim menu, where Workspace > Missions stays. -->
+      <button type="button" class="nav__grp nav__msn" aria-expanded="true" aria-controls="grp-msn" data-grp="msn" hidden><span>Missions</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items nav__msn" id="grp-msn" hidden></div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-runs">
         <button type="button" class="nav__b" data-go="runs" data-tone="teal" title="Runs"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v14H4z"/><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span class="nav__l">Runs</span></button>
@@ -977,6 +982,19 @@
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
           <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
+          <!-- ARCHIVE AND THE BIN (Goliath, 2026-12-15; "30-day Bin works"): archived Missions leave the bays but stay whole;
+               only an archived one can be deleted, with its name typed and a 2FA Auth Code, into the Bin for 30 days
+               (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->
+          <details class="card mi-shelf" id="mi-arch" hidden>
+            <summary><h3>Archived Missions (<span id="mi-arch-n">0</span>)</h3></summary>
+            <p class="hint">Archived Missions keep their folder, their rules and their GitHub home. Bring one back to dock it in a bay again. A draft you no longer need can be deleted: it waits in the Bin for 30 days first.</p>
+            <ul class="shelf" id="mi-arch-l"></ul>
+          </details>
+          <details class="card mi-shelf" id="mi-bin" hidden>
+            <summary><h3>Bin (<span id="mi-bin-n">0</span>)</h3></summary>
+            <p class="hint">Deleted Missions wait here for 30 days, then DreamSuite removes them for good. Restore puts one back as an archived Mission.</p>
+            <ul class="shelf" id="mi-bin-l"></ul>
+          </details>
           <!-- WORK ONLY ON THIS PC (Goliath, 2026-12-15): a branch with commits no remote holds, and the owner's own push
                (lib.rs mission_push_branch, the agents' push_branch with the same holds) after a 2FA Auth Code. -->
           <section class="card launch" id="mi-push" aria-labelledby="mi-push-h" role="region" hidden>
