@@ -100,6 +100,8 @@ const got = await p.evaluate(() => {
   document.querySelectorAll('.doc section[id]').forEach((s) => {
     const h = s.querySelector('h2'); titles.push(h ? h.textContent : s.id);
     const body = Array.from(s.querySelectorAll('p, dd, dt, li, blockquote')).map((n) => n.textContent).join(' ').trim();
+    // A lesson step's question (an <h3>) is said aloud in Samantha's lessons too (SamStage.train), so it is recorded.
+    s.querySelectorAll('h3').forEach((h) => { const t = h.textContent.replace(/\s+/g, ' ').trim(); if (t) sentences.add(t); });
     (body.match(/[^.!?]+[.!?]*\s*/g) || [body]).forEach((x) => { const t = x.trim(); if (t) sentences.add(t); });
     if (body.length <= 220 && body) sentences.add(body);
   });

@@ -357,6 +357,16 @@ You can now find any rule or release, keep keys and the screen safe, put the har
 each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check and change on its own screen, send your AI feedback or reviewed changes on a rule, prove one game works on every device, ship a desktop app that only your own key can update, publish a proven release from private to public, share one dictionary with your agents, read the line from anywhere, add VR when you have a headset, and spread the studio over all your screens. Next: the Harness Kit's own guides in a project's `harness/` folder,
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
+## Finished
+
+You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
+each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check
+and change on its own screen, send your AI feedback or reviewed changes on a rule, prove one game works on every device,
+ship a desktop app that only your own key can update, add VR when you have a headset, spread the studio over all your
+screens, give a Mission its own rules, undo a release safely, publish a proven release to its public twin, and follow
+your line from anywhere. Next: the Harness Kit's own guides in a project's `harness/` folder, `HARNESS.md` (how the line
+runs) and `LESSONS.md` (every rule).
+
 ## A note for cloud machines
 
 If you run the samples on a cloud machine instead of your own, the precheck stops and asks you to run it on your own

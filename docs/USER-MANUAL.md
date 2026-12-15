@@ -1,6 +1,6 @@
 # DreamSuite Harness Studio: User's Manual
 
-For version 0.1 (the Phase 1 preview), December 2026. The same text is in the app (Help) and in the PDF
+For version 0.1 (the release candidate for 1.0), December 2026. The same text is in the app (Help) and in the PDF
 `docs/DreamSuite-User-and-Training-Manual.pdf`. The training course with sample projects is
 [TRAINING.md](TRAINING.md).
 
@@ -1308,6 +1308,8 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 | An app update downloads, the app closes and comes back on the old version | Fixed in 0.1.57: the app now stops its Admin and speech engine before handing over to the installer, and the installer stops anything still running from the install folder (left by an older version, or a copy an agent started). If it still happens, close Claude, Codex or Gemini first, then use Check for updates again |
 | An app update downloads, the window closes and nothing else happens | Windows Smart App Control blocked the installer, because test builds are not signed yet. Download the installer from the release page and run it by hand, or wait for signed builds ([code signing policy](CODE-SIGNING-POLICY.md)). Turning Smart App Control off removes a real protection for every program, so leave it on if you can; Microsoft's [Smart App Control FAQ](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) says recent Windows updates let you turn it back on without a reset when optional diagnostic data is on |
 | The first test stops with "Checkout bytes differ from committed line endings" | Fixed in the next build: on Windows, earlier builds wrote mission files with CRLF line endings. The Run the first test step now puts back files whose only change is the line endings before the check (the kit's own repair, which refuses real edits), and new missions carry a `.gitattributes` that keeps LF. Press Try again |
+| Send it up: GitHub does not show your repository to your key | Make a new key with the popup's button, pick the repository under Only select repositories, keep it in your vault (it replaces the old one), press Send it up again |
+| Send it up: a key may not create or update a workflow | The key needs Workflows: Read and write. Make a new key with the popup's button (it fills that in) and keep it in your vault; nothing reached GitHub, so retrying is safe |
 | Drive storage is yellow or red | Under 10% (yellow) or 5% (red) free on the workspace drive: free space or move the workspace |
 
 ## 14. Coming next

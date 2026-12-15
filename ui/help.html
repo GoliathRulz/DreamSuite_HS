@@ -110,17 +110,17 @@
       <section id="m-start" data-words="start begin first open launch welcome overview">
         <h2>Getting started</h2>
         <p>DreamSuite Harness Studio puts the whole Harness Kit on your own computer as one app: the rules, the checks, the lessons and the gate that a team uses to ship software with AI coding agents. You open it like any other app. On its first start it asks where your workspace folder goes and which optional parts you want, then checks every file of the kit it carries, starts the kit's engine and shows you where setup stands.</p>
-        <p>This is the Phase 1 preview. It opens on the setup screen, where <strong>Set it up</strong> does most of the kit's steps for you, and has an encrypted key vault guarded by your authenticator app (Menu, Key vault). Then it shows the delivery line, your gate's health, the kit's release history and every rule in your harness; the optional parts are under Menu, Optional installs. The rest of the setup, the agents and the dashboard arrive in the phases listed under <a href="#h-road">What is coming next</a>.</p>
+        <p>Then the setup wizard opens: six short steps (your key vault, your project, your Admin, your AI helpers, GitHub, and GitHub's settings), where the app does the work and you type 2FA Auth Codes and press GitHub's own buttons. After that the studio opens: your Missions, the delivery line, runs, checks, your gate's health, the rules, the Team board, your keys and agents, backups and this help with Samantha. The optional parts are under Menu, Optional installs. What is built and what is still to come is under <a href="#h-road">What is coming next</a>.</p>
       </section>
 
       <section id="m-install" data-words="install installer setup windows smartscreen unsigned run anyway download exe nsis">
         <h2>Installing on Windows</h2>
         <ol class="steps-list">
-          <li>Run the installer (<code>DreamSuite Harness Studio_0.1.0_x64-setup.exe</code>). It installs for your Windows account only, so it needs no administrator rights.</li>
+          <li>Download the installer from the release page on GitHub (<code>DreamSuite Harness Studio_0.1.N_x64-setup.exe</code>, where N is the build number) and run it. It installs for your Windows account only, so it needs no administrator rights.</li>
           <li>Test builds are not yet signed, so Windows SmartScreen may say it protected your PC. Choose <strong>More info</strong>, check the name, then <strong>Run anyway</strong>. Signed builds come before the public release.</li>
           <li>Open <strong>DreamSuite Harness Studio</strong> from the Start menu. The first start takes a few seconds while the kit is checked.</li>
         </ol>
-        <p class="note">macOS and Linux builds are Proposed for Phase 5.</p>
+        <p class="note">Only Windows builds exist today; macOS and Linux builds are planned for Phase 5.</p>
       </section>
 
       <section id="m-wizard" data-words="tour tours walkthroughs voice getting started agent management line self-correction human in the loop demo walkthrough first load pretend sample setup wizard required popup steps vault set it all up admin owner connect agents github repository first push runner key harness_key secrets labels branches variables start claude mission project instructions copy">
@@ -128,7 +128,7 @@
         <div class="in-short"><strong>In short</strong><ul><li>The first time, Samantha and the robot show you around the real screens with a pretend project.</li><li>Four more walkthroughs (Getting started, Agent management, The line, Self-correction and you) are in the Menu.</li><li>Then the setup wizard does the setup for you; you only make the vault, type codes and press GitHub's buttons.</li><li>It stays in front of the app until setup is done.</li></ul></div>
         <p><strong>The tour.</strong> On the first start, after the workspace and optional parts questions, the app fills its real screens with a pretend project and walks you through them: the hangar, runs, the line, suites, speed, the Team board, channels, the Reactor and the key vault. A DEMO ribbon stays on top and nothing you press changes anything. Samantha reads each stop aloud in her own voice; <strong>Voice: on</strong> on the tour card turns it off.</p>
         <p><strong>Walkthroughs with Samantha.</strong> Four more tours, each on the real screens with pretend data, open from the top <strong>Menu</strong>, Walkthroughs with Samantha, or from here: <a href="index.html?tour=start">Getting started</a> (from a fresh install to your first Mission running with Claude), <a href="index.html?tour=agents">Agent management</a> (connecting your agents, what they may do and how you talk with them), <a href="index.html?tour=line">The line</a> (how a change travels from your computer to live) and <a href="index.html?tour=loop">Self-correction and you</a> (what the harness fixes by itself and what always waits for you). The grand tour is there too. A watched one is marked in the list.</p>
-        <p><strong>The setup wizard</strong> has six steps, and each ends with a Next button once its work is done. First your key vault: a passphrase and an authenticator app on your phone. Then Set it all up for me: one 2FA Auth Code and the app installs the kit, makes your project and runs a first proof. Before it starts, the page checks this computer (Git, the workspace, free space, OneDrive, long paths), each gap with its fix; Install Git for me installs Git with Windows' own winget. While it runs, a bar and a line show what runs now. If a step fails, the app tries the fixes it knows first, keeps every step that passed, and offers Copy the details; when only the proof is left, Use DreamSuite now, run the proof later lets you in, and the proof waits on Home until it passes. Then your Admin: the app makes its owner and keeps it in your vault, with nothing to type. While setup runs, the code box and button step aside. Then your AI helpers: each one found has its own code box beside its Connect button, because every connect takes a fresh code; once connected, the button becomes Test and the result shows below. Then Put it on GitHub, one part at a time: the app opens GitHub's new repository page already filled in, keeps your GitHub key in the vault and sends your project up into the new empty repository. Last, GitHub settings, one at a time: the app opens each of GitHub's four settings pages for you, and Done, next moves on. AI roles are optional.</p>
+        <p><strong>The setup wizard</strong> has six steps, and each ends with a Next button once its work is done. First your key vault: a passphrase and an authenticator app on your phone. Then Set it all up for me: one 2FA Auth Code and the app installs the kit, makes your project and runs a first proof. Before it starts, the page checks this computer (Git, the workspace, free space, OneDrive, long paths), each gap with its fix; Install Git for me installs Git with Windows' own winget. While it runs, a bar and a line show what runs now. If a step fails, the app tries the fixes it knows first, keeps every step that passed, and offers Copy the details; when only the proof is left, Use DreamSuite now, run the proof later lets you in, and the proof waits on Home until it passes. Then your Admin: the app makes its owner and keeps it in your vault, with nothing to type. While setup runs, the code box and button step aside. Then your AI helpers: each one found has its own code box beside its Connect button, because every connect takes a fresh code; once connected, the button becomes Test and the result shows below. Then Put it on GitHub, one part at a time: the app opens GitHub's new repository page and its new key page already filled in, keeps your GitHub key in the vault and sends your project up into the new empty repository. If GitHub refuses the key (it cannot see the repository, lacks the Workflows permission or has run out), a popup says what to do and the key part opens again. Last, GitHub settings, one at a time: sending your project up also makes the ready-for-ci label, the runner key is copied for you the moment it is made, the app opens each GitHub page you need, and Done, next moves on. AI roles are optional.</p>
         <p><strong>Before setup, the app updates itself.</strong> At every start while setup is not finished, a box says <em>Updating before setup</em>: the app installs the newest signed Amazing3D rules and common rules, then its own newest signed build, and restarts on it. Anything broken in an older build is fixed before you begin. Nothing unsigned installs; with self-patching turned off in Security this step is skipped, and with no connection setup goes ahead anyway.</p>
         <p><strong>Close for now and Play the demo.</strong> The setup popup has <strong>Close for now</strong> (or press Esc) and <strong>Play the demo</strong> at its top right; the Setup screen has Play the demo too. While setup is not finished, only Home (its Updates card), Setup, Settings and Help show; <strong>Finish setup</strong> in the toolbar brings the popup back, and it opens again at the next start. The demo runs on pretend data at any time, and setup is waiting when it ends.</p>
         <p><strong>Starting Claude on a Mission.</strong> A Mission is like a Project in Claude. On its bay in the hangar, press Start Claude: copy the instructions into a new Claude Project with the Mission's name, or open its folder in Claude Code and paste them as your first message. Claude then reads the Mission's rules first and asks DreamSuite whenever it needs a key. An agent can also ask for a brand new Mission; it is made only after your 2FA Auth Code.</p>
@@ -255,7 +255,7 @@
         <h2>The setup screen</h2>
         <div class="in-short"><strong>In short</strong><ul><li>Setup lists the kit's steps and shows one button for the next thing to do.</li><li>Let the app do it: type your 2FA Auth Code and press Set it up.</li><li>Pick how to run your project locally; it only listens on this computer.</li></ul></div>
         <p>The setup screen shows the kit's version (checked), the bundled Node version, your workspace folder and each of the kit's setup steps with a state: <strong>todo</strong> (not done yet), <strong>done</strong> or <strong>later</strong> (waits for an earlier step), with a bar for how many are done. Steps still to do come first; the done ones fold into one line that opens to show them. Under the bar, one button names the next thing to do from where setup stands: make or unlock the key vault, go to Set it up, or show how to do a step the app cannot do yet. After the vault opens you come straight back, and your answers stay. The answers are filled in for you (the mission's name, branch main, checks on GitHub's machines, the proof on), so a fresh install only asks for your 2FA Auth Code; open the answers line to change any of them. If your workspace is inside OneDrive, setup says so and offers another folder: OneDrive syncs every file git writes, which can cause sync conflicts. <strong>Check again</strong> asks the engine once more. When every step is done the studio opens by itself; reopen setup any time from the Menu.</p>
-        <p><strong>Let the app do it:</strong> give a project name, the main branch, an optional production marker (the variable that is only set on your live server, so the harness refuses to run there) and where the checks run, type your 2FA Auth Code and press <strong>Set it up</strong>. When no mission is picked yet, the app first makes one named after your project, a folder of its own inside projects (so every mission keeps its own repository and the projects folder itself never becomes one), and picks it. Then it makes that folder a new git repository (Git must be installed), installs the kit, names the project, turns on the Admin's ready tiles, records where the checks run and runs the kit's own selftest. Each step's outcome is listed underneath. It needs your key vault open first, because the code it asks for is the vault's. The owner, the AI roles and GitHub's settings are still done by hand for now; the app takes them on later in Phase 1, so <strong>Open the studio anyway (preview)</strong> lets you in meanwhile. If the engine could not start, the reason shows in red and the setup screen stays.</p>
+        <p><strong>Let the app do it:</strong> give a project name, the main branch, an optional production marker (the variable that is only set on your live server, so the harness refuses to run there) and where the checks run, type your 2FA Auth Code and press <strong>Set it up</strong>. When no mission is picked yet, the app first makes one named after your project, a folder of its own inside projects (so every mission keeps its own repository and the projects folder itself never becomes one), and picks it. Then it makes that folder a new git repository (Git must be installed), installs the kit, names the project, turns on the Admin's ready tiles, records where the checks run and runs the kit's own selftest. Each step's outcome is listed underneath. It needs your key vault open first, because the code it asks for is the vault's. The owner, your AI helpers and GitHub's settings are done in the setup wizard (see <a href="#m-wizard">The setup wizard</a>); <strong>Open the studio anyway (preview)</strong> lets you in before they are all done. If the engine could not start, the reason shows in red and the setup screen stays.</p>
         <p><strong>How will you run it locally?</strong> Under the steps, pick a web server for trying your project on this computer, and a port from 1024 to 65535, then press <strong>Set it up</strong>. Everything is reachable from this computer only (127.0.0.1), and the app never changes a web server you already have. <strong>Node.js</strong> is recommended: the app writes a small, safe server script, serve.mjs, into your project and an npm script, so you start it with npm run serve. It serves your built site, answers only GET and HEAD, lists no folders and never serves hidden files or node_modules. <strong>Your framework's dev server</strong> adds an npm script that starts Vite, Next.js, Astro or Angular on 127.0.0.1 with live reload. <strong>Apache</strong> and <strong>nginx</strong> get a ready config file in the project's .harness-local folder; its first lines say the one line you add to your server's own config yourself. If your project already has its own serve script, the app uses serve:local and leaves yours alone.</p>
       </section>
 
@@ -607,13 +607,15 @@
         <p>A Mission with a Cargo.toml is a Rust Mission: its crew's Build and Test agents may run <code>cargo build</code>, <code>check</code>, <code>test</code>, <code>fmt</code> and <code>clippy</code>, and nothing else of Cargo's.</p>
       </section>
 
-      <section id="m-trouble" data-words="trouble problem error fix stopped does not match manifest cannot find folder missing node blank">
+      <section id="m-trouble" data-words="trouble problem error fix stopped does not match manifest cannot find folder missing node blank github key token workflow push">
         <h2>Troubleshooting</h2>
         <dl class="defs">
           <dt>"... does not match the kit's manifest"</dt><dd>A kit file was changed after the app was installed. Nothing ran. Reinstall the app from the installer you trust.</dd>
           <dt>"cannot find the app's resources" or the Node path is missing</dt><dd>The install is incomplete. Reinstall.</dd>
           <dt>The engine shows Stopped with no other words</dt><dd>Choose Check again. If it stays stopped, note the red message and reinstall.</dd>
           <dt>Windows SmartScreen blocks the installer</dt><dd>See <a href="#m-install">Installing on Windows</a>: test builds are not signed yet.</dd>
+          <dt>Send it up says GitHub does not show your repository to your key</dt><dd>The key was made before the repository existed, or without it. Make a new key with the button the popup shows, pick your repository under Only select repositories, and keep it in your vault: it replaces the old one. Then press Send it up again.</dd>
+          <dt>Send it up says a key may not create or update a workflow</dt><dd>Your project has GitHub workflow files, and the key needs the Workflows permission. Make a new key with the popup's button (it fills in Contents, Pull requests and Workflows) and keep it in your vault. Nothing reached GitHub, so pressing Send it up again is safe.</dd>
         </dl>
       </section>
 
@@ -626,7 +628,7 @@
 
       <section id="h-agents" data-words="agents claude code codex lm studio local model mcp connect ai">
         <h2>Which AI agents can I use?</h2>
-        <p>Claude Code, Codex and a local model in LM Studio, all through one connection point the app guards (the Model Context Protocol, which all three support). The agent asks; the app decides what is allowed and holds the rules. This is Proposed for Phase 2.</p>
+        <p>Claude Code, Codex, Antigravity CLI, a local model in LM Studio and the Claude desktop app, all through one connection point the app guards (the Model Context Protocol, which all of them support). Connect each one on Keys and vault (or in the setup wizard) with a 2FA Auth Code. The agent asks; the app decides what is allowed, holds the rules and never shows the agent a key.</p>
       </section>
 
       <section id="h-samantha" data-words="samantha chat chatbot assistant guide ask question talk help bot stage weather forecast map ten day 10 day moon phase town project status">
@@ -644,7 +646,7 @@
 
       <section id="h-free" data-words="free cost price open source licence license pay">
         <h2>Is it free?</h2>
-        <p>Yes. The app and every part it carries will be released as open source, free to use and to read. The licence is still to be picked.</p>
+        <p>Yes. The app is open source under the Apache License 2.0, free to use and to read, and every part it carries is open source too.</p>
       </section>
 
       <section id="h-road" data-words="roadmap phases coming next future plan when">
@@ -652,7 +654,7 @@
         <figure class="fig">
           <svg viewBox="0 0 760 120" role="img" aria-labelledby="f2t"><title id="f2t">The seven phases: 0 first window, 1 vault and setup, 2 agents and dashboard, 3 hosts and add-ons, 4 Amazing3D studio, 5 hardening and release, 6 our own line moves in</title>
             <path class="edge" d="M40 40H720"/>
-            <g class="ph" data-step="step-phase-0"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph now" data-step="step-phase-1"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph" data-step="step-phase-2"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph" data-step="step-phase-3"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph" data-step="step-phase-4"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph" data-step="step-phase-5"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph" data-step="step-phase-6"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
+            <g class="ph" data-step="step-phase-0"><circle cx="40" cy="40" r="18"/><text x="40" y="46">0</text></g><g class="ph" data-step="step-phase-1"><circle cx="153" cy="40" r="18"/><text x="153" y="46">1</text></g><g class="ph" data-step="step-phase-2"><circle cx="266" cy="40" r="18"/><text x="266" y="46">2</text></g><g class="ph" data-step="step-phase-3"><circle cx="379" cy="40" r="18"/><text x="379" y="46">3</text></g><g class="ph" data-step="step-phase-4"><circle cx="492" cy="40" r="18"/><text x="492" y="46">4</text></g><g class="ph now" data-step="step-phase-5"><circle cx="605" cy="40" r="18"/><text x="605" y="46">5</text></g><g class="ph" data-step="step-phase-6"><circle cx="720" cy="40" r="18"/><text x="720" y="46">6</text></g>
             <text class="cap" x="40" y="86">First</text><text class="cap" x="40" y="104">window</text>
             <text class="cap" x="153" y="86">Vault,</text><text class="cap" x="153" y="104">setup</text>
             <text class="cap" x="266" y="86">Agents,</text><text class="cap" x="266" y="104">dashboard</text>
@@ -661,9 +663,9 @@
             <text class="cap" x="605" y="86">Hardening,</text><text class="cap" x="605" y="104">release</text>
             <text class="cap" x="712" y="86">Own line</text><text class="cap" x="712" y="104">moves in</text>
           </svg>
-          <figcaption>Phase 0 is built; Phase 1 is this preview. Each later phase is finished only when its own test passes.</figcaption>
+          <figcaption>Phases 0, 1, 2 and 4 are built, Phase 3 in part; Phase 5 is under way. Each phase is finished only when its own test passes.</figcaption>
         </figure>
-        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet). Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D, the VR test yard and the Rules studio are built now (0.1.52).</p>
+        <p><strong>Planned for the studio</strong> (asked for by the owner; not built yet). Runs, The line, Suites, Speed, Team board, Channels, Reactor, Amazing3D, the VR test yard and the Rules studio are built now.</p>
         <ul>
           <li>VR: the app noticing a connected headset and showing the VR switch up front, and later a room-scale view through Meta Horizon Link.</li>
         </ul>
@@ -783,37 +785,37 @@
 
       <section id="step-phase-1" data-words="phase 1 one vault setup two factor authenticator workspace optional installs preview">
         <h2>Phase 1: vault and setup</h2>
-        <p>In progress (this preview). The key vault, two-factor codes, choosing your workspace and optional parts, and the app doing setup for you.</p>
-        <p>Built so far: the vault (Argon2id and AES-256-GCM, opened with your passphrase and a code from your authenticator app), Let the app do it for the kit's setup steps, the workspace picker, Optional installs, Gate health and this help with Samantha. Still owed in Phase 1: the owner, AI roles and GitHub sign-in done for you, the vault handing keys to setup steps (never to agents), Windows Hello, a signed kit fingerprint list and an audit log of sensitive actions.</p>
+        <p>Built. The key vault, two-factor codes, choosing your workspace and optional parts, and the app doing setup for you.</p>
+        <p>Built: the vault (Argon2id and AES-256-GCM, opened with your passphrase or Windows Hello and a code from your authenticator app, with recovery codes), the six-step setup wizard (the kit's setup, your Admin's owner, your AI helpers and GitHub done for you), the workspace picker, Optional installs, Gate health, the record of every 2FA approval and of every key job, and this help with Samantha.</p>
       </section>
 
       <section id="step-phase-2" data-words="phase 2 two agents dashboard mcp claude codex lm studio live run view rules studio context uploads">
         <h2>Phase 2: agents and dashboard</h2>
-        <p>Proposed. Your AI agents connect to the app, and the dashboard shows their work live.</p>
-        <p>Claude Code, Codex and a local model in LM Studio all connect through one guarded connection point (the Model Context Protocol). Planned with it: a live run view that streams each run with its rules checked on your machine, a rules studio (browse the rules, send feedback on one to your AI, or change it as a reviewed change; loosening a rule needs the owner's OK), project context uploads that your AI turns into documents you approve before agents use them, and a Runs page with every run's record and log.</p>
+        <p>Built. Your AI agents connect to the app, and the dashboard shows their work.</p>
+        <p>Claude Code, Codex, Antigravity CLI, LM Studio and the Claude desktop app connect through one guarded connection point (the Model Context Protocol). Built with it: Runs (every run's record and its failed checks), The line, Suites, Speed, the Team board, the Rules studio (browse the rules, send feedback on one to your AI, or change it as a reviewed change; loosening a rule needs the owner's OK) and Mission rules. Still to come: project context uploads that your AI turns into documents you approve before agents use them.</p>
       </section>
 
       <section id="step-phase-3" data-words="phase 3 three hosts add-ons render resend github deploy hosting">
         <h2>Phase 3: hosts and add-ons</h2>
-        <p>Proposed. Where your project goes live, and the optional services it can use.</p>
-        <p>Render comes set up ready to pick, with other hosts as options, and the optional parts you ticked under Optional installs (such as email through Resend) install here. Each one installs only when you switch it on, and its keys go into the vault.</p>
+        <p>In part. Where your project goes live, and the optional services it can use.</p>
+        <p>Built: Render deploys through its deploy hook and Resend sends a test email, each as a key job your agents can ask for and you approve with a code, with the keys in the vault; the live site watch checks your site after a deploy; optional parts install only when you switch them on. Still to come: other hosts as ready options beside Render.</p>
       </section>
 
       <section id="step-phase-4" data-words="phase 4 four amazing3d studio design models desktop">
         <h2>Phase 4: Amazing3D studio</h2>
-        <p>Proposed, and optional. The Amazing3D design studio inside the app, for people who switch it on.</p>
+        <p>Built, and optional. The Amazing3D design studio inside the app, for people who switch it on.</p>
         <p>It is the same studio the kit carries, run on your own machine: models are built and checked locally, with no jobs server. Nothing about it installs unless you tick it.</p>
       </section>
 
       <section id="step-phase-5" data-words="phase 5 five hardening release signing signpath updates macos linux open source public">
         <h2>Phase 5: hardening and release</h2>
-        <p>Proposed. The public, open source release: signed builds, signed automatic updates and a security review.</p>
-        <p>Builds are to be signed through the SignPath Foundation's free signing for open source projects, so Windows trusts the installer; until then test builds are unsigned. The app will only take an update that carries its publisher's signature. macOS and Linux builds are planned here too.</p>
+        <p>Under way. The public, open source release: signed builds, signed automatic updates and a security review.</p>
+        <p>Done so far: security reviews of every command, the vault and the agents' connection, a keyboard and accessibility check of every screen, and content updates (the kit, Amazing3D, the rules) that install only when signed. Still to come: installers signed through the SignPath Foundation's free signing for open source projects, so Windows trusts them (until then builds are unsigned), and macOS and Linux builds.</p>
       </section>
 
       <section id="step-phase-6" data-words="phase 6 six own line moves in migration tower side by side switch retire">
         <h2>Phase 6: our own line moves in</h2>
-        <p>Proposed, and last. The line this app came from moves onto the app itself, carefully.</p>
+        <p>Not started, and last. The line this app came from moves onto the app itself, carefully.</p>
         <p>The plan: run the app's line beside the current one and watch it for 7 days, switch only on the owner's word, and retire the old setup 14 days after the switch. Nothing of the old line is removed until the new one has proved itself.</p>
       </section>
 

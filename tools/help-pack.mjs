@@ -16,7 +16,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(ROOT, 'ui', 'help.html'), 'utf8').replace(/\r\n/g, '\n');
 const main = html.slice(html.indexOf('<main class="doc">'), html.indexOf('</main>'));
 const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
-const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, (e) => ENT[e] || ' ').replace(/\s+/g, ' ').trim();
+// Inline tags go without a space (as the page's own text reads, "Clean up now, the"), so Samantha's lesson steps
+// match the sentences her voice was recorded from; block tags still part words.
+const INLINE = /<\/?(?:strong|em|b|i|code|a|span|kbd|abbr|small|sup|sub|mark|q|cite|dfn|var|samp|u|s|time)\b[^>]*>/gi;
+const text = (s) => s.replace(INLINE, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, (e) => ENT[e] || ' ').replace(/\s+/g, ' ').trim();
 const entries = [];
 for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/section>/g)) {
   const words = (/data-words="([^"]*)"/.exec(m[2]) || [, ''])[1];

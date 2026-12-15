@@ -189,6 +189,76 @@ async function dialogs(browser) {
   return faults;
 }
 
+// KEYBOARD (Goliath, 2026-12-14: "accessibility with keyboard and mouse"): on every menu screen, with the full data,
+// Tab from the screen's menu button must reach every control the screen shows, each with a visible focus mark, and
+// leave the screen again (no trap); the menu buttons open their screen with Enter. Every dialog keeps Tab inside it
+// and closes with Esc, unless it is one that must not (KEEP_OPEN, each with its reason).
+const KEEP_OPEN = {};
+// Lists the focusable controls a screen shows, and the ones Tab reached, from inside the page.
+function focusables(sel) {
+  const root = document.querySelector(sel); if (!root) return [];
+  const shown = (el) => !el.hidden && el.checkVisibility({ checkVisibilityCSS: true }) && el.getClientRects().length > 0 && !el.closest('[inert],[hidden],details:not([open]) > :not(summary)');
+  return [...root.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex]')]
+    .filter((el) => shown(el) && !el.disabled && el.tabIndex >= 0);
+}
+// Works every screen and dialog by keyboard alone and returns its faults.
+async function keyboard(browser, data) {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  await page.route(ORIGIN + '/**', serve);
+  await page.addInitScript(bridge, data);
+  await page.goto(ORIGIN + '/index.html');
+  await page.waitForTimeout(1200);
+  const faults = [];
+  // Only the menu buttons a person can see (VR's stay hidden until VR is added).
+  const views = await page.$$eval('.nav__b[data-go]', (bs) => bs.filter((b) => b.checkVisibility()).map((b) => b.dataset.go));
+  for (const view of views) {
+    // Opens the screen from the keyboard: focus its menu button and press Enter.
+    await page.evaluate((v) => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.nav__grp[aria-expanded="false"]').forEach((g) => g.click()); document.querySelector('.nav__b[data-go="' + v + '"]').focus(); }, view);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    const opened = await page.evaluate((v) => { const s = document.querySelector('.view[data-view="' + v + '"]'); return !!s && !s.hidden && s.getClientRects().length > 0; }, view);
+    if (!opened) { faults.push('keyboard/' + view + ': Enter on its menu button did not open it'); continue; }
+    const sel = '.view[data-view="' + view + '"]';
+    const want = await page.evaluate(([f, sel]) => { const fn = new Function('return ' + f)(); const list = fn(sel); list.forEach((el, i) => el.setAttribute('data-kb', String(i))); return list.length; }, [focusables.toString(), sel]);
+    await page.evaluate((v) => document.querySelector('.nav__b[data-go="' + v + '"]').focus(), view);
+    const reached = new Set(); const noMark = new Set(); let left = false;
+    for (let i = 0; i < want + 60 && i < 400; i++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate((sel) => {
+        const a = document.activeElement; if (!a || a === document.body) return { out: true };
+        const inside = !!a.closest(sel);
+                const ring = (e) => { const c = getComputedStyle(e); return (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || (c.boxShadow && c.boxShadow !== 'none'); };
+        // A search box draws its ring on the box around it (:focus-within), so its holder counts too.
+        const mark = ring(a) || (a.parentElement && a.parentElement.matches(':focus-within') && ring(a.parentElement));
+        return { inside, kb: a.getAttribute('data-kb'), mark, name: (a.id || a.getAttribute('aria-label') || (a.innerText || '').trim().slice(0, 30) || a.tagName.toLowerCase()) };
+      }, sel);
+      if (r.out || (!r.inside && reached.size)) { left = true; break; }
+      if (r.kb != null) { reached.add(r.kb); if (!r.mark) noMark.add(r.name); }
+    }
+    // A radio group is one Tab stop (the arrows move inside it, as browsers do), so one radio reached covers its group.
+    const missed = await page.evaluate((reached) => [...document.querySelectorAll('[data-kb]')].filter((el) => !reached.includes(el.getAttribute('data-kb'))
+      && !(el.type === 'radio' && el.name && [...document.querySelectorAll('input[type=radio][name="' + el.name + '"][data-kb]')].some((r) => reached.includes(r.getAttribute('data-kb'))))).map((el) => el.id || el.getAttribute('aria-label') || (el.innerText || '').trim().slice(0, 30) || el.tagName.toLowerCase()), [...reached]);
+    await page.evaluate(() => document.querySelectorAll('[data-kb]').forEach((el) => el.removeAttribute('data-kb')));
+    if (missed.length) faults.push('keyboard/' + view + ': Tab never reaches ' + [...new Set(missed)].slice(0, 6).join(', ') + (missed.length > 6 ? ' (and ' + (missed.length - 6) + ' more)' : ''));
+    if (noMark.size) faults.push('keyboard/' + view + ': no visible focus mark on ' + [...noMark].slice(0, 6).join(', '));
+    if (!left && want) faults.push('keyboard/' + view + ': Tab never leaves the screen (a trap)');
+  }
+  // Dialogs: Tab stays inside, Esc closes.
+  for (const id of await page.$$eval('dialog[id]', (d) => d.map((x) => x.id))) {
+    const r = await page.evaluate((id) => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const d = document.getElementById(id); try { d.showModal(); } catch (e) { return 'cannot open'; } return ''; }, id);
+    if (r) continue;
+    let outside = false;
+    for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); if (await page.evaluate((id) => { const a = document.activeElement; return !!a && a !== document.body && !a.closest('#' + id); }, id)) { outside = true; break; } }
+    if (outside) faults.push('keyboard/dialog ' + id + ': Tab leaves the open dialog');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+    const still = await page.evaluate((id) => document.getElementById(id).open, id);
+    if (still && !KEEP_OPEN[id]) faults.push('keyboard/dialog ' + id + ': Esc does not close it');
+    await page.evaluate((id) => { const d = document.getElementById(id); if (d.open) d.close(); }, id);
+  }
+  await page.close();
+  return faults;
+}
+
 // Runs the whole sweep and reports.
 async function main() {
   const o = options(process.argv.slice(2));
@@ -205,6 +275,7 @@ async function main() {
     }
     faults = faults.concat(await pops(browser, full));
     faults = faults.concat(await dialogs(browser));
+    faults = faults.concat(await keyboard(browser, full));
   } finally { await browser.close(); }
   const secs = Math.round((Date.now() - started) / 1000);
   if (faults.length) {
@@ -212,7 +283,7 @@ async function main() {
     for (const f of faults) console.error('  ' + f);
     process.exit(1);
   }
-  console.log('screen test: every screen passed, empty and full, at ' + SIZES.map((s) => s.width + 'x' + s.height).join(' and ') + ', plus ' + POPS.length + ' pop-out windows and every dialog, with no accessibility violations (WCAG A and AA, axe-core) (' + secs + ' s)');
+  console.log('screen test: every screen passed, empty and full, at ' + SIZES.map((s) => s.width + 'x' + s.height).join(' and ') + ', plus ' + POPS.length + ' pop-out windows and every dialog, with no accessibility violations (WCAG A and AA, axe-core) and every screen and dialog worked by keyboard (' + secs + ' s)');
 }
 
 main().catch((e) => { console.error('screen test: ' + (e && e.stack || e)); process.exit(1); });

@@ -35,7 +35,7 @@ Needs Rust 1.92+, Node 20+ and, on Linux, the WebKitGTK 4.1 development packages
 npm ci
 npm run kit:sync           # copy the kit from a Shadows_of_the_Corn checkout beside this one, with its manifest
 npm run node:fetch         # download the pinned Node for this machine, checked against nodejs.org's SHA-256
-npm test                   # the Rust tests
+npm test                   # packs, code docs, screen + keyboard test, lessons test, wizard walks, Rust tests
 npm run dev                # run the app
 npm run build              # the installer (unsigned until signing is set up, docs/PHASE-0.md)
 ```

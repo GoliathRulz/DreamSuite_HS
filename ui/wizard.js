@@ -22,6 +22,9 @@
   ];
   let dlg = null; let body = null; let rail = null; let steps = []; let busy = false; let agentsSeen = false;
   let ownerTried = false; let shown = null; let closed = false;
+  // True while a finished page waits for its Next: the app's status reads then leave it as it is, so the results stay
+  // on screen until the person presses Next (they used to jump to the next page by themselves).
+  let holding = false;
   // Set when GitHub says the saved key cannot see the repository: the key part opens again to take a new one.
   let keyRedo = false;
 
@@ -107,6 +110,7 @@
   // A Next button once a page's work is done (Goliath, 2026-12-14: "shouldn't there be a Next button?"): it takes the
   // owner to the next page with work left. Pages never jump on their own, so the results stay readable first.
   function nextRow(label) {
+    holding = true;
     const row = el('div', 'about__actions wiz__next');
     const b = btn(label, 'go', () => { if (!busy) show(); });
     row.append(b); body.append(row); b.focus();
@@ -522,6 +526,7 @@
   // Picks the first page with work left and draws it.
   async function show() {
     if (!dlg) make();
+    holding = false;
     watchVault();
     let now = null;
     for (const p of PAGES) { if (await pageLeft(p.id)) { now = p.id; break; } }
@@ -542,6 +547,7 @@
     steps = Array.isArray(list) ? list : [];
     if (allDone() && !(dlg && dlg.open)) return;
     if (busy || closed) return;
+    if (holding && dlg && dlg.open) return;
     // The first load shows the demo tour first; it reloads the page at its end and the wizard opens then.
     if (window.Tour && (window.Tour.active() || window.Tour.wanted())) { if (!window.Tour.active()) window.Tour.start(); return; }
     show();
