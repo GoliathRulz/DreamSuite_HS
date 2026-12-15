@@ -3,8 +3,8 @@
 // IS a DreamSuite vault: signing in opens that person's vault with their passphrase and a 2FA Auth Code (Argon2id,
 // AES-256-GCM, RFC 6238, the desktop core's own code), and signing out, 30 quiet minutes or 12 hours close it again.
 // Open vaults live only in this process's memory, so a restart signs everyone out.
-// A lost authenticator is set up again with the passphrase and one recovery code (recoverStart); the owner lists people
-// and removes or lets back in a member (people, personSet); each person manages their own account (account, recoveryNew,
+// A lost authenticator is set up again with the passphrase and one recovery code (recoverStart); the Owner and Admins
+// list people, remove or let them back in and change their role (people, personSet, roleSet; lib/roles.mjs decides); each person manages their own account (account, recoveryNew,
 // passChange, signOutAll).
 // Flow: routes.mjs calls setupStart, inviteMake/inviteStart, recoverStart, confirm, signIn, signOut and session();
 // every call is written to the audit table (lib/audit.mjs).
@@ -15,6 +15,7 @@ import path from 'node:path';
 import { q } from './db.mjs';
 import { vaultFor, validId } from './core.mjs';
 import { log } from './audit.mjs';
+import { need, mayHandle, ROLES, GIVEN } from './roles.mjs';
 
 // A random id: 16 bytes as hex (accounts) or 32 bytes base64url (sessions, invites, setup).
 const hex = (n) => crypto.randomBytes(n).toString('hex');
@@ -174,27 +175,33 @@ export async function confirm(config, { pending: pid, code }, ip) {
   return begin({ id: p.id, name: p.name, role: p.role }, p.vault, ip);
 }
 
-// The owner makes an invite with a fresh 2FA Auth Code: a link that works once, for 72 hours.
-export async function inviteMake(config, s, code, ip) {
-  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can invite people.'), { status: 403 });
+// The Owner or an Admin makes an invite for one role with a fresh 2FA Auth Code: a link that works once, for 72
+// hours. An Admin invites only the roles below Admin.
+export async function inviteMake(config, s, { code, role }, ip) {
+  need(s, 'people_manage');
+  const r = String(role || 'power');
+  if (!GIVEN.includes(r)) throw Object.assign(new Error('Pick a role for the invite.'), { status: 400 });
+  if (!mayHandle(s, r)) throw Object.assign(new Error('Only the Owner invites Admins.'), { status: 403 });
   s.vault.stepUp(String(code || ''), 'web_invite');
   const t = token();
-  await q("INSERT INTO invites (token_hash, made_by, expires) VALUES ($1, $2, now() + interval '72 hours')", [hash(t), s.id]);
-  await log(s.id, 'invite made', true, '', ip);
-  return { link: config.origin + '/web/invite.html#' + t, hours: 72 };
+  await q("INSERT INTO invites (token_hash, made_by, expires, role) VALUES ($1, $2, now() + interval '72 hours', $3)", [hash(t), s.id, r]);
+  await log(s.id, 'invite made', true, ROLES[r], ip);
+  return { link: config.origin + '/web/invite.html#' + t, hours: 72, role: r };
 }
 
 // An invitee's step 1: a live invite link, a name and a passphrase; returns the authenticator to scan, once.
 export async function inviteStart(config, { invite, name, pass }, ip) {
   await gate('ip:' + ip);
   const h = hash(String(invite || ''));
-  const r = await q('SELECT 1 FROM invites WHERE token_hash = $1 AND used IS NULL AND expires > now()', [h]);
+  const r = await q('SELECT role FROM invites WHERE token_hash = $1 AND used IS NULL AND expires > now()', [h]);
   if (!r.length) { await failed('ip:' + ip); throw Object.assign(new Error('That invite was already used or has run out. Ask the owner for a new one.'), { status: 410 }); }
-  return enrol(config, 'member', { name, pass }, h);
+  return enrol(config, r[0].role, { name, pass }, h);
 }
 
-// Closes every session of one account (removed, new authenticator, Sign out everywhere).
+// Closes every session of one account (removed, new role, new authenticator, Sign out everywhere).
 async function endAccount(id, why) { for (const [h, s] of sessions) if (s.id === id) await end(h, why); }
+// Closes every session of one role (a switch for that role changed), so nobody keeps the old switches.
+export async function endRole(role, why) { for (const [h, s] of sessions) if (s.role === role) await end(h, why); }
 
 // Lost authenticator, step 1: name, passphrase and one unused recovery code start a new authenticator set-up for that
 // vault (new secret and new recovery codes, shown once). Step 2 is confirm(). Every refusal reads the same.
@@ -212,36 +219,70 @@ export async function recoverStart(config, { name, pass, recovery }, ip) {
   return { pending: pid, secret: en.secret, uri: en.uri, qr: en.qr, qr_size: en.qr_size, recovery: en.recovery };
 }
 
-// OWNER: everyone who has an account, with whether they are signed in now, and the open invites.
+// OWNER AND ADMINS (people_view): everyone who has an account, with role, whether they are signed in now and their
+// last sign-in, and the open invites.
 export async function people(s) {
-  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner sees everyone.'), { status: 403 });
+  need(s, 'people_view');
   const on = new Set([...sessions.values()].map((x) => x.id));
-  const rows = await q("SELECT a.id, a.name, a.role, a.created, a.disabled, (SELECT max(created) FROM sessions WHERE account = a.id) AS last FROM accounts a ORDER BY a.role DESC, a.name");
+  const rows = await q("SELECT a.id, a.name, a.role, a.created, a.disabled, (SELECT max(created) FROM sessions WHERE account = a.id) AS last FROM accounts a ORDER BY array_position(ARRAY['owner','admin','lead','power','viewer','client'], a.role), a.name");
   const inv = await q('SELECT count(*)::int AS n FROM invites WHERE used IS NULL AND expires > now()');
-  return { people: rows.map((r) => ({ id: r.id, name: r.name, role: r.role, created: r.created, removed: r.disabled, last: r.last, on: on.has(r.id), me: r.id === s.id })), invites: inv[0].n };
+  return {
+    roles: Object.entries(ROLES).map(([id, label]) => ({ id, label, give: mayHandle(s, id) })),
+    people: rows.map((r) => ({ id: r.id, name: r.name, role: r.role, created: r.created, removed: r.disabled, last: r.last, on: on.has(r.id), me: r.id === s.id, handle: r.role !== 'owner' && r.id !== s.id && mayHandle(s, r.role) })),
+    invites: inv[0].n,
+  };
 }
 
-// OWNER: removes a member (they are signed out at once and cannot sign in) or lets them back in, with a fresh code.
-export async function personSet(s, { id, removed, code }, ip) {
-  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can remove people.'), { status: 403 });
-  const r = await q("SELECT id, name, role FROM accounts WHERE id = $1", [String(id || '')]);
+// The account behind an id that this person may change, or an error: never the Owner, never themselves, and an Admin
+// only the roles below Admin.
+async function target(s, id) {
+  const r = await q('SELECT id, name, role FROM accounts WHERE id = $1', [String(id || '')]);
   if (!r.length) throw Object.assign(new Error('No one by that id.'), { status: 404 });
-  if (r[0].role === 'owner') throw Object.assign(new Error('The owner cannot be removed.'), { status: 400 });
+  if (r[0].role === 'owner') throw Object.assign(new Error('The Owner cannot be removed or changed.'), { status: 400 });
+  if (r[0].id === s.id) throw Object.assign(new Error('You cannot change your own role or remove yourself.'), { status: 400 });
+  if (!mayHandle(s, r[0].role)) throw Object.assign(new Error('Only the Owner changes or removes Admins.'), { status: 403 });
+  return r[0];
+}
+
+// OWNER AND ADMINS (people_manage): removes a person (signed out at once, cannot sign in) or lets them back in, with
+// a fresh code.
+export async function personSet(s, { id, removed, code }, ip) {
+  need(s, 'people_manage');
+  const r = await target(s, id);
   s.vault.stepUp(String(code || ''), removed ? 'web_person_remove' : 'web_person_restore');
-  await q('UPDATE accounts SET disabled = $2 WHERE id = $1', [r[0].id, !!removed]);
-  if (removed) await endAccount(r[0].id, 'removed by the owner');
-  await log(s.id, removed ? 'person removed' : 'person let back in', true, r[0].name, ip);
+  await q('UPDATE accounts SET disabled = $2 WHERE id = $1', [r.id, !!removed]);
+  if (removed) await endAccount(r.id, 'removed');
+  await log(s.id, removed ? 'person removed' : 'person let back in', true, r.name, ip);
   return people(s);
 }
 
-// OWNER: cancels every invite link that has not been used yet, with a fresh code.
+// OWNER AND ADMINS (roles_manage): gives a person another role with a fresh code; they are signed out so the new role
+// holds from their next sign-in. An Admin gives only the roles below Admin.
+export async function roleSet(s, { id, role, code }, ip) {
+  need(s, 'roles_manage');
+  const r = await target(s, id);
+  const to = String(role || '');
+  if (!GIVEN.includes(to)) throw Object.assign(new Error('Pick a role.'), { status: 400 });
+  if (!mayHandle(s, to)) throw Object.assign(new Error('Only the Owner makes Admins.'), { status: 403 });
+  if (to === r.role) return people(s);
+  s.vault.stepUp(String(code || ''), 'web_role_set');
+  await q('UPDATE accounts SET role = $2 WHERE id = $1', [r.id, to]);
+  await endAccount(r.id, 'role changed');
+  await log(s.id, 'role changed', true, r.name + ': ' + ROLES[r.role] + ' -> ' + ROLES[to], ip);
+  return people(s);
+}
+
+// OWNER AND ADMINS (people_manage): cancels every invite link that has not been used yet, with a fresh code.
 export async function invitesCancel(s, { code }, ip) {
-  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can cancel invites.'), { status: 403 });
+  need(s, 'people_manage');
   s.vault.stepUp(String(code || ''), 'web_invites_cancel');
   const r = await q('UPDATE invites SET expires = now() WHERE used IS NULL AND expires > now() RETURNING token_hash');
   await log(s.id, 'invites cancelled', true, String(r.length), ip);
   return people(s);
 }
+
+// The ids of the people signed in now (the inventory).
+export function onlineIds() { return new Set([...sessions.values()].map((x) => x.id)); }
 
 // The signed-in person's own account: name, role, recovery codes left and open sessions.
 export function account(s) {

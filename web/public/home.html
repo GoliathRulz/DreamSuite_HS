@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- home.html - the Admin suite's Home: your devices at a glance, the jobs waiting for you, versions (each device's DreamSuite against this Admin's, with the robot) and the latest results. A member sees a short welcome and Help.
-     Flow: home.js asks web_devices and web_jobs (owner) every 10 seconds and draws the four panels; websam.js walks it.
+<!-- home.html - the Admin suite's Home: your devices at a glance, the jobs waiting for you, versions (each device's DreamSuite against this Admin's, with the robot) and the latest results. Someone whose role links no devices sees a short welcome, Missions and Help.
+     Flow: home.js asks web_devices and web_jobs (devices_own) every 10 seconds and draws the four panels; websam.js walks it.
      Works with: web/public/home.js, shell.js, websam.js, admin.css, web/server/lib/link.mjs. -->
 <html lang="en" data-assets="/">
 <head>
@@ -27,17 +27,17 @@
   <main class="page" id="main" tabindex="-1">
     <section class="banner">
       <h1 id="hello">Your Admin suite</h1>
-      <p>The meeting point for every DreamSuite device you own. Your PCs do the work with their own keys; you see them, ask them for jobs and approve each one here.</p>
+      <p>The meeting point for your team and every DreamSuite device. Your PCs do the work with their own keys; you see them, ask them for jobs and approve each one here.</p>
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
     <p class="error" id="err" role="alert" hidden></p>
     <div class="grid two" id="owner" hidden>
-      <section class="panel" id="h-devices" aria-labelledby="h-devices-t"><h2 id="h-devices-t">Devices <span class="count" id="h-devices-n">0</span></h2><ul class="mini" id="h-devices-list"></ul><p><a href="/web/devices.html">Open Devices</a></p></section>
+      <section class="panel" id="h-devices" aria-labelledby="h-devices-t"><h2 id="h-devices-t">Your devices <span class="count" id="h-devices-n">0</span></h2><ul class="mini" id="h-devices-list"></ul><p><a href="/web/devices.html">Open Your devices</a></p></section>
       <section class="panel" id="h-waiting" aria-labelledby="h-waiting-t"><h2 id="h-waiting-t">Waiting for you <span class="count" id="h-waiting-n">0</span></h2><ul class="mini" id="h-waiting-list"></ul></section>
       <section class="panel" id="h-versions" aria-labelledby="h-versions-t"><h2 id="h-versions-t">Versions</h2><div class="botspot"><span id="h-bot"></span><p id="h-vsum">Checking...</p></div><ul class="mini" id="h-versions-list"></ul><p class="hint">To update: each PC with its Update button; this web Admin with Manual Deploy on Render. Web Admin first.</p></section>
       <section class="panel" id="h-recent" aria-labelledby="h-recent-t"><h2 id="h-recent-t">Latest results</h2><ul class="mini" id="h-recent-list"></ul><p><a href="/web/jobs.html">All jobs and deploys</a></p></section>
     </div>
-    <section class="panel" id="member" hidden><h2>Welcome</h2><p>You are signed in as a member. The owner manages devices and jobs; you can read Help and ask Samantha anything about the Admin suite.</p><p><a href="/web/help.html">Open Help</a></p></section>
+    <section class="panel" id="member" hidden><h2>Welcome</h2><p>Your role does not link devices or run jobs. Open Missions to see the work you are on, read Help, or ask Samantha anything about the Admin suite.</p><p><a href="/web/missions.html">Open Missions</a> · <a href="/web/help.html">Open Help</a></p></section>
   </main>
 </body>
 </html>

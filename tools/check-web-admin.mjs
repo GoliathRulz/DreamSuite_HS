@@ -15,7 +15,7 @@ function load(rel) { const box = { window: {} }; vm.runInNewContext(fs.readFileS
 const tours = load('ui/webtours.js').DS_WEB_TOURS;
 const lines = load('ui/voice/lines.js').SAMANTHA_VOICE.lines;
 const pack = load('ui/help-pack.js').HELP_PACK;
-const PAGES = { home: 'home.html', devices: 'devices.html', jobs: 'jobs.html', people: 'team.html', help: 'help.html', account: 'account.html' };
+const PAGES = { home: 'home.html', devices: 'devices.html', jobs: 'jobs.html', people: 'team.html', missions: 'missions.html', help: 'help.html', account: 'account.html' };
 const faults = [];
 for (const [id, file] of Object.entries(PAGES)) {
   const html = fs.readFileSync(path.join(ROOT, 'web', 'public', file), 'utf8');

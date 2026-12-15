@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- team.html - the Admin suite's People page: who is signed in, and for the owner an invite link (made with a fresh 2FA Auth Code), everyone with an account (remove or let back in, with a fresh code), open invites and the newest audit rows. Values go in as text only.
-     Flow: team.js asks web_whoami, web_people, web_person_set, web_invites_cancel, web_invite and web_audit. Works with: web/public/team.js, shell.js, websam.js, web/server/lib/routes.mjs. -->
+<!-- team.html - the Admin suite's People page, for the Owner and Admins (people_view): invite someone for a role (fresh 2FA Auth Code), everyone with an account (change their role, remove or let back in, each with a fresh code), the inventory (every account with role, devices, Missions and last sign-in; unlink anyone's device), the role switches, open invites and the newest audit rows. Values go in as text only.
+     Flow: team.js asks web_whoami, web_people, web_inventory, web_switches, web_audit; the forms call web_invite, web_role_set, web_person_set, web_invites_cancel, web_switch_set and web_device_unlink_any. Works with: web/public/team.js, shell.js, websam.js, web/server/lib/routes.mjs, lib/roles.mjs. -->
 <html lang="en" data-assets="/">
 <head>
   <meta charset="utf-8">
@@ -26,14 +26,14 @@
   <main class="page" id="main" tabindex="-1">
     <section class="banner">
       <h1>People</h1>
-      <p id="who">Who can sign in to this Admin suite. There is no open sign up: the owner invites each person.</p>
+      <p id="who">Who can sign in to this Admin suite and what each role may do. There is no open sign up: the Owner or an Admin invites each person.</p>
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
     <p class="error" id="err" role="alert" hidden></p>
     <div class="grid" id="owner" hidden>
-      <section class="panel"><h2>Invite someone</h2>
-        <p class="hint">The link works once, for 72 hours. Send it to the person yourself; they pick their own name, passphrase and authenticator.</p>
-        <form id="f-inv" class="inline"><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
+      <section class="panel" id="inv-p" hidden><h2>Invite someone</h2>
+        <p class="hint">The link works once, for 72 hours, for the role you pick. Send it to the person yourself; they pick their own name, passphrase and authenticator.</p>
+        <form id="f-inv" class="stack"><label>Role<select id="inv-role"></select></label><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
         <p id="inv-out" hidden>Link: <code id="inv-link"></code></p>
       </section>
       <section class="panel" id="people-p" aria-labelledby="pp-t"><h2 id="pp-t">Everyone <span class="count" id="pp-n">0</span></h2>
@@ -41,7 +41,17 @@
         <p class="hint" id="pp-inv"></p>
         <form id="f-invx" class="inline" hidden><label>2FA Auth Code<input id="invx-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit" class="ghost">Cancel open invite links</button></form>
       </section>
-      <section class="panel wide" id="audit"><h2>Audit log</h2>
+      <section class="panel wide" id="inventory" aria-labelledby="iv-t"><h2 id="iv-t">Inventory</h2>
+        <p class="hint">Every account: role, the devices they are on (with the Missions each device reports), the Missions they are on and their last sign-in.</p>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Inventory table"><table class="log"><thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col">Devices</th><th scope="col">Missions</th></tr></thead><tbody id="iv-rows"></tbody></table></div>
+        <form id="f-unlink" class="inline" hidden><label>Device<select id="ul-dev"></select></label><label>2FA Auth Code<input id="ul-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit" class="danger">Unlink this device</button></form>
+      </section>
+      <section class="panel wide" id="switches" aria-labelledby="sw-t"><h2 id="sw-t">Role switches</h2>
+        <p class="hint">What each role may do. Account switches stay off for Mission leads, Power users, Viewers and Clients, whatever is ticked. Changing a switch signs that role's people out so it holds at once.</p>
+        <p><label>2FA Auth Code for a change<input id="sw-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label></p>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Role switches table"><table class="log switches"><thead id="sw-head"></thead><tbody id="sw-rows"></tbody></table></div>
+      </section>
+      <section class="panel wide" id="audit" hidden><h2>Audit log</h2>
         <div class="tablewrap" tabindex="0" role="region" aria-label="Audit log table"><table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Who</th><th scope="col">Passed</th><th scope="col">Detail</th><th scope="col">Address</th></tr></thead><tbody id="log"></tbody></table></div>
       </section>
     </div>

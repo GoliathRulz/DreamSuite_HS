@@ -1,6 +1,6 @@
 // jobs.js - runs the Jobs and deploys page (jobs.html): every job of the last 30 days on every device, newest first,
 // as a table built from text, with a device filter and a state filter. Asking and approving stay on Devices.
-// Flow: Suite.who (shell.js) -> (owner) web_jobs now and every 10 seconds -> draw(); the filters redraw at once;
+// Flow: Suite.who (shell.js) -> (devices_own) web_jobs now and every 10 seconds -> draw(); the filters redraw at once;
 // Walk me through -> WebSam.walk('jobs').
 // Works with: web/public/jobs.html, shell.js, websam.js, web/server/lib/link.mjs (history).
 (function () {
@@ -34,5 +34,5 @@
   $('j-dev').addEventListener('change', draw);
   $('j-state').addEventListener('change', draw);
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('jobs'));
-  S.who.then((w) => { if (w.role !== 'owner') { S.err('Only the owner sees jobs.'); return; } refresh(); setInterval(refresh, 10000); }).catch((x) => S.err(String(x)));
+  S.who.then((w) => { if (!S.can(w, 'devices_own')) { S.err('Your role does not run jobs. Ask an Admin if you need to.'); return; } refresh(); setInterval(refresh, 10000); }).catch((x) => S.err(String(x)));
 })();

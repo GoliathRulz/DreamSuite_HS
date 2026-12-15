@@ -11,7 +11,7 @@
   const ok = (t) => { $('ok').textContent = t || ''; };
   // Draws the name, recovery codes left and sign-ins.
   function draw(a) {
-    $('a-who').textContent = 'Signed in as ' + a.name + (a.role === 'owner' ? '. You are the owner.' : '.');
+    $('a-who').textContent = 'Signed in as ' + a.name + '. Your role: ' + ({ owner: 'Owner', admin: 'Admin', lead: 'Mission lead', power: 'Power user', viewer: 'Viewer', client: 'Client' }[a.role] || a.role) + '.';
     $('a-rec-left').textContent = a.recovery_left + ' of 10 recovery codes left.';
     $('a-sessions').textContent = a.sessions === 1 ? 'Signed in here only.' : 'Signed in in ' + a.sessions + ' places, this one included.';
   }

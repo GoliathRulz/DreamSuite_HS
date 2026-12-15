@@ -1,45 +1,114 @@
-// team.js - runs the people page (team.html): shows who is signed in; for the owner, makes invite links with a fresh
-// code, lists everyone with an account (remove a member or let them back in, each with a fresh code), cancels open
-// invite links and lists the newest audit rows with who and from where, all as text.
-// Flow: load -> Suite.who (shell.js) -> (owner) web_people + web_audit; the forms -> web_invite, web_person_set,
-// web_invites_cancel; Walk me through -> WebSam.walk.
-// Works with: web/public/team.html, shell.js, websam.js, web/server/lib/routes.mjs.
+// team.js - runs the People page (team.html) for the Owner and Admins: invite links for a role (fresh code); everyone
+// with an account, with Change role and Remove (or Let back in), each with a fresh code, for the people this person
+// may handle; the inventory (role, status, last sign-in, devices and their reported Missions, Missions) with Unlink for
+// anyone's device; the role switches as a table of checkboxes (a change needs a fresh code and signs that role out);
+// open invites; and the newest audit rows. Everything goes in as text; the server checks every call again.
+// Flow: Suite.who (shell.js) -> (people_view) web_people, web_inventory, web_switches, (audit_view) web_audit; the
+// forms -> web_invite, web_role_set, web_person_set, web_invites_cancel, web_device_unlink_any, web_switch_set;
+// Walk me through -> WebSam.walk('people').
+// Works with: web/public/team.html, shell.js, websam.js, web/server/lib/routes.mjs, lib/roles.mjs, lib/missions.mjs.
 (function () {
+  'use strict';
   const $ = (id) => document.getElementById(id);
-  const invoke = window.__TAURI__.core.invoke;
+  const S = window.Suite; const el = S.el; const invoke = S.invoke;
+  let me = null; let roles = [];
   // Shows one sentence as the error, or hides it.
-  const err = (t) => { $('err').textContent = t || ''; $('err').hidden = !t; };
+  const err = (t) => S.err(t);
+  // Makes a 2FA Auth Code box inside its label.
+  function codeBox() {
+    const l = el('label', null, '2FA Auth Code'); const i = el('input');
+    i.inputMode = 'numeric'; i.autocomplete = 'one-time-code'; i.maxLength = 6; i.placeholder = '123456'; i.required = true; l.append(i);
+    return { l, i };
+  }
+  // Fills a select with options (value, words) and picks one.
+  function options(sel, list, pick) { sel.replaceChildren(...list.map(([v, w]) => { const o = el('option', null, w); o.value = v; if (v === pick) o.selected = true; return o; })); }
   // Fills the audit table with the newest rows.
   async function audit() {
+    if (!S.can(me, 'audit_view')) return;
     const rows = await invoke('web_audit');
     $('log').replaceChildren(...rows.map((r) => {
-      const tr = document.createElement('tr');
-      for (const v of [new Date(r.at).toLocaleString(), r.what, r.name || '-', r.ok ? 'yes' : 'no', r.detail, r.ip]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      const tr = el('tr');
+      for (const v of [new Date(r.at).toLocaleString(), r.what, r.name || '-', r.ok ? 'yes' : 'no', r.detail, r.ip]) tr.append(el('td', null, v));
       return tr;
     }));
   }
-  const el = window.Suite.el;
-  // Draws everyone with an account; a member gets Remove (or Let back in) with a code box.
+  // The words for a role id.
+  const label = (id) => (roles.find((r) => r.id === id) || { label: id }).label;
+  // Draws everyone; the people this person may handle get a role picker, Change role and Remove or Let back in.
   function people(v) {
+    roles = v.roles;
     $('pp-n').textContent = String(v.people.length);
     $('pp-list').replaceChildren(...v.people.map((p) => {
       const li = el('li');
-      const who = el('span', 'who'); who.append(el('b', null, p.name), document.createTextNode(' ' + (p.role === 'owner' ? 'owner' : 'member') + (p.me ? ', you' : '') + (p.removed ? ', removed' : p.on ? ', signed in now' : '') + '. Last sign-in ' + window.Suite.ago(p.last) + '.'));
+      const who = el('span', 'who'); who.append(el('b', null, p.name), document.createTextNode(', ' + label(p.role) + (p.me ? ', you' : '') + (p.removed ? ', removed' : p.on ? ', signed in now' : '') + '. Last sign-in ' + S.ago(p.last) + '.'));
       li.append(who);
-      if (p.role !== 'owner') {
-        const f = el('form', 'inline'); const l = el('label', null, '2FA Auth Code'); const i = el('input');
-        i.inputMode = 'numeric'; i.autocomplete = 'one-time-code'; i.maxLength = 6; i.placeholder = '123456'; i.required = true; l.append(i);
-        const b = el('button', p.removed ? 'ghost' : 'danger', p.removed ? 'Let ' + p.name + ' back in' : 'Remove ' + p.name); b.type = 'submit';
-        f.addEventListener('submit', async (e) => { e.preventDefault(); err(''); const code = i.value.trim(); i.value = ''; try { people(await invoke('web_person_set', { id: p.id, removed: !p.removed, code })); audit(); } catch (x) { err(String(x)); } });
-        f.append(l, b); li.append(f);
+      if (p.handle) {
+        const f = el('form', 'inline');
+        const rl = el('label', null, 'Role for ' + p.name); const sel = el('select'); rl.append(sel);
+        options(sel, v.roles.filter((r) => r.give).map((r) => [r.id, r.label]), p.role);
+        const { l, i } = codeBox();
+        const change = el('button', 'ghost', 'Change role'); change.type = 'submit'; change.value = 'role';
+        const rm = el('button', p.removed ? 'ghost' : 'danger', p.removed ? 'Let ' + p.name + ' back in' : 'Remove ' + p.name); rm.type = 'submit'; rm.value = 'remove';
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault(); err(''); const code = i.value.trim(); i.value = '';
+          try {
+            people(e.submitter && e.submitter.value === 'role' ? await invoke('web_role_set', { id: p.id, role: sel.value, code }) : await invoke('web_person_set', { id: p.id, removed: !p.removed, code }));
+            inventory(); audit();
+          } catch (x) { err(String(x)); }
+        });
+        f.append(rl, l, change, rm); li.append(f);
       }
       return li;
     }));
     $('pp-inv').textContent = v.invites ? v.invites + (v.invites === 1 ? ' invite link is' : ' invite links are') + ' open (not used yet).' : 'No open invite links.';
-    $('f-invx').hidden = !v.invites;
+    $('f-invx').hidden = !v.invites || !S.can(me, 'people_manage');
+    $('inv-p').hidden = !S.can(me, 'people_manage');
+    options($('inv-role'), v.roles.filter((r) => r.give).map((r) => [r.id, r.label]), $('inv-role').value || 'power');
   }
-  // Asks the server for everyone again and redraws.
-  async function loadPeople() { people(await invoke('web_people')); }
+  // Draws the inventory and the device picker for Unlink.
+  async function inventory() {
+    const v = await invoke('web_inventory');
+    $('iv-rows').replaceChildren(...v.people.map((p) => {
+      const tr = el('tr');
+      const th = el('th', null, p.name); th.scope = 'row'; tr.append(th);
+      tr.append(el('td', null, p.role_label), el('td', null, p.removed ? 'Removed' : p.on ? 'Signed in now' : 'Active'), el('td', null, S.ago(p.last)));
+      const dv = el('td'); if (!p.devices.length) dv.textContent = 'None';
+      for (const d of p.devices) {
+        const line = el('div', null, d.name + ' (' + (d.online ? 'on' : 'off') + ', ' + (d.version ? 'DreamSuite ' + d.version : 'version not known') + ', seen ' + S.ago(d.seen) + ')');
+        const ms = [...new Set(d.on_missions.map((m) => m.name).concat(d.missions))];
+        if (ms.length) line.append(el('div', 'hint', 'Missions: ' + ms.join(', ')));
+        dv.append(line);
+      }
+      tr.append(dv, el('td', null, p.missions.length ? p.missions.map((m) => m.name).join(', ') : 'None'));
+      return tr;
+    }));
+    const devs = v.people.flatMap((p) => p.devices.map((d) => [d.id, p.name + ': ' + d.name]));
+    options($('ul-dev'), devs, $('ul-dev').value);
+    $('f-unlink').hidden = !v.devices_all || !devs.length;
+  }
+  // Draws the role switches: one row per switch, one checkbox per role; locked cells cannot be changed.
+  function switches(v) {
+    const hr = el('tr'); hr.append(el('th', null, 'Switch'));
+    for (const r of v.roles) { const th = el('th', null, r.label); th.scope = 'col'; hr.append(th); }
+    $('sw-head').replaceChildren(hr);
+    $('sw-rows').replaceChildren(...v.perms.map((pm) => {
+      const tr = el('tr'); const th = el('th', null, pm.label + (pm.account ? ' (account)' : '')); th.scope = 'row'; tr.append(th);
+      for (const g of v.grid) {
+        const cell = g.perms.find((x) => x.perm === pm.id); const td = el('td');
+        const box = el('input'); box.type = 'checkbox'; box.checked = cell.on; box.disabled = cell.locked || !cell.mine;
+        box.setAttribute('aria-label', label(g.role) + ': ' + pm.label + (cell.locked ? ' (locked)' : ''));
+        box.addEventListener('change', async () => {
+          err(''); const code = $('sw-code').value.trim();
+          if (!/^[0-9]{6}$/.test(code)) { box.checked = !box.checked; err('Type your 2FA Auth Code first, then tick the switch.'); $('sw-code').focus(); return; }
+          $('sw-code').value = '';
+          try { switches(await invoke('web_switch_set', { role: g.role, perm: pm.id, on: box.checked, code })); audit(); } catch (x) { box.checked = !box.checked; err(String(x)); }
+        });
+        td.append(box); if (cell.locked) td.append(el('span', 'hint', ' locked'));
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
   $('f-invx').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');
     const code = $('invx-code').value.trim(); $('invx-code').value = '';
@@ -48,12 +117,24 @@
   $('f-inv').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');
     const code = $('inv-code').value.trim(); $('inv-code').value = '';
-    try { const r = await invoke('web_invite', { code }); $('inv-link').textContent = r.link; $('inv-out').hidden = false; if (window.Bot) window.Bot.come('thumb', 'Invite link made. It works once, for 72 hours.', { kind: 'invite' }); audit(); loadPeople().catch(() => {}); }
-    catch (x) { err(String(x)); }
+    try {
+      const r = await invoke('web_invite', { code, role: $('inv-role').value });
+      $('inv-link').textContent = r.link + ' (for a ' + label(r.role) + ')'; $('inv-out').hidden = false;
+      if (window.Bot) window.Bot.come('thumb', 'Invite link made. It works once, for 72 hours.', { kind: 'invite' });
+      audit(); invoke('web_people').then(people).catch(() => {});
+    } catch (x) { err(String(x)); }
+  });
+  $('f-unlink').addEventListener('submit', async (e) => {
+    e.preventDefault(); err('');
+    const code = $('ul-code').value.trim(); $('ul-code').value = '';
+    try { await invoke('web_device_unlink_any', { id: $('ul-dev').value, code }); inventory(); audit(); } catch (x) { err(String(x)); }
   });
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('people'));
-  window.Suite.who.then((w) => {
-    $('who').textContent = 'Signed in as ' + w.name + (w.role === 'owner' ? '. You are the owner.' : '.');
-    if (w.role === 'owner') { $('owner').hidden = false; loadPeople().catch((x) => err(String(x))); audit().catch((x) => err(String(x))); }
+  S.who.then(async (w) => {
+    me = w;
+    $('who').textContent = 'Signed in as ' + w.name + ', ' + w.role_label + '.';
+    if (!S.can(w, 'people_view')) { err('Your role does not see people. Ask an Admin if you need to.'); return; }
+    $('owner').hidden = false; $('audit').hidden = !S.can(w, 'audit_view');
+    try { people(await invoke('web_people')); await inventory(); switches(await invoke('web_switches')); await audit(); } catch (x) { err(String(x)); }
   }).catch((x) => err(String(x)));
 })();

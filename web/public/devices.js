@@ -1,11 +1,11 @@
 // devices.js - runs the Devices page (devices.html): lists every linked device with its light, Mission and jobs,
 // makes a pairing code with a fresh 2FA Auth Code, asks a device for a job from the fixed list, approves a waiting job
 // with THAT device's 2FA Auth Code, cancels, renames and unlinks. Everything is built as DOM text, never markup, and
-// the list refreshes every 5 seconds unless the owner is typing, keeping open panels and typed values.
+// the list refreshes every 5 seconds unless the person is typing, keeping open panels and typed values.
 // Each card shows the device's DreamSuite version against this Admin's (same, behind, ahead, too old). The robot
 // drops in when a device comes on, goes off, links, or finishes a job, and explains Add a device the first time
 // there is none (Bot.guide, once).
-// Flow: load -> Suite.who (shell.js) -> (owner) web_devices every 5 s; the forms and buttons call the matching
+// Flow: load -> Suite.who (shell.js) -> (devices_own) web_devices every 5 s; the forms and buttons call the matching
 // web_* command; Walk me through -> WebSam.walk('devices').
 // Works with: web/public/devices.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs.
 (function () {
@@ -89,7 +89,7 @@
     notice(v);
     $('dev-n').textContent = String(v.devices.length);
     actions = v.actions || actions;
-    // Keeps what the owner opened or typed across the 5-second redraw: open "Rename or unlink" panels, typed codes,
+    // Keeps what the person opened or typed across the 5-second redraw: open "Rename or unlink" panels, typed codes,
     // a picked job and the element that had the focus.
     const keep = {}; const open = new Set(); const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
     for (const x of $('list').querySelectorAll('[data-key]')) { if (x.tagName === 'DETAILS') { if (x.open) open.add(x.dataset.key); } else keep[x.dataset.key] = x.value; }
@@ -101,7 +101,7 @@
     }
     $('none').hidden = v.devices.length > 0;
   }
-  // Refreshes the list unless the owner is typing in it.
+  // Refreshes the list unless the person is typing in it.
   async function refresh() {
     const a = document.activeElement;
     if (a && /^(INPUT|SELECT)$/.test(a.tagName) && $('list').contains(a)) return;
@@ -134,7 +134,7 @@
       done: 'Got it' });
   }
   window.Suite.who.then(async (w) => {
-    if (w.role !== 'owner') { $('member').hidden = false; return; }
+    if (!window.Suite.can(w, 'devices_own')) { $('member').hidden = false; return; }
     $('owner').hidden = false;
     try { const v = await invoke('web_devices'); draw(v); firstGuide(v); } catch (x) { err(String(x)); }
     setInterval(refresh, 5000);

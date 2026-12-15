@@ -13,8 +13,8 @@ window.DS_WEB_TOURS = {
     { spot: 'h-versions', sam: 'Versions. Every device should run the same DreamSuite version as this Admin. If one falls behind, it says so here.', bot: 'Update the web Admin first, then each device.' },
     { spot: 'h-recent', sam: 'And the latest results: what ran, where, and whether it worked.', bot: 'Open Jobs and deploys for the full list.', last: true },
   ] },
-  devices: { title: 'Devices', stops: [
-    { spot: null, sam: 'This is Devices. Every PC, laptop and Tower linked to this Admin has a card here.', bot: 'Each one dials out to here. Nothing reaches into your PCs.' },
+  devices: { title: 'Your devices', stops: [
+    { spot: null, sam: 'This is Your devices. Every PC, laptop and Tower of yours linked to this Admin has a card here.', bot: 'Each one dials out to here. Nothing reaches into your PCs.' },
     { spot: 'list', sam: 'A card shows the light, the open Mission, its DreamSuite version and whether its vault is open. Pick a job and press Ask to send it a job.', bot: 'Then approve it with that device\'s 2FA Auth Code.' },
     { spot: 'add', sam: 'To add a device, make a pairing code here with your web 2FA Auth Code, then type it into DreamSuite on that PC.', bot: 'A pairing code lasts 10 minutes and works once.', last: true },
   ] },
@@ -24,10 +24,17 @@ window.DS_WEB_TOURS = {
     { spot: 'j-list', sam: 'Each row says what ran, on which device, when, and how it ended.', bot: 'To run one again, ask that device from Devices.', last: true },
   ] },
   people: { title: 'People', stops: [
-    { spot: null, sam: 'People is where the owner invites someone and reads the audit log.', bot: 'There is no open sign up. Invites only.' },
-    { spot: 'f-inv', sam: 'Type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours.', bot: 'They pick their own name, passphrase and authenticator.' },
-    { spot: 'people-p', sam: 'Everyone lists each person with an account. To remove a member, type your 2FA Auth Code and press Remove. They are signed out at once.', bot: 'Let them back in the same way.' },
+    { spot: null, sam: 'People is for the Owner and Admins: invites, roles, the inventory, the role switches and the audit log.', bot: 'There is no open sign up. Invites only.' },
+    { spot: 'f-inv', sam: 'Pick a role, type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours.', bot: 'They pick their own name, passphrase and authenticator.' },
+    { spot: 'people-p', sam: 'Everyone lists each person with an account. Pick a new role and press Change role, or press Remove. Each needs your 2FA Auth Code, and they are signed out at once.', bot: 'Only the Owner changes or removes Admins.' },
+    { spot: 'inventory', sam: 'The inventory shows every account with its role, its devices, the Missions it is on and its last sign in. You can unlink anyone\'s device here.', bot: 'Handy when a laptop goes missing.' },
+    { spot: 'switches', sam: 'Role switches say what each role may do. Type your code, then tick or untick a switch. Account switches always stay off for the roles below Admin.', bot: 'That role is signed out so the change holds at once.' },
     { spot: 'audit', sam: 'The audit log records every sign in, invite, pairing and job, who did it and whether it passed.', bot: 'Codes you type are never written here.', last: true },
+  ] },
+  missions: { title: 'Missions', stops: [
+    { spot: null, sam: 'Missions is the team\'s record of each project: who is on it and which devices work on it. The files and keys stay on the PCs.', bot: 'You only see the Missions you are on.' },
+    { spot: 'm-make', sam: 'The Owner and Admins make a Mission here with a name and, if you like, its repository address.', bot: 'Archive one when it is done. Nothing is deleted.' },
+    { spot: 'm-list-p', sam: 'Each card lists its people and devices. A Mission lead adds or takes people off. Anyone on a Mission can add their own devices.', bot: 'Taking someone off takes their devices off too.', last: true },
   ] },
   account: { title: 'Account', stops: [
     { spot: null, sam: 'Account is your own page. Everything here needs a fresh 2FA Auth Code.', bot: 'Only you see your account.' },
