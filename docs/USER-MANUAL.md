@@ -106,6 +106,9 @@ each step is and why. The list on the left shows which steps are done.
    - **Send your project up**: one 2FA Auth Code. The app makes the first commit and pushes it, only into a repository
      that is still empty on GitHub, so nothing can be overwritten. It refuses files that look like secrets (.env, private
      keys) and checks git ignores the Admin's book first.
+     If GitHub says your key cannot see the repository (a key made before the repository existed cannot), or that it
+     lacks the Workflows permission (your project has workflow files), a popup lists what to do with a button to GitHub's new key page, and the key part opens again: make a new key that
+     includes the repository with Contents, Pull requests and Workflows set to Read and write, keep it in your vault (it replaces the old one) and press Send it up again.
 6. **GitHub settings**, one at a time; each has a button that opens the right GitHub page and **Done, next**:
    Labels: make ready-for-ci. Secrets: press Make
      the key (a 2FA Auth Code; it takes about 30 seconds), copy it and add it as HARNESS_KEY; the page shows it once and
@@ -790,7 +793,7 @@ folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits 
 
 **GITHUB_TOKEN** (a fine-grained personal access token): on github.com, your profile picture, Settings, Developer
 settings, Personal access tokens, Fine-grained tokens, Generate new token. Name it, pick an expiry, Repository access
-Only select repositories, and under Repository permissions set Contents and Pull requests to Read and write (GitHub
+Only select repositories, and under Repository permissions set Contents, Pull requests and Workflows to Read and write (Workflows because a project has .github/workflows files) (GitHub
 adds Metadata, read-only). Generate and copy it at once: it is shown only once.
 
 **RENDER_DEPLOY_HOOK** (not a Render API key): on dashboard.render.com, open the service, Settings, Deploy Hook, and

@@ -679,7 +679,14 @@ async fn setup_fix_git(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vaul
 #[tauri::command]
 fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let url = match which.as_str() { "git" => "https://git-scm.com/downloads/win", _ => return Err("unknown page".into()) };
+    // Fixed pages only: the page names one by id, never sends an address.
+    let url = match which.as_str() {
+        "git" => "https://git-scm.com/downloads/win",
+        // Pre-filled per GitHub's docs (Managing your personal access tokens): name, description and the three
+        // repository permissions the first push needs; the owner still picks the repository and presses Generate.
+        "github-token" => "https://github.com/settings/personal-access-tokens/new?name=DreamSuite&description=DreamSuite%20Harness%20Studio%3A%20push%20code%2C%20open%20pull%20requests%2C%20update%20workflow%20files&contents=write&pull_requests=write&workflows=write",
+        _ => return Err("unknown page".into()),
+    };
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
 }
 

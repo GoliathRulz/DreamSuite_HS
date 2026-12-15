@@ -201,6 +201,10 @@ pub struct Shown {
     #[serde(flatten)]
     pub card: Card,
     pub repo_found: Option<String>,
+    /// True once the mission's git settings point origin at its repository: the first push adds origin only after
+    /// GitHub took the push, so this is how the setup wizard knows "Send your project up" is done.
+    #[serde(default)]
+    pub pushed: bool,
     pub startup: Vec<Step>,
     /// The mission's folder on this computer, shown so the owner can open it in an agent (display only).
     #[serde(default)]
@@ -344,9 +348,11 @@ pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
     for c in cards(ws)? { ports_for(ws, &c.id)?; }
     let missions: Vec<Shown> = cards(ws)?.into_iter().map(|c| {
         let dir = root.join(&c.id);
-        let repo_found = if c.repo.is_none() { repo_in_git(&dir) } else { None };
+        let origin = repo_in_git(&dir);
+        let pushed = pushed_to(c.repo.as_deref(), origin.as_deref());
+        let repo_found = if c.repo.is_none() { origin } else { None };
         let startup = startup(&dir, &c);
-        Shown { card: c, repo_found, startup, dir: dunce::simplified(&dir).display().to_string() }
+        Shown { card: c, repo_found, pushed, startup, dir: dunce::simplified(&dir).display().to_string() }
     }).collect();
     let current = current.filter(|c| missions.iter().any(|m| m.card.id == *c)).map(str::to_string);
     let legacy = legacy_entries(ws)?;
@@ -377,6 +383,16 @@ pub fn repo_of(input: &str) -> Option<String> {
 /// The address the link opens, built here from a checked "owner/name", never taken from the page.
 pub fn repo_url(repo: &str) -> Option<String> {
     repo_of(repo).map(|r| format!("https://github.com/{r}"))
+}
+
+/// Whether the first push is done: origin is set (only after a push GitHub took) and, when the card names a
+/// repository, it is that one (compared without case, as GitHub names are).
+pub fn pushed_to(card: Option<&str>, origin: Option<&str>) -> bool {
+    match (card, origin) {
+        (_, None) => false,
+        (None, Some(_)) => true,
+        (Some(c), Some(o)) => c.eq_ignore_ascii_case(o),
+    }
 }
 
 /// The github.com repository named by the mission's own `.git/config` remote "origin", when there is one.
@@ -663,6 +679,14 @@ pub fn for_setup(ws: &Workspace, name: &str) -> Result<Card, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_first_push_counts_as_done_only_when_origin_is_the_cards_repository() {
+        assert!(!pushed_to(Some("GoliathRulz/dream-street"), None));
+        assert!(pushed_to(Some("GoliathRulz/dream-street"), Some("goliathrulz/Dream-Street")));
+        assert!(!pushed_to(Some("GoliathRulz/dream-street"), Some("GoliathRulz/other")));
+        assert!(pushed_to(None, Some("GoliathRulz/dream-street")));
+    }
+
     use super::*;
 
     #[test]

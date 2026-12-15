@@ -22,6 +22,8 @@
   ];
   let dlg = null; let body = null; let rail = null; let steps = []; let busy = false; let agentsSeen = false;
   let ownerTried = false; let shown = null; let closed = false;
+  // Set when GitHub says the saved key cannot see the repository: the key part opens again to take a new one.
+  let keyRedo = false;
 
   // Makes one element with an optional class and text.
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -317,7 +319,7 @@
     const m = l && l.missions.find((x) => x.id === l.current);
     if (!m) return { m: null };
     let keys = []; try { const v = await invoke('vault_status'); keys = v.names || []; } catch (e) { /* none */ }
-    return { m, repo: m.repo || m.repo_found, hasKey: keys.includes('GITHUB_TOKEN'), pushed: !!m.repo_found };
+    return { m, repo: m.repo || m.repo_found, hasKey: keys.includes('GITHUB_TOKEN'), pushed: !!(m.pushed || m.repo_found) };
   }
   // PAGE 5: put the project on GitHub in three parts, one at a time; the app opens each GitHub page already filled in.
   async function githubPage() {
@@ -328,7 +330,7 @@
     const m = f.m;
     if (!m) { body.append(el('p', 'warn-line', 'Your project is not set up yet. Go back one step.')); return; }
     const { repo, hasKey, pushed } = f;
-    const now = !repo ? 1 : !hasKey ? 2 : !pushed ? 3 : 4;
+    const now = !repo ? 1 : (!hasKey || keyRedo) ? 2 : !pushed ? 3 : 4;
     const st = (n) => (n < now ? 'done' : n === now ? 'now' : 'later');
     // Part 1: the repository.
     const p1 = part(1, 'Make the repository', st(1));
@@ -345,18 +347,22 @@
     // Part 2: the GitHub key, kept in the vault.
     const p2 = part(2, 'Give the app a GitHub key', st(2));
     if (now === 2) {
-      p2.append(el('p', 'hint', 'A GitHub key lets the app send your code up for you. It goes straight into your vault.'));
+      // A key that cannot see the repository (Goliath, 2026-12-14, stuck at Send it up): say so here, where the fix is.
+      if (keyRedo === 'workflows') p2.append(el('p', 'warn-line', 'Your saved GitHub key has no Workflows permission, and your project has workflow files. Make a new key with Contents, Pull requests and Workflows set to Read and write, then save it here. It replaces the old one in your vault.'));
+      else if (keyRedo) p2.append(el('p', 'warn-line', 'Your saved GitHub key cannot see github.com/' + repo + '. Make a new key that includes it (the repository has to exist before the key is made, and be picked under Only select repositories), then save it here. It replaces the old one in your vault.'));
+      else p2.append(el('p', 'hint', 'A GitHub key lets the app send your code up for you. It goes straight into your vault.'));
+      p2.append(btn('Open GitHub\'s new key page', 'ghost', () => invoke('setup_fix_open', { which: 'github-token' }).catch((e) => status(String(e), true))));
       const how = el('ol', 'wiz__how');
       ['On github.com: your picture (top right), Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.',
         'Name it DreamSuite. Repository access: Only select repositories, pick this project.',
-        'Permissions: Contents Read and write, Pull requests Read and write. Press Generate token and copy it (GitHub shows it once).']
+        'Permissions: Contents, Pull requests and Workflows, each Read and write (the new key page button fills these in). Press Generate token and copy it (GitHub shows it once).']
         .forEach((t) => how.append(el('li', '', t)));
       const k = el('input'); k.type = 'password'; k.placeholder = 'Paste the GitHub key'; k.autocomplete = 'off'; k.maxLength = 400;
       const c = codeBox();
       const keep = btn('Keep it in my vault', 'go', () => run(keep, 'Keeping it...', async () => {
         const value = k.value.trim(); const code = c.input.value.trim(); k.value = ''; c.input.value = '';
         if (!value) throw new Error('Paste the GitHub key first.');
-        await invoke('vault_set', { name: 'GITHUB_TOKEN', value, code }); githubPage();
+        await invoke('vault_set', { name: 'GITHUB_TOKEN', value, code }); keyRedo = false; githubPage();
       }));
       const row = el('div', 'wiz__row'); row.append(k, c.label, keep);
       p2.append(how, row);
@@ -368,7 +374,16 @@
       const c = codeBox();
       const up = btn('Send it up', 'go', () => run(up, 'Sending...', async () => {
         const code = c.input.value.trim(); c.input.value = '';
-        status(await invoke('mission_first_push', { code })); pose('thumb'); document.dispatchEvent(new Event('missions-changed'));
+        let said;
+        try { said = await invoke('mission_first_push', { code }); }
+        catch (err) {
+          // The key cannot see the repository: open the key part again with what to do, instead of a dead end.
+          if (/does not show/.test(String(err))) { keyRedo = true; await githubPage(); status('Your GitHub key cannot see this repository yet. Part 2 is open again: make a new key that includes it.', true); keyHelp(repo); return; }
+          // GitHub refuses workflow files from a key without the Workflows permission: same way out, its own words.
+          if (/workflow` scope|without `workflow`/.test(String(err))) { keyRedo = 'workflows'; await githubPage(); status('Your GitHub key needs the Workflows permission. Part 2 is open again: make a new key that has it.', true); keyHelp(repo, 'workflows'); return; }
+          throw err;
+        }
+        status(said); pose('thumb'); document.dispatchEvent(new Event('missions-changed'));
         // Waits a moment for GitHub to show the push, then redraws (the next part opens).
         await new Promise((r) => setTimeout(r, 1500)); githubPage();
       }));
@@ -455,6 +470,33 @@
   function close() { if (dlg && dlg.open) dlg.close(); }
   // Puts the wizard away until Finish setup or the next start; the app shows only the screens open during setup.
   function closeForNow() { closed = true; close(); if (window.DS) window.DS.go('setup'); }
+  // A popup with what to do when GitHub says the saved key cannot see the repository (Goliath, 2026-12-14: "if that
+  // error shows up there is a popup direction ... for the person to follow"). Opens over the wizard; Got it closes it.
+  function keyHelp(repo, why) {
+    const old = document.getElementById('wiz-key-dlg'); if (old) old.remove();
+    const d = el('dialog', 'about vault'); d.id = 'wiz-key-dlg'; d.setAttribute('aria-labelledby', 'wiz-key-h');
+    d.setAttribute('role', 'alertdialog');
+    const head = el('div', 'about__head'); const h = el('h2', '', why === 'workflows' ? 'Your GitHub key needs the Workflows permission' : 'Your GitHub key cannot see this repository'); h.id = 'wiz-key-h';
+    head.append(h);
+    const name = String(repo || '').split('/').pop() || 'your project';
+    const ol = el('ol', 'wiz__how');
+    ['Press Open GitHub\'s new key page below (or on github.com: your picture, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token).',
+      'Name it DreamSuite. Resource owner: your account.',
+      'Repository access: Only select repositories, then pick ' + name + '. The repository has to exist before the key is made.',
+      'Repository permissions: Contents, Pull requests and Workflows, each Read and write (the button fills these in).',
+      'Press Generate token and copy it (GitHub shows it once).',
+      'Back here, part 2 is open again: paste the key, type a 2FA Auth Code and press Keep it in my vault. It replaces the old key.',
+      'Then press Send it up again.'].forEach((t) => ol.append(el('li', '', t)));
+    const acts = el('div', 'about__actions');
+    acts.append(btn('Open GitHub\'s new key page', 'go', () => invoke('setup_fix_open', { which: 'github-token' }).catch((e) => status(String(e), true))),
+      btn('Got it', 'ghost', () => { d.close(); d.remove(); }));
+    d.addEventListener('cancel', () => d.remove());
+    const said = why === 'workflows'
+      ? 'Your project has GitHub workflow files (.github/workflows), and GitHub only takes those from a key with the Workflows permission.'
+      : 'GitHub says the key saved in your vault has no access to github.com/' + (repo || '') + '.';
+    d.append(head, el('p', 'hint', said + ' Nothing was sent and nothing is lost. Follow these steps:'), ol, acts);
+    document.body.append(d); d.showModal();
+  }
   // Brings the wizard back after Close for now (Finish setup in the top bar).
   function open() { closed = false; show(); }
 

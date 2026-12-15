@@ -1503,7 +1503,7 @@
       'At the bottom of the left menu: Developer settings, then Personal access tokens, then Fine-grained tokens.',
       'Click Generate new token. Name it (for example DreamSuite vault) and pick an expiry, such as 90 days.',
       'Repository access: Only select repositories, and pick just the repos the app works on.',
-      'Permissions, Repository permissions: Contents set to Read and write (push) and Pull requests set to Read and write (open pull requests). GitHub adds Metadata, read-only, by itself.',
+      'Permissions, Repository permissions: Contents set to Read and write (push), Pull requests set to Read and write (open pull requests) and Workflows set to Read and write (a project with .github/workflows files). GitHub adds Metadata, read-only, by itself.',
       'Click Generate token and copy it at once: GitHub shows it only once. Paste it in Value above.']],
     RENDER_DEPLOY_HOOK: ['Your Render service\'s deploy hook: a private link that starts a deploy of that one service. Not a Render API key.', [
       'Sign in at dashboard.render.com and open the service the app should deploy.',
