@@ -1,12 +1,12 @@
 {
   "version": "2.17.1",
-  "sotcCommit": "efe3c3e0d22266fcec78884c18966649fbf0b1ee",
+  "sotcCommit": "5caa8709a8355bd2c4225b51dd389b4d5138edb5",
   "amazing3d": {
     "repo": "https://github.com/GoliathRulz/Amazing3D.git",
     "version": "1.3.0",
     "commit": "03958c9af443eed51e04d637666c931b9df102ec"
   },
-  "copied": "2026-12-14",
+  "copied": "2026-12-15",
   "files": {
     "AGENT-ROLES.md": "812c88c101d0f05249a2c89a70b0ecfef891d50a4984f9457706a1a290f3af29",
     "AMAZING3D-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
