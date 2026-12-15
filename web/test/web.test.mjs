@@ -550,8 +550,8 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     // A person not on the Mission sees none of it.
     const audit = JSON.stringify(await own.val('web_audit'));
     assert.match(audit, /brief suggestion declined/); assert.ok(!audit.includes('passkeys'), 'no brief text in the audit log');
-    // Deleting a Mission (Goliath, 2026-12-15): only an archived one, by an Owner or Admin, with its name typed exactly and a
-    // fresh 2FA Auth Code; its work, timeline, briefs, people and devices go with it, and the audit log says so.
+    // Deleting a Mission: only an archived one, by an Owner or Admin, with its name typed exactly and a fresh 2FA Auth
+    // Code; its work, timeline, briefs, people and devices go with it, and the audit log says so.
     assert.equal((await lee.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status, 403, 'a lead cannot delete');
     assert.equal((await own.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status, 400, 'not archived yet');
     await own.val('web_mission_set', { id: apollo, archived: true });

@@ -1,9 +1,8 @@
-// console-view.mjs - DreamSuite's own screens for what the kit's Console and Admin hold (Goliath, 2026-12-11: "I want
-// no features missing from this that are in ActionHub"; 2026-12-13: "finish the platform"). Read only: it reads the
-// mission's run book (.harness-console/console.json), its Admin book (.harness-console/admin.json), its requirements
-// channels (.harness-console/channels/) and its reactor tables (harness/reactor.json), and counts them with the kit's
-// own code, so the app and the Admin always agree. Compiled into the app; run with the bundled Node after the kit
-// passes its manifest check:
+// console-view.mjs - DreamSuite's own screens for what the kit's Console and Admin hold. Read only: it reads the
+//   mission's run book (.harness-console/console.json), its Admin book (.harness-console/admin.json), its requirements
+//   channels (.harness-console/channels/) and its reactor tables (harness/reactor.json), and counts them with the kit's
+//   own code, so the app and the Admin always agree. Compiled into the app; run with the bundled Node after the kit
+//   passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> <section>
 //
@@ -11,7 +10,7 @@
 // No book yet is an honest empty answer, never made-up numbers. Key records are never read out.
 // Flow: lib.rs console_view runs it in the mission folder; ui/console.js draws the section's screen.
 // Works with: lib.rs (console_view), engine.rs, kit/console/{book,speed,flow}.mjs, kit/admin/{team,channels}.mjs,
-// kit/bin/reactor.mjs, kit/amazing3d/desk.mjs, kit/vr/checks.mjs, ui/console.js.
+//   kit/bin/reactor.mjs, kit/amazing3d/desk.mjs, kit/vr/checks.mjs, ui/console.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

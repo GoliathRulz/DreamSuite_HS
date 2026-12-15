@@ -1,8 +1,7 @@
-// SAMANTHA'S WALKTHROUGHS ON THE WEB ADMIN (Goliath, 2026-12-15: "I want to have the online version of the admin to
-// have Samantha's ability to speak as well and include the robot where appropriate"). One short walk per Admin suite
-// page, as plain data: each stop rings one thing on the page (spot: its id), Samantha says her line in her recorded
-// voice and the robot adds a short tip. The voice tool (tools/samantha-voice.mjs) records every Samantha line once,
-// offline; tools/check-web-admin.mjs checks every spot is on its page and every line has its clip.
+// SAMANTHA'S WALKTHROUGHS ON THE WEB ADMIN. One short walk per Admin suite page, as plain data: each stop rings one
+// thing on the page (spot: its id), Samantha says her line in her recorded voice and the robot adds a short tip. The
+// voice tool (tools/samantha-voice.mjs) records every Samantha line once, offline; tools/check-web-admin.mjs checks
+// every spot is on its page and every line has its clip.
 // Flow: web/public/websam.js reads window.DS_WEB_TOURS[page] when the person presses "Walk me through this page".
 // Works with: web/public/websam.js (the player), web/public/*.html (the spots), tools/samantha-voice.mjs.
 window.DS_WEB_TOURS = {

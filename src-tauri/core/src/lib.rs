@@ -1,8 +1,7 @@
 //! The DreamSuite core: every part of the app that is not the desktop window, shared by the desktop app (src/lib.rs)
-//! and the web edition's Node.js add-on (web/core-napi), so each security check is written and audited once (web
-//! edition plan, Goliath's pick 2026-12-14: "One shared Rust core, loaded by Node.js as an add-on").
-//! The module files stay in src-tauri/src, where their include_str! paths and history are; this crate compiles them
-//! with #[path] and the desktop crate uses them from here. Nothing in this crate links Tauri.
+//! and the web edition's Node.js add-on (web/core-napi), so each security check is written and audited once. The module
+//! files stay in src-tauri/src, where their include_str! paths and history are; this crate compiles them with #[path]
+//! and the desktop crate uses them from here. Nothing in this crate links Tauri.
 //! Flow: src/lib.rs (desktop) and web/core-napi (web) call the modules below; the modules call each other as crate::x.
 //! Works with: src-tauri/src/*.rs (the modules), src-tauri/Cargo.toml (the workspace), web/ (the web edition).
 

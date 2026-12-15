@@ -2,7 +2,7 @@
 
 Gate: the window installs and runs signed on Windows, and the open facts below are written down with their sources.
 
-## Built (2026-12-10)
+## Built
 
 - Tauri 2.13 app; the window may call exactly two commands, `app_info` and `engine_status`, neither taking an
   argument (`src-tauri/build.rs`, `src-tauri/capabilities/main.json`). No file system, shell or network plugin.
@@ -21,26 +21,21 @@ Proved on Linux (Ubuntu 24.04, Xvfb): 9 Rust tests pass; the window shows kit 2.
 kit's nine setup steps; a single byte appended to the bundled `start.mjs` makes the engine refuse to start
 ("start.mjs does not match the kit's manifest").
 
-Scan (2026-12-10, `cargo audit`, 1,640 advisories, 412 crates): no vulnerabilities; one warning, `chrono` 0.4.46 is
+Scan: no vulnerabilities; one warning, `chrono` 0.4.46 is
 unmaintained (RUSTSEC-2026-0543, no fixed version), pulled in by Tauri's own dependencies. Watched, not ours to swap.
 
-Rename and About (2026-12-10, Goliath: "Go with DreamSuite ... Make the name match the repository. And give me a cool
-logo and backdrop/background that looks dreamy"; and the suite was built using Shadows of the Corn as its foundation of
-validation, with a link or button to the game). The name is DreamSuite Harness Studio; the mark is `ui/mark.svg`
+Rename and About. The name is DreamSuite Harness Studio; the mark is `ui/mark.svg`
 (icons regenerated from it); the window has a dreamy backdrop (CSS only, still under reduced motion) and an About
-popup, opened from a button in the header (Goliath, 2026-12-11 00:22Z: "the about is way to blatant on the front ...
-Couldn't we do a button and a popup for that?"); the spot it held now lists the optional installs, each off, with the
-phase that brings it. Above them, Kit releases (2026-12-11, Goliath: "Maybe the log of releases? The charts of
-things going on"): a bar chart of releases per week over the last eight weeks and the newest five, read by the
+popup, opened from a button in the header; the spot it held now lists the optional installs, each off, with the
+phase that brings it. Above them, Kit releases: a bar chart of releases per week over the last eight weeks and the newest five, read by the
 no-argument command `kit_releases` from the bundled kit's `CHANGELOG.md` only after the whole kit passes its manifest
 check (`src-tauri/src/releases.rs`, 3 tests). Logs: Phase 0 keeps none; the workspace's `runs/` folder is where each
 run's log will go, and a Runs page (history, each run's log, its charts) is Proposed for Phase 2 with the dashboard.
-Help (2026-12-11, Goliath: a full user's manual and help guide off the main screen with Avalon search, a write-up of
+Help (a full user's manual and help guide off the main screen with Avalon search, a write-up of
 Harness Engineering and RHE and how they are in the package, sources credited at the end including Michael Frenchik's
 work, with flow charts and graphics): `ui/help.html` from the header's Help link, 19 sections, four diagrams (people
 shown in every one), APA references; search is the kit's pinned Avalon copied to `ui/avalon/` by `tools/sync-kit.mjs`.
-Setup first (2026-12-11, Goliath: "Setup should be a screen before you get into the live app and goes away once all
-steps are done correct? Then the right side ... give it some purpose"): the setup screen shows until every kit step is
+Setup first: the setup screen shows until every kit step is
 done, then the studio opens by itself (a preview button lets you in meanwhile, since Phase 0 cannot do the steps);
 the right side is The rules: the kit's 142 rules in 6 areas and its "Before you call it done" list, read by the
 no-argument command `kit_rules` after the manifest check (`src-tauri/src/rules.rs`, 2 tests). A Menu drop-down
@@ -54,12 +49,12 @@ opener brings `zbus` on Linux, whose `zvariant`, `zvariant_derive` and `zbus_nam
 ## Still owed for the gate
 
 - [ ] Windows build and run on the Tower (NSIS installer, per-user install).
-- [ ] Self-signed code signing certificate for Goliath's machines (free; Windows trusts it only where it is installed).
+- [ ] Self-signed code signing certificate for the owner's machines (free; Windows trusts it only where it is installed).
 - [ ] Check `SHASUMS256.txt`'s own signature against the Node release keys in `tools/fetch-node.mjs`.
 - [ ] Updater signing key (Tauri's updater refuses unsigned updates); key kept offline, never in the repository.
 - [ ] Switch the kit pin to 2.1.0 once SOTC PR #1059 lands.
 
-## Facts checked (2026-12-10)
+## Facts checked
 
 | Question | Answer | Source |
 |---|---|---|

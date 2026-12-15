@@ -42,8 +42,8 @@ for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/se
   if (steps.length && !/data-steps="no"/.test(m[2])) entry.steps = steps;
   entries.push(entry);
 }
-// THE GLOSSARY (Goliath, 2026-12-14): the shared dictionary in section m-glossary, one <dt> term and its <dd> meaning,
-// kept apart too so Samantha answers "what is X" with the exact meaning (samstage.js), beside each Mission's own words.
+// THE GLOSSARY: the shared dictionary in section m-glossary, one <dt> term and its <dd> meaning, kept apart too so
+// Samantha answers "what is X" with the exact meaning (samstage.js), beside each Mission's own words.
 const gsec = /<section id="m-glossary"[^>]*>([\s\S]*?)<\/section>/.exec(main);
 const glossary = gsec ? [...gsec[1].matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map((x) => ({ term: text(x[1]), meaning: text(x[2]) })) : [];
 const sha = crypto.createHash('sha256').update(html).digest('hex');

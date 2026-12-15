@@ -160,7 +160,7 @@ button:disabled { opacity: .5; cursor: default; }
 .menu__list a, .menu__list button { display: block; width: 100%; margin: 0; text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .menu__list a:hover, .menu__list button:hover, .menu__list a:focus-visible, .menu__list button:focus-visible { background: rgba(185, 163, 255, .16); outline: none; }
 
-/* The setup screen (2026-12-11): one card in the middle, before the studio. */
+/* The setup screen: one card in the middle, before the studio. */
 [hidden] { display: none !important; }
 .setup-view { display: grid; place-items: start center; padding-top: 8px; }
 .setup-card { width: min(760px, 100%); }
@@ -421,9 +421,9 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .upd__go, .upd__go:hover { color: #1c1450; background: var(--accent); font-weight: 600; }
 .upd__go:hover:not(:disabled) { background: #b5f7ef; }
 
-/* ===== THE STUDIO SHELL (Goliath, 2026-12-11: "way more structured ... Don't scroll forever on anything ... a toolbar";
-   approved mockup). A toolbar, a collapsible side menu, one section at a time with its dreamscape banner, a status bar.
-   The window never scrolls; a section scrolls inside itself only when a screen is too small, and lists page. */
+/* ===== THE STUDIO SHELL (approved mockup). A toolbar, a collapsible side menu, one section at a time with its dreamscape
+   banner, a status bar. The window never scrolls; a section scrolls inside itself only when a screen is too small, and
+   lists page. */
 html:has(body.shell) { overflow: hidden; }
 body.shell { margin: 0; padding: 0; height: 100vh; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(18, 12, 56, .86); border-bottom: 1px solid var(--edge); backdrop-filter: blur(8px); position: relative; z-index: 5; }
@@ -1037,9 +1037,8 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .set-pic--bot { border-radius: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
 @media (max-width: 900px) { .set-cols { grid-template-columns: 1fr; } }
 
-/* MISSIONS (Goliath, 2026-12-13: "a cool spaceship theme that goes with the theme of the platform", "put the robot in
-   where it makes sense"): the hangar banner, ships in numbered bays on a glowing hex deck, and the helper robot as the
-   deck chief. Lettering in the station's Orbitron. */
+/* MISSIONS: the hangar banner, ships in numbered bays on a glowing hex deck, and the helper robot as the deck chief.
+   Lettering in the station's Orbitron. */
 .banner[data-look="hangar"] { --b-top: #140d3d; --b-far: #2a4a8a; --b-near: #1c1450; }
 .tb__mission { margin: 0; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 10px; border: 1px solid rgba(143, 240, 228, .45); border-radius: 10px; background: rgba(20, 30, 80, .9); box-shadow: 0 0 12px rgba(143, 240, 228, .18); }
 .tb__mission-ico svg { width: 18px; height: 18px; display: block; fill: none; stroke: var(--teal); stroke-width: 1.6; stroke-linejoin: round; }
@@ -1107,8 +1106,8 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .dock--new .row { margin: 2px 0 0; }
 @media (prefers-reduced-motion: reduce) { .bay__ship { animation: none; } }
 
-/* MISSION BRIEFING (Goliath, 2026-12-13: release notes "like mission briefings for a space crew"): the release list on
-   the left, the briefing as a crew document over a faint star field with scan lines, sections as instrument panels. */
+/* MISSION BRIEFING: the release list on the left, the briefing as a crew document over a faint star field with scan lines,
+   sections as instrument panels. */
 .brief { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
 .brief__list { display: grid; gap: 8px; position: sticky; top: 0; }
 .brief__item { margin: 0; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(22, 16, 62, .9); color: var(--ink); }
@@ -1160,7 +1159,7 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .launch__purpose input { width: 300px; max-width: 100%; }
 .launch__approve input { width: 110px; }
 .launch__acts button { margin: 0; }
-/* The failed run (usability review, 2026-12-12) */
+/* The failed run */
 .runx__card { display: grid; gap: 10px; }
 .runx__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .runx__top h3 { margin: 0; }
@@ -1173,7 +1172,7 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .runx__tail { margin: 8px 0 0; max-height: 320px; overflow: auto; padding: 10px; border-radius: 8px; background: rgba(4, 2, 18, .8); font: 12px/1.5 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .runx__rules h4 { margin: 0 0 6px; }
 .runx__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-/* A workspace inside OneDrive (Goliath's Tower, 2026-12-13) */
+/* A workspace inside OneDrive */
 .warn-line { margin: 8px 0; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 214, 138, .5); background: rgba(255, 214, 138, .08); color: #ffe3ad; }
 .warn-line[hidden] { display: none; }
 .auto__answers { margin: 6px 0 10px; }
@@ -1552,7 +1551,7 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .upd--req { border-color: var(--bad) !important; }
 .upd__req { display: inline-block; white-space: nowrap; margin: 0 8px 4px 0; }
 
-/* Mission rules (2026-12-14): Core (RHE) and This Mission tags, the before-and-after view. */
+/* Mission rules: Core (RHE) and This Mission tags, the before-and-after view. */
 .rtag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 13px; border: 1px solid rgba(255,255,255,.18); color: var(--ink); opacity: .8; white-space: nowrap; }
 .rtag--mission { border-color: var(--teal); opacity: 1; }
 .rtag--check { background: rgba(201, 143, 53, .18); color: #f0c98a; }
@@ -1561,7 +1560,7 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .mr-prev { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mr-prev pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; }
 @media (max-width: 720px) { .mr-prev { grid-template-columns: 1fr; } }
-/* Roll back a release (2026-12-14): the check's last lines. */
+/* Roll back a release: the check's last lines. */
 .dt__out { white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; max-height: 180px; overflow: auto; }
 
 /* Publish to public card under Mission Control. */

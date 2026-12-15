@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// tools/speech-pins.mjs - writes src-tauri/speech-pins.json, the one place Samantha's optional speech engine is
-// pinned (Goliath, 2026-12-11: "Can we put a speech model and engine in the app that is open source and sounds
-// good?", then "let's go full"). The app compiles the file in: it downloads only these addresses, checks each
-// download's hash before it opens it, keeps only the files named here and checks every kept file's SHA-256 again
-// before each engine start. Nothing is downloaded by the app until the person turns the part on.
+// tools/speech-pins.mjs - writes src-tauri/speech-pins.json, the one place Samantha's optional speech engine is pinned.
+//   The app compiles the file in: it downloads only these addresses, checks each download's hash before it opens it,
+//   keeps only the files named here and checks every kept file's SHA-256 again before each engine start. Nothing is
+//   downloaded by the app until the person turns the part on.
 //
-// Run it again only to move a pin. It downloads each source once into a scratch folder, checks the hash written
-// below (an npm "integrity" or the model's SHA-256), and records the SHA-256 of every file the app keeps, for each
-// platform the app ships on.
+// Run it again only to move a pin. It downloads each source once into a scratch folder, checks the hash written below
+//   (an npm "integrity" or the model's SHA-256), and records the SHA-256 of every file the app keeps, for each platform
+//   the app ships on.
 //
 //   node tools/speech-pins.mjs [--cache DIR]
 // Flow: download each speech file once into a cache, hash it (and every file inside a package), then write the pins
-// file the app checks every download against.
+//   file the app checks every download against.
 // Works with: src-tauri/speech-pins.json, src-tauri/src/speech.rs.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';

@@ -67,9 +67,8 @@
   // The page's id (data-page on <body>), read once the body exists: this script runs in <head>.
   const pageId = () => (document.body && document.body.dataset.page) || '';
 
-  // MISSIONS IN THE MENU (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project ... where they are all
-  // listed"; "We need a way to get to the archives though"): Missions opens a list of every Mission the person sees, then
-  // Archived. The list is asked for on first open only (web_missions, the same answer the Missions page uses).
+  // MISSIONS IN THE MENU: Missions opens a list of every Mission the person sees, then Archived. The list is asked for
+  // on first open only (web_missions, the same answer the Missions page uses).
   function missionMenu(p) {
     const box = el('span', 'mmenu');
     const btn = el('button', 'mmenu__b', p.label); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'ds-mmenu');

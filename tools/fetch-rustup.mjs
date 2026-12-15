@@ -1,13 +1,12 @@
 // tools/fetch-rustup.mjs - downloads the official rustup installer (rustup-init) pinned by version and SHA-256 from
-// static.rust-lang.org and places it in src-tauri/rustup/, which the installer carries (Goliath, 2026-12-14: "package
-// it with the installation"). Nothing unverified is kept.
+//   static.rust-lang.org and places it in src-tauri/rustup/, which the installer carries. Nothing unverified is kept.
 //
-//   node tools/fetch-rustup.mjs                         Windows x64 (the installer's platform)
+//   node tools/fetch-rustup.mjs Windows x64 (the installer's platform)
 //   node tools/fetch-rustup.mjs --target x86_64-unknown-linux-gnu
 //
 // RUSTUP_VERSION and the hashes below are the one place the bundled installer is pinned; src-tauri/src/rustup.rs
-// carries the same Windows hash and checks the file again before it runs it. The hashes were read from the
-// .sha256 files next to each download on 2026-12-14 and the downloads matched them.
+//   carries the same Windows hash and checks the file again before it runs it. The hashes were read from the .sha256
+//   files next to each download on 2026-12-14 and the downloads matched them.
 // Flow: pick the target, download from the versioned archive address, check its SHA-256, write it in place.
 // Works with: src-tauri/tauri.conf.json (resources "rustup/"), src-tauri/src/rustup.rs, .github/workflows/build.yml.
 import fs from 'node:fs';

@@ -1,18 +1,17 @@
-// local-serve.mjs - "How will you run it locally?" (Goliath, 2026-12-12: "run the system / application locally on a
-// node.js localhost server (or apache web server) ... ask the person what service they will be running ... By default
-// I want to encourage use of node.js"; approved: Node.js default, the framework's own dev server, Apache, nginx).
-// The app compiles this file into itself and runs it with its bundled Node. It writes only inside the project folder:
-//  - node:   serve.mjs (a small static server on 127.0.0.1 only) and an npm script to start it;
-//  - dev:    an npm script that starts the project's own framework dev server on 127.0.0.1 (when one is found);
-//  - apache: .harness-local/apache-localhost.conf, bound to 127.0.0.1, for the user to include themselves;
-//  - nginx:  .harness-local/nginx-localhost.conf, bound to 127.0.0.1, for the user to include themselves.
+// local-serve.mjs - "How will you run it locally?" (approved: Node.js default, the framework's own dev server, Apache,
+//   nginx). The app compiles this file into itself and runs it with its bundled Node. It writes only inside the project
+//   folder:
+//  - node: serve.mjs (a small static server on 127.0.0.1 only) and an npm script to start it;
+//  - dev: an npm script that starts the project's own framework dev server on 127.0.0.1 (when one is found);
+//  - apache.harness-local/apache-localhost.conf, bound to 127.0.0.1, for the user to include themselves;
+//  - nginx.harness-local/nginx-localhost.conf, bound to 127.0.0.1, for the user to include themselves.
 // It never changes an installed Apache or nginx, never starts anything and listens on nothing.
 //
 //   node --input-type=module -e <this file> <project folder> <job as JSON: { act: "view"|"set", how, port }>
 //
 // Prints one line of JSON.
 // Flow: lib.rs runs it with the bundled Node and a job (view or set); view reads the project, set writes the serve
-// script or web server config and prints what it did as JSON.
+//   script or web server config and prints what it did as JSON.
 // Works with: engine.rs (local_job_ok), lib.rs (local_server_*), ui/app.js (Run it locally).
 import fs from 'node:fs';
 import path from 'node:path';

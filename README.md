@@ -23,6 +23,10 @@ against its manifest first, and shows where setup stands. The approved plan is
 - **[DreamSuite: From Request to Release](https://github.com/GoliathRulz/DreamSuite_HS/blob/main/overviews/dreamsuite-end-to-end.mp4)** (2:01). Follow a developer and an AI assistant as they trace a duplicate invoice, test the fix against a network retry, and carry the evidence through review and release.
 - **[DreamSuite Quality: Build the Feature. Prove the Promise.](https://github.com/GoliathRulz/DreamSuite_HS/blob/main/overviews/dreamsuite-quality.mp4)** (2:04). A game writes a save file, yet the player loses a hard-earned victory. See how teams test what people count on in games, scheduling software, and accessible music tools.
 
+## Author
+
+Michael Frenchik, developed with Claude by Anthropic. See [AUTHORS](AUTHORS).
+
 ## About
 
 DreamSuite Harness Studio was built using [Shadows of the Corn](https://shadowsofthecorn.com/) as the foundation that
@@ -68,7 +72,7 @@ package and GitHub action; nothing merges by itself.
 
 ## Licence
 
-Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), the owner's pick on 2026-12-13, the same as RHE and
+Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), the same as RHE and
 Amazing3D. Every bundled part carries an OSI-approved licence, listed in NOTICE, so the app can be signed free through
 SignPath Foundation: see the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 

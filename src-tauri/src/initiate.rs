@@ -1,16 +1,14 @@
-//! Initiate Setup Project (Goliath, 2026-12-13: "a button that is ... Initiate Setup Project ... a series of questions
-//! about the scope and some fun stuff ... option of three themes ... Test project to me is Dream Street"). The guided
-//! path makes the Dream Street mission from the answers, sets it up, and runs its first test, one confirmed step at a
-//! time. Every answer is picked from a fixed list here, never written into a file as the page sent it.
+//! Initiate Setup Project. The guided path makes the Dream Street mission from the answers, sets it up, and runs its
+//! first test, one confirmed step at a time. Every answer is picked from a fixed list here, never written into a file
+//! as the page sent it.
 //!
-//! Also the optional VR (Goliath, 2026-12-13: "VR has to be optional ... on startup they need to be asked if they have
-//! VR. If not they need to be able to add it later with a wizard"): a mission without VR gets no VR page, and the Add
+//! Also the optional VR: a mission without VR gets no VR page, and the Add
 //! VR wizard puts it back from the starter the app carries.
 //!
-//! Flow: lib.rs mission_create(choices) -> write_choices(); mission_vr_add -> add_vr(); first_test(step) -> commit(),
-//! install(), browser(), check(). Each runs in the boarded mission's folder only.
-//! Works with: missions.rs (the starter files), engine.rs (wire, KEEP_ENV), browser.rs (the signed browser), ui/initiate.js (the wizard),
-//! src-tauri/starters/dream-street (src/mission.js, vr.html, src/vr.js, harness.vr.json).
+//! Flow: lib.rs mission_create(choices) -> write_choices; mission_vr_add -> add_vr; first_test(step) -> commit,
+//! install, browser, check. Each runs in the boarded mission's folder only.
+//! Works with: missions.rs (the starter files), engine.rs (wire, KEEP_ENV), browser.rs (the signed browser),
+//! ui/initiate.js (the wizard), src-tauri/starters/dream-street (src/mission.js, vr.html, src/vr.js, harness.vr.json).
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Read};
@@ -270,7 +268,7 @@ mod tests {
 
     #[test]
     fn every_file_the_app_writes_into_a_mission_has_lf_line_endings() {
-        // A Windows build checked out with CRLF would bake it into every mission (owner's report, 2026-12-13).
+        // A Windows build checked out with CRLF would bake it into every mission.
         for (kind, list) in crate::starters_gen::STARTERS {
             for (rel, t) in *list { assert!(!t.contains('\r'), "{kind}/{rel} has a CR"); }
         }

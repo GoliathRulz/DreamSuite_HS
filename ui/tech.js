@@ -1,7 +1,7 @@
-// CATALOGUE (Missions plan step 3, approved by Goliath 2026-12-13): the tech every mission may use, one page each, and
-// the new-tech path: ask with a reason, page drafted, checked (licence, OSV, the asking mission's threat model row),
-// then approved with a 2FA Auth Code. Removing approved tech is the same path in reverse, once no mission uses it.
-// Flow: load() asks tech_view and draws the pages and requests; Ask, Check it, Approve and Remove each call one tech_*
+// CATALOGUE: the tech every mission may use, one page each, and the new-tech path: ask with a reason, page drafted,
+// checked (licence, OSV, the asking mission's threat model row), then approved with a 2FA Auth Code. Removing approved
+// tech is the same path in reverse, once no mission uses it.
+// Flow: load asks tech_view and draws the pages and requests; Ask, Check it, Approve and Remove each call one tech_*
 // command and draw again. Page text is drawn as text nodes only, never as HTML.
 // Works with: src-tauri/src/tech.rs and lib.rs (the commands), src-tauri/tech/*.md (the pages), ui/index.html.
 (function () {

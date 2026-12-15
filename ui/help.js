@@ -1,8 +1,8 @@
-// The help page's search (2026-12-11): Avalon, the kit's own offline engine (ui/avalon/, copied by tools/sync-kit.mjs).
-// Each <section> on the page is one entry: its id, its heading, its words and its data-words. Opening an answer scrolls
-// to that section and marks it. No network, no storage (no memory is handed in, so it learns nothing), no HTML strings.
-// Flow: typing in the search runs Avalon over the page's sections; open() scrolls to the answer; the chat asks the
-// same search and Samantha reads the answer with her recorded voice.
+// The help page's search: Avalon, the kit's own offline engine (ui/avalon/, copied by tools/sync-kit.mjs). Each
+// <section> on the page is one entry: its id, its heading, its words and its data-words. Opening an answer scrolls to
+// that section and marks it. No network, no storage (no memory is handed in, so it learns nothing), no HTML strings.
+// Flow: typing in the search runs Avalon over the page's sections; open scrolls to the answer; the chat asks the same
+// search and Samantha reads the answer with her recorded voice.
 // Works with: ui/help.html, ui/avalon/, ui/voice/lines.js, ui/persona.js.
 'use strict';
 (() => {
@@ -37,10 +37,9 @@
     onOpen: (entry) => open(entry),
   });
 
-  // DIAGRAM BOXES (Goliath, 2026-12-11: "each box clickable and says what is does and has the option to go to a section
-  // in help and explains in deep detail what that step does"). Each box names its section in data-step; clicking it (or
-  // Enter or Space on it) opens a small card with the section's title and first paragraph and a button to read all of
-  // it. Built with DOM calls and textContent only.
+  // DIAGRAM BOXES. Each box names its section in data-step; clicking it (or Enter or Space on it) opens a small card
+  // with the section's title and first paragraph and a button to read all of it. Built with DOM calls and textContent
+  // only.
   let pop = null; let popFrom = null;
   // Closes the flow chart step popup, optionally going back.
   function closePop(back) {
@@ -115,9 +114,9 @@
   window.addEventListener('resize', place);
   document.addEventListener('scroll', place, { passive: true, capture: true });
 
-  // SAMANTHA (Goliath, 2026-12-11): a chat over the same entries and the same engine. Each answer is the best matching
-  // section's most fitting sentences, with a button to read all of it and up to two more to look at. Text only, built
-  // with DOM calls; nothing leaves the page and nothing is kept after it closes.
+  // SAMANTHA: a chat over the same entries and the same engine. Each answer is the best matching section's most fitting
+  // sentences, with a button to read all of it and up to two more to look at. Text only, built with DOM calls; nothing
+  // leaves the page and nothing is kept after it closes.
   const pack = A.build(entries, { synonyms });
   const sam = document.getElementById('sam');
   const launch = document.getElementById('sam-launch');
@@ -125,11 +124,10 @@
   const q = document.getElementById('sam-q');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!sam || !launch || !log || !q || typeof A.build !== 'function' || typeof A.ask !== 'function') return;
-  // HER VOICE (Goliath, 2026-12-11: "use this voice for the Chatbot ... I want it completely offline"). The sentences of
-  // this page and a few fixed phrases were spoken once ahead of time in the standard voice (tools/samantha-voice.mjs)
-  // and ship as clips in ui/voice/. When the optional speech engine is installed and on (Settings, Goliath 2026-12-11:
-  // "let's go full"), anything without a clip is spoken by the engine inside the app (offline, same voice); the next
-  // sentence is made while the one before plays. The speaker button mutes her; nothing is kept after the page closes.
+  // HER VOICE. The sentences of this page and a few fixed phrases were spoken once ahead of time in the standard voice
+  // (tools/samantha-voice.mjs) and ship as clips in ui/voice/. When the optional speech engine is installed and on,
+  // anything without a clip is spoken by the engine inside the app (offline, same voice); the next sentence is made
+  // while the one before plays. The speaker button mutes her; nothing is kept after the page closes.
   const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines ? window.SAMANTHA_VOICE.lines : {};
   const vKeys = Object.keys(V);
   const vBtn = document.getElementById('sam-voice');
@@ -241,8 +239,8 @@
   const LOST0 = 'I could not find that in the manual. Try other words, or pick one of these:';
   const HELLO0 = 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio: setup, your keys, the workspace, the charts or what Harness Engineering is.';
   let sinceCocky = 3; let lastExtra = '';
-  // Cat jokes are rare so they stay special (Goliath, 2026-12-12: "I want jokes to be infrequent so they are
-  // special"): at most one a chat, only after a few answers, and none within 30 minutes of the last one.
+  // Cat jokes are rare so they stay special: at most one a chat, only after a few answers, and none within 30 minutes
+  // of the last one.
   let answers = 0; let jokedHere = false;
   const JOKE_GAP_MS = 30 * 60 * 1000;
   const jokeDue = () => {
@@ -271,8 +269,7 @@
         chips(['Where do my keys go?', 'Set it up', 'Gate health', 'Move my workspace'].map((t) => chip(t)))];
     }
     const top = found[0];
-    // Now and then, when the answer is clear cut (the best match well ahead of the next), she gets a little cocky
-    // (Goliath, 2026-12-11: "every once in a while after an answer she needs to say 'My logic is undeniable.'").
+    // Now and then, when the answer is clear cut (the best match well ahead of the next), she gets a little cocky.
     sinceCocky += 1; answers += 1;
     const clear = found.length === 1 || (top.matched > found[1].matched) || top.score >= found[1].score * 1.5;
     // at most one extra line every few answers: the cocky line after a clear-cut answer, else a treat or a cat joke

@@ -1,10 +1,9 @@
-// MISSIONS (Goliath, 2026-12-13: "multiple projects under one architecture", "a cool spaceship theme ... put the robot
-// in where it makes sense"). Each mission is a ship in a bay of the hangar; the helper robot says what is going on.
-// The commands take names only (missions.rs checks them against the workspace's own mission folders).
-// Flow: load() asks missions_list and draws the hangar; Board, Launch, Dock, Link and Approve each call one
-// mission_* command and redraw (or reload when the mission changes); pushState() shows work only on this PC with the
-// owner's Push this branch (mission_push_state, mission_push_branch).
-// Archive, the 30-day Bin and the side menu's Missions group: drawShelf, drawBin, drawNav (Goliath, 2026-12-15).
+// MISSIONS. Each mission is a ship in a bay of the hangar; the helper robot says what is going on. The commands take
+// names only (missions.rs checks them against the workspace's own mission folders).
+// Flow: load asks missions_list and draws the hangar; Board, Launch, Dock, Link and Approve each call one mission_*
+// command and redraw (or reload when the mission changes); pushState shows work only on this PC with the owner's Push
+// this branch (mission_push_state, mission_push_branch).
+// Archive, the 30-day Bin and the side menu's Missions group: drawShelf, drawBin, drawNav.
 // Works with: src-tauri/src/missions.rs and lib.rs (the commands), ui/index.html (the Missions view), ui/robot.js,
 // ui/samstage.js (Train with Samantha).
 (function () {
@@ -62,8 +61,7 @@
       li.append(top, img, name, purpose, repo, foot);
       bays.append(li);
     });
-    // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships (Goliath, 2026-12-13:
-    // "watch the empty spaces in layouts").
+    // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships.
     const open = el('li', 'bay bay--open');
     const top = el('div', 'bay__top'); top.append(el('span', 'bay__n', 'BAY ' + String(live.length + 1).padStart(2, '0')), el('span', 'bay__id', 'open'));
     open.append(top, newForm);
@@ -75,7 +73,7 @@
     else if (!live.length) say('wave', 'The hangar is empty. Launch your first mission below and I will get its bay ready.');
     else if (cur) say('thumb', (live.length === 1 ? 'One ship docked. ' : live.length + ' ships docked. ') + 'Every screen shows ' + cur.name + '. Board another ship to switch.');
     else say('idle', 'Pick a ship to board. Every screen then shows that mission.');
-    // The first visit to the hangar: the robot walks through it once (Goliath, 2026-12-13: "a full walkthrough on first time").
+    // The first visit to the hangar: the robot walks through it once.
     if (window.Bot && !window.Bot.seen('hangar') && !document.body.classList.contains('demo') && $('mi-bays').offsetParent && !document.querySelector('dialog[open]')) {
       window.Bot.guide('hangar', { title: 'Welcome to the hangar', pose: 'wave',
         what: 'Each ship is a Mission: one project with its own folder, rules and GitHub home. The one On board is what every screen shows.',
@@ -86,7 +84,7 @@
   }
 
   // Fills the side menu's Missions group: every Mission in a bay (the one on board marked), then Archived and Bin rows
-  // that open their shelf on the Missions screen (Goliath, 2026-12-15: "We need a way to get to the archives though").
+  // that open their shelf on the Missions screen.
   function drawNav(live, archived, binned) {
     const box = $('grp-msn'); if (!box) return;
     box.textContent = '';
@@ -156,9 +154,9 @@
     } catch (err) { say('scan', String(err)); }
   }
 
-  // The mission's GitHub repository (Goliath, 2026-12-13): a link that opens it on github.com when the card has one; the
-  // one found in the project's git settings with a Save button; otherwise a box to link one. The app builds the address
-  // from the checked owner/name, so the page only names the mission.
+  // The mission's GitHub repository: a link that opens it on github.com when the card has one; the one found in the
+  // project's git settings with a Save button; otherwise a box to link one. The app builds the address from the checked
+  // owner/name, so the page only names the mission.
   function repoRow(m) {
     const row = el('div', 'bay__repo');
     const gh = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>';
@@ -173,7 +171,7 @@
     const f = el('form', 'form bay__link'); const i = el('input'); i.placeholder = 'Paste its GitHub address'; i.maxLength = 200; i.setAttribute('aria-label', 'GitHub repository for ' + m.name);
     const b = el('button', 'ghost', 'Link'); b.type = 'submit';
     f.append(i, b); f.addEventListener('submit', (e) => { e.preventDefault(); setRepo(m.id, i.value); });
-    // The robot explains it the first time (Goliath, 2026-12-13: "I don't even know what to put there myself").
+    // The robot explains it the first time.
     if (window.Bot) f.append(window.Bot.ask('github-link', () => githubGuide(m), 'How do I put this on GitHub?'));
     row.append(f);
     return row;
@@ -192,10 +190,9 @@
         'Paste it in the box on this bay and press Link.'],
       after: 'The setup wizard does the rest for the Mission on board: it sends your project up and walks you through GitHub\'s three settings.' };
   }
-  // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste (Goliath, 2026-12-15:
-  // "make it really, really clear that these are the instructions that you give Claude on setup", "click on this to
-  // copy it ... you paste it, and there you go"). It says this is a DreamSuite project, where the work runs (on this
-  // computer, or from the cloud through a Remote Control session here), and to check the keys tool before any work.
+  // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste. It says this is a
+  // DreamSuite project, where the work runs (on this computer, or from the cloud through a Remote Control session
+  // here), and to check the keys tool before any work.
   function claudeText(m) {
     const dir = m.dir || 'the folder shown on its bay in DreamSuite';
     return 'THIS IS A DREAMSUITE PROJECT. Every thread in it works with DreamSuite Harness Studio, for the whole project.\n'
@@ -302,8 +299,8 @@
     shapeWhat();
     $('mi-stack-change').hidden = true; $('mi-stack-msg').textContent = '';
   }
-  // What the files now name that the card does not hold as saved (a new version, or a new catalogue item), one line each,
-  // so the owner can pin it with one button (Goliath, 2026-12-15: "automate this process for the users").
+  // What the files now name that the card does not hold as saved (a new version, or a new catalogue item), one line
+  // each, so the owner can pin it with one button.
   function stackDrift(v) {
     if (!v.stack.length) return [];
     const out = [];

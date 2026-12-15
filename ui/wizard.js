@@ -1,13 +1,12 @@
-// THE REQUIRED SETUP WIZARD (Goliath, 2026-12-13: "Wizard and in the vault secure. Dumb the setup down so anyone can
-// do it ... and is required to finish it before they can start clicking all over the place"; "I need all setup steps
-// to be completed as much as possible without the user involved"). One popup covers the app while a required setup
-// step is left. Each page says in one line what it is and why, the robot explains, and the app does the work: the
-// owner only creates the vault, types 2FA Auth Codes and presses GitHub's own buttons. AI roles are optional.
-// Flow: app.js check() calls Wizard.need(steps) after every status read; the wizard picks the first page not done,
-// and each action calls one command and then DS.check() again, which redraws it or closes it once everything is done.
-// Works with: ui/app.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup,
-// move_import (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page, mission_first_push, mission_label_make, setup_fix_open, vault_set,
-// agent_connect_view, agent_connect; ui/app.css (.wiz*). Every value the page sends is a name, a code or a typed key.
+// THE REQUIRED SETUP WIZARD. One popup covers the app while a required setup step is left. Each page says in one line
+// what it is and why, the robot explains, and the app does the work: the owner only creates the vault, types 2FA Auth
+// Codes and presses GitHub's own buttons. AI roles are optional.
+// Flow: app.js check calls Wizard.need(steps) after every status read; the wizard picks the first page not done, and
+// each action calls one command and then DS.check again, which redraws it or closes it once everything is done.
+// Works with: ui/app.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup, move_import
+// (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page,
+// mission_first_push, mission_label_make, setup_fix_open, vault_set, agent_connect_view, agent_connect; ui/app.css
+// (.wiz*). Every value the page sends is a name, a code or a typed key.
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -40,9 +39,8 @@
   }
   // The state of one kit step by its id ('todo' when the kit did not list it).
   function stateOf(id) { const s = steps.find((x) => x.id === id); if (id === 'proof' && proofLater() && (!s || s.state === 'todo')) return 'later'; return s ? s.state : 'todo'; }
-  // A WAY THROUGH (Goliath, 2026-12-14: "At no time should this fail and the person have no way to use the software"):
-  // when only the proof is left and it failed, the owner may use the app now; the proof stays on Home's What needs you
-  // until it passes, and a pass clears this.
+  // A WAY THROUGH: when only the proof is left and it failed, the owner may use the app now; the proof stays on Home's
+  // What needs you until it passes, and a pass clears this.
   function proofLater() { try { return localStorage.getItem('ds.proofLater') === '1'; } catch (e) { return false; } }
   // True while a page still has work the owner must finish.
   async function pageLeft(id) {
@@ -60,8 +58,8 @@
   // Builds the popup once: the robot, the step rail on the left and the page on the right.
   function make() {
     dlg = el('dialog', 'about vault wiz'); dlg.id = 'wiz-dlg'; dlg.setAttribute('aria-labelledby', 'wiz-h');
-    // Close for now (Goliath, 2026-12-14): Esc or the button puts it away; the screens past setup stay hidden until it
-    // is done, and Finish setup in the top bar brings it back. Never while an action is running.
+    // Close for now: Esc or the button puts it away; the screens past setup stay hidden until it is done, and Finish
+    // setup in the top bar brings it back. Never while an action is running.
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!busy) closeForNow(); });
     const head = el('div', 'about__head wiz__head');
     const img = el('img', 'wiz__bot'); img.src = 'bot/wave.webp'; img.alt = ''; img.width = 72; img.height = 72;
@@ -107,8 +105,8 @@
     try { await fn(); } catch (err) { status(String(err), true); pose('scan'); }
     finally { busy = false; b.disabled = false; b.textContent = was; }
   }
-  // A Next button once a page's work is done (Goliath, 2026-12-14: "shouldn't there be a Next button?"): it takes the
-  // owner to the next page with work left. Pages never jump on their own, so the results stay readable first.
+  // A Next button once a page's work is done: it takes the owner to the next page with work left. Pages never jump on
+  // their own, so the results stay readable first.
   function nextRow(label) {
     holding = true;
     const row = el('div', 'about__actions wiz__next');
@@ -166,8 +164,8 @@
     const left = steps.filter((x) => SETUP_IDS.includes(x.id) && x.state === 'todo').map((x) => x.title);
     const todo = el('ul', 'wiz__list'); left.forEach((t) => todo.append(el('li', '', t))); todo.hidden = !left.length; body.append(todo);
     const c = codeBox();
-    // Live progress (Goliath, 2026-12-14: "It just sits there and nothing shows"): the bar fills step by step, the
-    // line under it says what runs now (the proof counts its seconds), and each result lands in the list as it comes.
+    // Live progress: the bar fills step by step, the line under it says what runs now (the proof counts its seconds),
+    // and each result lands in the list as it comes.
     const prog = el('div', 'wiz__prog'); prog.hidden = true;
     const bar = el('div', 'wiz__bar wiz__bar--steps'); const fill = el('span'); bar.append(fill);
     bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Setup progress'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
@@ -187,9 +185,8 @@
       const code = c.input.value.trim(); c.input.value = '';
       if (!/^[0-9]{6}$/.test(code)) throw new Error('Type the 6-digit 2FA Auth Code from your authenticator app.');
       pose('wrench'); did.replaceChildren(); setFill(0, 1); now.textContent = 'Starting...'; prog.hidden = false;
-      // While it runs, the list of what is left and the preflight give way to the live progress, kept in view.
-      // The code box and the button step aside too (Goliath, 2026-12-14: "the button should hide while it is doing the
-      // other stuff"); they come back only when a retry needs a new code.
+      // While it runs, the list of what is left and the preflight give way to the live progress, kept in view. The code
+      // box and the button step aside too; they come back only when a retry needs a new code.
       todo.hidden = true; pre.hidden = true; row.hidden = true; prog.scrollIntoView({ block: 'nearest' });
       status('Working. Leave this open; it takes a few minutes.');
       const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
@@ -254,8 +251,8 @@
     c.input.focus();
   }
 
-  // WHERE YOUR ADMIN LIVES (Goliath's plan card, 2026-12-15, "PC first, web Admin when ready"): said plainly once the
-  // owner is made, with no question to answer. The web is optional and comes later from the Admin screen's card.
+  // WHERE YOUR ADMIN LIVES: said plainly once the owner is made, with no question to answer. The web is optional and
+  // comes later from the Admin screen's card.
   function whereItLives() {
     const box = el('div', 'wiz__part is-now');
     box.append(el('h4', '', 'Where your Admin lives'),
@@ -269,7 +266,7 @@
     }));
     box.append(r, said); body.append(box);
   }
-  // PAGE 3: the Admin owner. The app makes it, keeps it in the vault, and signs in by itself (Goliath's card, 12-13).
+  // PAGE 3: the Admin owner. The app makes it, keeps it in the vault, and signs in by itself.
   async function ownerPage() {
     page('Your Admin', 'the app makes your Admin sign-in and keeps it in your vault. Nothing to type.',
       'Your project has an Admin page: its control room. It needs an owner with a password and a code. I make both, lock them in your vault and sign you in myself whenever the vault is open.');
@@ -293,8 +290,8 @@
     let list = []; try { list = await invoke('agent_connect_view'); } catch (err) { status(String(err), true); }
     const found = list.filter((a) => a.installed);
     if (!found.length) body.append(el('p', 'hint', 'No AI helper was found on this computer yet. That is fine: install one later and connect it from Agents.'));
-    // One row per helper (Goliath, 2026-12-14): its own 2FA Auth Code box beside its Connect button, so each connect
-    // clearly takes a fresh code; once connected the box goes and the button becomes Test, whose result shows below.
+    // One row per helper: its own 2FA Auth Code box beside its Connect button, so each connect clearly takes a fresh
+    // code; once connected the box goes and the button becomes Test, whose result shows below.
     const ul = el('ul', 'wiz__agents');
     const out = el('div', 'wiz__tests'); out.setAttribute('aria-live', 'polite');
     // Shows one helper's test result under the list.
@@ -324,8 +321,8 @@
     const go = () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); };
     const next = btn('Next: Put it on GitHub', 'go', go);
     const row = el('div', 'about__actions'); row.append(next);
-    // A helper that is found but not connected cannot push or open a pull request for a Mission (Goliath, 2026-12-15:
-    // "automate this process for the users ... on project setup"), so Next waits for one Connect; skipping says why.
+    // A helper that is found but not connected cannot push or open a pull request for a Mission, so Next waits for one
+    // Connect; skipping says why.
     if (found.length && !found.some((a) => a.status === 'on')) {
       next.disabled = true;
       const hint = el('p', 'hint', 'Connect at least one helper to go on: without it, your helper cannot push code or open a pull request for your Mission.');
@@ -336,9 +333,8 @@
     body.append(row);
   }
 
-  // One numbered part of a GitHub page. Only the part to do now is open (Goliath, 2026-12-14: "This screen either
-  // needs to be broken up into two steps or better designed and smoother flow"): done parts fold to one line with a
-  // tick, later parts show only their name, dimmed, until their turn.
+  // One numbered part of a GitHub page. Only the part to do now is open: done parts fold to one line with a tick, later
+  // parts show only their name, dimmed, until their turn.
   function part(n, title, state) {
     const box = el('section', 'wiz__part is-' + state);
     box.append(el('h4', '', (state === 'done' ? '✓ ' : n + '. ') + title));
@@ -378,7 +374,7 @@
     // Part 2: the GitHub key, kept in the vault.
     const p2 = part(2, 'Give the app a GitHub key', st(2));
     if (now === 2) {
-      // A key that cannot see the repository (Goliath, 2026-12-14, stuck at Send it up): say so here, where the fix is.
+      // A key that cannot see the repository: say so here, where the fix is.
       if (keyRedo === 'workflows') p2.append(el('p', 'warn-line', 'Your saved GitHub key has no Workflows permission, and your project has workflow files. Make a new key with Contents, Pull requests and Workflows set to Read and write, then save it here. It replaces the old one in your vault.'));
       else if (keyRedo) p2.append(el('p', 'warn-line', 'Your saved GitHub key cannot see github.com/' + repo + '. Make a new key that includes it (the repository has to exist before the key is made, and be picked under Only select repositories), then save it here. It replaces the old one in your vault.'));
       else p2.append(el('p', 'hint', 'A GitHub key lets the app send your code up for you. It goes straight into your vault.'));
@@ -433,9 +429,9 @@
     { page: 'secrets', title: 'Your runner key', open: 'Open Secrets', what: 'Make the key below, copy it, then on GitHub press New repository secret, name it HARNESS_KEY, paste the key and press Add secret.', key: true },
     { page: 'branches', title: 'Protect main', open: 'Open Branches', what: 'Add classic branch protection rule, pattern main, tick Require a pull request before merging and Require status checks to pass, add harness-gate, press Create. If harness-gate is not in GitHub\'s list yet (it shows once a first check has run), create the rule without it now and add it after your first pull request\'s checks.' },
   ];
-  // Your Admin's web address (the HARNESS_URL variable) is no longer asked here: the Admin starts on this computer, which
-  // reports runs itself, and Move my Admin to the web sets it later (Goliath, 2026-12-15: the address step was unclear).
-  // How many of the three settings are done on this computer (kept so a restart resumes at the right one).
+  // Your Admin's web address (the HARNESS_URL variable) is no longer asked here: the Admin starts on this computer,
+  // which reports runs itself, and Move my Admin to the web sets it later. How many of the three settings are done on
+  // this computer (kept so a restart resumes at the right one).
   function setsDone() {
     try {
       // A count saved when there were four settings (Variables was third) moves back one past Variables.
@@ -527,8 +523,8 @@
   function close() { if (dlg && dlg.open) dlg.close(); }
   // Puts the wizard away until Finish setup or the next start; the app shows only the screens open during setup.
   function closeForNow() { closed = true; close(); if (window.DS) window.DS.go('setup'); }
-  // A popup with what to do when GitHub says the saved key cannot see the repository (Goliath, 2026-12-14: "if that
-  // error shows up there is a popup direction ... for the person to follow"). Opens over the wizard; Got it closes it.
+  // A popup with what to do when GitHub says the saved key cannot see the repository. Opens over the wizard; Got it
+  // closes it.
   function keyHelp(repo, why) {
     const old = document.getElementById('wiz-key-dlg'); if (old) old.remove();
     const d = el('dialog', 'about vault'); d.id = 'wiz-key-dlg'; d.setAttribute('aria-labelledby', 'wiz-key-h');

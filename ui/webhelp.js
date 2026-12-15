@@ -1,12 +1,12 @@
-// YOUR ADMIN ON THE WEB, THE HELPER (Goliath, 2026-12-15: "as easy as it can be to set this up ... anything we can do
-// to help automate it"). The Admin screen's card walks the owner through putting DreamSuite on the web: Render's Deploy
-// page, the address and the two values made from it (DREAMSUITE_ORIGIN and the DNS record's name) with Copy buttons,
-// Render's dashboard, a live check (name found, HTTPS, health check) and Open my web Admin once it answers.
+// YOUR ADMIN ON THE WEB, THE HELPER. The Admin screen's card walks the owner through putting DreamSuite on the web:
+// Render's Deploy page, the address and the two values made from it (DREAMSUITE_ORIGIN and the DNS record's name) with
+// Copy buttons, Render's dashboard, a live check (name found, HTTPS, health check) and Open my web Admin once it
+// answers.
 // Flow: typing the address -> the values (made here, checked again by the app); Check -> web_site_check -> one light
 // each; the address is kept in localStorage ds.web.addr (an address only, never a key or a code), and a passed check
 // sets ds.web.up, which ends Home's optional to do (app.js webTodo).
-// Works with: ui/index.html (#webh), lib.rs web_site_check, web_site_open and setup_fix_open (render-deploy, render-dashboard),
-// watch.rs (web_origin, dns_light, web_check), ui/help.html (m-webput), ui/app.css (.web-help).
+// Works with: ui/index.html (#webh), lib.rs web_site_check, web_site_open and setup_fix_open (render-deploy,
+// render-dashboard), watch.rs (web_origin, dns_light, web_check), ui/help.html (m-webput), ui/app.css (.web-help).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

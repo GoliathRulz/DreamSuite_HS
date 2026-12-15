@@ -26,8 +26,7 @@ export const KINDS = {
     'lantern', 'battery', 'pearl', 'octopus', 'crab'],
 };
 // The story of each scene, and the part each room or shop plays in it: its sign, its furniture, the crew's job there
-// and the things it is cluttered with (Goliath, 2026-12-13: "give each section of the scene a purpose that plays into
-// the overall scene's story").
+// and the things it is cluttered with.
 export const STORY = {
   space: 'Tonight is Captain Zorp\'s surprise party. The crew lost their things all over the base getting ready. Find them before the Captain wakes up!',
   street: 'It is the night before the Dream Street Festival. Every shop is getting ready, and things got muddled up all along the street. Find them before morning!',
@@ -77,8 +76,7 @@ export const ROOMS = {
 export const FOLK = ['alien', 'spaceman', 'diver'];
 // The folk out in the open in each scene: spacemen in the sky, divers in the sea.
 export const FLOATER = { space: 'spaceman', street: 'spaceman', sea: 'diver' };
-// Special guests (Goliath, 2026-12-13: "Hide Samantha in this and our robot as two of the find them goals"):
-// DreamSuite's guide Samantha and its helper robot, one of each hidden in every level, drawn from art/.
+// Special guests: DreamSuite's guide Samantha and its helper robot, one of each hidden in every level, drawn from art/.
 export const GUESTS = ['samantha', 'robot'];
 export const MOODS = ['chill', 'upbeat', 'spooky'];
 // How much to find and how tightly the shelves are packed, per difficulty (a smaller gap packs more in).
@@ -245,11 +243,10 @@ export function newLevel(level, seed, difficulty, scene, clutter) {
   return { level, scene: sc, seed: s0, place, items, wanted: items.filter((o) => o.target).map((o) => o.id) };
 }
 
-// The crew of a place: every one has a job at a spot in the scene (Goliath, 2026-12-13: "the characters all need to
-// be doing things in the scene. Placed there for a purpose"). In the base they type at consoles, stock the racks,
+// The crew of a place: every one has a job at a spot in the scene. In the base they type at consoles, stock the racks,
 // carry crates, eat or play cards at tables, sweep, nap and gaze out of portholes; on the street they keep the stalls,
-// read and wave in lit windows, water the balcony plants, sweep the shop fronts and stroll along the pavement.
-// Jobs are listed in JOBS; each room's job comes from ROOMS.
+// read and wave in lit windows, water the balcony plants, sweep the shop fronts and stroll along the pavement. Jobs are
+// listed in JOBS; each room's job comes from ROOMS.
 export const JOBS = ['type', 'cook', 'fix', 'mix', 'stock', 'sit', 'carry', 'sweep', 'nap', 'gaze', 'patrol', 'shop', 'window', 'read', 'water', 'stroll'];
 // Builds the crew of a place: one per job spot, with a voice, a colour and a beat to work to.
 export function crewFor(seed, hue, place) {
@@ -300,9 +297,9 @@ export function crewHit(crew, x, y, t) {
   return crew.find((c) => { const p = crewAt(c, t); const tall = c.job === 'nap' ? 0.9 : 2.9; const wide = c.job === 'nap' ? 1.6 : 0.7; return Math.abs(p.x - x) < c.size * wide && y < p.y + 4 && y > p.y - c.size * tall; }) || null;
 }
 
-// Distractions (Goliath, 2026-12-13: "characters ... that do nothing but distract you"): busy little things that
-// move about and catch the eye but are never on the list. Drones zip around the rooms, jelly pets bob, fireflies
-// drift, and on the street birds and moths flit about. A tap on one only makes it squeak: it is not a miss.
+// Distractions: busy little things that move about and catch the eye but are never on the list. Drones zip around the
+// rooms, jelly pets bob, fireflies drift, and on the street birds and moths flit about. A tap on one only makes it
+// squeak: it is not a miss.
 export function distractionsFor(seed, place, clutter) {
   const rand = rng((seed ^ 0x7f4a7c15) >>> 0); const out = [];
   const types = place.scene === 'street' ? ['bird', 'moth', 'firefly', 'blob'] : place.scene === 'sea' ? ['blob', 'firefly', 'blob', 'drone'] : ['drone', 'blob', 'firefly', 'drone'];

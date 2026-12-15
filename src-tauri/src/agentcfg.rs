@@ -1,33 +1,34 @@
-//! CONNECT BUTTONS (Goliath, 2026-12-12, card "Yes, a Connect button per agent"): the app adds its own MCP entry,
+//! CONNECT BUTTONS: the app adds its own MCP entry,
 //! `dreamsuite-keys` = this app with `--mcp`, to an agent's settings file, so the user never types a path.
 //! Only three fixed files, each at the place its maker documents; the page names an agent, never a path:
 //!  - Claude desktop app: %APPDATA%\Claude\claude_desktop_config.json (modelcontextprotocol.io, "Connect to local MCP
 //!    servers"), JSON `mcpServers`.
-//!  - Codex: %USERPROFILE%\.codex\config.toml (OpenAI Codex docs, "Model Context Protocol"), table `[mcp_servers.<name>]`
-//!    with `command` and `args`.
+//!  - Codex: %USERPROFILE%\.codex\config.toml (OpenAI Codex docs, "Model Context Protocol"), table
+//!    `[mcp_servers.<name>]` with `command` and `args`.
 //!  - LM Studio: %USERPROFILE%\.lmstudio\mcp.json (LM Studio docs as quoted in lmstudio-bug-tracker issue 1371), JSON
 //!    `mcpServers` in Cursor's notation.
 //!  - Claude Code (the terminal agent): ~/.claude.json, where Claude Code keeps user-scope MCP servers
-//!    (code.claude.com/docs/en/mcp: "User-scoped servers are stored in ~/.claude.json"), JSON `mcpServers` with
-//!    "type": "stdio", the same entry `claude mcp add --transport stdio --scope user` writes. Claude Code rewrites this
-//!    file while it runs, so the user closes it first; the file can be large (it also keeps project history), so its
-//!    limit is 32 MiB.
+//!    (code.claude.com/docs/en/mcp: "User-scoped servers are stored in ~/.claude.json"), JSON `mcpServers` with "type":
+//!    "stdio", the same entry `claude mcp add --transport stdio --scope user` writes. Claude Code rewrites this file
+//!    while it runs, so the user closes it first; the file can be large (it also keeps project history), so its limit
+//!    is 32 MiB.
 //!  - Gemini CLI: ~/.gemini/settings.json, the user scope (google-gemini/gemini-cli docs/tools/mcp-server.md), JSON
 //!    `mcpServers` with command and args; its other settings are kept as they are. No `trust`: Gemini asks before each
 //!    tool call, as its default.
-//!  - Antigravity CLI (`agy`), which replaced Gemini CLI on 2026-06-18 (geminicli.com): ~/.gemini/config/mcp_config.json,
-//!    the config Antigravity's CLI and IDE share (antigravity.google/docs/cli/gcli-migration), JSON `mcpServers` with
-//!    command and args. Antigravity counts as installed when that folder or its ~/.gemini/antigravity-cli or
-//!    antigravity-ide folder exists; Connect then makes only the `config` folder inside ~/.gemini when it is missing.
-//! CHOOSE FOLDER (Goliath, 2026-12-12: not every agent is on C:): the user may point an agent at another settings folder
-//! in the OS folder window (never a path from the page). check_dir accepts it only when it is a real folder (no link),
-//! outside the system folders, and it already holds that agent's settings file or carries the agent's usual folder
-//! name; it is kept in settings.json `agent_dirs` and used for that agent only, with the same file name as above.
-//! Safety: the agent's folder must already exist (the agent is installed); the file, if there, must parse, must not be a
-//! link and must be under 1 MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the
-//! old file is kept beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
+//!  - Antigravity CLI (`agy`), which replaced Gemini CLI on 2026-06-18 (geminicli.com):
+//!    ~/.gemini/config/mcp_config.json, the config Antigravity's CLI and IDE share
+//!    (antigravity.google/docs/cli/gcli-migration), JSON `mcpServers` with command and args. Antigravity counts as
+//!    installed when that folder or its ~/.gemini/antigravity-cli or antigravity-ide folder exists; Connect then makes
+//!    only the `config` folder inside ~/.gemini when it is missing.
+//! CHOOSE FOLDER: the user may point an agent at another settings folder in the OS folder window (never a path from the
+//!   page). check_dir accepts it only when it is a real folder (no link), outside the system folders, and it already
+//!   holds that agent's settings file or carries the agent's usual folder name; it is kept in settings.json
+//!   `agent_dirs` and used for that agent only, with the same file name as above. Safety: the agent's folder must
+//!   already exist (the agent is installed); the file, if there, must parse, must not be a link and must be under 1
+//!   MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the old file is kept
+//!   beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
 //! Flow: the Connect screen asks state for each agent; Connect adds the dreamsuite-keys entry to that agent's fixed
-//! settings file (with a backup), Disconnect removes it, Test starts the app's MCP bridge and checks the handshake.
+//!   settings file (with a backup), Disconnect removes it, Test starts the app's MCP bridge and checks the handshake.
 //! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app.js (the agent cards).
 use std::path::{Path, PathBuf};
 
@@ -81,9 +82,8 @@ impl Agent {
     }
 }
 
-// FOUND BY ITSELF (Goliath, 2026-12-12: "is there any way for the software to automatically locate where the Agents
-// are installed?"). Only the places each agent documents for moving its settings, read the way the agent reads them,
-// never a search of the disk:
+// FOUND BY ITSELF. Only the places each agent documents for moving its settings, read the way the agent reads them,
+//   never a search of the disk:
 // - Codex: the CODEX_HOME environment variable ("the root directory for Codex state", default ~/.codex;
 //   learn.chatgpt.com/docs/config-file/environment-variables).
 // - Gemini CLI: GEMINI_CLI_HOME, the root that holds its .gemini folder (google-gemini/gemini-cli
@@ -92,9 +92,9 @@ impl Agent {
 //   way by LM Studio plugins; not in LM Studio's own docs, so a folder it names must also hold mcp.json or be named
 //   .lmstudio).
 // - Claude desktop app: a Windows app package install keeps it in %LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\
-//   Roaming\Claude (anthropics/claude-code issue 26073); only folders named Claude_ are looked at, one level down.
-// Each place must still pass check_dir (a real folder, no link, not a system folder); the usual place wins when it is
-// there, so nothing changes for a normal install.
+//   Roaming\Claude (anthropics/claude-code issue 26073); only folders named Claude_ are looked at, one level down. Each
+//   place must still pass check_dir (a real folder, no link, not a system folder); the usual place wins when it is
+//   there, so nothing changes for a normal install.
 fn candidates(agent: Agent) -> Vec<(PathBuf, bool)> {
     let mut v: Vec<(PathBuf, bool)> = Vec::new(); // (folder, it may be named anything because the agent itself says so)
     let env = |k: &str| std::env::var_os(k).filter(|x| !x.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute());
@@ -379,7 +379,7 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
         if got[&1].pointer("/result/serverInfo").is_none() { return Err("Step 3 failed: the MCP handshake gave no server info.".into()); }
         let tools = got[&2].pointer("/result/tools").and_then(|t| t.as_array()).map(|a| a.len()).unwrap_or(0);
         // The bridge's own tool list is the measure, so a new tool never fails the test (it said "expected 2 tools, got
-        // 8" once the bridge grew past its first two; Goliath, 2026-12-15).
+        // 8" once the bridge grew past its first two).
         let want = crate::keyhand::tools_json()["tools"].as_array().map(|a| a.len()).unwrap_or(0);
         if tools != want { return Err(format!("Step 4 failed: expected {want} tools, got {tools}.")); }
         let said = got[&3].pointer("/result/content/0/text").and_then(|t| t.as_str()).unwrap_or("");

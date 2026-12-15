@@ -1,18 +1,17 @@
-//! THE ADMIN INSIDE THE APP (Studio 2, step 1; Goliath, 2026-12-11: "I want all ActionHub functionality built into it").
-//! The kit's Admin is the generic ActionHub: the Console's four lights and runs, the Team board, Security, Health,
-//! Errors, Accounts, Codes, the inboxes, AI roles, Reactor and Amazing3D tiles. The app starts it for the workspace's
-//! project and shows it in a window of its own.
+//! THE ADMIN INSIDE THE APP (Studio 2, step 1). The kit's Admin is the generic ActionHub: the Console's four lights and
+//!   runs, the Team board, Security, Health, Errors, Accounts, Codes, the inboxes, AI roles, Reactor and Amazing3D
+//!   tiles. The app starts it for the workspace's project and shows it in a window of its own.
 //!
 //! The guards (docs/THREAT-MODEL.md):
 //! - It runs only the project's own `harness/` copy, and only when every file there matches the kit this app carries
-//!   and checked (same SHA-256 for every file; nothing extra but the installer's VERSION.json and the project's own SETUP-REPORT.md and reactor.json; no links). A project on
-//!   another kit version is refused with a reason, never run.
+//!   and checked (same SHA-256 for every file; nothing extra but the installer's VERSION.json and the project's own
+//!   SETUP-REPORT.md and reactor.json; no links). A project on another kit version is refused with a reason, never run.
 //! - It listens on 127.0.0.1 only, on a free port the app picks, with a cleared environment (no keys pass to it).
 //! - Its window is a plain web page: no app command can be called from it (the capability names the main window only).
 //! - The Admin keeps its own owner sign-in (password and authenticator); the app does not sign in for the person.
 //! - One Admin at a time; it is stopped with the app.
 //! Flow: admin_open checks the mission's harness against the app's kit, starts the kit Admin on 127.0.0.1 with a
-//! per-start token, and opens it in its own window; health.rs restarts it if it stops unasked.
+//!   per-start token, and opens it in its own window; health.rs restarts it if it stops unasked.
 //! Works with: lib.rs (admin_* commands), manifest.rs, health.rs, kit/ (the Admin).
 
 use crate::manifest;
@@ -23,11 +22,11 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Files the kit's installer adds or leaves out, by name: VERSION.json is written by install.mjs; SETUP-REPORT.md is the
-/// setup's own report, written after the proof passes (kit start.mjs report); reactor.json is the project's Reactor
+/// Files the kit's installer adds or leaves out, by name: VERSION.json is written by install.mjs; SETUP-REPORT.md is
+/// the setup's own report, written after the proof passes (kit start.mjs report); reactor.json is the project's Reactor
 /// settings, seeded from the kit by this app (engine/wire.mjs). All three are the project's data, never code the Admin
-/// runs (Goliath's Windows install, 2026-12-13: the Admin refused to open over reactor.json). The two Amazing3D
-/// licence files are added to this app's copy by its own sync and are not part of a project's install.
+/// runs. The two Amazing3D licence files are added to this app's copy by its own sync and are not part of a project's
+/// install.
 const INSTALL_EXTRA: [&str; 3] = ["VERSION.json", "SETUP-REPORT.md", "reactor.json"];
 const APP_ONLY: [&str; 2] = ["AMAZING3D-LICENSE.txt", "AMAZING3D-NOTICE.txt"];
 const READY_WAIT: Duration = Duration::from_secs(15);
@@ -71,11 +70,11 @@ fn list(dir: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-// THE OWNER, MADE BY THE APP (Goliath, card 2026-12-13 "Yes, app makes it (vault-guarded)"). The app makes the
-// Admin's owner itself through the console's own setup routes (the one-time setup code the Admin printed, a name, a
-// random 32-character password; then the console's authenticator code, worked out here from the secret it gave), and
-// keeps all three in the vault (vault.rs AdminOwner). It signs in the same way, with a fresh code, and hands the
-// session to the Admin window. It talks only to 127.0.0.1 on the port it started the Admin on.
+// THE OWNER, MADE BY THE APP. The app makes the Admin's owner itself through the console's own setup routes (the
+// one-time setup code the Admin printed, a name, a random 32-character password; then the console's authenticator code,
+// worked out here from the secret it gave), and keeps all three in the vault (vault.rs AdminOwner). It signs in the
+// same way, with a fresh code, and hands the session to the Admin window. It talks only to 127.0.0.1 on the port it
+// started the Admin on.
 
 /// One JSON request to the Admin on 127.0.0.1 with the console page's own header: (status, set-cookie, body).
 fn admin_post(port: u16, path: &str, body: &serde_json::Value) -> Result<(u16, String, serde_json::Value), String> {
@@ -172,10 +171,9 @@ pub fn runner_key(port: u16, o: &crate::vault::AdminOwner, name: &str) -> Result
     Ok((key.to_string(), next))
 }
 
-// THE TEAM BOARD FROM THE APP (Goliath, 2026-12-13: "the whole Team Board in app" and messages to the agents from
-// any screen). The owner's writes go in as the vault-held owner with the next fresh authenticator code; each agent
-// reads and writes with its own agent key, made by the owner and kept in the vault, so the board knows who wrote what
-// from the key. The owner's session token is kept in memory only, for this Admin's port.
+// THE TEAM BOARD FROM THE APP. The owner's writes go in as the vault-held owner with the next fresh authenticator code;
+// each agent reads and writes with its own agent key, made by the owner and kept in the vault, so the board knows who
+// wrote what from the key. The owner's session token is kept in memory only, for this Admin's port.
 static OWNER_SESSION: std::sync::Mutex<Option<(u16, String)>> = std::sync::Mutex::new(None);
 
 /// The owner's session for this Admin: the one held in memory while it still works, else a fresh sign-in.

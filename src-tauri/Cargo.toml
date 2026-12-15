@@ -44,7 +44,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 # Windows notifications when a mission needs the operator, sent from Rust only (comms.rs, lib.rs needs_notify).
 tauri-plugin-notification = "2"
-# Start at sign-in (Goliath, 2026-12-14: "if the system reboots ... auto start and auto load"). Rust side only.
+# Start at sign-in. Rust side only.
 tauri-plugin-autostart = "2"
 # Update checks and downloads (src/updates.rs, src/install.rs): GitHub over HTTPS only, rustls with aws-lc-rs
 # (post-quantum key exchange), the system's certificate store.

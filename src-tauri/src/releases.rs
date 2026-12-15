@@ -1,8 +1,7 @@
-//! The kit's release log for the dashboard (2026-12-11, Goliath: "Give me something for that spot ... Maybe the log of
-//! releases? The charts of things going on"). Read from the bundled kit's own CHANGELOG.md, only after the whole kit
-//! has been checked against its manifest, so the dashboard never shows words from a changed file.
-//! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind
-//! for the Releases tab and its charts.
+//! The kit's release log for the dashboard. Read from the bundled kit's own CHANGELOG.md, only after the whole kit has
+//! been checked against its manifest, so the dashboard never shows words from a changed file.
+//! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind for
+//! the Releases tab and its charts.
 //! Works with: lib.rs (kit_releases), manifest.rs, ui/app.js (the Releases tab).
 
 use serde::Serialize;
@@ -17,8 +16,7 @@ pub struct Release {
     pub summary: String,
     /// "major", "minor" or "patch" against the release before it; "first" for the oldest.
     pub kind: String,
-    /// Every "What changed" line, whole, code marks dropped (Goliath, 2026-12-11: releases "searchable; filterable;
-    /// and have some added fields on the status and outcome").
+    /// Every "What changed" line, whole, code marks dropped.
     pub changes: Vec<String>,
     /// Every "By hand" line: what an upgrade needs a person to do.
     pub by_hand: Vec<String>,

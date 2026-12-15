@@ -1,11 +1,12 @@
-//! Missions: many projects under one workspace (Goliath, 2026-12-13, plan "DreamSuite Missions"). A mission is a
-//! folder `projects/<id>/` that holds `.dreamsuite/mission.json` (its card) and a readable `MISSION.md`. Before
-//! missions, the whole `projects` folder was one project: `adopt` moves that project into its first mission, and only
-//! when the owner presses the button. Ids are names, never paths: lower case letters, digits and dashes.
-//! Flow: the Missions screen calls a command in lib.rs, which calls list, create, adopt, set_repo, add_starter, set_purpose or
-//! approve here; each reads or writes only inside `projects/<id>` and returns the fresh list for the screen.
-//! Works with: lib.rs (the mission_* commands), workspace.rs (the chosen mission), starters_gen.rs and src-tauri/starter/
-//! (the start-up pack), ui/missions.js (the hangar).
+//! Missions: many projects under one workspace. A mission is a folder `projects/<id>/` that holds
+//! `.dreamsuite/mission.json` (its card) and a readable `MISSION.md`. Before missions, the whole `projects` folder was
+//! one project: `adopt` moves that project into its first mission, and only when the owner presses the button. Ids are
+//! names, never paths: lower case letters, digits and dashes.
+//! Flow: the Missions screen calls a command in lib.rs, which calls list, create, adopt, set_repo, add_starter,
+//! set_purpose or approve here; each reads or writes only inside `projects/<id>` and returns the fresh list for the
+//! screen.
+//! Works with: lib.rs (the mission_* commands), workspace.rs (the chosen mission), starters_gen.rs and
+//! src-tauri/starter/ (the start-up pack), ui/missions.js (the hangar).
 
 use crate::workspace::Workspace;
 use serde::{Deserialize, Serialize};
@@ -27,8 +28,7 @@ pub struct Card {
     /// Seconds since 1970 (UTC) when the mission was made.
     #[serde(default)]
     pub created: u64,
-    /// Its GitHub repository as "owner/name" (Goliath, 2026-12-13: "make sure that we get the GitHub location
-    /// established for the project and the user is provided a link to that repository directly"). Only github.com.
+    /// Its GitHub repository as "owner/name". Only github.com.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
     /// The owner approved the start-up (docs/STARTUP.md step 7), and when (seconds since 1970).
@@ -49,8 +49,7 @@ pub struct Card {
     /// reserves a block of ten in the dynamic range 49152 to 65535 (RFC 6335), so no two missions clash.
     #[serde(default)]
     pub ports: u16,
-    /// The crew: which AI agent does each role (crew.rs ROLES to an agent id), set on the Missions screen's Crew tab
-    /// (Goliath's card pick 2026-12-14, "Approve, build step 1").
+    /// The crew: which AI agent does each role (crew.rs ROLES to an agent id), set on the Missions screen's Crew tab.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub crew: std::collections::BTreeMap<String, String>,
     /// The live site's address (https only, watch.rs url_ok), checked after each deploy by the post-deploy watch.
@@ -105,9 +104,8 @@ pub struct Step {
     pub why: String,
 }
 
-/// The starter pack every new mission is launched with (Goliath, 2026-12-13: "every mission started up in a good
-/// space and not just a free-for-all that the AI gets a blank box to fill in"): the AI's rules, the start-up
-/// checklist, the documents it must fill in and the security basics. Path in the mission, then the template.
+/// The starter pack every new mission is launched with: the AI's rules, the start-up checklist, the documents it must
+/// fill in and the security basics. Path in the mission, then the template.
 const STARTER: [(&str, &str); 13] = [
     ("AGENTS.md", include_str!("../starter/AGENTS.md")),
     ("CLAUDE.md", include_str!("../starter/CLAUDE.md")),
@@ -233,7 +231,7 @@ pub struct Binned { pub entry: String, pub id: String, pub name: String, pub bin
 
 /// The Bin: <workspace>/.dreamsuite-bin/<id>.<seconds>/ holds a deleted draft Mission's whole folder for 30 days.
 pub const BIN: &str = ".dreamsuite-bin";
-/// How long a Mission waits in the Bin before it is removed for good (Goliath, 2026-12-15: "30-day Bin works").
+/// How long a Mission waits in the Bin before it is removed for good.
 pub const BIN_DAYS: u64 = 30;
 
 /// 2 to 32 characters: lower case letters, digits and single dashes, starting with a letter or digit.
@@ -310,11 +308,10 @@ fn legacy_entries(ws: &Workspace) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// LEFTOVERS FROM AN OLDER SETUP (Goliath, 2026-12-13, the hangar asked him to "dock" a project that was only the app's
-/// own files): an older build's local server step wrote serve.mjs, package.json and .harness-local/ straight into the
-/// projects folder. When every loose entry is one of those and each is provably the app's own (serve.mjs starts with
-/// the app's mark, package.json holds only a name, private, version and the app's own serve script, .harness-local
-/// holds only the app's local.json and server configs), they are moved, never deleted, to
+/// LEFTOVERS FROM AN OLDER SETUP: an older build's local server step wrote serve.mjs, package.json and .harness-local/
+/// straight into the projects folder. When every loose entry is one of those and each is provably the app's own
+/// (serve.mjs starts with the app's mark, package.json holds only a name, private, version and the app's own serve
+/// script, .harness-local holds only the app's local.json and server configs), they are moved, never deleted, to
 /// <workspace>/.dreamsuite-leftovers/<time>/. Anything else loose, or anything not provably ours, is left for the owner.
 pub fn tidy_leftovers(ws: &Workspace) -> Result<usize, String> {
     let loose = legacy_entries(ws)?;
@@ -458,7 +455,7 @@ pub fn release_link(ws: &Workspace, id: &str, tag: &str) -> Result<String, Strin
     Ok(format!("{}/releases/tag/{}", repo_link(ws, id)?, tag))
 }
 
-/// ARCHIVE (Goliath, 2026-12-15): sets a Mission's status to active, paused or archived. Nothing is moved or deleted.
+/// ARCHIVE: sets a Mission's status to active, paused or archived. Nothing is moved or deleted.
 pub fn set_status(ws: &Workspace, id: &str, status: &str) -> Result<Card, String> {
     if !["active", "paused", "archived"].contains(&status) { return Err("a status is active, paused or archived".into()); }
     if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
@@ -476,8 +473,7 @@ fn bin_dir(ws: &Workspace) -> Result<PathBuf, String> {
     Ok(d)
 }
 
-/// DELETE A DRAFT (Goliath, 2026-12-15: "delete them if they were done as a draft that is no longer needed"; "30-day
-/// Bin works"): moves a Mission's whole folder into the Bin. Refused for the Mission on board, for one not archived,
+/// DELETE A DRAFT: moves a Mission's whole folder into the Bin. Refused for the Mission on board, for one not archived,
 /// for one with changes not committed, and for one whose GitHub copy is behind (commits never pushed), so work is never
 /// lost by accident.
 /// The caller checks the typed name and the 2FA Auth Code first.
@@ -761,9 +757,9 @@ pub fn adopt(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<Ca
     Ok(c)
 }
 
-/// The mission Set it up works on when none is picked yet (Goliath, 2026-12-13: setup pointed at the whole projects
-/// folder). It reuses the mission named like the project, or makes a blank one, so setup never turns `projects`
-/// itself into one git repository. A loose old project is refused: the owner moves it into a mission first.
+/// The mission Set it up works on when none is picked yet. It reuses the mission named like the project, or makes a
+/// blank one, so setup never turns `projects` itself into one git repository. A loose old project is refused: the owner
+/// moves it into a mission first.
 pub fn for_setup(ws: &Workspace, name: &str) -> Result<Card, String> {
     if !legacy_entries(ws)?.is_empty() {
         return Err("Your old project still sits loose in the projects folder. Open Missions and move it into a mission first, then press Set it up again.".into());

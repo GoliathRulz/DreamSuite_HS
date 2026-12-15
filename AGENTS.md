@@ -3,8 +3,7 @@
 1. Read [docs/PLAN.md](docs/PLAN.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) before changing anything.
 2. Security beats speed and convenience, every time. A change that widens what the window can call, what the engine
    may run, or where the app may read and write needs a line in the threat model in the same change.
-   The owner's standing rule (Goliath, 2026-12-12: "if I ever mention anything that could create a security hole or
-   anything like that, stop me ... make sure we always have tight security as a key function of the application"): when
+   The owner's standing rule: tight security is a key function of every app, so when
    an ask, the owner's included, would open a hole or weaken the app, stop and say so plainly, name the risk and offer a
    safe way or recommend not doing it, before building anything.
 3. The window gets no file system, shell or network plugin. New commands take no paths, programs or flags from the
@@ -13,11 +12,11 @@
 5. Text-to-image is never part of this app or any add-on.
 6. No secrets in the repository, logs or test fixtures.
 7. Never an em dash or an en dash in any file. Every claim is checked or marked as inferred.
-8. No dead space (Goliath, 2026-12-10): every panel fits what it holds as data fills in, empty or full; nothing
+8. No dead space: every panel fits what it holds as data fills in, empty or full; nothing
    stretches to match a neighbour. Check each screen with no data, a little and a lot.
 9. Optional parts (Amazing3D design studio, Resend, the LM Studio lane, VR checks, the runner, AI roles and the rest)
    install only when the user switches them on; the full dashboard and the core never depend on them.
-10. Comment the code and brief every release (Goliath, 2026-12-13), as [docs/CODE-STANDARD.md](docs/CODE-STANDARD.md)
+10. Comment the code and brief every release, as [docs/CODE-STANDARD.md](docs/CODE-STANDARD.md)
     says: every file has a header with what it is for, `Flow:` and `Works with:`; every function has a comment saying what
     it does; every release has its briefing in `docs/briefings/next.md` (then `npm run briefings`). Checks hold both.
 11. Run `npm test` before every commit.

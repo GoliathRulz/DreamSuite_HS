@@ -80,8 +80,8 @@
     void bits; $('upd-none').textContent = 'Everything is up to date.';
     drawHave(v);
   }
-  // UPDATES holds real updates only (Goliath, 2026-12-12, and Codex's audit): what is ready, what is installed here,
-  // and what went live on your line lately. Tips live with Samantha.
+  // UPDATES holds real updates only: what is ready, what is installed here, and what went live on your line lately.
+  // Tips live with Samantha.
   async function drawHave(v) {
     const li = (a, b) => { const x = document.createElement('li'); const s = document.createElement('strong'); s.textContent = a; const t = document.createElement('span'); t.className = 'sub'; t.textContent = b; x.append(s, t); return x; };
     const have = [];
@@ -305,7 +305,7 @@
     window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { mcKey = ''; if (mcLast !== null) missionDraw(mcLast); }, 200); });
   }
 
-  // One home for the engine's state: the status bar at the bottom (usability review, 2026-12-12).
+  // One home for the engine's state: the status bar at the bottom.
   function setState(kind, words) { const p = $('sb-engine'); if (!p) return; p.className = kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : ''; p.textContent = 'Engine: ' + words.toLowerCase(); }
 
   const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'];
@@ -387,10 +387,10 @@
     if (doneBox) ul.append(doneBox.parentNode);
   }
 
-  // FILLED IN FOR YOU (Goliath, 2026-12-13: a fresh install "proceeds on its own and gets the install done"): the
-  // project name comes from the mission (or the workspace folder), the branch is main, checks run on GitHub's machines,
-  // and the proof runs. Only the 2FA Auth Code is asked, because setup writes into the project. Typed answers are kept.
-  // Fills the setup answers the user has not typed, from the mission or workspace, and shows them in one line.
+  // FILLED IN FOR YOU: the project name comes from the mission (or the workspace folder), the branch is main, checks
+  // run on GitHub's machines, and the proof runs. Only the 2FA Auth Code is asked, because setup writes into the
+  // project. Typed answers are kept. Fills the setup answers the user has not typed, from the mission or workspace, and
+  // shows them in one line.
   async function prefillAuto(ws) {
     const p = $('a-project');
     if (!p.value) {
@@ -403,8 +403,8 @@
     $('a-sum').textContent = p.value + ', branch ' + ($('a-branch').value || 'main') + ', checks on ' + where.replace(/ \(.*\)$/, '') + ($('a-proof').checked ? ', proof on' : '');
   }
 
-  // THE NEXT ACTION (usability review, 2026-12-12): one button that moves setup on from where it stands, so the user
-  // never has to guess between Check again, the vault and the form. Answers typed in the form stay when the vault opens.
+  // THE NEXT ACTION: one button that moves setup on from where it stands, so the user never has to guess between Check
+  // again, the vault and the form. Answers typed in the form stay when the vault opens.
   let setupWaitsVault = false;
   // Picks and shows the one next action for setup from its steps and the vault's state.
   async function setupNext(steps, all, autoLeft) {
@@ -436,9 +436,9 @@
   // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
   let inStudio = false;
   let lastSteps = [];
-  // THE STUDIO SHELL (Goliath, 2026-12-11, approved mockup): one section at a time, picked in the side menu, each with
-  // its dreamscape banner, a line under the title and a tip from Samantha. Setup is a section like the others and gets
-  // a tick once every step is done; the app opens on Setup until then, on Home after.
+  // THE STUDIO SHELL: one section at a time, picked in the side menu, each with its dreamscape banner, a line under the
+  // title and a tip from Samantha. Setup is a section like the others and gets a tick once every step is done; the app
+  // opens on Setup until then, on Home after.
   const VIEWS = {
     home: ['Home', 'What needs you, the updates and the line, at a glance.', 'dusk', 'Start with what needs you. The oldest item has waited longest.'],
     missions: ['Missions', 'Your projects as ships in the hangar: board one and every screen shows it.', 'hangar', 'Each mission has its own folder and card. Board a ship to switch every screen to it.'],
@@ -472,16 +472,15 @@
   const store = { get: (k) => { try { return localStorage.getItem('ds.' + k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('ds.' + k, v); } catch (e) { /* private mode */ } } };
   // Coming back from Help (index.html#back) returns to the section the user left, kept for this window only.
   let current = (() => { try { return location.hash === '#back' ? sessionStorage.getItem('ds.lastView') || '' : ''; } catch { return ''; } })();
-  // POP-OUT WINDOWS (Studio 2 step 7): a showing-only section in a window of its own (popout.rs). This page is the
-  // same in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
-  // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
-  // Help, What is coming next lists them. Their sections stay so an old saved place still opens honestly.
+  // POP-OUT WINDOWS (Studio 2 step 7): a showing-only section in a window of its own (popout.rs). This page is the same
+  // in both: ?pop=<section> makes it that section alone, with a screen picker in place of the menus.
+  // NOT BUILT YET: these screens leave the side menu and search; Help, What is coming next lists them. Their sections
+  // stay so an old saved place still opens honestly.
   const SOON = [];
   // Every section pops out but Keys and vault, Setup, Settings and the Admin (popout.rs VIEWS).
   const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
-  // While setup is left, only these screens open (Goliath, 2026-12-14: "required before folks get into the rest of the
-  // screens ... hide the screens that they should not see"; the Updates card on Home stays, so an update can install).
+  // While setup is left, only these screens open (the Updates card on Home stays, so an update can install).
   const OPEN_IN_SETUP = ['setup', 'settings', 'help', 'home'];
   let setupLeft = false;
   let preUpdated = false;
@@ -725,8 +724,8 @@
       Object.keys(n.by_mission).forEach((id) => { const [c, b] = n.by_mission[id]; if (c + b) items.push({ t: id + ': ' + (c ? c + (c === 1 ? ' contract needs' : ' contracts need') + ' you' : '') + (c && b ? ', ' : '') + (b ? b + ' from your agents' : ''), tip: 'Missions, Contracts: answer with a 2FA Auth Code.', level: 'amber', go: 'contracts' }); });
     } catch (e) { /* locked or no workspace */ }
     (await needsMore()).forEach((x) => items.push(x));
-    // A quiet, optional to do once setup is done (plan card, 2026-12-15): never a warning, gone when dismissed or once
-    // the Admin screen's web check has passed.
+    // A quiet, optional to do once setup is done: never a warning, gone when dismissed or once the Admin screen's web
+    // check has passed.
     if (!lastSteps.some((x) => x.state === 'todo') && webTodo()) items.push({ t: 'Optional: put your Admin on the web', tip: 'Only if you want it from your phone when you are away. The Admin screen walks you through it; Not now hides this.', level: 'quiet', go: 'admin', btn: 'Show me how', hide: 'ds.web.todo' });
     if (!items.length) { const li = document.createElement('li'); li.className = 'ok'; const d = document.createElement('span'); d.className = 'dot'; li.append(d, document.createTextNode('All clear. Anything that needs you, now or later, shows up here: setup, updates, security findings, paused agents, failing checks and a filling drive.')); ul.replaceChildren(li); return; }
     ul.replaceChildren(...items.map((x) => {
@@ -786,15 +785,15 @@
       loadGate();
       setState('ok', 'Engine running');
       const done = s.steps.filter((x) => x.state === 'done').length;
-      // Your AI roles are optional (Goliath, 2026-12-13: only the security steps are the owner's): they never hold setup up.
-      // The owner may use the app while only a failed proof is left (wizard.js proofLater); a later pass clears it.
+      // Your AI roles are optional: they never hold setup up. The owner may use the app while only a failed proof is
+      // left (wizard.js proofLater); a later pass clears it.
       const later = (() => { try { return localStorage.getItem('ds.proofLater') === '1'; } catch (e) { return false; } })();
       if (later && s.steps.some((x) => x.id === 'proof' && x.state === 'done')) { try { localStorage.removeItem('ds.proofLater'); } catch (e) { /* nothing kept */ } }
       const all = s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
       $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
-      // Update before setup: once a run, while setup is left, the newest signed versions install first (Goliath,
-      // 2026-12-14); a found app update restarts the app here, so setup starts on the newest build.
+      // Update before setup: once a run, while setup is left, the newest signed versions install first; a found app
+      // update restarts the app here, so setup starts on the newest build.
       if (!all && !preUpdated && !POP) { preUpdated = true; await updateBeforeSetup(); }
       setupLeft = !all;
       document.body.classList.toggle('setup-pending', !all);
@@ -812,7 +811,7 @@
       $('setup-note').textContent = all ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' + (left.length ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).' : '');
       lastSteps = s.steps;
-      // Once every step is done, Setup leaves the side menu; the top Menu keeps it (Goliath, 12-11).
+      // Once every step is done, Setup leaves the side menu; the top Menu keeps it.
       $('nav-setup').hidden = all;
       $('sb-engine').textContent = 'Engine running · kit ' + s.kit_version + ' verified'; $('sb-engine').className = 'ok';
       $('sb-ws').textContent = 'Workspace ' + s.workspace;
@@ -831,11 +830,11 @@
     }
   }
 
-  // THE RULES (2026-12-11, the right side's purpose): every rule in the kit by area, and its "Before you call it done"
-  // list, read from the kit's own rules file once it passes its check. Read only here; the rules studio (Phase 2) edits.
-  // Search and filters. The search reads every word of every rule (id, title and full wording); area buttons filter
-  // (several at once; none picked = all); each rule opens to show all its words. Matches are marked with <mark>
-  // elements built by DOM calls, never HTML strings.
+  // THE RULES: every rule in the kit by area, and its "Before you call it done" list, read from the kit's own rules
+  // file once it passes its check. Read only here; the rules studio (Phase 2) edits. Search and filters. The search
+  // reads every word of every rule (id, title and full wording); area buttons filter (several at once; none picked =
+  // all); each rule opens to show all its words. Matches are marked with <mark> elements built by DOM calls, never HTML
+  // strings.
   function drawRules(core, m) {
     const mine = (m && m.rules) || [];
     const name = (m && m.mission) || '';
@@ -949,9 +948,9 @@
     dl.replaceChildren();
     r.done_checklist.forEach((x) => { const li = document.createElement('li'); li.textContent = x; dl.append(li); });
   }
-  // MISSION RULES (2026-12-14): the picked Mission's own rules in its PROJECT-LESSONS.md, written through the app
-  // (mission_rule_save / mission_rule_remove). The page sends only the rule's words; the app checks them, finds the
-  // file itself and asks for a 2FA Auth Code when a rule changes a core rule.
+  // MISSION RULES: the picked Mission's own rules in its PROJECT-LESSONS.md, written through the app (mission_rule_save
+  // / mission_rule_remove). The page sends only the rule's words; the app checks them, finds the file itself and asks
+  // for a 2FA Auth Code when a rule changes a core rule.
   let mrCore = null, mrList = [], mrWas = null;
   // The one-line form a Mission rule takes in PROJECT-LESSONS.md, for the before-and-after view.
   function missionLine(x) {
@@ -1020,8 +1019,8 @@
       } catch (err) { $('mr-msg').textContent = 'Not removed: ' + String(err); }
     };
   }
-  // THIS MISSION'S WORDS (Goliath, 2026-12-14: a shared glossary "between agents and me"): the Mission's GLOSSARY.md,
-  // read with glossary_view, changed with glossary_save and glossary_remove. Drawn with DOM calls, never HTML strings.
+  // THIS MISSION'S WORDS: the Mission's GLOSSARY.md, read with glossary_view, changed with glossary_save and
+  // glossary_remove. Drawn with DOM calls, never HTML strings.
   let glWords = []; let glWas = null;
   // Draws the word list, filtered by the search box.
   function glDraw() {
@@ -1077,8 +1076,8 @@
     catch (err) { $('rules-count').textContent = 'The rules could not be read: ' + String(err); }
   }
 
-  // KIT RELEASES (2026-12-11): the chart and the newest five, from the kit's own change log (the app checks the kit
-  // against its manifest before it reads it). The chart is drawn with DOM calls, never HTML strings.
+  // KIT RELEASES: the chart and the newest five, from the kit's own change log (the app checks the kit against its
+  // manifest before it reads it). The chart is drawn with DOM calls, never HTML strings.
   const SVG = 'http://www.w3.org/2000/svg';
   // Makes an element with attributes and text, never HTML.
   function el(name, attrs, text) {
@@ -1154,8 +1153,7 @@
     defs.append(g);
     svg.append(defs);
     const max = Math.max(1, ...weeks.map((w) => w.n));
-    // Drawn in the chart's real pixels (Goliath, 2026-12-11: full screen made the chart's text "crazy big", because a
-    // fixed 400-wide drawing was stretched). The width follows the panel; the height and the 13px text stay put.
+    // Drawn in the chart's real pixels. The width follows the panel; the height and the 13px text stay put.
     const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 400), H = 132;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     const slot = W / WEEKS, bw = Math.min(slot * 0.56, 56), top = 22, h = 76;
@@ -1395,7 +1393,7 @@
       (d) => d.gateMedian == null ? 'no gate run' : minsOf(d.gateMedian) + ' min median gate run' + (d.precheckMedian != null ? ', ' + minsOf(d.precheckMedian) + ' min precheck' : ''));
     feed3d('qc-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: d.pass, color: '#2fa8c8' }, { v: d.fail, color: '#e86a7e' }] })));
     feed3d('speed-chart', g.days.map((d) => ({ label: d.day, parts: [{ v: minsOf(d.gateMedian), color: '#b9a3ff' }] })));
-    // The scope beside each chart title: its period, who is counted and how many samples (usability review, 2026-12-12).
+    // The scope beside each chart title: its period, who is counted and how many samples.
     const sum = (k) => g.days.reduce((t, d) => t + (d[k] || 0), 0);
     const timed = g.days.filter((d) => d.gateMedian != null).length;
     $('qc-scope').textContent = '\u00b7 ' + (sum('pass') + sum('fail')) + ' runs in these ' + g.days.length + ' days, ' + sum('pass') + ' passed, ' + sum('fail') + ' failed';
@@ -1515,8 +1513,7 @@
       svg.append(r);
     }
   }
-  // KEY STEPS (Goliath 2026-12-12: "very clear instructions on how to establish a key"; "a dropdown on the standard
-  // ones"). Each checked against the service's own docs on 2026-12-12; only names and steps, never a key.
+  // KEY STEPS. Each checked against the service's own docs on 2026-12-12; only names and steps, never a key.
   const KEY_HOW = {
     GITHUB_TOKEN: ['A GitHub fine-grained personal access token. Lets the app push branches and open pull requests for your agents.', [
       'On github.com, click your profile picture (top right), then Settings.',
@@ -1588,8 +1585,8 @@
   function drawVault(st) {
     $('v-shut').hidden = !st.open;
     // Back to setup's next step once the vault it waited for is open (usability review: return to the pending step).
-    // Goliath, 2026-12-13: Move the workspace did nothing with the vault shut. The popup now opens the vault on top
-    // and carries on here once it is open.
+    // Move the workspace did nothing with the vault shut. The popup now opens the vault on top and carries on here once
+    // it is open.
     if (st.open && placeWaitsVault) { const f = placeWaitsVault; placeWaitsVault = null; vdlg.close(); f(); }
     if (st.open && setupWaitsVault) { setupWaitsVault = false; if (current === 'setup') { $('a-vault-note').hidden = true; setupNext(lastSteps, false, true); } }
     if (st.open) {
@@ -2043,8 +2040,8 @@
     } catch (err) { box.hidden = true; }
   }
 
-  // UPDATES BANNER (Goliath, 2026-12-11: tell the person to install the update or defer it). The app asks GitHub
-  // itself (fixed public repositories); the page gets versions only. At start, then every 6 hours.
+  // UPDATES BANNER. The app asks GitHub itself (fixed public repositories); the page gets versions only. At start, then
+  // every 6 hours.
   const UPD_EVERY = 30 * 60 * 1000;
   const UPD_NOTE = {
     app: 'Update now checks the owner\'s signature, installs and restarts the app. Anything running in the app pauses for about a minute. Otherwise it installs by itself when the screen is locked or at the next start.',
@@ -2334,9 +2331,8 @@
   });
   new ResizeObserver(() => drawPcCharts()).observe($('cpu-chart'));
 
-  // THE SCREEN LOCK (Goliath, 2026-12-11: optional, "30 min lock with no user input. It keeps running in the background
-  // though"). The app keeps the lock and checks every way in (lock.rs); this page only notices the quiet time, asks the
-  // app to lock, and shows the dreamy screen. Fields that held a secret are cleared as soon as a step ends.
+  // THE SCREEN LOCK. The app keeps the lock and checks every way in (lock.rs); this page only notices the quiet time,
+  // asks the app to lock, and shows the dreamy screen. Fields that held a secret are cleared as soon as a step ends.
   let lockOn = false; let lockMin = 30; let lastInput = Date.now(); let lsWay = 'secret'; let lsClock = null;
   // Shows or hides the lock screen.
   function lsShow(on) {
@@ -2479,7 +2475,7 @@
     document.addEventListener('linetab', (e) => { if (e.detail === 'settings') rsLoad(); });
     rsLoad();
   }
-  // THE PC RUNNER (2026-12-14, plan step 4): its state, and Set up, Start and Stop (runner.rs).
+  // THE PC RUNNER: its state, and Set up, Start and Stop (runner.rs).
   async function rnLoad() {
     try {
       const i = await invoke('runner_status');
@@ -3049,7 +3045,7 @@
     // Full screen: the space view fills the screen (or the headset's virtual monitor); Esc leaves.
     $('lm-full').addEventListener('click', () => { const b = $('lm-3d-box'); if (document.fullscreenElement) document.exitFullscreen(); else if (b.requestFullscreen) b.requestFullscreen().catch((e) => { $('lm-err').hidden = false; $('lm-err').textContent = 'Full screen was refused: ' + String(e); }); });
     // Enter VR: opens the system in the headset; the robot says how to steer it there.
-    // Passthrough (2026-12-14): the same, with the room showing around the planets, so the desk stays in sight.
+    // Passthrough: the same, with the room showing around the planets, so the desk stays in sight.
     [['lm-vr', false], ['lm-pt', true]].forEach(([id, pt]) => $(id).addEventListener('click', async () => {
       try { await lmMap.enterVR(pt); if (window.Bot) window.Bot.come('wave', 'Look around: you are among the planets. Point and pull the trigger, or use your keyboard: arrows turn, Tab picks, Enter flies there.', { kind: 'lm-vr', always: true, from: 'map' }); }
       catch (e) { $('lm-err').hidden = false; $('lm-err').textContent = (pt ? 'Passthrough' : 'VR') + ' could not start: ' + String((e && e.message) || e); }
@@ -3064,9 +3060,8 @@
   // Turns VR mode's larger controls on or off.
   function vrApply() { document.body.classList.toggle('vr', vrOn()); }
 
-  // SECURITY (Goliath, 2026-12-11: "self healing", "a security tab for self scanning all runs and itself", "cool charts
-  // and subtabs with organized data"). health_view: services and the health log; security_view / security_scan: the
-  // three scans (security.rs). Text only; every number comes from the app.
+  // SECURITY. health_view: services and the health log; security_view / security_scan: the three scans (security.rs).
+  // Text only; every number comes from the app.
   function wireSec() {
     const SEV = [['ch', 'Critical or high', (a) => a.severity === 'critical' || a.severity === 'high'], ['m', 'Medium', (a) => a.severity === 'medium'],
       ['l', 'Low', (a) => a.severity === 'low'], ['o', 'Not rated', (a) => !['critical', 'high', 'medium', 'low'].includes(a.severity)]];
@@ -3454,8 +3449,8 @@
       };
       setTimeout(tick, 1500);
     }
-    // A key's last failed use, read from the audit log, in plain words (Goliath: "display what the error is, like maybe
-    // the key expired"). Only the newest outcome per key counts: a later success clears it.
+    // A key's last failed use, read from the audit log, in plain words. Only the newest outcome per key counts: a later
+    // success clears it.
     function keyHealth(audit, actions) {
       const keyOf = Object.fromEntries((actions || []).map((a) => [a.id, a.key]));
       const last = {};
@@ -3804,7 +3799,7 @@
     $('enter-preview').addEventListener('click', () => showStudio(true));
     // About: the one outside page this window can open, a fixed address held in the app (open_game takes no argument).
     $('play-game').addEventListener('click', () => { invoke('open_game').catch((err) => { $('error').textContent = String(err); $('error').hidden = false; }); });
-    // About is a popup from the header button (Goliath, 2026-12-10: the front spot is for work, not a note). A native
+    // About is a popup from the header button. A native
     // <dialog>: Escape closes it, focus returns to the button, and a click on the dimmed backdrop closes it too.
     const dlg = $('about-dlg');
     const menu = $('menu');
@@ -3817,8 +3812,8 @@
     // Play the demo (setup screen): Samantha's grand tour on pretend data, any time.
     $('setup-demo').addEventListener('click', () => { if (window.Tour) window.Tour.start(null, 'first'); });
     $('menu-initiate').addEventListener('click', () => { menu.open = false; if (window.Initiate) window.Initiate.open(); });
-    // Check for updates now (Goliath, 2026-12-13: the app found 0.1.45 only after a restart): the same signed check
-    // the app runs every 30 minutes, shown in Home's Updates card, with the robot saying what it found.
+    // Check for updates now: the same signed check the app runs every 30 minutes, shown in Home's Updates card, with
+    // the robot saying what it found.
     $('menu-updates').addEventListener('click', async () => {
       menu.open = false; go('home');
       if (window.Bot) window.Bot.come('scan', 'Checking for updates now.', { kind: 'updates', always: true });

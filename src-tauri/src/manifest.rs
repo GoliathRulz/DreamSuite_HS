@@ -177,10 +177,10 @@ mod tests {
     }
 
     /// The security badges (ui/badges.js) and Help's "Security badges" section say the same words, so the badge,
-    /// search, Samantha's answers and her recorded voice never disagree (Goliath, 2026-12-12).
+    /// search, Samantha's answers and her recorded voice never disagree.
     #[test]
-    /// Every command the app registers is in the app manifest (build.rs) and allowed by a capability file, or the window
-    /// gets "not allowed by ACL" (Goliath's Windows install, 2026-12-12: Choose folder was registered but not allowed).
+    /// Every command the app registers is in the app manifest (build.rs) and allowed by a capability file, or the
+    /// window gets "not allowed by ACL".
     fn every_registered_command_is_allowed() {
         let lib = include_str!("lib.rs");
         let build = include_str!("../build.rs");
@@ -198,8 +198,8 @@ mod tests {
     }
 
     #[test]
-    /// Every command that makes a window is async: Tauri documents that a synchronous one deadlocks WebView2 on Windows,
-    /// leaving a blank white window (Goliath's Windows install, 2026-12-13: the Amazing3D Studio window came up blank).
+    /// Every command that makes a window is async: Tauri documents that a synchronous one deadlocks WebView2 on
+    /// Windows, leaving a blank white window.
     fn every_command_that_makes_a_window_is_async() {
         let lib = include_str!("lib.rs");
         let mut n = 0;

@@ -1,14 +1,14 @@
-//! The saved game, sealed so only this computer's owner can open it (Goliath, 2026-12-13: "Secure", "Windows Hello").
+//! The saved game, sealed so only this computer's owner can open it.
 //!  - The level and score live in progress.json in the app's own data folder, sealed with AES-256-GCM under a random
 //!    data key.
 //!  - The data key itself is sealed under a key made from a Windows Hello signature: Windows Hello (face, finger or
 //!    Windows PIN) signs a random challenge with a key it keeps for this app, in the computer's security chip (TPM)
-//!    where one is present. Only this computer's Hello, with its owner present, can make that signature again. The
-//!    same method as DreamSuite's vault quick unlock (and KeePassXC's).
+//!    where one is present. Only this computer's Hello, with its owner present, can make that signature again. The same
+//!    method as DreamSuite's vault quick unlock (and KeePassXC's).
 //!  - Turning it on signs twice and refuses when the two signatures differ, so a key that cannot sign the same way
 //!    again never guards the game.
 //! Flow: progress_open asks Windows Hello, unseals the data key and the saved game, and keeps the key in memory for
-//! this run; progress_save seals the new level and score with it; nothing is saved before Hello has been asked.
+//!   this run; progress_save seals the new level and score with it; nothing is saved before Hello has been asked.
 //! Works with: src/lib.rs (the commands), src/desktop.js in the game (the buttons), docs/THREAT-MODEL.md.
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};

@@ -1,7 +1,6 @@
-// check-versions.mjs - one version everywhere (2026-12-15: the web Admin showed "App 1.0.0" on release 1.1.0 because
-// the shared core and the web edition kept their own old numbers). The desktop app, the shared Rust core, the web
-// edition's add-on and its package must all carry the same version, so a PC and the web Admin built from one commit
-// always report the same number and the Admin's version check (web/server/lib/link.mjs) means what it says.
+// check-versions.mjs - one version everywhere. The desktop app, the shared Rust core, the web edition's add-on and its
+// package must all carry the same version, so a PC and the web Admin built from one commit always report the same
+// number and the Admin's version check (web/server/lib/link.mjs) means what it says.
 // Flow: read each place a version lives -> print any that differ from package.json's -> exit 1 on any.
 // Works with: package.json (npm test runs this), src-tauri/Cargo.toml, src-tauri/core/Cargo.toml,
 // src-tauri/napi/Cargo.toml, src-tauri/Cargo.lock, src-tauri/tauri.conf.json, web/package.json, the lock files.

@@ -1,24 +1,22 @@
-// space.js - THE LOGIC MAP AS OUTER SPACE (Goliath, 2026-12-13: "an epic looking scene to blow my mind. Make it a
-// space scene. Make nodes little planets and stuff I can zoom in on. Have little ships flying round and comets ... make
-// it feel like you are in outer space as a god of the systems"). three.js 0.187 from ui/vendor/three/.
+// space.js - THE LOGIC MAP AS OUTER SPACE. three.js 0.187 from ui/vendor/three/.
 //
 //   const map = await cosmos(canvas, { nodes, links, colors, reduced, onPick })
-//   map.update(nodes, links)   new states (a live run): planets keep their places
-//   map.select(id)             flies to a planet (or back out with none)
-//   map.home()                 back out to the whole system
-//   map.enterVR()              an immersive session when the headset offers one (see xrSupported)
-//   map.dispose()
+//   map.update(nodes, links) new states (a live run): planets keep their places
+//   map.select(id) flies to a planet (or back out with none)
+//   map.home back out to the whole system
+//   map.enterVR an immersive session when the headset offers one (see xrSupported)
+//   map.dispose
 //
 // The run is the star in the middle; every suite is a planet whose glow and ring wear its state's colour (the legend,
-// the table and the details beside it still name each state, so colour is never the only cue). A feed is a lit space
-// lane with ships flying along it towards the suite that feeds on the other; shared files are faint lanes with slow
-// freighters. Comets, an asteroid belt, a nebula and three layers of stars fill the sky. Drag turns, the wheel zooms,
-// a click flies to a planet, a double click or Escape flies back out. In VR the system floats in front of you: point
-// and pull the trigger to pick a planet, squeeze and twist to turn the whole system; the keyboard and mouse on your
-// desk work too, and Passthrough hides the sky so the room (and the desk) shows around it. Reduced motion stops every ship,
-// comet and spin. Everything is made here from code: no picture or model is loaded from anywhere.
+//   the table and the details beside it still name each state, so colour is never the only cue). A feed is a lit space
+//   lane with ships flying along it towards the suite that feeds on the other; shared files are faint lanes with slow
+//   freighters. Comets, an asteroid belt, a nebula and three layers of stars fill the sky. Drag turns, the wheel zooms,
+//   a click flies to a planet, a double click or Escape flies back out. In VR the system floats in front of you: point
+//   and pull the trigger to pick a planet, squeeze and twist to turn the whole system; the keyboard and mouse on your
+//   desk work too, and Passthrough hides the sky so the room (and the desk) shows around it. Reduced motion stops every
+//   ship, comet and spin. Everything is made here from code: no picture or model is loaded from anywhere.
 // Flow: app.js lmDraw calls cosmos with the run's nodes and links; it lays them out, draws the sky, and calls onPick
-// when a planet is touched (by mouse or by a VR controller).
+//   when a planet is touched (by mouse or by a VR controller).
 // Works with: ui/app.js (lmDraw, lm-vr, lm-full), ui/vendor/three/.
 import * as THREE from './vendor/three/three.module.js';
 
@@ -330,10 +328,9 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     window.removeEventListener('mousemove', deskMove); window.removeEventListener('mousedown', deskDown); window.removeEventListener('mouseup', deskUp);
   });
 
-  // THE DESK (Goliath, 2026-12-14: "keyboard and mouse sitting on someone's desk"): in the headset, the keyboard and
-  // mouse still work. Arrow keys or A and D turn the system, W and S or + and - grow and shrink it, Tab picks the next
-  // planet, Enter flies to it, Escape lets go. Hold the mouse button and move to turn, the wheel grows and shrinks,
-  // a click picks the planet straight ahead of you.
+  // THE DESK: in the headset, the keyboard and mouse still work. Arrow keys or A and D turn the system, W and S or +
+  // and - grow and shrink it, Tab picks the next planet, Enter flies to it, Escape lets go. Hold the mouse button and
+  // move to turn, the wheel grows and shrinks, a click picks the planet straight ahead of you.
   const order = () => [...planets.keys()].sort();
   const grow = (k) => world.scale.setScalar(Math.max(0.01, Math.min(0.2, world.scale.x * k)));
   let deskDrag = null;

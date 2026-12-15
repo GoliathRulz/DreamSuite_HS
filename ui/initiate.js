@@ -1,13 +1,10 @@
-// INITIATE SETUP PROJECT (Goliath, 2026-12-13: "a button that is ... Initiate Setup Project ... a series of questions
-// about the scope and some fun stuff ... option of three themes ... Test project to me is Dream Street"; "a clear
-// confirmation window or a path and guidance on every step"; "anything that can be automated you do it"). One window
-// walks the user through: the questions, then each automatic step with its own confirmation (what happened, what comes
-// next, what to do when it did not work). Also the VR question on first start and the Add VR wizard (Goliath: "VR has
-// to be optional ... on startup they need to be asked if they have VR. If not ... add it later with a wizard").
-// Flow: open() shows the questions; go() runs mission_create (with the answers), setup_run (the 2FA Auth Code), then
+// INITIATE SETUP PROJECT. One window walks the user through: the questions, then each automatic step with its own
+// confirmation (what happened, what comes next, what to do when it did not work). Also the VR question on first start
+// and the Add VR wizard.
+// Flow: open shows the questions; go runs mission_create (with the answers), setup_run (the 2FA Auth Code), then
 // first_test commit, install, browser and check, one confirmed window each; a stopped setup carries on from its next
-// step (resume, the mission id and step kept in localStorage). vrAsk() and vrAdd() call vr_choose and
-// mission_vr_add. Every answer is a word from a fixed list; the app checks them again (initiate.rs).
+// step (resume, the mission id and step kept in localStorage). vrAsk and vrAdd call vr_choose and mission_vr_add. Every
+// answer is a word from a fixed list; the app checks them again (initiate.rs).
 // Works with: src-tauri/src/initiate.rs and lib.rs (the commands), ui/index.html (#ini-dlg, #vrq-dlg, #vra-dlg),
 // ui/app.js (vault, recheck, the VR hiding), ui/robot.js.
 (function () {

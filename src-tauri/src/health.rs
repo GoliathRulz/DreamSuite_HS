@@ -1,9 +1,8 @@
-//! Self-healing (Goliath, 2026-12-11: "reboot automatically any service that fails and get back to normal with no
-//! assistance"). The app's services (the project's Admin, Samantha's speech engine) are watched; one that stops
-//! without being told to is started again after 1, 2, 4 ... up to 60 seconds. Five stops in ten minutes and the app
-//! gives up on that service until it is started by hand, and says so on the Security tab, so a broken service
-//! never spins. Every stop, restart and repair is kept in a short health log in the app's data folder: what happened
-//! and when, never a key, a path from a project or a run's output.
+//! Self-healing. The app's services (the project's Admin, Samantha's speech engine) are watched; one that stops without
+//! being told to is started again after 1, 2, 4 ... up to 60 seconds. Five stops in ten minutes and the app gives up on
+//! that service until it is started by hand, and says so on the Security tab, so a broken service never spins. Every
+//! stop, restart and repair is kept in a short health log in the app's data folder: what happened and when, never a
+//! key, a path from a project or a run's output.
 //! Flow: a service that stops unasked is restarted after a growing wait; each stop and restart is logged as an event;
 //! the Security tab reads view and events.
 //! Works with: lib.rs (health_view, health_note), admin.rs and speech.rs (the watched services).

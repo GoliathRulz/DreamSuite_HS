@@ -1,6 +1,6 @@
-//! The 2FA action record export (Goliath, 2026-12-14, "Do them all"): every 2FA Auth Code the app asked for (what for,
-//! when, taken or refused; never the code) and every agent key action from the audit log, merged by time into one CSV
-//! file the owner saves where they choose, with its SHA-256 so a later copy can be checked against it.
+//! The 2FA action record export: every 2FA Auth Code the app asked for (what for, when, taken or refused; never the
+//! code) and every agent key action from the audit log, merged by time into one CSV file the owner saves where they
+//! choose, with its SHA-256 so a later copy can be checked against it.
 //! Flow: vault.rs step_up_as writes 2fa-record.jsonl; keyhand.rs audit writes key-audit.jsonl; lib.rs
 //! code_record_export reads both, calls `csv` and saves the file through the OS save window.
 //! Works with: src-tauri/src/vault.rs (CODE_RECORD, step_up_as), src-tauri/src/keyhand.rs (audit, Row),

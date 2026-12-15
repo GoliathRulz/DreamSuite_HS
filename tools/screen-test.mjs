@@ -1,24 +1,24 @@
-// Automated screen test (Goliath, 2026-12-13: "Can we start to look at testing now on DreamSuite?"). Opens the app's
-// real window page (ui/index.html) in a browser with the Tauri bridge mocked, then visits every screen in the side
-// menu and every pop-out window, at the app's default size and its smallest allowed size, twice: once with no data
-// (every command refused, as on a fresh install) and once full (sample books from tools/screen-fixtures.mjs plus the
-// kit's own Amazing3D and VR lists). It fails on any script error, a screen that does not show, sideways overflow,
-// "undefined", "NaN" or "[object Object]" on screen, a button with no name, or a full chart screen with no chart.
-// The page never reaches the real Rust side here: this proves the screens draw and behave, not that the commands work
-// (cargo test and the real-run test cover those; the owner's Windows checklist covers the two together).
-// Accessibility (Goliath, 2026-12-14, "Do them all"): in the full state at the default size, and in every pop-out,
-// each screen is also checked with axe-core (pinned dev dependency, the WCAG 2.0, 2.1 and 2.2 A and AA rules); any
-// violation fails the test with the rule, its impact and the first elements it found.
+// Automated screen test. Opens the app's real window page (ui/index.html) in a browser with the Tauri bridge mocked,
+//   then visits every screen in the side menu and every pop-out window, at the app's default size and its smallest
+//   allowed size, twice: once with no data (every command refused, as on a fresh install) and once full (sample books
+//   from tools/screen-fixtures.mjs plus the kit's own Amazing3D and VR lists). It fails on any script error, a screen
+//   that does not show, sideways overflow, "undefined", "NaN" or "[object Object]" on screen, a button with no name, or
+//   a full chart screen with no chart. The page never reaches the real Rust side here: this proves the screens draw and
+//   behave, not that the commands work (cargo test and the real-run test cover those; the owner's Windows checklist
+//   covers the two together). Accessibility: in the full state at the default size, and in every pop-out, each screen
+//   is also checked with axe-core (pinned dev dependency, the WCAG 2.0, 2.1 and 2.2 A and AA rules); any violation
+//   fails the test with the rule, its impact and the first elements it found.
 //
 //   node tools/screen-test.mjs [--browser msedge] [--shots <folder>]
 //
 // --browser msedge uses the installed Microsoft Edge (the same engine as the app's WebView2; the Windows build uses
-// it). Without it, Playwright's own Chromium is used. --shots saves a picture of every screen for a person to look at.
+//   it). Without it, Playwright's own Chromium is used. --shots saves a picture of every screen for a person to look
+//   at.
 // Flow: start a browser, serve ui/ from a fake origin (http://app.local, because ES modules do not load from file://),
-// inject the mock bridge, then for each state and size: load, click each menu button, check, record faults; print every
-// fault and exit 1 on any, 0 when clean.
+//   inject the mock bridge, then for each state and size: load, click each menu button, check, record faults; print
+//   every fault and exit 1 on any, 0 when clean.
 // Works with: package.json (npm run test:screens, and npm test runs it), .github/workflows/build.yml (Windows build
-// runs it with Edge), tools/screen-fixtures.mjs, ui/app.js (VIEWS, go, POPS), ui/console.js.
+//   runs it with Edge), tools/screen-fixtures.mjs, ui/app.js (VIEWS, go, POPS), ui/console.js.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -189,10 +189,10 @@ async function dialogs(browser) {
   return faults;
 }
 
-// KEYBOARD (Goliath, 2026-12-14: "accessibility with keyboard and mouse"): on every menu screen, with the full data,
-// Tab from the screen's menu button must reach every control the screen shows, each with a visible focus mark, and
-// leave the screen again (no trap); the menu buttons open their screen with Enter. Every dialog keeps Tab inside it
-// and closes with Esc, unless it is one that must not (KEEP_OPEN, each with its reason).
+// KEYBOARD: on every menu screen, with the full data, Tab from the screen's menu button must reach every control the
+// screen shows, each with a visible focus mark, and leave the screen again (no trap); the menu buttons open their
+// screen with Enter. Every dialog keeps Tab inside it and closes with Esc, unless it is one that must not (KEEP_OPEN,
+// each with its reason).
 const KEEP_OPEN = {};
 // Lists the focusable controls a screen shows, and the ones Tab reached, from inside the page.
 function focusables(sel) {

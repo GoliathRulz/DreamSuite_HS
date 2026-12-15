@@ -1,17 +1,14 @@
-// SAMANTHA'S STAGE (Goliath, 2026-12-12: "click on the Samantha icon below and get Samantha standing as an overlay and
-// a dialog / speak window where the user can talk to her and ask her questions; ask about the weather ... and talk
-// about the project work that is ongoing"; "she gives the forecast in front of a forecast map like a weather woman and
-// then can also do the 10-day forecast"; "Do the phases of the moon for fun").
+// SAMANTHA'S STAGE.
 // Three kinds of answer, all built with DOM calls and textContent, never HTML strings:
 //  - the manual: Avalon (offline search) over window.HELP_PACK, the help page's sections (tools/help-pack.mjs);
 //  - the project: the same summary Home shows (home_view, read only);
 //  - the weather: weather_now (Open-Meteo, the town the user typed once; nothing looks up where the computer is).
 // Her voice: clips recorded ahead for fixed lines, the optional offline speech engine for the rest; her round face's
-// mouth follows the sound (avatar.js). The moon phases are worked out here from the date (no service).
-// Flow: her face (or a badge, or Train with Samantha) opens the stage; ask() sends each question to the weather, the
-// project summary, training or the manual search, draws her bubble and plays her recorded voice.
+//   mouth follows the sound (avatar.js). The moon phases are worked out here from the date (no service).
+// Flow: her face (or a badge, or Train with Samantha) opens the stage; ask sends each question to the weather, the
+//   project summary, training or the manual search, draws her bubble and plays her recorded voice.
 // Works with: ui/help-pack.js (the manual), ui/voice/lines.js (her clips), ui/persona.js (her lines), ui/avatar.js,
-// src-tauri/src/lib.rs (home_view, weather_*, speech_*).
+//   src-tauri/src/lib.rs (home_view, weather_*, speech_*).
 'use strict';
 (() => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -88,8 +85,7 @@
     });
     next();
   }
-  // HER FORECAST, ALOUD (Goliath, 2026-12-12: "Samantha does not read out the weather ... This will test her ability
-  // to answer on the fly"). A weather sentence is made of pieces (persona.js forecast), each recorded ahead: with the
+  // HER FORECAST, ALOUD. A weather sentence is made of pieces (persona.js forecast), each recorded ahead: with the
   // speech engine she reads the whole sentences; without it she plays the pieces back to back, each loaded before the
   // first plays so they run together, with a short breath between sentences.
   function sayPieces(sentences, whole) {
@@ -130,8 +126,8 @@
   invoke('speech_status').then((s) => { engine = !!(s && s.chosen && s.installed); }).catch(() => {});
 
   // ===== her poses: wave hello, present while answering, the confident one for the cocky line =====
-  // She blinks now and then (Goliath, 2026-12-12: the app's Samantha is her own art, animated): each pose has an
-  // eyes-closed picture edited from that pose, changed only around the eyes; she breathes and sways in the CSS.
+  // She blinks now and then: each pose has an eyes-closed picture edited from that pose, changed only around the eyes;
+  // she breathes and sways in the CSS.
   let posed = 'wave';
   const POSES = ['wave', 'present', 'confident'];
   POSES.forEach((p) => { [p, p + '-blink'].forEach((n) => { const i = new Image(); i.src = 'sam/stand-' + n + '.webp'; }); });
@@ -397,9 +393,8 @@
     return tonight;
   }
 
-  // The town: a name, a zip code, or "Town, State" (Goliath, 2026-12-12: "if you have more than one with that same
-  // name it could pick the wrong one. So, it needs to validate the location, or ask for the zip code"). One match is
-  // kept at once and named in full; several are listed to pick from, by their place in the app's own list.
+  // The town: a name, a zip code, or "Town, State". One match is kept at once and named in full; several are listed to
+  // pick from, by their place in the app's own list.
   const placeName = (p) => [p.name, p.area, p.region, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ');
   // Asks for the user's town, with the choices the geocoder found.
   function askTown(lead) {
@@ -481,7 +476,7 @@
     bubble('her', [para(lines.join(' ')), chips([chip('Back to chat', () => mode('chat')), chip('How is my project going?')])]);
   }
 
-  // ===== training (Goliath, 2026-12-13: "have Samantha do some mission training with examples for the user") =====
+  // ===== training: mission training with examples =====
   // A help section with <h3> steps (tools/help-pack.mjs gives them as steps) becomes a lesson: one step at a time, with
   // Back, Next and Stop. She says each step's question and its answer, sentences from the help page, so every one is
   // recorded ahead in her voice.
@@ -539,8 +534,8 @@
     $('stage-tab-fc').setAttribute('aria-pressed', String(m === 'forecast'));
   }
 
-  // HER INTRO (Goliath, 2026-12-12): a greeting by time of day and time away (never the same twice in a row), a short
-  // catch-up from the harness's own numbers (home_view), and one offer. Each piece is recorded (persona.js catchup).
+  // HER INTRO: a greeting by time of day and time away (never the same twice in a row), a short catch-up from the
+  // harness's own numbers (home_view), and one offer. Each piece is recorded (persona.js catchup).
   function greeting() {
     const G = P.greet || {}; const h = new Date().getHours();
     let away = 0; try { away = Date.now() - Number(localStorage.getItem('ds.sam.seen') || 0); } catch (e) { /* private */ }
@@ -600,7 +595,7 @@
     if (opener && opener.focus) opener.focus();
   }
   // A security badge pressed (badges.js): she shows the badge, says which one it is, then what it means and what that
-  // area of security does (Goliath, 2026-12-12). No greeting first.
+  // area of security does. No greeting first.
   function present(b) {
     opener = document.activeElement;
     stage.hidden = false; document.body.classList.add('stage-on'); mode('chat'); pose('present');

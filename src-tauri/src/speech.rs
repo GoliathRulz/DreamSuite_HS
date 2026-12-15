@@ -1,15 +1,15 @@
-//! Samantha's speech engine, the optional part "speech" (Goliath, 2026-12-11: "Can we put a speech model and engine in
-//! the app that is open source and sounds good?", then "let's go full"). Kokoro 82M v1.0 in full precision on ONNX
-//! Runtime, run by the bundled Node with the app's own compiled-in script (engine/speak.mjs), fully offline.
+//! Samantha's speech engine, the optional part "speech". Kokoro 82M v1.0 in full precision on ONNX Runtime, run by the
+//! bundled Node with the app's own compiled-in script (engine/speak.mjs), fully offline.
 //!
 //! Nothing downloads until the person turns the part on and presses Install. Every address, size and hash comes from
 //! speech-pins.json (written by tools/speech-pins.mjs, compiled in): a download is refused past its pinned size and
 //! opened only once its hash matches; only the files the pins name are kept, and every kept file is checked again
 //! (SHA-256, nothing extra, no links) before the engine first starts in each run of the app. The engine runs with
 //! Node's permission model: it may read only the installed speech folder and write nothing.
-//! Flow: install downloads the pinned model files and checks each hash; start runs engine/speak.mjs with the bundled Node
-//! on a local port; say sends one sentence and returns the audio; health.rs restarts it if it stops.
-//! Works with: lib.rs (speech_* commands), engine/speak.mjs, speech-pins.json, health.rs, ui/samstage.js and ui/help.js.
+//! Flow: install downloads the pinned model files and checks each hash; start runs engine/speak.mjs with the bundled
+//! Node on a local port; say sends one sentence and returns the audio; health.rs restarts it if it stops.
+//! Works with: lib.rs (speech_* commands), engine/speak.mjs, speech-pins.json, health.rs, ui/samstage.js and
+//! ui/help.js.
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

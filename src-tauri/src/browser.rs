@@ -1,12 +1,12 @@
-//! The signed browser the checks drive (owner, 2026-12-13: Windows Smart App Control blocked Playwright's downloaded
-//! Chromium during the first test; "let's get us to a point where we are not causing users angst"). On Windows the
-//! checks use Google Chrome or Microsoft Edge already installed on the computer: both are signed by their makers, so
-//! Smart App Control lets them run, and nothing is downloaded. Other systems keep Playwright's Chromium.
+//! The signed browser the checks drive. On Windows the checks use Google Chrome or Microsoft Edge already installed on
+//! the computer: both are signed by their makers, so Smart App Control lets them run, and nothing is downloaded. Other
+//! systems keep Playwright's Chromium.
 //!
-//! Flow: initiate.rs (the first test's browser step and its runs) and engine.rs (every engine run) call `found()` and
+//! Flow: initiate.rs (the first test's browser step and its runs) and engine.rs (every engine run) call `found` and
 //! pass the path to the mission's checks as CHROME_PATH (the kit's VR runner) and CHROMIUM_PATH (the kit's device size
-//! walk and play tester). `allow_in_mission()` lists CHROMIUM_PATH in the mission's harness.config.json "suiteEnv", as the
-//! kit asks for a variable its suites may see (kit bin/suite-env.mjs; CHROME_PATH is already on the kit's own list).
+//! walk and play tester). `allow_in_mission` lists CHROMIUM_PATH in the mission's harness.config.json "suiteEnv", as
+//! the kit asks for a variable its suites may see (kit bin/suite-env.mjs; CHROME_PATH is already on the kit's own
+//! list).
 //! Works with: initiate.rs, engine.rs, kit vr/chrome.mjs, kit adaptive/adaptive-run.mjs, kit playtest/engine.mjs.
 use std::path::{Path, PathBuf};
 

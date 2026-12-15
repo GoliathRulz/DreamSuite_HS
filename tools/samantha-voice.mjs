@@ -1,18 +1,19 @@
-// samantha-voice.mjs: Samantha's spoken answers in the standard voice (Goliath, 2026-12-11: "use this voice for the
-// Chatbot and all future work"). Samantha answers only with sentences from the help page, so every sentence she can
-// say is known ahead of time: this tool speaks each one once, offline, and the app plays the clips. Nothing speaks at
-// run time, no model ships with the app, and nothing leaves the machine.
+// samantha-voice.mjs: Samantha's spoken answers in the standard voice. Samantha answers only with sentences from the
+//   help page, so every sentence she can say is known ahead of time: this tool speaks each one once, offline, and the
+//   app plays the clips. Nothing speaks at run time, no model ships with the app, and nothing leaves the machine.
 //
-//   node tools/samantha-voice.mjs --models <folder> [--python <venv python>] [--say <kokoro-say.py>] [--jokes-only] [--fresh]
+//   node tools/samantha-voice.mjs --models <folder> [--python <venv python>] [--say <kokoro-say.py>] [--jokes-only]
+//   [--fresh]
 //
 // <folder> holds kokoro-v1.0.onnx and voices-v1.0.bin, checked against the sha256 values below (the voice standard,
 // Shadows of the Corn docs/VOICE-STANDARD.md section 3). Needs Playwright (to read the help page exactly as the app
-// does), Python with kokoro-onnx 0.6.1 + soundfile, and ffmpeg. Writes ui/voice/<n>.ogg (Opus, mono) and
-// ui/voice/lines.js, which records the help page's sha256 so `npm test` fails when the help changes and the voice
-// is behind.
-// Flow: read every sentence the help page and her persona can say, speak each new one with Kokoro offline, encode
-// it to Opus and write ui/voice/lines.js with the help page's hash.
-// Works with: ui/help.html, ui/help-pack.js, ui/persona.js, ui/tours.js, ui/webtours.js, ui/walks.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
+//   does), Python with kokoro-onnx 0.6.1 + soundfile, and ffmpeg. Writes ui/voice/<n>.ogg (Opus, mono) and
+//   ui/voice/lines.js, which records the help page's sha256 so `npm test` fails when the help changes and the voice is
+//   behind.
+// Flow: read every sentence the help page and her persona can say, speak each new one with Kokoro offline, encode it to
+//   Opus and write ui/voice/lines.js with the help page's hash.
+// Works with: ui/help.html, ui/help-pack.js, ui/persona.js, ui/tours.js, ui/webtours.js, ui/walks.js,
+// tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -68,11 +69,10 @@ export const PHRASES = [
 // Her forecast pieces (samstage.js joins them into sentences): numbers too, so they skip the "no letters" filter, and
 // each is cut close so the pieces run together.
 const FORECAST = new Set([...(PERSONA.forecast || []), ...(PERSONA.catchup || [])]);
-// CAT JOKES, TIMED (Goliath, 2026-12-12: the joke "sounded just flat and not fun ... read it fast with no real
-// emotion"; he picked the timed delivery from samples, "The timed sounds good. The lift changes her voice too much"):
-// the setup a little slower (0.9), a pause of 0.75 s, then the punchline slower still (0.84) and ending with "!".
-// Her own voice throughout: no pitch change. The punchline is what follows the last "?", else the first sentence is
-// the setup, else what follows a ":".
+// CAT JOKES, TIMED (he picked the timed delivery from samples, "The timed sounds good. The lift changes her voice too
+// much"): the setup a little slower (0.9), a pause of 0.75 s, then the punchline slower still (0.84) and ending with
+// "!". Her own voice throughout: no pitch change. The punchline is what follows the last "?", else the first sentence
+// is the setup, else what follows a ":".
 const SETUP_SPEED = 0.9; const PUNCH_SPEED = 0.84; const PAUSE_S = 0.75;
 // Splits a joke into its question and its answer for timing.
 export function jokeParts(t) {

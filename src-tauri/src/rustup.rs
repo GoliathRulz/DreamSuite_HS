@@ -1,16 +1,14 @@
-//! RUST AND CARGO, ONE TAP (Goliath, 2026-12-14: "I want Cargo installed and available for use by the harness where
-//! applicable ... through the official Rust installer (rustup) ... package it with the installation and list it as one
-//! of the included tech"; his card pick: "Installer carries rustup, one tap").
+//! RUST AND CARGO, ONE TAP (his card pick: "Installer carries rustup, one tap").
 //!
 //! The app's installer carries the official rustup-init.exe, pinned by version and SHA-256 (tools/fetch-rustup.mjs).
 //! One tap checks that hash again and runs it with fixed arguments: no prompt, the stable toolchain, the minimal
 //! profile plus rustfmt and clippy. rustup then downloads Rust and Cargo from static.rust-lang.org itself (rustup
 //! checks what it downloads; that is rustup's own behaviour, not re-checked here). With Microsoft's C++ build tools
-//! found (vswhere), the default MSVC host is used; without them the GNU host, which needs no Visual Studio (INFERRED
-//! to build pure Rust projects; Rust's docs say MSVC needs the build tools, unverified for every crate on GNU).
+//! found (vswhere), the default MSVC host is used; without them the GNU host, which needs no Visual Studio (INFERRED to
+//! build pure Rust projects; Rust's docs say MSVC needs the build tools, unverified for every crate on GNU).
 //!
 //! Flow: lib.rs rust_status reads offered/bundled/installed; rust_install checks the hash, runs the installer with
-//! args(), streams its lines as `rust-progress`, then reads `cargo --version` from ~/.cargo/bin.
+//! args, streams its lines as `rust-progress`, then reads `cargo --version` from ~/.cargo/bin.
 //! Works with: lib.rs (rust_status, rust_install), tools/fetch-rustup.mjs (the pins), tauri.conf.json (resources
 //! "rustup/"), crew.rs (cargo commands for Rust Missions), ui/app.js (the Rust card), docs/THREAT-MODEL.md.
 
@@ -19,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// The bundled rustup version (the same pin as tools/fetch-rustup.mjs).
 pub const VERSION: &str = "1.29.3";
-/// SHA-256 of the bundled Windows x64 rustup-init.exe, from static.rust-lang.org's .sha256 file (2026-12-14).
+/// SHA-256 of the bundled Windows x64 rustup-init.exe, from static.rust-lang.org's .sha256 file.
 pub const WIN_SHA256: &str = "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db";
 
 /// True where the app carries the installer: Windows on x64.

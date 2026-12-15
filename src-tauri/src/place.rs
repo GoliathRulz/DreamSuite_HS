@@ -1,6 +1,5 @@
-//! Where the workspace lives (Goliath, 2026-12-11: "the ability to change the drive and folder location for the
-//! workspace"). The choice is a folder the user picks in the system's own folder dialog, opened by the app; the page
-//! never sends a path. It is kept in `settings.json` in the app's data folder.
+//! Where the workspace lives. The choice is a folder the user picks in the system's own folder dialog, opened by the
+//! app; the page never sends a path. It is kept in `settings.json` in the app's data folder.
 //! Flow: lib.rs reads settings at start and writes them after a pick (workspace, mission, optional parts, deferred
 //! updates); the file sits in the app's own data folder.
 //! Works with: lib.rs (workspace_*, optional_set, mission_pick), workspace.rs.
@@ -14,7 +13,7 @@ pub const NAME: &str = "DreamSuite";
 pub struct Settings {
     #[serde(default)]
     pub workspace: Option<PathBuf>,
-    /// The optional parts the user wants (first run asks; Goliath, 2026-12-11). Each installs when its phase ships.
+    /// The optional parts the user wants (first run asks). Each installs when its phase ships.
     #[serde(default)]
     pub optional: Vec<String>,
     #[serde(default)]
@@ -25,7 +24,7 @@ pub struct Settings {
     /// Where each popped-out section's window was last (Studio 2 step 7), by section id.
     #[serde(default)]
     pub windows: std::collections::BTreeMap<String, Place>,
-    /// Self-patching (Goliath, 2026-12-11): signed updates install by themselves. None means on; the user can turn it off.
+    /// Self-patching: signed updates install by themselves. None means on; the user can turn it off.
     #[serde(default)]
     pub auto_patch: Option<bool>,
     /// An app update found while the user was busy: it installs when the app is locked or at the next start.
@@ -41,31 +40,31 @@ pub struct Settings {
     /// the owner turned it on in the app with a code.
     #[serde(default)]
     pub relay_ok: bool,
-    /// Line status for agents while the screen is locked (lib.rs key_line, Goliath 2026-12-14: "see the current runs in
-    /// line in the Agent if I'm not at my machine"). Read only. Off unless the owner turned it on in the app with a code.
+    /// Line status for agents while the screen is locked. Read only. Off unless the owner turned it on in the app with
+    /// a code.
     #[serde(default)]
     pub line_locked: bool,
     /// The PC runner was left running by the owner: a start at sign-in (--autostart) starts it again. Set by
     /// runner_start, cleared by runner_stop.
     #[serde(default)]
     pub runner_auto: bool,
-    /// An agent's own settings folder when it is not in the usual place (Goliath, 2026-12-12: "I need to be able to point
-    /// to where the installation is"), by agent id. Picked in the OS folder window and checked by agentcfg::check_dir.
+    /// An agent's own settings folder when it is not in the usual place, by agent id. Picked in the OS folder window
+    /// and checked by agentcfg::check_dir.
     #[serde(default)]
     pub agent_dirs: std::collections::BTreeMap<String, PathBuf>,
     /// The picked mission's id (missions.rs); None = the old single-project layout or nothing picked yet.
     #[serde(default)]
     pub mission: Option<String>,
-    /// Windows notifications when a mission needs the operator and the app is not in front (Goliath, 2026-12-13).
-    /// None means on; the user can turn them off in Settings.
+    /// Windows notifications when a mission needs the operator and the app is not in front. None means on; the user can
+    /// turn them off in Settings.
     #[serde(default)]
     pub notify: Option<bool>,
-    /// Whether the first start has asked "Do you have a VR headset?" (Goliath, 2026-12-13). The answer is the "vr"
-    /// optional part: without it every headset screen and button stays hidden until the Add VR wizard.
+    /// Whether the first start has asked "Do you have a VR headset?". The answer is the "vr" optional part: without it
+    /// every headset screen and button stays hidden until the Add VR wizard.
     #[serde(default)]
     pub vr_asked: bool,
-    /// The second-drive folder that holds a sealed copy of every Mission's backups (backup.rs mirror; vault-loss
-    /// safety, Goliath 2026-12-14). Picked in the OS folder window with a 2FA Auth Code; None = no copy.
+    /// The second-drive folder that holds a sealed copy of every Mission's backups (backup.rs mirror). Picked in the OS
+    /// folder window with a 2FA Auth Code; None = no copy.
     #[serde(default)]
     pub backup_mirror: Option<PathBuf>,
     /// What the last copy to that folder did, in words, with its time (seconds since 1970).

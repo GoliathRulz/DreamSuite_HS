@@ -1,11 +1,10 @@
-//! The post-deploy watch (Goliath, 2026-12-14, "Do them all"): after a deploy, the app checks the Mission's live site
-//! every 30 seconds for 15 minutes. Three failed checks in a row mark it failing, with a Windows notification and an
-//! offer to roll the release back (rollback.rs); a full 15 minutes without that marks it healthy.
+//! The post-deploy watch: after a deploy, the app checks the Mission's live site every 30 seconds for 15 minutes. Three
+//! failed checks in a row mark it failing, with a Windows notification and an offer to roll the release back
+//! (rollback.rs); a full 15 minutes without that marks it healthy.
 //! Flow: lib.rs watch_start (by hand, or after an approved deploy_render) runs `probe` in a loop and `judge`s the
 //! probes; each finished watch is appended to the Mission's .dreamsuite/deploy-watch.jsonl.
-//! Also the web Admin check (Goliath, 2026-12-15: "anything we can do to help automate it"): `web_origin`, `dns_light`
-//! and `web_check` tell the owner, one light each, whether their DreamSuite web address is found, has working HTTPS
-//! and answers DreamSuite's health check.
+//! Also the web Admin check: `web_origin`, `dns_light` and `web_check` tell the owner, one light each, whether their
+//! DreamSuite web address is found, has working HTTPS and answers DreamSuite's health check.
 //! Works with: src-tauri/src/lib.rs (mission_site_set, watch_start, watch_view, watch_stop, web_site_check),
 //! src-tauri/src/missions.rs (Card.live_url), src-tauri/src/updates.rs (client: https only, no redirects, 15 s),
 //! ui/data.js, ui/webhelp.js.

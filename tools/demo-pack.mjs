@@ -1,11 +1,11 @@
-// The first-load demo tour's sample data (Goliath, 2026-12-13: "a walkthrough on all the components of the system in
-// the real screens that is fake projects; fake data; and fake logs"). The tour shows the same made-up runs, checks and
-// team items the screen test draws, so the demo and the test can never drift apart.
+// The first-load demo tour's sample data. The tour shows the same made-up runs, checks and team items the screen test
+// draws, so the demo and the test can never drift apart.
 // Flow: read tools/screen-fixtures.mjs, wrap its fixtures(now) function for the browser, then write ui/demo-data.js
 // with --write, or compare it with the written copy (the default, run by npm test) and fail when they differ. It also
-// fails when a walkthrough stop (ui/tours.js) opens a screen that has no demo data, or when a line Samantha says in
-// a walkthrough has no recorded clip (run tools/samantha-voice.mjs).
-// Works with: tools/screen-fixtures.mjs (the one source), ui/tours.js, ui/voice/lines.js, ui/demo.js (the tour reads window.DS_DEMO_DATA), package.json.
+// fails when a walkthrough stop (ui/tours.js) opens a screen that has no demo data, or when a line Samantha says in a
+// walkthrough has no recorded clip (run tools/samantha-voice.mjs).
+// Works with: tools/screen-fixtures.mjs (the one source), ui/tours.js, ui/voice/lines.js, ui/demo.js (the tour reads
+// window.DS_DEMO_DATA), package.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';

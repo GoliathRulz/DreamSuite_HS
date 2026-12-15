@@ -1,7 +1,6 @@
-// devices.mjs - DreamSuite's Device review (Studio 2 step 3; Goliath, 2026-12-11: automatic for any project with an
-// interface). Read only: the kit's own reader (admin/devices.mjs) reads the project's last device size walk
-// (adaptive-report/) and the headset stand-ins' pictures (vr-report/). Compiled into the app; run with the bundled Node
-// after the kit passes its manifest check:
+// devices.mjs - DreamSuite's Device review (Studio 2 step 3). Read only: the kit's own reader (admin/devices.mjs) reads
+//   the project's last device size walk (adaptive-report/) and the headset stand-ins' pictures (vr-report/). Compiled
+//   into the app; run with the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> view
 //   node --input-type=module -e <this file> <kit folder> <project folder> shot walk|vr <number>

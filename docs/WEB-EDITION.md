@@ -9,7 +9,7 @@ core, the same screens and the same Harness Kit. You and the people you invite s
 > screens on the web are an early test behind `DREAMSUITE_MODE=full`. How it fits together is in
 > [ADMIN-SUITE.md](ADMIN-SUITE.md).
 
-Plan, approved by Goliath on 2026-12-14: [DreamSuite web edition plan](https://claude.ai/artifact/47f8XhaXoVLtxmGd7erNy8).
+The approved plan: [DreamSuite web edition plan](https://claude.ai/artifact/47f8XhaXoVLtxmGd7erNy8).
 His four picks were:
 - one shared Rust core loaded by Node.js,
 - the owner plus invited people,
@@ -174,7 +174,7 @@ Six roles (`web/server/lib/roles.mjs`):
 
 **Account management is locked.** See people and the inventory, invite and remove people, change roles and switches,
 read the audit log and manage everyone's devices can never be on for a Mission lead, Power user, Viewer or Client,
-whatever a switch says (Goliath, 2026-12-15). The Owner changes switches for every role but Owner; an Admin for the
+whatever a switch says. The Owner changes switches for every role but Owner; an Admin for the
 four below Admin. A switch change needs a fresh 2FA Auth Code and signs that role's people out so it holds at once.
 Members from before 1.3.0 became Power users.
 
@@ -190,9 +190,7 @@ there unlinks anyone's device with a fresh code.
 
 ## Who's on what and Mission briefs
 
-**Missions in the menu, Archive and Delete** (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project
-... archive projects and in some cases delete them if they were done as a draft"; "We need a way to get to the archives
-though"). The menu's **Missions** opens a list of every Mission the person sees, then Archived. The Owner and Admins
+**Missions in the menu, Archive and Delete.** The menu's **Missions** opens a list of every Mission the person sees, then Archived. The Owner and Admins
 archive a Mission on its card; an archived Mission can be deleted (`web_mission_delete`, `missions.mjs remove`) by an
 Owner or Admin only, with its name typed exactly and a fresh 2FA Auth Code. One transaction removes its work items and
 their timelines, its briefs, and who and which devices are on it; the audit log says `mission deleted` with its name.
@@ -201,9 +199,7 @@ plan keeps backups. On a PC, Archive is a status on the Mission's card, and Dele
 folder into the workspace's `.dreamsuite-bin` for 30 days (refused while on board, with changes not committed, or with
 commits GitHub does not have); Restore brings it back archived, and after 30 days the app removes it for good.
 
-From 1.4.0 (Goliath, 2026-12-15: "who is working on what and if something has been transferred ... what is in
-development ... pre-production ... Production"; and a Mission "full description that can be used as context ...
-auto-edited by AI if the user approves it"). Code: `web/server/lib/work.mjs`; pages `/web/board.html`,
+From 1.4.0: Code: `web/server/lib/work.mjs`; pages `/web/board.html`,
 `/web/report.html`, `/web/brief.html?m=<id>`; Home's Your work panel.
 
 **Work items** belong to a Mission: a title, an owner, a stage, the device and branch it lives on, and a timeline of

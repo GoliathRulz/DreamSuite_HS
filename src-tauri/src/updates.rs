@@ -1,16 +1,15 @@
-//! Updates (Goliath, 2026-12-11: "let the person know they should install the updates or defer", and keep the
-//! common rules repository current from its public GitHub).
+//! Updates.
 //!
 //! Three things can be newer than what is installed: the app itself, Amazing3D (public repository
-//! GoliathRulz/Amazing3D) and the rules package (public repository GoliathRulz/Reactive_Harness_Engineering).
-//! The sources are fixed here; the window only asks "is anything newer?" and gets back versions and a page to read.
-//! Only plain release tags count (`vX.Y.Z`); a tag that is older than or equal to what is installed is never offered.
+//! GoliathRulz/Amazing3D) and the rules package (public repository GoliathRulz/Reactive_Harness_Engineering). The
+//! sources are fixed here; the window only asks "is anything newer?" and gets back versions and a page to read. Only
+//! plain release tags count (`vX.Y.Z`); a tag that is older than or equal to what is installed is never offered.
 //!
 //! What is checked before anything downloaded is used (install comes in its own change):
 //! every file must be in the release's `SHA256SUMS` and match it, nothing extra, and (once the owner's key is set)
 //! `SHA256SUMS` itself must carry a minisign signature from that key.
-//! Flow: check asks the GitHub API for each fixed source's newest plain vX.Y.Z tag, compares it with what is
-//! installed and with Later choices, and returns the items the banner shows; install.rs does the install.
+//! Flow: check asks the GitHub API for each fixed source's newest plain vX.Y.Z tag, compares it with what is installed
+//! and with Later choices, and returns the items the banner shows; install.rs does the install.
 //! Works with: lib.rs (updates_check and friends), install.rs, ui/app.js (the updates banner).
 
 use serde::Serialize;
@@ -82,7 +81,7 @@ pub struct Item {
     pub deferred: bool,
     /// Set when the check could not be made (offline, rate limit); the item is then left out of the banner.
     pub error: Option<String>,
-    /// A security release is out for what is installed: shown as Required, with no Later (Goliath, 2026-12-14).
+    /// A security release is out for what is installed: shown as Required, with no Later.
     pub required: bool,
     /// Why it is required, in plain words (the advisory or release that says so).
     pub why: Option<String>,

@@ -1,18 +1,17 @@
-//! The Security tab's scans (Goliath, 2026-12-11: "a security tab for self scanning all runs and itself and self
-//! patching"). Three scans, all read only:
+//! The Security tab's scans. Three scans, all read only:
 //!
-//! 1. Itself: the bundled kit file for file against its manifest, an installed live kit against the owner's
-//!    signature, Samantha's speech files against their compiled-in hashes, and whether the settings file reads.
-//! 2. Its open source: every package version the app is built from (the Rust crates in Cargo.lock, the npm packages
-//!    of the speech engine, three.js) asked of OSV (https://api.osv.dev, the open source vulnerability database run by
+//! 1. Itself: the bundled kit file for file against its manifest, an installed live kit against the owner's signature,
+//!    Samantha's speech files against their compiled-in hashes, and whether the settings file reads.
+//! 2. Its open source: every package version the app is built from (the Rust crates in Cargo.lock, the npm packages of
+//!    the speech engine, three.js) asked of OSV (https://api.osv.dev, the open source vulnerability database run by
 //!    Google; ecosystems `crates.io` and `npm`, per the OSV schema). Only names and versions are sent.
 //! 3. Its runs: every file the harness writes in the workspace's projects (`.harness/` folders) for well-known key
 //!    shapes and, while the vault is open, for any key value from the vault. A finding names the file and line and the
 //!    kind of key, never the text.
 //!
 //! Each scan's totals are kept (the last 60) for the tab's charts.
-//! Flow: a scan runs the self checks, asks OSV about every package version, and looks for keys in run logs; the
-//! report is saved with totals history for the Security charts.
+//! Flow: a scan runs the self checks, asks OSV about every package version, and looks for keys in run logs; the report
+//!   is saved with totals history for the Security charts.
 //! Works with: lib.rs (security_scan, security_view), manifest.rs, install.rs, ui/app.js (the Security tab).
 
 use serde::{Deserialize, Serialize};
@@ -181,8 +180,8 @@ pub fn shapes_in(line: &str, secrets: &[(String, String)]) -> Vec<String> {
 
 /// True when the line holds a real PEM private key header: `-----BEGIN `, words of capitals (RSA, EC, OPENSSH,
 /// ENCRYPTED, PGP...), then `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----`. A pattern written to FIND such headers,
-/// like the kit's own `-----BEGIN (RSA |EC )?PRIVATE KEY-----`, is not one (Goliath's first push, 2026-12-14, was held
-/// on the kit's harness/admin/security.mjs). Every real header still matches, PGP blocks now too.
+/// like the kit's own `-----BEGIN (RSA |EC )?PRIVATE KEY-----`, is not one. Every real header still matches, PGP blocks
+/// now too.
 fn pem_private_header(line: &str) -> bool {
     let mut from = 0;
     while let Some(i) = line[from..].find("-----BEGIN ") {
@@ -353,8 +352,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The kit a new project gets must never hold its own first push (Goliath, 2026-12-14): no line of any kit
-    /// file may look like a key to the push scan.
+    /// The kit a new project gets must never hold its own first push: no line of any kit file may look like a key to
+    /// the push scan.
     #[test]
     fn the_bundled_kit_holds_nothing_the_push_scan_calls_a_key() {
         fn walk(d: &std::path::Path, hits: &mut Vec<String>) {

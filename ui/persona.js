@@ -1,14 +1,13 @@
-// Samantha's personality (Goliath, 2026-12-11: "Let's give her a personality", "a few more fun lines as treats",
-// "a variety of cat jokes she throws out every once in a while ... she loves cats"). Confident, a little sassy, warm,
-// and a cat lover. Every line here is recorded ahead of time in her voice (tools/samantha-voice.mjs reads this file),
-// so she can say any of them offline. help.js picks them; the manual's answers always come first.
+// Samantha's personality. Confident, a little sassy, warm, and a cat lover. Every line here is recorded ahead of time
+// in her voice (tools/samantha-voice.mjs reads this file), so she can say any of them offline. help.js picks them; the
+// manual's answers always come first.
 // Flow: samstage.js and help.js read window.SAMANTHA_PERSONA; tools/samantha-voice.mjs records every line ahead.
 // Works with: ui/samstage.js, ui/help.js, tools/samantha-voice.mjs.
 window.SAMANTHA_PERSONA = {
   // When her chat opens: one at random.
-  // When her chat opens (Goliath, 2026-12-12: "very robotic and not smooth ... about 20 of them on welcome; how are
-  // you"): a greeting by time of day and by how long you were away, never the same one twice in a row, then a short
-  // catch-up from your harness (catchup, below) and one offer. hello is every greeting, for the recorder and Help.
+  // When her chat opens: a greeting by time of day and by how long you were away, never the same one twice in a row,
+  // then a short catch-up from your harness (catchup, below) and one offer. hello is every greeting, for the recorder
+  // and Help.
   greet: {
     morning: [
       'Good morning. Coffee first, or straight into it?',
@@ -99,9 +98,9 @@ window.SAMANTHA_PERSONA = {
     'Nothing is running right now.',
     'Nothing needs you. Nice work.',
   ],
-  // Her forecast, read aloud without the speech engine (Goliath, 2026-12-12: "Samantha does not read out the weather,
-  // which I think should be happening"; no "degrees": "most people know it is in degrees so it is redundant"): samstage.js builds each weather sentence from these pieces, and each piece is
-  // recorded ahead, so she can say any forecast offline. With the speech engine on she reads the whole sentences.
+  // Her forecast, read aloud without the speech engine (no "degrees": "most people know it is in degrees so it is
+  // redundant"): samstage.js builds each weather sentence from these pieces, and each piece is recorded ahead, so she
+  // can say any forecast offline. With the speech engine on she reads the whole sentences.
   forecast: (() => {
     const words = ['clear sky', 'mainly clear', 'partly cloudy', 'overcast', 'fog', 'drizzle', 'freezing drizzle', 'light rain', 'rain',
       'heavy rain', 'freezing rain', 'light snow', 'snow', 'heavy snow', 'snow grains', 'rain showers', 'snow showers', 'thunderstorms',

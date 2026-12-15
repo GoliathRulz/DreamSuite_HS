@@ -1,6 +1,6 @@
 # Samantha's speech engine
 
-Goliath, 2026-12-11: "Can we put a speech model and engine in the app that is open source and sounds good?", then
+then
 "let's go full. That way folks have full capabilities." The engine is an optional part: nothing is downloaded until the
 person turns it on in Settings.
 

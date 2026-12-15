@@ -1,17 +1,16 @@
-// chart3d.js - DreamSuite's 3D charts (Studio 2; Goliath, 2026-12-11: the play tester's stats "as high-tech as
-// possible", 3D charts, with a flat view kept for exact reading). three.js 0.187 from ui/vendor/three/ (npm release,
-// checked by npm test). Nothing here reads or writes anything but the canvas it is given.
+// chart3d.js - DreamSuite's 3D charts (Studio 2). three.js 0.187 from ui/vendor/three/ (npm release, checked by npm
+//   test). Nothing here reads or writes anything but the canvas it is given.
 //
 //   const chart = await walls(canvas, { series: [{ name, color, points: [{ t, v }] }], reduced })
-//   chart.update(series)   new numbers (a live run): the walls are rebuilt, the camera is kept
-//   chart.dispose()        stops drawing and frees the GPU
+//   chart.update(series) new numbers (a live run): the walls are rebuilt, the camera is kept
+//   chart.dispose stops drawing and frees the GPU
 //
 // THE WALLS: one lane per series along the depth, time along the width, the value up. Each lane is scaled to its own
-// range (it shows the shape; the flat view gives exact values), drawn as a translucent wall under a bright line, with
-// a dot on the newest value. Drag turns it, the wheel zooms; it turns slowly by itself until touched, never with
-// reduced motion. It draws only while the canvas is on screen.
-// Flow: app.js calls walls or columns with a canvas and the chart's numbers; each builds a three.js scene, spins it
-// on drag and redraws until it is replaced.
+//   range (it shows the shape; the flat view gives exact values), drawn as a translucent wall under a bright line, with
+//   a dot on the newest value. Drag turns it, the wheel zooms; it turns slowly by itself until touched, never with
+//   reduced motion. It draws only while the canvas is on screen.
+// Flow: app.js calls walls or columns with a canvas and the chart's numbers; each builds a three.js scene, spins it on
+//   drag and redraws until it is replaced.
 // Works with: ui/app.js (c3Show), ui/vendor/three/.
 import * as THREE from './vendor/three/three.module.js';
 
@@ -134,12 +133,12 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
   };
 }
 
-// THE COLUMNS (Studio 2 step 6; Goliath, 2026-12-11: "3D charts as well on the other areas"): one column per bar of a
-// flat chart (a day, a week, a reading), its parts stacked bottom up in the flat chart's own colours, on a glowing
-// floor. Every column is scaled to the tallest, so heights compare; the flat view keeps the exact numbers.
+// THE COLUMNS (Studio 2 step 6): one column per bar of a flat chart (a day, a week, a reading), its parts stacked
+//   bottom up in the flat chart's own colours, on a glowing floor. Every column is scaled to the tallest, so heights
+//   compare; the flat view keeps the exact numbers.
 //
 //   const chart = await columns(canvas, { bars: [{ label, parts: [{ v, color }] }], reduced })
-//   chart.update(bars)   chart.dispose()
+//   chart.update(bars) chart.dispose
 const CW = 10, CH = 2.8;
 // Builds the 3D columns for a list of bars.
 function columnObjects(bars) {

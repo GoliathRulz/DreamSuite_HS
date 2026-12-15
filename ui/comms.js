@@ -1,10 +1,9 @@
-// CONTRACTS AND THE COMMUNICATION BOARD (Goliath, 2026-12-13): the Missions tabs. Contracts are work an agent cannot
-// finish without the operator, answered here with a 2FA Auth Code; the communication board is the kit Admin's Team
-// board, read only, with summary bullets, who talks to whom, filters and pages. Every string is drawn with
-// textContent, never as markup.
+// CONTRACTS AND THE COMMUNICATION BOARD: the Missions tabs. Contracts are work an agent cannot finish without the
+// operator, answered here with a 2FA Auth Code; the communication board is the kit Admin's Team board, read only, with
+// summary bullets, who talks to whom, filters and pages. Every string is drawn with textContent, never as markup.
 // Flow: tabs switch panels; the needs flags (nav, tabs, bays) come from needs_view every 30 seconds; Contracts calls
-// contract_list, contract_add and contract_act; the board calls comms_view; Answer in the Admin calls admin_open;
-// the Settings switch calls notify_set.
+// contract_list, contract_add and contract_act; the board calls comms_view; Answer in the Admin calls admin_open; the
+// Settings switch calls notify_set.
 // Works with: src-tauri/src/comms.rs and lib.rs (the commands and the needs watcher), ui/missions.js (the hangar),
 // ui/app.js (window.DS_PAGER, Home's What needs you), ui/index.html (the Missions view), ui/robot.js (his visits).
 (function () {

@@ -1,16 +1,17 @@
-//! AGENT KEY HANDOFF (Goliath, 2026-12-12, design approved "Build it as shown": "Agents use your keys, never see them").
-//! An agent (Claude Code, Codex, LM Studio) starts this app with `--mcp` from its own config. That copy speaks MCP on
-//! stdin/stdout with two tools, list_key_actions and run_key_action(action), and passes each request to the running
-//! app over 127.0.0.1 with the per-start token the app wrote in its own data folder. The agent names an action from
-//! the fixed list below and sends nothing else: no key, no command, no path, no address, no flag.
+//! AGENT KEY HANDOFF. An agent (Claude Code, Codex, LM Studio) starts this app with `--mcp` from its own config. That
+//! copy speaks MCP on stdin/stdout with two tools, list_key_actions and run_key_action(action), and passes each request
+//! to the running app over 127.0.0.1 with the per-start token the app wrote in its own data folder. The agent names an
+//! action from the fixed list below and sends nothing else: no key, no command, no path, no address, no flag.
 //!
 //! In the app: the screen lock and a closed vault refuse at once; the user confirms in the window (an authenticator
 //! code each time, or for the session-kind actions a 30-minute approval for that agent); the vault opens one key in
 //! this process; the action runs (a fixed program and arguments with the key in that one child's environment, or one
-//! fixed HTTPS call); everything the agent gets back is scrubbed of the key and key-shaped text; and one row goes to the
-//! append-only audit log, shown on the Security tab. Three refusals in a row pause that agent until the user resumes it.
-//! Flow: an agent calls the MCP bridge (mcp_main), which asks the running app over a local socket; the app shows the ask,
-//! the owner allows it (with a code where needed), and run_action borrows the one key for that one action and audits it.
+//! fixed HTTPS call); everything the agent gets back is scrubbed of the key and key-shaped text; and one row goes to
+//! the append-only audit log, shown on the Security tab. Three refusals in a row pause that agent until the user
+//! resumes it.
+//! Flow: an agent calls the MCP bridge (mcp_main), which asks the running app over a local socket; the app shows the
+//! ask, the owner allows it (with a code where needed), and run_action borrows the one key for that one action and
+//! audits it.
 //! Works with: lib.rs (key_* commands and the ask window), vault.rs (keys), agentcfg.rs (agent connections).
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -52,19 +53,16 @@ pub const ACTIONS: [Action; 5] = [
         what: "One Resend API call: a short test email from and to the addresses saved in Security, Agent keys." },
 ];
 
-/// PHONE APPROVALS (owner, 2026-12-13: "I need a safe way to do it from my phone", card "Card, plus code for pushes",
-/// tightened to a code for every relayed approval because an agent can be started so it answers cards by itself). The
-/// actions an approval relayed through the agent may cover: none that reach live users (deploys, emails stay at the
-/// computer). Off until the owner turns it on in the app with a code.
+/// PHONE APPROVALS. The actions an approval relayed through the agent may cover: none that reach live users (deploys,
+/// emails stay at the computer). Off until the owner turns it on in the app with a code.
 pub const RELAYABLE: [&str; 3] = ["push_branch", "open_pull_request", "report_run"];
 
 /// Finds one of the fixed agent actions by its id.
 pub fn action(id: &str) -> Option<&'static Action> { ACTIONS.iter().find(|a| a.id == id) }
 
-/// A NEW MISSION ASKED FOR BY AN AGENT (owner, 2026-12-13: "Can Claude initiate itself a Mission on DreamSuite?",
-/// answered: yes, made only after the owner's 2FA Auth Code, like a push). Not a key action: it is not in ACTIONS, so
-/// list_key_actions and run_key_action never offer it; the agent asks with request_mission. It always needs a code,
-/// typed in the app or (phone approvals on) relayed through the agent for its request number.
+/// A NEW MISSION ASKED FOR BY AN AGENT. Not a key action: it is not in ACTIONS, so list_key_actions and run_key_action
+/// never offer it; the agent asks with request_mission. It always needs a code, typed in the app or (phone approvals
+/// on) relayed through the agent for its request number.
 pub const MISSION: Action = Action { id: "create_mission", title: "Make a new Mission", key: "", confirm: Confirm::Code,
     what: "Makes a new Mission folder in your workspace with the name, purpose and kind below, and picks it. It touches no other Mission and uses no key." };
 
@@ -106,7 +104,7 @@ pub fn agent_name(s: &str) -> String {
     if t.is_empty() { "an agent".into() } else { t }
 }
 
-// ===== the Team board for agents (Ask an agent, Goliath 2026-12-13) =====
+// ===== the Team board for agents (Ask an agent) =====
 /// The item types an agent may post to the owner, and the statuses it may set on an item sent to it.
 pub const BOARD_TYPES: [&str; 6] = ["question", "decision", "review", "handoff", "work", "dependency"];
 pub const BOARD_STATUSES: [&str; 4] = ["acknowledged", "working", "ready", "resolved"];
@@ -356,10 +354,9 @@ pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Resul
     Ok((code, text))
 }
 
-/// FLOW CONTROL (Goliath, 2026-12-14: "not committing anything to permanency unless it's been fully tested"): a branch
-/// leaves this computer, or a pull request opens, only with a green receipt from the kit (harness/bin/green-receipt.mjs,
-/// lesson P-36): the full local check finished green on this exact commit, from a clean tree. Fixed program and
-/// arguments; the page and the agent send nothing.
+/// FLOW CONTROL: a branch leaves this computer, or a pull request opens, only with a green receipt from the kit
+/// (harness/bin/green-receipt.mjs, lesson P-36): the full local check finished green on this exact commit, from a clean
+/// tree. Fixed program and arguments; the page and the agent send nothing.
 pub fn receipt(project: &Path, node: &Path) -> Result<String, String> {
     let bin = project.join("harness").join("bin").join("green-receipt.mjs");
     if !bin.is_file() { return Err("the project has no harness/bin/green-receipt.mjs: run Set it up first".into()); }
@@ -468,9 +465,8 @@ pub fn current_branch(ctx: &Ctx) -> Result<String, String> {
     if branch_ok(&b) { Ok(b) } else { Err("the current branch has a name this action does not take".into()) }
 }
 
-/// Work that sits only on this PC (Goliath, 2026-12-15: a helper with no keys tool left a branch unpushed and
-/// "if this is a setup step it needs to be clear and automated"): the current branch and how many of its commits no
-/// remote branch holds. None on main, master or a detached head, or when every commit is already on a remote.
+/// Work that sits only on this PC: the current branch and how many of its commits no remote branch holds. None on main,
+/// master or a detached head, or when every commit is already on a remote.
 pub fn unpushed(project: &Path) -> Result<Option<(String, u32)>, String> {
     let Ok(b) = git(project, &["symbolic-ref", "--short", "HEAD"]) else { return Ok(None) };
     if !branch_ok(&b) || b == "main" || b == "master" { return Ok(None); }
@@ -478,7 +474,7 @@ pub fn unpushed(project: &Path) -> Result<Option<(String, u32)>, String> {
     Ok(if n == 0 { None } else { Some((b, n)) })
 }
 
-/// CONNECTION PROOF (Goliath, 2026-12-15): one waiting check at a time, a 6-digit code good for 10 minutes and once.
+/// CONNECTION PROOF: one waiting check at a time, a 6-digit code good for 10 minutes and once.
 #[derive(Default)]
 pub struct Proof { code: String, until: Option<Instant>, wrong: u8, pub got: Option<ProofSeen> }
 /// The agent that sent the right code back, by the name its client gave, and when (seconds since 1970).
@@ -522,10 +518,10 @@ async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String>
     Ok(v)
 }
 
-/// The first push of a new Mission (setup wizard, Goliath 2026-12-13: "all automatic"): only into a repository that is
-/// still EMPTY on GitHub (no branch at all), so it can never overwrite work; the push to main is refused everywhere
-/// else. Makes the first commit when the folder has none, after checking git ignores the Admin's book and the local
-/// log and that no file looks like a secret. The key rides only this child's environment, as for push_branch.
+/// The first push of a new Mission: only into a repository that is still EMPTY on GitHub (no branch at all), so it can
+/// never overwrite work; the push to main is refused everywhere else. Makes the first commit when the folder has none,
+/// after checking git ignores the Admin's book and the local log and that no file looks like a secret. The key rides
+/// only this child's environment, as for push_branch.
 pub async fn first_push(project: &Path, o: &str, r: &str, key: &str) -> Result<String, String> {
     const BRANCH: &str = "main";
     if github_get(format!("https://api.github.com/repos/{o}/{r}"), key).await?.is_null() {
@@ -861,8 +857,7 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
                         Err(e) => ok(text(e, true)),
                     }
                 }
-                // CONNECTION PROOF (Goliath, 2026-12-15: "There should be no question in the mind of the user that this thing
-                // is connected"): the check code the app shows, sent back by the agent; the app marks who called in.
+                // CONNECTION PROOF: the check code the app shows, sent back by the agent; the app marks who called in.
                 "connection_check" => {
                     let code = msg.pointer("/params/arguments/code").and_then(|n| n.as_str()).unwrap_or("");
                     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) { return ok(text("send the 6-digit check code DreamSuite shows, as the user typed it".into(), true)); }

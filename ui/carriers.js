@@ -1,7 +1,6 @@
-// CARRIERS (Goliath, 2026-12-13: "proper grouping of PRs and conflict management/resolution. The Carrier A.... Carrier
-// B ... I would like to see the same thing as a standard in RHE and the Suite"): the Missions tab that plans carriers
-// with the mission's own kit (P-43), shows each carrier as one pack, and verifies a carrier branch before its label.
-// The page sends numbers and a branch name only; Rust checks both before the kit runs. Text is drawn with textContent.
+// CARRIERS: the Missions tab that plans carriers with the mission's own kit (P-43), shows each carrier as one pack, and
+// verifies a carrier branch before its label. The page sends numbers and a branch name only; Rust checks both before
+// the kit runs. Text is drawn with textContent.
 // Flow: opening the tab asks carrier_run name; Plan carriers asks carrier_run plan; Verify asks carrier_run verify.
 // Works with: src-tauri/src/engine.rs (CarrierAsk, carrier) and lib.rs (carrier_run), kit harness/bin/carrier.mjs,
 // ui/comms.js (the Missions tabs), ui/index.html (the Carriers panel), ui/robot.js (his visits).

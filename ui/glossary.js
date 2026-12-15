@@ -1,10 +1,11 @@
-// THE SHARED GLOSSARY IN SAMANTHA'S WORDS (Goliath, 2026-12-14: "have this as part of Samantha's vocab and also part
-// of the help. Expand it as things get built in the projects"). Finds the word a question asks about ("what is a
-// carrier?", "what does Deep Space mean?", "define gate") and looks it up: the picked Mission's own GLOSSARY.md first
-// (window.MISSION_WORDS, read by app.js with glossary_view), then the app's own glossary in help.html's Glossary
-// section (window.HELP_PACK.glossary; on the help page itself, help.js reads that section into window.HELP_GLOSSARY). Read only; text in, text out, nothing leaves the page.
-// Flow: samstage.js ask() and help.js ask() call Glossary.answer(question) before the manual search.
-// Works with: app.js (glossary_view, MISSION_WORDS), tools/help-pack.mjs (HELP_PACK.glossary), ui/help.html (m-glossary).
+// THE SHARED GLOSSARY IN SAMANTHA'S WORDS. Finds the word a question asks about ("what is a carrier?", "what does Deep
+// Space mean?", "define gate") and looks it up: the picked Mission's own GLOSSARY.md first (window.MISSION_WORDS, read
+// by app.js with glossary_view), then the app's own glossary in help.html's Glossary section
+// (window.HELP_PACK.glossary; on the help page itself, help.js reads that section into window.HELP_GLOSSARY). Read
+// only; text in, text out, nothing leaves the page.
+// Flow: samstage.js ask and help.js ask call Glossary.answer(question) before the manual search.
+// Works with: app.js (glossary_view, MISSION_WORDS), tools/help-pack.mjs (HELP_PACK.glossary), ui/help.html
+// (m-glossary).
 (function () {
   'use strict';
   const ASK = [

@@ -1,9 +1,7 @@
-// home-view.mjs - DreamSuite's Home summary (Goliath, 2026-12-12: The Line's rocket "moving in relation to one of the
-// runs on the line ... the one that was queued up just after the last one that was deployed", and a summary of "how
-// many active runs there are; if there are pending failures being addressed and how many; if there are any items that
-// need action"). Read only: it reads the project's run book (.harness-console/console.json), cleans every run with the
-// kit's own cleanRun, files them under their change with the kit's own builds() and counts what needs the owner with
-// the kit's own insights(). Compiled into the app; run with the bundled Node after the kit passes its manifest check:
+// home-view.mjs - DreamSuite's Home summary. Read only: it reads the project's run book
+//   (.harness-console/console.json), cleans every run with the kit's own cleanRun, files them under their change with
+//   the kit's own builds and counts what needs the owner with the kit's own insights. Compiled into the app; run with
+//   the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder>
 //
@@ -51,9 +49,8 @@ const after = (liveIdx === -1 ? list : list.slice(0, liveIdx)).filter((b) => b.s
 const pick = after.length ? after[after.length - 1] : (liveIdx === -1 ? null : list[liveIdx]);
 const focus = pick ? Object.assign({ pr: pick.pr, title: String(pick.title).slice(0, 120), since: pick.at }, station(pick)) : null;
 
-// MISSION CONTROL (Goliath, 2026-12-12: "a line per active run ... converge into a space station ... name that main
-// build and put the build number"): every change in flight (after the newest live one), oldest first, at most 6, each
-// at its furthest station; and the main build: the project's name and the commit of the newest deploy the book holds.
+// MISSION CONTROL: every change in flight (after the newest live one), oldest first, at most 6, each at its furthest
+// station; and the main build: the project's name and the commit of the newest deploy the book holds.
 const flights = after.slice().reverse().slice(0, 6).map((b) => Object.assign({ pr: b.pr, title: String(b.title).slice(0, 120), since: b.at }, station(b)));
 let name = path.basename(path.resolve(target));
 try { const pj = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')); if (typeof pj.name === 'string' && pj.name.trim()) name = pj.name.trim(); } catch (err) { /* the folder's name */ }
@@ -65,10 +62,9 @@ const active = runs.filter((r) => r.result === 'running' && t - Date.parse(r.sta
 const inFlight = after.length;
 const fixing = list.filter((b) => b.light === 'red').length;
 const lastLive = liveIdx === -1 ? null : { title: String(list[liveIdx].title).slice(0, 120), at: list[liveIdx].stages.live.at || list[liveIdx].at };
-// THE FAILED-RUN JOURNEY (usability review, 2026-12-12: "a user sees a failed gate on Home, opens the failed check,
-// reads the relevant log lines, and follows the cited rule"): the newest failed run, its failed suites with their last
-// lines (as the book keeps them, 30 days) and the rule ids those lines name. Key shapes are masked here, before the
-// window ever sees them (the same shapes the Security scan looks for, plus private key blocks).
+// THE FAILED-RUN JOURNEY: the newest failed run, its failed suites with their last lines (as the book keeps them, 30
+// days) and the rule ids those lines name. Key shapes are masked here, before the window ever sees them (the same
+// shapes the Security scan looks for, plus private key blocks).
 const KEYS = [/\bgh[pos]_[A-Za-z0-9]{36}\b/g, /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g, /\bAKIA[0-9A-Z]{16}\b/g, /\bAIza[0-9A-Za-z_-]{35}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, /\bsk-[A-Za-z0-9_-]{20,}\b/g, /\bre_[A-Za-z0-9_]{20,}\b/g, /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g];
 // Masks anything shaped like a key in one log line.

@@ -144,8 +144,8 @@ pub fn step_id(title: &str) -> &'static str {
 
 /// Starts or reads the kit engine and returns its setup steps for the dashboard.
 pub fn status(node: &Path, kit: &Path, ws: &Workspace) -> Result<Status, String> {
-    // Plain paths, never Windows' \\?\ form: the kit's start.mjs compares its own path with the one it was started
-    // by, and a \\?\ path never matches, so it printed nothing (the 0.1.0 Windows test, 2026-12-11: "0 of 0 steps").
+    // Plain paths, never Windows' \\?\ form: the kit's start.mjs compares its own path with the one it was started by,
+    // and a \\?\ path never matches, so it printed nothing.
     let kit = dunce::simplified(kit);
     let source = manifest::verify(kit)?;
     let version = run(node, &["--version".as_ref()], ws.root())?.trim().to_string();
@@ -308,8 +308,8 @@ pub fn home_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::
 }
 
 const LOCAL_SERVE: &str = include_str!("../engine/local-serve.mjs");
-/// How the project runs on this computer (Goliath, 2026-12-12): Node.js (default), the framework's dev server, Apache
-/// or nginx, always on 127.0.0.1. "how" and "port" are checked here before the script sees them.
+/// How the project runs on this computer: Node.js (default), the framework's dev server, Apache or nginx, always on
+/// 127.0.0.1. "how" and "port" are checked here before the script sees them.
 pub const LOCAL_HOWS: [&str; 4] = ["node", "dev", "apache", "nginx"];
 
 /// Checks how a local job runs and its port before they are saved.
@@ -342,10 +342,8 @@ fn catalogue_text(allowed: &[String]) -> Result<String, String> {
 }
 
 /// Brings a mission's own copy of the stack check and its allowed list up to this app's, when the mission already has
-/// the stack check (Goliath, 2026-12-15, "automate this process for the users": a mission made by an older build kept
-/// an allowed list without Rust, so check:stack failed on Rust although the catalogue has it). It runs nothing, never
-/// touches the card (a pin stays the owner's call) and writes only a file whose text differs, never through a link.
-/// Returns the files it changed.
+/// the stack check. It runs nothing, never touches the card (a pin stays the owner's call) and writes only a file whose
+/// text differs, never through a link. Returns the files it changed.
 pub fn catalogue_refresh(dir: &Path, allowed: &[String]) -> Result<Vec<String>, String> {
     let mut did = vec![];
     if !crate::under_no_link(dir, &[".dreamsuite", "stack-check.mjs"])?.is_file() { return Ok(did); }
@@ -656,11 +654,11 @@ mod tests {
         o.status.success()
     }
 
-    /// THE FULL RUN (Goliath, 2026-12-13: "when will an actual run go through it as a test?"): a fresh workspace, the
-    /// training sample hello-harness as the project, Set it up through the app's own setup script with the real kit and
-    /// the Node the app ships, then real prechecks on a branch: a good change passes, a broken change is caught, and the
-    /// app's Data and Logic map screens read both runs back. Runs in every Windows build (cargo test), so no release goes
-    /// out unless it passes there. Skipped only where there is no Node or git.
+    /// THE FULL RUN: a fresh workspace, the training sample hello-harness as the project, Set it up through the app's
+    /// own setup script with the real kit and the Node the app ships, then real prechecks on a branch: a good change
+    /// passes, a broken change is caught, and the app's Data and Logic map screens read both runs back. Runs in every
+    /// Windows build (cargo test), so no release goes out unless it passes there. Skipped only where there is no Node
+    /// or git.
     #[test]
     fn a_real_run_goes_through_the_app_from_setup_to_a_caught_failure() {
         let Some(node) = shipped_node() else { return };
@@ -731,10 +729,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// THE DREAM STREET RUN (Goliath, 2026-12-13: "a full run now through a test project ... Call it Dream Street"):
-    /// the Dream Street starter mission, written as the app writes it, set up with the real kit and the Node the app
-    /// ships, then real prechecks on a branch: a harmless change passes, and a change that stops Samantha and the robot
-    /// hiding is caught by the game's own tests. Skipped only where there is no Node or git.
+    /// THE DREAM STREET RUN: the Dream Street starter mission, written as the app writes it, set up with the real kit
+    /// and the Node the app ships, then real prechecks on a branch: a harmless change passes, and a change that stops
+    /// Samantha and the robot hiding is caught by the game's own tests. Skipped only where there is no Node or git.
     #[test]
     fn the_dream_street_mission_goes_through_the_harness() {
         let Some(node) = shipped_node() else { return };
@@ -845,8 +842,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// A project with pages gets device review on its first Set it up (Goliath, 2026-12-11: automatic for any project
-    /// with an interface): the walk's config, its check:devices suite and the ignore line; a second run changes nothing.
+    /// A project with pages gets device review on its first Set it up: the walk's config, its check:devices suite and
+    /// the ignore line; a second run changes nothing.
     #[test]
     fn set_it_up_adds_device_review_for_a_project_with_pages() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };

@@ -1,12 +1,12 @@
 // roles.mjs - who may do what in the Admin suite. Six roles (Owner, Admin, Mission lead, Power user, Viewer, Client),
-// each with a default set of switches (PERMS); the Owner, and an Admin for the four roles below Admin, can turn a switch
-// on or off for a role. The account switches (LOCKED: people, invites and removals, roles, the audit log, everyone's
-// devices) can never be turned on for a Mission lead, Power user, Viewer or Client (Goliath 2026-12-15: "the one thing
-// that we need on the viewer and Power User is to not have the ability for them to see account management data").
-// The Owner always has every switch. Every check runs here, on the server, for every request.
-// Flow: server start -> load() reads role_switches once; routes and libs call need(s, perm) or can(s, perm);
-// switchSet() writes one row and reloads.
-// Works with: lib/db.mjs (role_switches), lib/auth.mjs, lib/link.mjs, lib/missions.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
+// each with a default set of switches (PERMS); the Owner, and an Admin for the four roles below Admin, can turn a
+// switch on or off for a role. The account switches (LOCKED: people, invites and removals, roles, the audit log,
+// everyone's devices) can never be turned on for a Mission lead, Power user, Viewer or Client. The Owner always has
+// every switch. Every check runs here, on the server, for every request.
+// Flow: server start -> load reads role_switches once; routes and libs call need(s, perm) or can(s, perm); switchSet
+// writes one row and reloads.
+// Works with: lib/db.mjs (role_switches), lib/auth.mjs, lib/link.mjs, lib/missions.mjs, lib/routes.mjs,
+// docs/WEB-EDITION.md.
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 

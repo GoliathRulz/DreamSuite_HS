@@ -1,5 +1,5 @@
 //! Time-based one-time codes (RFC 6238, HMAC-SHA1, 30 s steps, 6 digits: what every authenticator app reads from an
-//! otpauth:// QR code). Used to open the vault and before every sensitive step (2026-12-11, Phase 1).
+//! otpauth:// QR code). Used to open the vault and before every sensitive step.
 //! Flow: vault.rs makes the secret at enrolment and calls verify for every code; codes one step either side count.
 //! Works with: vault.rs, lock.rs (2FA unlock).
 

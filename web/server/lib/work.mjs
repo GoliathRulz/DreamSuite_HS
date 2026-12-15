@@ -1,16 +1,13 @@
-// work.mjs - WHO'S ON WHAT and MISSION BRIEFS (Goliath, 2026-12-15: "a transmission component on reporting (not code)
-// on who is working on what and if something has been transferred ... what is in development (on a machine and in a
-// branch on GitHub); what is in pre-production (private GitHub main) and what is on actual Production (live)"; and "a
-// section for a full description that can be used as context for developing the product ... updated routinely ...
-// auto-edited by AI if the user approves it").
+// work.mjs - WHO'S ON WHAT and MISSION BRIEFS (and "a section for a full description that can be used as context for
+// developing the product ... updated routinely ... auto-edited by AI if the user approves it").
 // Work items: a title, an owner, a stage (Development, Pre-production, Production), the device and branch it lives on,
 // a waiting handoff (to whom, why, the phase still owed) and a timeline. A linked PC reports only its open branch, how
 // many commits are not pushed and whether the branch is on GitHub (lib/link.mjs cleanInfo); never code or file names.
 // Briefs: every version kept, one current per Mission; a suggestion (from a person, or from an agent on a linked PC)
 // changes nothing until someone with brief_edit says yes. Text that looks like a key is refused (lib/guard.mjs); no
 // brief or work text goes to the audit log, only what happened and where.
-// Flow: routes.mjs web_board, web_work_*, web_handoff_*, web_my_work, web_report, web_brief* call here; link.mjs
-// sync() calls briefFor() and fromDevice().
+// Flow: routes.mjs web_board, web_work_*, web_handoff_*, web_my_work, web_report, web_brief* call here; link.mjs sync
+// calls briefFor and fromDevice.
 // Works with: lib/db.mjs (work, work_events, mission_briefs), lib/roles.mjs, lib/guard.mjs, lib/audit.mjs,
 // web/public/board.js, web/public/missions.js, web/public/home.js, docs/WEB-EDITION.md.
 import crypto from 'node:crypto';

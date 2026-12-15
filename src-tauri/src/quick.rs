@@ -1,20 +1,18 @@
-//! QUICK UNLOCK for the key vault (Goliath, 2026-12-12: "I need this screen to work with biometrics and passcode as
-//! well. I shouldn't have to type everything if I have a passcode. This said, I still want to keep the authenticator
-//! code piece since this area is so sensitive."; design picked "Hello first, PIN fallback").
+//! QUICK UNLOCK for the key vault (design picked "Hello first, PIN fallback").
 //!
 //! Both ways unwrap the vault's own derived key (the Argon2id output of the passphrase) and then open the vault exactly
-//! as the passphrase does, including the authenticator code. The passphrase itself is never kept.
+//!   as the passphrase does, including the authenticator code. The passphrase itself is never kept.
 //!  - Windows Hello: a key made by Windows Hello for this app ("DreamSuite vault"), kept by Windows in the computer's
 //!    security chip (TPM) where one is present, signs a random 32-byte challenge saved here. Hello keys are RSA and
 //!    their signature (PKCS #1 v1.5) is the same every time, so SHA-256 of it is the wrapping key (AES-256-GCM): only
 //!    this computer's Hello, with the user's face, finger or Windows PIN, can make it. The same method as KeePassXC's
 //!    Windows Hello quick unlock (keepassxreboot/keepassxc pull request 7384). Turning it on signs twice and refuses if
 //!    the two differ.
-//!  - The vault PIN that used to be here is gone (Goliath's pick, 2026-12-12): its 5-try limit was kept by this app, not by
-//!    hardware, so a program running as the user could guess a short PIN offline. Windows Hello's own PIN is the quick
-//!    way, with the security chip enforcing its lockout. A PIN copy left by an older version is deleted (drop_old_pin).
+//!  - The vault PIN that used to be here is gone: its 5-try limit was kept by this app, not by hardware, so a program
+//!    running as the user could guess a short PIN offline. Windows Hello's own PIN is the quick way, with the security
+//!    chip enforcing its lockout. A PIN copy left by an older version is deleted (drop_old_pin).
 //! Flow: after a vault unlock, hello_wrap seals the vault key under a Windows Hello signature; at the next unlock,
-//! hello_unwrap asks Windows Hello to sign again and unseals it; nothing opens without the vault's 2FA rules.
+//!   hello_unwrap asks Windows Hello to sign again and unseals it; nothing opens without the vault's 2FA rules.
 //! Works with: vault.rs (the key it wraps), lib.rs (vault_quick_* commands).
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};

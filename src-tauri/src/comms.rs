@@ -1,19 +1,16 @@
-//! CONTRACTS AND THE COMMUNICATION BOARD (Goliath, 2026-12-13: "the concept of contracts for things that can't just be
-//! automatically built without human input ... In the Suite a component of each Mission. With flags and indicators when
-//! something needs the operator", and "the coordinator board ... in a subtab of the missions as a communication board.
-//! Same as ActionHub but better with more details and also summary bullets").
+//! CONTRACTS AND THE COMMUNICATION BOARD.
 //!
 //! A CONTRACT is work an agent cannot finish without the operator: what the operator must give, the scope, what done
 //! means, the checks and what it waits on (the shape of ActionHub's ask contract, SOTC SL-12; RHE W-14). Contracts live
-//! in the mission's own `.dreamsuite/contracts.json`; the operator writes, agrees, closes or drops them in the app, each
-//! change behind a 2FA Auth Code (lib.rs), and every change is one history line that is never rewritten.
+//! in the mission's own `.dreamsuite/contracts.json`; the operator writes, agrees, closes or drops them in the app,
+//! each change behind a 2FA Auth Code (lib.rs), and every change is one history line that is never rewritten.
 //!
 //! THE BOARD is the kit Admin's Team board (`.harness-console/admin.json` in the mission). Agents post there with their
 //! own Admin keys, so who said what comes from the key, never from the text. This module only READS it: answering
 //! happens in the Admin, behind its own sign-in and code. The board view adds summary bullets the Admin does not have.
 //!
-//! Flow: lib.rs contract_* commands call list/add/act; comms_view calls board(); the needs watcher (lib.rs) calls
-//! needs() for every mission to light the flags and send a Windows notification when the app is not in front.
+//! Flow: lib.rs contract_* commands call list/add/act; comms_view calls board; the needs watcher (lib.rs) calls needs
+//! for every mission to light the flags and send a Windows notification when the app is not in front.
 //! Works with: lib.rs, missions.rs (dir_of), kit/admin/team.mjs (the board's item shape), ui/comms.js.
 
 use serde::{Deserialize, Serialize};

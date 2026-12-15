@@ -1,14 +1,14 @@
 // tools/sync-kit.mjs - copies the Harness Kit from a Shadows of the Corn checkout into kit/ and writes
-// kit/KIT-SOURCE.json: the kit's version, the SOTC commit it came from, and the SHA-256 of every file. The app refuses
-// to run a kit whose files do not match that record (src-tauri/src/manifest.rs).
+//   kit/KIT-SOURCE.json: the kit's version, the SOTC commit it came from, and the SHA-256 of every file. The app
+//   refuses to run a kit whose files do not match that record (src-tauri/src/manifest.rs).
 //
 //   node tools/sync-kit.mjs --from ../Shadows_of_the_Corn --amazing3d ../Amazing3D
 //
-// The kit is copied as shipped and never edited here. Its Amazing3D part comes from the public Amazing3D repository
-// (Goliath, 2026-12-11: "point all apps to this for their updates and the kits"), pinned in tools/amazing3d.lock.json:
-// the checkout must sit at the pinned commit, say the pinned version in its SOURCE.json, pass every line of its
+// The kit is copied as shipped and never edited here. Its Amazing3D part comes from the public Amazing3D repository,
+//   pinned in tools/amazing3d.lock.json: the checkout must sit at the pinned commit, say the pinned version in its
+//   SOURCE.json, pass every line of its
 // SHA256SUMS and hold no file those sums leave out. Its amazing3d/ then replaces kit/amazing3d/ whole, and its LICENSE
-// and NOTICE go beside it (Apache 2.0 asks for both). Nothing in it is edited here.
+//   and NOTICE go beside it (Apache 2.0 asks for both). Nothing in it is edited here.
 // Flow: copy the kit from a SOTC checkout (or Amazing3D from its pinned tag), hash every file and write
 // KIT-SOURCE.json, which the app checks before every run.
 // Works with: kit/, src-tauri/src/manifest.rs, tools/amazing3d.lock.json.
@@ -101,8 +101,8 @@ const record = { version: m[1], sotcCommit: commit, amazing3d: { repo: LOCK.repo
 fs.writeFileSync(path.join(DEST, 'KIT-SOURCE.json'), JSON.stringify(record, null, 2) + '\n');
 console.log('kit ' + m[1] + ' from SOTC ' + commit.slice(0, 9) + ' with Amazing3D ' + LOCK.version + ' (' + LOCK.commit.slice(0, 9) + '): ' + Object.keys(files).length + ' files');
 
-// THE HELP PAGE'S SEARCH (2026-12-11): ui/help.html runs Avalon, the kit's own pinned copy (amazing3d/help/), so the
-// window carries the same engine the kit ships, never a second edit of it. Copied as shipped, never edited here.
+// THE HELP PAGE'S SEARCH: ui/help.html runs Avalon, the kit's own pinned copy (amazing3d/help/), so the window carries
+// the same engine the kit ships, never a second edit of it. Copied as shipped, never edited here.
 const UI_AVALON = path.join(ROOT, 'ui', 'avalon');
 fs.rmSync(UI_AVALON, { recursive: true, force: true });
 fs.mkdirSync(UI_AVALON, { recursive: true });

@@ -1,8 +1,7 @@
-// Samantha's speech engine (optional install "speech", Goliath 2026-12-11: "let's go full"). Compiled into the app
-// and started by it with the bundled Node, Node's permission model on, reading only the installed speech folder.
-// Kokoro 82M v1.0 (Apache 2.0), voice af_heart, speed 0.94 (docs/VOICE-STANDARD in SOTC), on ONNX Runtime (MIT),
-// words to sounds by eSpeak NG (GPL-3, inside the phonemizer package, a separate program run here, never linked
-// into the app). Offline: nothing here opens a connection.
+// Samantha's speech engine. Compiled into the app and started by it with the bundled Node, Node's permission model on,
+// reading only the installed speech folder. Kokoro 82M v1.0 (Apache 2.0), voice af_heart, speed 0.94
+// (docs/VOICE-STANDARD in SOTC), on ONNX Runtime (MIT), words to sounds by eSpeak NG (GPL-3, inside the phonemizer
+// package, a separate program run here, never linked into the app). Offline: nothing here opens a connection.
 //
 // The steps follow kokoro-onnx 0.6.1 (the copy SOTC's tools/voice/kokoro-say.py uses) so the voice is the same:
 // phonemes matched on all 452 help lines; the model's output matched to 3e-5.

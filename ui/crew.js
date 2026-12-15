@@ -1,10 +1,10 @@
-// THE CREW SCREENS (Goliath's card pick 2026-12-14, "Approve, build step 1"; 4:52 AM: "I would also prefer that it
-// works as much as possible with buttons do the commands. Make it easy anyone as much as possible. You could do a
-// switch and have it switch to code mode"): the Missions screen's Crew tab (an agent button per role, the job running
-// now with Stop, the Mission's crew spend (jobs, time, tokens, cost; 2026-12-14), the last jobs) and the Run with the crew box in a Team board item's drawer (a button per role, the
+// THE CREW SCREENS (4:52 AM: "I would also prefer that it works as much as possible with buttons do the commands. Make
+// it easy anyone as much as possible. You could do a switch and have it switch to code mode"): the Missions screen's
+// Crew tab (an agent button per role, the job running now with Stop, the Mission's crew spend (jobs, time, tokens,
+// cost; 2026-12-14), the last jobs) and the Run with the crew box in a Team board item's drawer (a button per role, the
 // 2FA Auth Code, Run). Code mode, one switch kept on this computer, shows the exact command each pick runs and the
 // agents' raw output; with it off, everything is plain words.
-// Flow: comms.js fires crew-open when the tab opens; load() asks crew_view for the Mission on board and draws; a tap
+// Flow: comms.js fires crew-open when the tab opens; load asks crew_view for the Mission on board and draws; a tap
 // calls crew_set; TeamAct.panel (team.js) puts runBox(item) in the drawer, whose Run calls crew_run; the app sends
 // crew-changed as a job moves, and the open screens draw again. Everything is written with textContent.
 // Works with: src-tauri/src/lib.rs (crew_view, crew_set, crew_run, crew_stop), src-tauri/src/crew.rs, ui/comms.js

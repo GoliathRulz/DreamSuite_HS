@@ -1,14 +1,12 @@
-//! SIGNING KEYS FOR PUBLIC RELEASES (Goliath, 2026-12-14: "the ability to make public keys securely done in the
-//! application vs. having to have the person go through a bunch of PowerShell processes ... It would be done only if
-//! the person indicates they want it on a public repository").
+//! SIGNING KEYS FOR PUBLIC RELEASES.
 //!
 //! The app makes the key pair itself, the same way as tauri-cli 2.13's `signer generate` (its
 //! crates/tauri-cli/src/helpers/updater_signature.rs: minisign `generate_encrypted_keypair`, each box as text, then
 //! base64), with minisign 0.10.0, the version tauri-cli 2.13.0 locks, so the Tauri updater reads the public key. The
 //! private key is sealed to the public repository's own secrets key (libsodium sealed box, as GitHub's REST docs for
-//! "Create or update a repository secret" require) and sent straight to GitHub as two Actions secrets: it never
-//! reaches the clipboard, a log or the window. A copy stays in the key vault; the public key is shown to share.
-//! Flow: lib.rs signing_key_make -> name_ok / pass_ok -> generate() -> seal() for each secret -> GitHub API.
+//! "Create or update a repository secret" require) and sent straight to GitHub as two Actions secrets: it never reaches
+//! the clipboard, a log or the window. A copy stays in the key vault; the public key is shown to share.
+//! Flow: lib.rs signing_key_make -> name_ok / pass_ok -> generate -> seal for each secret -> GitHub API.
 //! Works with: lib.rs (signing_key_status, signing_key_make), vault.rs (put_made), updates.rs (verify_sig, in tests).
 use base64::Engine;
 use zeroize::Zeroizing;

@@ -1,14 +1,14 @@
-//! Local machine health (Goliath, 2026-12-11): "a status bar that shows the Drive Storage ... for the drive that the
-//! harness is on", and a tab with "all the stats about the machine the user is running it on: CPU % used; Memory %
-//! used; Disk Usage; etc." with "a slice of each of the charts showing the usage of the resources by the harness in
-//! comparison to the rest of the machine".
+//! Local machine health: "a status bar that shows the Drive Storage ... for the drive that the harness is on", and a
+//! tab with "all the stats about the machine the user is running it on: CPU % used; Memory % used; Disk Usage; etc."
+//! with "a slice of each of the charts showing the usage of the resources by the harness in comparison to the rest of
+//! the machine".
 //!
 //! Read only: it reads the operating system's own counters through the sysinfo crate and changes nothing. The page
-//! passes nothing in. "The harness" here is this app's process and every process it started, at any depth (the
-//! bundled Node, git, the kit's checks), found by walking parent ids; a process the harness did not start (another
-//! app, a service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
-//! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and
-//! machine_health in lib.rs read it for the storage bar and This machine.
+//! passes nothing in. "The harness" here is this app's process and every process it started, at any depth (the bundled
+//! Node, git, the kit's checks), found by walking parent ids; a process the harness did not start (another app, a
+//! service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
+//! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and machine_health
+//! in lib.rs read it for the storage bar and This machine.
 //! Works with: lib.rs (drive_space, machine_health), ui/app.js (storage bar, This machine charts).
 
 use serde::Serialize;
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sysinfo::{Disks, Networks, Pid, ProcessesToUpdate, System};
 
-/// Free space levels (Goliath, 2026-12-11: "under 10% = yellow and under 5% red").
+/// Free space levels.
 pub const LOW_FREE: f64 = 0.10;
 pub const CRITICAL_FREE: f64 = 0.05;
 /// The workspace's size is counted at most this often, and gives up after this many entries or this long.

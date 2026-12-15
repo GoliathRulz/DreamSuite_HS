@@ -1,14 +1,12 @@
-//! THE WEATHER for Samantha (Goliath, 2026-12-12: "ask about the weather (it will check the weather based on
-//! location)"). The user's town is asked once and kept in the app's own settings; nothing looks up where the computer
-//! is. Two fixed hosts, HTTPS only, no redirects, a size cap, read only: Open-Meteo's geocoding (town name to a place)
-//! and its forecast (the place's latitude and longitude to the weather). Free for non-commercial use under CC BY 4.0
-//! (https://open-meteo.com/en/terms): every answer carries the credit. The page passes only a town name, checked here.
-//! Two towns can share a name (Goliath, 2026-12-12: "if you have more than one with that same name it could pick the
-//! wrong one. So, it needs to validate the location, or ask for the zip code"): the search returns up to MAX_CHOICES
-//! matches, each named down to its county and country, a "Town, State" or "Town, Country" narrows them here, and the
-//! user picks one; the page names a match only by its place in the list the app keeps, never by coordinates.
-//! Flow: the user types a town once; find asks Open-Meteo's geocoder, the pick is saved; now asks the forecast API
-//! and report_from turns its JSON into what Samantha shows and says.
+//! THE WEATHER for Samantha. The user's town is asked once and kept in the app's own settings; nothing looks up where
+//! the computer is. Two fixed hosts, HTTPS only, no redirects, a size cap, read only: Open-Meteo's geocoding (town name
+//! to a place) and its forecast (the place's latitude and longitude to the weather). Free for non-commercial use under
+//! CC BY 4.0 (https://open-meteo.com/en/terms): every answer carries the credit. The page passes only a town name,
+//! checked here. Two towns can share a name: the search returns up to MAX_CHOICES matches, each named down to its
+//! county and country, a "Town, State" or "Town, Country" narrows them here, and the user picks one; the page names a
+//! match only by its place in the list the app keeps, never by coordinates.
+//! Flow: the user types a town once; find asks Open-Meteo's geocoder, the pick is saved; now asks the forecast API and
+//! report_from turns its JSON into what Samantha shows and says.
 //! Works with: lib.rs (weather_* commands), ui/samstage.js (the forecast wall).
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +37,7 @@ pub struct Spot { pub dir: String, pub temp: f64, pub code: i64, pub words: Stri
 pub struct Report { pub place: Place, pub temp: f64, pub feels: f64, pub code: i64, pub words: String, pub wind: f64, pub today: Day, pub tomorrow: Option<Day>,
     pub days: Vec<Day>, pub map: Vec<Spot>, pub map_reach: String, pub unit: String, pub wind_unit: String, pub credit: String }
 
-/// Days asked for: ten (Goliath, 2026-12-12: "can also do the 10-day forecast"; Open-Meteo gives up to 16).
+/// Days asked for: ten (Open-Meteo gives up to 16).
 pub const DAYS: usize = 10;
 /// The eight map directions, clockwise from north, and how far out (km) the map's outer spots sit.
 pub const DIRS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

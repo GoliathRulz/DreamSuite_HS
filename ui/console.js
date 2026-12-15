@@ -1,11 +1,10 @@
-// CONSOLE SCREENS (Goliath, 2026-12-11: "I want no features missing from this that are in ActionHub"; 2026-12-13:
-// "finish the platform"): the app's own Runs, The line, Suites, Speed, Team board, Channels and Reactor screens, from
-// the same books the kit's Console and Admin keep, counted by the kit's own code. Every screen opens with an In short
-// line, then number tiles, a filter row, a paged list (20 a page) and, for a row, a detail drawer beside it.
-// Read only, except the Team board: its items are answered here through ui/team.js (team_reply, team_post); a channel
-// is still answered in the Admin, signed in.
-// Flow: go() in app.js fires linetab with the section; load() asks console_view for it and draws; filters and the
-// pager redraw from the answer already held, so paging is instant. Everything is written with textContent.
+// CONSOLE SCREENS: the app's own Runs, The line, Suites, Speed, Team board, Channels and Reactor screens, from the same
+// books the kit's Console and Admin keep, counted by the kit's own code. Every screen opens with an In short line, then
+// number tiles, a filter row, a paged list (20 a page) and, for a row, a detail drawer beside it. Read only, except the
+// Team board: its items are answered here through ui/team.js (team_reply, team_post); a channel is still answered in
+// the Admin, signed in.
+// Flow: go in app.js fires linetab with the section; load asks console_view for it and draws; filters and the pager
+// redraw from the answer already held, so paging is instant. Everything is written with textContent.
 // Works with: src-tauri/src/lib.rs (console_view), src-tauri/engine/console-view.mjs, ui/app.js (go, VIEWS),
 // ui/robot.js (Bot.come), ui/samstage.js (train), ui/team.js (TeamAct), ui/app.css (.cv).
 (function () {
@@ -85,12 +84,12 @@
   // Sets one filter value and redraws from the first page.
   function setF(section, k, v) { held[section].filter[k] = v; held[section].page = 0; draw(section); }
 
-  // CHARTS (Goliath, 2026-12-13: "more epic charts and graphs on tabs where there is data"). Every screen with numbers
-  // gets a row of panels above its list: stacked columns (with a 3D / Flat switch, three.js columns from chart3d.js),
-  // horizontal bars, and a ring with its total in the middle. Colours keep one meaning everywhere (checked with the
-  // palette validator on the dark surface): teal passed or good, pink failed, lavender kept or waiting, amber other.
-  // Each panel has a legend, the totals are written on the marks, and hovering a mark gives its numbers, so colour is
-  // never the only cue. The 3D view follows Settings, 3D views on the charts, and remembers its own pick.
+  // CHARTS. Every screen with numbers gets a row of panels above its list: stacked columns (with a 3D / Flat switch,
+  // three.js columns from chart3d.js), horizontal bars, and a ring with its total in the middle. Colours keep one
+  // meaning everywhere (checked with the palette validator on the dark surface): teal passed or good, pink failed,
+  // lavender kept or waiting, amber other. Each panel has a legend, the totals are written on the marks, and hovering a
+  // mark gives its numbers, so colour is never the only cue. The 3D view follows Settings, 3D views on the charts, and
+  // remembers its own pick.
   const C = { good: '#2fa8c8', bad: '#e86a7e', kept: '#9a86f5', other: '#c98f35', none: '#5a5480' };
   const SV = 'http://www.w3.org/2000/svg';
   // Makes an SVG element with attributes.

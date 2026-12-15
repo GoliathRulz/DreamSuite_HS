@@ -1,8 +1,7 @@
-// gate-stats.mjs - DreamSuite's gate health (Goliath, 2026-12-11: "a speed chart and a QC chart ... that shows the
-// KPIs for passing a gate and the success / fail rate over time"). Read only: it reads the project's run book, which
-// the kit's console keeps (.harness-console/console.json), cleans every run with the kit's own cleanRun (a run of the
-// wrong shape is left out, never guessed at) and counts with the kit's own stats(). Compiled into the app; run with
-// the bundled Node after the kit passes its manifest check:
+// gate-stats.mjs - DreamSuite's gate health. Read only: it reads the project's run book, which the kit's console keeps
+//   (.harness-console/console.json), cleans every run with the kit's own cleanRun (a run of the wrong shape is left
+//   out, never guessed at) and counts with the kit's own stats. Compiled into the app; run with the bundled Node after
+//   the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder>
 //
@@ -19,7 +18,7 @@ const { cleanRun, stats } = await import(pathToFileURL(path.join(kit, 'console',
 let flowLog = null;
 try { ({ flowLog } = await import(pathToFileURL(path.join(kit, 'console', 'flow.mjs')).href)); } catch (err) { flowLog = null; }
 // The five measures (kit 2.11.0, rule P-44): efficiency, speed, accuracy, quality and security against their targets,
-// with watch and act warnings before a measure slips (Goliath, 2026-12-13: "proactively trying to stop poor performance").
+// with watch and act warnings before a measure slips.
 let valueOf = null;
 try { ({ value: valueOf } = await import(pathToFileURL(path.join(kit, 'console', 'value.mjs')).href)); } catch (err) { valueOf = null; }
 const file = path.join(target, '.harness-console', 'console.json');

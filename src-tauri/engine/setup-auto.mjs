@@ -62,7 +62,7 @@ if (!fs.existsSync(path.join(target, '.git'))) {
   note('machine', g.status === 0, g.status === 0 ? 'made a new git repository on ' + job.branch : 'git init failed: ' + String(g.stderr).trim());
   if (g.status !== 0) finish();
   // The kit's checks hold every file to the bytes committed (LF); Git for Windows turns core.autocrlf on, which would
-  // convert them in every clone. This repository keeps the bytes as they are (Goliath's Windows setup, 2026-12-14).
+  // convert them in every clone. This repository keeps the bytes as they are.
   spawnSync('git', ['config', 'core.autocrlf', 'false'], { cwd: target, encoding: 'utf8' });
 }
 // 2 Install the kit (the kit refuses a downgrade itself).
@@ -85,8 +85,8 @@ step('runner');
 r = await call('POST', '/api/runner', { runner: job.runner });
 note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner : why(r));
 // 9 Device review (kit 2.4.0 and later): a project with pages gets the device size walk as its check:devices suite, so
-// every precheck and gate shows it at phone, tablet, laptop and desktop sizes (Goliath, 2026-12-11: automatic for any
-// project with an interface). A kit without the step, or a project with no pages, has nothing to do here.
+// every precheck and gate shows it at phone, tablet, laptop and desktop sizes. A kit without the step, or a project
+// with no pages, has nothing to do here.
 {
   let list = [];
   try { list = steps(target); } catch (err) { list = []; }
@@ -112,10 +112,9 @@ if (job.proof) {
   r = await call('POST', '/api/proof', {});
   let passed = r.status === 200 && r.body && r.body.passed;
   let detail = passed ? 'the selftest passed' : r.status === 200 ? 'the selftest failed: ' + proofWhy(r.body.tail) : why(r);
-  // SELF-REPAIR (Goliath, 2026-12-14: "the system should try to fix the issue if there is one or propose a path"):
-  // a failed proof is fixed where the fix is known and safe, then run once more in full, so every failed check is
-  // named (the kit hands back only the last 40 lines). Nothing is loosened: the proof passes only when the kit's
-  // own selftest passes.
+  // SELF-REPAIR: a failed proof is fixed where the fix is known and safe, then run once more in full, so every failed
+  // check is named (the kit hands back only the last 40 lines). Nothing is loosened: the proof passes only when the
+  // kit's own selftest passes.
   if (!passed && r.status === 200) {
     const fixed = [];
     if (/checkout converted committed LF bytes/.test(String(r.body.tail))) {
@@ -140,8 +139,7 @@ if (job.proof) {
 }
 finish();
 
-// Picks the lines that say why the selftest failed: its FAIL lines or the error itself, never the stack's last frames
-// (Goliath's setup, 2026-12-14, showed only "at ... run.mjs:65:3 / Node.js v26.15.0").
+// Picks the lines that say why the selftest failed: its FAIL lines or the error itself, never the stack's last frames.
 function proofWhy(tail) {
   const lines = String(tail || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const said = lines.filter((l) => /^FAIL |^\w*Error\b|^Error:/.test(l));

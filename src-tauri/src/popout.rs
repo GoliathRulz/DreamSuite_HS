@@ -1,23 +1,22 @@
-//! Pop-out windows (Studio 2 step 7; Goliath, 2026-12-11: "full multi monitor support. Modular windows that can pop
-//! out and be repositioned on desktop and in VR"). A section of the studio opens in a window of its own, which the
-//! user can drag to any screen or send there from its header. Windows Mixed Reality Link shows a Meta Quest 3's
-//! virtual screens to Windows as real monitors, so the same windows go into the headset.
+//! Pop-out windows (Studio 2 step 7). A section of the studio opens in a window of its own, which the user can drag to
+//! any screen or send there from its header. Windows Mixed Reality Link shows a Meta Quest 3's virtual screens to
+//! Windows as real monitors, so the same windows go into the headset.
 //!
-//! Every section but Keys and vault, Setup, Settings and the Admin pops out (VIEWS), each in at most one window labelled `pop-<section>`; the page names a
-//! section, never a path or an address. A popped window loads the app's own page and may move only within it. It holds
-//! the read-only permissions of its section (capabilities/popout.json), never a key, the vault, setup or the lock's
-//! settings. Where each window was is kept in settings.json and used again only when it still lies on a screen.
-//! Flow: the page asks lib.rs popout_open with a section id; open() checks it against VIEWS, makes or focuses the
-//! window and puts it where it was last (place/fit); popout_place saves a move; screens() lists monitors for the picker.
+//! Every section but Keys and vault, Setup, Settings and the Admin pops out (VIEWS), each in at most one window
+//! labelled `pop-<section>`; the page names a section, never a path or an address. A popped window loads the app's own
+//! page and may move only within it. It holds the read-only permissions of its section (capabilities/popout.json),
+//! never a key, the vault, setup or the lock's settings. Where each window was is kept in settings.json and used again
+//! only when it still lies on a screen.
+//! Flow: the page asks lib.rs popout_open with a section id; open checks it against VIEWS, makes or focuses the window
+//! and puts it where it was last (place/fit); popout_place saves a move; screens lists monitors for the picker.
 //! Works with: lib.rs (popout_open, popout_place, screens_list, vr_spread), place.rs (settings.windows),
 //! capabilities/popout.json, ui/app.js (?pop= mode).
 
 use serde::Serialize;
 
-/// The sections that pop out (Goliath, 2026-12-13: every section gets a Pop out). A popped window only shows: its
-/// buttons that change something send the user to the main window. Keys and vault, Setup, Settings and the Admin
-/// never pop out: they hold the vault, the setup code and the lock's settings, which stay in the one main window so
-/// they never show on a second screen or a headset's screen.
+/// The sections that pop out. A popped window only shows: its buttons that change something send the user to the main
+/// window. Keys and vault, Setup, Settings and the Admin never pop out: they hold the vault, the setup code and the
+/// lock's settings, which stay in the one main window so they never show on a second screen or a headset's screen.
 pub const VIEWS: [(&str, &str); 23] = [
     ("home", "Home"), ("missions", "Missions"), ("runs", "Runs"), ("line", "The line"), ("suites", "Suites"),
     ("speed", "Speed"), ("team", "Team board"), ("chan", "Channels"), ("reactor", "Reactor"), ("vr", "VR test yard"),

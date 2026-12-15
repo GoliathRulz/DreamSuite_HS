@@ -1,7 +1,7 @@
-//! SETUP PREFLIGHT (Goliath, 2026-12-14: "the system should try to fix the issue if there is one or propose a path"):
-//! before Set it all up for me runs, the setup page checks what this computer needs and says how to fix each gap, with
-//! a button where the app can do it. Read only: it writes one test file in the workspace and removes it again.
-//! Flow: lib.rs setup_preflight -> checks() -> the wizard draws one row a check; lib.rs setup_fix_git installs Git
+//! SETUP PREFLIGHT: before Set it all up for me runs, the setup page checks what this computer needs and says how to
+//! fix each gap, with a button where the app can do it. Read only: it writes one test file in the workspace and removes
+//! it again.
+//! Flow: lib.rs setup_preflight -> checks -> the wizard draws one row a check; lib.rs setup_fix_git installs Git
 //! through winget after a 2FA Auth Code (Windows only).
 //! Works with: lib.rs (setup_preflight, setup_fix_git, setup_fix_open), ui/wizard.js (the setup page), machine.rs.
 use serde::Serialize;

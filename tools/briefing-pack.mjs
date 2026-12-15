@@ -1,10 +1,9 @@
-// Release briefings (docs/CODE-STANDARD.md section 4; Goliath, 2026-12-13: every release fully documented, with what
-// changed from earlier releases, how it was validated and how it was quality checked, shown in "Mission Briefing").
+// Release briefings (docs/CODE-STANDARD.md section 4).
 // Flow: read every docs/briefings/*.md, check its header and its six sections, then either write ui/briefings.js (the
 // page's copy, --write), compare it with the written copy (--check, run by npm test), or, before a release, refuse
 // unless next.md follows the newest release's commit (--release <sha>).
-// Works with: docs/briefings/ (the source), ui/briefings.js (what the Mission Briefing screen reads), package.json
-// (npm test), .github/workflows/build.yml (the release gate), ui/brief.js (draws them).
+// Works with: docs/briefings/ (the source), ui/briefings.js (what the Mission Briefing screen reads), package.json (npm
+// test), .github/workflows/build.yml (the release gate), ui/brief.js (draws them).
 import fs from 'node:fs';
 import path from 'node:path';
 

@@ -1,6 +1,6 @@
 # Code and release documentation standard
 
-The owner's rule (Goliath, 2026-12-13): the AI fully comments and explains the code, what each function does, the
+The owner's rule: the AI fully comments and explains the code, what each function does, the
 flow, and how functions relate to each other, so the next agent (or person) can pick the work up fast; and every
 release is fully documented, with an overview of what is in it and any change to what earlier releases did. Both are
 enforced by checks, not left to good intentions. Loosening either check needs the owner's approval.

@@ -279,9 +279,8 @@ fn reactor_run(mission: &Path, cmd: &[&str]) -> Result<String, String> {
     Ok(out)
 }
 
-/// Mission rules enforced (Goliath 2026-12-14): before a push through the app, the Mission's Reactor runs on the
-/// change, and a Mission rule's check that matches holds the push with the rule's words. No Reactor, no Mission rows:
-/// nothing to hold.
+/// Mission rules enforced: before a push through the app, the Mission's Reactor runs on the change, and a Mission
+/// rule's check that matches holds the push with the rule's words. No Reactor, no Mission rows: nothing to hold.
 fn mission_gate(project: &Path) -> Result<(), String> {
     let rf = project.join("harness").join("reactor.json");
     let Ok(t) = std::fs::read_to_string(&rf) else { return Ok(()) };
@@ -468,7 +467,7 @@ async fn vault_remove(lk: tauri::State<'_, LockState>, v: tauri::State<'_, Vault
     vault_job(v, move |v| { v.remove(&name, &code)?; Ok(v.status()) }).await
 }
 
-// ===== Key vault: quick unlock, passphrase and authenticator recovery (Goliath 2026-12-12) =====
+// ===== Key vault: quick unlock, passphrase and authenticator recovery =====
 
 /// Whether Windows Hello is here and which quick ways to open the vault are on.
 #[tauri::command]
@@ -581,7 +580,7 @@ async fn setup_run(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: ta
             mission_save(&app, &c.id)?;
         }
         // Each step the engine starts or finishes goes to the window at once (setup-progress), so the owner sees what
-        // runs now (Goliath, 2026-12-14: "It just sits there and nothing shows").
+        // runs now.
         let a2 = app.clone();
         let live: engine::Live = Box::new(move |l: &str| {
             let Some(rest) = l.strip_prefix("@@") else { return };
@@ -663,10 +662,10 @@ fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
         // Pre-filled per GitHub's docs (Managing your personal access tokens): name, description and the three
         // repository permissions the first push needs; the owner still picks the repository and presses Generate.
         "github-token" => "https://github.com/settings/personal-access-tokens/new?name=DreamSuite&description=DreamSuite%20Harness%20Studio%3A%20push%20code%2C%20open%20pull%20requests%2C%20update%20workflow%20files&contents=write&pull_requests=write&workflows=write",
-        // The owner's fine-grained token list, to delete the short-lived runner setup key (Goliath, 2026-12-15).
+        // The owner's fine-grained token list, to delete the short-lived runner setup key.
         "github-tokens" => "https://github.com/settings/personal-access-tokens",
-        // Put DreamSuite on the web (Goliath, 2026-12-15): Render's Deploy button page for the public repository's
-        // render.yaml (format from Render's "Deploy to Render" docs), and Render's dashboard.
+        // Put DreamSuite on the web: Render's Deploy button page for the public repository's render.yaml (format from
+        // Render's "Deploy to Render" docs), and Render's dashboard.
         "render-deploy" => "https://render.com/deploy?repo=https://github.com/GoliathRulz/DreamSuite_HS",
         "render-dashboard" => "https://dashboard.render.com/",
         _ => return Err("unknown page".into()),
@@ -747,8 +746,7 @@ async fn workspace_reset(app: tauri::AppHandle, lk: tauri::State<'_, LockState>,
     Ok(root.display().to_string())
 }
 
-// MISSIONS (Goliath, 2026-12-13: many projects under one architecture). See missions.rs. Ids are names checked
-// against the workspace's own mission folders, never paths.
+// MISSIONS. See missions.rs. Ids are names checked against the workspace's own mission folders, never paths.
 
 /// Re-reads the pick from settings and keeps it only when that mission is in this workspace.
 fn mission_sync(app: &tauri::AppHandle) -> Result<missions::List, String> {
@@ -796,8 +794,8 @@ async fn missions_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -
     }).await.map_err(|e| format!("the missions read stopped: {e}"))?
 }
 
-/// ARCHIVE (Goliath, 2026-12-15): sets a Mission active, paused or archived. Archived ones fold into the side menu's
-/// Archived row and the hangar's Archived shelf; nothing is moved or deleted.
+/// ARCHIVE: sets a Mission active, paused or archived. Archived ones fold into the side menu's Archived row and the
+/// hangar's Archived shelf; nothing is moved or deleted.
 #[tauri::command]
 async fn mission_status_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, id: String, status: String) -> Result<missions::List, String> {
     unlocked(&lk)?;
@@ -808,9 +806,9 @@ async fn mission_status_set(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     }).await.map_err(|e| format!("the change stopped: {e}"))?
 }
 
-/// DELETE A DRAFT (Goliath, 2026-12-15; "30-day Bin works"): with the Mission's name typed exactly and a fresh 2FA Auth
-/// Code, moves its folder to the Bin for 30 days (missions::to_bin refuses one on board, with uncommitted changes, or
-/// with commits GitHub does not have). Audited.
+/// DELETE A DRAFT: with the Mission's name typed exactly and a fresh 2FA Auth Code, moves its folder to the Bin for 30
+/// days (missions::to_bin refuses one on board, with uncommitted changes, or with commits GitHub does not have).
+/// Audited.
 #[tauri::command]
 async fn mission_bin(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, id: String, name: String, code: String) -> Result<missions::List, String> {
     unlocked(&lk)?;
@@ -1813,8 +1811,8 @@ fn key_ctx(app: &tauri::AppHandle) -> Result<keyhand::Ctx, String> {
     Ok(keyhand::Ctx { project: ws.project()?, node: engine::node_path()?, admin_port, mail: st.key_mail })
 }
 
-/// A backup of the Mission on board before a step that changes it or sends it out (Goliath, 2026-12-14: backups
-/// before merges and crew jobs). No Mission on board means nothing to back up. A failed backup stops the step.
+/// A backup of the Mission on board before a step that changes it or sends it out. No Mission on board means nothing to
+/// back up. A failed backup stops the step.
 fn safety_backup(app: &tauri::AppHandle, why: &str) -> Result<Option<String>, String> {
     let Some(id) = workspace::mission() else { return Ok(None) };
     let key = app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.backup_key()
@@ -2024,9 +2022,9 @@ async fn agent_disconnect(lk: tauri::State<'_, LockState>, v: tauri::State<'_, V
     tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a)).await.map_err(|e| format!("the step stopped: {e}"))?
 }
 
-/// Choose folder (Goliath, 2026-12-12): the OS folder window picks where one agent keeps its settings; agentcfg::check_dir
-/// accepts only that agent's folder. The page names the agent from the fixed list and never sends a path. The vault
-/// open and a fresh code first, as for Connect, because it changes which file Connect writes.
+/// Choose folder: the OS folder window picks where one agent keeps its settings; agentcfg::check_dir accepts only that
+/// agent's folder. The page names the agent from the fixed list and never sends a path. The vault open and a fresh code
+/// first, as for Connect, because it changes which file Connect writes.
 #[tauri::command]
 async fn agent_folder_pick(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, agent: String, code: String) -> Result<Option<String>, String> {
     unlocked(&lk)?;
@@ -2362,8 +2360,8 @@ fn hits_text(hits: &[publish::Hit]) -> String {
     hits.iter().take(8).map(|h| format!("{} line {}: {}", h.file, h.line, h.kind)).collect::<Vec<_>>().join("; ")
 }
 
-/// Secrets scan before every push (Goliath 2026-12-14, approved list): the lines a push would add, against key shapes
-/// and the vault's own values. Any find holds the push.
+/// Secrets scan before every push: the lines a push would add, against key shapes and the vault's own values. Any find
+/// holds the push.
 fn push_scan(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> {
     let hits = publish::scan_push(dir, &vault_values(app))?;
     if hits.is_empty() { return Ok(()); }
@@ -2464,9 +2462,9 @@ async fn publish_check(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -
     Ok(publish_checks(&app).await?.0)
 }
 
-/// Publish to public (Goliath 2026-12-14): with a fresh 2FA Auth Code, runs every check again, backs up, pushes ONE
-/// commit holding the snapshot of private main to the public repository (no private history), makes the next MAJOR
-/// release there and records it for Deep Space on the line.
+/// Publish to public: with a fresh 2FA Auth Code, runs every check again, backs up, pushes ONE commit holding the
+/// snapshot of private main to the public repository (no private history), makes the next MAJOR release there and
+/// records it for Deep Space on the line.
 #[tauri::command]
 async fn publish_public(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<PublicRecord, String> {
     unlocked(&lk)?;
@@ -2703,9 +2701,8 @@ fn runner_remember(app: &tauri::AppHandle, on: bool) {
     if let Ok(f) = settings_file(app) { let mut s = place::read(&f); if s.runner_auto != on { s.runner_auto = on; let _ = place::write(&f, &s); } }
 }
 
-/// AUTO START (Goliath, 2026-12-14: "if the system reboots ... I want DreamSuite to auto start and auto load"): whether
-/// the app starts when the user signs in to the computer (the plugin writes the Windows Run key) and whether the
-/// runner comes back with it. No argument; read only.
+/// AUTO START: whether the app starts when the user signs in to the computer (the plugin writes the Windows Run key)
+/// and whether the runner comes back with it. No argument; read only.
 #[tauri::command]
 fn autostart_get(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     use tauri_plugin_autostart::ManagerExt;
@@ -2767,7 +2764,7 @@ async fn runner_stop(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// The disk floor (Goliath, 2026-12-14): new runs and crew jobs are held while the workspace drive is under 5% free.
+/// The disk floor: new runs and crew jobs are held while the workspace drive is under 5% free.
 fn disk_floor(app: &tauri::AppHandle) -> Result<(), String> {
     let ws = workspace_root(app)?;
     let m = app.state::<MonitorState>().inner().clone();
@@ -2904,8 +2901,8 @@ async fn updates_check(app: tauri::AppHandle, last: tauri::State<'_, UpdatesStat
     Ok(items)
 }
 
-/// Adds the watched technologies (techwatch.rs: bundled Node.js, Rust and Cargo) to the update items, and marks the
-/// app update Required when it is how a required fix arrives (Goliath, 2026-12-14).
+/// Adds the watched technologies (techwatch.rs: bundled Node.js, Rust and Cargo) to the update items, and marks the app
+/// update Required when it is how a required fix arrives.
 async fn with_tools(mut items: Vec<updates::Item>) -> Vec<updates::Item> {
     let cargo = tauri::async_runtime::spawn_blocking(rustup::cargo_version).await.ok().flatten();
     let tools = techwatch::items(cargo).await;
@@ -2946,8 +2943,8 @@ async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<String, Str
     let last = app.state::<UpdatesState>();
     let busy = app.state::<InstallBusy>();
     // A check that ran in the background since the card was drawn (self-patching, the update before setup) may have
-    // replaced what this card saw (Goliath, 2026-12-14: "Not installed: check for updates first"). Check again here
-    // instead of asking the user to, and say plainly when nothing newer is left to install.
+    // replaced what this card saw. Check again here instead of asking the user to, and say plainly when nothing newer
+    // is left to install.
     let (src, version) = match seen(last.inner(), &id) {
         Ok(found) => found,
         Err(_) => {
@@ -3415,8 +3412,8 @@ static SCAN_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// How often the app scans by itself (and once, two minutes after it starts).
 const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
 /// How often the app looks for updates (its own and its content): every 30 minutes, three small GitHub reads, well
-/// under GitHub's 60 an hour for a computer without a sign-in. Six hours was too slow: a release could sit unseen
-/// all evening (Goliath, 12-12).
+/// under GitHub's 60 an hour for a computer without a sign-in. Six hours was too slow: a release could sit unseen all
+/// evening.
 const PATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 /// The file that keeps the security scan history.
@@ -3494,10 +3491,10 @@ async fn security_scan(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -
     security_run(app).await
 }
 
-// SELF-PATCHING (Goliath, 2026-12-11: "self patching", "no assistance"). Every 6 hours, and 3 minutes after start:
-// a signed Amazing3D or rules update the user did not put off installs by itself (nothing is placed unless the
-// signature and every file check out; the copy before is kept). A signed app update downloads and installs when the
-// app is locked, or at the next start, so it never closes the app under the user's hands.
+// SELF-PATCHING. Every 6 hours, and 3 minutes after start: a signed Amazing3D or rules update the user did not put off
+// installs by itself (nothing is placed unless the signature and every file check out; the copy before is kept). A
+// signed app update downloads and installs when the app is locked, or at the next start, so it never closes the app
+// under the user's hands.
 fn auto_patch_on(app: &tauri::AppHandle) -> bool {
     settings_file(app).map(|f| place::read(&f).auto_patch.unwrap_or(true)).unwrap_or(true)
 }
@@ -3529,7 +3526,7 @@ async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result
     use tauri_plugin_updater::UpdaterExt;
     // On Windows the updater starts the installer and ends the app at once (std::process::exit), so the app's exit
     // event never runs: the Admin's and the speech engine's node.exe kept running from the install folder, the
-    // installer could not replace them, and the update never applied (Goliath, 0.1.56, 2026-12-13). Stop them first.
+    // installer could not replace them, and the update never applied. Stop them first.
     let a2 = app.clone();
     let up = app.updater_builder().on_before_exit(move || stop_children(&a2)).build().map_err(|e| format!("the updater is not ready: {e}"))?;
     let found = match up.check().await { Ok(f) => f, Err(e) => { health_note(app, "updates", &format!("could not check for an app update: {e}")); return Err(e.to_string()); } };
@@ -3561,12 +3558,9 @@ fn stop_children(app: &tauri::AppHandle) {
 #[derive(Serialize)]
 struct PreSetup { installed: Vec<String>, failed: Vec<String>, app: Option<String>, skipped: Option<String> }
 
-/// UPDATE BEFORE SETUP (Goliath, 2026-12-14: "the first thing the application does after install is to find the latest
-/// version and then do the install automatically before the setup is started", and on every later start while setup is
-/// left, "so anything broken is automatically fixed before they start"). The page calls it once a run while setup is
-/// left. It takes nothing from the page: signed Amazing3D and rules updates install (every file and the owner's
-/// signature checked, as always), then a signed app update installs and the app restarts. Off when the user turned
-/// self-patching off.
+/// UPDATE BEFORE SETUP. The page calls it once a run while setup is left. It takes nothing from the page: signed
+/// Amazing3D and rules updates install (every file and the owner's signature checked, as always), then a signed app
+/// update installs and the app restarts. Off when the user turned self-patching off.
 #[tauri::command]
 async fn update_before_setup(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<PreSetup, String> {
     unlocked(&lk)?;
@@ -3733,9 +3727,8 @@ async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     }
 }
 
-/// Makes the ready-for-ci label on the current Mission's repository with the vault's GitHub key (setup wizard,
-/// GitHub settings step 1; Goliath 2026-12-14: "needs things to be automated and buttons"). Needs the app unlocked
-/// and a fresh 2FA Auth Code; the page passes only the code.
+/// Makes the ready-for-ci label on the current Mission's repository with the vault's GitHub key (setup wizard, GitHub
+/// settings step 1). Needs the app unlocked and a fresh 2FA Auth Code; the page passes only the code.
 #[tauri::command]
 async fn mission_label_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, code: String) -> Result<String, String> {
     unlocked(&lk)?;
@@ -3766,9 +3759,9 @@ fn mission_push_state(app: tauri::AppHandle) -> Result<Option<PushWait>, String>
     Ok(keyhand::unpushed(&project)?.map(|(branch, ahead)| PushWait { branch, ahead }))
 }
 
-/// Missions, Push this branch (Goliath, 2026-12-15: a helper without the keys tool could not push; "clear and
-/// automated"): the owner runs the same push_branch action an agent asks for, with the same holds (green receipt,
-/// backup, secrets scan, Mission rules, never main or the default branch), after a fresh 2FA Auth Code. Audited as owner.
+/// Missions, Push this branch: the owner runs the same push_branch action an agent asks for, with the same holds (green
+/// receipt, backup, secrets scan, Mission rules, never main or the default branch), after a fresh 2FA Auth Code.
+/// Audited as owner.
 #[tauri::command]
 async fn mission_push_branch(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
     unlocked(&lk)?;
@@ -3779,10 +3772,10 @@ async fn mission_push_branch(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
     if r.ok { Ok(r.text) } else { Err(r.text) }
 }
 
-// THE TEAM BOARD IN THE APP (Goliath, 2026-12-13: "the whole Team Board in app", messages to the agents from any
-// screen). The owner reads and writes as the vault-held Admin owner; a decision pick, a go-ahead between agents or a
-// work queue move needs a fresh 2FA Auth Code first (the plan's recommendation); a message or an answer does not,
-// because the vault is open and nothing on the board can run a key action. Agents read and write with their own keys.
+// THE TEAM BOARD IN THE APP. The owner reads and writes as the vault-held Admin owner; a decision pick, a go-ahead
+// between agents or a work queue move needs a fresh 2FA Auth Code first (the plan's recommendation); a message or an
+// answer does not, because the vault is open and nothing on the board can run a key action. Agents read and write with
+// their own keys.
 
 /// Runs `f` with the Admin's port, the vault-held owner (signed in) and its session, then keeps the owner's last step.
 fn with_owner<T>(app: &tauri::AppHandle, f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>) -> Result<T, String> {
@@ -3990,10 +3983,9 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     crew_clear(&app);
 }
 
-/// CONNECTION PROOF (Goliath, 2026-12-15: after a restart, "it actually runs a test and validates that it is actually
-/// connected ... There should be no question in the mind of the user"): the app shows a one-time 6-digit check code for
-/// 10 minutes; an agent that sends it back through connection_check proves its own session reached this app.
-/// Nothing runs and no key is touched; a wrong code changes nothing.
+/// CONNECTION PROOF: the app shows a one-time 6-digit check code for 10 minutes; an agent that sends it back through
+/// connection_check proves its own session reached this app. Nothing runs and no key is touched; a wrong code changes
+/// nothing.
 type ProofState = std::sync::Mutex<keyhand::Proof>;
 
 /// An agent's connection_check through the bridge: marks the waiting check proven when its code matches.
@@ -4022,9 +4014,8 @@ fn agent_proof_status(app: tauri::AppHandle) -> Result<(bool, Option<keyhand::Pr
     Ok((p.waiting(), p.got.clone()))
 }
 
-/// LINE STATUS FOR AGENTS (Goliath, 2026-12-14: "the ability to see the current runs in line in the Agent if I'm not
-/// at my machine"): read only, the picked Mission's Home summary as short text. Refused while the app is locked, and
-/// logged like every bridge request.
+/// LINE STATUS FOR AGENTS: read only, the picked Mission's Home summary as short text. Refused while the app is locked,
+/// and logged like every bridge request.
 fn key_line(app: &tauri::AppHandle, agent: &str) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
     let locked = app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true);
@@ -4043,11 +4034,9 @@ fn key_line(app: &tauri::AppHandle, agent: &str) -> keyhand::Reply {
     match res { Ok(t) => keyhand::Reply { ok: true, text: t }, Err(e) => no(e) }
 }
 
-/// MISSION BRIEF FOR AGENTS (Goliath, 2026-12-15: "a full description that can be used as context for developing the
-/// product ... auto-edited by AI if the user approves it"). "brief" reads the brief the linked web Admin sent for the
-/// open Mission; "brief_suggest" queues one suggested version (at most three wait) that the next sync carries to the
-/// web, where it waits for a person's yes. Refused while the app is locked; logged like every bridge request, without
-/// the text.
+/// MISSION BRIEF FOR AGENTS. "brief" reads the brief the linked web Admin sent for the open Mission; "brief_suggest"
+/// queues one suggested version (at most three wait) that the next sync carries to the web, where it waits for a
+/// person's yes. Refused while the app is locked; logged like every bridge request, without the text.
 fn key_brief(app: &tauri::AppHandle, agent: &str, op: &str, scope: &str) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
     if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) { return no("DreamSuite is locked: ask the user to unlock it, then ask again.".into()); }
@@ -4186,10 +4175,9 @@ async fn admin_window(app: tauri::AppHandle, port: u16) -> Result<AdminInfo, Str
     Ok(AdminInfo { running: true, ready: true, reason, kit: None, setup_code: None })
 }
 
-/// The Admin's owner, made and signed in by the app (Goliath, card 2026-12-13 "Yes, app makes it (vault-guarded)"):
-/// with the vault open, a new Admin (it still shows its setup code) gets an owner made here and kept in the vault, and
-/// a kept owner signs in with a fresh code. Returns the session for the Admin window, or None with the vault shut or
-/// an owner the app did not make.
+/// The Admin's owner, made and signed in by the app: with the vault open, a new Admin (it still shows its setup code)
+/// gets an owner made here and kept in the vault, and a kept owner signs in with a fresh code. Returns the session for
+/// the Admin window, or None with the vault shut or an owner the app did not make.
 fn admin_owner_auto(app: &tauri::AppHandle, port: u16) -> Result<Option<String>, String> {
     let open = app.state::<VaultState>().lock().map(|mut v| v.status().open).unwrap_or(false);
     if !open { return Ok(None); }
@@ -4220,7 +4208,7 @@ async fn admin_stop(app: tauri::AppHandle, a: tauri::State<'_, AdminState>) -> R
     Ok(AdminInfo { running: false, ready: true, reason: None, kit: None, setup_code: None })
 }
 
-// SAMANTHA'S SPEECH ENGINE (optional part "speech", Goliath 2026-12-11: "let's go full"). See speech.rs.
+// SAMANTHA'S SPEECH ENGINE. See speech.rs.
 struct Speech { engine: Option<speech::Engine>, checked: bool }
 type SpeechState = std::sync::Arc<std::sync::Mutex<Speech>>;
 type SpeechBusy = std::sync::Arc<std::sync::atomic::AtomicBool>;
@@ -4307,7 +4295,7 @@ async fn speech_install(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, 
     }
 }
 
-// RUST AND CARGO (rustup.rs; Goliath, 2026-12-14, card "Installer carries rustup, one tap").
+// RUST AND CARGO (rustup.rs).
 static RUST_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Serialize)]
@@ -4454,7 +4442,7 @@ async fn speech_say(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, st: 
     Ok(tauri::ipc::Response::new(speech::wav(&pcm)))
 }
 
-// ---- contracts, the communication board and the needs-you flags (comms.rs; Goliath, 2026-12-13) ----
+// ---- contracts, the communication board and the needs-you flags (comms.rs) ----
 
 /// How often the needs watcher counts.
 const NEEDS_EVERY: std::time::Duration = std::time::Duration::from_secs(30);

@@ -1,8 +1,8 @@
 // THE RULES STUDIO (Phase 2): rule notes on the Rules screen. Feedback tells your AI how to keep a rule; a change
 // proposes new wording that your AI makes as a reviewed pull request. A loosen waits at "Needs you" until you approve
-// it (Goliath, 2026-12-10: "Loosen I agree requires approval"). Every save and answer takes a 2FA Auth Code.
-// Flow: linetab "rules" -> load() -> rule_note_list for the mission on board -> draw(); Feedback / Propose a change on
-// an open rule (app.js) -> window.RuleStudio.open(rule, kind) -> the form -> rule_note_add; the answer row ->
+// it. Every save and answer takes a 2FA Auth Code.
+// Flow: linetab "rules" -> load -> rule_note_list for the mission on board -> draw; Feedback / Propose a change on an
+// open rule (app.js) -> window.RuleStudio.open(rule, kind) -> the form -> rule_note_add; the answer row ->
 // rule_note_act.
 // Works with: src-tauri/src/rulenotes.rs and lib.rs (rule_note_* commands), ui/app.js (the rules list, DS_PAGER),
 // ui/missions.js (the mission picker), ui/samstage.js (m-rstudio), ui/robot.js.

@@ -1,7 +1,7 @@
-// SEVERAL DEVICES, ONE ADMIN, THE CARD (Goliath, 2026-12-15: "build out the multi-device features and get them
-// live"). The Admin screen's card links this DreamSuite to the owner's web Admin: the address (filled from the web
-// helper's, ds.web.addr), a name for this device, the pairing code from the web's Devices page and this vault's 2FA
-// Auth Code; once linked it shows where, whether the link is on, the last jobs the web asked for, and Unlink.
+// SEVERAL DEVICES, ONE ADMIN, THE CARD. The Admin screen's card links this DreamSuite to the owner's web Admin: the
+// address (filled from the web helper's, ds.web.addr), a name for this device, the pairing code from the web's Devices
+// page and this vault's 2FA Auth Code; once linked it shows where, whether the link is on, the last jobs the web asked
+// for, and Unlink.
 // Flow: link_status every 5 s while the Admin screen is showing; the form -> link_pair; Unlink -> link_forget. Codes
 // are cleared from their boxes the moment they are sent and are never kept.
 // Works with: ui/index.html (#link), lib.rs link_status / link_pair / link_forget and link_loop, link.rs,

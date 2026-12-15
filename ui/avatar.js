@@ -1,10 +1,9 @@
-// Samantha's round avatar (Goliath, 2026-12-11: "a bit more sass in that circle", "I want them to rotate", "when she
-// is talking ... it would look like she was actually saying the words"). Four looks (smirk, wink, glance, visor slide)
-// take turns every 20 seconds. While her voice plays, the sound's level and brightness pick one of five mouth
-// pictures about 15 times a second: closed, "ee", "ah", wide open, and a round "oo". Pictures only, no AI, offline;
-// the sound meter is the browser's own (Web Audio AnalyserNode). Any <img data-sam> on the page follows.
-// Flow: a timer turns her looks; samstage.js and help.js call start and stop around her voice, and tick picks a
-// mouth frame from the sound's level.
+// Samantha's round avatar. Four looks (smirk, wink, glance, visor slide) take turns every 20 seconds. While her voice
+// plays, the sound's level and brightness pick one of five mouth pictures about 15 times a second: closed, "ee", "ah",
+// wide open, and a round "oo". Pictures only, no AI, offline; the sound meter is the browser's own (Web Audio
+// AnalyserNode). Any <img data-sam> on the page follows.
+// Flow: a timer turns her looks; samstage.js and help.js call start and stop around her voice, and tick picks a mouth
+// frame from the sound's level.
 // Works with: ui/samstage.js, ui/help.js, ui/sam/ (the pictures).
 (function () {
   const LOOKS = ['smirk', 'wink', 'glance', 'visor'];

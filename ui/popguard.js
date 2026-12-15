@@ -1,7 +1,7 @@
-// POPPED WINDOWS ONLY LOOK (Goliath, 2026-12-13: every section gets a Pop out). In a popped-out window (?pop=<section>)
-// this wraps the app bridge before any other script reads it: a command on the read list goes through, any other is
-// answered at once with a plain "use the main window" message instead of the bridge's permission error. The real
-// guard is the window's capability (src-tauri/capabilities/popout.json); this only makes its refusals readable.
+// POPPED WINDOWS ONLY LOOK. In a popped-out window (?pop=<section>) this wraps the app bridge before any other script
+// reads it: a command on the read list goes through, any other is answered at once with a plain "use the main window"
+// message instead of the bridge's permission error. The real guard is the window's capability
+// (src-tauri/capabilities/popout.json); this only makes its refusals readable.
 // Flow: loaded first (index.html), checks ?pop=, swaps window.__TAURI__.core for a copy whose invoke checks READS.
 // Works with: ui/app.js (startPop, the Open in main window button), src-tauri/capabilities/popout.json (same list),
 // src-tauri/src/popout.rs (its test names the same permissions).

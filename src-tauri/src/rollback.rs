@@ -1,10 +1,10 @@
-//! ROLL BACK A RELEASE (Goliath, 2026-12-14, plan step 3, approved by card "Approve, build in this order"). A release
-//! that went wrong is undone the same safe way as any change: the app makes a rollback/ branch from main, reverts the
-//! picked change there with `git revert` (a new commit that undoes it; history is never rewritten and nothing is force
-//! pushed), and runs the full local check on it. Only a green check gives the receipt the push needs (keyhand.rs
+//! ROLL BACK A RELEASE. A release that went wrong is undone the same safe way as any change: the app makes a rollback/
+//! branch from main, reverts the picked change there with `git revert` (a new commit that undoes it; history is never
+//! rewritten and nothing is force pushed), and runs the full local check on it. Only a green check gives the receipt
+//! the push needs (keyhand.rs
 //! `receipt`); the gate then checks it again before it merges. A revert that conflicts is stopped and cleaned away.
 //! The page names a change only by picking from `list`; anything else is refused.
-//! Flow: lib.rs rollback_list -> list(); rollback_start -> start() -> keyhand::precheck().
+//! Flow: lib.rs rollback_list -> list; rollback_start -> start -> keyhand::precheck.
 //! Works with: lib.rs (rollback_list, rollback_start), crew.rs (git, base_branch), keyhand.rs (precheck, receipt).
 use serde::Serialize;
 use std::path::Path;

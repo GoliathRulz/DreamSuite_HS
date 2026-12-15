@@ -1,10 +1,8 @@
-// SAMANTHA'S WALKTHROUGHS (Goliath, 2026-12-13: four Samantha videos, "Start, Agent Management, The Line,
-// Self-Correction and Human in the Loop", with "Samantha being the guide and the robot as a team"): every tour as
-// plain data, so the tour player (ui/demo.js) shows them on the real screens with pretend data, and the voice tool
-// (tools/samantha-voice.mjs) records each of Samantha's lines once, offline, in her standard voice.
-// Each tour: a title, a one-line what, and its stops. A stop: the screen it opens (null keeps the one showing), what
-// Samantha says, what the robot adds, and spot: the id of one thing on screen to ring, if any. Only screens that draw
-// from the demo data are opened; the others are described in words.
+// SAMANTHA'S WALKTHROUGHS: every tour as plain data, so the tour player (ui/demo.js) shows them on the real screens
+// with pretend data, and the voice tool (tools/samantha-voice.mjs) records each of Samantha's lines once, offline, in
+// her standard voice. Each tour: a title, a one-line what, and its stops. A stop: the screen it opens (null keeps the
+// one showing), what Samantha says, what the robot adds, and spot: the id of one thing on screen to ring, if any. Only
+// screens that draw from the demo data are opened; the others are described in words.
 // Flow: loaded before demo.js; Tour.start(done, id) plays one; tools/demo-pack.mjs checks every stop's screen and clip.
 // Works with: ui/demo.js (the player), tools/samantha-voice.mjs (reads window.DS_TOURS), ui/help.html (m-wizard).
 window.DS_TOURS = {

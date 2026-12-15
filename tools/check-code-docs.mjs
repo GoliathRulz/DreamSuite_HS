@@ -1,8 +1,7 @@
-// Enforces docs/CODE-STANDARD.md sections 1 to 3 on the app's own source (Goliath, 2026-12-13: the AI must fully
-// comment the code, the flow and how functions relate, with a component that enforces it).
+// Enforces docs/CODE-STANDARD.md sections 1 to 3 on the app's own source.
 // Flow: list the first-party source files (git ls-files, minus generated and vendored ones), then for each file check
-// its header, every function's comment and every comment for secrets; print each fault with file:line and exit 1 on
-// any fault, 0 when clean.
+// its header, every function's comment and every comment for secrets; print each fault with file:line and exit 1 on any
+// fault, 0 when clean.
 // Works with: npm test (package.json runs it before cargo test); docs/CODE-STANDARD.md is the rule it holds.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

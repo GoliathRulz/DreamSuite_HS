@@ -1,15 +1,14 @@
-// wire.mjs - DreamSuite sets up a mission's Reactor tables and VR checks by itself, so nobody types a command for them
-// (Goliath, 2026-12-13: "Software need to do this automatically. I don't want the users to have to do this for VR.").
-// Compiled into the app; run with the bundled Node after the kit passes its manifest check:
+// wire.mjs - DreamSuite sets up a mission's Reactor tables and VR checks by itself, so nobody types a command for them.
+//   Compiled into the app; run with the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> vr-on|vr-off
 //
-// What it does, only inside the mission folder and only where nothing is there yet (it never changes a file the
-// mission already has, except to add check:vr to package.json's scripts and harness.config.json's suites):
-//   Reactor: copies the kit's seed tables (templates/reactor-seed.json, from the app's own checked kit) to
-//            harness/reactor.json, once the kit is installed in the mission.
-//   VR:      looks for pages that open a WebXR session (requestSession('immersive-vr' or 'immersive-ar'), or three.js
-//            VRButton or ARButton)
+// What it does, only inside the mission folder and only where nothing is there yet (it never changes a file the mission
+//   already has, except to add check:vr to package.json's scripts and harness.config.json's suites): Reactor: copies
+//   the kit's seed tables (templates/reactor-seed.json, from the app's own checked kit) to harness/reactor.json, once
+//   the kit is installed in the mission.
+//   VR: looks for pages that open a WebXR session (requestSession('immersive-vr' or 'immersive-ar'), or three.js
+//     VRButton or ARButton)
 //            and for each one's Enter VR control; when it finds them it writes harness.vr.json with those pages and
 //            the kit's usual grab-and-move gesture, and adds check:vr. A mission with no WebXR page gets nothing:
 //            VR stays optional. A WebXR page with no Enter VR control it can name is reported, never guessed.

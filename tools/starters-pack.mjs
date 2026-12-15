@@ -1,8 +1,7 @@
-// Starter missions (Goliath, 2026-12-13: "pick from 3 different projects to start with so they can learn the system
-// and test it"). Each folder under src-tauri/starters/<kind>/ is a small, working project with its docs filled in.
+// Starter missions. Each folder under src-tauri/starters/<kind>/ is a small, working project with its docs filled in.
 // Flow: list every file of every starter, then write src-tauri/src/starters_gen.rs (one include_str! per file, so the
-// app carries them compiled in and never reads them from disk at run time) with --write, or compare it with the
-// written copy (the default, run by npm test) and fail when a starter changed without a rebuild.
+// app carries them compiled in and never reads them from disk at run time) with --write, or compare it with the written
+// copy (the default, run by npm test) and fail when a starter changed without a rebuild.
 // Works with: src-tauri/starters/ (the source), src-tauri/src/missions.rs (writes a kind's files into a new mission),
 // package.json (npm test), ui/missions.js (the starter picker).
 import fs from 'node:fs';

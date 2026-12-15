@@ -17,16 +17,10 @@
   <script src="help.js" defer></script>
   <script src="walks.js" defer></script>
   <script src="helpshow.js" defer></script>
-  <!--
-    THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
-    screen with an Avalon search capability. Additionally, I would like included a full writeup about what Harness
-    Engineering is and what RHE is and how it is included in this package and credit the sources at the end to include
-    my work, Michael Frenchik", and "Include flow charts and graphics like we do with other pieces."
-
-    Every section below is one Avalon entry (help.js reads them from this page: its id, its heading, its words and its
-    data-words), so a new section is searchable the moment it is written. What is not built yet says Proposed. Every
-    diagram shows where a person decides (an RHE rule). Text is 13 px or more inside the drawings.
-  -->
+  <!-- THE HELP PAGE. , and "Include flow charts and graphics like we do with other pieces." Every section below is one Avalon
+       entry (help.js reads them from this page: its id, its heading, its words and its data-words), so a new section is
+       searchable the moment it is written. What is not built yet says Proposed. Every diagram shows where a person
+       decides (an RHE rule). Text is 13 px or more inside the drawings. -->
 </head>
 <body class="help-body">
   <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
@@ -42,7 +36,7 @@
   </header>
 
   <div class="help">
-    <!-- The search stays in view beside the manual at any scroll (Goliath, 2026-12-11: "User's manual has no search"). -->
+    <!-- The search stays in view beside the manual at any scroll. -->
     <aside class="side">
       <div id="ask"></div>
     <nav class="toc" aria-label="Help contents">
@@ -1664,9 +1658,7 @@ node D:\DreamSuite-training\kit\install.mjs --target .</code></pre>
       </section>
     </main>
   </div>
-  <!-- Samantha, the help guide (Goliath, 2026-12-11: "a chatbot as a part of the help area ... Call the chatbot Samantha
-       and have her have a cool look"). She answers from this manual with the offline Avalon engine: no network, no key,
-       nothing kept. -->
+  <!-- Samantha, the help guide. She answers from this manual with the offline Avalon engine: no network, no key, nothing kept. -->
   <button type="button" class="sam-launch" id="sam-launch" aria-controls="sam" aria-expanded="false">
     <img data-sam src="sam/smirk-rest.webp" alt="" width="44" height="44"><span>Ask Samantha</span>
   </button>

@@ -1,7 +1,7 @@
-// check-web-admin.mjs - the web Admin suite's walks and help stay true (2026-12-15): every stop of Samantha's page
-// walks (ui/webtours.js) rings a thing that is on its page (an id in web/public/<page>.html), every line she says
-// there has its recorded clip (ui/voice/lines.js), every page has its walk and its Walk button, and every help section
-// the web Samantha answers from (websam.js IDS) is in the help pack.
+// check-web-admin.mjs - the web Admin suite's walks and help stay true: every stop of Samantha's page walks
+// (ui/webtours.js) rings a thing that is on its page (an id in web/public/<page>.html), every line she says there has
+// its recorded clip (ui/voice/lines.js), every page has its walk and its Walk button, and every help section the web
+// Samantha answers from (websam.js IDS) is in the help pack.
 // Flow: read the walks, the pages, the clips and the help pack -> print each fault -> exit 1 on any.
 // Works with: ui/webtours.js, web/public/*.html, web/public/websam.js, ui/voice/lines.js, ui/help-pack.js, npm test.
 import fs from 'node:fs';

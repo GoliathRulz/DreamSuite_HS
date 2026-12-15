@@ -1,11 +1,12 @@
-//! A mission's stack (Missions plan step 2, approved by Goliath 2026-12-13): what the project is built with. For a
-//! project that has files, `detect` reads them, with no AI: package.json, Cargo.toml, requirements.txt,
-//! pyproject.toml, go.mod, Dockerfile, render.yaml and .github/workflows name most of a stack, and each line says
-//! which file it was found in. For a new project, `SHAPES` gives a starting stack per kind of project, made only of
-//! catalogue items, and `suggest` picks a shape from the purpose words when the owner is not sure.
-//! Flow: lib.rs mission_stack_view calls detect, shapes and suggest for the page (read only); mission_stack_save
-//! checks a 2FA Auth Code, then calls `pick` here and writes the result on the card in missions.rs.
-//! Works with: missions.rs (the card's `stack` and `shape`), lib.rs (the two commands), ui/missions.js (the Stack panel).
+//! A mission's stack: what the project is built with. For a project that has files, `detect` reads them, with no AI:
+//! package.json, Cargo.toml, requirements.txt, pyproject.toml, go.mod, Dockerfile, render.yaml and .github/workflows
+//! name most of a stack, and each line says which file it was found in. For a new project, `SHAPES` gives a starting
+//! stack per kind of project, made only of catalogue items, and `suggest` picks a shape from the purpose words when the
+//! owner is not sure.
+//! Flow: lib.rs mission_stack_view calls detect, shapes and suggest for the page (read only); mission_stack_save checks
+//! a 2FA Auth Code, then calls `pick` here and writes the result on the card in missions.rs.
+//! Works with: missions.rs (the card's `stack` and `shape`), lib.rs (the two commands), ui/missions.js (the Stack
+//! panel).
 
 use serde::Serialize;
 use std::fs;

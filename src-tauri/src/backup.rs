@@ -1,13 +1,13 @@
-//! Backups per mission (Missions plan step 5, approved by Goliath 2026-12-13): `backups/<mission-id>/` in the
-//! workspace holds dated tar.gz copies of the mission folder, each with a list of every file's SHA-256, and a small
-//! record of when each was made and last test-restored. A test restore unpacks a backup into a scratch folder beside
-//! it, checks every file against its list (nothing missing, nothing extra), then removes the scratch folder. A real
-//! restore never overwrites: it unpacks into `quarantine/restored/<mission-id>-<time>/` for the owner to copy back.
-//! Sealed (Goliath 2026-12-13, "keep building the rest out"; the 0.1.48 known issue "backups are not encrypted"): a
-//! new backup and its file list are sealed with AES-256-GCM in 64 KiB chunks (the STREAM layout: a random 7 byte
-//! prefix, a chunk counter and a last-chunk flag in every nonce, so a cut, swapped or reordered chunk fails), under a
-//! random backup key kept inside the vault (vault.rs backup_key). So a backup needs the vault open, and a copy of the
-//! backups folder alone shows neither file names nor contents. Backups made before this stay readable as they are.
+//! Backups per mission: `backups/<mission-id>/` in the workspace holds dated tar.gz copies of the mission folder, each
+//! with a list of every file's SHA-256, and a small record of when each was made and last test-restored. A test restore
+//! unpacks a backup into a scratch folder beside it, checks every file against its list (nothing missing, nothing
+//! extra), then removes the scratch folder. A real restore never overwrites: it unpacks into
+//! `quarantine/restored/<mission-id>-<time>/` for the owner to copy back. Sealed (the 0.1.48 known issue "backups are
+//! not encrypted"): a new backup and its file list are sealed with AES-256-GCM in 64 KiB chunks (the STREAM layout: a
+//! random 7 byte prefix, a chunk counter and a last-chunk flag in every nonce, so a cut, swapped or reordered chunk
+//! fails), under a random backup key kept inside the vault (vault.rs backup_key). So a backup needs the vault open, and
+//! a copy of the backups folder alone shows neither file names nor contents. Backups made before this stay readable as
+//! they are.
 //! Flow: lib.rs backup_view/backup_make/backup_test/backup_restore call here inside spawn_blocking; ui/data.js draws.
 //! Works with: missions.rs (dir_of), workspace.rs (the backups and quarantine folders), lib.rs, ui/data.js.
 
@@ -252,9 +252,8 @@ fn walk(dir: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Which backups stay, newest first (Goliath, 2026-12-14: a backup before every push and crew job): the newest KEEP,
-/// plus the newest of each of the last 7 days and the newest of each of the last 4 weeks, so automatic backups
-/// never push out last week's.
+/// Which backups stay, newest first: the newest KEEP, plus the newest of each of the last 7 days and the newest of each
+/// of the last 4 weeks, so automatic backups never push out last week's.
 pub fn kept(ats: &[u64], now: u64) -> Vec<bool> {
     let (mut days, mut weeks) = (std::collections::HashSet::new(), std::collections::HashSet::new());
     ats.iter().enumerate().map(|(i, &at)| {
@@ -396,8 +395,8 @@ pub fn restore(ws: &Workspace, id: &str, name: &str, key: Option<&[u8; 32]>) -> 
     Ok(dest.display().to_string())
 }
 
-/// The backup key as it is printed on the recovery sheet (Goliath, 2026-12-14, vault-loss safety): 64 capital hex
-/// digits in groups of four, then a four-digit check from its SHA-256, so a typo is caught before a restore is tried.
+/// The backup key as it is printed on the recovery sheet: 64 capital hex digits in groups of four, then a four-digit
+/// check from its SHA-256, so a typo is caught before a restore is tried.
 pub fn key_text(k: &[u8; 32]) -> String {
     let hex: String = k.iter().map(|b| format!("{b:02X}")).collect();
     let check: String = Sha256::digest(k)[..2].iter().map(|b| format!("{b:02X}")).collect();
@@ -485,8 +484,8 @@ pub fn same_drive(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// The weekly test restore (Goliath, 2026-12-14): the newest backup is tested again once a week. Returns its name when
-/// it is due (never tested, or last tested over 7 days ago).
+/// The weekly test restore: the newest backup is tested again once a week. Returns its name when it is due (never
+/// tested, or last tested over 7 days ago).
 pub fn weekly_due(list: &[Entry], now: u64) -> Option<String> {
     let e = list.first()?;
     if e.tested_at == 0 || now.saturating_sub(e.tested_at) > 7 * 86_400 { Some(e.name.clone()) } else { None }

@@ -1,5 +1,4 @@
-// THE SETUP WIZARD WALK (Goliath, 2026-12-14: "Test the rest of the flow through to completion ... Think of it as a
-// human is doing this"). Drives ui/wizard.js in Chromium the way a person would, pressing its buttons with the mouse,
+// THE SETUP WIZARD WALK. Drives ui/wizard.js in Chromium the way a person would, pressing its buttons with the mouse,
 // against a stand-in for the app's commands that keeps state like the real one: Set it all up, Your Admin, AI helpers
 // (Connect, then Test), Put it on GitHub (repository, key, Send it up), GitHub settings (each one, Done, save all
 // four), to You are all set. Then the ways a person gets stuck at Send it up: a key that cannot see the repository, one

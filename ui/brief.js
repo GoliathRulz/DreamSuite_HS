@@ -1,6 +1,4 @@
-// MISSION BRIEFING (Goliath, 2026-12-13: "The human should be able to go to the Mission Briefing and see all the
-// summary release notes along with the details on how this release was validated and how it was QC checked in
-// business speak. Make these reports look cool like mission briefings for a space crew").
+// MISSION BRIEFING.
 // Flow: on start, read window.DS_BRIEFINGS (ui/briefings.js, packed from docs/briefings/ by tools/briefing-pack.mjs),
 // list the releases newest first and draw the picked one as a crew briefing. Text is drawn as text, never as HTML.
 // Works with: ui/briefings.js (the data), ui/app.js (the view and its title), app_info (this build's version, for the

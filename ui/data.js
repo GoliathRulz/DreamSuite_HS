@@ -1,14 +1,15 @@
-// DATA (Missions plan step 5, approved by Goliath 2026-12-13): what the mission on board keeps. The run book's counts
-// and a filtered, paged, read-only table of its runs; its backups, each with when it was made and its last test
-// restore, plus Back it up now, Test restore and Restore (into quarantine, with a 2FA Auth Code); and the app's own
-// data folder by name and size, never its contents. Clean up (2026-12-14) shows the newest tidy and runs one now.
-// Backup safety (2026-12-14): the second-drive copy, the weekly test and the recovery sheet (backup_safety, backup_sheet,
-// backup_mirror_pick, backup_mirror_off, backup_restore_typed); the shown key is cleared after two minutes. Live
-// site watch (2026-12-14): the address (mission_site_set), Watch it now / Stop (watch_start, watch_stop), the checks so
-// far and the last ten (watch_view, redrawn on watch-changed); a failing site offers Roll it back below.
-// Flow: load() asks data_view with the filter and draws; the backup buttons call backup_make, backup_test and
-// backup_restore and draw again; Clean up now calls cleanup_run; Roll it back calls rollback_list and rollback_start. Everything is written with textContent.
-// Works with: src-tauri/src/lib.rs (data_view, backup_*, cleanup_*, rollback_*), src-tauri/src/cleanup.rs, src-tauri/src/rollback.rs, src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
+// DATA: what the mission on board keeps. The run book's counts and a filtered, paged, read-only table of its runs; its
+// backups, each with when it was made and its last test restore, plus Back it up now, Test restore and Restore (into
+// quarantine, with a 2FA Auth Code); and the app's own data folder by name and size, never its contents. Clean up shows
+// the newest tidy and runs one now. Backup safety: the second-drive copy, the weekly test and the recovery sheet
+// (backup_safety, backup_sheet, backup_mirror_pick, backup_mirror_off, backup_restore_typed); the shown key is cleared
+// after two minutes. Live site watch: the address (mission_site_set), Watch it now / Stop (watch_start, watch_stop),
+// the checks so far and the last ten (watch_view, redrawn on watch-changed); a failing site offers Roll it back below.
+// Flow: load asks data_view with the filter and draws; the backup buttons call backup_make, backup_test and
+// backup_restore and draw again; Clean up now calls cleanup_run; Roll it back calls rollback_list and rollback_start.
+// Everything is written with textContent.
+// Works with: src-tauri/src/lib.rs (data_view, backup_*, cleanup_*, rollback_*), src-tauri/src/cleanup.rs,
+// src-tauri/src/rollback.rs, src-tauri/engine/data-view.mjs, src-tauri/src/backup.rs, ui/robot.js.
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

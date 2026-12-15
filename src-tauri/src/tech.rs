@@ -1,9 +1,9 @@
-//! The tech catalogue and the new-tech path (Missions plan step 3, approved by Goliath 2026-12-13). The catalogue is
-//! what DreamSuite runs or connects to today, one page each in src-tauri/tech/<id>.md, compiled into the app. New tech
-//! enters through one path: it is asked for with a reason, its page is drafted from what was asked, then the app checks
-//! it (licence approved by the Open Source Initiative, no known advisories for the pinned version on OSV, a threat
-//! model row in the mission that asked) and only then can the owner approve it with a 2FA Auth Code. Approved tech is
-//! kept in the app's data folder (tech/requests.json) and counts as catalogue for every mission's stack.
+//! The tech catalogue and the new-tech path. The catalogue is what DreamSuite runs or connects to today, one page each
+//! in src-tauri/tech/<id>.md, compiled into the app. New tech enters through one path: it is asked for with a reason,
+//! its page is drafted from what was asked, then the app checks it (licence approved by the Open Source Initiative, no
+//! known advisories for the pinned version on OSV, a threat model row in the mission that asked) and only then can the
+//! owner approve it with a 2FA Auth Code. Approved tech is kept in the app's data folder (tech/requests.json) and
+//! counts as catalogue for every mission's stack.
 //! Flow: lib.rs tech_view/tech_request/tech_check/tech_approve/tech_remove call here; the check's OSV call goes through
 //! security.rs; stack.rs asks `approved_ids` so approved tech can go on a card.
 //! Works with: stack.rs, missions.rs (who uses what), security.rs (OSV), ui/tech.js (the Catalogue screen).

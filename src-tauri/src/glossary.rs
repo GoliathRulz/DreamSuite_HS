@@ -1,12 +1,10 @@
-//! THE MISSION GLOSSARY (Goliath, 2026-12-14: "keep expanding a glossary.md ... a shared dictionary between agents and
-//! me ... part of Samantha's vocab and also part of the help. Expand it as things get built in the projects"). Each
-//! Mission keeps its own words in GLOSSARY.md at its top, under "## Words", one line a word: `- **Word**: meaning.`
-//! (the practice of Matt Pocock's grill-with-docs skill: tight meanings, written the moment they are settled). Agents
-//! add words by editing the file, as the Mission's AGENTS.md tells them; the owner adds, changes and removes them on
-//! the Rules screen. The rest of the file is kept word for word.
-//! Flow: lib.rs glossary_view -> parse(); glossary_save / glossary_remove -> check() -> render().
-//! Works with: lib.rs (glossary_view, glossary_save, glossary_remove), missions.rs (starter GLOSSARY.md),
-//! ui/app.js (This Mission's words), ui/samstage.js (Samantha answers from it).
+//! THE MISSION GLOSSARY. Each Mission keeps its own words in GLOSSARY.md at its top, under "## Words", one line a word:
+//! `- **Word**: meaning.` (the practice of Matt Pocock's grill-with-docs skill: tight meanings, written the moment they
+//! are settled). Agents add words by editing the file, as the Mission's AGENTS.md tells them; the owner adds, changes
+//! and removes them on the Rules screen. The rest of the file is kept word for word.
+//! Flow: lib.rs glossary_view -> parse; glossary_save / glossary_remove -> check -> render.
+//! Works with: lib.rs (glossary_view, glossary_save, glossary_remove), missions.rs (starter GLOSSARY.md), ui/app.js
+//! (This Mission's words), ui/samstage.js (Samantha answers from it).
 use serde::{Deserialize, Serialize};
 
 /// The glossary file at a Mission's top.

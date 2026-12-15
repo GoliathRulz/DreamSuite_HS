@@ -1,17 +1,16 @@
-//! The Amazing3D Studio as a local client (Goliath, 2026-12-13: "if they have Amazing3D installed ... that needs to
-//! be a client on the machine that they can go into ... operate and update locally like everything else ... Needs to
-//! have multi-monitor support"). The studio's own pages come from the app's checked kit: the signed, hash-checked
-//! Amazing3D release once one is installed (install.rs, the live kit), else the copy built into the app. They open in
-//! up to four windows of their own, each placed on any screen, served by the `a3d` address scheme from this module.
+//! The Amazing3D Studio as a local client. The studio's own pages come from the app's checked kit: the signed,
+//! hash-checked Amazing3D release once one is installed (install.rs, the live kit), else the copy built into the app.
+//! They open in up to four windows of their own, each placed on any screen, served by the `a3d` address scheme from
+//! this module.
 //!
-//! The rules are the kit Admin's (kit/admin/amazing3d-studio.mjs, studioRoute), ported to Rust so no server runs:
-//! the studio's code files by name only (studio/, help/, engine/, ground/ and five top files, known kinds only), the
+//! The rules are the kit Admin's (kit/admin/amazing3d-studio.mjs, studioRoute), ported to Rust so no server runs: the
+//! studio's code files by name only (studio/, help/, engine/, ground/ and five top files, known kinds only), the
 //! boarded mission's model library (an empty one when it has none), its models under assets/models/ and its walking
 //! surfaces under assets/amazing3d/surfaces/, each by a fixed pattern; GET and HEAD only; never `..`, never a link out
 //! of its folder. Read only: nothing here writes. The studio windows have no app permissions (no capability names
 //! them), so their pages cannot call any app command.
-//! Flow: lib.rs registers the scheme (serve) and the commands a3d_status, a3d_open, a3d_place; open() builds the
-//! address and the window label; route() answers one request.
+//! Flow: lib.rs registers the scheme (serve) and the commands a3d_status, a3d_open, a3d_place; open builds the address
+//! and the window label; route answers one request.
 //! Works with: lib.rs (the scheme, the commands, the lock hiding studio windows), install.rs (the live kit), ui/app.js
 //! (the Amazing3D Studio panel), kit/amazing3d/studio/.
 

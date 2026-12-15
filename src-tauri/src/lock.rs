@@ -1,10 +1,9 @@
-//! THE SCREEN LOCK (Goliath, 2026-12-11: "the option for a timeout lock screen that is dreamy that requires a PIN, 2FA
-//! or passcode to get in"; "30 min lock with no user input. It keeps running in the background though").
+//! THE SCREEN LOCK.
 //!
 //! Optional and off until the user sets a PIN or a passcode. Then the window locks after 30 minutes with no input (or
 //! at once from the toolbar), and the app also STARTS locked, so closing and reopening it is no way round. Locking
-//! stops nothing that runs: it hides the window's content and refuses every command that changes something until
-//! the lock is opened again.
+//! stops nothing that runs: it hides the window's content and refuses every command that changes something until the
+//! lock is opened again.
 //!
 //! Ways in: the PIN or passcode; the vault's authenticator code while the vault is open (the vault's secret is never
 //! copied out of the vault for this); or, if the PIN is forgotten, the vault's passphrase and a code.
@@ -22,7 +21,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
-/// Minutes with no input before the window locks (Goliath, 2026-12-11).
+/// Minutes with no input before the window locks.
 pub const IDLE_MIN: u64 = 30;
 const PIN_MIN: usize = 6;
 const PIN_MAX: usize = 12;

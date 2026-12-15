@@ -86,10 +86,9 @@ export async function set(s, { id, name, repo, archived }, ip) {
   return list(s);
 }
 
-// OWNER AND ADMINS (missions_make): deletes an ARCHIVED Mission for good (Goliath, 2026-12-15: "in some cases delete
-// them if they were done as a draft that is no longer needed"), with a fresh 2FA Auth Code and its name typed exactly.
-// Its people and devices lists, work items, timelines and briefs go with it in one transaction; the audit log keeps
-// that it happened and its name. Files and keys on the PCs are not touched.
+// OWNER AND ADMINS (missions_make): deletes an ARCHIVED Mission for good, with a fresh 2FA Auth Code and its name typed
+// exactly. Its people and devices lists, work items, timelines and briefs go with it in one transaction; the audit log
+// keeps that it happened and its name. Files and keys on the PCs are not touched.
 export async function remove(s, { id, name, code }, ip) {
   need(s, 'missions_make');
   const m = await q('SELECT id, name, archived FROM missions WHERE id = $1', [String(id || '')]);

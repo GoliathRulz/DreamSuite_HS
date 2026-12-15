@@ -1,8 +1,7 @@
-// THE HELPER ROBOT (Goliath, 2026-12-11: "a character that is a robot for robot related actions that comes in from
-// time to time. Also, animate him."). He shows up when the app does something by itself (installs an update, restarts
-// a service, scans, sets a project up), says one short line, and floats away. He also sits in the Updates card with a
-// thumbs up when everything is current. Pictures only (ui/bot/*.webp); no network, no data. Reduced motion: no float,
-// no slide, no blinking; he simply appears and goes.
+// THE HELPER ROBOT. He shows up when the app does something by itself (installs an update, restarts a service, scans,
+// sets a project up), says one short line, and floats away. He also sits in the Updates card with a thumbs up when
+// everything is current. Pictures only (ui/bot/*.webp); no network, no data. Reduced motion: no float, no slide, no
+// blinking; he simply appears and goes.
 // Flow: app.js, missions.js, comms.js, carriers.js, data.js and tech.js call come, sit and setPose; he flies in, says
 // one line with an optional chirp and flies away.
 // Works with: ui/app.js, ui/missions.js, ui/comms.js, ui/carriers.js, ui/data.js, ui/tech.js, ui/bot/ (his pictures).
@@ -96,9 +95,9 @@
     return f;
   }
 
-  // HIS VOICE (Goliath, 12-12: "cool robot talking sounds"): our own beeps and warbles, made each time from plain
-  // sine and triangle waves with quick pitch slides; nothing recorded, nothing copied. Settings: on or off and a
-  // volume (ds.set.botsound, ds.set.botvol). Quiet when the window is hidden.
+  // HIS VOICE: our own beeps and warbles, made each time from plain sine and triangle waves with quick pitch slides;
+  // nothing recorded, nothing copied. Settings: on or off and a volume (ds.set.botsound, ds.set.botvol). Quiet when the
+  // window is hidden.
   let ctx = null;
   const soundOn = () => { try { return localStorage.getItem('ds.set.botsound') !== '0'; } catch (e) { return true; } };
   const volume = () => { try { const v = Number(localStorage.getItem('ds.set.botvol')); return Number.isFinite(v) && localStorage.getItem('ds.set.botvol') !== null ? v / 100 : 0.35; } catch (e) { return 0.35; } };
@@ -129,11 +128,10 @@
     } catch (e) { /* no sound here: he stays quiet */ }
   }
 
-  // THE ROBOT'S GUIDES (Goliath, 2026-12-13: "this needs to be massively dumbed down... I don't even know what to put
-  // there myself. Have the robot explain stuff like this for the first time"). One plain explanation of one thing: what
-  // it is, why it matters, and numbered steps; a step may carry a button or a box so the work is done right in the
-  // guide. It opens by itself the first time its topic comes up (seen() / mark, kept in ds.guide.<topic>) and again
-  // from the "?" beside the thing. Nothing here calls the app: the caller puts its own buttons in the steps.
+  // THE ROBOT'S GUIDES. One plain explanation of one thing: what it is, why it matters, and numbered steps; a step may
+  // carry a button or a box so the work is done right in the guide. It opens by itself the first time its topic comes
+  // up (seen / mark, kept in ds.guide.<topic>) and again from the "?" beside the thing. Nothing here calls the app: the
+  // caller puts its own buttons in the steps.
   let open = null;
   // Whether the owner has already seen the guide for a topic.
   function seen(topic) { try { return localStorage.getItem('ds.guide.' + topic) === '1'; } catch (e) { return false; } }

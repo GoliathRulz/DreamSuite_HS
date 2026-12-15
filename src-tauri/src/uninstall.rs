@@ -1,14 +1,13 @@
-//! UNINSTALL (Goliath, 2026-12-12: "a proper uninstall procedure ... put the person's machine back to proper working
-//! order ... keep data, keep settings checkbox"). Two ways in, one cleaner:
+//! UNINSTALL. Two ways in, one cleaner:
 //!  - In the app: Menu, Uninstall, with Keep my data and Keep my settings checkboxes; the app cleans up, then starts
 //!    Windows' uninstaller for this install (passive) and closes.
 //!  - From Windows (Settings, Apps): the uninstaller's hook (windows/hooks.nsh) runs this app with `--uninstall-prep`
 //!    (disconnects every agent), asks the two questions, then runs `--uninstall-clean <keepdata> <keepsettings>`.
 //! Data = the key vault (vault.json, vault-quick.json), the agent audit log and the workspace folder. Settings = every
-//! other file in the app's data folders. Agent entries the app added are always removed: they would start a program
-//! that is gone. Nothing outside these places is touched.
-//! Flow: the Uninstall screen (or the installer's hook) removes the app's data folders, keeping data or settings if
-//! the boxes are ticked, then starts the Windows uninstaller.
+//!   other file in the app's data folders. Agent entries the app added are always removed: they would start a program
+//!   that is gone. Nothing outside these places is touched.
+//! Flow: the Uninstall screen (or the installer's hook) removes the app's data folders, keeping data or settings if the
+//!   boxes are ticked, then starts the Windows uninstaller.
 //! Works with: lib.rs (uninstall_*), windows/hooks.nsh.
 use crate::agentcfg;
 use crate::keyhand::IDENTIFIER;

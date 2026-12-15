@@ -1,18 +1,18 @@
-//! PUBLISH TO PUBLIC (Goliath, 2026-12-14): a Mission is built and proven in its private repository <name>_private,
-//! then one button sends a release to the public <name> as a new MAJOR version, shown as Deep Space after the Space
-//! Station on the line. Only a snapshot of the released commit goes public, as one commit; the private history never
-//! leaves. This file holds the checks and the git steps with no network: the public name, the next major version, the
-//! secrets scan of a whole commit or of a push, the open source licence check, and the snapshot push.
-//! Flow: lib.rs publish_check -> licence(), scan_tree(); publish_public -> the same checks -> push_snapshot() ->
-//! GitHub release; keyhand push_branch -> scan_push() before every push.
-//! Works with: lib.rs (publish_status, publish_check, publish_public, publish_open, push_scan), security.rs (shapes_in),
-//! keyhand.rs (run_child, branch_ok, scrub).
+//! PUBLISH TO PUBLIC: a Mission is built and proven in its private repository <name>_private, then one button sends a
+//! release to the public <name> as a new MAJOR version, shown as Deep Space after the Space Station on the line. Only a
+//! snapshot of the released commit goes public, as one commit; the private history never leaves. This file holds the
+//! checks and the git steps with no network: the public name, the next major version, the secrets scan of a whole
+//! commit or of a push, the open source licence check, and the snapshot push.
+//! Flow: lib.rs publish_check -> licence, scan_tree; publish_public -> the same checks -> push_snapshot -> GitHub
+//! release; keyhand push_branch -> scan_push before every push.
+//! Works with: lib.rs (publish_status, publish_check, publish_public, publish_open, push_scan), security.rs
+//! (shapes_in), keyhand.rs (run_child, branch_ok, scrub).
 use serde::Serialize;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The end every private Mission repository name carries (Goliath 2026-12-14, "_private").
+/// The end every private Mission repository name carries.
 pub const SUFFIX: &str = "_private";
 /// Files over this size are not read by the scans (build output, media).
 pub const FILE_MAX: u64 = 1_000_000;

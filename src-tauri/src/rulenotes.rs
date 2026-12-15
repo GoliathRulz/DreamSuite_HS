@@ -1,5 +1,5 @@
 //! THE RULES STUDIO (Phase 2; plan doc "Rules studio": browse the rules, send feedback on a rule to your AI, change a
-//! rule as a reviewed change; Goliath, 2026-12-10: "Loosen I agree requires approval").
+//! rule as a reviewed change).
 //!
 //! The kit is generated and checked file for file, so the app never edits a rule itself. The operator writes RULE
 //! NOTES into the mission instead: FEEDBACK (words for the AI about how it keeps a rule) or a CHANGE (new wording, with

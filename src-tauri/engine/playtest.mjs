@@ -1,7 +1,6 @@
-// playtest.mjs - DreamSuite's Play tester screen (Studio 2 step 4; Goliath, 2026-12-11: a live output screen of the
-// play tester's balancing and play test numbers, with 3D charts). Read only: the kit's own reader (admin/playtest.mjs)
-// reads the project's playtest-report/ (the runs, one run's numbers over time and findings, its pictures by number).
-// Compiled into the app; run with the bundled Node after the kit passes its manifest check:
+// playtest.mjs - DreamSuite's Play tester screen (Studio 2 step 4). Read only: the kit's own reader
+//   (admin/playtest.mjs) reads the project's playtest-report/ (the runs, one run's numbers over time and findings, its
+//   pictures by number). Compiled into the app; run with the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> view
 //   node --input-type=module -e <this file> <kit folder> <project folder> run <game> <run id>

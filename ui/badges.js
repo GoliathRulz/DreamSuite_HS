@@ -1,11 +1,9 @@
-// SECURITY BADGES (Goliath, 2026-12-12: "actually cool looking artistic badges at the bottom of the page in security
-// as a call out to what we do. Describe them in detail in the help and have Samantha read them out ... as well as put
-// them in the search / natural language query process"). Written once here; help.html's "Security badges" section
-// carries the same words (a test in manifest.rs holds them equal), so Samantha reads the recorded clips, Ctrl K finds
-// them and her answers quote them. Every line is true of this app as built; none names an internal detail beyond
-// what the open source code already shows.
-// Flow: draw() puts the badges on the Security wall; a press shows the badge in Samantha's chat; search finds
-// them by their words.
+// SECURITY BADGES. Written once here; help.html's "Security badges" section carries the same words (a test in
+// manifest.rs holds them equal), so Samantha reads the recorded clips, Ctrl K finds them and her answers quote them.
+// Every line is true of this app as built; none names an internal detail beyond what the open source code already
+// shows.
+// Flow: draw puts the badges on the Security wall; a press shows the badge in Samantha's chat; search finds them by
+// their words.
 // Works with: ui/help.html (Security badges), ui/samstage.js (present), ui/app.js.
 'use strict';
 (() => {
@@ -84,8 +82,7 @@
     svg.append(sv('path', { d: 'M40 40 Q80 16 120 40', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round', class: 'medal__shine' }));
     return svg;
   }
-  // Pressing a badge (Goliath, 2026-12-12: "say what the badge is and then what that area of security does", and "the
-  // badge also show up in Chat"): its words under the wall, and Samantha shows the badge in her chat and reads it all.
+  // Pressing a badge: its words under the wall, and Samantha shows the badge in her chat and reads it all.
   function show(b, from) {
     const box = document.getElementById('badge-say'); if (!box) return;
     box.hidden = false; box.replaceChildren();
@@ -98,8 +95,8 @@
   // The badge drawn again for her chat, with gradient names of its own so it never leans on the wall's copy.
   let drawn = 0;
   window.DS_BADGE_ART = (id) => { const b = B.find((x) => x.id === id); return b ? medal(b, 'c' + (drawn++) + '-') : null; };
-  // ALWAYS ONE ROW, OR EVEN ROWS (Goliath, 2026-12-12: "all badges to always fit on one row; or even out on two rows if
-  // needed"): as few rows as fit at a badge's smallest readable width, with the badges shared evenly between them.
+  // ALWAYS ONE ROW, OR EVEN ROWS: as few rows as fit at a badge's smallest readable width, with the badges shared
+  // evenly between them.
   const MIN_W = 96; const GAP = 10;
   // Picks the fewest even rows of badges that fit the wall.
   function fit() {

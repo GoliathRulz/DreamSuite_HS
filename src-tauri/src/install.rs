@@ -1,18 +1,18 @@
-//! Install now (Goliath, 2026-12-11; signed lists picked on his card the same day): downloads a newer Amazing3D or
-//! rules package release from its fixed public repository and installs it only when
+//! Install now (signed lists picked on his card the same day): downloads a newer Amazing3D or rules package release
+//! from its fixed public repository and installs it only when
 //! 1. `SHA256SUMS` carries a minisign signature from the owner's key (`updates::UPDATE_PUBKEY`), checked first;
 //! 2. the tag's source archive unpacks to plain files and folders only (no links, no path leaving the folder);
 //! 3. every unpacked file but `SHA256SUMS` is listed and matches, and every listed file is there.
 //!
-//! Installed copies live in the app's data folder, `content/<id>/<version>/`, with `CURRENT` naming the one in use;
-//! the copy before it is kept for roll back, older ones are removed.
+//! Installed copies live in the app's data folder, `content/<id>/<version>/`, with `CURRENT` naming the one in use; the
+//! copy before it is kept for roll back, older ones are removed.
 //!
-//! Amazing3D then runs from a "live kit": the bundled kit with `amazing3d/` (and its LICENSE and NOTICE) taken from
-//! the installed release. The app checks the live kit fully the first time it is used in a run (signature again,
-//! every Amazing3D file against the signed list, every other file against the bundled kit's own manifest) and falls
-//! back to the bundled kit on any failure.
-//! Flow: download SHA256SUMS and its signature, check the signature, download the archive, unpack it into a new
-//! version folder, check every file against the signed list, then flip CURRENT and keep PREVIOUS for roll back.
+//! Amazing3D then runs from a "live kit": the bundled kit with `amazing3d/` (and its LICENSE and NOTICE) taken from the
+//! installed release. The app checks the live kit fully the first time it is used in a run (signature again, every
+//! Amazing3D file against the signed list, every other file against the bundled kit's own manifest) and falls back to
+//! the bundled kit on any failure.
+//! Flow: download SHA256SUMS and its signature, check the signature, download the archive, unpack it into a new version
+//! folder, check every file against the signed list, then flip CURRENT and keep PREVIOUS for roll back.
 //! Works with: updates.rs (sources, key, versions), lib.rs (updates_* commands), manifest.rs (kit checks).
 
 use crate::manifest;
@@ -178,9 +178,9 @@ pub fn previous(store: &Path, id: &str) -> Option<String> {
     updates::Version::parse(v.trim()).map(|v| v.to_string())
 }
 
-/// ROLL BACK (Goliath's list, 2026-12-12): puts the kept copy back in use. It is checked again first, as at install
-/// (its signed list's signature, then every file), so a copy changed on disk is never put back. The two swap, so a
-/// second roll back returns to the newer one. Returns (from, to).
+/// ROLL BACK: puts the kept copy back in use. It is checked again first, as at install (its signed list's signature,
+/// then every file), so a copy changed on disk is never put back. The two swap, so a second roll back returns to the
+/// newer one. Returns (from, to).
 pub fn roll_back(store: &Path, id: &str, pubkey: &str) -> Result<(String, String), String> {
     let dir = store.join(id);
     let cur = current(store, id).ok_or("nothing is installed to roll back from")?;
@@ -274,7 +274,7 @@ pub const STALE: &str = "the live kit was built on another kit";
 /// check_live's answer when the built-in kit already carries an Amazing3D as new as the installed one.
 pub const SUPERSEDED: &str = "the bundled Amazing3D is as new";
 
-/// What happened to the live kit after an app update (Goliath, 2026-12-13: a red Fail after updating the app).
+/// What happened to the live kit after an app update.
 pub enum Refresh { Fine(PathBuf), Rebuilt(PathBuf), Superseded }
 
 /// Runs check_live, and when the live kit only went stale because the app brought a newer built-in kit, rebuilds it

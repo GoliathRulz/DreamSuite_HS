@@ -1,17 +1,16 @@
-//! SEVERAL DEVICES, ONE ADMIN (Goliath, 2026-12-15: "build out the multi-device features and get them live"; plan
-//! "PC first, web Admin when ready", approved 2026-12-15). This DreamSuite links to the owner's web Admin by dialing
+//! SEVERAL DEVICES, ONE ADMIN. This DreamSuite links to the owner's web Admin by dialing
 //! OUT to it: it opens every connection itself and keeps none open to the internet, so nothing can reach into the PC.
 //! Pairing: the owner makes a one-use pairing code on the web Admin's Devices page; here the owner types the Admin's
-//! address, a device name, that code and THIS vault's 2FA Auth Code. The app makes its own Ed25519 signing key (kept
-//! in the vault, as DREAMSUITE_LINK_KEY), sends only the public half, signed, and saves the address and device id in
+//! address, a device name, that code and THIS vault's 2FA Auth Code. The app makes its own Ed25519 signing key (kept in
+//! the vault, as DREAMSUITE_LINK_KEY), sends only the public half, signed, and saves the address and device id in
 //! web-link.json (no secret in it). From then on every call is signed, numbered and time-stamped (web/server/lib/
 //! link.mjs checks all three), and a job the web asks for runs only after this vault takes the 2FA Auth Code the owner
 //! typed on the web for this device; the job itself is one of the app's own fixed key actions (keyhand.rs).
-//! Flow: lib.rs link_pair / link_forget / link_status, and link_loop (started at launch) calls sync() every time the
-//! web answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results.
-//! Who's on what and briefs (1.4.0): each sync also says which branch is open and whether it is pushed (Work), takes
-//! the open Mission's brief when it changed (kept in briefs/<card id>.json for the mission_brief tool) and carries one
-//! brief suggestion an agent made (suggest_brief), which waits on the web for a person's yes.
+//! Flow: lib.rs link_pair / link_forget / link_status, and link_loop (started at launch) calls sync every time the web
+//! answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results. Who's on what
+//! and briefs (1.4.0): each sync also says which branch is open and whether it is pushed (Work), takes the open
+//! Mission's brief when it changed (kept in briefs/<card id>.json for the mission_brief tool) and carries one brief
+//! suggestion an agent made (suggest_brief), which waits on the web for a person's yes.
 //! Works with: lib.rs (commands, link_loop), vault.rs (DREAMSUITE_LINK_KEY), keyhand.rs (the job list), watch.rs
 //! (web_origin), web/server/lib/link.mjs (the other end; its test signs the same text), ui/link.js (the card).
 use serde::{Deserialize, Serialize};

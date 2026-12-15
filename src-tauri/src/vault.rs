@@ -10,8 +10,8 @@
 //! the authenticator code guards the app's doors (opening the vault, saving or removing a key, and every sensitive step
 //! later phases add). Codes are never accepted twice. After 3 wrong tries each new try waits longer (up to 5 minutes).
 //! An open vault locks itself after 15 minutes without use. Keys and the derived key are wiped from memory on lock.
-//! Flow: lib.rs vault_* commands call status, create, unlock, set, remove and lock here; every change seals the whole file
-//! again with a fresh nonce; keyhand.rs borrows one key at a time for one agent action.
+//! Flow: lib.rs vault_* commands call status, create, unlock, set, remove and lock here; every change seals the whole
+//! file again with a fresh nonce; keyhand.rs borrows one key at a time for one agent action.
 //! Works with: lib.rs (commands), totp.rs (2FA codes), quick.rs (Windows Hello unlock), keyhand.rs (agent actions).
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
@@ -41,14 +41,13 @@ struct File { format: String, v: u32, kdf: Kdf, salt: String, nonce: String, ct:
 
 #[derive(Serialize, Deserialize, Default)]
 struct Data { totp: String, totp_last: Option<u64>, keys: BTreeMap<String, String>,
-    /// SHA-256 of each unused recovery code (Goliath, 2026-12-12: "a way to re-establish 2FA if something broke").
+    /// SHA-256 of each unused recovery code.
     #[serde(default)] recovery: Vec<String>,
     /// The key that seals this workspace's backups (backup.rs), hex; made on the first backup, never shown.
     #[serde(default)] backup: String,
-    /// THE ADMIN'S OWNER, made by the app (Goliath, card 2026-12-13 "Yes, app makes it (vault-guarded)"): per project
-    /// folder, the owner's name, password and authenticator secret. Only here, so signing the Admin in takes the vault
-    /// open, which takes the owner's 2FA Auth Code plus the passphrase or Windows Hello. Never a command the window
-    /// can call.
+    /// THE ADMIN'S OWNER, made by the app: per project folder, the owner's name, password and authenticator secret.
+    /// Only here, so signing the Admin in takes the vault open, which takes the owner's 2FA Auth Code plus the
+    /// passphrase or Windows Hello. Never a command the window can call.
     #[serde(default)] admins: BTreeMap<String, AdminOwner> }
 
 /// One Admin owner the app made and signs in with.
@@ -107,10 +106,10 @@ fn now_unix() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as
 /// Milliseconds since 1970: the saved end of a wait, so a wait of one second is never lost to rounding on a restart.
 fn now_ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
 
-/// A new passphrase (Goliath, 2026-12-12: "a way to prevent from the weird special character from being allowed"):
-/// 12 to 256 characters a standard keyboard types the same way everywhere: letters A to Z, digits, spaces and the
-/// printable ASCII symbols. Accented letters, emoji, curly quotes and invisible characters are refused, and so are
-/// spaces at either end (easy to add or lose without seeing it). Opening an older vault still takes what it was made with.
+/// A new passphrase: 12 to 256 characters a standard keyboard types the same way everywhere: letters A to Z, digits,
+/// spaces and the printable ASCII symbols. Accented letters, emoji, curly quotes and invisible characters are refused,
+/// and so are spaces at either end (easy to add or lose without seeing it). Opening an older vault still takes what it
+/// was made with.
 pub fn pass_ok(pass: &str) -> Result<(), String> {
     let n = pass.chars().count();
     if n < PASS_MIN { return Err(format!("Use a passphrase of at least {PASS_MIN} characters.")); }
@@ -427,8 +426,7 @@ impl Vault {
         if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(f) { let _ = writeln!(h, "{line}"); }
     }
 
-    /// Counts a refused 2FA Auth Code as a failed try and says why: a code already used gets its own message (the
-    /// owner, 2026-12-13, hit "That did not match" with the right code after using it a moment before).
+    /// Counts a refused 2FA Auth Code as a failed try and says why: a code already used gets its own message.
     fn code_refused(&mut self, secret: &[u8], code: &str, last: Option<u64>) -> String {
         let msg = self.failed();
         if totp::was_used(secret, code, now_unix(), last) {

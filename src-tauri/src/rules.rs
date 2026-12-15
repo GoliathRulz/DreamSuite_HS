@@ -1,17 +1,15 @@
-//! The kit's rules for the dashboard's Rules panel (2026-12-11, Goliath: "the right side ... give it some purpose").
-//! Read from the bundled kit's LESSONS.md (its areas and every rule's id and title) and the "Before you call it done"
-//! checklist, only after the whole kit passes its manifest check. Read only: changing a rule is the Rules studio's job
-//! (Phase 2), as a reviewed change.
-//! Flow: kit_rules in lib.rs reads the checked kit's LESSONS.md here and returns areas, rules and the done list for
-//! the Rules screen.
-//! THE MISSION'S OWN RULES (Goliath, 2026-12-14: "there's core rules that are part of RHE that come down from RHE, and
-//! then there's rules that are specific for the project ... folks can easily get to their rules for their project and
-//! manipulate them ... see them and search them and filter them"). The kit already keeps the two layers: the core in
-//! harness/LESSONS.md (here, the app's checked kit), the Mission's own in PROJECT-LESSONS.md at the Mission's top,
-//! under "## Rules", which a kit upgrade never touches. mission_parse/mission_render read and rewrite only that
-//! section, one rule a line ("- **APP-1. Title.** words"); a rule that changes a core rule says so first
-//! ("(Changes core rule W-3.)"), and saving or removing one of those takes the owner's 2FA Auth Code (lib.rs).
-//! Works with: lib.rs (kit_rules, mission_rules, mission_rule_save, mission_rule_remove), manifest.rs, ui/app.js (Rules).
+//! The kit's rules for the dashboard's Rules panel. Read from the bundled kit's LESSONS.md (its areas and every rule's
+//! id and title) and the "Before you call it done" checklist, only after the whole kit passes its manifest check. Read
+//! only: changing a rule is the Rules studio's job (Phase 2), as a reviewed change.
+//! Flow: kit_rules in lib.rs reads the checked kit's LESSONS.md here and returns areas, rules and the done list for the
+//! Rules screen.
+//! THE MISSION'S OWN RULES. The kit already keeps the two layers: the core in harness/LESSONS.md (here, the app's
+//! checked kit), the Mission's own in PROJECT-LESSONS.md at the Mission's top, under "## Rules", which a kit upgrade
+//! never touches. mission_parse/mission_render read and rewrite only that section, one rule a line ("- **APP-1.
+//! Title.** words"); a rule that changes a core rule says so first ("(Changes core rule W-3.)"), and saving or removing
+//! one of those takes the owner's 2FA Auth Code (lib.rs).
+//! Works with: lib.rs (kit_rules, mission_rules, mission_rule_save, mission_rule_remove), manifest.rs, ui/app.js
+//! (Rules).
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -112,7 +110,7 @@ pub struct MissionRule {
     /// The core rule id this one changes for this Mission, if any.
     #[serde(default)]
     pub overrides: Option<String>,
-    /// What holds a push for this rule, kept as a Reactor row (rules enforced, Goliath 2026-12-14). None = words only.
+    /// What holds a push for this rule, kept as a Reactor row. None = words only.
     #[serde(default)]
     pub check: Option<MissionCheck>,
 }

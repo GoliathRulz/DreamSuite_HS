@@ -1,7 +1,7 @@
-//! Move to a new PC (Goliath, 2026-12-14, "Do them all"): one sealed file carries the key vault (still sealed by its
-//! own passphrase), the portable settings, the audit log, the 2FA record and the newest sealed backup of every Mission.
-//! The whole file is sealed again under a move passphrase the owner types for this move (Argon2id, then AES-256-GCM
-//! in 64 KiB chunks, backup.rs Sealer), so a copy on a USB stick or in a cloud folder shows nothing.
+//! Move to a new PC: one sealed file carries the key vault (still sealed by its own passphrase), the portable settings,
+//! the audit log, the 2FA record and the newest sealed backup of every Mission. The whole file is sealed again under a
+//! move passphrase the owner types for this move (Argon2id, then AES-256-GCM in 64 KiB chunks, backup.rs Sealer), so a
+//! copy on a USB stick or in a cloud folder shows nothing.
 //! Flow: lib.rs move_export makes fresh backups, calls `pack`; on the new PC, lib.rs move_import (fresh install only:
 //! refused when a vault exists) calls `unpack` into the app data folder and moved-in/<id>/, then move_missions_in
 //! brings each Mission into projects/<id> once the vault is open (backup.rs move_in).

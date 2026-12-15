@@ -1,7 +1,4 @@
-//! TECH WATCH (Goliath, 2026-12-14: "Check routinely for updates for any technology built into the harness and put
-//! any updates in the update available list for the user to click on and approve", and "ensure that any core
-//! technology that could serve as a security vulnerability that is out of date is updated as a requirement"; the
-//! sources must be "credible open source listings that are documented in the help section").
+//! TECH WATCH (the sources must be "credible open source listings that are documented in the help section").
 //!
 //! Beside the app, Amazing3D and the rules (updates.rs), two included technologies are watched:
 //! - Node.js, bundled with the app (pinned in tools/fetch-node.mjs). Source: nodejs.org's own release list
@@ -13,7 +10,7 @@
 //!   version. Offered with an Update button (`rustup update stable`).
 //! Security advisories for the app's own packages come from OSV.dev (security.rs).
 //!
-//! Flow: lib.rs updates_check and the 6-hourly self-patch call items() and add them to the Updates list.
+//! Flow: lib.rs updates_check and the 6-hourly self-patch call items and add them to the Updates list.
 //! Works with: updates.rs (Item, Version, get_bytes, client), lib.rs, ui/app.js (the Updates card), ui/help.html.
 
 use crate::updates::{Item, Version};
@@ -50,7 +47,7 @@ pub fn node_item(have: Version, newest: Option<Version>, security: Option<Versio
     }
 }
 
-/// Reads the version from `cargo --version` ("cargo 1.92.0 (abc 2026-11-01)").
+/// Reads the version from `cargo --version`.
 pub fn cargo_semver(line: &str) -> Option<Version> { line.split_whitespace().nth(1).and_then(Version::parse) }
 
 /// The stable Rust version in the channel manifest: the `version` line under `[pkg.rust]` ("1.100.1 (hash date)").

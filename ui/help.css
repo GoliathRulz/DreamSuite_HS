@@ -1,4 +1,4 @@
-/* The help page (2026-12-11, help.html). Shares app.css's colours and backdrop; words sit on solid panels. */
+/* The help page. Shares app.css's colours and backdrop; words sit on solid panels. */
 .help-body { padding-bottom: 48px; }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
 /* Back stays on screen at any scroll. */

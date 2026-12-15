@@ -1,20 +1,21 @@
-//! CREW, STEP 1 (Goliath's card pick 2026-12-14, "Approve, build step 1", plan https://claude.ai/artifact/73kTkMxqrD5yvrkZv6uDGn):
-//! each Mission names which AI agent does each role, and the owner can run one Team board item with that role's agent,
-//! one job at a time, behind a 2FA Auth Code. DreamSuite starts the agent's OWN program, installed and signed in by
-//! the owner (it never sees or keeps an AI login: Anthropic's terms forbid an app collecting Claude logins), in the
-//! Mission folder, on a branch `crew/<item>`, with fixed, tight settings from each maker's docs (checked 2026-12-14):
-//! Claude Code `claude -p` with `--permission-mode dontAsk`, a short `--allowedTools` list and `--permission-prompts
-//! none`; Codex `codex exec` with a named `--sandbox` (read-only or workspace-write, never danger-full-access);
-//! Antigravity `agy -p` with `--sandbox` and `--mode accept-edits` or `plan`; LM Studio (it serves a model, it is not
-//! a coding agent) only reviews: its local `/api/v1/chat` gets the task and the branch's diff, with no tools.
-//! Nothing from the page or the board reaches a command line: the task goes into `.dreamsuite/crew-task.md` (kept out
-//! of git through `.git/info/exclude`, as are the last answer and the job record), and the program gets one fixed sentence that points at it. Claude Code's
-//! unattended mode runs a folder's own hooks and MCP servers with no trust prompt, so `guard` refuses a folder whose
+//! CREW, STEP 1: each Mission names which AI agent does each role, and the owner can run one Team board item with that
+//! role's agent, one job at a time, behind a 2FA Auth Code. DreamSuite starts the agent's OWN program, installed and
+//! signed in by the owner (it never sees or keeps an AI login: Anthropic's terms forbid an app collecting Claude
+//! logins), in the Mission folder, on a branch `crew/<item>`, with fixed, tight settings from each maker's docs
+//! (checked 2026-12-14): Claude Code `claude -p` with `--permission-mode dontAsk`, a short `--allowedTools` list and
+//! `--permission-prompts none`; Codex `codex exec` with a named `--sandbox` (read-only or workspace-write, never
+//! danger-full-access); Antigravity `agy -p` with `--sandbox` and `--mode accept-edits` or `plan`; LM Studio (it serves
+//! a model, it is not a coding agent) only reviews: its local `/api/v1/chat` gets the task and the branch's diff, with
+//! no tools. Nothing from the page or the board reaches a command line: the task goes into `.dreamsuite/crew-task.md`
+//! (kept out of git through `.git/info/exclude`, as are the last answer and the job record), and the program gets one
+//! fixed sentence that points at it. Claude Code's unattended mode runs a folder's own hooks and MCP servers with no
+//! trust prompt, so `guard` refuses a folder whose
 //! `.claude/settings*.json` holds anything but deny or ask rules, or that has `.mcp.json`, `.codex/` or `.gemini/`.
-//! After the agent, the app itself runs the Mission's harness check (build and test roles), puts the folder back on
-//! the branch it was on when it can, and reports on the board item.
+//! After the agent, the app itself runs the Mission's harness check (build and test roles), puts the folder back on the
+//! branch it was on when it can, and reports on the board item.
 //! Flow: lib.rs crew_view / crew_set / crew_run / crew_stop call here; crew_run checks the code and the board item,
-//! then `prepare`, `command`, `run_job`, `finish` run on a thread; every job is one line in `.dreamsuite/crew-jobs.jsonl`.
+//! then `prepare`, `command`, `run_job`, `finish` run on a thread; every job is one line in
+//! `.dreamsuite/crew-jobs.jsonl`.
 //! Works with: lib.rs (the commands, the board answers), missions.rs (Card.crew, set_crew), engine.rs (node_path,
 //! KEEP_ENV), security.rs (shapes_in), ui/crew.js (the Crew tab and the Run with the crew box), docs/THREAT-MODEL.md.
 
@@ -94,9 +95,8 @@ pub fn guard(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Cargo's own commands a build or test job may run in a Rust Mission (Goliath, 2026-12-14: Cargo "integrated into the
-/// flow and Agents' tools where needed"). Each builds, checks, tests, formats or lints the Mission's code; none
-/// installs or publishes (no cargo install, publish, login or run of another program).
+/// Cargo's own commands a build or test job may run in a Rust Mission. Each builds, checks, tests, formats or lints the
+/// Mission's code; none installs or publishes (no cargo install, publish, login or run of another program).
 pub const CARGO_TOOLS: &str = ",Bash(cargo build *),Bash(cargo check *),Bash(cargo test *),Bash(cargo fmt *),Bash(cargo clippy *)";
 
 /// True when the Mission is a Rust project: a Cargo.toml at its top or in src-tauri/.

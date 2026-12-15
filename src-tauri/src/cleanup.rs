@@ -1,14 +1,13 @@
-//! CLEANUP (Goliath, 2026-12-14: "properly cleaning up after everything's been committed", plan step 2, approved by
-//! card "Approve, build in this order"). The app tidies the Mission on board by itself, every 6 hours with the security
-//! scan, and on the Data screen's Clean up now button:
+//! CLEANUP. The app tidies the Mission on board by itself, every 6 hours with the security scan, and on the Data
+//!   screen's Clean up now button:
 //! - temp folders a killed check run left in the computer's temp folder (the kit's harness-run-* and harness-index-*,
 //!   kit bin/precheck.mjs), once nothing in them changed for a day;
-//! - local branches already merged into the Mission's main branch (crew/ branches included): `git branch -d`, which
-//!   git refuses for anything not merged, so no work is lost; the default branch and the branch checked out stay;
-//! - Rust build output (target/ beside a Cargo.toml) over 10 GB, which Cargo builds again when needed.
-//! Unmerged branches untouched for 30 days are listed, never deleted. The kit tidies its own logs (14 days) at every
-//! run. The disk floor: under 5% free on the workspace drive, new runs and crew jobs are held (`floor`).
-//! Flow: lib.rs cleanup_run / the watcher calls run(); run() calls sweep_temp, merged + delete, and targets.
+//! - local branches already merged into the Mission's main branch (crew/ branches included): `git branch -d`, which git
+//!   refuses for anything not merged, so no work is lost; the default branch and the branch checked out stay;
+//! - Rust build output (target/ beside a Cargo.toml) over 10 GB, which Cargo builds again when needed. Unmerged
+//!   branches untouched for 30 days are listed, never deleted. The kit tidies its own logs (14 days) at every run. The
+//!   disk floor: under 5% free on the workspace drive, new runs and crew jobs are held (`floor`).
+//! Flow: lib.rs cleanup_run / the watcher calls run; run calls sweep_temp, merged + delete, and targets.
 //! Works with: lib.rs (cleanup_run, cleanup_view, disk_floor), crew.rs (git, base_branch), machine.rs (Drive levels).
 use serde::Serialize;
 use std::fs;
