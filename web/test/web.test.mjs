@@ -103,7 +103,7 @@ test('the web edition, end to end', { skip }, async () => {
     // Files, Admin only: "/" opens the Admin suite's Home; from ui/ only what its pages share with the app.
     const home = await fetch(origin + '/', { redirect: 'manual' });
     assert.equal(home.status, 302); assert.equal(home.headers.get('location'), '/web/home.html');
-    for (const p of ['/web/home.html', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
+    for (const p of ['/web/home.html', '/web/account.html', '/web/account.js', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
     for (const p of ['/index.html', '/help.html', '/app.js', '/missions.js', '/vendor/', '/sam/../app.js', '/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p, { redirect: 'manual' })).status === 200, false, p);
     for (const p of ['/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p)).status, 404, p);
   } finally {
@@ -255,6 +255,88 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     assert.match(audit, /device linked/); assert.ok(!audit.includes('654321'), 'no code in the audit log');
   } finally {
     await admin.end();
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+test('people, your account and a lost authenticator', { skip }, async () => {
+  const pg = (await import('pg')).default;
+  const admin = new pg.Client({ connectionString: DB }); await admin.connect();
+  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await admin.end();
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const origin = 'http://localhost:' + port;
+  let setupCode = '';
+  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const { start } = await import('../server/server.mjs');
+  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  console.log = log;
+  // Two browsers: the owner's and the member's, each with its own cookie.
+  const browser = () => {
+    const b = { cookie: '', csrf: '' };
+    b.call = async (p, body) => {
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin }; if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+      const sc = r.headers.get('set-cookie'); if (sc) b.cookie = sc.split(';')[0];
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    b.state = async () => { const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json(); b.csrf = s.csrf || ''; return s; };
+    b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
+    return b;
+  };
+  // Waits for the start of the next 30-second code window, so each step gets codes it has not used yet.
+  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+  const own = browser(); const sam = browser();
+  try {
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
+    assert.equal((await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    await own.state();
+    const link = (await own.inv('web_invite', { code: totp(en.secret, 0) })).json.value.link;
+    const en2 = (await sam.call('/api/invite/start', { invite: link.split('#')[1], name: 'sam', pass: 'another long passphrase' })).json;
+    assert.equal((await sam.call('/api/enrol/confirm', { pending: en2.pending, code: totp(en2.secret, -1) })).status, 200);
+    await sam.state();
+    // People: the owner sees everyone and the open invites; a member cannot list or remove anyone.
+    let pp = (await own.inv('web_people')).json.value;
+    assert.deepEqual(pp.people.map((p) => [p.name, p.role, p.on]), [['owner', 'owner', true], ['sam', 'member', true]]);
+    assert.equal(pp.invites, 0);
+    assert.equal((await sam.inv('web_people')).status, 403);
+    const samId = pp.people[1].id; const ownerId = pp.people[0].id;
+    assert.equal((await own.inv('web_person_set', { id: ownerId, removed: true, code: totp(en.secret, 1) })).status, 400, 'the owner cannot be removed');
+    assert.equal((await own.inv('web_person_set', { id: samId, removed: true, code: '000000' })).status, 400, 'a fresh code is needed');
+    pp = (await own.inv('web_person_set', { id: samId, removed: true, code: totp(en.secret, 1) })).json.value;
+    assert.equal(pp.people[1].removed, true);
+    assert.equal((await sam.state()).signedIn, false, 'a removed member is signed out at once');
+    await nextWindow();
+    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(en2.secret, 0) })).status, 401, 'and cannot sign in');
+    pp = (await own.inv('web_person_set', { id: samId, removed: false, code: totp(en.secret, 1) })).json.value;
+    assert.equal(pp.people[1].removed, false);
+    const audit = (await own.inv('web_audit')).json.value;
+    assert.ok(audit.some((r) => r.what === 'person removed' && r.name === 'owner'), 'the audit log names who did it');
+    // A lost authenticator: passphrase plus one recovery code sets up a new one; the old one and that code stop working.
+    assert.equal((await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: 'AAAA-BBBB-CCCC' })).status, 401);
+    const re = (await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: en2.recovery[0] })).json;
+    assert.ok(re.pending && re.secret !== en2.secret && re.recovery.length === 10, JSON.stringify(re));
+    assert.equal((await sam.call('/api/enrol/confirm', { pending: re.pending, code: totp(re.secret, -1) })).status, 200);
+    assert.equal((await sam.state()).signedIn, true);
+    assert.equal((await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: en2.recovery[1] })).status, 401, 'the old recovery codes stop working');
+    // Your account: codes left, a new passphrase (other sign-ins close), Sign out everywhere.
+    assert.equal((await sam.inv('web_account')).json.value.recovery_left, 10);
+    assert.equal((await sam.inv('web_pass_change', { old: 'wrong passphrase here', pass: 'a brand new passphrase', code: totp(re.secret, 0) })).status, 400);
+    const pc = await sam.inv('web_pass_change', { old: 'another long passphrase', pass: 'a brand new passphrase', code: totp(re.secret, 0) });
+    assert.equal(pc.status, 200, JSON.stringify(pc.json));
+    const nr = await sam.inv('web_recovery_new', { code: totp(re.secret, 1) });
+    assert.equal(nr.json.value.recovery.length, 10);
+    assert.equal((await sam.inv('web_signout_all')).status, 200);
+    assert.equal((await sam.state()).signedIn, false);
+    await nextWindow();
+    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(re.secret, 0) })).status, 401, 'the old passphrase is gone');
+    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'a brand new passphrase', code: totp(re.secret, 1) })).status, 200);
+    // A set-up ends after five wrong codes, so nobody can keep guessing.
+    const re2 = (await sam.call('/api/recover/start', { name: 'sam', pass: 'a brand new passphrase', recovery: nr.json.value.recovery[0] })).json;
+    for (let i = 0; i < 4; i++) assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 401);
+    assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 410);
+  } finally {
     await new Promise((r) => srv.close(r));
     fs.rmSync(data, { recursive: true, force: true });
   }

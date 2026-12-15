@@ -24,6 +24,7 @@ His four picks were:
 - [Install by hand](#install-by-hand)
 - [First start: the owner account](#first-start-the-owner-account)
 - [Inviting people](#inviting-people)
+- [Your account](#your-account)
 - [Several devices, one Admin](#several-devices-one-admin)
 - [Settings](#settings)
 - [Security](#security)
@@ -147,8 +148,24 @@ disk with Argon2id and AES-256-GCM, as on desktop.
 ## Inviting people
 
 The owner makes invite links on the **People** page (`/web/team.html`): type a fresh 2FA Auth Code and press
-**Make an invite link**, then send the link to the person yourself. The same page shows the newest audit rows. Each link works **once**, for **72 hours**, and the person picks their own name, passphrase and
+**Make an invite link**, then send the link to the person yourself. Each link works **once**, for **72 hours**, and the person picks their own name, passphrase and
 authenticator. Members have their own vault and cannot read the audit log.
+
+The same page lists **everyone** with an account: whether they are signed in now and when they last signed in. The
+owner **removes** a member with a fresh 2FA Auth Code (they are signed out at once and cannot sign in again) or lets
+them back in the same way, and can **cancel every open invite link**. The audit log shows who did each thing and the
+address it came from.
+
+## Your account
+
+Everyone signed in has an **Account** page (`/web/account.html`): recovery codes left, **Make new recovery codes**
+(the old ones stop working), **Change passphrase** (the current one plus a fresh code; your other sign-ins close) and
+**Sign out everywhere**.
+
+**Lost your authenticator app?** On the sign-in page, press **Lost your authenticator app?**, type your name, your
+passphrase and one of your recovery codes, and scan the new code with your new app. Each recovery code works once; the
+old authenticator entry stops working, every open sign-in of yours closes, and you get ten new recovery codes. Five
+wrong codes end a set-up, so it cannot be guessed.
 
 ## Several devices, one Admin
 
@@ -221,8 +238,14 @@ loosened to make it fit. Every row is in [THREAT-MODEL.md](THREAT-MODEL.md).
   to 15 minutes. The count is kept in PostgreSQL, so a restart does not reset it. Every refusal reads the same,
   whether the name exists or not.
 - **Sessions.** The cookie is HttpOnly and SameSite=Strict, and on HTTPS it is Secure with the `__Host-` prefix. Only its
-  SHA-256 is stored. A session closes after 30 quiet minutes or 12 hours, and its vault locks. Open vaults live only in
-  the server's memory, so a restart signs everyone out.
+  SHA-256 is stored. A session closes after 30 quiet minutes or 12 hours, and its vault locks. A page's own background
+  refresh does not count as you being there, so an open tab never keeps a session open. Two minutes before, the page
+  warns you with **Stay signed in**. Open vaults live only in the server's memory, so a restart signs everyone out.
+- **Caller addresses on Render.** Render puts Cloudflare in front of every web service, so the last X-Forwarded-For
+  hop (the only one a caller cannot forge) is a Cloudflare edge, not the person. The wait after 5 wrong tries for an
+  address therefore covers everyone on that edge; the wait per name still holds for each account. Cloudflare's own
+  headers (CF-Connecting-IP) are not used, because Cloudflare's documentation says they are not to be trusted for rate
+  limits unless the Cloudflare-to-server connection is authenticated.
 - **Changes need proof.** Every change needs the session's CSRF token and the site's own Origin header.
 - **A fixed command list.** The pages reach the core only through a fixed list of commands. A page never sends a
   path, a program or a flag, and a JSON body is capped at 64 KB.
@@ -230,6 +253,9 @@ loosened to make it fit. Every row is in [THREAT-MODEL.md](THREAT-MODEL.md).
   No inline script runs, and the page puts values in as text, never as markup.
 - **Keys never leave a vault.** Key values never reach the browser, the database or a log. The audit log records who,
   what and whether it passed, never a passphrase, a code or a key.
+- **Accessible.** Every Admin page is checked against Section 508 (WCAG 2.0 Level A and AA) with axe-core and by
+  keyboard: Skip to main content, labelled forms, errors read aloud, a warning before the time-out, and **Motion
+  on/off** in the top bar.
 - **Least privilege.** The Docker image runs as an unprivileged user. Only Caddy's ports are open, and the data
   folder is private to that user.
 
@@ -276,11 +302,12 @@ Migrations run by themselves at start. Each runs once, under a lock.
 
 | Part | Web edition today |
 |---|---|
-| Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites and shows the audit log |
+| Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites, lists everyone, removes a member or lets them back in, cancels open invites and shows the audit log |
+| Your account, lost authenticator | The Account page (`/web/account.html`): new recovery codes, new passphrase, Sign out everywhere; Lost your authenticator app? on the sign-in page; tested end to end |
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); the Devices page (`/web/devices.html`) is the owner's home |
-| The Admin suite (Admin only, the default) | Home, Devices, Jobs and deploys, People and Help, with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
+| The Admin suite (Admin only, the default) | Home, Devices, Jobs and deploys, People, Help and Account, with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_invites_cancel`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |

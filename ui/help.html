@@ -579,11 +579,11 @@
         <h3>What if it does not link?</h3>
         <p>The card says why. "That pairing code was already used or has run out": make a new one. "The device clock is more than two minutes off": set the PC's time to automatic. "Cannot reach": check the address and the PC's internet. "This device is not linked to this Admin": it was unlinked; pair it again.</p>
       </section>
-      <section id="m-adminsuite" data-words="admin suite web admin architecture how it fits together home devices jobs deploys people help version versions update mismatch behind ahead runner manual deploy admin only full mode where work runs">
+      <section id="m-adminsuite" data-words="admin suite web admin architecture how it fits together home devices jobs deploys people help version versions update mismatch behind ahead runner manual deploy admin only full mode where work runs account recovery code lost authenticator new phone passphrase remove member signed out timeout motion accessibility">
         <h2>The Admin suite</h2>
         <div class="in-short"><strong>In short</strong><ul><li>The web Admin is the meeting point between your devices and your deploys. It is not a runner.</li><li>Your PCs do the work with their own keys; the web Admin shows them and asks them for jobs you approve.</li><li>Every page shows which DreamSuite version each device runs, and flags one that is behind.</li></ul></div>
         <figure class="fig"><img src="admin-suite.svg" alt="The Admin suite: your phone or browser signs in to the web Admin; each PC, laptop and Tower dials out to it with signed calls; each device keeps its own key vault and runs jobs with its own keys on GitHub and Render." width="760" height="420"></figure>
-        <p>The Admin suite is the web Admin you open at your own address, such as admin.dreamsuitehe.com. It has five pages: Home, Devices, Jobs and deploys, People and Help. Samantha and the robot are there too.</p>
+        <p>The Admin suite is the web Admin you open at your own address, such as admin.dreamsuitehe.com. It has six pages: Home, Devices, Jobs and deploys, People, Help and Account. Samantha and the robot are there too.</p>
         <h3>What is the Admin suite?</h3>
         <p>It is the control room for all your DreamSuite devices in one place on the web. You sign in from your phone or any browser with your passphrase and your 2FA Auth Code. You see every linked device, ask one of them for a job, approve it, and read what happened.</p>
         <h3>Where does the work run?</h3>
@@ -591,7 +591,13 @@
         <h3>How do the parts talk?</h3>
         <p>Each device dials out to the web Admin every few seconds with a signed call. The web Admin answers with any job you approved for it. Nothing on the internet ever connects into your PCs, and your laptop and Tower never talk to each other directly: they both meet at the web Admin.</p>
         <h3>What is on each page?</h3>
-        <p>Home shows your devices at a glance, the jobs waiting for you, versions and recent results. Devices is where you add, rename and unlink devices and ask them for jobs. Jobs and deploys lists every job of the last 30 days on every device. People is where the owner invites someone and reads the audit log. Help is this guide, with Samantha.</p>
+        <p>Home shows your devices at a glance, the jobs waiting for you, versions and recent results. Devices is where you add, rename and unlink devices and ask them for jobs. Jobs and deploys lists every job of the last 30 days on every device. People is where the owner invites someone, sees everyone, removes a member or lets them back in, and reads the audit log. Help is this guide, with Samantha. Account is your own page: new recovery codes, a new passphrase and Sign out everywhere.</p>
+        <h3>What if I lose my authenticator app?</h3>
+        <p>On the sign-in page, press Lost your authenticator app? Type your name, your passphrase and one of your recovery codes, then scan the new code with your new app. Each recovery code works once, and your old authenticator entry stops working.</p>
+        <h3>Why did it sign me out?</h3>
+        <p>After 30 quiet minutes the web Admin signs you out to keep your account safe. It warns you two minutes before, with a Stay signed in button. A page that refreshes itself does not count as you being there.</p>
+        <h3>Can I stop the moving parts?</h3>
+        <p>Yes. Press Motion on in the top bar to turn the moving sky and the robot off on every page. Your computer's reduce motion setting does the same.</p>
         <h3>How do versions stay in step?</h3>
         <p>Every release has one version number for the desktop app and the web Admin, built from the same code. Each device tells the web Admin which version it runs. The Devices page and Home show it beside the web Admin's own version: same, behind or ahead. A device older than the first release with the link is told to update and gets no jobs until it does.</p>
         <h3>How do I update everything?</h3>

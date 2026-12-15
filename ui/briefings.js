@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-15",
   "codename": "Next Up",
-  "base": "c08e5788239674de8a8994f106ada1d0dae7b257",
+  "base": "e3521161f836ed432febe81e647728e3b9518c0c",
   "sections": {
-   "Summary": "Work since 1.2.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.2.1, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
-   "Changes to earlier features": "- The releases page keeps only the newest two releases, test builds and named releases alike (Goliath: \"only keeping the latest (beta) and the prior stable one\"); older ones are removed after each release, their named tags kept. build.yml's new prune input tidies the page without a build.",
+   "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.2.0 until fixed: see v1.2.0."
+   "Known issues": "- Carried from 1.2.1 until fixed: see v1.2.1."
+  }
+ },
+ {
+  "file": "v1.2.1.md",
+  "version": "1.2.1",
+  "date": "2026-12-15",
+  "codename": "Clear Skies",
+  "base": "e3521161f836ed432febe81e647728e3b9518c0c",
+  "sections": {
+   "Summary": "A full bug, security and accessibility pass on the web Admin suite: people can now be removed, a lost authenticator can be set up again with a recovery code, everyone has an Account page, an open tab no longer keeps a quiet session alive, and every Admin page meets Section 508 (WCAG 2.0 Level A and AA) in automated and keyboard checks.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. No database change; nothing by hand. Everyone is signed out by the deploy, as with every restart.",
+   "What's new": "- Account page for everyone: recovery codes left, Make new recovery codes, Change passphrase (other sign-ins close), Sign out everywhere; each with a fresh 2FA Auth Code.\n- Lost your authenticator app? on the sign-in page: name, passphrase and one recovery code set up a new authenticator; the old one and that code stop working, open sign-ins close, ten new recovery codes are shown once.\n- People lists everyone with an account (signed in now, last sign-in); the owner removes a member (signed out at once, cannot sign in) or lets them back in, and cancels open invite links, each with a fresh code.\n- The audit log shows who did each thing and the address it came from.\n- Top bar: Account, Motion on/off and Sign out in their own group; on a phone the pages fold behind a Menu button; Skip to main content first.\n- Two minutes before 30 quiet minutes sign you out, a dialog offers Stay signed in.\n- Help: the Admin suite section covers Account, a lost authenticator, why it signs you out and Motion, voiced; the Account page has its own walk.",
+   "Changes to earlier features": "- The releases page keeps only the newest two releases, test builds and named releases alike (Goliath: \"only keeping the latest (beta) and the prior stable one\"); older ones are removed after each release, their named tags kept. build.yml's prune input tidies the page without a build.\n- Devices: the Rename or unlink panel and typed codes stay as they were across the 5-second refresh (they closed and cleared before).\n- Background refreshes on Home, Devices and Jobs no longer count as you being there, so 30 quiet minutes now close the session and its vault even with those pages open.\n- A set-up (owner, invite or new authenticator) ends after five wrong codes.\n- A request body over 64 KB gets a 413 answer and the connection closes (it was cut off with no answer).\n- Pairing codes are drawn evenly from their 31 characters.\n- The audit table scrolls with the keyboard; the Samantha button has a name on phones.",
+   "How it was validated": "- npm test.\n- Web tests against PostgreSQL 18 and the real core, 6 of 6, with a new end-to-end test: people list, remove and let back in (session closed, sign-in refused), the owner cannot be removed, a lost authenticator with a recovery code (old codes refused after), new recovery codes, passphrase change, Sign out everywhere, a set-up ended after five wrong codes.\n- Section 508: axe-core 4.14 with every WCAG 2.0 A and AA rule on sign-in (owner setup, sign in, lost authenticator), Home, Devices, Jobs, People, Help and Account, desktop and phone with the menu open: no violations; the first Tab reaches Skip to main content.\n- Intrusion probe of 40 hostile requests (odd methods, broken and huge bodies, prototype keys, forged cookies and device headers, path tricks, raw bad URLs and oversized headers): no 500, no file outside its folders, no change without sign-in, Origin and CSRF.\n- npm audit (web): 0 vulnerabilities. cargo audit: no vulnerabilities (four unmaintained-crate warnings, none in the web core).",
+   "Quality check": "- New reach: one sign-in-free route (/api/recover/start) and seven owner or self commands, each with its THREAT-MODEL row; none reads a key or runs code. Closed: the open-tab session gap.",
+   "Known issues": "- On Render the per-address wrong-try wait counts a Cloudflare edge, not each person (the per-name wait holds); see THREAT-MODEL.\n- Screen reader passes with NVDA and VoiceOver are still to do; the desktop app has not had its Section 508 review yet.\n- The PC's Admin card does not yet show the web Admin's version."
   }
  },
  {

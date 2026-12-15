@@ -29,7 +29,7 @@
   // Asks for the jobs again and redraws, unless the person is choosing in a filter.
   async function refresh() {
     if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
-    try { last = await S.invoke('web_jobs'); S.err(''); draw(); } catch (x) { S.err(String(x)); }
+    try { last = await window.DS_WEB.poll('web_jobs'); S.err(''); draw(); } catch (x) { S.err(String(x)); }
   }
   $('j-dev').addEventListener('change', draw);
   $('j-state').addEventListener('change', draw);

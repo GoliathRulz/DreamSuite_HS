@@ -1,7 +1,7 @@
 // devices.js - runs the Devices page (devices.html): lists every linked device with its light, Mission and jobs,
 // makes a pairing code with a fresh 2FA Auth Code, asks a device for a job from the fixed list, approves a waiting job
 // with THAT device's 2FA Auth Code, cancels, renames and unlinks. Everything is built as DOM text, never markup, and
-// the list refreshes every 5 seconds unless the owner is typing.
+// the list refreshes every 5 seconds unless the owner is typing, keeping open panels and typed values.
 // Each card shows the device's DreamSuite version against this Admin's (same, behind, ahead, too old). The robot
 // drops in when a device comes on, goes off, links, or finishes a job, and explains Add a device the first time
 // there is none (Bot.guide, once).
@@ -30,7 +30,7 @@
     li.append(el('b', null, j.title), el('span', 'state', ' ' + (STATE[j.state] || j.state)));
     if (j.result) li.append(el('pre', 'result', j.result));
     if (j.state === 'waiting') {
-      const f = el('form', 'inline'); const c = codeBox('2FA Auth Code for ' + d.name);
+      const f = el('form', 'inline'); const c = codeBox('2FA Auth Code for ' + d.name); c.i.dataset.key = 'ap-' + j.id;
       const go = el('button', null, 'Approve'); go.type = 'submit';
       const no = el('button', 'ghost', 'Cancel'); no.type = 'button';
       no.addEventListener('click', () => act('web_job_cancel', { job: j.id }));
@@ -48,17 +48,17 @@
     h.append(window.Suite.vtag(d.version, d.vstate));
     const bits = [i.mission ? 'Mission: ' + i.mission : 'No Mission open', i.os || '', i.vault ? 'vault open' : 'vault closed', i.locked ? 'screen locked' : '', i.busy || ''].filter(Boolean);
     c.append(el('p', 'hint', bits.join(', ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
-    const f = el('form', 'inline'); const sel = el('select'); sel.setAttribute('aria-label', 'Job for ' + d.name);
+    const f = el('form', 'inline'); const sel = el('select'); sel.setAttribute('aria-label', 'Job for ' + d.name); sel.dataset.key = 'ask-' + d.id;
     for (const a of actions) { const o = el('option', null, a.title); o.value = a.id; sel.append(o); }
     const ask = el('button', null, 'Ask ' + d.name); ask.type = 'submit';
     f.addEventListener('submit', (e) => { e.preventDefault(); act('web_job_ask', { id: d.id, action: sel.value }); });
     f.append(sel, ask); c.append(f);
     if (d.jobs.length) { const ul = el('ul', 'jobs'); for (const j of d.jobs) ul.append(jobRow(d, j)); c.append(ul); }
-    const more = el('details'); more.append(el('summary', null, 'Rename or unlink'));
-    const rf = el('form', 'inline'); const rl = el('label', null, 'New name'); const ri = el('input'); ri.maxLength = 40; ri.value = d.name; rl.append(ri);
+    const more = el('details'); more.dataset.key = 'more-' + d.id; more.append(el('summary', null, 'Rename or unlink'));
+    const rf = el('form', 'inline'); const rl = el('label', null, 'New name'); const ri = el('input'); ri.maxLength = 40; ri.value = d.name; ri.dataset.key = 'rn-' + d.id; rl.append(ri);
     const rb = el('button', 'ghost', 'Rename'); rb.type = 'submit';
     rf.addEventListener('submit', (e) => { e.preventDefault(); act('web_device_rename', { id: d.id, name: ri.value }); }); rf.append(rl, rb);
-    const uf = el('form', 'inline'); const uc = codeBox('2FA Auth Code'); const ub = el('button', 'danger', 'Unlink ' + d.name); ub.type = 'submit';
+    const uf = el('form', 'inline'); const uc = codeBox('2FA Auth Code to unlink ' + d.name); uc.i.dataset.key = 'ul-' + d.id; const ub = el('button', 'danger', 'Unlink ' + d.name); ub.type = 'submit';
     uf.addEventListener('submit', (e) => { e.preventDefault(); const code = uc.i.value.trim(); uc.i.value = ''; act('web_device_unlink', { id: d.id, code }); }); uf.append(uc.l, ub);
     more.append(rf, el('p', 'hint', 'Unlinking stops this device from reaching the Admin at once. Pair it again any time with a new code.'), uf);
     c.append(more);
@@ -89,14 +89,23 @@
     notice(v);
     $('dev-n').textContent = String(v.devices.length);
     actions = v.actions || actions;
+    // Keeps what the owner opened or typed across the 5-second redraw: open "Rename or unlink" panels, typed codes,
+    // a picked job and the element that had the focus.
+    const keep = {}; const open = new Set(); const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
+    for (const x of $('list').querySelectorAll('[data-key]')) { if (x.tagName === 'DETAILS') { if (x.open) open.add(x.dataset.key); } else keep[x.dataset.key] = x.value; }
     $('list').replaceChildren(...v.devices.map(card));
+    for (const x of $('list').querySelectorAll('[data-key]')) {
+      if (x.tagName === 'DETAILS') x.open = open.has(x.dataset.key);
+      else if (x.dataset.key in keep) x.value = keep[x.dataset.key];
+      if (focus && x.dataset.key === focus) x.focus();
+    }
     $('none').hidden = v.devices.length > 0;
   }
   // Refreshes the list unless the owner is typing in it.
   async function refresh() {
     const a = document.activeElement;
     if (a && /^(INPUT|SELECT)$/.test(a.tagName) && $('list').contains(a)) return;
-    try { draw(await invoke('web_devices')); } catch (x) { err(String(x)); }
+    try { draw(await window.DS_WEB.poll('web_devices')); } catch (x) { err(String(x)); }
   }
   $('f-pair').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');
