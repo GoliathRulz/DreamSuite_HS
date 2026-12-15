@@ -1,0 +1,42 @@
+// home.js - runs the Admin suite's Home (home.html): devices at a glance with their lights, the jobs waiting for
+// the owner's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel:
+// a thumbs up when all match, a wrench when one is behind) and the latest results. A member sees a welcome instead.
+// Flow: Suite.who (shell.js) -> (owner) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me through
+// -> WebSam.walk('home').
+// Works with: web/public/home.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs (devices, history).
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const S = window.Suite; const el = S.el;
+  const DONE = { done: 'Done', failed: 'Failed', cancelled: 'Cancelled', expired: 'Ran out', waiting: 'Waiting for you', approved: 'On its way', sent: 'Running' };
+  let bot = null; let botPose = '';
+  // One list row: a light or a tag, then words.
+  function row(lead, words, extra) { const li = el('li'); if (lead) li.append(lead); li.append(el('span', 'what', words)); if (extra) li.append(extra); return li; }
+  // Fills a list, or shows one quiet line when it is empty.
+  function fill(id, rows, empty) { $(id).replaceChildren(...(rows.length ? rows : [el('li', 'empty', empty)])); }
+  // Puts the robot in the Versions panel in a pose (only when the pose changes, so he does not flicker).
+  function sitBot(pose) { if (!window.Bot || pose === botPose) return; botPose = pose; bot = window.Bot.sit($('h-bot'), pose, 64); return bot; }
+  // Draws the four panels from the devices and the jobs.
+  function draw(v, h) {
+    const on = v.devices.filter((d) => d.online).length;
+    $('h-devices-n').textContent = on + ' of ' + v.devices.length + ' on';
+    fill('h-devices-list', v.devices.map((d) => row(el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'), d.name + (d.info && d.info.mission ? ', ' + d.info.mission : ''), null)), 'No devices yet. Open Devices to add one.');
+    const waiting = v.devices.flatMap((d) => d.jobs.filter((j) => j.state === 'waiting').map((j) => ({ d, j })));
+    $('h-waiting-n').textContent = String(waiting.length);
+    fill('h-waiting-list', waiting.map(({ d, j }) => { const a = el('a', null, 'Approve on Devices'); a.href = '/web/devices.html'; return row(null, j.title + ' on ' + d.name, a); }), 'Nothing is waiting for you.');
+    const off = v.devices.filter((d) => d.vstate !== 'same');
+    $('h-vsum').textContent = !v.devices.length ? 'This web Admin runs DreamSuite ' + v.admin + '.'
+      : off.length ? off.length + ' of ' + v.devices.length + (off.length === 1 ? ' device does' : ' devices do') + ' not match this web Admin (' + v.admin + ').' : 'Every device runs ' + v.admin + ', the same as this web Admin.';
+    sitBot(off.length ? 'wrench' : 'thumb');
+    fill('h-versions-list', [row(null, 'This web Admin', el('span', 'vtag same', 'DreamSuite ' + v.admin))].concat(v.devices.map((d) => row(null, d.name, S.vtag(d.version, d.vstate)))), '');
+    fill('h-recent-list', h.jobs.slice(0, 6).map((j) => row(el('span', 'vtag ' + (j.state === 'done' ? 'same' : j.state === 'failed' || j.state === 'expired' ? 'old' : 'behind'), DONE[j.state] || j.state), j.title + ' on ' + j.device + ', ' + S.ago(j.ended || j.made), null)), 'No jobs yet.');
+  }
+  // Asks for the devices and the jobs and redraws.
+  async function refresh() { try { draw(await S.invoke('web_devices'), await S.invoke('web_jobs')); S.err(''); } catch (x) { S.err(String(x)); } }
+  $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
+  S.who.then((w) => {
+    $('hello').textContent = 'Welcome, ' + w.name;
+    if (w.role !== 'owner') { $('member').hidden = false; return; }
+    $('owner').hidden = false; refresh(); setInterval(refresh, 10000);
+  }).catch((x) => S.err(String(x)));
+})();

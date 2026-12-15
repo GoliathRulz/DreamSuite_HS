@@ -1,7 +1,7 @@
 {
   "name": "dreamsuite-hs",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "DreamSuite Harness Studio: the Harness Kit as one secure desktop app",
   "license": "Apache-2.0",
   "type": "module",
@@ -10,7 +10,7 @@
     "node:fetch": "node tools/fetch-node.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/lessons-test.mjs && node tools/wizard-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
+    "test": "node tools/check-versions.mjs && node tools/check-web-admin.mjs && node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/lessons-test.mjs && node tools/wizard-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
     "briefings": "node tools/briefing-pack.mjs --write",
     "check:code-docs": "node tools/check-code-docs.mjs",
     "icons": "tauri icon icon-source.svg",

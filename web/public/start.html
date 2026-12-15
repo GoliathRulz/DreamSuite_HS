@@ -1,20 +1,21 @@
 <!DOCTYPE html>
 <!-- start.html - the web edition's front door: sign in, make the owner account with the console's setup code, or
      join with an invite link. Values are sent as JSON to /api/...; the page puts nothing from the server into markup.
-     Flow: start.js reads /api/state and shows one of the three forms; on success it opens the app (/).
+     Flow: start.js reads /api/state and shows one of the three forms; on success it opens the Admin suite's Home.
      Works with: web/public/start.js, web/public/start.css, web/server/lib/auth.mjs. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DreamSuite</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <title>DreamSuite Admin suite: sign in</title>
   <link rel="stylesheet" href="/web/start.css">
   <script src="/web/start.js" defer></script>
 </head>
 <body>
   <main class="door">
-    <h1>DreamSuite</h1>
-    <p class="sub" id="who">Harness Studio, web edition</p>
+    <div class="brand"><img src="/mark.svg" alt="" width="48" height="48"><div><h1>DreamSuite</h1><p class="sub" id="who">Admin suite</p></div></div>
     <form id="f-signin" hidden>
       <h2>Sign in</h2>
       <label>Name<input id="si-name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
@@ -43,5 +44,6 @@
     </form>
     <p class="error" id="err" role="alert" hidden></p>
   </main>
+  <footer class="foot"><p>Built with <a href="https://dreamsuitehe.com" rel="noopener" target="_blank">DreamSuite HE</a>, the free and open source harness studio.</p></footer>
 </body>
 </html>

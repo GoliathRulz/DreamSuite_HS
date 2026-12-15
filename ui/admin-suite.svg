@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="Segoe UI, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">The Admin suite</title>
+  <desc id="d">Your phone or browser signs in to the web Admin. Each PC, laptop and Tower dials out to it with signed calls. Each device keeps its own key vault and runs jobs with its own keys on GitHub and Render.</desc>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ed8"/><stop offset=".5" stop-color="#b9a3ff"/><stop offset="1" stop-color="#8ff0e4"/></linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8ff0e4"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ffd68a"/></marker>
+  </defs>
+  <rect width="760" height="420" rx="18" fill="#170f45"/>
+  <g font-size="14" fill="#f3efff">
+    <rect x="20" y="40" width="170" height="92" rx="14" fill="#241a5e" stroke="#b9a3ff"/>
+    <text x="105" y="74" text-anchor="middle" font-weight="700">You</text>
+    <text x="105" y="96" text-anchor="middle" fill="#c9c2ea">phone or browser</text>
+    <text x="105" y="116" text-anchor="middle" fill="#c9c2ea">passphrase + 2FA</text>
+
+    <rect x="240" y="24" width="280" height="132" rx="16" fill="#241a5e" stroke="url(#g)" stroke-width="2.5"/>
+    <text x="380" y="56" text-anchor="middle" font-weight="700">Web Admin</text>
+    <text x="380" y="78" text-anchor="middle" fill="#c9c2ea">Home, Devices, Jobs and deploys,</text>
+    <text x="380" y="98" text-anchor="middle" fill="#c9c2ea">People, Help, audit log</text>
+    <text x="380" y="122" text-anchor="middle" fill="#ffd68a">no keys, runs no code</text>
+    <text x="380" y="142" text-anchor="middle" fill="#c9c2ea" font-size="12">Render: server + PostgreSQL</text>
+
+    <rect x="570" y="40" width="170" height="92" rx="14" fill="#241a5e" stroke="#b9a3ff"/>
+    <text x="655" y="74" text-anchor="middle" font-weight="700">Releases</text>
+    <text x="655" y="96" text-anchor="middle" fill="#c9c2ea">one version for</text>
+    <text x="655" y="116" text-anchor="middle" fill="#c9c2ea">app and web Admin</text>
+
+    <g>
+      <rect x="40" y="236" width="200" height="104" rx="14" fill="#241a5e" stroke="#8ff0e4"/>
+      <text x="140" y="266" text-anchor="middle" font-weight="700">Tower</text>
+      <text x="140" y="288" text-anchor="middle" fill="#c9c2ea">harness + runner</text>
+      <text x="140" y="310" text-anchor="middle" fill="#7be8b4">own key vault</text>
+      <rect x="280" y="236" width="200" height="104" rx="14" fill="#241a5e" stroke="#8ff0e4"/>
+      <text x="380" y="266" text-anchor="middle" font-weight="700">Laptop</text>
+      <text x="380" y="288" text-anchor="middle" fill="#c9c2ea">harness</text>
+      <text x="380" y="310" text-anchor="middle" fill="#7be8b4">own key vault</text>
+      <rect x="520" y="236" width="200" height="104" rx="14" fill="#241a5e" stroke="#8ff0e4"/>
+      <text x="620" y="266" text-anchor="middle" font-weight="700">GitHub and Render</text>
+      <text x="620" y="288" text-anchor="middle" fill="#c9c2ea">pushes, pull requests,</text>
+      <text x="620" y="310" text-anchor="middle" fill="#c9c2ea">deploys, test email</text>
+    </g>
+  </g>
+  <g fill="none" stroke-width="2.2">
+    <path d="M190 86H236" stroke="#8ff0e4" marker-end="url(#a)"/>
+    <path d="M570 86H524" stroke="#ffd68a" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <path d="M150 234 330 160" stroke="#8ff0e4" marker-end="url(#a)"/>
+    <path d="M380 234V160" stroke="#8ff0e4" marker-end="url(#a)"/>
+    <path d="M480 288H516" stroke="#ffd68a" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <path d="M140 340V366H620V344" stroke="#ffd68a" stroke-dasharray="6 5" marker-end="url(#b)"/>
+  </g>
+  <g font-size="12" fill="#c9c2ea">
+    <text x="192" y="78">signs in</text>
+    <text x="526" y="70" font-size="11">Manual</text><text x="526" y="104" font-size="11">Deploy</text>
+    <text x="168" y="186" transform="rotate(-22 168 186)">dials out, signed</text>
+    <text x="390" y="206">dials out, signed</text>
+    <text x="250" y="384">jobs run on GitHub and Render with each device's own keys</text>
+    <text x="40" y="408">Devices never talk to each other: they meet at the web Admin. Each PC updates with its Update button.</text>
+  </g>
+</svg>

@@ -11,7 +11,10 @@
   const FRAMES = ['rest', 'ee', 'ah', 'wide', 'oo'];
   const TURN_MS = 20000; const FPS = 15;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const src = (look, frame) => 'sam/' + look + '-' + frame + '.webp';
+  // Her pictures sit beside the page in the app; a page elsewhere (the web Admin's /web/ pages) names the folder
+  // they are served from in <html data-assets="/">.
+  const base = (document.documentElement && document.documentElement.dataset.assets) || '';
+  const src = (look, frame) => base + 'sam/' + look + '-' + frame + '.webp';
   // load every picture once so a mouth change never flickers
   const cache = [];
   LOOKS.forEach((l) => FRAMES.forEach((f) => { const i = new Image(); i.src = src(l, f); cache.push(i); }));

@@ -1,6 +1,6 @@
 // config.mjs - the web edition's settings, read once from the environment at start, checked, and frozen. The server
 // refuses to start on a setting that would weaken it: plain HTTP to anything but this machine, a missing database, or
-// a data folder that is a link (docs/WEB-EDITION.md, "Settings").
+// a data folder that is a link, or a mode it does not know (docs/WEB-EDITION.md, "Settings").
 // Flow: server.mjs calls load() first; every other part reads the frozen object it returns.
 // Works with: server.mjs, lib/http.mjs (origin, cookies, HSTS), lib/db.mjs (DATABASE_URL), docs/WEB-EDITION.md.
 import fs from 'node:fs';
@@ -28,10 +28,14 @@ export function load(env = process.env) {
   const data = path.resolve(env.DREAMSUITE_DATA || '/var/lib/dreamsuite');
   fs.mkdirSync(data, { recursive: true, mode: 0o700 });
   if (fs.lstatSync(data).isSymbolicLink()) throw new Error('DREAMSUITE_DATA is a link: point it at a real folder');
+  // What the site is (docs/WEB-EDITION.md, "Admin only or Full"): the Admin suite alone (the default: devices,
+  // jobs, people, the audit log and help), or Full, which also serves the desktop app's own screens (early access).
+  const mode = String(env.DREAMSUITE_MODE || 'admin').trim().toLowerCase();
+  if (mode !== 'admin' && mode !== 'full') throw new Error('DREAMSUITE_MODE is admin (the default) or full');
   const port = Number(env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be a number from 1 to 65535');
   return Object.freeze({
-    origin, https, host: u.host, port,
+    origin, https, host: u.host, port, mode,
     listen: env.DREAMSUITE_LISTEN || (proxy ? '0.0.0.0' : '127.0.0.1'),
     proxy, tlsCert, tlsKey, db,
     dbSsl: env.DATABASE_SSL === 'require' ? 'require' : (env.DATABASE_SSL === 'off' ? 'off' : 'auto'),

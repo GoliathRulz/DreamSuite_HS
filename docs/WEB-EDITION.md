@@ -3,10 +3,11 @@
 DreamSuite Harness Studio as a site you install on your own server, beside the desktop app. It runs the same Rust
 core, the same screens and the same Harness Kit. You and the people you invite sign in from any browser.
 
-> **Status, 2026-12-15: early access, not ready for customers yet.** Phases 1 and 2 of the plan are built and tested.
-> That covers the shared core, the server, sign-in, owner setup, invites, sessions, linked devices and the install routes. Most
-> screens still need their web forms (phase 3). Until then the app's pages open, and a screen whose commands are not
-> on the web yet says "not in the web edition yet". "What works today" below has the exact list.
+> **Status, 2026-12-15 (1.2.0): the Admin suite.** By default the site is the Admin suite only: sign-in, Home,
+> Devices, Jobs and deploys, People and Help, with Samantha and the robot. It is the meeting point between your
+> devices and your deploys; it runs no code and holds no keys. The work runs on your PCs. The desktop app's own
+> screens on the web are an early test behind `DREAMSUITE_MODE=full`. How it fits together is in
+> [ADMIN-SUITE.md](ADMIN-SUITE.md).
 
 Plan, approved by Goliath on 2026-12-14: [DreamSuite web edition plan](https://claude.ai/artifact/47f8XhaXoVLtxmGd7erNy8).
 His four picks were:
@@ -204,6 +205,7 @@ key from its vault. To replace a device, unlink the old one and add the new one 
 | `PORT` | No | Default 8080 (Render sets its own) |
 | `DREAMSUITE_LISTEN` | No | The address to listen on; default 127.0.0.1, or 0.0.0.0 behind a proxy |
 | `DREAMSUITE_CORE` | No | Where the core add-on is; default `web/server/native/dreamsuite.node` |
+| `DREAMSUITE_MODE` | No | `admin` (the default): the Admin suite only. `full`: also the desktop app's own screens, an early test where most screens say they run on your PC |
 
 The server checks these at start and refuses to run on one that would weaken it, with a sentence naming the setting.
 
@@ -256,6 +258,12 @@ the desktop core's vault code then runs unchanged, wrong-try wait included. The 
 
 ## Updating
 
+The step by step update path, by release tag, with backups and roll back, is in
+[SELF-HOSTING.md](SELF-HOSTING.md#4-update).
+
+Every release has one version for the desktop app and the web Admin (`tools/check-versions.mjs` holds it). Update the
+web Admin first, then each PC with its Update button: Home and Devices show any device that is behind.
+
 Phase 5 adds an owner-only Update button that installs only a release signed with the DreamSuite key, after a fresh
 2FA Auth Code, and keeps the old version for roll back. Until then, update by hand:
 - **Docker Compose:** `git pull && docker compose up -d --build`
@@ -270,9 +278,10 @@ Migrations run by themselves at start. Each runs once, under a lock.
 |---|---|
 | Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites and shows the audit log |
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); the Devices page (`/web/devices.html`) is the owner's home |
-| The app's pages | Served with the web bridge; they open after sign-in |
-| Commands on the web | `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close` (signs out), `missions_list`, `lock_status`, `web_whoami`, `web_invite`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel` |
-| Every other screen | Says "not in the web edition yet" until phase 3 gives it its web form |
+| The Admin suite (Admin only, the default) | Home, Devices, Jobs and deploys, People and Help, with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
+| Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |
 
@@ -297,7 +306,12 @@ The phases, from the plan:
   - `routes.mjs`: the API and the files,
   - `audit.mjs`: the audit log,
   - `link.mjs`: linked devices (pairing, signed sync, jobs).
-- `web/public`: the sign-in page, the Devices and People pages, and `bridge.js`, which stands in for the desktop window's command bridge.
+- `web/public`: the Admin suite's pages (`start.html` sign-in, `home.html`, `devices.html`, `jobs.html`, `team.html`
+  People, `help.html`), `shell.js` (the top bar, the footer and the helpers every page uses), `websam.js` (Samantha
+  and the robot), `admin.css`, and `bridge.js`, which stands in for the desktop window's command bridge.
+- From `ui/`, Admin only serves just what those pages share with the app (`routes.mjs` SHARED): Samantha's pictures
+  (`sam/`), voice (`voice/`), `avatar.js`, `persona.js`, `samantha.css`, the robot (`bot/`, `robot.js`), the help pack,
+  the offline search (`avalon/`), her page walks (`webtours.js`), the fonts, the mark and some art.
 - `web/Dockerfile`, `web/deploy/` (Docker Compose, Caddy) and `render.yaml` (Render).
 - Tests: `cd web && npm run build-core -- --debug && DREAMSUITE_TEST_DB=postgresql://... npm test`. Use an empty
   database, because the test resets its schema.
