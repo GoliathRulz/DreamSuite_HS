@@ -63,7 +63,7 @@ package and GitHub action; nothing merges by itself.
 | `ui/` | The window's page (no framework, no remote code, strict content security policy) |
 | `kit/` | The Harness Kit as shipped, with `KIT-SOURCE.json` (version, SOTC commit, every file's SHA-256). Never edit it here: run `npm run kit:sync` |
 | `tools/` | `sync-kit.mjs`, `fetch-node.mjs` |
-| `docs/` | The plan, Phase 0 and 1, the threat model, the [User's Manual](docs/USER-MANUAL.md), the [Training Course](docs/TRAINING.md) and both as one PDF ([DreamSuite-User-and-Training-Manual.pdf](docs/DreamSuite-User-and-Training-Manual.pdf), rebuilt with `python docs/manual/build.py`) |
+| `docs/` | The plan, Phase 0 and 1, the threat model, the [User's Manual](docs/USER-MANUAL.md), the [Training Course](docs/TRAINING.md) both in the app's Help word for word with pictures of the real screens (`node tools/manual-pack.mjs`, pictures from `node tools/help-shots.mjs`) |
 | `samples/` | Two training projects, `hello-harness` and `notes-api` (docs/TRAINING.md) |
 
 ## Licence
@@ -75,7 +75,7 @@ SignPath Foundation: see the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 ## Art
 
 The landscape banners in `ui/art-*.webp` were made for this app with Google's Gemini image model at the owner's
-request, and so were Samantha's portrait (`ui/samantha.webp`) and her four avatar looks with their mouth pictures (`ui/sam/`), the helper robot's poses (`ui/bot/`), the planets and rocket of The line (`ui/line/`), her poses (`docs/manual/img/samantha-*`, and their standing copies with an eyes-closed blink frame each in `ui/sam/stand-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.
+request, and so were Samantha's portrait (`ui/samantha.webp`) and her four avatar looks with their mouth pictures (`ui/sam/`), the helper robot's poses (`ui/bot/`), the planets and rocket of The line (`ui/line/`), her poses (`art/samantha/poses/samantha-*`, and their standing copies with an eyes-closed blink frame each in `ui/sam/stand-*`) and her concept and seven views for the 3D model (`art/samantha/`). The dream orb mark is drawn by hand in SVG. The app itself makes no pictures.
 
 Samantha's voice is Kokoro 82M v1.0 (open weights, Apache 2.0), voice `af_heart` at speed 0.94, run offline with
 `kokoro-onnx` 0.6.1. Every line she can say in the chat was recorded ahead of time by `tools/samantha-voice.mjs` into

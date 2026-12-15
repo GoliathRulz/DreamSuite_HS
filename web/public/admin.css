@@ -54,8 +54,7 @@ ol.rec { columns: 2; font: 600 15px/1.8 ui-monospace, monospace; }
 .people .who { flex: 1; min-width: 14ch; }
 .people form.inline { margin: 0; }
 
-/* The footer: always there, always readable (Goliath, 2026-12-15: "always keeping a proper footer on this so folk
-   know that this is a DreamSuite_HE built toolset"). */
+/* The footer: always there, always readable. */
 .foot { width: min(1120px, 100%); margin: 28px auto 0; padding: 14px clamp(12px, 3vw, 28px); border-top: 1px solid var(--edge); color: var(--quiet); font-size: 14px; text-align: center; }
 .foot p { margin: 0; }
 
@@ -210,3 +209,20 @@ textarea:focus-visible, .brieftext:focus-visible { outline: 2px solid var(--teal
   .banner::before, .banner::after { display: none !important; }
   h1, h2, h3, p, .hint, .foot, .foot p, caption { color: #000 !important; text-shadow: none !important; }
 }
+
+/* THE WHOLE GUIDE ON HELP (help.js): groups, folded sections, commands and pictures of the screens,
+   and the one-time offer of a page's walk (websam.js). */
+.hp-group { margin-top: 22px; }
+.hp-group__h { margin: 0 0 10px; font-size: 20px; }
+.doc details > summary h3.inline { display: inline; margin: 0; font-size: 16px; color: var(--ink); }
+.doc pre { margin: 8px 0; padding: 10px 12px; overflow-x: auto; border-radius: 10px; background: rgba(8, 6, 28, .7); border: 1px solid var(--edge); font-size: 13px; }
+.doc pre code { white-space: pre; }
+.doc .shot { margin: 12px 0; }
+.doc .shot img { display: block; max-width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--edge); }
+.doc .shot figcaption { margin-top: 6px; color: var(--quiet); font-size: 13px; }
+#hp-ask input { flex: 1 1 260px; min-width: 0; }
+.walkoffer { position: fixed; right: 18px; bottom: 96px; z-index: 40; max-width: 320px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--edge); background: #1a1446; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.walkoffer p { flex-basis: 100%; margin: 0; }
+.walkoffer .linkish { background: none; border: 0; color: var(--quiet); text-decoration: underline; min-height: 40px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

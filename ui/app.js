@@ -133,13 +133,12 @@
     $('bot-try').addEventListener('click', () => window.Bot && window.Bot.chatter('', true));
   }
 
-  // MISSION CONTROL (Goliath, 2026-12-12): Home's overview of the line. One lane per change in flight, each with its
+  // MISSION CONTROL: Home's overview of the line. One lane per change in flight, each with its
   // own ship (picked by its pull request number, so a change keeps its ship), launched from a pad on the left; the
   // lanes run past a gate for every step of the line and meet at the space station, the main build, named with the
   // commit of its newest deploy. The full detail of every run lives on the full line (the Admin Console today).
   // Every ship and number comes from the run book (home_view); nothing is drawn that the book does not say.
-  // Every step of the line as a gate (Goliath, 2026-12-12: "more gates going on since there are more steps than just
-  // these 4"). The run book records Precheck to Smoke; Ask, Contract and Build come before a change's first run, so a
+  // Every step of the line as a gate. The run book records Precheck to Smoke; Ask, Contract and Build come before a change's first run, so a
   // ship is never placed there, and they are drawn a little quieter.
   const MC_STAGES = [['ask', 'Ask', 0.13, 1], ['contract', 'Contract', 0.22, 1], ['build', 'Build', 0.31, 1], ['precheck', 'Precheck', 0.40], ['gate', 'Gate', 0.49], ['merge', 'Merge', 0.58], ['deploy', 'Deploy', 0.67], ['smoke', 'Smoke', 0.76]];
   const MC_WORDS = { pass: 'passed', fail: 'failed', running: 'running', live: 'is live', deploying: 'deploying', 'not-live': 'passed, not live yet', 'not-told': 'passed; no deploy reported', waits: 'waiting', quiet: 'went quiet' };
@@ -157,14 +156,14 @@
     const n = Math.max(1, flights.length);
     const H = Math.max(250, 104 + n * 56);
     const top = 62; const lane = (i) => n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 66) / (n - 1));
-    // A private Mission that publishes gets Deep Space after the station (Goliath, 2026-12-14): the stages squeeze left.
+    // A private Mission that publishes gets Deep Space after the station: the stages squeeze left.
     const deep = pubOn; const fxOf = (f) => deep ? f * 0.8 : f;
     const sx = deep ? Math.min(Math.round(W * 0.8), W - 196) : W - 92; const sy = (top + H) / 2 + 4;
     const key = W + '|' + flights.map((f) => f.pr + f.at + f.light).join(',') + '|' + (v && v.main ? v.main.build : '') + '|' + pubOn + (pubLast ? pubLast.version : '');
     const fresh = key !== mcKey; mcKey = key;
     if (!fresh) return;
     const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'aria-hidden': 'true', class: 'mc__svg' });
-    // Stage gates across the top, a very light blue line down between each section (Goliath, 2026-12-12).
+    // Stage gates across the top, a very light blue line down between each section.
     MC_STAGES.forEach(([id, word, fx, before], i) => {
       const x = Math.round(W * fxOf(fx));
       if (i < MC_STAGES.length - 1) { const xs = Math.round(W * fxOf((fx + MC_STAGES[i + 1][2]) / 2)); svg.append(sv('line', { x1: xs, x2: xs, y1: 8, y2: H - 8, class: 'mc__sep' })); }
@@ -228,7 +227,7 @@
     else if (!flights.length) cap.textContent = 'Nothing in flight. ' + (v.lastLive ? 'Last to dock: "' + v.lastLive.title + '", ' + ago(v.lastLive.at) + '.' : 'Your next change launches from the pad.');
     else { const red = flights.filter((f) => f.light === 'red').length; cap.textContent = flights.length + (flights.length === 1 ? ' change in flight' : ' changes in flight') + (red ? ', ' + red + ' held by a failed check (red lane)' : '') + '. Point at a ship for where it is.'; }
   }
-  // PUBLISH TO PUBLIC (Goliath, 2026-12-14): the walkthrough card under Mission Control. Shown only for a private
+  // PUBLISH TO PUBLIC: the walkthrough card under Mission Control. Shown only for a private
   // Mission (repository name ends in _private). Run the checks lists each one; the Publish button shows only when all
   // pass, and needs a 2FA Auth Code. The last public release is drawn as Deep Space on the line.
   // Reads whether the boarded Mission publishes and its last public release.
@@ -328,8 +327,7 @@
       'Variables: only if your Admin has a web address, add HARNESS_URL with it. An Admin on this computer needs none (DreamSuite reports runs for you).',
       'Then mark it done on the kit\'s setup page (npm run harness:setup, GitHub\'s settings, I set all four).'],
   };
-  // Says a kit step's detail in plain words where the kit's own words are technical (Goliath, 2026-12-13: "The first
-  // ToDo I don't understand what it is saying").
+  // Says a kit step's detail in plain words where the kit's own words are technical.
   function plainDetail(s) {
     const t = String(s.detail || '');
     if (s.id === 'machine' && /is not the top of a git repository/.test(t)) {
@@ -364,8 +362,7 @@
       const t = document.createElement('div'); t.className = 'title'; t.textContent = s.title;
       const d = document.createElement('div'); d.className = 'detail'; d.textContent = plainDetail(s);
       body.append(t, d);
-      // Goliath, 2026-12-11: "Shouldn't I have a button that allows me to complete the tasks for each step". A step the
-      // app can do points at Let the app do it; one it cannot do yet opens the kit's own how-to for it.
+      // A step the app can do points at Let the app do it; one it cannot do yet opens the kit's own how-to for it.
       if (s.state === 'todo') {
         if (AUTO_IDS.includes(s.id)) {
           const go = document.createElement('button'); go.type = 'button'; go.className = 'step-go'; go.textContent = 'Do it for me';
@@ -435,8 +432,7 @@
     box.hidden = true;
   }
 
-  // SETUP FIRST (Goliath, 2026-12-11: "Setup should be a screen before you get into the live app and goes away once all
-  // steps are done"). The setup screen shows until every kit step says done; then the studio opens by itself. While
+  // SETUP FIRST. The setup screen shows until every kit step says done; then the studio opens by itself. While
   // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
   let inStudio = false;
   let lastSteps = [];
@@ -481,7 +477,7 @@
   // NOT BUILT YET (Codex interface audit, Goliath's pick 2026-12-12): these screens leave the side menu and search;
   // Help, What is coming next lists them. Their sections stay so an old saved place still opens honestly.
   const SOON = [];
-  // Every section pops out but Keys and vault, Setup, Settings and the Admin (popout.rs VIEWS; Goliath, 2026-12-13).
+  // Every section pops out but Keys and vault, Setup, Settings and the Admin (popout.rs VIEWS).
   const POPS = ['home', 'missions', 'runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'vr', 'a3d', 'gate', 'rel', 'pc', 'play', 'map', 'devices', 'rules', 'data', 'tech', 'sec', 'brief', 'help'];
   const POP = (() => { const v = new URLSearchParams(location.search).get('pop'); return POPS.includes(v) ? v : null; })();
   // While setup is left, only these screens open (Goliath, 2026-12-14: "required before folks get into the rest of the
@@ -523,18 +519,39 @@
     $('banner').dataset.look = look; $('banner-img').src = 'art-' + look + '.webp';
     $('guide-tip').textContent = tip;
     $('pop-out').hidden = !!POP || !POPS.includes(view);
+    $('show-me').hidden = !!POP || !(window.DS_SCREEN_WALKS || {})[view];
     $('stage').scrollTop = 0;
     inStudio = view !== 'setup';
     if (view === 'home') lightLine(true);
     document.dispatchEvent(new CustomEvent('linetab', { detail: view }));
     if (focus) $('view-title').focus();
+    walkOffer(view);
+  }
+  // SHOW ME: the first time a screen opens, a small
+  // card offers its walk (ui/walks.js), once per screen; Stop offering ends the offers on this computer. Never during a
+  // tour, the setup wizard or a pop-out window.
+  function walkOffer(view) {
+    const W = window.DS_SCREEN_WALKS || {};
+    const old = document.getElementById('walkoffer'); if (old) old.remove();
+    if (POP || !W[view] || document.body.classList.contains('demo') || (window.Tour && window.Tour.active()) || document.querySelector('dialog[open]')) return;
+    if (store.get('walkoffer.off') === '1' || store.get('walkoffer.' + view)) return;
+    store.set('walkoffer.' + view, '1');
+    const card = document.createElement('div'); card.className = 'walkoffer'; card.id = 'walkoffer'; card.setAttribute('role', 'status');
+    const p = document.createElement('p'); p.textContent = 'New to ' + W[view].title + '? Samantha can walk you through it.';
+    const yes = document.createElement('button'); yes.type = 'button'; yes.textContent = 'Show me';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'ghost'; no.textContent = 'Not now';
+    const never = document.createElement('button'); never.type = 'button'; never.className = 'linkish'; never.textContent = 'Stop offering';
+    yes.addEventListener('click', () => { card.remove(); if (window.Tour) window.Tour.walk(view); });
+    no.addEventListener('click', () => card.remove());
+    never.addEventListener('click', () => { store.set('walkoffer.off', '1'); card.remove(); });
+    card.append(p, yes, no, never);
+    document.body.append(card);
   }
   // Shows the studio when setup is done, else the setup screen.
   function showStudio(on) { if (on) go(current && current !== 'setup' ? current : 'home'); else go('setup'); }
   // Switches to the setup screen.
   function showSetup() { go('setup'); }
-  // Lets the user grab Samantha and move her anywhere in the window (Goliath, 2026-12-14: "need to be able to grab
-  // and move her"). A press that moves under 6 px is still a click that opens her stage. The spot is kept on this
+  // Lets the user grab Samantha and move her anywhere in the window. A press that moves under 6 px is still a click that opens her stage. The spot is kept on this
   // computer, kept inside the window when it resizes, and a double click puts her back in her corner.
   function dragGuide(guide) {
     let start = null; let moved = false;
@@ -640,7 +657,7 @@
     });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
-  // PAGES (Goliath, 2026-12-11: "Filters; pagination; etc. needs to be in it"): a long list shows one page at a time,
+  // PAGES: a long list shows one page at a time,
   // with page buttons and a page size; a new search or filter goes back to page 1.
   function pager(nav, total, state, redraw, noun) {
     const pages = Math.max(1, Math.ceil(total / state.size));
@@ -671,7 +688,7 @@
   // interface audit): a run-book finding opens the Admin Console, which holds the run, until runs have a screen here.
   const GO_SAYS = { contracts: 'Open Contracts', run: 'Inspect the failed run', admin: 'Open Admin Console', setup: 'Open Setup', keys: 'Open Key vault', sec: 'Open Security', gate: 'Open Gate health', pc: 'Open This machine' };
   let homeUpdates = [];
-  // Beyond setup (Goliath, 2026-12-12: "covers stuff in the future"): security findings, paused agents, flow faults
+  // Beyond setup: security findings, paused agents, flow faults
   // that are open or came back, and a filling drive, each read from the app's own records and kept 10 minutes.
   let moreAt = 0; let moreList = [];
   // Lists extra things that need the user, checked at most every ten minutes.
@@ -816,8 +833,7 @@
 
   // THE RULES (2026-12-11, the right side's purpose): every rule in the kit by area, and its "Before you call it done"
   // list, read from the kit's own rules file once it passes its check. Read only here; the rules studio (Phase 2) edits.
-  // Search and filters (Goliath, 2026-12-11: "The rules side needs searching and filtering so the user can find and fully
-  // find everything"). The search reads every word of every rule (id, title and full wording); area buttons filter
+  // Search and filters. The search reads every word of every rule (id, title and full wording); area buttons filter
   // (several at once; none picked = all); each rule opens to show all its words. Matches are marked with <mark>
   // elements built by DOM calls, never HTML strings.
   function drawRules(core, m) {
@@ -1071,7 +1087,7 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  // 3D VIEWS ON THE CHARTS (Studio 2 step 6; Goliath, 2026-12-11: "3D charts as well on the other areas"). Every flat
+  // 3D VIEWS ON THE CHARTS (Studio 2 step 6). Every flat
   // chart gets a 3D / Flat switch of its own; the flat chart is always drawn and stays the one for exact reading. The
   // default comes from Settings (3D views, on unless turned off); a chart's own pick is remembered on this computer.
   // With no WebGL the chart stays flat and says why.
@@ -1159,8 +1175,7 @@
     drawRelKpis(list);
     wireRelFilters(list);
   }
-  // KIT RELEASES TAB (Goliath, 2026-12-11: "I also want the releases tab to be searchable; filterable; and have some added
-  // fields on the status and outcome"). Every field comes from the kit's own change log, read by the core after the kit
+  // KIT RELEASES TAB. Every field comes from the kit's own change log, read by the core after the kit
   // passed its check: the kind (major, minor, patch, against the release before), whether it is the kit in this app,
   // every change line, what an upgrade needs by hand, whether the by-hand part says how to roll back, and the rule ids
   // it names. Text only, built with DOM calls.
@@ -1306,7 +1321,7 @@
     render();
   }
   // TABS under the Line: arrow keys move between them, as a tab list should.
-  // GATE HEALTH (Goliath, 2026-12-11). Two charts and the KPIs from the project's own run book, counted by the kit's
+  // GATE HEALTH. Two charts and the KPIs from the project's own run book, counted by the kit's
   // own book.mjs (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
   let gate = null;
   const shortDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -1395,8 +1410,7 @@
       li.append(c, t); ol.append(li);
     });
   }
-  // THE FLOW LOG (kit 2.10.0, P-42; Goliath, 2026-12-12: "self measure and self correct for bad checks; flaky checks
-  // and other issues in the flow"): each record, its state and its last step, from the kit's own flow.mjs.
+  // THE FLOW LOG (kit 2.10.0, P-42): each record, its state and its last step, from the kit's own flow.mjs.
   const FLOW_KIND = { flaky: 'Flaky check', escape: 'Let through by the precheck', 'main-red': 'Main went red', quiet: 'A run went quiet', machine: 'Machine fault' };
   const FLOW_STATE = { open: 'Open', tightened: 'Tightened', fixed: 'Fixed', reopened: 'Came back' };
   // Open and reopened faults first, then the rest in the kit's order, 5 a page (Codex interface audit).
@@ -1549,7 +1563,7 @@
     $('v-or-pass').hidden = !q.hello_on;
     $('v-hello-on').hidden = !q.hello_here || q.hello_on;
     $('v-hello-off').hidden = !q.hello_on;
-    // A status bar, green when on (Goliath, 2026-12-13: "Needs to be green and a status bar").
+    // A status bar, green when on.
     $('v-quick-state').dataset.state = q.hello_on ? 'ok' : q.hello_here ? 'off' : 'warn';
     $('v-quick-state').textContent = q.hello_on ? 'Windows Hello is on.' : q.hello_here ? 'Windows Hello is off.' : 'Windows Hello is not set up on this computer (Windows Settings, Accounts, Sign-in options).';
   }
@@ -1833,7 +1847,7 @@
     });
   }
 
-  // WHERE THE WORKSPACE GOES (Goliath, 2026-12-11: "change the drive and folder location for the workspace"). The app
+  // WHERE THE WORKSPACE GOES. The app
   // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
   let placeOpen = null;
   let afterPlace = null;
@@ -1879,7 +1893,7 @@
       dlg.dataset.first = firstRun ? '1' : '';
       $('p-now').textContent = $('workspace').textContent;
       $('p-new').textContent = 'Not picked yet';
-      // Goliath, 2026-12-11: "you can't just go with the default one". Before a pick, the main button takes the
+      // Before a pick, the main button takes the
       // default (first run: "Use the default folder"); once a folder is picked it becomes "Use this folder".
       picked = false;
       $('p-move').disabled = !firstRun;
@@ -1999,7 +2013,7 @@
     });
   }
 
-  // MACHINE (Goliath, 2026-12-11). Both commands take nothing and only read the operating system's counters.
+  // MACHINE. Both commands take nothing and only read the operating system's counters.
   const GB = 1024 ** 3;
   // Writes a byte count in B, KB, MB, GB or TB.
   function bytes(n) {
@@ -2401,7 +2415,7 @@
   }
 
 
-  // SAMANTHA'S SPEECH ENGINE (Settings; Goliath, 2026-12-11: "let's go full"). Install turns the part on, then the app
+  // SAMANTHA'S SPEECH ENGINE (Settings). Install turns the part on, then the app
   // downloads the pinned files itself (nothing comes from the page) and reports each step as `speech-progress`.
   let spInfo = null;
   // Draws the speech engine card from its state.
@@ -2421,7 +2435,7 @@
     $('sp-remove').hidden = !(s.chosen || s.installed) || installing;
     $('sp-prog').hidden = !installing;
   }
-  // RUST AND CARGO (Settings; Goliath, 2026-12-14, card "Installer carries rustup, one tap"). One tap: the app checks
+  // RUST AND CARGO (Settings, card "Installer carries rustup, one tap"). One tap: the app checks
   // the bundled rustup-init's fingerprint and runs it with fixed arguments; rustup's own lines come as `rust-progress`.
   let rsBusy = false;
   // Draws the Rust card from rust_status.
@@ -2527,7 +2541,7 @@
     if (!$('rn-card')) return;
     if (listen) listen('runner-progress', (e) => { $('rn-prog').hidden = false; $('rn-step').textContent = String(e.payload || ''); });
     const err = (x) => { $('rn-err').textContent = x ? String(x) : ''; $('rn-err').hidden = !x; };
-    // THE SETUP KEY, BEFORE AND AFTER (Goliath, 2026-12-15): Set up first shows how to make a short-lived key with
+    // THE SETUP KEY, BEFORE AND AFTER: Set up first shows how to make a short-lived key with
     // Administration and Variables; once the runner is set up, a popup asks the owner to put the everyday key back and
     // delete the setup key, and needs a tick to close as done. Until then it stays a to do on the card (localStorage
     // ds.runner.clean, the repository and when) and pops up once each time the app starts.
@@ -2655,8 +2669,7 @@
   // DEVICE REVIEW (Studio 2 step 3): the project's last device size walk, read through the kit. Pictures by number.
   const DV_PAGE = 12;
   let dv = null, dvAt = 0;
-  // Device names say portrait and landscape (Goliath, 2026-12-14: "change the title of the upright views to portrait...
-  // the other should be landscape"). The kit's report says upright and sideways; only the words shown change here.
+  // Device names say portrait and landscape. The kit's report says upright and sideways; only the words shown change here.
   const orient = (t) => String(t || '').replace(/\bheld sideways\b/g, 'landscape').replace(/\bsideways\b/g, 'landscape').replace(/\bupright\b/g, 'portrait');
   // The device review rows that pass the group, screen and only-problems filters.
   function dvRows() {
@@ -3087,7 +3100,7 @@
         b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => pick(v)); return b;
       }));
     }
-    // WHERE IS THE ISSUE (Goliath, 2026-12-12: "where can I see the issue and can I do anything about it?"): every red
+    // WHERE IS THE ISSUE: every red
     // number takes you to the tab that shows it, and a failed check there says what to do, with a button where the app
     // can do it.
     function issueTab(t) { return !t ? null : t.self_bad ? 'self' : t.run_hits ? 'runs' : (t.critical + t.high) ? 'os' : null; }
@@ -3241,7 +3254,7 @@
       const [a, b] = pager($('sec-log-pg'), ev.length, logPg, log, 'events');
       $('sec-log').replaceChildren(...(ev.length ? ev.slice(a, b).map((e) => row(when(e.at), SVC[e.service] || e.service, e.what)) : [row('Nothing yet.', '', '')]));
     }
-    // HOW TO CONNECT (Goliath 2026-12-12): one popup, a tab per agent, each command built from the app's own path.
+    // HOW TO CONNECT: one popup, a tab per agent, each command built from the app's own path.
     // Claude Code and Codex: their documented `mcp add <name> -- <command>`; Codex config.toml table; LM Studio follows
     // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp); Gemini CLI `gemini mcp add -s user <name> <command> [args]`
     // and its settings.json mcpServers (google-gemini/gemini-cli docs/tools/mcp-server.md), no `trust`, so it still asks.
@@ -3258,7 +3271,7 @@
       $('cn-agy').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
       $('cn-lms').textContent = JSON.stringify({ mcpServers: { 'dreamsuite-keys': { command: exe, args: ['--mcp'] } } }, null, 2);
     }
-    // CONNECT BUTTONS (Goliath 2026-12-12): a light per agent (grey not set up, green connected, red broken with the
+    // CONNECT BUTTONS: a light per agent (grey not set up, green connected, red broken with the
     // reason), one button that reads Connect, Disconnect or Reconnect, and Test connection with its result underneath.
     const agentSaid = {};
     // The vault must be open (the 2FA secret lives in it). Closed: the vault box opens on this screen; once it is open the
@@ -3284,7 +3297,7 @@
       try { list = await invoke('agent_connect_view'); } catch (err) { $('sec-agents').textContent = String(err); return; }
       $('sec-agents').replaceChildren(...list.map((a) => {
         const row = document.createElement('div'); row.className = 'agent';
-        // Green only once the agent itself has called in with a check code (Goliath, 2026-12-15); set up but not proven is amber.
+        // Green only once the agent itself has called in with a check code; set up but not proven is amber.
         const proof = proofs()[a.id];
         const proven = a.status === 'on' && !!proof;
         const dot = document.createElement('span'); dot.className = 'agent__dot'; dot.dataset.s = a.status === 'on' && !proven ? 'wait' : a.status;
@@ -3303,7 +3316,7 @@
         const prove = document.createElement('button'); prove.type = 'button'; prove.className = proven ? 'ghost' : 'go'; prove.textContent = 'Prove it';
         prove.hidden = a.status !== 'on';
         prove.addEventListener('click', () => proveFlow(a));
-        // CHOOSE FOLDER (Goliath, 2026-12-12): the OS folder window picks it (agent_folder_pick); the page sends no path.
+        // CHOOSE FOLDER: the OS folder window picks it (agent_folder_pick); the page sends no path.
         const where = document.createElement('button'); where.type = 'button'; where.className = 'ghost';
         where.textContent = a.chosen ? 'Use usual folder' : 'Choose folder';
         where.title = a.file;
@@ -3402,8 +3415,7 @@
       d.showModal();
       proveSteps(a, (p) => { if (bot && window.Bot) window.Bot.setPose(bot.img, p); });
     }
-    // CONNECTION PROOF (Goliath, 2026-12-15: "asks you to go into Claude, put a command in, and then it will validate that
-    // it received the command"): a one-time code, the line to type into the agent, and green only when the agent's own
+    // CONNECTION PROOF: a one-time code, the line to type into the agent, and green only when the agent's own
     // session sends it back (lib.rs agent_proof_start, agent_proof_status; keyhand.rs connection_check).
     async function proveSteps(a, pose) {
       pose('scan');
@@ -3514,8 +3526,7 @@
         return row(when(r.at), r.agent, act, c, r.detail);
       }) : [row('No agent has asked yet.', '', '', '', '')]));
     }
-    // A switch that takes a fresh code (Goliath, 2026-12-15: "the code should be first and it should be a button you push
-    // to turn it on and it automatically saves"): the code box comes first; pressing the switch saves at once with that
+    // A switch that takes a fresh code: the code box comes first; pressing the switch saves at once with that
     // code, and the switch shows what the app holds, never a flip that was not saved.
     const codeSwitch = (box, codeId, sayId, cmd, onText, offText) => {
       $(box).addEventListener('submit', (e) => e.preventDefault());
@@ -3567,7 +3578,7 @@
       patch();
       const t = view && view.last && view.last.totals;
       const busy = view && view.running;
-      // Platform status (Goliath, 2026-12-14): a required security update counts against it until it is installed.
+      // Platform status: a required security update counts against it until it is installed.
       const reqN = (lastDue || []).filter((i) => i.required).length;
       const bad = t && (t.self_bad || t.run_hits || t.critical + t.high || reqN);
       $('sec-state').dataset.state = busy ? 'busy' : !t ? 'busy' : bad ? 'bad' : 'ok';
@@ -3603,7 +3614,7 @@
     setTab(['over', 'svc', 'self', 'os', 'runs', 'log'].includes(saved) ? saved : 'over');
   }
 
-  // THE AMAZING3D STUDIO CLIENT (a3d.rs; Goliath, 2026-12-13): the studio from the checked kit in up to four windows,
+  // THE AMAZING3D STUDIO CLIENT (a3d.rs): the studio from the checked kit in up to four windows,
   // each opened, brought forward or sent to a screen from here.
   function wireA3d() {
     if (POP) return;
@@ -3681,7 +3692,7 @@
       $('workspace').textContent = info.workspace;
       chosen = info.optional || [];
     } catch (err) { $('versions').textContent = String(err); }
-    // VR is optional (Goliath, 2026-12-13): without the "vr" part every headset screen and button is hidden.
+    // VR is optional: without the "vr" part every headset screen and button is hidden.
     const vrHide = () => { document.body.classList.toggle('novr', !chosen.includes('vr')); document.body.classList.toggle('noa3d', !chosen.includes('amazing3d')); };
     vrHide();
     document.addEventListener('ds-vr', async () => { try { const i = await invoke('app_info'); chosen = i.optional || []; } catch (e) { /* keeps the last answer */ } vrHide(); });
@@ -3707,6 +3718,7 @@
     wireSec();
     wireA3d();
     if (!POP) { wireBot(); wireMission(); wireHome(); wirePublish(); }
+    $('show-me').addEventListener('click', () => { const o = document.getElementById('walkoffer'); if (o) o.remove(); if (window.Tour) window.Tour.walk(current); });
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => { $('pop-err').textContent = String(err); $('pop-err').hidden = false; });
@@ -3823,7 +3835,7 @@
     menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
     $('about-close').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    // FIRST RUN (Goliath, 2026-12-11): ask where the workspace goes, then which optional parts, before the app makes
+    // FIRST RUN: ask where the workspace goes, then which optional parts, before the app makes
     // anything on disk. Each answer is kept; a later start skips what was already answered.
     const askOpt = () => { if (info && !info.optional_asked) { afterOpt = check; openOptional(true); } else check(); };
     // The VR question comes first ("on startup they need to be asked if they have VR").
@@ -3836,4 +3848,8 @@
     } else askOptional();
   }
   start();
+  // PLAY LESSON FROM HELP: help.html's Play lesson opens index.html?train=<section>, and Samantha
+  // teaches that lesson one step at a time (samstage.js); only a help section with steps plays.
+  const trainId = new URLSearchParams(location.search).get('train');
+  if (trainId && /^[a-z0-9-]{1,80}$/.test(trainId) && !POP) setTimeout(() => { if (window.SamStage && window.SamStage.train) window.SamStage.train(trainId); }, 900);
 })();

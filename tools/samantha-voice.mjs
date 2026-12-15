@@ -12,7 +12,7 @@
 // is behind.
 // Flow: read every sentence the help page and her persona can say, speak each new one with Kokoro offline, encode
 // it to Opus and write ui/voice/lines.js with the help page's hash.
-// Works with: ui/help.html, ui/persona.js, ui/tours.js, ui/webtours.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
+// Works with: ui/help.html, ui/help-pack.js, ui/persona.js, ui/tours.js, ui/webtours.js, ui/walks.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -49,8 +49,17 @@ const TOUR_LINES = Object.values(toursBox.window.DS_TOURS || {}).flatMap((t) => 
 const webBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'webtours.js'), 'utf8'), webBox);
 const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
+// Her Show me walk on every screen of the app (ui/walks.js, played by ui/demo.js): recorded the same way.
+const walksBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'walks.js'), 'utf8'), walksBox);
+const WALK_LINES = Object.values(walksBox.window.DS_SCREEN_WALKS || {}).flatMap((t) => t.stops.map((s) => s.sam));
+// Each lesson step as Samantha reads it (ui/help-pack.js joins a step's paragraphs around its command boxes), cut into
+// sentences the same way her lessons cut them, so a sentence that runs across a command box still has its clip.
+const packBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'help-pack.js'), 'utf8'), packBox);
+const STEP_LINES = (packBox.window.HELP_PACK.entries || []).flatMap((e) => (e.steps || []).flatMap((st) => (String(st.text).match(/[^.!?]+[.!?]*\s*/g) || []).map((x) => x.trim()).filter(Boolean)));
 export const PHRASES = [
-  ...TOUR_LINES, ...WEB_TOUR_LINES,
+  ...TOUR_LINES, ...WEB_TOUR_LINES, ...WALK_LINES, ...STEP_LINES,
   ...PERSONA.hello, ...(PERSONA.catchup || []), ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...(PERSONA.stage || []),
   'You might also like:',
   // The line she opens a security badge with (samstage.js present), one per badge in ui/badges.js.
@@ -103,7 +112,12 @@ const got = await p.evaluate(() => {
   const sentences = new Set(); const titles = [];
   document.querySelectorAll('.doc section[id]').forEach((s) => {
     const h = s.querySelector('h2'); titles.push(h ? h.textContent : s.id);
-    const body = Array.from(s.querySelectorAll('p, dd, dt, li, blockquote')).map((n) => n.textContent).join(' ').trim();
+    // Commands in <pre> are never spoken (the same as ui/help.js and tools/help-pack.mjs).
+    // The Show me and Play lesson buttons (ui/helpshow.js) are buttons, not words she reads.
+    const parts = Array.from(s.querySelectorAll('p, dd, dt, li, blockquote')).filter((n) => !n.closest('.showme-row')).map((n) => { const c = n.cloneNode(true); c.querySelectorAll('pre').forEach((x) => x.remove()); return c.textContent; });
+    const body = parts.join(' ').trim();
+    // Each paragraph's own sentences too: a lesson step is read alone, so a step that ends before a command box still has its clip.
+    parts.forEach((t) => (t.match(/[^.!?]+[.!?]*\s*/g) || []).forEach((x) => { const y = x.replace(/\s+/g, ' ').trim(); if (y) sentences.add(y); }));
     // A lesson step's question (an <h3>) is said aloud in Samantha's lessons too (SamStage.train), so it is recorded.
     s.querySelectorAll('h3').forEach((h) => { const t = h.textContent.replace(/\s+/g, ' ').trim(); if (t) sentences.add(t); });
     (body.match(/[^.!?]+[.!?]*\s*/g) || [body]).forEach((x) => { const t = x.trim(); if (t) sentences.add(t); });

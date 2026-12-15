@@ -1,8 +1,8 @@
 # DreamSuite Harness Studio: User's Manual
 
-For version 1.0, December 2026. The same text is in the app (Help) and in the PDF
-`docs/DreamSuite-User-and-Training-Manual.pdf`. The training course with sample projects is
-[TRAINING.md](TRAINING.md).
+For version 1.4, December 2026. Every chapter is in the app's Help, word for word, with pictures of the real screens,
+in the desktop app and in the web Admin, where Samantha answers questions from it (`node tools/manual-pack.mjs` puts it
+there; there is no PDF any more). The training course with sample projects is [TRAINING.md](TRAINING.md).
 
 DreamSuite Harness Studio is a desktop app that installs and runs a complete delivery harness for software built with
 AI coding agents: the rules an agent reads, the checks a change must pass, the gate before users see it, and the
@@ -127,7 +127,7 @@ The last page says you are all set and opens your Missions. AI roles are optiona
 
 > **In short:** Toolbar on top, side menu on the left, one section at a time in the middle, status bar at the bottom; Samantha and the helper robot help along the way.
 
-![The studio: toolbar, side menu, stage and status bar](manual/img/home.jpg)
+![The studio: toolbar, side menu, stage and status bar](../ui/help/img/home.webp)
 
 | Part | What it holds |
 |---|---|
@@ -143,7 +143,7 @@ her answers aloud in the app's one voice: each sentence was recorded once, offli
 button at the top of her chat mutes her. With the optional speech engine on (section 8b), she can say anything, in the
 same voice, still offline.
 
-![The slim menu](manual/img/slim.jpg)
+![The slim menu](../ui/help/img/slim.webp)
 
 ## 5. Search, filters and pages
 
@@ -154,7 +154,7 @@ same voice, still offline.
 - **Pages:** long lists show one page at a time, with page buttons and 10, 20 or 50 a page. A new search or filter
   goes back to page 1.
 
-![Search with Ctrl K](manual/img/find.jpg)
+![Search with Ctrl K](../ui/help/img/find.webp)
 
 ## 6. The sections
 
@@ -248,7 +248,7 @@ a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is r
 If your `package.json` already has its own `serve` script, the app uses `serve:local` and leaves yours alone; if your
 project already has its own `serve.mjs`, it stops and says so. The choice is kept in `.harness-local/local.json`.
 
-![Setup](manual/img/setup.jpg)
+![Setup](../ui/help/img/setup.webp)
 
 ### Failed run
 
@@ -259,6 +259,8 @@ them 30 days); and the rules those lines name, each a button that opens it in **
 sees it. **Back** returns to the screen and scroll place you came from. The whole run is in the Admin Console.
 
 ### Mission Briefing
+
+![Mission Briefing: every release as a crew briefing](../ui/help/img/briefing.webp)
 
 Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the
 release's GitHub page. Each has a codename and six parts: **Mission summary**, **New systems online**, **Systems
@@ -279,9 +281,13 @@ stricter: a check your precheck let through runs in every precheck for 14 days, 
 loosens a check by itself: that is always your call. Until your harness has reported a run, it says so and shows no
 made-up numbers.
 
-![Gate health (sample data)](manual/img/gate.jpg)
+![Gate health (sample data)](../ui/help/img/gate.webp)
 
 ### Runs, The line, Suites and Speed
+
+![Runs (sample data)](../ui/help/img/runs.webp)
+
+![The line (sample data)](../ui/help/img/line.webp)
 
 > **In short:** the kit Console's screens, in the app: every run, each change's stations, every check's record, and the line's pace.
 
@@ -305,6 +311,10 @@ In short line and number tiles, then a filter row and a list 20 to a page; press
   its own), this week's double green against its target (98%), and each miss with what it was.
 
 ### Team board, Channels and Reactor
+
+![Team board (sample data)](../ui/help/img/team.webp)
+
+![Reactor (sample data)](../ui/help/img/reactor.webp)
 
 > **In short:** what is between you and your agents, your requirements channels, and the reactor's decision tables, read only.
 
@@ -382,7 +392,7 @@ hidden and nothing is wired. Once it runs,
 your VR pages and VR runs show there too, a failed one open with its last lines. What it cannot prove: how it looks in
 the lenses, how fast the headset draws it, and comfort. A release still gets a try on the real headset.
 
-![VR test yard with a failed Vision Pro pinch run](manual/img/vr-yard.jpg)
+![VR test yard with a failed Vision Pro pinch run](../ui/help/img/vr-yard.webp)
 
 ### Kit releases
 
@@ -391,7 +401,7 @@ per week, and the list. Search reads every word; **Kind**, **Upgrade** and **Whe
 whether it is the kit in this app, its kind, its number of changes, whether an upgrade needs steps by hand and whether
 those say how to roll back.
 
-![Releases](manual/img/rel.jpg)
+![Releases](../ui/help/img/rel.webp)
 
 ### Rules
 
@@ -405,7 +415,7 @@ add a word the moment its meaning is settled with you; press **Add a word**, or 
 Samantha "what does Deep Space mean?" and she answers from the Mission's words first, then DreamSuite's own glossary
 in Help.
 
-![Rules, searching for "secret"](manual/img/rules-search.jpg)
+![Rules, searching for "secret"](../ui/help/img/rules-search.webp)
 
 #### Rules studio
 
@@ -424,7 +434,7 @@ rule notes in the mission on board: `.dreamsuite/rule-notes.json` (the record, e
   the loosen** with your words and code, or **Drop** it. Reopening a loosen puts it back to Needs you.
 - **A new rule:** pick **A new rule** in the Rule list and write it as a change that tightens.
 
-![Rules studio with a loosen waiting on the owner](manual/img/rules-studio.jpg)
+![Rules studio with a loosen waiting on the owner](../ui/help/img/rules-studio.webp)
 
 #### Mission rules
 
@@ -452,7 +462,7 @@ What your computer is doing, read every 2 seconds while the section is open: CPU
 the workspace drive. Pink is the harness (this app and every program it started), lavender is the rest. Network has no
 per-program counter, so it shows the whole machine. Nothing here leaves your computer.
 
-![This machine](manual/img/pc.jpg)
+![This machine](../ui/help/img/pc.webp)
 
 ### Play tester
 
@@ -495,7 +505,7 @@ Escape lets go; hold the mouse button and move to turn, scroll to resize, click 
 reduced motion nothing flies or spins.
 **Flat view** draws the same map on a page.
 
-![The Logic map's space view](manual/img/space-view.jpg) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
+![The Logic map's space view](../ui/help/img/space-view.webp) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
 links** to see only the arrows. The table lists every suite, failed and running first, 15 at a time.
 
 ### Pop-out windows
@@ -545,6 +555,8 @@ project, the kit's Quest 3 and Vision Pro stand-in pictures show underneath. The
 pictures; it runs nothing here. The same page is in the Admin as **Device review**.
 
 ### Admin
+
+![Admin](../ui/help/img/admin.webp)
 
 Your project's ActionHub: the kit's own Admin, opened in a window of its own. It holds the Console (the four lights,
 the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors,
@@ -637,7 +649,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Reports | Who's on what for every Mission you see, ready to print or save as PDF |
 | Mission brief | Each Mission's full description, every version kept; agents read it as context and can only suggest changes a person accepts |
 | People | Owner and Admins: invite someone for a role, change roles, remove someone or let them back in, the inventory (devices, Missions, last sign-in), the role switches, cancel open invites, and the audit log |
-| Help | The Admin suite's help, with Play lesson and the architecture picture |
+| Help | All of Help: the Admin suite's sections first, then this manual, the training course and the PC guides, with search, Ask Samantha, Play lesson, Show me and the architecture picture |
 | Account | Everyone's own page: new recovery codes, a new passphrase, Sign out everywhere |
 
 - **Samantha** is on every page: Ask Samantha answers from the Admin suite's help in her voice, and **Walk me through
@@ -696,6 +708,8 @@ copy you had stays.
 
 ### Keys and vault
 
+![Keys and vault](../ui/help/img/keys.webp)
+
 Whether your key vault is made and open. See section 7.
 
 ### Settings
@@ -730,6 +744,14 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
 > **In short:** Search the manual, ask Samantha in your own words, or open the Harness Engineering and RHE write-up.
 
 The searchable manual with clickable flow charts, Samantha, and the Harness Engineering and RHE write-up.
+
+Help holds everything: this whole manual and the training course, word for word, with pictures of the screens (made
+from sample data, never your own work). There is no separate PDF. Each section has two buttons under its name:
+
+- **Show me** opens that screen and walks you through it on the screen itself, with your own data: Samantha says what
+  each part is and rings it. Every screen also has **Show me** on its banner, and the first time you open a screen she
+  offers its walk (**Show me**, **Not now** or **Stop offering**).
+- **Play lesson** has Samantha teach the section step by step, in her voice, with Next, Back and Stop.
 
 Samantha's round picture takes turns between her four looks (the smirk, the wink, the glance and the visor slide)
 every 20 seconds, and holds still if your computer asks for reduced motion. While she speaks, her mouth moves with
@@ -1039,7 +1061,7 @@ Optional, and off until you turn it on.
 3. Type it twice. If you have a key vault, it must be open, and you type an authenticator code too.
 4. Press **Turn the lock on**.
 
-![Settings](manual/img/settings.jpg)
+![Settings](../ui/help/img/settings.webp)
 
 **When it locks:** after 30 minutes with no mouse, key or touch; when you press **Lock now**; and every time the app
 starts. Runs keep going while it is locked. Nothing can be changed until you open it.
@@ -1053,7 +1075,7 @@ with a code, which works any time and also opens the vault (use it if you forget
 
 The app keeps only an Argon2id hash of the PIN, never the PIN itself.
 
-![The lock screen](manual/img/lock.jpg)
+![The lock screen](../ui/help/img/lock.webp)
 
 ## 8b. Samantha's speech engine
 
@@ -1146,6 +1168,8 @@ stays there: move it yourself if you want it.
 The app works only inside the workspace: any path that leaves it, or passes through a link, is refused.
 
 ### Missions: many projects
+
+![The Missions hangar (sample data)](../ui/help/img/missions.webp)
 
 > **In short:** One mission is one project with its own folder, ship and GitHub repository; launch one from the open bay or start from a starter.
 
@@ -1287,6 +1311,8 @@ newest first, read from its `.git` folder with nothing run. With a GitHub reposi
 page on github.com. Mission Control and Gate health already show the mission on board, from its own run book.
 
 ### Data and backups
+
+![Data (sample data)](../ui/help/img/data.webp)
 
 > **In short:** See the mission's run book, make sealed backups and prove each one with Test restore.
 

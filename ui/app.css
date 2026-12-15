@@ -14,7 +14,7 @@ body {
   background: transparent; color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; padding: 24px;
   position: relative; isolation: isolate; min-height: 100%;
 }
-/* The dreamy backdrop (Goliath, 2026-12-10): a slow aurora of lavender, rose and teal, drifting cloud glows and
+/* The dreamy backdrop: a slow aurora of lavender, rose and teal, drifting cloud glows and
    twinkling stars. Panels sit on solid colour above it, so words keep their contrast; still under reduced motion. */
 .sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
   background: radial-gradient(60% 50% at 18% 18%, rgba(185, 163, 255, .38), transparent 70%),
@@ -23,8 +23,7 @@ body {
     radial-gradient(55% 45% at 10% 78%, rgba(255, 158, 216, .22), transparent 70%),
     radial-gradient(55% 45% at 92% 62%, rgba(185, 163, 255, .3), transparent 70%),
     linear-gradient(180deg, #1a1150 0%, #2a1a6a 40%, #2c1b70 70%, #21155e 100%); }
-/* The glows reach the whole window (Goliath, 2026-12-11: "extend the full way of the app main window and not cutoff
-   midway and go solid"): two more drift through the lower half, and the base gradient stays coloured to the bottom. */
+/* The glows reach the whole window: two more drift through the lower half, and the base gradient stays coloured to the bottom. */
 .sky span { position: absolute; display: block; border-radius: 50%; filter: blur(52px); opacity: .5; }
 .sky__a { width: 46vw; height: 46vw; left: -10%; top: 10%; background: var(--lav); animation: drift-a 38s ease-in-out infinite alternate; }
 .sky__b { width: 36vw; height: 36vw; right: -8%; top: -12%; background: var(--rose); animation: drift-b 44s ease-in-out infinite alternate; }
@@ -53,7 +52,7 @@ h3 { margin: 18px 0 8px; font-size: 13px; color: var(--quiet); }
 .phase { border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px; color: var(--quiet); font-size: 13px; }
 main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
 section { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 20px; }
-/* THE LINE as a little solar system (Goliath, 2026-12-11): a planet or star for each station, pulsing; a rocket flies
+/* THE LINE as a little solar system: a planet or star for each station, pulsing; a rocket flies
    from one to the next and starts over. Reduced motion: no pulse, the rocket parks at Ask. */
 .stations { list-style: none; margin: 30px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; position: relative; }
 .stations::before { content: ""; position: absolute; left: 6%; right: 6%; top: 37px; height: 2px; background: repeating-linear-gradient(90deg, rgba(143, 240, 228, .55) 0 6px, transparent 6px 14px); opacity: .7; }
@@ -150,7 +149,7 @@ button:disabled { opacity: .5; cursor: default; }
   .steps > li, .rel-list li { opacity: 1; transform: none; }
 }
 
-/* The app menu (Goliath, 2026-12-11: "a drop-down menu ... that has options like About"). */
+/* The app menu. */
 .menu { position: relative; }
 .menu__btn { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; color: var(--ink); border: 1px solid var(--edge); border-radius: 999px; padding: 4px 14px; font-size: 13px; user-select: none; }
 .menu__btn::-webkit-details-marker { display: none; }
@@ -298,7 +297,7 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .opt__t span { color: var(--quiet); font-size: 13px; }
 .vault .about__head .pill + .pill, #place-step, #opt-step { margin-left: auto; }
 
-/* Tabs under the Line (Goliath, 2026-12-11). The tab row sits on the panel's top edge; the open panel joins it. */
+/* Tabs under the Line. The tab row sits on the panel's top edge; the open panel joins it. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tablist { display: flex; gap: 4px; padding: 0 12px; }
 .tablist [role="tab"] { margin: 0; padding: 10px 18px; border: 1px solid var(--edge); border-bottom: 0; border-radius: 12px 12px 0 0;
@@ -336,7 +335,7 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .rel__rules { margin-top: 8px; }
 @media (max-width: 640px) { .rel-list summary { grid-template-columns: 64px 1fr; } .rel__s, .rel__tags { grid-column: 1 / -1; } .rel__more { padding-left: 14px; } }
 
-/* Drive storage, top middle (Goliath, 2026-12-11): the bar is the share left; yellow under 10% free, red under 5%. */
+/* Drive storage, top middle: the bar is the share left; yellow under 10% free, red under 5%. */
 .drivebar { flex: 0 1 340px; min-width: 200px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); }
 .drivebar__head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
 .drivebar__t { font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--quiet); }
@@ -386,7 +385,7 @@ button.linkish { margin: 0; padding: 0; border: 0; background: none; color: var(
 .tag--h { color: #1a1040; background: #e8689f; border-color: #e8689f; }
 @media (prefers-reduced-motion: reduce) { .sbar span, .cores span, .drivebar__track span { transition: none; } }
 
-/* Per-step buttons on the setup screen (Goliath, 2026-12-11). */
+/* Per-step buttons on the setup screen. */
 .step-go { margin: 8px 0 0; padding: 5px 14px; border-radius: 999px; border: 0; background: linear-gradient(90deg, #ffd9f1, #d9ccff 55%, #c2fff6); color: #1a1040; font-weight: 700; font-size: 13px; cursor: pointer; }
 .step-how { margin-top: 6px; font-size: 13px; }
 .step-how summary { cursor: pointer; color: var(--teal); text-decoration: underline; width: max-content; }
@@ -554,7 +553,7 @@ body.nav-slim .nav__top { justify-content: center; }
 @media (max-width: 900px) { .home__grid { grid-template-columns: 1fr; } body:not(.nav-slim) .sidenav { width: 200px; } .toolbar .drivebar { order: 3; flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { .view, .guide img { animation: none; } }
 
-/* SETTINGS AND THE SCREEN LOCK (Goliath, 2026-12-11: "a timeout lock screen that is dreamy"). */
+/* SETTINGS AND THE SCREEN LOCK. */
 .form form, .lk-form { display: grid; gap: 10px; margin-top: 10px; }
 .lk-kind { border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; margin: 0; display: grid; gap: 6px; }
 .lk-kind legend { font-size: 13px; color: var(--quiet); padding: 0 4px; }
@@ -654,7 +653,7 @@ button.linkish { background: none; border: 0; padding: 0; color: #7fb6ff; text-d
 .c3-head { display: flex; }
 button.tiny { padding: 2px 10px; font-size: 12px; min-height: 0; }
 .c3-toggle button[aria-pressed="true"] { background: rgba(217, 204, 255, 0.16); border-color: var(--ink); }
-/* A setting switch is one button you press (Goliath, 2026-12-15): a pill with a sliding knob that turns green and says
+/* A setting switch is one button you press: a pill with a sliding knob that turns green and says
    On when the app holds it on, Off in grey otherwise; it saves the moment it is pressed. */
 label.switch { display: inline-flex; align-items: center; gap: 10px; margin: 10px 0 2px; font-weight: 600; cursor: pointer; width: fit-content; max-width: 100%;
   padding: 6px 14px 6px 8px; border: 1px solid var(--edge); border-radius: 999px; background: rgba(8, 5, 30, .45); }
@@ -745,8 +744,7 @@ img[data-sam].sam-fade { opacity: 0; }
 @media (max-width: 700px) { .botguide { flex-direction: column; align-items: center; } }
 @media (prefers-reduced-motion: reduce) { .bot, .bot__glow, .bot__img--pop, .botvisit, .botvisit--out, .botguide { animation: none; } }
 
-/* ===== THE HEADER (Goliath, 2026-12-12: "something a bit more stylish for the header bar. It is sort of just white
-   text"). The name in a slow aurora gradient, the moon orb with a glow that orbits it, and an aurora line along the
+/* ===== THE HEADER. The name in a slow aurora gradient, the moon orb with a glow that orbits it, and an aurora line along the
    bottom edge. Still under reduced motion. */
 .toolbar { background: linear-gradient(100deg, rgba(26, 14, 70, .94), rgba(18, 12, 56, .9) 40%, rgba(30, 16, 72, .92)); border-bottom: 0; }
 .toolbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--rose), var(--lav), var(--teal), var(--lav), var(--rose), transparent); background-size: 200% 100%; animation: aurora-run 14s linear infinite; opacity: .85; }
@@ -899,7 +897,7 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 .keys-mail { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .keys-mail label { display: grid; gap: 4px; font-size: 13px; }
 .keys-mail input { font: inherit; font-size: 14px; color: var(--ink); background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; min-width: 200px; }
-/* Security, Agent keys (Goliath, 2026-12-15: "clean up the formatting ... It looks messy"): each setting is its own
+/* Security, Agent keys: each setting is its own
    block under a ruled heading, its words full width, its switch on one line, then the code box and Save. */
 #sec-p-keys > .sec-rb__h { margin: 24px 0 10px; padding-top: 18px; border-top: 1px solid var(--edge); }
 #sec-p-keys .keys-mail { row-gap: 12px; }
@@ -962,11 +960,11 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .flow-state { font-weight: 600; grid-row: span 2; }
 .flow-note { grid-column: 2; opacity: .8; font-size: .92em; }
 .flow-none { opacity: .8; }
-/* MISSION CONTROL (Home, Goliath 2026-12-12): a lane and ship per change in flight, converging on the main build. */
+/* MISSION CONTROL (Home): a lane and ship per change in flight, converging on the main build. */
 .mc__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .mc__head h2 { margin: 0; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; }
 .mc__more { margin-left: auto; }
-/* A space scene behind it (Goliath, 2026-12-12: "I want to see a space scene behind this"), dimmed in the middle so the ships and words read. */
+/* A space scene behind it, dimmed in the middle so the ships and words read. */
 .mc__scene { position: relative; margin: 10px 0 6px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(143, 200, 255, .18); background: linear-gradient(180deg, rgba(8, 6, 28, .25), rgba(8, 6, 28, .45) 50%, rgba(8, 6, 28, .25)), url('mc/space.webp') center / cover no-repeat, #0a0820; }
 .mc__svg { display: block; width: 100%; height: auto; }
 .mc__sep { stroke: rgba(170, 215, 255, .32); stroke-width: 1; }
@@ -998,7 +996,7 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .upd__have li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(36, 27, 92, .55); font-size: 13px; }
 .upd__have li .sub { text-align: right; }
 @media (prefers-reduced-motion: reduce) { .needs__bot { animation: none; } }
-/* SECURITY BADGES (Goliath, 2026-12-12): a wall of medallions at the bottom of Security. */
+/* SECURITY BADGES: a wall of medallions at the bottom of Security. */
 .badges-wrap { margin-top: 22px; padding: 18px; border-radius: 16px; background: radial-gradient(ellipse at 50% 0%, rgba(185, 163, 255, .16), transparent 60%), rgba(20, 14, 50, .55); border: 1px solid var(--edge); }
 .badges__h { margin: 0 0 4px; }
 .badges { display: grid; grid-template-columns: repeat(var(--cols, 11), minmax(0, 1fr)); gap: 14px 10px; margin-top: 14px; }
@@ -1017,19 +1015,19 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 @keyframes badge-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes shine { 0%, 100% { opacity: .15; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .medal, .medal__shine { animation: none; } .medal__art { transition: none; } }
-/* The vault's state is a status, not a button (Goliath, 2026-12-12: "This does nothing ... Then put Status: [value]"). */
+/* The vault's state is a status, not a button. */
 .vstate { font-size: 13px; color: var(--quiet); display: inline-flex; align-items: center; gap: 6px; cursor: default; }
 .vstate::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .vstate[data-state="ok"] { color: var(--good); }
 .vstate[data-state="bad"] { color: var(--bad); }
 .vstate[data-state="busy"] { color: var(--accent); }
-/* A red number on Security is a way in to the issue (Goliath, 2026-12-12). */
+/* A red number on Security is a way in to the issue. */
 .kpi__go { all: unset; display: flex; flex-direction: column; gap: 2px; width: 100%; cursor: pointer; border-radius: 10px; }
 .kpi__go:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .kpi__more { font-size: 12px; color: #ffd68a; text-decoration: underline; text-underline-offset: 3px; }
 .fail__why { margin: 0 0 4px; }
 .fail__fix { margin: 0 0 8px; color: #ffd68a; }
-/* SETTINGS: two columns that stack on their own, and Samantha and the robot on their cards (Goliath, 2026-12-12). */
+/* SETTINGS: two columns that stack on their own, and Samantha and the robot on their cards. */
 .set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .set-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .set-col > .card { position: relative; }
@@ -1380,7 +1378,7 @@ strong.tl { display: block; margin: 0 0 6px; }
 .statusbar[data-state="ok"]::before { box-shadow: 0 0 8px var(--good); }
 .statusbar[data-state="off"] { color: var(--muted, #b9b3d9); background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.18); }
 .statusbar[data-state="warn"] { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
-/* Initiate Setup Project and the VR question (Goliath, 2026-12-13). VR off hides every headset screen and button. */
+/* Initiate Setup Project and the VR question. VR off hides every headset screen and button. */
 body.novr .vr-only, body:not(.novr) .novr-only { display: none !important; }
 body.noa3d .a3d-only, body:not(.noa3d) .noa3d-only { display: none !important; }
 .a3dc { margin-bottom: 16px; }
@@ -1536,7 +1534,7 @@ body.demo .guide, body.demo .botvisit, body.demo .botguide { display: none !impo
 .crew__job p { margin: 4px 0 0; white-space: pre-wrap; }
 .crew__cmd { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(8, 5, 30, .7); border: 1px solid var(--edge); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: #cfe9ff; }
 
-/* Setup left (Goliath, 2026-12-14): only Home (its Updates card), Setup, Settings and Help show until it is done. */
+/* Setup left: only Home (its Updates card), Setup, Settings and Help show until it is done. */
 body.setup-pending:not(.demo) .nav__grp,
 body.setup-pending:not(.demo) .nav__items:not(.nav__solo),
 body.setup-pending:not(.demo) .home__grid > :not(.upd-card),
@@ -1566,7 +1564,7 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 /* Roll back a release (2026-12-14): the check's last lines. */
 .dt__out { white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; max-height: 180px; overflow: auto; }
 
-/* Publish to public card under Mission Control (Goliath, 2026-12-14). */
+/* Publish to public card under Mission Control. */
 .pub__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .pub__head h3 { margin: 0; }
 .pub__sum { margin: 8px 0; }
@@ -1606,3 +1604,9 @@ body.setup-pending:not(.demo) .home__grid > .upd-card { grid-column: 1 / -1; }
 .web-help__lights li[data-ok='1'] strong { color: var(--good); }
 .web-help__lights li[data-ok='0'] strong { color: var(--bad); }
 @media (max-width: 640px) { .web-help__vals { grid-template-columns: 1fr; } }
+
+/* SHOW ME: the banner's walk button sits at its bottom right, under Pop out; the first-visit
+   offer is a small card by Samantha; a live walk's card has no demo ribbon above it. */
+.banner__show { top: auto; bottom: 12px; }
+.walkoffer { position: fixed; right: 96px; bottom: 64px; z-index: 60; max-width: 330px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(22, 16, 62, .97); box-shadow: 0 12px 30px rgba(0, 0, 0, .45); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.walkoffer p { flex-basis: 100%; margin: 0; color: var(--ink); }

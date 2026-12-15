@@ -1,16 +1,19 @@
-// THE LESSONS TEST (Goliath, 2026-12-14: "make sure all the lessons actually work"). Plays every lesson the app
+// THE LESSONS TEST. Plays every lesson the app
 // teaches, in Chromium, on the real page with sample data, the way a person would, pressing Next with the mouse:
 //   - every Samantha walkthrough (ui/tours.js): each stop opens its screen, rings a thing that is there, has her
 //     recorded line, and the last stop ends the tour;
+//   - every Show me walk (ui/walks.js): each stop keeps its screen open, rings a thing that is on it, has her recorded
+//     line, and Finish ends the walk;
 //   - every Samantha lesson (a help section with steps, ui/help-pack.js, played by SamStage.train): each step shows,
 //     each step's words have her recorded voice, and Next, Back and Stop the lesson work;
 //   - every lesson in the training course (docs/TRAINING.md): each screen or button it names in bold exists in the app,
-//     and every heading Samantha presents beside in the PDF manual is still there.
+//     and the full manual and course in Help are current (tools/manual-pack.mjs --check).
 // Flow: start a page per walkthrough, press Next to the end; train each lesson, Next/Back/Stop; read TRAINING.md.
 // Fails with one plain sentence per fault. Run with npm test (after the screen test).
-// Works with: ui/demo.js (Tour), ui/samstage.js (SamStage.train), ui/voice/lines.js, tools/screen-fixtures.mjs.
+// Works with: ui/demo.js (Tour), ui/walks.js, ui/samstage.js (SamStage.train), ui/voice/lines.js, tools/screen-fixtures.mjs.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixtures } from './screen-fixtures.mjs';
@@ -101,6 +104,51 @@ async function tours(browser, data) {
   return faults;
 }
 
+// Plays every screen's Show me walk (ui/walks.js) on its real screen, stop by stop, and returns its faults.
+async function walks(browser, data) {
+  const faults = [];
+  const voiceDir = path.join(UI, 'voice');
+  const { page } = await fresh(browser, data);
+  const views = await page.evaluate(() => Object.keys(window.DS_SCREEN_WALKS || {}));
+  if (!views.length) faults.push('walks: no Show me walks found');
+  await page.close();
+  for (const v of views) {
+    const { page: p, errors: errs } = await fresh(browser, data);
+    const stops = await p.evaluate((v) => window.DS_SCREEN_WALKS[v].stops.map((s) => ({ spot: s.spot || null, sam: s.sam, bot: s.bot || '', last: !!s.last })), v);
+    await p.waitForFunction(() => window.DS && window.Tour, null, { timeout: 10000 });
+    const ok = await p.evaluate((v) => { window.DS.go(v); return window.Tour.walk(v); }, v);
+    if (!ok) { faults.push('walk ' + v + ': Tour.walk refused to start'); await p.close(); continue; }
+    for (let i = 0; i < stops.length; i++) {
+      const s = stops[i];
+      await p.waitForTimeout(200);
+      const r = await p.evaluate(([s, v, i, n]) => {
+        const out = [];
+        const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.checkVisibility({ checkVisibilityCSS: true });
+        const card = document.querySelector('section.tour');
+        if (!shown(card)) out.push('the walk card is not showing');
+        else if (!(card.querySelector('.tour__n') || {}).textContent?.startsWith((i + 1) + ' of ' + n)) out.push('the card does not say stop ' + (i + 1) + ' of ' + n);
+        if (!shown(document.querySelector('.view[data-view="' + v + '"]'))) out.push('its screen did not stay open');
+        if (s.spot && !document.getElementById(s.spot)) out.push('the thing it rings (#' + s.spot + ') is not on the screen');
+        const V = window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines;
+        return { out, clip: (V && V[s.sam]) || null };
+      }, [s, v, i, stops.length]);
+      for (const f of r.out) faults.push('walk ' + v + ' stop ' + (i + 1) + ': ' + f);
+      if (!r.clip) faults.push('walk ' + v + ' stop ' + (i + 1) + ': Samantha\'s line has no recording');
+      else if (!fs.existsSync(path.join(voiceDir, r.clip))) faults.push('walk ' + v + ' stop ' + (i + 1) + ': recording ' + r.clip + ' is missing');
+      const label = s.last ? 'Finish' : 'Next';
+      const b = p.locator('section.tour .tour__foot button', { hasText: label });
+      if (!(await b.count())) { faults.push('walk ' + v + ' stop ' + (i + 1) + ': no ' + label + ' button'); break; }
+      await b.first().click();
+    }
+    await p.waitForTimeout(250);
+    const ended = await p.evaluate(() => !document.querySelector('section.tour') && !window.Tour.active());
+    if (!ended) faults.push('walk ' + v + ': Finish did not end the walk');
+    for (const e of errs) faults.push('walk ' + v + ': ' + e);
+    await p.close();
+  }
+  return faults;
+}
+
 // Plays every Samantha lesson (help sections with steps) and returns its faults.
 async function lessons(browser, data) {
   const faults = [];
@@ -170,19 +218,11 @@ function training() {
   return faults;
 }
 
-// Checks that every heading Samantha presents beside in the PDF manual (docs/manual/samantha.json) is still a heading
-// of the manual (part p1) or the course (p2), named the way docs/manual/build.py names them; the PDF build stops on a
-// missing one, and the course's Finished heading once went missing unnoticed.
+// Checks that the app's Help holds the whole manual and course as they are now (tools/manual-pack.mjs --check): the PDF
+// is gone, so Help is the one place people read them, and it must never fall behind the files.
 function manualSpots() {
-  const faults = [];
-  const slug = (part, v) => part + '-' + v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const heads = new Set();
-  [['p1', 'USER-MANUAL.md'], ['p2', 'TRAINING.md']].forEach(([part, f]) => {
-    for (const m of fs.readFileSync(path.join(ROOT, 'docs', f), 'utf8').matchAll(/^#{1,6} (.+)$/gm)) heads.add(slug(part, m[1].replace(/[*`]/g, '')));
-  });
-  const spots = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'manual', 'samantha.json'), 'utf8')).spots;
-  for (const sp of spots) if (!heads.has(sp.after)) faults.push('manual: Samantha presents beside heading ' + sp.after + ', which is not in the manual or course (the PDF will not build)');
-  return faults;
+  try { execFileSync(process.execPath, [path.join(ROOT, 'tools', 'manual-pack.mjs'), '--check'], { stdio: 'pipe' }); return []; }
+  catch (e) { return ['manual: ' + String(e.stderr || e.message).trim()]; }
 }
 
 // Runs every part and reports.
@@ -194,6 +234,7 @@ async function main() {
   let faults = [];
   try {
     faults = faults.concat(await tours(browser, data));
+    faults = faults.concat(await walks(browser, data));
     faults = faults.concat(await lessons(browser, data));
   } finally { await browser.close(); }
   faults = faults.concat(training(), manualSpots());
@@ -203,7 +244,7 @@ async function main() {
     for (const f of faults) console.error('  ' + f);
     process.exit(1);
   }
-  console.log('lessons test: every walkthrough, Samantha lesson and training-course name works (' + secs + ' s)');
+  console.log('lessons test: every walkthrough, Show me walk, Samantha lesson and training-course name works (' + secs + ' s)');
 }
 
 main().catch((e) => { console.error('lessons test: ' + (e && e.stack || e)); process.exit(1); });

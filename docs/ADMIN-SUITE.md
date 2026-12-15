@@ -61,7 +61,7 @@ flowchart LR
 | Mission brief | `/web/brief.html?m=<id>` | Everyone on a Mission | The Mission's full description; every version kept; edit and answer suggestions (brief switch), suggest (work switch); agents suggest through a linked PC |
 | People | `/web/team.html` | Owner and Admins only (account data) | Invite links for a role; everyone with an account, change role, remove or let back in, cancel open invites; the inventory (devices, Missions, last sign-in, Unlink any device); the role switches; the audit log with who and from where |
 | Account | `/web/account.html` | Everyone | Recovery codes left and new ones; change passphrase; Sign out everywhere |
-| Help | `/web/help.html` | Everyone | The Admin suite's help sections, the architecture picture, Play lesson |
+| Help | `/web/help.html` | Everyone | Four groups: the Admin suite (open), the full user's manual, the training course and the PC guides; search; Ask Samantha anything; Play lesson on every section and Show me on the Admin pages; pictures from sample data |
 
 Every page has the same top bar (Skip to main content, pages, version, then Account, Motion on/off and Sign out; a Menu button on phones), "Walk me through this page", Ask Samantha, and the footer
 "Built with DreamSuite HE".
@@ -151,11 +151,12 @@ send a test email. The device checks the name against its own list again.
 
 ## Samantha and the robot
 
-- **Samantha** (`web/public/websam.js`): Ask Samantha answers from the Admin suite's help sections (`m-adminsuite`,
-  `m-admflows`, `m-devices`, `m-webadmin`, `m-webput` in `ui/help.html`) with the offline Avalon search, in her
-  recorded voice (Kokoro af_heart, 0.94, recorded ahead by `tools/samantha-voice.mjs`; no speech runs on the server or
-  in the browser). "Walk me through this page" plays `ui/webtours.js`: each stop rings a part of the page. Help's Play
-  lesson reads a section's steps. On every screen she is her 2D art; her 3D VR model comes later.
+- **Samantha** (`web/public/websam.js`): Ask Samantha answers any question from the whole of Help (every section of
+  `ui/help.html`, the Admin suite's own sections first, the full manual and training course included, from 1.4.1) with
+  the offline Avalon search, in her recorded voice (Kokoro af_heart, 0.94, recorded ahead by `tools/samantha-voice.mjs`;
+  no speech runs on the server or in the browser). "Walk me through this page" plays `ui/webtours.js`: each stop rings a
+  part of the page. The first time a page opens she offers its walk (Show me, Not now, Stop offering); Help's Show me
+  opens a page with its walk (`?walk=1`). Help's Play lesson reads a section's steps, three sentences a stop. On every screen she is her 2D art; her 3D VR model comes later.
 - **The robot** (`ui/robot.js`): sits in Versions (thumbs up when all match, wrench when one is behind), drops in when a
   device links, comes on or goes quiet and when a job is done or fails, adds a tip on each walk stop, and explains Add
   a device the first time there is none.
@@ -170,7 +171,7 @@ send a test email. The device checks the name against its own list again.
 | Roles, switches, Missions, inventory | `lib/roles.mjs`, `lib/missions.mjs`, `lib/db.mjs` (migration 3) |
 | Pages | `web/public/*.html`, `shell.js`, `websam.js`, `admin.css`, `start.css` |
 | Desktop side of the link | `src-tauri/src/link.rs`, `lib.rs` (`link_status`, `link_pair`, `link_forget`, `link_loop`), `ui/link.js` |
-| Help and voice | `ui/help.html`, `ui/help-pack.js`, `ui/webtours.js`, `ui/voice/` |
+| Help and voice | `ui/help.html`, `ui/help-pack.js`, `ui/help/img/`, `ui/webtours.js`, `ui/voice/` |
 | Tests | `web/test/web.test.mjs`, `web/test/link-vector.test.mjs`, `web/test/link-e2e.mjs` |
 
 ## Security in one page
