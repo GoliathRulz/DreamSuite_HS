@@ -21,27 +21,39 @@ pub const VERSION: &str = "1.29.3";
 pub const WIN_SHA256: &str = "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db";
 
 /// True where the app carries the installer: Windows on x64.
-pub fn offered() -> bool { cfg!(all(windows, target_arch = "x86_64")) }
+pub fn offered() -> bool {
+    cfg!(all(windows, target_arch = "x86_64"))
+}
 
 /// Where the bundled installer sits inside the app's resources.
-pub fn bundled(resources: &Path) -> PathBuf { resources.join("rustup").join("rustup-init.exe") }
+pub fn bundled(resources: &Path) -> PathBuf {
+    resources.join("rustup").join("rustup-init.exe")
+}
 
 /// Checks a file against the pinned hash; an error names what went wrong.
 pub fn check(file: &Path, want: &str) -> Result<(), String> {
     let bytes = std::fs::read(file).map_err(|e| format!("the bundled Rust installer is missing: {e}"))?;
     let got = hex::encode(Sha256::digest(&bytes));
-    if got != want { return Err(format!("the bundled Rust installer does not match its pinned SHA-256 (got {got}); reinstall the app")); }
+    if got != want {
+        return Err(format!(
+            "the bundled Rust installer does not match its pinned SHA-256 (got {got}); reinstall the app"
+        ));
+    }
     Ok(())
 }
 
 /// Cargo's home: CARGO_HOME, else .cargo in the user's home folder (rustup's own default).
 pub fn cargo_home() -> Option<PathBuf> {
-    std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| dirs::home_dir().map(|h| h.join(".cargo")))
+    std::env::var_os("CARGO_HOME")
+        .map(PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|h| h.join(".cargo")))
 }
 
 /// The cargo program rustup puts in place, if it is there.
 pub fn cargo_program() -> Option<PathBuf> {
-    let p = cargo_home()?.join("bin").join(if cfg!(windows) { "cargo.exe" } else { "cargo" });
+    let p = cargo_home()?
+        .join("bin")
+        .join(if cfg!(windows) { "cargo.exe" } else { "cargo" });
     p.is_file().then_some(p)
 }
 
@@ -52,31 +64,62 @@ pub fn cargo_version() -> Option<String> {
     c.arg("--version");
     hide(&mut c);
     let out = c.output().ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().chars().take(120).collect())
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().chars().take(120).collect())
 }
 
 /// True when Microsoft's C++ build tools are installed (Visual Studio's own vswhere finds the x64 compiler).
 pub fn has_msvc() -> bool {
-    let Some(pf) = std::env::var_os("ProgramFiles(x86)") else { return false };
-    let vswhere = PathBuf::from(pf).join("Microsoft Visual Studio").join("Installer").join("vswhere.exe");
-    if !vswhere.is_file() { return false; }
+    let Some(pf) = std::env::var_os("ProgramFiles(x86)") else {
+        return false;
+    };
+    let vswhere = PathBuf::from(pf)
+        .join("Microsoft Visual Studio")
+        .join("Installer")
+        .join("vswhere.exe");
+    if !vswhere.is_file() {
+        return false;
+    }
     let mut c = std::process::Command::new(vswhere);
-    c.args(["-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"]);
+    c.args([
+        "-products",
+        "*",
+        "-requires",
+        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "-property",
+        "installationPath",
+    ]);
     hide(&mut c);
-    c.output().map(|o| o.status.success() && !o.stdout.iter().all(|b| b.is_ascii_whitespace())).unwrap_or(false)
+    c.output()
+        .map(|o| o.status.success() && !o.stdout.iter().all(|b| b.is_ascii_whitespace()))
+        .unwrap_or(false)
 }
 
 /// The installer's fixed arguments: no prompt, stable, minimal plus rustfmt and clippy; the GNU host without MSVC.
 pub fn args(msvc: bool) -> Vec<&'static str> {
-    let mut a = vec!["-y", "--profile", "minimal", "--component", "rustfmt,clippy", "--default-toolchain", "stable"];
-    if !msvc { a.extend(["--default-host", "x86_64-pc-windows-gnu"]); }
+    let mut a = vec![
+        "-y",
+        "--profile",
+        "minimal",
+        "--component",
+        "rustfmt,clippy",
+        "--default-toolchain",
+        "stable",
+    ];
+    if !msvc {
+        a.extend(["--default-host", "x86_64-pc-windows-gnu"]);
+    }
     a
 }
 
 /// Keeps a console window from flashing up on Windows.
 pub fn hide(c: &mut std::process::Command) {
     #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
     #[cfg(not(windows))]
     let _ = c;
 }
@@ -87,9 +130,19 @@ pub fn line(raw: &str) -> Option<String> {
     let mut out = String::new();
     let mut esc = false;
     for ch in last.chars() {
-        if esc { if ch.is_ascii_alphabetic() { esc = false; } continue; }
-        if ch == '\u{1b}' { esc = true; continue; }
-        if !ch.is_control() { out.push(ch); }
+        if esc {
+            if ch.is_ascii_alphabetic() {
+                esc = false;
+            }
+            continue;
+        }
+        if ch == '\u{1b}' {
+            esc = true;
+            continue;
+        }
+        if !ch.is_control() {
+            out.push(ch);
+        }
     }
     let t = out.trim();
     (!t.is_empty()).then(|| t.chars().take(160).collect())
@@ -102,10 +155,24 @@ mod tests {
     #[test]
     fn the_installer_args_are_fixed_and_pick_the_host() {
         let a = args(true);
-        assert_eq!(a, vec!["-y", "--profile", "minimal", "--component", "rustfmt,clippy", "--default-toolchain", "stable"]);
+        assert_eq!(
+            a,
+            vec![
+                "-y",
+                "--profile",
+                "minimal",
+                "--component",
+                "rustfmt,clippy",
+                "--default-toolchain",
+                "stable"
+            ]
+        );
         let g = args(false);
         assert_eq!(&g[g.len() - 2..], &["--default-host", "x86_64-pc-windows-gnu"]);
-        assert!(!g.iter().any(|x| x.contains("no-modify-path")), "cargo goes on the user's PATH so agents find it");
+        assert!(
+            !g.iter().any(|x| x.contains("no-modify-path")),
+            "cargo goes on the user's PATH so agents find it"
+        );
     }
 
     #[test]
@@ -131,8 +198,14 @@ mod tests {
 
     #[test]
     fn progress_lines_are_plain_text() {
-        assert_eq!(line("\u{1b}[1minfo:\u{1b}[0m downloading component 'cargo'").as_deref(), Some("info: downloading component 'cargo'"));
-        assert_eq!(line(" 10 MiB /  20 MiB\r 20 MiB /  20 MiB").as_deref(), Some("20 MiB /  20 MiB"));
+        assert_eq!(
+            line("\u{1b}[1minfo:\u{1b}[0m downloading component 'cargo'").as_deref(),
+            Some("info: downloading component 'cargo'")
+        );
+        assert_eq!(
+            line(" 10 MiB /  20 MiB\r 20 MiB /  20 MiB").as_deref(),
+            Some("20 MiB /  20 MiB")
+        );
         assert_eq!(line("   \r  "), None);
     }
 }

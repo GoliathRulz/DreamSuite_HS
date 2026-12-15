@@ -1,100 +1,503 @@
 /* The help page. Shares app.css's colours and backdrop; words sit on solid panels. */
-.help-body { padding-bottom: 48px; }
-.back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+.help-body {
+  padding-bottom: 48px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
 /* Back stays on screen at any scroll. */
-.side .back { flex: none; align-self: flex-start; padding: 10px 18px; font-size: 15px; background: rgba(28, 20, 58, .92); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
-@media (max-width: 900px) { .side .back { position: fixed; left: 16px; bottom: 16px; z-index: 60; } }
-.back svg { width: 16px; height: 16px; }
-.back:hover { border-color: var(--lav); background: rgba(185, 163, 255, .12); }
+.side .back {
+  flex: none;
+  align-self: flex-start;
+  padding: 10px 18px;
+  font-size: 15px;
+  background: rgba(28, 20, 58, 0.92);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 900px) {
+  .side .back {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 60;
+  }
+}
+.back svg {
+  width: 16px;
+  height: 16px;
+}
+.back:hover {
+  border-color: var(--lav);
+  background: rgba(185, 163, 255, 0.12);
+}
 /* Full screen: the reading column stops at a width that
    suits a line of text and the page centres, so panels fit their words instead of stretching past them. */
-.help { display: grid; grid-template-columns: 320px minmax(0, 960px); justify-content: center; gap: 20px; align-items: start; }
-.side { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.toc { overflow: auto; min-height: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; }
-.side #ask { margin: 0; flex: none; max-height: 55vh; overflow: auto; border-radius: 14px; }
-.toc h2 { margin: 16px 0 6px; font-size: 13px; }
-.toc h2:first-child { margin-top: 0; }
-.toc ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
-.toc a { color: var(--ink); text-decoration: none; font-size: 14px; }
-.toc a:hover, .toc a:focus-visible { color: var(--teal); text-decoration: underline; }
-#ask { --avl-line: var(--edge); --avl-accent: var(--teal); --avl-soft: var(--quiet); }
-#ask .avl { margin: 0; background: var(--panel); }
-.doc { display: block; min-width: 0; }   /* app.css lays out the dashboard's main as a grid; the help page reads top to bottom */
-.doc section { margin-bottom: 16px; scroll-margin-top: 16px; }
-.doc section.hit { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 30px rgba(143, 240, 228, .2); }
-.doc h2 { color: var(--ink); text-transform: none; letter-spacing: .2px; font-size: 20px; }
-.doc h3 { color: var(--ink); font-size: 15px; }
-.doc p, .doc dd, .doc li { font-size: 15px; line-height: 1.6; }
-.doc p { margin: 0 0 10px; }
-.doc a { color: var(--teal); }
-.doc code { background: rgba(185, 163, 255, .14); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
-.eyebrow { margin: 22px 0 10px; color: var(--teal); font-size: 13px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
-.eyebrow:first-child { margin-top: 0; }
-.note { color: var(--quiet); font-size: 14px; }
-.defs { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 8px 0 0; }
-.defs dt { font-weight: 700; }
-.defs dd { margin: 0; }
-.steps-list { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 6px; }
-blockquote { margin: 12px 0; padding: 12px 16px; border-left: 3px solid var(--rose); background: rgba(255, 158, 216, .08); border-radius: 0 10px 10px 0; font-size: 15px; line-height: 1.6; }
-blockquote cite { display: block; margin-top: 6px; color: var(--quiet); font-style: normal; font-size: 13px; }
-.refs { padding-left: 0; list-style: none; display: grid; gap: 8px; }
-.refs li { padding-left: 28px; text-indent: -28px; word-break: break-word; }
+.help {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 960px);
+  justify-content: center;
+  gap: 20px;
+  align-items: start;
+}
+.side {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.toc {
+  overflow: auto;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 16px;
+}
+.side #ask {
+  margin: 0;
+  flex: none;
+  max-height: 55vh;
+  overflow: auto;
+  border-radius: 14px;
+}
+.toc h2 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+}
+.toc h2:first-child {
+  margin-top: 0;
+}
+.toc ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.toc a {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+}
+.toc a:hover,
+.toc a:focus-visible {
+  color: var(--teal);
+  text-decoration: underline;
+}
+#ask {
+  --avl-line: var(--edge);
+  --avl-accent: var(--teal);
+  --avl-soft: var(--quiet);
+}
+#ask .avl {
+  margin: 0;
+  background: var(--panel);
+}
+.doc {
+  display: block;
+  min-width: 0;
+} /* app.css lays out the dashboard's main as a grid; the help page reads top to bottom */
+.doc section {
+  margin-bottom: 16px;
+  scroll-margin-top: 16px;
+}
+.doc section.hit {
+  border-color: var(--teal);
+  box-shadow:
+    0 0 0 1px var(--teal),
+    0 0 30px rgba(143, 240, 228, 0.2);
+}
+.doc h2 {
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0.2px;
+  font-size: 20px;
+}
+.doc h3 {
+  color: var(--ink);
+  font-size: 15px;
+}
+.doc p,
+.doc dd,
+.doc li {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.doc p {
+  margin: 0 0 10px;
+}
+.doc a {
+  color: var(--teal);
+}
+.doc code {
+  background: rgba(185, 163, 255, 0.14);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.92em;
+}
+.eyebrow {
+  margin: 22px 0 10px;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.eyebrow:first-child {
+  margin-top: 0;
+}
+.note {
+  color: var(--quiet);
+  font-size: 14px;
+}
+.defs {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+.defs dt {
+  font-weight: 700;
+}
+.defs dd {
+  margin: 0;
+}
+.steps-list {
+  margin: 0 0 10px;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+blockquote {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--rose);
+  background: rgba(255, 158, 216, 0.08);
+  border-radius: 0 10px 10px 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+blockquote cite {
+  display: block;
+  margin-top: 6px;
+  color: var(--quiet);
+  font-style: normal;
+  font-size: 13px;
+}
+.refs {
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.refs li {
+  padding-left: 28px;
+  text-indent: -28px;
+  word-break: break-word;
+}
 /* The diagrams: people in rose, good paths in teal, stops in red; every label 13 px or more at the page's width. */
-.fig { margin: 14px 0 6px; padding: 14px; border-radius: 12px; background: rgba(14, 10, 46, .6); border: 1px solid var(--edge); }
+.fig {
+  margin: 14px 0 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(14, 10, 46, 0.6);
+  border: 1px solid var(--edge);
+}
 /* Diagrams keep their drawn size (760 wide) and never grow past it, so the words stay at reading size full screen. */
-.fig svg { width: 100%; max-width: 780px; height: auto; display: block; margin: 0 auto; }
-.fig [data-step] { cursor: pointer; outline: none; }
-.fig [data-step] rect, .fig [data-step] circle { transition: filter .15s, stroke-width .15s; }
-.fig [data-step]:hover rect, .fig [data-step]:hover circle,
-.fig [data-step]:focus-visible rect, .fig [data-step]:focus-visible circle { stroke-width: 3; filter: drop-shadow(0 0 6px rgba(185, 163, 255, .8)); }
-.fig [data-step].on rect, .fig [data-step].on circle { stroke: #fff; stroke-width: 3; }
-.fig .tap { margin-top: 4px; color: var(--quiet); font-size: 13px; }
+.fig svg {
+  width: 100%;
+  max-width: 780px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.fig [data-step] {
+  cursor: pointer;
+  outline: none;
+}
+.fig [data-step] rect,
+.fig [data-step] circle {
+  transition:
+    filter 0.15s,
+    stroke-width 0.15s;
+}
+.fig [data-step]:hover rect,
+.fig [data-step]:hover circle,
+.fig [data-step]:focus-visible rect,
+.fig [data-step]:focus-visible circle {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgba(185, 163, 255, 0.8));
+}
+.fig [data-step].on rect,
+.fig [data-step].on circle {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.fig .tap {
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 13px;
+}
 /* The card a diagram box opens. */
-.step-pop { position: fixed; z-index: 40; width: min(360px, calc(100vw - 24px)); padding: 14px 16px 14px; border-radius: 14px;
-  background: #1c1450; border: 1px solid rgba(185, 163, 255, .55); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); color: var(--ink); }
-.step-pop h3 { margin: 0 28px 6px 0; font-size: 16px; }
-.step-pop p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
-.step-pop__x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--quiet); font-size: 18px; cursor: pointer; }
-.step-pop__x:hover, .step-pop__x:focus-visible { background: rgba(255, 255, 255, .08); color: var(--ink); }
-.step-pop__go { border: 0; border-radius: 10px; padding: 8px 14px; background: var(--teal); color: #1a1040; font-weight: 700; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .fig [data-step] rect, .fig [data-step] circle { transition: none; } }
-.fig figcaption { margin-top: 8px; color: var(--quiet); font-size: 13px; }
-.fig .node rect { fill: #221a5e; stroke: rgba(217, 204, 255, .45); stroke-width: 1.5; }
-.fig .node.person rect { fill: #4a2350; stroke: #ffb38a; }
-.fig .node.good rect { fill: #173a4a; stroke: var(--teal); }
-.fig .node.bad rect { fill: #4a1a2e; stroke: var(--bad); }
-.fig text { fill: var(--ink); font-size: 16px; text-anchor: middle; font-family: "Segoe UI", system-ui, sans-serif; }
-.fig text.small { font-size: 15px; fill: var(--quiet); }
-.fig .lbl { fill: var(--quiet); font-size: 15px; text-anchor: start; }
-.fig .edge { fill: none; stroke: #c9c2ea; stroke-width: 1.8; }
-.fig .frame { fill: rgba(185, 163, 255, .06); stroke: rgba(185, 163, 255, .5); stroke-dasharray: 6 5; }
-.fig .frame-t { fill: var(--lav); font-size: 15px; font-weight: 700; }
-.fig .ph circle { fill: #221a5e; stroke: var(--lav); stroke-width: 2; }
-.fig .ph.now circle { fill: var(--teal); stroke: var(--teal); }
-.fig .ph text { font-weight: 700; font-size: 16px; }
-.fig .ph.now text { fill: #1a1040; }
-.fig .cap { font-size: 15px; fill: var(--quiet); }
-@media (max-width: 900px) { .help { grid-template-columns: 1fr; } .side { position: static; max-height: none; } .side #ask { max-height: none; } .defs { grid-template-columns: 1fr; } .defs dd { margin-bottom: 6px; } }
+.step-pop {
+  position: fixed;
+  z-index: 40;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px 14px;
+  border-radius: 14px;
+  background: #1c1450;
+  border: 1px solid rgba(185, 163, 255, 0.55);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+.step-pop h3 {
+  margin: 0 28px 6px 0;
+  font-size: 16px;
+}
+.step-pop p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.step-pop__x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 18px;
+  cursor: pointer;
+}
+.step-pop__x:hover,
+.step-pop__x:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+.step-pop__go {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  background: var(--teal);
+  color: #1a1040;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fig [data-step] rect,
+  .fig [data-step] circle {
+    transition: none;
+  }
+}
+.fig figcaption {
+  margin-top: 8px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.fig .node rect {
+  fill: #221a5e;
+  stroke: rgba(217, 204, 255, 0.45);
+  stroke-width: 1.5;
+}
+.fig .node.person rect {
+  fill: #4a2350;
+  stroke: #ffb38a;
+}
+.fig .node.good rect {
+  fill: #173a4a;
+  stroke: var(--teal);
+}
+.fig .node.bad rect {
+  fill: #4a1a2e;
+  stroke: var(--bad);
+}
+.fig text {
+  fill: var(--ink);
+  font-size: 16px;
+  text-anchor: middle;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+.fig text.small {
+  font-size: 15px;
+  fill: var(--quiet);
+}
+.fig .lbl {
+  fill: var(--quiet);
+  font-size: 15px;
+  text-anchor: start;
+}
+.fig .edge {
+  fill: none;
+  stroke: #c9c2ea;
+  stroke-width: 1.8;
+}
+.fig .frame {
+  fill: rgba(185, 163, 255, 0.06);
+  stroke: rgba(185, 163, 255, 0.5);
+  stroke-dasharray: 6 5;
+}
+.fig .frame-t {
+  fill: var(--lav);
+  font-size: 15px;
+  font-weight: 700;
+}
+.fig .ph circle {
+  fill: #221a5e;
+  stroke: var(--lav);
+  stroke-width: 2;
+}
+.fig .ph.now circle {
+  fill: var(--teal);
+  stroke: var(--teal);
+}
+.fig .ph text {
+  font-weight: 700;
+  font-size: 16px;
+}
+.fig .ph.now text {
+  fill: #1a1040;
+}
+.fig .cap {
+  font-size: 15px;
+  fill: var(--quiet);
+}
+@media (max-width: 900px) {
+  .help {
+    grid-template-columns: 1fr;
+  }
+  .side {
+    position: static;
+    max-height: none;
+  }
+  .side #ask {
+    max-height: none;
+  }
+  .defs {
+    grid-template-columns: 1fr;
+  }
+  .defs dd {
+    margin-bottom: 6px;
+  }
+}
 
 /* The "In short" box: a three-line summary on top of every long section, for the quick read. */
-.in-short { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--accent); background: rgba(143, 240, 228, 0.07); border-radius: 8px; }
-.in-short strong { display: block; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
-.in-short ul { margin: 0; padding-left: 18px; }
-.in-short li { margin: 2px 0; }
+.in-short {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: rgba(143, 240, 228, 0.07);
+  border-radius: 8px;
+}
+.in-short strong {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.in-short ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.in-short li {
+  margin: 2px 0;
+}
 
 /* THE FULL MANUAL AND TRAINING COURSE (tools/manual-pack.mjs): pictures of the real screens, code
    to copy, tables as lists, and a band that opens each part. */
-.doc .shot { margin: 14px 0; }
-.doc .shot img { display: block; max-width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(217, 204, 255, .25); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
-.doc .shot figcaption { margin-top: 6px; color: #c9c2ea; font-size: 13px; }
-.doc pre { margin: 10px 0; padding: 12px 14px; overflow-x: auto; border-radius: 10px; background: rgba(8, 6, 28, .7); border: 1px solid rgba(217, 204, 255, .18); font-size: 13px; line-height: 1.5; }
-.doc pre code { background: none; padding: 0; font-size: inherit; white-space: pre; }
-.doc dl.mtable { display: grid; grid-template-columns: minmax(140px, 30%) 1fr; gap: 6px 16px; margin: 10px 0; }
-.doc dl.mtable dt { font-weight: 600; }
-.doc dl.mtable dd { margin: 0; }
-.doc h4 { margin: 18px 0 6px; font-size: 16px; }
-.doc .mpack--part { border-top: 2px solid rgba(143, 240, 228, .45); padding-top: 18px; }
-@media (max-width: 640px) { .doc dl.mtable { grid-template-columns: 1fr; } .doc dl.mtable dd { margin-bottom: 8px; } }
-.showme-row { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
-.showme { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid rgba(143, 240, 228, .5); color: #8ff0e4; text-decoration: none; font-size: 14px; font-weight: 600; }
-.showme:hover, .showme:focus-visible { background: rgba(143, 240, 228, .12); }
+.doc .shot {
+  margin: 14px 0;
+}
+.doc .shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 204, 255, 0.25);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.doc .shot figcaption {
+  margin-top: 6px;
+  color: #c9c2ea;
+  font-size: 13px;
+}
+.doc pre {
+  margin: 10px 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: rgba(8, 6, 28, 0.7);
+  border: 1px solid rgba(217, 204, 255, 0.18);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.doc pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  white-space: pre;
+}
+.doc dl.mtable {
+  display: grid;
+  grid-template-columns: minmax(140px, 30%) 1fr;
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+.doc dl.mtable dt {
+  font-weight: 600;
+}
+.doc dl.mtable dd {
+  margin: 0;
+}
+.doc h4 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+}
+.doc .mpack--part {
+  border-top: 2px solid rgba(143, 240, 228, 0.45);
+  padding-top: 18px;
+}
+@media (max-width: 640px) {
+  .doc dl.mtable {
+    grid-template-columns: 1fr;
+  }
+  .doc dl.mtable dd {
+    margin-bottom: 8px;
+  }
+}
+.showme-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+.showme {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 240, 228, 0.5);
+  color: #8ff0e4;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.showme:hover,
+.showme:focus-visible {
+  background: rgba(143, 240, 228, 0.12);
+}

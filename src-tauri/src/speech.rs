@@ -24,7 +24,12 @@ use std::time::{Duration, Instant};
 const PINS: &str = include_str!("../speech-pins.json");
 const SCRIPT: &str = include_str!("../engine/speak.mjs");
 /// Hosts a speech download may come from or be redirected to (GitHub release files and the npm registry).
-const HOSTS: [&str; 4] = ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "registry.npmjs.org"];
+const HOSTS: [&str; 4] = [
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "registry.npmjs.org",
+];
 /// Longest text the page may ask for in one go (the chat sends one sentence at a time).
 pub const MAX_TEXT: usize = 600;
 /// One answer may take this long (a long sentence is about 3 seconds on a 4-core machine).
@@ -51,26 +56,38 @@ pub struct Pins {
 }
 
 /// The pinned versions and hashes of every speech download, compiled in.
-pub fn pins() -> Pins { serde_json::from_str(PINS).expect("speech-pins.json is compiled in and valid") }
+pub fn pins() -> Pins {
+    serde_json::from_str(PINS).expect("speech-pins.json is compiled in and valid")
+}
 
 /// The name of this computer's platform in the pins, or None when speech is not offered here.
 pub fn platform() -> Option<&'static str> {
-    if cfg!(all(windows, target_arch = "x86_64")) { Some("win32-x64") }
-    else if cfg!(all(target_os = "linux", target_arch = "x86_64")) { Some("linux-x64") }
-    else { None }
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        Some("win32-x64")
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some("linux-x64")
+    } else {
+        None
+    }
 }
 
 /// The files kept on this platform, by their place in the speech folder, with their SHA-256.
 pub fn files(p: &Pins) -> Result<&BTreeMap<String, String>, String> {
     let plat = platform().ok_or("The speech engine is not offered on this kind of computer yet.")?;
-    p.files.get(plat).ok_or_else(|| "The speech engine is not offered on this kind of computer yet.".to_string())
+    p.files
+        .get(plat)
+        .ok_or_else(|| "The speech engine is not offered on this kind of computer yet.".to_string())
 }
 
 /// How big the download is, in bytes.
-pub fn download_size(p: &Pins) -> u64 { p.sources.iter().map(|s| s.size).sum() }
+pub fn download_size(p: &Pins) -> u64 {
+    p.sources.iter().map(|s| s.size).sum()
+}
 
 /// The folder of the pinned version inside `root` (the app's data folder `speech/`).
-pub fn version_dir(root: &Path, p: &Pins) -> PathBuf { root.join(&p.version) }
+pub fn version_dir(root: &Path, p: &Pins) -> PathBuf {
+    root.join(&p.version)
+}
 
 /// True when every pinned speech file is installed and matches its hash.
 pub fn installed(root: &Path) -> bool {
@@ -84,15 +101,21 @@ fn sha_file(path: &Path) -> Result<String, String> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
     loop {
-        let n = f.read(&mut buf).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-        if n == 0 { break; }
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        if n == 0 {
+            break;
+        }
         h.update(&buf[..n]);
     }
     Ok(hex(&h.finalize()))
 }
 
 /// Writes bytes as lower case hex text.
-fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
 
 /// A place from the pins: plain relative parts only.
 fn safe_rel(rel: &str) -> Result<PathBuf, String> {
@@ -112,48 +135,90 @@ pub fn verify(dir: &Path, want: &BTreeMap<String, String>) -> Result<(), String>
             let e = e.map_err(|e| e.to_string())?;
             let path = e.path();
             let kind = e.file_type().map_err(|e| e.to_string())?;
-            let rel = path.strip_prefix(dir).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
-            if kind.is_symlink() { return Err(format!("the speech folder holds a link: {rel}")); }
-            if kind.is_dir() { stack.push(path); continue; }
-            if rel == "READY" { continue; }
-            let pinned = want.get(&rel).ok_or_else(|| format!("the speech folder holds a file it should not: {rel}"))?;
-            if &sha_file(&path)? != pinned { return Err(format!("a speech file was changed: {rel}")); }
+            let rel = path
+                .strip_prefix(dir)
+                .map_err(|e| e.to_string())?
+                .to_string_lossy()
+                .replace('\\', "/");
+            if kind.is_symlink() {
+                return Err(format!("the speech folder holds a link: {rel}"));
+            }
+            if kind.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if rel == "READY" {
+                continue;
+            }
+            let pinned = want
+                .get(&rel)
+                .ok_or_else(|| format!("the speech folder holds a file it should not: {rel}"))?;
+            if &sha_file(&path)? != pinned {
+                return Err(format!("a speech file was changed: {rel}"));
+            }
             seen += 1;
         }
     }
-    if seen != want.len() { return Err(format!("the speech folder is missing {} file(s)", want.len() - seen)); }
+    if seen != want.len() {
+        return Err(format!("the speech folder is missing {} file(s)", want.len() - seen));
+    }
     Ok(())
 }
 
 /// Writes a new file only when nothing is at that path yet.
 fn write_new(path: &Path, data: &[u8]) -> Result<(), String> {
-    if let Some(d) = path.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
-    fs::OpenOptions::new().write(true).create_new(true).open(path)
+    if let Some(d) = path.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
         .and_then(|mut f| f.write_all(data))
         .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 /// One entry of a NumPy .npz (a zip), stored uncompressed, found through the central directory.
 pub fn npz_entry<'a>(buf: &'a [u8], name: &str) -> Result<&'a [u8], String> {
-    let u16at = |i: usize| -> Result<usize, String> { buf.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).ok_or("the voices file is cut short".into()) };
-    let u32at = |i: usize| -> Result<usize, String> { buf.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize).ok_or("the voices file is cut short".into()) };
-    if buf.len() < 22 { return Err("the voices file is not a zip".into()); }
+    let u16at = |i: usize| -> Result<usize, String> {
+        buf.get(i..i + 2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]) as usize)
+            .ok_or("the voices file is cut short".into())
+    };
+    let u32at = |i: usize| -> Result<usize, String> {
+        buf.get(i..i + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+            .ok_or("the voices file is cut short".into())
+    };
+    if buf.len() < 22 {
+        return Err("the voices file is not a zip".into());
+    }
     let mut e = buf.len() - 22;
     loop {
-        if u32at(e)? == 0x0605_4b50 { break; }
-        if e == 0 { return Err("the voices file is not a zip".into()); }
+        if u32at(e)? == 0x0605_4b50 {
+            break;
+        }
+        if e == 0 {
+            return Err("the voices file is not a zip".into());
+        }
         e -= 1;
     }
     let count = u16at(e + 10)?;
     let mut c = u32at(e + 16)?;
     for _ in 0..count {
-        if u32at(c)? != 0x0201_4b50 { return Err("the voices file's directory is broken".into()); }
+        if u32at(c)? != 0x0201_4b50 {
+            return Err("the voices file's directory is broken".into());
+        }
         let (method, size) = (u16at(c + 10)?, u32at(c + 20)?);
         let (nl, xl, cl, local) = (u16at(c + 28)?, u16at(c + 30)?, u16at(c + 32)?, u32at(c + 42)?);
         if buf.get(c + 46..c + 46 + nl) == Some(name.as_bytes()) {
-            if method != 0 { return Err(format!("{name} is compressed")); }
+            if method != 0 {
+                return Err(format!("{name} is compressed"));
+            }
             let start = local + 30 + u16at(local + 26)? + u16at(local + 28)?;
-            return buf.get(start..start + size).ok_or_else(|| "the voices file is cut short".to_string());
+            return buf
+                .get(start..start + size)
+                .ok_or_else(|| "the voices file is cut short".to_string());
         }
         c += 46 + nl + xl + cl;
     }
@@ -167,8 +232,12 @@ pub fn extract(src: &Source, data: &Path, dir: &Path, want: &BTreeMap<String, St
         "file" => {
             let to = src.keep.get("").ok_or("the pins name no place for the file")?;
             let out = dir.join(safe_rel(to)?);
-            if let Some(d) = out.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
-            fs::rename(data, &out).or_else(|_| fs::copy(data, &out).map(|_| ())).map_err(|e| format!("cannot place {to}: {e}"))?;
+            if let Some(d) = out.parent() {
+                fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            }
+            fs::rename(data, &out)
+                .or_else(|_| fs::copy(data, &out).map(|_| ()))
+                .map_err(|e| format!("cannot place {to}: {e}"))?;
             n += 1;
         }
         "npz" => {
@@ -183,12 +252,22 @@ pub fn extract(src: &Source, data: &Path, dir: &Path, want: &BTreeMap<String, St
             let mut ar = tar::Archive::new(flate2::read::GzDecoder::new(f));
             for entry in ar.entries().map_err(|e| format!("the package cannot be read: {e}"))? {
                 let mut entry = entry.map_err(|e| format!("the package cannot be read: {e}"))?;
-                if !entry.header().entry_type().is_file() { continue; }
-                let name = entry.path().map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+                if !entry.header().entry_type().is_file() {
+                    continue;
+                }
+                let name = entry
+                    .path()
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 let Some(to) = src.keep.get(&name) else { continue };
-                if !want.contains_key(to) { continue; } // another platform's file
+                if !want.contains_key(to) {
+                    continue;
+                } // another platform's file
                 let mut bytes = Vec::new();
-                entry.read_to_end(&mut bytes).map_err(|e| format!("cannot read {name}: {e}"))?;
+                entry
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| format!("cannot read {name}: {e}"))?;
                 write_new(&dir.join(safe_rel(to)?), &bytes)?;
                 n += 1;
             }
@@ -202,7 +281,11 @@ pub fn extract(src: &Source, data: &Path, dir: &Path, want: &BTreeMap<String, St
 pub fn client() -> Result<reqwest::Client, String> {
     let policy = reqwest::redirect::Policy::custom(|a| {
         let ok = a.url().scheme() == "https" && a.url().host_str().map(|h| HOSTS.contains(&h)).unwrap_or(false);
-        if a.previous().len() >= 5 || !ok { a.stop() } else { a.follow() }
+        if a.previous().len() >= 5 || !ok {
+            a.stop()
+        } else {
+            a.follow()
+        }
     });
     reqwest::Client::builder()
         .user_agent("DreamSuite-Harness-Studio")
@@ -217,22 +300,37 @@ pub fn client() -> Result<reqwest::Client, String> {
 /// Streams one pinned source to `to`, hashing as it goes; refused past the pinned size or on a hash mismatch.
 pub async fn fetch(client: &reqwest::Client, src: &Source, to: &Path, mut tick: impl FnMut(u64)) -> Result<(), String> {
     let first = src.url.split('/').nth(2).unwrap_or("");
-    if !src.url.starts_with("https://") || !HOSTS.contains(&first) { return Err(format!("not a pinned speech host: {}", src.url)); }
-    let mut res = client.get(&src.url).send().await.map_err(|e| format!("cannot reach {first}: {e}"))?;
-    if !res.status().is_success() { return Err(format!("{first} answered {} for {}", res.status().as_u16(), src.id)); }
-    if res.content_length().map(|n| n != src.size).unwrap_or(false) { return Err(format!("{} is not the pinned size", src.id)); }
+    if !src.url.starts_with("https://") || !HOSTS.contains(&first) {
+        return Err(format!("not a pinned speech host: {}", src.url));
+    }
+    let mut res = client
+        .get(&src.url)
+        .send()
+        .await
+        .map_err(|e| format!("cannot reach {first}: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("{first} answered {} for {}", res.status().as_u16(), src.id));
+    }
+    if res.content_length().map(|n| n != src.size).unwrap_or(false) {
+        return Err(format!("{} is not the pinned size", src.id));
+    }
     let mut f = fs::File::create(to).map_err(|e| format!("cannot write the download: {e}"))?;
     let mut h = Sha256::new();
     let mut got = 0u64;
     while let Some(chunk) = res.chunk().await.map_err(|e| format!("the download broke off: {e}"))? {
         got += chunk.len() as u64;
-        if got > src.size { return Err(format!("{} is larger than pinned", src.id)); }
+        if got > src.size {
+            return Err(format!("{} is larger than pinned", src.id));
+        }
         h.update(&chunk);
-        f.write_all(&chunk).map_err(|e| format!("cannot write the download: {e}"))?;
+        f.write_all(&chunk)
+            .map_err(|e| format!("cannot write the download: {e}"))?;
         tick(chunk.len() as u64);
     }
     f.flush().map_err(|e| e.to_string())?;
-    if got != src.size || hex(&h.finalize()) != src.sha256 { return Err(format!("{} does not match its pinned hash", src.id)); }
+    if got != src.size || hex(&h.finalize()) != src.sha256 {
+        return Err(format!("{} does not match its pinned hash", src.id));
+    }
     Ok(())
 }
 
@@ -261,9 +359,19 @@ pub fn finish(root: &Path, part: &Path, p: &Pins) -> Result<(), String> {
 
 /// The text the page may ask to hear: trimmed, control characters dropped, 1 to MAX_TEXT characters.
 pub fn clean_text(t: &str) -> Result<String, String> {
-    let s: String = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
-    if s.is_empty() { return Err("Nothing to say.".into()); }
-    if s.chars().count() > MAX_TEXT { return Err(format!("Samantha reads up to {MAX_TEXT} characters at a time.")); }
+    let s: String = t
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if s.is_empty() {
+        return Err("Nothing to say.".into());
+    }
+    if s.chars().count() > MAX_TEXT {
+        return Err(format!("Samantha reads up to {MAX_TEXT} characters at a time."));
+    }
     Ok(s)
 }
 
@@ -296,15 +404,26 @@ pub struct Engine {
 
 impl Drop for Engine {
     /// Stops the speech engine process and waits for it when the handle is dropped.
-    fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 #[derive(Deserialize)]
-struct Answer { ok: bool, #[serde(default)] pcm: String, #[serde(default)] error: String }
+struct Answer {
+    ok: bool,
+    #[serde(default)]
+    pcm: String,
+    #[serde(default)]
+    error: String,
+}
 
 impl Engine {
     /// Whether the engine's process is still running.
-    pub fn alive(&mut self) -> bool { matches!(self.child.try_wait(), Ok(None)) }
+    pub fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
 
     /// Starts the engine on a checked folder: the bundled Node, the compiled-in script, Node's permission model
     /// (read only the speech folder, no writes, no child processes, no workers; native add-ons allowed because ONNX
@@ -317,33 +436,50 @@ impl Engine {
             .arg("--allow-addons")
             .arg("--disable-warning=SecurityWarning")
             .arg("--input-type=module")
-            .arg("-e").arg(SCRIPT)
+            .arg("-e")
+            .arg(SCRIPT)
             .arg(&dir)
             .current_dir(&dir)
             .env_clear()
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         for k in crate::engine::KEEP_ENV {
-            if let Some(v) = std::env::var_os(k) { cmd.env(k, v); }
+            if let Some(v) = std::env::var_os(k) {
+                cmd.env(k, v);
+            }
         }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
-        let mut child = cmd.spawn().map_err(|e| format!("cannot start the speech engine: {e}"))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("cannot start the speech engine: {e}"))?;
         let stdin = child.stdin.take().ok_or("the speech engine has no input")?;
         let out = child.stdout.take().ok_or("the speech engine has no output")?;
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             for line in BufReader::new(out).lines() {
                 let Ok(line) = line else { break };
-                if tx.send(line).is_err() { break; }
+                if tx.send(line).is_err() {
+                    break;
+                }
             }
         });
-        let e = Engine { child, stdin, lines: rx, last: Instant::now() };
-        let first = e.lines.recv_timeout(Duration::from_secs(60))
-            .map_err(|_| "the speech engine did not start (on Windows it needs the Microsoft Visual C++ runtime)".to_string())?;
-        if !first.contains("\"ready\":true") { return Err("the speech engine did not start".into()); }
+        let e = Engine {
+            child,
+            stdin,
+            lines: rx,
+            last: Instant::now(),
+        };
+        let first = e.lines.recv_timeout(Duration::from_secs(60)).map_err(|_| {
+            "the speech engine did not start (on Windows it needs the Microsoft Visual C++ runtime)".to_string()
+        })?;
+        if !first.contains("\"ready\":true") {
+            return Err("the speech engine did not start".into());
+        }
         Ok(e)
     }
 
@@ -351,12 +487,22 @@ impl Engine {
     pub fn say(&mut self, text: &str) -> Result<Vec<u8>, String> {
         use base64::Engine as _;
         let job = serde_json::json!({ "text": text }).to_string();
-        writeln!(self.stdin, "{job}").and_then(|_| self.stdin.flush()).map_err(|_| "the speech engine stopped".to_string())?;
-        let line = self.lines.recv_timeout(SAY_LIMIT).map_err(|_| "the speech engine took too long and was stopped".to_string())?;
+        writeln!(self.stdin, "{job}")
+            .and_then(|_| self.stdin.flush())
+            .map_err(|_| "the speech engine stopped".to_string())?;
+        let line = self
+            .lines
+            .recv_timeout(SAY_LIMIT)
+            .map_err(|_| "the speech engine took too long and was stopped".to_string())?;
         self.last = Instant::now();
-        let a: Answer = serde_json::from_str(&line).map_err(|_| "the speech engine gave an answer that could not be read".to_string())?;
-        if !a.ok { return Err(format!("Samantha could not say that: {}", a.error)); }
-        base64::engine::general_purpose::STANDARD.decode(a.pcm.as_bytes()).map_err(|_| "the speech engine's sound could not be read".into())
+        let a: Answer = serde_json::from_str(&line)
+            .map_err(|_| "the speech engine gave an answer that could not be read".to_string())?;
+        if !a.ok {
+            return Err(format!("Samantha could not say that: {}", a.error));
+        }
+        base64::engine::general_purpose::STANDARD
+            .decode(a.pcm.as_bytes())
+            .map_err(|_| "the speech engine's sound could not be read".into())
     }
 }
 
@@ -364,7 +510,11 @@ impl Engine {
 mod tests {
     #[test]
     fn live_speech_spells_words_like_the_recorded_lines() {
-        let block = |s: &str| { let a = s.find("// EAR-START").unwrap(); let b = s.find("// EAR-END").unwrap(); s[a..b].lines().skip(1).collect::<Vec<_>>().join("\n") };
+        let block = |s: &str| {
+            let a = s.find("// EAR-START").unwrap();
+            let b = s.find("// EAR-END").unwrap();
+            s[a..b].lines().skip(1).collect::<Vec<_>>().join("\n")
+        };
         let tool = include_str!("../../tools/samantha-voice.mjs");
         assert_eq!(block(super::SCRIPT), block(tool));
         assert!(super::SCRIPT.contains("speak(ear(job.text))"));
@@ -380,17 +530,29 @@ mod tests {
             assert!(s.url.starts_with("https://"), "{}", s.url);
             assert!(HOSTS.contains(&s.url.split('/').nth(2).unwrap()), "{}", s.url);
             assert_eq!(s.sha256.len(), 64);
-            for to in s.keep.values() { safe_rel(to).unwrap(); }
+            for to in s.keep.values() {
+                safe_rel(to).unwrap();
+            }
         }
         for plat in ["win32-x64", "linux-x64"] {
             let f = &p.files[plat];
-            for must in ["kokoro-v1.0.onnx", "af_heart.npy", "node_modules/phonemizer/dist/phonemizer.js", "node_modules/onnxruntime-node/dist/index.js"] {
+            for must in [
+                "kokoro-v1.0.onnx",
+                "af_heart.npy",
+                "node_modules/phonemizer/dist/phonemizer.js",
+                "node_modules/onnxruntime-node/dist/index.js",
+            ] {
                 assert!(f.contains_key(must), "{plat} lacks {must}");
             }
             // Only open source parts: no DirectML or its compiler.
             assert!(f.keys().all(|k| !k.contains("DirectML") && !k.contains("dxcompiler")));
             // Every kept file comes from a source.
-            for k in f.keys() { assert!(p.sources.iter().any(|s| s.keep.values().any(|v| v == k)), "{k} has no source"); }
+            for k in f.keys() {
+                assert!(
+                    p.sources.iter().any(|s| s.keep.values().any(|v| v == k)),
+                    "{k} has no source"
+                );
+            }
         }
     }
 
@@ -477,12 +639,20 @@ mod tests {
         }
         finish(&root, &part, &p).unwrap();
         assert!(installed(&root));
-        let node = PathBuf::from(crate::SRC_TAURI).join("binaries").join(if cfg!(windows) { "node-x86_64-pc-windows-msvc.exe" } else { "node-x86_64-unknown-linux-gnu" });
+        let node = PathBuf::from(crate::SRC_TAURI).join("binaries").join(if cfg!(windows) {
+            "node-x86_64-pc-windows-msvc.exe"
+        } else {
+            "node-x86_64-unknown-linux-gnu"
+        });
         let mut e = Engine::start(&node, &version_dir(&root, &p)).unwrap();
-        let pcm = e.say("Pick where your workspace goes first. Everything the app makes for you stays inside it.").unwrap();
+        let pcm = e
+            .say("Pick where your workspace goes first. Everything the app makes for you stays inside it.")
+            .unwrap();
         // 4.8 seconds in the Python engine the recorded clips came from.
         assert_eq!(pcm.len() / 2, 115_200);
-        if let Ok(out) = std::env::var("SPEECH_WAV") { fs::write(out, wav(&pcm)).unwrap(); }
+        if let Ok(out) = std::env::var("SPEECH_WAV") {
+            fs::write(out, wav(&pcm)).unwrap();
+        }
         drop(e);
         let _ = fs::remove_dir_all(&root);
     }

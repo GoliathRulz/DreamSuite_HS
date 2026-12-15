@@ -14,17 +14,28 @@
     /^\s*what do (?:you|we) mean by\s+(?:a |an |the )?(.{1,60}?)\s*\??\s*$/i,
   ];
   // Folds a word for matching: lower case, quotes and a plural s taken off.
-  const fold = (w) => String(w || '').toLowerCase().replace(/["'‘’“”]/g, '').trim().replace(/(?<=\w{3})s$/, '');
+  const fold = (w) =>
+    String(w || '')
+      .toLowerCase()
+      .replace(/["'‘’“”]/g, '')
+      .trim()
+      .replace(/(?<=\w{3})s$/, '');
   // The word a question asks about, or null when it is not a "what is" question.
   function term(question) {
-    for (const re of ASK) { const m = String(question || '').match(re); if (m && m[1].trim()) return m[1].trim(); }
+    for (const re of ASK) {
+      const m = String(question || '').match(re);
+      if (m && m[1].trim()) return m[1].trim();
+    }
     return null;
   }
   // Looks a word up: the Mission's words first, then the app's; null when neither has it.
   function find(word) {
     const k = fold(word);
     if (!k) return null;
-    const lists = [['mission', window.MISSION_WORDS || []], ['app', (window.HELP_PACK && window.HELP_PACK.glossary) || window.HELP_GLOSSARY || []]];
+    const lists = [
+      ['mission', window.MISSION_WORDS || []],
+      ['app', (window.HELP_PACK && window.HELP_PACK.glossary) || window.HELP_GLOSSARY || []],
+    ];
     for (const [from, list] of lists) {
       const hit = list.find((w) => fold(w.term) === k);
       if (hit) return { from, term: hit.term, meaning: hit.meaning };
@@ -36,7 +47,10 @@
     const w = term(question);
     const hit = w ? find(w) : null;
     if (!hit) return null;
-    const lead = hit.from === 'mission' ? 'In this Mission\'s glossary, ' + hit.term + ' means:' : 'In DreamSuite, ' + hit.term + ' means:';
+    const lead =
+      hit.from === 'mission'
+        ? "In this Mission's glossary, " + hit.term + ' means:'
+        : 'In DreamSuite, ' + hit.term + ' means:';
     return { lead, meaning: hit.meaning, from: hit.from };
   }
   window.Glossary = { term, find, answer };

@@ -13,17 +13,26 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // The first `version = "x"` line of a Cargo.toml's [package].
 const cargo = (p) => (/^version = "([^"]+)"/m.exec(read(p)) || [])[1];
 // A crate's version in Cargo.lock.
-const locked = (name) => (new RegExp('name = "' + name + '"\\nversion = "([^"]+)"').exec(read('src-tauri/Cargo.lock').replace(/\r\n/g, '\n')) || [])[1];
+const locked = (name) =>
+  (new RegExp('name = "' + name + '"\\nversion = "([^"]+)"').exec(
+    read('src-tauri/Cargo.lock').replace(/\r\n/g, '\n'),
+  ) || [])[1];
 const want = JSON.parse(read('package.json')).version;
 const lock = JSON.parse(read('package-lock.json'));
 const wlock = JSON.parse(read('web/package-lock.json'));
 const spots = {
-  'package-lock.json': lock.version, 'package-lock.json packages[""]': lock.packages && lock.packages[''] && lock.packages[''].version,
-  'src-tauri/Cargo.toml': cargo('src-tauri/Cargo.toml'), 'src-tauri/core/Cargo.toml': cargo('src-tauri/core/Cargo.toml'),
-  'src-tauri/napi/Cargo.toml': cargo('src-tauri/napi/Cargo.toml'), 'src-tauri/tauri.conf.json': JSON.parse(read('src-tauri/tauri.conf.json')).version,
-  'web/package.json': JSON.parse(read('web/package.json')).version, 'web/package-lock.json': wlock.version,
+  'package-lock.json': lock.version,
+  'package-lock.json packages[""]': lock.packages && lock.packages[''] && lock.packages[''].version,
+  'src-tauri/Cargo.toml': cargo('src-tauri/Cargo.toml'),
+  'src-tauri/core/Cargo.toml': cargo('src-tauri/core/Cargo.toml'),
+  'src-tauri/napi/Cargo.toml': cargo('src-tauri/napi/Cargo.toml'),
+  'src-tauri/tauri.conf.json': JSON.parse(read('src-tauri/tauri.conf.json')).version,
+  'web/package.json': JSON.parse(read('web/package.json')).version,
+  'web/package-lock.json': wlock.version,
   'web/package-lock.json packages[""]': wlock.packages && wlock.packages[''] && wlock.packages[''].version,
-  'Cargo.lock dreamsuite-hs': locked('dreamsuite-hs'), 'Cargo.lock dreamsuite-core': locked('dreamsuite-core'), 'Cargo.lock dreamsuite-napi': locked('dreamsuite-napi'),
+  'Cargo.lock dreamsuite-hs': locked('dreamsuite-hs'),
+  'Cargo.lock dreamsuite-core': locked('dreamsuite-core'),
+  'Cargo.lock dreamsuite-napi': locked('dreamsuite-napi'),
 };
 const bad = Object.entries(spots).filter(([, v]) => v !== want);
 for (const [k, v] of bad) console.error('version: ' + k + ' is ' + v + ', package.json is ' + want);

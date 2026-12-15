@@ -54,12 +54,16 @@ const SOURCES = [
     // does not import DirectML.dll at load (checked with objdump -p), and the engine asks for the CPU provider only.
     platform: {
       'win32-x64': {
-        'package/bin/napi-v6/win32/x64/onnxruntime.dll': 'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll',
-        'package/bin/napi-v6/win32/x64/onnxruntime_binding.node': 'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node',
+        'package/bin/napi-v6/win32/x64/onnxruntime.dll':
+          'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll',
+        'package/bin/napi-v6/win32/x64/onnxruntime_binding.node':
+          'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node',
       },
       'linux-x64': {
-        'package/bin/napi-v6/linux/x64/libonnxruntime.so.1': 'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1',
-        'package/bin/napi-v6/linux/x64/onnxruntime_binding.node': 'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node',
+        'package/bin/napi-v6/linux/x64/libonnxruntime.so.1':
+          'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1',
+        'package/bin/napi-v6/linux/x64/onnxruntime_binding.node':
+          'node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node',
       },
     },
   },
@@ -87,7 +91,9 @@ const PLATFORMS = ['win32-x64', 'linux-x64'];
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const args = process.argv.slice(2);
-const cache = args.includes('--cache') ? path.resolve(args[args.indexOf('--cache') + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), 'speech-pins-'));
+const cache = args.includes('--cache')
+  ? path.resolve(args[args.indexOf('--cache') + 1])
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'speech-pins-'));
 fs.mkdirSync(cache, { recursive: true });
 
 // Downloads one speech file into the cache unless it is already there.
@@ -102,7 +108,8 @@ async function fetchOnce(src) {
   if (src.sha256 && sha256(buf) !== src.sha256) throw new Error(`${src.id}: SHA-256 does not match the pin`);
   if (src.integrity) {
     const [alg, want] = src.integrity.split('-');
-    if (createHash(alg).update(buf).digest('base64') !== want) throw new Error(`${src.id}: integrity does not match the pin`);
+    if (createHash(alg).update(buf).digest('base64') !== want)
+      throw new Error(`${src.id}: integrity does not match the pin`);
   }
   return { file, buf };
 }
@@ -112,7 +119,13 @@ function tgzFiles(file) {
   const dir = fs.mkdtempSync(path.join(cache, 'x-'));
   execFileSync('tar', ['xzf', file, '-C', dir]);
   const out = new Map();
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.set(path.relative(dir, p).split(path.sep).join('/'), fs.readFileSync(p)); } };
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else out.set(path.relative(dir, p).split(path.sep).join('/'), fs.readFileSync(p));
+    }
+  };
   walk(dir);
   fs.rmSync(dir, { recursive: true, force: true });
   return out;
@@ -128,8 +141,11 @@ function npzEntry(buf, name) {
   let c = buf.readUInt32LE(e + 16);
   for (let k = 0; k < count; k++) {
     if (buf.readUInt32LE(c) !== 0x02014b50) throw new Error('bad zip directory');
-    const method = buf.readUInt16LE(c + 10); const size = buf.readUInt32LE(c + 20);
-    const nl = buf.readUInt16LE(c + 28); const xl = buf.readUInt16LE(c + 30); const cl = buf.readUInt16LE(c + 32);
+    const method = buf.readUInt16LE(c + 10);
+    const size = buf.readUInt32LE(c + 20);
+    const nl = buf.readUInt16LE(c + 28);
+    const xl = buf.readUInt16LE(c + 30);
+    const cl = buf.readUInt16LE(c + 32);
     const local = buf.readUInt32LE(c + 42);
     if (buf.toString('utf8', c + 46, c + 46 + nl) === name) {
       if (method !== 0) throw new Error(`${name} is compressed`);
@@ -141,32 +157,48 @@ function npzEntry(buf, name) {
   throw new Error(`${name} not found`);
 }
 
-const pins = { comment: 'Written by tools/speech-pins.mjs. Never edit by hand.', version: 'kokoro-1.0-full+ort-1.31.1', sources: [], files: {} };
+const pins = {
+  comment: 'Written by tools/speech-pins.mjs. Never edit by hand.',
+  version: 'kokoro-1.0-full+ort-1.31.1',
+  sources: [],
+  files: {},
+};
 for (const p of PLATFORMS) pins.files[p] = {};
 for (const src of SOURCES) {
   const { file, buf } = await fetchOnce(src);
   const entry = { id: src.id, url: src.url, kind: src.kind, size: buf.length, sha256: sha256(buf), keep: {} };
-  const record = (to, bytes, plats) => { for (const p of plats) pins.files[p][to] = sha256(bytes); };
+  const record = (to, bytes, plats) => {
+    for (const p of plats) pins.files[p][to] = sha256(bytes);
+  };
   if (src.kind === 'file') {
     entry.keep[''] = src.keep[''];
     record(src.keep[''], buf, PLATFORMS);
   } else if (src.kind === 'npz') {
-    for (const [from, to] of Object.entries(src.keep)) { entry.keep[from] = to; record(to, npzEntry(buf, from), PLATFORMS); }
+    for (const [from, to] of Object.entries(src.keep)) {
+      entry.keep[from] = to;
+      record(to, npzEntry(buf, from), PLATFORMS);
+    }
   } else {
     const files = tgzFiles(file);
     const take = (from, to, plats) => {
       if (!files.has(from)) throw new Error(`${src.id}: ${from} is not in the package`);
-      entry.keep[from] = to; record(to, files.get(from), plats);
+      entry.keep[from] = to;
+      record(to, files.get(from), plats);
     };
     for (const [from, to] of Object.entries(src.keep)) take(from, to, PLATFORMS);
-    if (src.keepDir) for (const name of [...files.keys()].sort()) {
-      if (name.startsWith(src.keepDir.from) && !src.keepDir.skip.test(name)) take(name, src.keepDir.to + name.slice(src.keepDir.from.length), PLATFORMS);
-    }
-    for (const [plat, map] of Object.entries(src.platform || {})) for (const [from, to] of Object.entries(map)) take(from, to, [plat]);
+    if (src.keepDir)
+      for (const name of [...files.keys()].sort()) {
+        if (name.startsWith(src.keepDir.from) && !src.keepDir.skip.test(name))
+          take(name, src.keepDir.to + name.slice(src.keepDir.from.length), PLATFORMS);
+      }
+    for (const [plat, map] of Object.entries(src.platform || {}))
+      for (const [from, to] of Object.entries(map)) take(from, to, [plat]);
   }
   pins.sources.push(entry);
 }
 for (const p of PLATFORMS) pins.files[p] = Object.fromEntries(Object.entries(pins.files[p]).sort());
 fs.writeFileSync(OUT, JSON.stringify(pins, null, 2) + '\n');
 const total = (p) => Object.keys(pins.files[p]).length;
-console.log(`wrote ${path.relative(ROOT, OUT)}: ${pins.sources.length} sources, ${PLATFORMS.map((p) => `${p} ${total(p)} files`).join(', ')}`);
+console.log(
+  `wrote ${path.relative(ROOT, OUT)}: ${pins.sources.length} sources, ${PLATFORMS.map((p) => `${p} ${total(p)} files`).join(', ')}`,
+);

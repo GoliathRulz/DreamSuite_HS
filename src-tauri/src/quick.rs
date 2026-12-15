@@ -26,42 +26,74 @@ const AAD_HELLO: &[u8] = b"dreamsuite-vault-quick hello v1";
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Quick {
-    #[serde(default)] pub hello: Option<Hello>,
+    #[serde(default)]
+    pub hello: Option<Hello>,
     /// Only read, to delete a vault PIN copy an older version left; never written.
-    #[serde(default, rename = "pin", skip_serializing)] pub old_pin: Option<serde_json::Value>,
+    #[serde(default, rename = "pin", skip_serializing)]
+    pub old_pin: Option<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-pub struct Hello { pub challenge: String, pub nonce: String, pub ct: String }
+pub struct Hello {
+    pub challenge: String,
+    pub nonce: String,
+    pub ct: String,
+}
 
 #[derive(Serialize, Debug, PartialEq)]
-pub struct Status { pub hello_here: bool, pub hello_on: bool }
+pub struct Status {
+    pub hello_here: bool,
+    pub hello_on: bool,
+}
 
 /// Reads the quick unlock settings file, or empty settings when it is missing or unreadable.
-pub fn read(f: &Path) -> Quick { std::fs::read(f).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
+pub fn read(f: &Path) -> Quick {
+    std::fs::read(f)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
 
 /// Deletes a vault PIN copy an older version left (Windows Hello's copy stays). Returns whether there was one.
 pub fn drop_old_pin(f: &Path) -> bool {
     let q = read(f);
-    if q.old_pin.is_none() { return false; }
-    let _ = write(f, &Quick { hello: q.hello, old_pin: None });
+    if q.old_pin.is_none() {
+        return false;
+    }
+    let _ = write(
+        f,
+        &Quick {
+            hello: q.hello,
+            old_pin: None,
+        },
+    );
     true
 }
 
 /// Writes the quick unlock settings file atomically.
 pub fn write(f: &Path, q: &Quick) -> Result<(), String> {
-    if q.hello.is_none() { let _ = std::fs::remove_file(f); return Ok(()); }
-    std::fs::write(f, serde_json::to_vec(q).map_err(|e| e.to_string())?).map_err(|e| format!("cannot save quick unlock: {e}"))
+    if q.hello.is_none() {
+        let _ = std::fs::remove_file(f);
+        return Ok(());
+    }
+    std::fs::write(f, serde_json::to_vec(q).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("cannot save quick unlock: {e}"))
 }
 
 /// Fills an array with random bytes from the operating system.
-fn random<const N: usize>() -> Result<[u8; N], String> { let mut b = [0u8; N]; getrandom::fill(&mut b).map_err(|_| "no random numbers".to_string())?; Ok(b) }
+fn random<const N: usize>() -> Result<[u8; N], String> {
+    let mut b = [0u8; N];
+    getrandom::fill(&mut b).map_err(|_| "no random numbers".to_string())?;
+    Ok(b)
+}
 
 /// Seals bytes with AES-256-GCM under the wrap key and returns nonce and sealed text.
 fn seal(wrap: &[u8; 32], plain: &[u8], aad: &[u8]) -> Result<(String, String), String> {
     let nonce: [u8; 12] = random()?;
     let c = Aes256Gcm::new_from_slice(wrap).map_err(|_| "wrap key")?;
-    let ct = c.encrypt(&Nonce::from(nonce), Payload { msg: plain, aad }).map_err(|_| "could not seal")?;
+    let ct = c
+        .encrypt(&Nonce::from(nonce), Payload { msg: plain, aad })
+        .map_err(|_| "could not seal")?;
     Ok((hex::encode(nonce), hex::encode(ct)))
 }
 
@@ -69,7 +101,16 @@ fn seal(wrap: &[u8; 32], plain: &[u8], aad: &[u8]) -> Result<(String, String), S
 fn open(wrap: &[u8; 32], nonce: &str, ct: &str, aad: &[u8]) -> Option<Zeroizing<[u8; 32]>> {
     let n: [u8; 12] = hex::decode(nonce).ok()?.try_into().ok()?;
     let c = Aes256Gcm::new_from_slice(wrap).ok()?;
-    let p = Zeroizing::new(c.decrypt(&Nonce::from(n), Payload { msg: &hex::decode(ct).ok()?, aad }).ok()?);
+    let p = Zeroizing::new(
+        c.decrypt(
+            &Nonce::from(n),
+            Payload {
+                msg: &hex::decode(ct).ok()?,
+                aad,
+            },
+        )
+        .ok()?,
+    );
     let k: [u8; 32] = p.as_slice().try_into().ok()?;
     Some(Zeroizing::new(k))
 }
@@ -80,10 +121,18 @@ pub fn hello_wrap(vault_key: &[u8; 32]) -> Result<Hello, String> {
     let challenge: [u8; 32] = random()?;
     let a = hello_sign(&challenge, true)?;
     let b = hello_sign(&challenge, false)?;
-    if a != b { return Err("Windows Hello on this computer does not give the same answer twice, so it cannot guard the vault.".into()); }
+    if a != b {
+        return Err(
+            "Windows Hello on this computer does not give the same answer twice, so it cannot guard the vault.".into(),
+        );
+    }
     let wrap = Zeroizing::new(<[u8; 32]>::from(Sha256::digest(&a[..])));
     let (nonce, ct) = seal(&wrap, vault_key, AAD_HELLO)?;
-    Ok(Hello { challenge: hex::encode(challenge), nonce, ct })
+    Ok(Hello {
+        challenge: hex::encode(challenge),
+        nonce,
+        ct,
+    })
 }
 
 /// Asks Windows Hello to sign again and unseals the vault key with the result.
@@ -101,7 +150,9 @@ const HELLO_NAME: &str = "DreamSuite vault";
 #[cfg(windows)]
 pub fn hello_here() -> bool {
     use windows::Security::Credentials::KeyCredentialManager;
-    KeyCredentialManager::IsSupportedAsync().and_then(|op| op.join()).unwrap_or(false)
+    KeyCredentialManager::IsSupportedAsync()
+        .and_then(|op| op.join())
+        .unwrap_or(false)
 }
 
 /// Asks Windows Hello (face, finger or Windows PIN) to sign `data` with this app's key; `create` makes the key first.
@@ -112,18 +163,33 @@ fn hello_sign(data: &[u8], create: bool) -> Result<Zeroizing<Vec<u8>>, String> {
     use windows::Security::Cryptography::CryptographicBuffer;
     let e = |x: windows::core::Error| format!("Windows Hello: {}", x.message());
     let name = HSTRING::from(HELLO_NAME);
-    let got = if create { KeyCredentialManager::RequestCreateAsync(&name, KeyCredentialCreationOption::ReplaceExisting) } else { KeyCredentialManager::OpenAsync(&name) }
-        .and_then(|op| op.join()).map_err(e)?;
+    let got = if create {
+        KeyCredentialManager::RequestCreateAsync(&name, KeyCredentialCreationOption::ReplaceExisting)
+    } else {
+        KeyCredentialManager::OpenAsync(&name)
+    }
+    .and_then(|op| op.join())
+    .map_err(e)?;
     let st = got.Status().map_err(e)?;
-    if st == KeyCredentialStatus::UserCanceled { return Err("Windows Hello was cancelled.".into()); }
-    if st == KeyCredentialStatus::NotFound { return Err("Windows Hello has no key for DreamSuite: open with the passphrase and turn it on again.".into()); }
-    if st != KeyCredentialStatus::Success { return Err("Windows Hello is not set up or not available on this computer.".into()); }
+    if st == KeyCredentialStatus::UserCanceled {
+        return Err("Windows Hello was cancelled.".into());
+    }
+    if st == KeyCredentialStatus::NotFound {
+        return Err("Windows Hello has no key for DreamSuite: open with the passphrase and turn it on again.".into());
+    }
+    if st != KeyCredentialStatus::Success {
+        return Err("Windows Hello is not set up or not available on this computer.".into());
+    }
     let cred = got.Credential().map_err(e)?;
     let buf = CryptographicBuffer::CreateFromByteArray(data).map_err(e)?;
     let r = cred.RequestSignAsync(&buf).and_then(|op| op.join()).map_err(e)?;
     let st = r.Status().map_err(e)?;
-    if st == KeyCredentialStatus::UserCanceled { return Err("Windows Hello was cancelled.".into()); }
-    if st != KeyCredentialStatus::Success { return Err("Windows Hello did not confirm it was you.".into()); }
+    if st == KeyCredentialStatus::UserCanceled {
+        return Err("Windows Hello was cancelled.".into());
+    }
+    if st != KeyCredentialStatus::Success {
+        return Err("Windows Hello did not confirm it was you.".into());
+    }
     let mut out = windows::core::Array::<u8>::new();
     CryptographicBuffer::CopyToByteArray(&r.Result().map_err(e)?, &mut out).map_err(e)?;
     Ok(Zeroizing::new(out.to_vec()))
@@ -131,14 +197,21 @@ fn hello_sign(data: &[u8], create: bool) -> Result<Zeroizing<Vec<u8>>, String> {
 
 // Elsewhere (Linux and macOS builds, and the tests): no Hello yet.
 #[cfg(not(windows))]
-pub fn hello_here() -> bool { false }
+pub fn hello_here() -> bool {
+    false
+}
 /// Stand-in on other systems: Windows Hello is only on Windows.
 #[cfg(not(windows))]
-fn hello_sign(_data: &[u8], _create: bool) -> Result<Zeroizing<Vec<u8>>, String> { Err("Windows Hello is only on Windows.".into()) }
+fn hello_sign(_data: &[u8], _create: bool) -> Result<Zeroizing<Vec<u8>>, String> {
+    Err("Windows Hello is only on Windows.".into())
+}
 
 /// What the screen shows about quick unlock: available here and switched on.
 pub fn status(q: &Quick) -> Status {
-    Status { hello_here: hello_here(), hello_on: q.hello.is_some() }
+    Status {
+        hello_here: hello_here(),
+        hello_on: q.hello.is_some(),
+    }
 }
 
 #[cfg(test)]
@@ -150,11 +223,25 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ds-quick-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join(FILE);
-        let h = Hello { challenge: "00".into(), nonce: "11".into(), ct: "22".into() };
-        std::fs::write(&f, format!(r#"{{"hello":{},"pin":{{"salt":"aa","sealed":"bb","fails":0}}}}"#, serde_json::to_string(&h).unwrap())).unwrap();
+        let h = Hello {
+            challenge: "00".into(),
+            nonce: "11".into(),
+            ct: "22".into(),
+        };
+        std::fs::write(
+            &f,
+            format!(
+                r#"{{"hello":{},"pin":{{"salt":"aa","sealed":"bb","fails":0}}}}"#,
+                serde_json::to_string(&h).unwrap()
+            ),
+        )
+        .unwrap();
         assert!(drop_old_pin(&f));
         let text = std::fs::read_to_string(&f).unwrap();
-        assert!(!text.contains("pin") && !text.contains("sealed"), "no PIN copy left: {text}");
+        assert!(
+            !text.contains("pin") && !text.contains("sealed"),
+            "no PIN copy left: {text}"
+        );
         assert!(read(&f).hello.is_some(), "Hello's copy stays");
         assert!(!drop_old_pin(&f));
         std::fs::write(&f, r#"{"pin":{"salt":"aa","sealed":"bb","fails":0}}"#).unwrap();
@@ -167,7 +254,13 @@ mod tests {
     fn hello_is_only_on_windows_here() {
         assert!(!hello_here());
         assert!(hello_wrap(&[1u8; 32]).is_err());
-        assert_eq!(status(&Quick::default()), Status { hello_here: false, hello_on: false });
+        assert_eq!(
+            status(&Quick::default()),
+            Status {
+                hello_here: false,
+                hello_on: false
+            }
+        );
     }
 
     #[test]
@@ -177,7 +270,10 @@ mod tests {
         let wrap = <[u8; 32]>::from(Sha256::digest(&sig[..]));
         let (n, ct) = seal(&wrap, &[5u8; 32], AAD_HELLO).unwrap();
         assert_eq!(*open(&wrap, &n, &ct, AAD_HELLO).unwrap(), [5u8; 32]);
-        assert!(open(&wrap, &n, &ct, b"dreamsuite-other-v1").is_none(), "the label is bound in");
+        assert!(
+            open(&wrap, &n, &ct, b"dreamsuite-other-v1").is_none(),
+            "the label is bound in"
+        );
         assert!(open(&[0u8; 32], &n, &ct, AAD_HELLO).is_none());
     }
 }

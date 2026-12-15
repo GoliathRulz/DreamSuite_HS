@@ -15,14 +15,28 @@ class DreamStreet extends Explorer {
   async observe(game) {
     const obs = await super.observe(game);
     const n = await game.eval('window.dreamStreet ? JSON.stringify(window.dreamStreet) : "{}"');
-    let v = {}; try { v = JSON.parse(String(n || '{}')); } catch (err) { v = {}; }
+    let v = {};
+    try {
+      v = JSON.parse(String(n || '{}'));
+    } catch (err) {
+      v = {};
+    }
     for (const k of NUMBERS) obs[k] = Number.isFinite(Number(v[k])) ? Number(v[k]) : 0;
     return obs;
   }
 
   // The numbers the Play tester charts, once a second.
-  metrics(obs) { return Object.fromEntries(NUMBERS.map((k) => [k, obs[k] || 0])); }
+  metrics(obs) {
+    return Object.fromEntries(NUMBERS.map((k) => [k, obs[k] || 0]));
+  }
 }
 
 // The kit calls this to get the harness for a run.
-export function harness(o) { return new DreamStreet({ startPath: o.startPath, kind: o.kind === 'explore' ? 'explore' : 'test', notes: o.notes, log: o.log }); }
+export function harness(o) {
+  return new DreamStreet({
+    startPath: o.startPath,
+    kind: o.kind === 'explore' ? 'explore' : 'test',
+    notes: o.notes,
+    log: o.log,
+  });
+}

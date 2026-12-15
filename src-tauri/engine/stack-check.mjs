@@ -25,25 +25,51 @@ function small(rel) {
     const st = fs.lstatSync(f);
     if (!st.isFile() || st.size > 256 * 1024) return null;
     return fs.readFileSync(f, 'utf8');
-  } catch (err) { return null; }
+  } catch (err) {
+    return null;
+  }
 }
 
 // True when a relative path is a real folder (no link).
-function realDir(rel) { try { return fs.lstatSync(path.join(dir, rel)).isDirectory(); } catch (err) { return false; } }
+function realDir(rel) {
+  try {
+    return fs.lstatSync(path.join(dir, rel)).isDirectory();
+  } catch (err) {
+    return false;
+  }
+}
 
 // Lists the tech the project's files name, first file wins, in the same order as stack.rs detect().
 function detect() {
   const out = [];
-  const add = (id, version, file) => { if (!out.some((f) => f.id === id)) out.push({ id, version: String(version || '').trim(), found_in: file }); };
+  const add = (id, version, file) => {
+    if (!out.some((f) => f.id === id)) out.push({ id, version: String(version || '').trim(), found_in: file });
+  };
   const pj = small('package.json');
   if (pj !== null) {
     let j = {};
-    try { j = JSON.parse(pj); } catch (err) { j = {}; }
-    add('node', (j.engines && typeof j.engines.node === 'string') ? j.engines.node : '', 'package.json');
-    const known = [['three', 'threejs'], ['pg', 'postgresql'], ['postgres', 'postgresql'], ['resend', 'resend'],
-      ['@tauri-apps/api', 'tauri'], ['@tauri-apps/cli', 'tauri'], ['react', 'React'], ['vite', 'Vite'],
-      ['next', 'Next.js'], ['express', 'Express'], ['fastify', 'Fastify'], ['better-sqlite3', 'SQLite'],
-      ['mongodb', 'MongoDB'], ['mysql2', 'MySQL']];
+    try {
+      j = JSON.parse(pj);
+    } catch (err) {
+      j = {};
+    }
+    add('node', j.engines && typeof j.engines.node === 'string' ? j.engines.node : '', 'package.json');
+    const known = [
+      ['three', 'threejs'],
+      ['pg', 'postgresql'],
+      ['postgres', 'postgresql'],
+      ['resend', 'resend'],
+      ['@tauri-apps/api', 'tauri'],
+      ['@tauri-apps/cli', 'tauri'],
+      ['react', 'React'],
+      ['vite', 'Vite'],
+      ['next', 'Next.js'],
+      ['express', 'Express'],
+      ['fastify', 'Fastify'],
+      ['better-sqlite3', 'SQLite'],
+      ['mongodb', 'MongoDB'],
+      ['mysql2', 'MySQL'],
+    ];
     for (const d of ['dependencies', 'devDependencies']) {
       const map = j[d] && typeof j[d] === 'object' && !Array.isArray(j[d]) ? j[d] : null;
       if (!map) continue;
@@ -59,15 +85,29 @@ function detect() {
     if (l !== undefined) add('tauri', l.split('"')[1] || '', file);
   }
   const req = small('requirements.txt');
-  const py = req !== null ? ['requirements.txt', req] : (small('pyproject.toml') !== null ? ['pyproject.toml', small('pyproject.toml')] : null);
+  const py =
+    req !== null
+      ? ['requirements.txt', req]
+      : small('pyproject.toml') !== null
+        ? ['pyproject.toml', small('pyproject.toml')]
+        : null;
   if (py) {
     add('Python', '', py[0]);
     const low = py[1].toLowerCase();
-    for (const [pkg, id] of [['django', 'Django'], ['flask', 'Flask'], ['fastapi', 'FastAPI'], ['psycopg', 'postgresql']]) if (low.includes(pkg)) add(id, '', py[0]);
+    for (const [pkg, id] of [
+      ['django', 'Django'],
+      ['flask', 'Flask'],
+      ['fastapi', 'FastAPI'],
+      ['psycopg', 'postgresql'],
+    ])
+      if (low.includes(pkg)) add(id, '', py[0]);
   }
   const gomod = small('go.mod');
   if (gomod !== null) {
-    const v = gomod.split('\n').map((x) => x.replace(/\r$/, '')).find((x) => x.startsWith('go '));
+    const v = gomod
+      .split('\n')
+      .map((x) => x.replace(/\r$/, ''))
+      .find((x) => x.startsWith('go '));
     add('Go', v ? v.slice(3) : '', 'go.mod');
   }
   const docker = small('Dockerfile');
@@ -82,26 +122,62 @@ function detect() {
 }
 
 // The name the app gives approved tech: lower case, runs of other characters as one dash (missions.rs slug).
-function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 32).replace(/-+$/, ''); }
+function slug(s) {
+  return String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 32)
+    .replace(/-+$/, '');
+}
 
 // Reads one of the mission's .dreamsuite files as JSON, or stops the check with a plain reason.
 function readCard(name) {
   const t = small(path.join('.dreamsuite', name));
-  if (t === null) { console.log('[check:stack] FAIL: .dreamsuite/' + name + ' is missing. Save the stack in DreamSuite (Missions, Stack).'); process.exit(1); }
-  try { return JSON.parse(t); } catch (err) { console.log('[check:stack] FAIL: .dreamsuite/' + name + ' does not read as JSON.'); process.exit(1); }
+  if (t === null) {
+    console.log(
+      '[check:stack] FAIL: .dreamsuite/' + name + ' is missing. Save the stack in DreamSuite (Missions, Stack).',
+    );
+    process.exit(1);
+  }
+  try {
+    return JSON.parse(t);
+  } catch (err) {
+    console.log('[check:stack] FAIL: .dreamsuite/' + name + ' does not read as JSON.');
+    process.exit(1);
+  }
 }
 
 // Adds check:stack to package.json's scripts and harness.config.json's suites, keeping each file's order and indent.
 function install() {
   const did = [];
   for (const [file, edit] of [
-    ['package.json', (j) => { j.scripts = j.scripts || {}; if (j.scripts['check:stack']) return false; j.scripts['check:stack'] = 'node .dreamsuite/stack-check.mjs'; return true; }],
-    ['harness.config.json', (j) => { if (!Array.isArray(j.suites) || j.suites.includes('check:stack')) return false; j.suites.push('check:stack'); return true; }],
+    [
+      'package.json',
+      (j) => {
+        j.scripts = j.scripts || {};
+        if (j.scripts['check:stack']) return false;
+        j.scripts['check:stack'] = 'node .dreamsuite/stack-check.mjs';
+        return true;
+      },
+    ],
+    [
+      'harness.config.json',
+      (j) => {
+        if (!Array.isArray(j.suites) || j.suites.includes('check:stack')) return false;
+        j.suites.push('check:stack');
+        return true;
+      },
+    ],
   ]) {
     const t = small(file);
     if (t === null) continue;
     let j;
-    try { j = JSON.parse(t); } catch (err) { continue; }
+    try {
+      j = JSON.parse(t);
+    } catch (err) {
+      continue;
+    }
     if (!edit(j)) continue;
     const indent = (/\n([ \t]+)"/.exec(t) || [])[1] || '  ';
     fs.writeFileSync(path.join(dir, file), JSON.stringify(j, null, indent) + (t.endsWith('\n') ? '\n' : ''));
@@ -110,23 +186,50 @@ function install() {
   console.log(JSON.stringify({ did }));
 }
 
-if (arg === '--list') { console.log(JSON.stringify(detect())); process.exit(0); }
-if (arg === '--install') { install(); process.exit(0); }
+if (arg === '--list') {
+  console.log(JSON.stringify(detect()));
+  process.exit(0);
+}
+if (arg === '--install') {
+  install();
+  process.exit(0);
+}
 
 const card = readCard('mission.json');
 const cat = readCard('catalogue.json');
 const allowed = new Set((Array.isArray(cat.allowed) ? cat.allowed : []).map(String));
-const onCard = new Map((Array.isArray(card.stack) ? card.stack : []).map((i) => [String(i.id), String(i.version || '')]));
+const onCard = new Map(
+  (Array.isArray(card.stack) ? card.stack : []).map((i) => [String(i.id), String(i.version || '')]),
+);
 const fails = [];
 for (const f of detect()) {
-  const id = allowed.has(f.id) ? f.id : (allowed.has(slug(f.id)) ? slug(f.id) : null);
-  if (!id) { fails.push(f.id + ' (named in ' + f.found_in + ') is outside the catalogue: ask for it through New tech in DreamSuite (Catalogue).'); continue; }
-  if (!onCard.has(id)) { fails.push(f.id + ' (named in ' + f.found_in + ') is not on the mission card: save the stack again in DreamSuite (Missions, Stack).'); continue; }
+  const id = allowed.has(f.id) ? f.id : allowed.has(slug(f.id)) ? slug(f.id) : null;
+  if (!id) {
+    fails.push(
+      f.id +
+        ' (named in ' +
+        f.found_in +
+        ') is outside the catalogue: ask for it through New tech in DreamSuite (Catalogue).',
+    );
+    continue;
+  }
+  if (!onCard.has(id)) {
+    fails.push(
+      f.id +
+        ' (named in ' +
+        f.found_in +
+        ') is not on the mission card: save the stack again in DreamSuite (Missions, Stack).',
+    );
+    continue;
+  }
   const pinned = onCard.get(id);
-  if (pinned && f.version && pinned !== f.version) fails.push(f.id + ' is pinned at ' + pinned + ' on the card but ' + f.found_in + ' says ' + f.version + '.');
+  if (pinned && f.version && pinned !== f.version)
+    fails.push(f.id + ' is pinned at ' + pinned + ' on the card but ' + f.found_in + ' says ' + f.version + '.');
 }
 if (fails.length) {
   for (const x of fails) console.log('[check:stack] FAIL: ' + x);
   process.exit(1);
 }
-console.log('[check:stack] pass: every piece of tech the files name is in the catalogue, on the card and at its pinned version.');
+console.log(
+  '[check:stack] pass: every piece of tech the files name is in the catalogue, on the card and at its pinned version.',
+);

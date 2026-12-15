@@ -16,32 +16,60 @@ use std::path::{Path, PathBuf};
 const DATA_FILES: [&str; 3] = ["vault.json", "vault-quick.json", crate::keyhand::AUDIT_FILE];
 
 /// The app's roaming data folder.
-fn roaming() -> Option<PathBuf> { dirs::data_dir().map(|d| d.join(IDENTIFIER)) }
+fn roaming() -> Option<PathBuf> {
+    dirs::data_dir().map(|d| d.join(IDENTIFIER))
+}
 /// The app's local data folder.
-fn local() -> Option<PathBuf> { dirs::data_local_dir().map(|d| d.join(IDENTIFIER)) }
+fn local() -> Option<PathBuf> {
+    dirs::data_local_dir().map(|d| d.join(IDENTIFIER))
+}
 
 /// The workspace folder the app made: the saved one, or Documents\DreamSuite. Only a real folder named DreamSuite
 /// (never a link, a drive root or the home folder) is ever removed.
 pub fn workspace() -> Option<PathBuf> {
     let saved = roaming().and_then(|r| crate::place::read(&r.join("settings.json")).workspace);
-    let ws = saved.or_else(|| dirs::document_dir().or_else(dirs::home_dir).map(|d| d.join("DreamSuite")))?;
+    let ws = saved.or_else(|| {
+        dirs::document_dir()
+            .or_else(dirs::home_dir)
+            .map(|d| d.join("DreamSuite"))
+    })?;
     let m = std::fs::symlink_metadata(&ws).ok()?;
     let named = ws.file_name().map(|n| n == "DreamSuite").unwrap_or(false);
     let home = dirs::home_dir();
-    if m.is_dir() && !m.file_type().is_symlink() && named && ws.parent().is_some() && Some(&ws) != home.as_ref() { Some(ws) } else { None }
+    if m.is_dir() && !m.file_type().is_symlink() && named && ws.parent().is_some() && Some(&ws) != home.as_ref() {
+        Some(ws)
+    } else {
+        None
+    }
 }
 
 /// Removes every dreamsuite-keys entry the app added to an agent's settings. Returns one line per agent.
 pub fn disconnect_all() -> Vec<String> {
-    [agentcfg::Agent::Claude, agentcfg::Agent::ClaudeCode, agentcfg::Agent::Codex, agentcfg::Agent::Gemini, agentcfg::Agent::Antigravity, agentcfg::Agent::LmStudio].into_iter()
-        .map(|a| agentcfg::disconnect(a).unwrap_or_else(|e| format!("{}: {e}", a.title()))).collect()
+    [
+        agentcfg::Agent::Claude,
+        agentcfg::Agent::ClaudeCode,
+        agentcfg::Agent::Codex,
+        agentcfg::Agent::Gemini,
+        agentcfg::Agent::Antigravity,
+        agentcfg::Agent::LmStudio,
+    ]
+    .into_iter()
+    .map(|a| agentcfg::disconnect(a).unwrap_or_else(|e| format!("{}: {e}", a.title())))
+    .collect()
 }
 
 /// Removes one file or folder and notes what was removed.
 fn remove(p: &Path, said: &mut Vec<String>) {
     let Ok(m) = std::fs::symlink_metadata(p) else { return };
-    let r = if m.is_dir() && !m.file_type().is_symlink() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };
-    said.push(match r { Ok(()) => format!("Removed {}", p.display()), Err(e) => format!("Could not remove {}: {e}", p.display()) });
+    let r = if m.is_dir() && !m.file_type().is_symlink() {
+        std::fs::remove_dir_all(p)
+    } else {
+        std::fs::remove_file(p)
+    };
+    said.push(match r {
+        Ok(()) => format!("Removed {}", p.display()),
+        Err(e) => format!("Could not remove {}: {e}", p.display()),
+    });
 }
 
 /// Cleans up for an uninstall. `keep_data` keeps the vault, the audit log and the workspace; `keep_settings` keeps
@@ -54,13 +82,25 @@ pub fn clean(keep_data: bool, keep_settings: bool) -> Vec<String> {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             let is_data = DATA_FILES.contains(&name.as_str());
-            if (is_data && !keep_data) || (!is_data && !keep_settings) { remove(&e.path(), &mut said); }
+            if (is_data && !keep_data) || (!is_data && !keep_settings) {
+                remove(&e.path(), &mut said);
+            }
         }
-        if !keep_data && !keep_settings { let _ = std::fs::remove_dir(&dir); }
+        if !keep_data && !keep_settings {
+            let _ = std::fs::remove_dir(&dir);
+        }
     }
-    if !keep_data { if let Some(w) = ws { remove(&w, &mut said); } }
-    if keep_data { said.push("Kept your workspace and your encrypted key vault.".into()); }
-    if keep_settings { said.push("Kept your settings.".into()); }
+    if !keep_data {
+        if let Some(w) = ws {
+            remove(&w, &mut said);
+        }
+    }
+    if keep_data {
+        said.push("Kept your workspace and your encrypted key vault.".into());
+    }
+    if keep_settings {
+        said.push("Kept your settings.".into());
+    }
     said
 }
 
@@ -75,7 +115,10 @@ pub fn uninstaller() -> Option<PathBuf> {
 pub fn from_args() -> Option<i32> {
     let a: Vec<String> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
-        Some("--uninstall-prep") => { disconnect_all(); Some(0) }
+        Some("--uninstall-prep") => {
+            disconnect_all();
+            Some(0)
+        }
         Some("--uninstall-clean") => {
             let keep = |i: usize| a.get(i).map(|v| v != "0").unwrap_or(true);
             clean(keep(2), keep(3));

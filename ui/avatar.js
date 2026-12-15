@@ -8,7 +8,8 @@
 (function () {
   const LOOKS = ['smirk', 'wink', 'glance', 'visor'];
   const FRAMES = ['rest', 'ee', 'ah', 'wide', 'oo'];
-  const TURN_MS = 20000; const FPS = 15;
+  const TURN_MS = 20000;
+  const FPS = 15;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Her pictures sit beside the page in the app; a page elsewhere (the web Admin's /web/ pages) names the folder
   // they are served from in <html data-assets="/">.
@@ -16,18 +17,38 @@
   const src = (look, frame) => base + 'sam/' + look + '-' + frame + '.webp';
   // load every picture once so a mouth change never flickers
   const cache = [];
-  LOOKS.forEach((l) => FRAMES.forEach((f) => { const i = new Image(); i.src = src(l, f); cache.push(i); }));
-  let look = 0; let frame = 'rest'; let talking = 0;
+  LOOKS.forEach((l) =>
+    FRAMES.forEach((f) => {
+      const i = new Image();
+      i.src = src(l, f);
+      cache.push(i);
+    }),
+  );
+  let look = 0;
+  let frame = 'rest';
+  let talking = 0;
   const imgs = () => document.querySelectorAll('img[data-sam]');
   // Puts the current look and mouth frame on every avatar picture.
-  function paint() { imgs().forEach((i) => { const s = src(LOOKS[look], frame); if (i.getAttribute('src') !== s) i.setAttribute('src', s); }); }
+  function paint() {
+    imgs().forEach((i) => {
+      const s = src(LOOKS[look], frame);
+      if (i.getAttribute('src') !== s) i.setAttribute('src', s);
+    });
+  }
   // Moves to her next look when she is not talking.
   function turn() {
     if (talking) return;
-    look = (look + 1) % LOOKS.length; frame = 'rest';
-    if (reduced()) { paint(); return; }
+    look = (look + 1) % LOOKS.length;
+    frame = 'rest';
+    if (reduced()) {
+      paint();
+      return;
+    }
     imgs().forEach((i) => i.classList.add('sam-fade'));
-    setTimeout(() => { paint(); imgs().forEach((i) => i.classList.remove('sam-fade')); }, 260);
+    setTimeout(() => {
+      paint();
+      imgs().forEach((i) => i.classList.remove('sam-fade'));
+    }, 260);
   }
   setInterval(turn, TURN_MS);
   document.addEventListener('DOMContentLoaded', paint);
@@ -41,33 +62,70 @@
     return lv > 0.7 ? 'wide' : 'ah';
   }
 
-  let ctx = null; let an = null; let fd = null; let td = null; let timer = null; let peak = 0.02;
+  let ctx = null;
+  let an = null;
+  let fd = null;
+  let td = null;
+  let timer = null;
+  let peak = 0.02;
   // Connects the sound level meter to an audio context.
   function analyser(c) {
     if (an && ctx === c) return an;
-    ctx = c; an = c.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.4; an.connect(c.destination);
-    fd = new Uint8Array(an.frequencyBinCount); td = new Float32Array(an.fftSize);
+    ctx = c;
+    an = c.createAnalyser();
+    an.fftSize = 1024;
+    an.smoothingTimeConstant = 0.4;
+    an.connect(c.destination);
+    fd = new Uint8Array(an.frequencyBinCount);
+    td = new Float32Array(an.fftSize);
     return an;
   }
-  const band = (lo, hi) => { const hz = ctx.sampleRate / an.fftSize; let t = 0, n = 0; for (let k = Math.ceil(lo / hz); k <= Math.floor(hi / hz) && k < fd.length; k++) { t += fd[k]; n++; } return n ? t / n : 0; };
+  const band = (lo, hi) => {
+    const hz = ctx.sampleRate / an.fftSize;
+    let t = 0,
+      n = 0;
+    for (let k = Math.ceil(lo / hz); k <= Math.floor(hi / hz) && k < fd.length; k++) {
+      t += fd[k];
+      n++;
+    }
+    return n ? t / n : 0;
+  };
   // Picks a mouth frame from the sound's level and brightness.
   function tick() {
-    an.getFloatTimeDomainData(td); an.getByteFrequencyData(fd);
-    let e = 0; for (let i = 0; i < td.length; i++) e += td[i] * td[i];
+    an.getFloatTimeDomainData(td);
+    an.getByteFrequencyData(fd);
+    let e = 0;
+    for (let i = 0; i < td.length; i++) e += td[i] * td[i];
     const rms = Math.sqrt(e / td.length);
     peak = Math.max(peak * 0.995, rms, 0.02);
     frame = mouthFor(rms / peak, band(150, 500), band(500, 1500), band(2000, 4000));
     paint();
   }
   // Starts the mouth moving while her voice plays.
-  function start() { talking++; if (!timer) timer = setInterval(tick, 1000 / FPS); }
+  function start() {
+    talking++;
+    if (!timer) timer = setInterval(tick, 1000 / FPS);
+  }
   // Stops the mouth moving when her voice ends.
-  function stop() { talking = Math.max(0, talking - 1); if (!talking) { clearInterval(timer); timer = null; frame = 'rest'; paint(); } }
+  function stop() {
+    talking = Math.max(0, talking - 1);
+    if (!talking) {
+      clearInterval(timer);
+      timer = null;
+      frame = 'rest';
+      paint();
+    }
+  }
 
   window.SamAvatar = {
-    LOOKS, FRAMES, mouthFor,
+    LOOKS,
+    FRAMES,
+    mouthFor,
     // The node a voice should play into (it passes the sound on to the speakers).
-    input(c) { return analyser(c); },
-    start, stop,
+    input(c) {
+      return analyser(c);
+    },
+    start,
+    stop,
   };
 })();

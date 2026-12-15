@@ -78,28 +78,50 @@ pub struct Settings {
 }
 
 /// The optional parts, by id. Only these ids are ever kept.
-pub const OPTIONAL: [&str; 8] = ["amazing3d", "resend", "ai-roles", "local-lane", "vr", "runner", "speech", "rust"];
+pub const OPTIONAL: [&str; 8] = [
+    "amazing3d",
+    "resend",
+    "ai-roles",
+    "local-lane",
+    "vr",
+    "runner",
+    "speech",
+    "rust",
+];
 
 /// Keeps only known optional part ids, each once, refusing anything else.
 pub fn clean_optional(ids: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for id in ids {
-        if !OPTIONAL.contains(&id.as_str()) { return Err(format!("not an optional part: {}", id.chars().take(40).collect::<String>())); }
-        if !out.contains(id) { out.push(id.clone()); }
+        if !OPTIONAL.contains(&id.as_str()) {
+            return Err(format!(
+                "not an optional part: {}",
+                id.chars().take(40).collect::<String>()
+            ));
+        }
+        if !out.contains(id) {
+            out.push(id.clone());
+        }
     }
     Ok(out)
 }
 
 /// Reads the settings file, or default settings when it is missing or broken.
 pub fn read(file: &Path) -> Settings {
-    std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 /// Writes the settings file through a temp file and rename.
 pub fn write(file: &Path, s: &Settings) -> Result<(), String> {
-    if let Some(dir) = file.parent() { std::fs::create_dir_all(dir).map_err(|e| format!("cannot make the app's data folder: {e}"))?; }
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot make the app's data folder: {e}"))?;
+    }
     let tmp = file.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(s).map_err(|e| e.to_string())?).map_err(|e| format!("cannot save the settings: {e}"))?;
+    std::fs::write(&tmp, serde_json::to_string_pretty(s).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("cannot save the settings: {e}"))?;
     std::fs::rename(&tmp, file).map_err(|e| format!("cannot save the settings: {e}"))
 }
 
@@ -108,15 +130,30 @@ pub fn write(file: &Path, s: &Settings) -> Result<(), String> {
 /// A drive's top folder (like D:\) gives D:\DreamSuite. Refused: a relative path, a file, a link, and the system's
 /// own folders.
 pub fn workspace_for(picked: &Path, refused: &[PathBuf]) -> Result<PathBuf, String> {
-    if !picked.is_absolute() { return Err("Pick a full folder path.".into()); }
+    if !picked.is_absolute() {
+        return Err("Pick a full folder path.".into());
+    }
     let meta = std::fs::symlink_metadata(picked).map_err(|e| format!("That folder cannot be read: {e}"))?;
-    if meta.file_type().is_symlink() { return Err("That folder is a link. Pick the real folder.".into()); }
-    if !meta.is_dir() { return Err("Pick a folder.".into()); }
+    if meta.file_type().is_symlink() {
+        return Err("That folder is a link. Pick the real folder.".into());
+    }
+    if !meta.is_dir() {
+        return Err("Pick a folder.".into());
+    }
     let real = dunce::canonicalize(picked).map_err(|e| format!("That folder cannot be read: {e}"))?;
-    let ws = if real.file_name().map(|n| n == NAME).unwrap_or(false) { real.clone() } else { real.join(NAME) };
+    let ws = if real.file_name().map(|n| n == NAME).unwrap_or(false) {
+        real.clone()
+    } else {
+        real.join(NAME)
+    };
     for bad in refused {
         if let Ok(b) = dunce::canonicalize(bad) {
-            if ws.starts_with(&b) { return Err(format!("That is inside a system folder ({}). Pick another place.", b.display())); }
+            if ws.starts_with(&b) {
+                return Err(format!(
+                    "That is inside a system folder ({}). Pick another place.",
+                    b.display()
+                ));
+            }
         }
     }
     Ok(ws)
@@ -127,10 +164,26 @@ pub fn system_folders(extra: &[PathBuf]) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = extra.to_vec();
     if cfg!(windows) {
         for k in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"] {
-            if let Some(p) = std::env::var_os(k) { v.push(PathBuf::from(p)); }
+            if let Some(p) = std::env::var_os(k) {
+                v.push(PathBuf::from(p));
+            }
         }
     } else {
-        for p in ["/bin", "/boot", "/dev", "/etc", "/lib", "/proc", "/sbin", "/sys", "/usr", "/var", "/System", "/Library", "/Applications"] {
+        for p in [
+            "/bin",
+            "/boot",
+            "/dev",
+            "/etc",
+            "/lib",
+            "/proc",
+            "/sbin",
+            "/sys",
+            "/usr",
+            "/var",
+            "/System",
+            "/Library",
+            "/Applications",
+        ] {
             v.push(PathBuf::from(p));
         }
     }
@@ -139,7 +192,14 @@ pub fn system_folders(extra: &[PathBuf]) -> Vec<PathBuf> {
 
 /// A window's last place, in physical pixels.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq)]
-pub struct Place { pub x: i32, pub y: i32, pub w: u32, pub h: u32, #[serde(default)] pub max: bool }
+pub struct Place {
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    #[serde(default)]
+    pub max: bool,
+}
 
 #[cfg(test)]
 mod tests {
@@ -162,15 +222,27 @@ mod tests {
 
     #[test]
     fn only_known_optional_parts_are_kept() {
-        assert_eq!(clean_optional(&["vr".into(), "vr".into(), "amazing3d".into()]).unwrap(), vec!["vr".to_string(), "amazing3d".to_string()]);
+        assert_eq!(
+            clean_optional(&["vr".into(), "vr".into(), "amazing3d".into()]).unwrap(),
+            vec!["vr".to_string(), "amazing3d".to_string()]
+        );
         assert!(clean_optional(&["../x".into()]).is_err());
     }
 
     #[test]
     fn settings_round_trip() {
-        let f = std::env::temp_dir().join(format!("ds-settings-{}", std::process::id())).join("settings.json");
+        let f = std::env::temp_dir()
+            .join(format!("ds-settings-{}", std::process::id()))
+            .join("settings.json");
         assert!(read(&f).workspace.is_none());
-        write(&f, &Settings { workspace: Some(PathBuf::from("/x/DreamSuite")), ..Default::default() }).unwrap();
+        write(
+            &f,
+            &Settings {
+                workspace: Some(PathBuf::from("/x/DreamSuite")),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!(read(&f).workspace, Some(PathBuf::from("/x/DreamSuite")));
         let _ = std::fs::remove_dir_all(f.parent().unwrap());
     }

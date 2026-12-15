@@ -24,7 +24,11 @@ export function tagsOf(text) {
 // Opens the log stored in file (made when missing) and returns its add, list, remove and get functions.
 export function openLog(file) {
   let entries = [];
-  try { entries = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { entries = []; }
+  try {
+    entries = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    entries = [];
+  }
   let next = entries.reduce((m, e) => Math.max(m, e.id), 0) + 1;
 
   // Saves every entry to the file, through a temporary file so the log is never half written.
@@ -43,18 +47,33 @@ export function openLog(file) {
       if (t.length > MAX_TEXT) throw new Error(`Keep an entry under ${MAX_TEXT} characters`);
       if (!MOODS.includes(mood)) throw new Error(`Mood is one of: ${MOODS.join(', ')}`);
       const e = { id: next++, stardate: stardate(now), at: now.toISOString(), mood, text: t, tags: tagsOf(t) };
-      entries.push(e); save();
+      entries.push(e);
+      save();
       return e;
     },
     // Lists entries newest first; q keeps entries holding every word of it, tag keeps entries with that tag.
     list({ q = '', tag = '' } = {}) {
       const words = String(q).toLowerCase().split(/\s+/).filter(Boolean);
-      return entries.filter((e) => words.every((w) => e.text.toLowerCase().includes(w)) && (!tag || e.tags.includes(String(tag).toLowerCase())))
-        .slice().sort((a, b) => b.id - a.id);
+      return entries
+        .filter(
+          (e) =>
+            words.every((w) => e.text.toLowerCase().includes(w)) &&
+            (!tag || e.tags.includes(String(tag).toLowerCase())),
+        )
+        .slice()
+        .sort((a, b) => b.id - a.id);
     },
     // Returns one entry by id, or undefined.
-    get(id) { return entries.find((e) => e.id === Number(id)); },
+    get(id) {
+      return entries.find((e) => e.id === Number(id));
+    },
     // Deletes one entry by id and saves; true when it was there.
-    remove(id) { const n = entries.length; entries = entries.filter((e) => e.id !== Number(id)); if (entries.length === n) return false; save(); return true; },
+    remove(id) {
+      const n = entries.length;
+      entries = entries.filter((e) => e.id !== Number(id));
+      if (entries.length === n) return false;
+      save();
+      return true;
+    },
   };
 }

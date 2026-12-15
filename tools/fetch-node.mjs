@@ -50,18 +50,27 @@ const args = process.argv.slice(2);
 const i = args.indexOf('--target');
 const triple = i >= 0 ? args[i + 1] : hostTriple();
 const t = TARGETS[triple];
-if (!t) { console.error('no Node build mapped for ' + triple); process.exit(2); }
+if (!t) {
+  console.error('no Node build mapped for ' + triple);
+  process.exit(2);
+}
 const [suffix, inner] = t;
 const base = 'https://nodejs.org/dist/' + NODE_VERSION + '/';
 const archive = 'node-' + NODE_VERSION + '-' + suffix;
 
 const sums = (await get(base + 'SHASUMS256.txt')).toString('utf8');
 const line = sums.split('\n').find((l) => l.trim().endsWith('  ' + archive));
-if (!line) { console.error(archive + ' is not listed in SHASUMS256.txt'); process.exit(1); }
+if (!line) {
+  console.error(archive + ' is not listed in SHASUMS256.txt');
+  process.exit(1);
+}
 const want = line.trim().split(/\s+/)[0];
 const bytes = await get(base + archive);
 const got = crypto.createHash('sha256').update(bytes).digest('hex');
-if (got !== want) { console.error('checksum mismatch for ' + archive + ': refused'); process.exit(1); }
+if (got !== want) {
+  console.error('checksum mismatch for ' + archive + ': refused');
+  process.exit(1);
+}
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-node-'));
 try {
@@ -76,7 +85,16 @@ try {
   const dest = path.join(OUT, 'node-' + triple + (inner.endsWith('.exe') ? '.exe' : ''));
   fs.copyFileSync(program, dest);
   fs.chmodSync(dest, 0o755);
-  console.log('Node ' + NODE_VERSION + ' for ' + triple + ' verified (sha256 ' + want.slice(0, 12) + '...) -> ' + path.relative(ROOT, dest));
+  console.log(
+    'Node ' +
+      NODE_VERSION +
+      ' for ' +
+      triple +
+      ' verified (sha256 ' +
+      want.slice(0, 12) +
+      '...) -> ' +
+      path.relative(ROOT, dest),
+  );
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -25,7 +25,12 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 /// Hosts a download may be sent to (GitHub, its archive host and its release-asset hosts).
-const HOSTS: [&str; 4] = ["github.com", "codeload.github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
+const HOSTS: [&str; 4] = [
+    "github.com",
+    "codeload.github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+];
 pub const MAX_ARCHIVE: usize = 64 << 20;
 pub const MAX_LIST: usize = 1 << 20;
 /// Most files an archive may hold, and their total size unpacked.
@@ -46,7 +51,11 @@ pub struct Progress {
 pub fn client() -> Result<reqwest::Client, String> {
     let policy = reqwest::redirect::Policy::custom(|a| {
         let ok = a.url().scheme() == "https" && a.url().host_str().map(|h| HOSTS.contains(&h)).unwrap_or(false);
-        if a.previous().len() >= 5 || !ok { a.stop() } else { a.follow() }
+        if a.previous().len() >= 5 || !ok {
+            a.stop()
+        } else {
+            a.follow()
+        }
     });
     reqwest::Client::builder()
         .user_agent("DreamSuite-Harness-Studio")
@@ -59,18 +68,36 @@ pub fn client() -> Result<reqwest::Client, String> {
 }
 
 /// Downloads one file up to a size cap, reporting progress as it goes.
-pub async fn download(client: &reqwest::Client, url: &str, max: usize, mut tick: impl FnMut(Option<u8>)) -> Result<Vec<u8>, String> {
-    let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
-    if !res.status().is_success() { return Err(format!("GitHub answered {} for {}", res.status().as_u16(), url)); }
+pub async fn download(
+    client: &reqwest::Client,
+    url: &str,
+    max: usize,
+    mut tick: impl FnMut(Option<u8>),
+) -> Result<Vec<u8>, String> {
+    let mut res = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("GitHub answered {} for {}", res.status().as_u16(), url));
+    }
     let total = res.content_length().filter(|n| *n > 0);
-    if total.map(|n| n as usize > max).unwrap_or(false) { return Err("the download is too large".into()); }
+    if total.map(|n| n as usize > max).unwrap_or(false) {
+        return Err("the download is too large".into());
+    }
     let mut body = Vec::new();
     let mut last: Option<u8> = None;
     while let Some(chunk) = res.chunk().await.map_err(|e| format!("the download broke off: {e}"))? {
-        if body.len() + chunk.len() > max { return Err("the download is too large".into()); }
+        if body.len() + chunk.len() > max {
+            return Err("the download is too large".into());
+        }
         body.extend_from_slice(&chunk);
         let pct = total.map(|t| ((body.len() as u64 * 100) / t).min(100) as u8);
-        if pct != last { tick(pct); last = pct; }
+        if pct != last {
+            tick(pct);
+            last = pct;
+        }
     }
     Ok(body)
 }
@@ -94,8 +121,13 @@ pub fn unpack(tar_gz: &[u8], dest: &Path) -> Result<usize, String> {
     for entry in ar.entries().map_err(|e| format!("the archive cannot be read: {e}"))? {
         let mut entry = entry.map_err(|e| format!("the archive cannot be read: {e}"))?;
         let kind = entry.header().entry_type();
-        if kind.is_pax_global_extensions() || kind.is_pax_local_extensions() { continue; }
-        let path = entry.path().map_err(|e| format!("a name in the archive cannot be read: {e}"))?.into_owned();
+        if kind.is_pax_global_extensions() || kind.is_pax_local_extensions() {
+            continue;
+        }
+        let path = entry
+            .path()
+            .map_err(|e| format!("a name in the archive cannot be read: {e}"))?
+            .into_owned();
         let mut rel = PathBuf::new();
         for (i, c) in path.components().enumerate() {
             match c {
@@ -104,18 +136,29 @@ pub fn unpack(tar_gz: &[u8], dest: &Path) -> Result<usize, String> {
                 _ => return Err(format!("the archive names an unsafe path: {}", path.display())),
             }
         }
-        if rel.as_os_str().is_empty() { continue; }
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
         let out = dest.join(&rel);
         if kind.is_dir() {
             fs::create_dir_all(&out).map_err(|e| e.to_string())?;
         } else if kind.is_file() {
             files += 1;
             bytes += entry.header().size().unwrap_or(0);
-            if files > MAX_FILES || bytes > MAX_UNPACKED { return Err("the archive is too large".into()); }
-            if let Some(dir) = out.parent() { fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+            if files > MAX_FILES || bytes > MAX_UNPACKED {
+                return Err("the archive is too large".into());
+            }
+            if let Some(dir) = out.parent() {
+                fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
             let mut data = Vec::new();
-            entry.read_to_end(&mut data).map_err(|e| format!("cannot read {} from the archive: {e}", rel.display()))?;
-            fs::OpenOptions::new().write(true).create_new(true).open(&out)
+            entry
+                .read_to_end(&mut data)
+                .map_err(|e| format!("cannot read {} from the archive: {e}", rel.display()))?;
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&out)
                 .and_then(|mut f| std::io::Write::write_all(&mut f, &data))
                 .map_err(|e| format!("cannot write {}: {e}", rel.display()))?;
         } else {
@@ -140,7 +183,16 @@ fn write_atomic(file: &Path, text: &str) -> Result<(), String> {
 
 /// Checks a downloaded release and moves it into place as `content/<id>/<version>/`, with `SHA256SUMS` and its
 /// signature saved beside the files in `<version>.sums/`. Keeps the copy before it; removes older ones.
-pub fn place(store: &Path, id: &str, version: &str, sums: &[u8], sig: &str, archive: &[u8], pubkey: &str, step: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
+pub fn place(
+    store: &Path,
+    id: &str,
+    version: &str,
+    sums: &[u8],
+    sig: &str,
+    archive: &[u8],
+    pubkey: &str,
+    step: &mut dyn FnMut(&str),
+) -> Result<PathBuf, String> {
     let v = updates::Version::parse(version).ok_or("not a version")?.to_string();
     step("Checking the signature");
     updates::verify_sig(sums, sig, pubkey)?;
@@ -155,7 +207,10 @@ pub fn place(store: &Path, id: &str, version: &str, sums: &[u8], sig: &str, arch
         step("Checking every file");
         updates::verify_tree(&part, &list)
     })();
-    if let Err(e) = res { let _ = fs::remove_dir_all(&part); return Err(e); }
+    if let Err(e) = res {
+        let _ = fs::remove_dir_all(&part);
+        return Err(e);
+    }
     step("Installing");
     let final_dir = dir.join(&v);
     let sums_dir = dir.join(format!("{v}.sums"));
@@ -167,8 +222,18 @@ pub fn place(store: &Path, id: &str, version: &str, sums: &[u8], sig: &str, arch
     fs::write(sums_dir.join("SHA256SUMS.sig"), sig).map_err(|e| e.to_string())?;
     let before = current(store, id);
     write_atomic(&dir.join("CURRENT"), &v)?;
-    if let Some(b) = before.filter(|b| *b != v) { write_atomic(&dir.join("PREVIOUS"), &b)?; }
-    prune(&dir, &[Some(v), fs::read_to_string(dir.join("PREVIOUS")).ok().map(|s| s.trim().to_string())]);
+    if let Some(b) = before.filter(|b| *b != v) {
+        write_atomic(&dir.join("PREVIOUS"), &b)?;
+    }
+    prune(
+        &dir,
+        &[
+            Some(v),
+            fs::read_to_string(dir.join("PREVIOUS"))
+                .ok()
+                .map(|s| s.trim().to_string()),
+        ],
+    );
     Ok(final_dir)
 }
 
@@ -185,7 +250,9 @@ pub fn roll_back(store: &Path, id: &str, pubkey: &str) -> Result<(String, String
     let dir = store.join(id);
     let cur = current(store, id).ok_or("nothing is installed to roll back from")?;
     let prev = previous(store, id).ok_or("there is no earlier copy to roll back to")?;
-    if prev == cur { return Err("the kept copy is the one in use".into()); }
+    if prev == cur {
+        return Err("the kept copy is the one in use".into());
+    }
     let sums_dir = dir.join(format!("{prev}.sums"));
     let sums = fs::read(sums_dir.join("SHA256SUMS")).map_err(|_| "the earlier copy has no signed file list")?;
     let sig = fs::read_to_string(sums_dir.join("SHA256SUMS.sig")).map_err(|_| "the earlier copy has no signature")?;
@@ -204,28 +271,44 @@ fn prune(dir: &Path, keep: &[Option<String>]) {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             let ver = name.strip_suffix(".sums").unwrap_or(&name);
-            if updates::Version::parse(ver).is_some() && !keep.contains(&ver) { let _ = fs::remove_dir_all(e.path()); }
+            if updates::Version::parse(ver).is_some() && !keep.contains(&ver) {
+                let _ = fs::remove_dir_all(e.path());
+            }
         }
     }
 }
 
 /// The sha256 of one installed file.
 fn sha(p: &Path) -> Result<String, String> {
-    fs::read(p).map(|b| hex::encode(Sha256::digest(&b))).map_err(|e| format!("cannot read {}: {e}", p.display()))
+    fs::read(p)
+        .map(|b| hex::encode(Sha256::digest(&b)))
+        .map_err(|e| format!("cannot read {}: {e}", p.display()))
 }
 
 /// Copies one file, making its folder first.
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
-    if let Some(d) = to.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
-    fs::copy(from, to).map(|_| ()).map_err(|e| format!("cannot copy {}: {e}", from.display()))
+    if let Some(d) = to.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    fs::copy(from, to)
+        .map(|_| ())
+        .map_err(|e| format!("cannot copy {}: {e}", from.display()))
 }
 
 /// True for the files that come from the Amazing3D release rather than the kit.
-fn is_a3d(rel: &str) -> bool { rel.starts_with("amazing3d/") || rel == "AMAZING3D-LICENSE.txt" || rel == "AMAZING3D-NOTICE.txt" }
+fn is_a3d(rel: &str) -> bool {
+    rel.starts_with("amazing3d/") || rel == "AMAZING3D-LICENSE.txt" || rel == "AMAZING3D-NOTICE.txt"
+}
 
 /// Builds the live kit `live/<version>/kit/` from the bundled kit and the installed Amazing3D release, with a
 /// manifest that lists every file, so the engine's own check on every call holds as for the bundled kit.
-pub fn build_live(bundled: &Path, release: &Path, sums_dir: &Path, live: &Path, version: &str) -> Result<PathBuf, String> {
+pub fn build_live(
+    bundled: &Path,
+    release: &Path,
+    sums_dir: &Path,
+    live: &Path,
+    version: &str,
+) -> Result<PathBuf, String> {
     let src = manifest::verify(bundled)?;
     let v = updates::Version::parse(version).ok_or("not a version")?.to_string();
     let part = live.join(format!(".{v}.partial"));
@@ -233,18 +316,31 @@ pub fn build_live(bundled: &Path, release: &Path, sums_dir: &Path, live: &Path, 
     let kit = part.join("kit");
     let mut files: BTreeMap<String, String> = BTreeMap::new();
     for (rel, h) in &src.files {
-        if is_a3d(rel) { continue; }
+        if is_a3d(rel) {
+            continue;
+        }
         copy(&bundled.join(rel), &kit.join(rel))?;
         files.insert(rel.clone(), h.clone());
     }
     let a3d = release.join("amazing3d");
-    if !a3d.is_dir() { return Err("the release has no amazing3d folder".into()); }
+    if !a3d.is_dir() {
+        return Err("the release has no amazing3d folder".into());
+    }
     let mut stack = vec![a3d.clone()];
     while let Some(d) = stack.pop() {
         for e in fs::read_dir(&d).map_err(|e| e.to_string())? {
             let p = e.map_err(|e| e.to_string())?.path();
-            if p.is_dir() { stack.push(p); continue; }
-            let rel = format!("amazing3d/{}", p.strip_prefix(&a3d).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/"));
+            if p.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            let rel = format!(
+                "amazing3d/{}",
+                p.strip_prefix(&a3d)
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            );
             copy(&p, &kit.join(&rel))?;
             files.insert(rel, sha(&p)?);
         }
@@ -258,7 +354,11 @@ pub fn build_live(bundled: &Path, release: &Path, sums_dir: &Path, live: &Path, 
         "amazing3d": { "repo": "https://github.com/GoliathRulz/Amazing3D.git", "version": v, "commit": "signed release" },
         "files": files,
     });
-    fs::write(kit.join(manifest::SOURCE_FILE), serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::write(
+        kit.join(manifest::SOURCE_FILE),
+        serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
     copy(&sums_dir.join("SHA256SUMS"), &part.join("SHA256SUMS"))?;
     copy(&sums_dir.join("SHA256SUMS.sig"), &part.join("SHA256SUMS.sig"))?;
     let final_dir = live.join(&v);
@@ -275,7 +375,11 @@ pub const STALE: &str = "the live kit was built on another kit";
 pub const SUPERSEDED: &str = "the bundled Amazing3D is as new";
 
 /// What happened to the live kit after an app update.
-pub enum Refresh { Fine(PathBuf), Rebuilt(PathBuf), Superseded }
+pub enum Refresh {
+    Fine(PathBuf),
+    Rebuilt(PathBuf),
+    Superseded,
+}
 
 /// Runs check_live, and when the live kit only went stale because the app brought a newer built-in kit, rebuilds it
 /// from the installed release after checking that release again in full (signature and every file, nothing extra),
@@ -285,11 +389,14 @@ pub fn refresh_live(bundled: &Path, store: &Path, live: &Path, pubkey: &str) -> 
         Ok(k) => Ok(Refresh::Fine(k)),
         Err(e) if e == SUPERSEDED => Ok(Refresh::Superseded),
         Err(e) if e == STALE => {
-            let v = current(store, "amazing3d").ok_or("the installed Amazing3D copy is missing; install it again from the updates banner")?;
+            let v = current(store, "amazing3d")
+                .ok_or("the installed Amazing3D copy is missing; install it again from the updates banner")?;
             let rel = store.join("amazing3d").join(&v);
             let sums_dir = store.join("amazing3d").join(format!("{v}.sums"));
-            let sums = fs::read(sums_dir.join("SHA256SUMS")).map_err(|_| "the installed Amazing3D has no SHA256SUMS")?;
-            let sig = fs::read_to_string(sums_dir.join("SHA256SUMS.sig")).map_err(|_| "the installed Amazing3D has no signature")?;
+            let sums =
+                fs::read(sums_dir.join("SHA256SUMS")).map_err(|_| "the installed Amazing3D has no SHA256SUMS")?;
+            let sig = fs::read_to_string(sums_dir.join("SHA256SUMS.sig"))
+                .map_err(|_| "the installed Amazing3D has no signature")?;
             updates::verify_sig(&sums, &sig, pubkey)?;
             let list = updates::parse_sums(std::str::from_utf8(&sums).map_err(|_| "SHA256SUMS is not text")?)?;
             updates::verify_tree(&rel, &list)?;
@@ -307,7 +414,9 @@ pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, 
     let v = updates::Version::parse(v.trim()).ok_or("the live kit's version cannot be read")?;
     let src = manifest::verify(bundled)?;
     if let Some(b) = src.amazing3d.as_ref().and_then(|p| updates::Version::parse(&p.version)) {
-        if v <= b { return Err(SUPERSEDED.into()); }
+        if v <= b {
+            return Err(SUPERSEDED.into());
+        }
     }
     let root = live.join(v.to_string());
     let sums = fs::read(root.join("SHA256SUMS")).map_err(|_| "the live kit has no SHA256SUMS")?;
@@ -316,7 +425,9 @@ pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, 
     let list = updates::parse_sums(std::str::from_utf8(&sums).map_err(|_| "SHA256SUMS is not text")?)?;
     let kit = root.join("kit");
     let live_src = manifest::verify(&kit)?;
-    if live_src.version != src.version || live_src.sotc_commit != src.sotc_commit { return Err(STALE.into()); }
+    if live_src.version != src.version || live_src.sotc_commit != src.sotc_commit {
+        return Err(STALE.into());
+    }
     let want = |rel: &str| -> Option<String> {
         match rel {
             "AMAZING3D-LICENSE.txt" => list.get("LICENSE").cloned(),
@@ -327,13 +438,19 @@ pub fn check_live(bundled: &Path, live: &Path, pubkey: &str) -> Result<PathBuf, 
     };
     for (rel, h) in &live_src.files {
         let w = want(rel).ok_or_else(|| format!("the live kit holds {rel}, which neither list names"))?;
-        if !w.eq_ignore_ascii_case(h) { return Err(format!("{rel} in the live kit does not match its signed source")); }
+        if !w.eq_ignore_ascii_case(h) {
+            return Err(format!("{rel} in the live kit does not match its signed source"));
+        }
     }
     for rel in src.files.keys().filter(|r| !is_a3d(r)) {
-        if !live_src.files.contains_key(rel) { return Err(format!("the live kit is missing {rel}")); }
+        if !live_src.files.contains_key(rel) {
+            return Err(format!("the live kit is missing {rel}"));
+        }
     }
     for rel in list.keys().filter(|r| r.starts_with("amazing3d/")) {
-        if !live_src.files.contains_key(rel) { return Err(format!("the live kit is missing {rel}")); }
+        if !live_src.files.contains_key(rel) {
+            return Err(format!("the live kit is missing {rel}"));
+        }
     }
     Ok(kit)
 }
@@ -347,12 +464,15 @@ mod tests {
         let mut b = tar::Builder::new(enc);
         for (p, d) in entries {
             let mut h = tar::Header::new_gnu();
-            h.set_size(d.len() as u64); h.set_mode(0o644); h.set_entry_type(tar::EntryType::Regular);
+            h.set_size(d.len() as u64);
+            h.set_mode(0o644);
+            h.set_entry_type(tar::EntryType::Regular);
             b.append_data(&mut h, p, *d).unwrap();
         }
         if let Some((p, t)) = link {
             let mut h = tar::Header::new_gnu();
-            h.set_size(0); h.set_entry_type(tar::EntryType::Symlink);
+            h.set_size(0);
+            h.set_entry_type(tar::EntryType::Symlink);
             b.append_link(&mut h, p, t).unwrap();
         }
         b.into_inner().unwrap().finish().unwrap()
@@ -367,19 +487,38 @@ mod tests {
     #[test]
     fn unpack_drops_the_top_folder_and_refuses_links() {
         let d = tmp("unpack");
-        let n = unpack(&tgz(&[("Repo-v1/a/b.txt", b"hi"), ("Repo-v1/SHA256SUMS", b"x")], None), &d).unwrap();
+        let n = unpack(
+            &tgz(&[("Repo-v1/a/b.txt", b"hi"), ("Repo-v1/SHA256SUMS", b"x")], None),
+            &d,
+        )
+        .unwrap();
         assert_eq!(n, 2);
         assert_eq!(fs::read(d.join("a/b.txt")).unwrap(), b"hi");
         let d2 = tmp("unpack-link");
-        assert!(unpack(&tgz(&[("Repo-v1/a.txt", b"x")], Some(("Repo-v1/evil", "/etc/passwd"))), &d2).unwrap_err().contains("link"));
-        let _ = fs::remove_dir_all(&d); let _ = fs::remove_dir_all(&d2);
+        assert!(unpack(
+            &tgz(&[("Repo-v1/a.txt", b"x")], Some(("Repo-v1/evil", "/etc/passwd"))),
+            &d2
+        )
+        .unwrap_err()
+        .contains("link"));
+        let _ = fs::remove_dir_all(&d);
+        let _ = fs::remove_dir_all(&d2);
     }
 
     #[test]
     fn place_refuses_without_a_good_signature_and_leaves_nothing() {
         let store = tmp("place");
         let mut steps = Vec::new();
-        let r = place(&store, "rules", "1.4.0", b"x", "", &tgz(&[("R/a", b"a")], None), "", &mut |s: &str| steps.push(s.to_string()));
+        let r = place(
+            &store,
+            "rules",
+            "1.4.0",
+            b"x",
+            "",
+            &tgz(&[("R/a", b"a")], None),
+            "",
+            &mut |s: &str| steps.push(s.to_string()),
+        );
         assert!(r.unwrap_err().contains("not set"));
         assert!(current(&store, "rules").is_none());
         assert!(!store.join("rules").join("1.4.0").exists());
@@ -389,17 +528,29 @@ mod tests {
     #[test]
     fn urls_are_built_from_the_fixed_repository() {
         let (s, g, a) = urls(updates::source("rules").unwrap(), "1.4.0");
-        assert_eq!(s, "https://github.com/GoliathRulz/Reactive_Harness_Engineering/releases/download/v1.4.0/SHA256SUMS");
+        assert_eq!(
+            s,
+            "https://github.com/GoliathRulz/Reactive_Harness_Engineering/releases/download/v1.4.0/SHA256SUMS"
+        );
         assert!(g.ends_with("/v1.4.0/SHA256SUMS.sig"));
-        assert_eq!(a, "https://codeload.github.com/GoliathRulz/Reactive_Harness_Engineering/tar.gz/refs/tags/v1.4.0");
+        assert_eq!(
+            a,
+            "https://codeload.github.com/GoliathRulz/Reactive_Harness_Engineering/tar.gz/refs/tags/v1.4.0"
+        );
     }
 
     #[test]
     fn prune_keeps_current_and_previous() {
         let d = tmp("prune");
-        for v in ["1.0.0", "1.0.1", "1.0.2", "1.0.0.sums", "1.0.2.sums"] { fs::create_dir_all(d.join(v)).unwrap(); }
+        for v in ["1.0.0", "1.0.1", "1.0.2", "1.0.0.sums", "1.0.2.sums"] {
+            fs::create_dir_all(d.join(v)).unwrap();
+        }
         prune(&d, &[Some("1.0.2".into()), Some("1.0.1".into())]);
-        let mut left: Vec<String> = fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        let mut left: Vec<String> = fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
         left.sort();
         assert_eq!(left, vec!["1.0.1", "1.0.2", "1.0.2.sums"]);
         let _ = fs::remove_dir_all(&d);
@@ -424,15 +575,34 @@ mod tests {
         let h = |d: &[u8]| hex::encode(Sha256::digest(d));
         let put = |v: &str, body: &[u8]| {
             let sums = format!("{}  a.txt\n", h(body));
-            let arc = tgz(&[(&format!("R-{v}/a.txt"), body), (&format!("R-{v}/SHA256SUMS"), sums.as_bytes())], None);
-            place(&store, "rules", v, sums.as_bytes(), &sign(sums.as_bytes()), &arc, &pk, &mut |_: &str| {}).unwrap();
+            let arc = tgz(
+                &[
+                    (&format!("R-{v}/a.txt"), body),
+                    (&format!("R-{v}/SHA256SUMS"), sums.as_bytes()),
+                ],
+                None,
+            );
+            place(
+                &store,
+                "rules",
+                v,
+                sums.as_bytes(),
+                &sign(sums.as_bytes()),
+                &arc,
+                &pk,
+                &mut |_: &str| {},
+            )
+            .unwrap();
         };
         assert!(roll_back(&store, "rules", &pk).is_err(), "nothing installed");
         put("1.4.0", b"old");
         assert!(roll_back(&store, "rules", &pk).unwrap_err().contains("no earlier copy"));
         put("1.5.0", b"new");
         assert_eq!(previous(&store, "rules").as_deref(), Some("1.4.0"));
-        assert_eq!(roll_back(&store, "rules", &pk).unwrap(), ("1.5.0".to_string(), "1.4.0".to_string()));
+        assert_eq!(
+            roll_back(&store, "rules", &pk).unwrap(),
+            ("1.5.0".to_string(), "1.4.0".to_string())
+        );
         assert_eq!(current(&store, "rules").as_deref(), Some("1.4.0"));
         assert_eq!(previous(&store, "rules").as_deref(), Some("1.5.0"));
         // a changed file in the kept copy is refused, and nothing switches
@@ -461,9 +631,18 @@ mod tests {
             "files":{"start.mjs":h(b"engine"),"amazing3d/rules.json":h(b"old")}});
         fs::write(bundled.join(manifest::SOURCE_FILE), rec.to_string()).unwrap();
         // The release: amazing3d/, LICENSE, NOTICE and checks/, listed in SHA256SUMS.
-        let files: [(&str, &[u8]); 5] = [("amazing3d/rules.json", b"new"), ("amazing3d/studio/a.js", b"js"), ("LICENSE", b"L"), ("NOTICE", b"N"), ("checks/c.py", b"py")];
+        let files: [(&str, &[u8]); 5] = [
+            ("amazing3d/rules.json", b"new"),
+            ("amazing3d/studio/a.js", b"js"),
+            ("LICENSE", b"L"),
+            ("NOTICE", b"N"),
+            ("checks/c.py", b"py"),
+        ];
         let sums: String = files.iter().map(|(p, d)| format!("{}  {}\n", h(d), p)).collect();
-        let mut arc: Vec<(String, Vec<u8>)> = files.iter().map(|(p, d)| (format!("Amazing3D-1.0.1/{p}"), d.to_vec())).collect();
+        let mut arc: Vec<(String, Vec<u8>)> = files
+            .iter()
+            .map(|(p, d)| (format!("Amazing3D-1.0.1/{p}"), d.to_vec()))
+            .collect();
         arc.push(("Amazing3D-1.0.1/SHA256SUMS".into(), sums.clone().into_bytes()));
         let arc_ref: Vec<(&str, &[u8])> = arc.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
         let archive = tgz(&arc_ref, None);
@@ -471,13 +650,46 @@ mod tests {
         let store = root.join("content");
         // A list signed by another key is refused.
         let (_, other) = test_key();
-        assert!(place(&store, "amazing3d", "1.0.1", sums.as_bytes(), &other(sums.as_bytes()), &archive, &pk, &mut |_: &str| {}).unwrap_err().contains("does not match"));
+        assert!(place(
+            &store,
+            "amazing3d",
+            "1.0.1",
+            sums.as_bytes(),
+            &other(sums.as_bytes()),
+            &archive,
+            &pk,
+            &mut |_: &str| {}
+        )
+        .unwrap_err()
+        .contains("does not match"));
         // A file the list does not hold is refused.
-        let mut extra = arc_ref.clone(); extra.push(("Amazing3D-1.0.1/planted.js", b"x"));
-        assert!(place(&store, "amazing3d", "1.0.1", sums.as_bytes(), &sig, &tgz(&extra, None), &pk, &mut |_: &str| {}).unwrap_err().contains("not in SHA256SUMS"));
+        let mut extra = arc_ref.clone();
+        extra.push(("Amazing3D-1.0.1/planted.js", b"x"));
+        assert!(place(
+            &store,
+            "amazing3d",
+            "1.0.1",
+            sums.as_bytes(),
+            &sig,
+            &tgz(&extra, None),
+            &pk,
+            &mut |_: &str| {}
+        )
+        .unwrap_err()
+        .contains("not in SHA256SUMS"));
         assert!(current(&store, "amazing3d").is_none());
         // The real one installs.
-        let rel = place(&store, "amazing3d", "1.0.1", sums.as_bytes(), &sig, &archive, &pk, &mut |_: &str| {}).unwrap();
+        let rel = place(
+            &store,
+            "amazing3d",
+            "1.0.1",
+            sums.as_bytes(),
+            &sig,
+            &archive,
+            &pk,
+            &mut |_: &str| {},
+        )
+        .unwrap();
         assert_eq!(current(&store, "amazing3d").as_deref(), Some("1.0.1"));
         let live = root.join("live");
         let kit = build_live(&bundled, &rel, &store.join("amazing3d/1.0.1.sums"), &live, "1.0.1").unwrap();
@@ -486,11 +698,18 @@ mod tests {
         assert_eq!(check_live(&bundled, &live, &pk).unwrap(), kit);
         assert_eq!(manifest::verify(&kit).unwrap().amazing3d.unwrap().version, "1.0.1");
         // An app update with a new built-in kit makes the live kit stale; refresh_live rebuilds it on the new kit.
-        let mut rec2 = rec.clone(); rec2["version"] = serde_json::json!("9.9.9");
+        let mut rec2 = rec.clone();
+        rec2["version"] = serde_json::json!("9.9.9");
         fs::write(bundled.join(manifest::SOURCE_FILE), rec2.to_string()).unwrap();
         assert_eq!(check_live(&bundled, &live, &pk).unwrap_err(), STALE);
-        assert!(matches!(refresh_live(&bundled, &store, &live, &pk).unwrap(), Refresh::Rebuilt(_)));
-        assert!(matches!(refresh_live(&bundled, &store, &live, &pk).unwrap(), Refresh::Fine(_)));
+        assert!(matches!(
+            refresh_live(&bundled, &store, &live, &pk).unwrap(),
+            Refresh::Rebuilt(_)
+        ));
+        assert!(matches!(
+            refresh_live(&bundled, &store, &live, &pk).unwrap(),
+            Refresh::Fine(_)
+        ));
         // A stale live kit whose stored release was tampered with is never rebuilt.
         fs::write(bundled.join(manifest::SOURCE_FILE), rec.to_string()).unwrap();
         fs::write(rel.join("amazing3d/studio/a.js"), "evil").unwrap();
@@ -499,7 +718,8 @@ mod tests {
         build_live(&bundled, &rel, &store.join("amazing3d/1.0.1.sums"), &live, "1.0.1").unwrap();
         // Tampering with an Amazing3D file and its manifest line together is still caught by the signed list.
         fs::write(kit.join("amazing3d/rules.json"), "evil").unwrap();
-        let mut m: serde_json::Value = serde_json::from_str(&fs::read_to_string(kit.join(manifest::SOURCE_FILE)).unwrap()).unwrap();
+        let mut m: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(kit.join(manifest::SOURCE_FILE)).unwrap()).unwrap();
         m["files"]["amazing3d/rules.json"] = serde_json::json!(h(b"evil"));
         fs::write(kit.join(manifest::SOURCE_FILE), m.to_string()).unwrap();
         assert!(check_live(&bundled, &live, &pk).unwrap_err().contains("signed source"));

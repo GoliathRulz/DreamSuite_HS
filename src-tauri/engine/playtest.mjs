@@ -22,4 +22,7 @@ else if (what === 'run' && ok) process.stdout.write(JSON.stringify({ run: P.play
 else if (what === 'shot' && ok && /^\d{1,2}$/.test(String(n))) {
   const b = P.playtestShot(target, game, run, Number(n));
   process.stdout.write(JSON.stringify({ jpg: b ? b.toString('base64') : null }) + '\n');
-} else { process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n'); process.exitCode = 2; }
+} else {
+  process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n');
+  process.exitCode = 2;
+}

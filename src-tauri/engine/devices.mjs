@@ -17,4 +17,7 @@ if (what === 'view') process.stdout.write(JSON.stringify(D.devicesView(target)) 
 else if (what === 'shot' && (kind === 'walk' || kind === 'vr') && /^\d{1,4}$/.test(String(n))) {
   const b = D.devicesShot(target, kind, Number(n));
   process.stdout.write(JSON.stringify({ png: b ? b.toString('base64') : null }) + '\n');
-} else { process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n'); process.exitCode = 2; }
+} else {
+  process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n');
+  process.exitCode = 2;
+}

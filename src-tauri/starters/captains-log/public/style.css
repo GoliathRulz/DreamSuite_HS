@@ -1,21 +1,119 @@
 /* The log's look: a dark bridge console, readable entries, a colour stripe per mood. */
-body { margin: 0; background: #120c3a; color: #f3efff; font: 15px/1.5 system-ui, sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 20px; }
-h1 { margin: 0; letter-spacing: .06em; }
-#today { margin: 0 0 16px; color: #c9c2ea; }
-textarea, input, select { width: 100%; box-sizing: border-box; background: #1c1450; color: inherit; border: 1px solid #5a4aa0; border-radius: 8px; padding: 8px; font: inherit; }
-.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
-.row label { display: flex; gap: 6px; align-items: center; }
-.row select { width: auto; }
-button { background: #8ff0e4; color: #120c3a; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
-.ghost { background: none; color: #c9c2ea; border: 1px solid #5a4aa0; padding: 2px 10px; margin-left: auto; font-weight: 400; }
-.find input { flex: 1 1 220px; }
-.tag { background: #2a1f6e; color: #8ff0e4; padding: 2px 10px; font-weight: 400; }
-.tag.on { background: #8ff0e4; color: #120c3a; }
-#entries { list-style: none; padding: 0; display: grid; gap: 10px; }
-.entry { background: #1c1450; border-radius: 10px; padding: 10px 14px; border-left: 4px solid #8ff0e4; }
-.entry p { margin: 6px 0 0; white-space: pre-wrap; }
-.entry__head { display: flex; gap: 10px; align-items: center; }
-.entry__mood { color: #c9c2ea; font-size: 13px; }
-.mood-bold { border-color: #ff9ed8; } .mood-curious { border-color: #b9a3ff; } .mood-tired { border-color: #7a6a9c; } .mood-triumphant { border-color: #ffd68a; }
-.empty { color: #c9c2ea; }
+body {
+  margin: 0;
+  background: #120c3a;
+  color: #f3efff;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px;
+}
+h1 {
+  margin: 0;
+  letter-spacing: 0.06em;
+}
+#today {
+  margin: 0 0 16px;
+  color: #c9c2ea;
+}
+textarea,
+input,
+select {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1c1450;
+  color: inherit;
+  border: 1px solid #5a4aa0;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+}
+.row label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.row select {
+  width: auto;
+}
+button {
+  background: #8ff0e4;
+  color: #120c3a;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ghost {
+  background: none;
+  color: #c9c2ea;
+  border: 1px solid #5a4aa0;
+  padding: 2px 10px;
+  margin-left: auto;
+  font-weight: 400;
+}
+.find input {
+  flex: 1 1 220px;
+}
+.tag {
+  background: #2a1f6e;
+  color: #8ff0e4;
+  padding: 2px 10px;
+  font-weight: 400;
+}
+.tag.on {
+  background: #8ff0e4;
+  color: #120c3a;
+}
+#entries {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.entry {
+  background: #1c1450;
+  border-radius: 10px;
+  padding: 10px 14px;
+  border-left: 4px solid #8ff0e4;
+}
+.entry p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+.entry__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.entry__mood {
+  color: #c9c2ea;
+  font-size: 13px;
+}
+.mood-bold {
+  border-color: #ff9ed8;
+}
+.mood-curious {
+  border-color: #b9a3ff;
+}
+.mood-tired {
+  border-color: #7a6a9c;
+}
+.mood-triumphant {
+  border-color: #ffd68a;
+}
+.empty {
+  color: #c9c2ea;
+}

@@ -8,27 +8,43 @@
 (function () {
   let csrf = '';
   // Asks the server who is signed in; without a session the page moves to sign-in.
-  const ready = fetch('/api/state', { credentials: 'same-origin' }).then((r) => r.json()).then((st) => {
-    if (!st.signedIn) { location.replace('/web/start.html'); throw new Error('Sign in first.'); }
-    csrf = st.csrf;
-    return st;
-  });
+  const ready = fetch('/api/state', { credentials: 'same-origin' })
+    .then((r) => r.json())
+    .then((st) => {
+      if (!st.signedIn) {
+        location.replace('/web/start.html');
+        throw new Error('Sign in first.');
+      }
+      csrf = st.csrf;
+      return st;
+    });
   // When the person last did something that reached the server (a refresh in the background does not count), so the
   // page can warn before the 30 quiet minutes sign them out.
   let touched = Date.now();
   // Sends one command and returns its value, or rejects with the server's sentence (as the desktop bridge does). A
   // background refresh (poll) says so, and the server does not count it as the person being there.
-  const send = (cmd, args, background) => ready.then(() => fetch('/api/invoke/' + encodeURIComponent(cmd), {
-    method: 'POST', credentials: 'same-origin',
-    headers: Object.assign({ 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, background ? { 'X-DS-Background': '1' } : {}),
-    body: JSON.stringify(args || {}),
-  })).then(async (r) => {
-    if (!background && r.ok) touched = Date.now();
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { location.replace('/web/start.html'); }
-    if (!r.ok) throw (j.error || ('The server answered ' + r.status + '.'));
-    return j.value;
-  });
+  const send = (cmd, args, background) =>
+    ready
+      .then(() =>
+        fetch('/api/invoke/' + encodeURIComponent(cmd), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: Object.assign(
+            { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+            background ? { 'X-DS-Background': '1' } : {},
+          ),
+          body: JSON.stringify(args || {}),
+        }),
+      )
+      .then(async (r) => {
+        if (!background && r.ok) touched = Date.now();
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) {
+          location.replace('/web/start.html');
+        }
+        if (!r.ok) throw j.error || 'The server answered ' + r.status + '.';
+        return j.value;
+      });
   const invoke = (cmd, args) => send(cmd, args, false);
   const poll = (cmd, args) => send(cmd, args, true);
   // No live events reach the browser yet: listening gives back a function that stops nothing.

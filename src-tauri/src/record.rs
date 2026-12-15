@@ -10,7 +10,11 @@
 /// never runs it as a formula (OWASP CSV injection).
 fn cell(s: &str) -> String {
     let s: String = s.chars().filter(|c| !c.is_control()).take(300).collect();
-    let s = if s.starts_with(['=', '+', '-', '@']) { format!("'{s}") } else { s };
+    let s = if s.starts_with(['=', '+', '-', '@']) {
+        format!("'{s}")
+    } else {
+        s
+    };
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
@@ -21,13 +25,29 @@ pub fn csv(codes: &str, audit: &str) -> (String, usize) {
     let mut bad = 0usize;
     for l in codes.lines().filter(|l| !l.trim().is_empty()) {
         match serde_json::from_str::<serde_json::Value>(l) {
-            Ok(v) => rows.push((v["at"].as_u64().unwrap_or(0), ["2FA Auth Code".into(), v["what"].as_str().unwrap_or("").into(), if v["ok"].as_bool() == Some(true) { "taken".into() } else { "refused".into() }, String::new(), String::new()])),
+            Ok(v) => rows.push((
+                v["at"].as_u64().unwrap_or(0),
+                [
+                    "2FA Auth Code".into(),
+                    v["what"].as_str().unwrap_or("").into(),
+                    if v["ok"].as_bool() == Some(true) {
+                        "taken".into()
+                    } else {
+                        "refused".into()
+                    },
+                    String::new(),
+                    String::new(),
+                ],
+            )),
             Err(_) => bad += 1,
         }
     }
     for l in audit.lines().filter(|l| !l.trim().is_empty()) {
         match serde_json::from_str::<crate::keyhand::Row>(l) {
-            Ok(r) => rows.push((r.at, ["agent key action".into(), r.action, r.outcome, r.agent, r.detail])),
+            Ok(r) => rows.push((
+                r.at,
+                ["agent key action".into(), r.action, r.outcome, r.agent, r.detail],
+            )),
             Err(_) => bad += 1,
         }
     }
@@ -35,7 +55,10 @@ pub fn csv(codes: &str, audit: &str) -> (String, usize) {
     let mut out = String::from("time_utc,kind,action,result,agent,detail\r\n");
     for (at, f) in rows {
         out.push_str(&cell(&crate::comms::iso(at as i64 * 1000)));
-        for x in f.iter() { out.push(','); out.push_str(&cell(x)); }
+        for x in f.iter() {
+            out.push(',');
+            out.push_str(&cell(x));
+        }
         out.push_str("\r\n");
     }
     (out, bad)
@@ -55,7 +78,11 @@ mod tests {
         let lines: Vec<&str> = c.split("\r\n").collect();
         assert_eq!(lines[0], "time_utc,kind,action,result,agent,detail");
         assert!(lines[1].contains("backup_sheet") && lines[1].contains("refused"));
-        assert!(lines[2].contains("push_branch") && lines[2].contains("\"'=cmd|calc\"") && lines[2].contains("\"he said \"\"hi\"\"\""));
+        assert!(
+            lines[2].contains("push_branch")
+                && lines[2].contains("\"'=cmd|calc\"")
+                && lines[2].contains("\"he said \"\"hi\"\"\"")
+        );
         assert!(lines[3].contains("publish_public") && lines[3].starts_with("\"1970-01-01T00:03:20Z\""));
     }
 }

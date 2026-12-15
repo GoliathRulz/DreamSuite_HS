@@ -31,13 +31,14 @@ pub struct Pin {
 
 /// Reads the kit's KIT-SOURCE.json manifest.
 pub fn read_source(kit: &Path) -> Result<Source, String> {
-    let text = fs::read_to_string(kit.join(SOURCE_FILE))
-        .map_err(|e| format!("the kit has no {SOURCE_FILE}: {e}"))?;
+    let text = fs::read_to_string(kit.join(SOURCE_FILE)).map_err(|e| format!("the kit has no {SOURCE_FILE}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("{SOURCE_FILE} is not valid: {e}"))
 }
 
 /// The sha256 of some bytes as hex text.
-pub fn sha256_hex(bytes: &[u8]) -> String { hex::encode(Sha256::digest(bytes)) }
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
 
 /// The sha256 of one file as hex text.
 fn sha256_file(p: &Path) -> Result<String, String> {
@@ -113,7 +114,9 @@ mod tests {
 
     fn write_kit(d: &Path, body: &str, listed_hash: Option<&str>) {
         fs::write(d.join("start.mjs"), body).unwrap();
-        let hash = listed_hash.map(String::from).unwrap_or_else(|| hex::encode(Sha256::digest(body.as_bytes())));
+        let hash = listed_hash
+            .map(String::from)
+            .unwrap_or_else(|| hex::encode(Sha256::digest(body.as_bytes())));
         let src = format!(r#"{{"version":"2.0.0","sotcCommit":"abc","files":{{"start.mjs":"{hash}"}}}}"#);
         fs::write(d.join(SOURCE_FILE), src).unwrap();
     }
@@ -147,7 +150,11 @@ mod tests {
     fn a_path_outside_the_kit_is_refused() {
         let d = temp("outside");
         fs::write(d.join("start.mjs"), "x").unwrap();
-        fs::write(d.join(SOURCE_FILE), r#"{"version":"2.0.0","sotcCommit":"abc","files":{"start.mjs":"x","../secret":"x"}}"#).unwrap();
+        fs::write(
+            d.join(SOURCE_FILE),
+            r#"{"version":"2.0.0","sotcCommit":"abc","files":{"start.mjs":"x","../secret":"x"}}"#,
+        )
+        .unwrap();
         assert!(verify(&d).is_err());
         fs::remove_dir_all(&d).unwrap();
     }
@@ -166,13 +173,27 @@ mod tests {
     /// records it, and nothing else in the folder. A changed or added file fails until it is checked and recorded.
     #[test]
     fn vendored_three_is_the_recorded_release() {
-        let dir = Path::new(crate::SRC_TAURI).join("..").join("ui").join("vendor").join("three");
-        let rec: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
+        let dir = Path::new(crate::SRC_TAURI)
+            .join("..")
+            .join("ui")
+            .join("vendor")
+            .join("three");
+        let rec: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
         let want = rec["sha256"].as_object().unwrap();
-        for (name, sha) in want { assert_eq!(sha256_file(&dir.join(name)).unwrap(), sha.as_str().unwrap(), "{name} is not the recorded three.js file"); }
+        for (name, sha) in want {
+            assert_eq!(
+                sha256_file(&dir.join(name)).unwrap(),
+                sha.as_str().unwrap(),
+                "{name} is not the recorded three.js file"
+            );
+        }
         for e in std::fs::read_dir(&dir).unwrap() {
             let n = e.unwrap().file_name().to_string_lossy().to_string();
-            assert!(n == "VENDOR.json" || want.contains_key(&n), "{n} is in ui/vendor/three but not recorded");
+            assert!(
+                n == "VENDOR.json" || want.contains_key(&n),
+                "{n} is in ui/vendor/three but not recorded"
+            );
         }
     }
 
@@ -184,14 +205,27 @@ mod tests {
     fn every_registered_command_is_allowed() {
         let lib = include_str!("lib.rs");
         let build = include_str!("../build.rs");
-        let caps = format!("{}{}", include_str!("../capabilities/main.json"), include_str!("../capabilities/popout.json"));
+        let caps = format!(
+            "{}{}",
+            include_str!("../capabilities/main.json"),
+            include_str!("../capabilities/popout.json")
+        );
         let list = &lib[lib.find("generate_handler![").expect("handler list") + 18..];
         let list = &list[..list.find(']').unwrap()];
         let mut n = 0;
-        for c in list.split(|ch: char| ch == ',' || ch.is_whitespace()).filter(|c| !c.is_empty()) {
-            assert!(build.contains(&format!("\"{c}\"")), "{c} is registered but not in build.rs's app manifest");
+        for c in list
+            .split(|ch: char| ch == ',' || ch.is_whitespace())
+            .filter(|c| !c.is_empty())
+        {
+            assert!(
+                build.contains(&format!("\"{c}\"")),
+                "{c} is registered but not in build.rs's app manifest"
+            );
             let allow = format!("\"allow-{}\"", c.replace('_', "-"));
-            assert!(caps.contains(&allow), "{c} is registered but no capability allows it ({allow})");
+            assert!(
+                caps.contains(&allow),
+                "{c} is registered but no capability allows it ({allow})"
+            );
             n += 1;
         }
         assert!(n > 50, "read {n} commands");
@@ -205,9 +239,15 @@ mod tests {
         let mut n = 0;
         for (at, _) in lib.match_indices("WebviewWindowBuilder::new(") {
             let before = &lib[..at];
-            let f = before.rfind("\nfn ").max(before.rfind("\nasync fn ")).expect("a function around the window");
+            let f = before
+                .rfind("\nfn ")
+                .max(before.rfind("\nasync fn "))
+                .expect("a function around the window");
             let head = &lib[f + 1..f + 60.min(lib.len() - f - 1)];
-            assert!(head.starts_with("async fn "), "a window is made in a synchronous function: {head}");
+            assert!(
+                head.starts_with("async fn "),
+                "a window is made in a synchronous function: {head}"
+            );
             n += 1;
         }
         assert!(n >= 3, "found {n} windows");
@@ -217,17 +257,32 @@ mod tests {
     fn security_badges_match_the_help_page() {
         let js = include_str!("../../ui/badges.js");
         let help = include_str!("../../ui/help.html");
-        let sec = &help[help.find("id=\"m-badges\"").expect("Help has a Security badges section")..];
+        let sec = &help[help
+            .find("id=\"m-badges\"")
+            .expect("Help has a Security badges section")..];
         let sec = &sec[..sec.find("</section>").unwrap()];
         let mut n = 0;
-        let unq = |l: &str, key: &str| l.trim().strip_prefix(key).map(|r| r.trim_end_matches("' },").trim_end_matches("',").trim_end_matches('\'').replace("\\'", "'"));
+        let unq = |l: &str, key: &str| {
+            l.trim().strip_prefix(key).map(|r| {
+                r.trim_end_matches("' },")
+                    .trim_end_matches("',")
+                    .trim_end_matches('\'')
+                    .replace("\\'", "'")
+            })
+        };
         let lines: Vec<&str> = js.lines().collect();
         for (i, line) in lines.iter().enumerate() {
             let Some(text) = unq(line, "text: '") else { continue };
             // Each badge says what it is (text) and then what that area of security does (more), on the next line.
-            let more = lines.get(i + 1).and_then(|l| unq(l, "more: '")).expect("every badge has a more line after its text");
+            let more = lines
+                .get(i + 1)
+                .and_then(|l| unq(l, "more: '"))
+                .expect("every badge has a more line after its text");
             let html = format!("{text} {more}").replace('&', "&amp;").replace('<', "&lt;");
-            assert!(sec.contains(&format!("<p>{html}</p>")), "Help's Security badges section lacks: {text}");
+            assert!(
+                sec.contains(&format!("<p>{html}</p>")),
+                "Help's Security badges section lacks: {text}"
+            );
             n += 1;
         }
         assert!(n >= 10, "badges.js has {n} badges");

@@ -11,26 +11,62 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Runs one of the app's plain data scripts and returns its window.
-function load(rel) { const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), box); return box.window; }
+function load(rel) {
+  const box = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), box);
+  return box.window;
+}
 const tours = load('ui/webtours.js').DS_WEB_TOURS;
 const lines = load('ui/voice/lines.js').SAMANTHA_VOICE.lines;
 const pack = load('ui/help-pack.js').HELP_PACK;
-const PAGES = { home: 'home.html', devices: 'devices.html', jobs: 'jobs.html', people: 'team.html', missions: 'missions.html', board: 'board.html', report: 'report.html', brief: 'brief.html', help: 'help.html', account: 'account.html' };
+const PAGES = {
+  home: 'home.html',
+  devices: 'devices.html',
+  jobs: 'jobs.html',
+  people: 'team.html',
+  missions: 'missions.html',
+  board: 'board.html',
+  report: 'report.html',
+  brief: 'brief.html',
+  help: 'help.html',
+  account: 'account.html',
+};
 const faults = [];
 for (const [id, file] of Object.entries(PAGES)) {
   const html = fs.readFileSync(path.join(ROOT, 'web', 'public', file), 'utf8');
   if (!html.includes(`data-page="${id}"`)) faults.push(file + ': body needs data-page="' + id + '"');
   if (!html.includes('id="walk"')) faults.push(file + ': no Walk me through this page button (id="walk")');
   const t = tours[id];
-  if (!t) { faults.push('ui/webtours.js: no walk for ' + id); continue; }
+  if (!t) {
+    faults.push('ui/webtours.js: no walk for ' + id);
+    continue;
+  }
   t.stops.forEach((s, i) => {
-    if (s.spot && !html.includes(`id="${s.spot}"`)) faults.push('ui/webtours.js ' + id + ' stop ' + (i + 1) + ': "' + s.spot + '" is not on ' + file);
-    if (!lines[s.sam]) faults.push('ui/webtours.js ' + id + ' stop ' + (i + 1) + ': no recorded clip (run tools/samantha-voice.mjs)');
+    if (s.spot && !html.includes(`id="${s.spot}"`))
+      faults.push('ui/webtours.js ' + id + ' stop ' + (i + 1) + ': "' + s.spot + '" is not on ' + file);
+    if (!lines[s.sam])
+      faults.push('ui/webtours.js ' + id + ' stop ' + (i + 1) + ': no recorded clip (run tools/samantha-voice.mjs)');
   });
   if (!t.stops[t.stops.length - 1].last) faults.push('ui/webtours.js ' + id + ': the last stop needs last: true');
 }
-const ids = (/const IDS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'web', 'public', 'websam.js'), 'utf8')) || [, ''])[1].match(/'[^']+'/g) || [];
-for (const q of ids) { const id = q.slice(1, -1); if (!pack.entries.some((e) => e.id === id)) faults.push('websam.js answers from help section ' + id + ', which is not in ui/help.html'); }
+const ids =
+  (/const IDS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'web', 'public', 'websam.js'), 'utf8')) || [
+    ,
+    '',
+  ])[1].match(/'[^']+'/g) || [];
+for (const q of ids) {
+  const id = q.slice(1, -1);
+  if (!pack.entries.some((e) => e.id === id))
+    faults.push('websam.js answers from help section ' + id + ', which is not in ui/help.html');
+}
 for (const f of faults) console.error('web admin: ' + f);
 if (faults.length) process.exit(1);
-console.log('web admin: ' + Object.keys(PAGES).length + ' pages, ' + Object.values(tours).reduce((n, t) => n + t.stops.length, 0) + ' walk stops, all recorded; ' + ids.length + ' help sections');
+console.log(
+  'web admin: ' +
+    Object.keys(PAGES).length +
+    ' pages, ' +
+    Object.values(tours).reduce((n, t) => n + t.stops.length, 0) +
+    ' walk stops, all recorded; ' +
+    ids.length +
+    ' help sections',
+);

@@ -22,14 +22,30 @@ const HOWS = ['node', 'dev', 'apache', 'nginx'];
 const MARK = '// Made by DreamSuite Harness Studio (local server).';
 const STATE = path.join(target, '.harness-local', 'local.json');
 
-const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
-const readJson = (f) => { const t = read(f); if (t == null) return null; try { return JSON.parse(t); } catch (e) { return undefined; } };
+const read = (f) => {
+  try {
+    return fs.readFileSync(f, 'utf8');
+  } catch (e) {
+    return null;
+  }
+};
+const readJson = (f) => {
+  const t = read(f);
+  if (t == null) return null;
+  try {
+    return JSON.parse(t);
+  } catch (e) {
+    return undefined;
+  }
+};
 
 // The folder that holds the built site: the first of these that has an index.html, else the first that exists.
 const ROOTS = ['dist', 'build', 'public', 'out', 'www', '.'];
 // Finds the folder the project's website is served from.
 function siteRoot() {
-  const has = ROOTS.filter((r) => fs.existsSync(path.join(target, r)) && fs.statSync(path.join(target, r)).isDirectory());
+  const has = ROOTS.filter(
+    (r) => fs.existsSync(path.join(target, r)) && fs.statSync(path.join(target, r)).isDirectory(),
+  );
   return has.find((r) => fs.existsSync(path.join(target, r, 'index.html'))) || has[0] || '.';
 }
 
@@ -53,7 +69,13 @@ function view() {
   const pkg = readJson(path.join(target, 'package.json'));
   const fw = framework(pkg || {});
   const st = readJson(STATE) || null;
-  return { project: fs.existsSync(target), chosen: st && st.how ? st : null, root: siteRoot(), framework: fw ? { id: fw.id, name: fw.name } : null, hasPackage: !!pkg };
+  return {
+    project: fs.existsSync(target),
+    chosen: st && st.how ? st : null,
+    root: siteRoot(),
+    framework: fw ? { id: fw.id, name: fw.name } : null,
+    hasPackage: !!pkg,
+  };
 }
 
 const SERVER = (root, port) => `${MARK}
@@ -95,7 +117,11 @@ http.createServer((req, res) => {
 `;
 
 const slash = (p) => p.split(path.sep).join('/');
-const APACHE = (root, port, name) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
+const APACHE = (
+  root,
+  port,
+  name,
+) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
 # DreamSuite never changes Apache's own files. To use it, add this line to the end of your httpd.conf yourself:
 #   Include "${slash(path.join(target, '.harness-local', 'apache-localhost.conf'))}"
 # then restart Apache and open http://127.0.0.1:${port}/
@@ -113,7 +139,11 @@ Listen 127.0.0.1:${port}
     </LocationMatch>
 </VirtualHost>
 `;
-const NGINX = (root, port, name) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
+const NGINX = (
+  root,
+  port,
+  name,
+) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
 # DreamSuite never changes nginx's own files. To use it, add this line inside the http { } block of your nginx.conf yourself:
 #   include "${slash(path.join(target, '.harness-local', 'nginx-localhost.conf'))}";
 # then reload nginx (nginx -s reload) and open http://127.0.0.1:${port}/
@@ -130,15 +160,34 @@ server {
 
 // Adds the serve script to package.json without changing the user's own scripts.
 function writeScript(pkgFile, pkg, cmd, did) {
-  const p = pkg || { name: path.basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-app', private: true };
+  const p = pkg || {
+    name:
+      path
+        .basename(target)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'my-app',
+    private: true,
+  };
   p.scripts = p.scripts || {};
   // "serve" when it is free or already one of ours; otherwise "serve:local", so the user's own script is never changed
-  const ours = (v) => v === 'node serve.mjs' || DEV.some(([, , f]) => String(v || '').split(' ')[0] === f(1).split(' ')[0] && /(--host|-H) 127\.0\.0\.1/.test(v));
-  const name = !p.scripts.serve || ours(p.scripts.serve) ? 'serve' : (!p.scripts['serve:local'] || ours(p.scripts['serve:local']) ? 'serve:local' : null);
-  if (!name) return { ok: false, why: 'package.json already has its own "serve" and "serve:local" scripts; DreamSuite does not change them.' };
+  const ours = (v) =>
+    v === 'node serve.mjs' ||
+    DEV.some(([, , f]) => String(v || '').split(' ')[0] === f(1).split(' ')[0] && /(--host|-H) 127\.0\.0\.1/.test(v));
+  const name =
+    !p.scripts.serve || ours(p.scripts.serve)
+      ? 'serve'
+      : !p.scripts['serve:local'] || ours(p.scripts['serve:local'])
+        ? 'serve:local'
+        : null;
+  if (!name)
+    return {
+      ok: false,
+      why: 'package.json already has its own "serve" and "serve:local" scripts; DreamSuite does not change them.',
+    };
   p.scripts[name] = cmd;
   const text = read(pkgFile);
-  const second = text ? (text.split('\n')[1] || '') : '';
+  const second = text ? text.split('\n')[1] || '' : '';
   const indent = (second.match(/^(\s+)"/) || [null, '  '])[1];
   fs.writeFileSync(pkgFile, JSON.stringify(p, null, indent) + '\n');
   did.push((pkg ? 'added the "' : 'made package.json with the "') + name + '" script');
@@ -150,7 +199,8 @@ function set() {
   const how = String(job.how);
   const port = Number(job.port);
   if (!HOWS.includes(how)) return { ok: false, why: 'Pick how it runs locally.' };
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) return { ok: false, why: 'Pick a port from 1024 to 65535.' };
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    return { ok: false, why: 'Pick a port from 1024 to 65535.' };
   if (!fs.existsSync(target)) return { ok: false, why: 'Set up the project first: there is no project folder yet.' };
   const pkgFile = path.join(target, 'package.json');
   const pkg = readJson(pkgFile);
@@ -162,15 +212,22 @@ function set() {
   if (how === 'node') {
     const f = path.join(target, 'serve.mjs');
     const old = read(f);
-    if (old != null && !old.startsWith(MARK)) return { ok: false, why: 'The project already has its own serve.mjs; DreamSuite does not change it.' };
+    if (old != null && !old.startsWith(MARK))
+      return { ok: false, why: 'The project already has its own serve.mjs; DreamSuite does not change it.' };
     fs.writeFileSync(f, SERVER(root, port));
-    did.push('wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')');
+    did.push(
+      'wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')',
+    );
     const s = writeScript(pkgFile, pkg, 'node serve.mjs', did);
     if (!s.ok) return s;
     start = 'npm run ' + s.script;
   } else if (how === 'dev') {
     const fw = framework(pkg || {});
-    if (!fw) return { ok: false, why: 'No framework dev server was found in package.json (Vite, Next.js, Astro or Angular). Pick Node.js, or keep your own command.' };
+    if (!fw)
+      return {
+        ok: false,
+        why: 'No framework dev server was found in package.json (Vite, Next.js, Astro or Angular). Pick Node.js, or keep your own command.',
+      };
     const s = writeScript(pkgFile, pkg, fw.cmd(port), did);
     if (!s.ok) return s;
     start = 'npm run ' + s.script;
@@ -178,8 +235,19 @@ function set() {
     fs.mkdirSync(path.join(target, '.harness-local'), { recursive: true });
     const file = path.join(target, '.harness-local', how + '-localhost.conf');
     fs.writeFileSync(file, (how === 'apache' ? APACHE : NGINX)(root, port, name));
-    did.push('wrote .harness-local/' + how + '-localhost.conf (127.0.0.1:' + port + '); your ' + (how === 'apache' ? 'Apache' : 'nginx') + ' is not changed');
-    start = how === 'apache' ? 'Include the file from httpd.conf, then restart Apache' : 'Include the file inside http { } in nginx.conf, then nginx -s reload';
+    did.push(
+      'wrote .harness-local/' +
+        how +
+        '-localhost.conf (127.0.0.1:' +
+        port +
+        '); your ' +
+        (how === 'apache' ? 'Apache' : 'nginx') +
+        ' is not changed',
+    );
+    start =
+      how === 'apache'
+        ? 'Include the file from httpd.conf, then restart Apache'
+        : 'Include the file inside http { } in nginx.conf, then nginx -s reload';
   }
   fs.mkdirSync(path.join(target, '.harness-local'), { recursive: true });
   const st = { how, port, root, start, url: 'http://127.0.0.1:' + port + '/', at: new Date().toISOString() };

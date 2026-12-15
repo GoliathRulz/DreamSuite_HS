@@ -15,7 +15,9 @@ static MISSION: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None)
 
 /// Sets which mission every screen works on, or none for the old single project.
 pub fn set_mission(id: Option<String>) {
-    if let Ok(mut g) = MISSION.write() { *g = id.filter(|i| crate::missions::valid_id(i)); }
+    if let Ok(mut g) = MISSION.write() {
+        *g = id.filter(|i| crate::missions::valid_id(i));
+    }
 }
 
 /// The mission every screen works on now, if one is picked.

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const OUT = CHECK ? fs.mkdtempSync(path.join(os.tmpdir(), 'ds-pack-')) : path.join(ROOT, 'dist');
-const IPC = "connect-src ipc: http://ipc.localhost";
+const IPC = 'connect-src ipc: http://ipc.localhost';
 
 // Copies one file into the packed folder, making its folders first.
 function copy(rel) {
@@ -25,7 +25,10 @@ function copy(rel) {
 // Lists the files of one folder of the project that the game needs, by extension, as page paths with / (the page
 // names them so; path.join gave a backslash path on Windows and the check said the script was not packed).
 function files(dir, exts) {
-  return fs.readdirSync(path.join(ROOT, dir)).filter((f) => exts.includes(path.extname(f))).map((f) => dir + '/' + f);
+  return fs
+    .readdirSync(path.join(ROOT, dir))
+    .filter((f) => exts.includes(path.extname(f)))
+    .map((f) => dir + '/' + f);
 }
 
 // Packs every file the game needs and returns the list.
@@ -45,17 +48,25 @@ function check(list) {
   const html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
   const bad = [];
   const policy = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
-  if (/unsafe-|\*|https?:\/\/(?!ipc\.localhost)/.test(policy)) bad.push('the policy allows more than the page and the app: ' + policy);
+  if (/unsafe-|\*|https?:\/\/(?!ipc\.localhost)/.test(policy))
+    bad.push('the policy allows more than the page and the app: ' + policy);
   for (const f of list.filter((x) => /\.(html|js|css)$/.test(x))) {
     const text = fs.readFileSync(path.join(OUT, f), 'utf8');
-    if (/(?:src|href)=["']https?:|import\s[^;]*from\s+["']https?:|fetch\(\s*["']https?:/.test(text)) bad.push(f + ' loads something from the internet');
+    if (/(?:src|href)=["']https?:|import\s[^;]*from\s+["']https?:|fetch\(\s*["']https?:/.test(text))
+      bad.push(f + ' loads something from the internet');
   }
-  for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g)) if (!list.includes(m[1])) bad.push('index.html names ' + m[1] + ', which is not packed');
+  for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g))
+    if (!list.includes(m[1])) bad.push('index.html names ' + m[1] + ', which is not packed');
   return bad;
 }
 
 const list = pack();
 const bad = check(list);
 if (CHECK) fs.rmSync(OUT, { recursive: true, force: true });
-if (bad.length) { for (const b of bad) console.error('check:desktop: ' + b); process.exit(1); }
-console.log(`${CHECK ? 'check:desktop: ' : ''}packed ${list.length} files${CHECK ? ', policy and sources clean' : ' into dist/'}`);
+if (bad.length) {
+  for (const b of bad) console.error('check:desktop: ' + b);
+  process.exit(1);
+}
+console.log(
+  `${CHECK ? 'check:desktop: ' : ''}packed ${list.length} files${CHECK ? ', policy and sources clean' : ' into dist/'}`,
+);

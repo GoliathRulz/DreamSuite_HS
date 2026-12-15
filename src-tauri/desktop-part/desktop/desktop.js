@@ -7,8 +7,11 @@ const T = window.__TAURI__;
 
 // Calls one of the app's commands and turns its refusal into plain text.
 async function call(cmd) {
-  try { return { ok: true, value: await T.core.invoke(cmd) }; }
-  catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  try {
+    return { ok: true, value: await T.core.invoke(cmd) };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message ? e.message : e) };
+  }
 }
 
 // Makes one element with a class and text, without any HTML from outside.
@@ -31,17 +34,28 @@ async function start() {
   const up = await call('update_check');
   if (!up.ok || !up.value) return;
   bar.classList.add('ds-desk--update');
-  text.textContent = '{{NAME}} ' + up.value + ' is ready. It installs only when you press Install, and only if it carries your signature.';
+  text.textContent =
+    '{{NAME}} ' +
+    up.value +
+    ' is ready. It installs only when you press Install, and only if it carries your signature.';
   const go = el('button', 'ds-desk__go', 'Install');
   const later = el('button', 'ds-desk__later', 'Later');
   go.type = later.type = 'button';
   bar.append(go, later);
-  later.addEventListener('click', () => { bar.classList.remove('ds-desk--update'); text.textContent = '{{NAME}} ' + info.value.version; go.remove(); later.remove(); });
+  later.addEventListener('click', () => {
+    bar.classList.remove('ds-desk--update');
+    text.textContent = '{{NAME}} ' + info.value.version;
+    go.remove();
+    later.remove();
+  });
   go.addEventListener('click', async () => {
     go.disabled = later.disabled = true;
     text.textContent = 'Installing {{NAME}} ' + up.value + '...';
     const r = await call('update_install');
-    if (!r.ok) { text.textContent = r.error; go.disabled = later.disabled = false; }
+    if (!r.ok) {
+      text.textContent = r.error;
+      go.disabled = later.disabled = false;
+    }
   });
 }
 

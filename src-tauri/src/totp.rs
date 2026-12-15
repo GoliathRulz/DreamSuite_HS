@@ -23,13 +23,19 @@ pub fn code_at(secret: &[u8], counter: u64) -> u32 {
 /// is the counter of the last code accepted, so a code seen over a shoulder cannot be replayed. Returns the counter.
 pub fn verify(secret: &[u8], typed: &str, unix_now: u64, last_used: Option<u64>) -> Option<u64> {
     let t = typed.trim().replace(' ', "");
-    if t.len() != DIGITS as usize || !t.chars().all(|c| c.is_ascii_digit()) { return None; }
+    if t.len() != DIGITS as usize || !t.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
     let want: u32 = t.parse().ok()?;
     let now = unix_now / STEP;
     for c in [now.saturating_sub(1), now, now + 1] {
-        if last_used.map(|l| c <= l).unwrap_or(false) { continue; }
+        if last_used.map(|l| c <= l).unwrap_or(false) {
+            continue;
+        }
         // Compare without an early exit on the first differing digit.
-        if constant_eq(code_at(secret, c), want) { return Some(c); }
+        if constant_eq(code_at(secret, c), want) {
+            return Some(c);
+        }
     }
     None
 }
@@ -41,18 +47,42 @@ pub fn was_used(secret: &[u8], typed: &str, unix_now: u64, last_used: Option<u64
     let Some(l) = last_used else { return false };
     let t = typed.trim().replace(' ', "");
     let Ok(want) = t.parse::<u32>() else { return false };
-    if t.len() != DIGITS as usize { return false; }
+    if t.len() != DIGITS as usize {
+        return false;
+    }
     let now = unix_now / STEP;
-    [now.saturating_sub(1), now, now + 1].into_iter().any(|c| c <= l && constant_eq(code_at(secret, c), want))
+    [now.saturating_sub(1), now, now + 1]
+        .into_iter()
+        .any(|c| c <= l && constant_eq(code_at(secret, c), want))
 }
 
 /// Compares two codes without stopping early, so timing tells nothing.
-fn constant_eq(a: u32, b: u32) -> bool { (a ^ b) == 0 }
+fn constant_eq(a: u32, b: u32) -> bool {
+    (a ^ b) == 0
+}
 
 /// The otpauth URI an authenticator app reads (the QR code holds this).
 pub fn uri(secret_b32: &str, account: &str) -> String {
-    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_' { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-    format!("otpauth://totp/{}:{}?secret={}&issuer={}&algorithm=SHA1&digits={}&period={}", enc("DreamSuite"), enc(account), secret_b32, enc("DreamSuite"), DIGITS, STEP)
+    let enc = |s: &str| {
+        s.bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_' {
+                    (b as char).to_string()
+                } else {
+                    format!("%{b:02X}")
+                }
+            })
+            .collect::<String>()
+    };
+    format!(
+        "otpauth://totp/{}:{}?secret={}&issuer={}&algorithm=SHA1&digits={}&period={}",
+        enc("DreamSuite"),
+        enc(account),
+        secret_b32,
+        enc("DreamSuite"),
+        DIGITS,
+        STEP
+    )
 }
 
 #[cfg(test)]
@@ -76,7 +106,13 @@ mod tests {
 
     #[test]
     fn rfc6238_vectors() {
-        for (t, eight) in [(59u64, 94287082u32), (1111111109, 7081804), (1111111111, 14050471), (1234567890, 89005924), (2000000000, 69279037)] {
+        for (t, eight) in [
+            (59u64, 94287082u32),
+            (1111111109, 7081804),
+            (1111111111, 14050471),
+            (1234567890, 89005924),
+            (2000000000, 69279037),
+        ] {
             assert_eq!(code_at(K, t / STEP), eight % 1_000_000, "t={t}");
         }
     }
@@ -86,7 +122,10 @@ mod tests {
         let now = 1_234_567_890u64;
         let c = format!("{:06}", code_at(K, now / STEP));
         let used = verify(K, &c, now, None).expect("current code");
-        assert!(verify(K, &c, now, Some(used)).is_none(), "the same code twice is refused");
+        assert!(
+            verify(K, &c, now, Some(used)).is_none(),
+            "the same code twice is refused"
+        );
         let prev = format!("{:06}", code_at(K, now / STEP - 1));
         assert!(verify(K, &prev, now, None).is_some(), "one step of drift");
         let old = format!("{:06}", code_at(K, now / STEP - 3));
@@ -97,6 +136,9 @@ mod tests {
 
     #[test]
     fn uri_shape() {
-        assert_eq!(uri("ABC", "me@x"), "otpauth://totp/DreamSuite:me%40x?secret=ABC&issuer=DreamSuite&algorithm=SHA1&digits=6&period=30");
+        assert_eq!(
+            uri("ABC", "me@x"),
+            "otpauth://totp/DreamSuite:me%40x?secret=ABC&issuer=DreamSuite&algorithm=SHA1&digits=6&period=30"
+        );
     }
 }

@@ -10,8 +10,21 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const debug = process.argv.includes('--debug');
-execFileSync('cargo', ['build', '-p', 'dreamsuite-napi', '--manifest-path', path.join(ROOT, 'src-tauri', 'Cargo.toml'), ...(debug ? [] : ['--release'])], { stdio: 'inherit' });
-const name = { linux: 'libdreamsuite_napi.so', darwin: 'libdreamsuite_napi.dylib', win32: 'dreamsuite_napi.dll' }[process.platform];
+execFileSync(
+  'cargo',
+  [
+    'build',
+    '-p',
+    'dreamsuite-napi',
+    '--manifest-path',
+    path.join(ROOT, 'src-tauri', 'Cargo.toml'),
+    ...(debug ? [] : ['--release']),
+  ],
+  { stdio: 'inherit' },
+);
+const name = { linux: 'libdreamsuite_napi.so', darwin: 'libdreamsuite_napi.dylib', win32: 'dreamsuite_napi.dll' }[
+  process.platform
+];
 if (!name) throw new Error('no add-on name for ' + process.platform);
 const built = path.join(ROOT, 'src-tauri', 'target', debug ? 'debug' : 'release', name);
 fs.mkdirSync(path.join(HERE, 'native'), { recursive: true });

@@ -23,23 +23,57 @@ export async function start(env = process.env) {
   await db.migrate();
   await roles.load();
   if (await auth.needsOwner()) auth.newSetupCode();
-  const onReq = (req, res) => { handle(req, res, c).catch((e) => { console.error('[web] ' + e.message); try { res.statusCode = 500; res.end(); } catch (x) { /* closed */ } }); };
+  const onReq = (req, res) => {
+    handle(req, res, c).catch((e) => {
+      console.error('[web] ' + e.message);
+      try {
+        res.statusCode = 500;
+        res.end();
+      } catch (x) {
+        /* closed */
+      }
+    });
+  };
   const srv = c.tlsCert
-    ? https.createServer({ cert: fs.readFileSync(c.tlsCert), key: fs.readFileSync(c.tlsKey), minVersion: 'TLSv1.2' }, onReq)
+    ? https.createServer(
+        { cert: fs.readFileSync(c.tlsCert), key: fs.readFileSync(c.tlsKey), minVersion: 'TLSv1.2' },
+        onReq,
+      )
     : http.createServer(onReq);
-  srv.headersTimeout = 20000; srv.requestTimeout = 30000; srv.keepAliveTimeout = 5000;
+  srv.headersTimeout = 20000;
+  srv.requestTimeout = 30000;
+  srv.keepAliveTimeout = 5000;
   const timer = setInterval(() => auth.sweep(c).catch((e) => console.error('[web] sweep: ' + e.message)), 60000);
   timer.unref();
   await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
-  console.log('[web] DreamSuite web edition ' + core.get().coreVersion() + ' on ' + c.origin + ' (listening on ' + c.listen + ':' + srv.address().port + ')');
-  srv.on('close', () => { clearInterval(timer); db.close().catch(() => {}); });
+  console.log(
+    '[web] DreamSuite web edition ' +
+      core.get().coreVersion() +
+      ' on ' +
+      c.origin +
+      ' (listening on ' +
+      c.listen +
+      ':' +
+      srv.address().port +
+      ')',
+  );
+  srv.on('close', () => {
+    clearInterval(timer);
+    db.close().catch(() => {});
+  });
   // Stopping lets every waiting device sync go first, so close() does not wait 20 seconds for them.
   const close = srv.close.bind(srv);
-  srv.close = (cb) => { stopAll(); return close(cb); };
+  srv.close = (cb) => {
+    stopAll();
+    return close(cb);
+  };
   return srv;
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {
-  start().catch((e) => { console.error('DreamSuite web edition did not start: ' + e.message); process.exit(1); });
+  start().catch((e) => {
+    console.error('DreamSuite web edition did not start: ' + e.message);
+    process.exit(1);
+  });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
 }

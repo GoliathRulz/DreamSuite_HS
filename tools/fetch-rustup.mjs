@@ -27,18 +27,36 @@ async function main() {
   const i = process.argv.indexOf('--target');
   const target = i > 0 ? process.argv[i + 1] : 'x86_64-pc-windows-msvc';
   const pin = PINS[target];
-  if (!pin) { console.error('no pinned rustup-init for ' + target); process.exit(2); }
+  if (!pin) {
+    console.error('no pinned rustup-init for ' + target);
+    process.exit(2);
+  }
   const [name, sha] = pin;
   const url = 'https://static.rust-lang.org/rustup/archive/' + RUSTUP_VERSION + '/' + target + '/' + name;
   const res = await fetch(url);
-  if (!res.ok) { console.error('download failed: ' + res.status + ' ' + url); process.exit(1); }
+  if (!res.ok) {
+    console.error('download failed: ' + res.status + ' ' + url);
+    process.exit(1);
+  }
   const body = Buffer.from(await res.arrayBuffer());
   const got = crypto.createHash('sha256').update(body).digest('hex');
-  if (got !== sha) { console.error('SHA-256 mismatch for ' + url + ': got ' + got + ', pinned ' + sha); process.exit(1); }
+  if (got !== sha) {
+    console.error('SHA-256 mismatch for ' + url + ': got ' + got + ', pinned ' + sha);
+    process.exit(1);
+  }
   fs.mkdirSync(OUT, { recursive: true });
   const dest = path.join(OUT, name);
   fs.writeFileSync(dest, body, { mode: 0o755 });
-  console.log('rustup-init ' + RUSTUP_VERSION + ' for ' + target + ' checked (' + body.length + ' bytes) -> ' + path.relative(ROOT, dest));
+  console.log(
+    'rustup-init ' +
+      RUSTUP_VERSION +
+      ' for ' +
+      target +
+      ' checked (' +
+      body.length +
+      ' bytes) -> ' +
+      path.relative(ROOT, dest),
+  );
 }
 
 main();
