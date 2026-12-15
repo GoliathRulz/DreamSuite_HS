@@ -4,7 +4,7 @@ DreamSuite Harness Studio as a site you install on your own server, beside the d
 core, the same screens and the same Harness Kit. You and the people you invite sign in from any browser.
 
 > **Status, 2026-12-15: early access, not ready for customers yet.** Phases 1 and 2 of the plan are built and tested.
-> That covers the shared core, the server, sign-in, owner setup, invites, sessions and the install routes. Most
+> That covers the shared core, the server, sign-in, owner setup, invites, sessions, linked devices and the install routes. Most
 > screens still need their web forms (phase 3). Until then the app's pages open, and a screen whose commands are not
 > on the web yet says "not in the web edition yet". "What works today" below has the exact list.
 
@@ -23,6 +23,7 @@ His four picks were:
 - [Install by hand](#install-by-hand)
 - [First start: the owner account](#first-start-the-owner-account)
 - [Inviting people](#inviting-people)
+- [Several devices, one Admin](#several-devices-one-admin)
 - [Settings](#settings)
 - [Security](#security)
 - [Data and backups](#data-and-backups)
@@ -148,6 +149,48 @@ The owner makes invite links on the **People** page (`/web/team.html`): type a f
 **Make an invite link**, then send the link to the person yourself. The same page shows the newest audit rows. Each link works **once**, for **72 hours**, and the person picks their own name, passphrase and
 authenticator. Members have their own vault and cannot read the audit log.
 
+## Several devices, one Admin
+
+Every DreamSuite you use (PC, laptop, Tower) links to the same web Admin. Signed in as the owner, the web Admin opens
+on its **Devices** page (`/web/devices.html`): each linked device with its light, the Mission it has open, its version
+and whether its vault is open, and the jobs you asked it for.
+
+**Add a device** (once per device):
+1. On the Devices page, type your web 2FA Auth Code and press **Make a pairing code**. It is 8 characters, lasts 10
+   minutes and works once.
+2. On the device, open DreamSuite: **Admin** screen, card **Several devices, one Admin**.
+3. Type the web Admin's address, a name for the device (1 to 40 letters, digits, spaces, dots, dashes or
+   underscores), the pairing code and **that DreamSuite's own** 2FA Auth Code. Press **Link this device**.
+4. The device shows on the Devices page with a green light within a few seconds.
+
+**Jobs.** Pick a job and press **Ask**. The list is fixed, and the device checks it again: push this branch to
+GitHub, open a pull request, deploy to Render, send a test email. The job waits up to 24 hours. Approve it by typing
+**that device's** 2FA Auth Code while its light is green. The device checks the code against its own vault, runs the
+job with its own key (its usual checks, backup and secrets scan included) and sends the result back to the card.
+
+**Rename, unlink, replace.** Under each device, **Rename or unlink**. Unlink takes your web 2FA Auth Code, and the
+device is refused from its next call. On the device, **Unlink this device** takes its own code and removes its link
+key from its vault. To replace a device, unlink the old one and add the new one with a new code.
+
+**How it works, and why it is safe.**
+- **Only the device dials.** Each device opens every connection itself over HTTPS and holds a sync open for up to 20
+  seconds, so a job reaches it at once. Nothing listens on the PC, so no port is opened and no tunnel is needed.
+- **Its own key.** Pairing makes the device's own Ed25519 signing key, kept in its vault as `DREAMSUITE_LINK_KEY`. The
+  public half goes to the web, signed together with the pairing code, its name and the web Admin's own address.
+- **Signed calls.** Every call is signed over the method, path, device id, a number that only goes up, the time and
+  the body's SHA-256. The web refuses a reused number, a time more than two minutes off, and any change.
+- **No keys or codes on the web.** The web holds no keys. A job's 2FA Auth Code is kept only in the server's memory
+  for 90 seconds until the device collects it. It is never written to the database or the audit log.
+- **When the device is off.** The job waits, and approval waits for a green light, because a 2FA Auth Code lasts only
+  seconds. The link runs while DreamSuite is open on the device and its vault is open.
+
+| Data | Where |
+|---|---|
+| `devices` | Name, public key, last number, last seen, what the device said about itself (version, Missions, vault open) |
+| `pairings` | The pairing code's SHA-256, who made it, when it runs out, when it was used |
+| `jobs` | Which job for which device, its state and its result text |
+| On the device | `web-link.json` in the app's data folder (address, device id, name, last number: no secret); the signing key in the vault |
+
 ## Settings
 
 | Setting | Required | What it is |
@@ -226,8 +269,9 @@ Migrations run by themselves at start. Each runs once, under a lock.
 | Part | Web edition today |
 |---|---|
 | Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites and shows the audit log |
+| Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); the Devices page (`/web/devices.html`) is the owner's home |
 | The app's pages | Served with the web bridge; they open after sign-in |
-| Commands on the web | `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close` (signs out), `missions_list`, `lock_status`, `web_whoami`, `web_invite`, `web_audit` |
+| Commands on the web | `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close` (signs out), `missions_list`, `lock_status`, `web_whoami`, `web_invite`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel` |
 | Every other screen | Says "not in the web edition yet" until phase 3 gives it its web form |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |
@@ -251,8 +295,9 @@ The phases, from the plan:
   - `auth.mjs`: accounts and sessions,
   - `http.mjs`: headers, cookies and limits,
   - `routes.mjs`: the API and the files,
-  - `audit.mjs`: the audit log.
-- `web/public`: the sign-in page and `bridge.js`, which stands in for the desktop window's command bridge.
+  - `audit.mjs`: the audit log,
+  - `link.mjs`: linked devices (pairing, signed sync, jobs).
+- `web/public`: the sign-in page, the Devices and People pages, and `bridge.js`, which stands in for the desktop window's command bridge.
 - `web/Dockerfile`, `web/deploy/` (Docker Compose, Caddy) and `render.yaml` (Render).
 - Tests: `cd web && npm run build-core -- --debug && DREAMSUITE_TEST_DB=postgresql://... npm test`. Use an empty
   database, because the test resets its schema.
@@ -270,3 +315,10 @@ The phases, from the plan:
 | `This request did not come from the site itself.` | Open the site at exactly the `DREAMSUITE_ORIGIN` address, not an IP or another name |
 | `... is not in the web edition yet` | That screen arrives in phase 3; use the desktop app for it meanwhile |
 | Docker build stops with `429 Too Many Requests` | Docker Hub's pull limit: sign in with `docker login`, wait, or use the mirror build arguments above |
+| Pairing: `That pairing code was already used or has run out` | Make a new code on the Devices page; each one works once, for 10 minutes |
+| Pairing: `That pairing was not signed by the device` | The address typed on the PC is not exactly the web Admin's address (`DREAMSUITE_ORIGIN`); type it again |
+| `The device clock is more than two minutes off` | Set the device's clock to automatic (Windows: Settings, Time and language, Set time automatically) |
+| `This device is not linked to this Admin` | It was unlinked; make a new pairing code and link it again |
+| PC card: `Paused: open the app and the key vault` | Open the app and its key vault on that device; the link carries on by itself |
+| Approve: `... is off or not linked right now` | Wait for the green light, then approve; the job waits up to 24 hours |
+| Job result: `This device's vault did not take that 2FA Auth Code` | Use the code from that device's DreamSuite entry in your authenticator, not the web Admin's |

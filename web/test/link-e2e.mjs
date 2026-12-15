@@ -1,0 +1,77 @@
+// link-e2e.mjs - the desktop app's own link code (src-tauri/src/link.rs, through the ignored Rust test
+// the_link_against_a_running_web_admin) against a real web Admin: this script starts the server on localhost with an
+// empty test database, makes the owner, makes a pairing code, runs the Rust test, and meanwhile asks the paired
+// "Tower" for a push_branch job and approves it; at the end it checks the job's result landed and the device is gone.
+// Run: DREAMSUITE_TEST_DB=postgresql://... node test/link-e2e.mjs (from web/). Not part of npm test: it builds Rust.
+// Flow: start() -> setup + confirm -> web_pair_make -> cargo test -- --ignored (env DS_LINK_ORIGIN, DS_LINK_CODE) ->
+// poll web_devices -> web_job_ask + web_job_approve -> check web_devices and the audit log.
+// Works with: web/server/server.mjs, web/server/lib/link.mjs, src-tauri/src/lib.rs (tests), src-tauri/src/link.rs.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DB = process.env.DREAMSUITE_TEST_DB;
+if (!DB) { console.error('set DREAMSUITE_TEST_DB to an empty PostgreSQL database'); process.exit(2); }
+
+// RFC 6238 code for a base32 secret at a step offset from now.
+function totp(b32, offset = 0) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  for (const ch of b32.replace(/=+$/, '')) bits += A.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
+  const h = crypto.createHmac('sha1', key).update(c).digest(); const o = h[h.length - 1] & 15;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1000000)).padStart(6, '0');
+}
+
+const pg = (await import('pg')).default;
+const admin = new pg.Client({ connectionString: DB }); await admin.connect();
+await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await admin.end();
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-e2e-'));
+const port = 30000 + Math.floor(Math.random() * 20000);
+const origin = 'http://localhost:' + port;
+let setupCode = '';
+const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+const { start } = await import('../server/server.mjs');
+const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: path.join(HERE, '..', 'server', 'native', 'dreamsuite.node') });
+console.log = log;
+let cookie = '';
+const call = async (p, body, csrf) => {
+  const h = { Cookie: cookie, 'Content-Type': 'application/json', Origin: origin }; if (csrf) h['X-CSRF-Token'] = csrf;
+  const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  return { status: r.status, json: await r.json().catch(() => null) };
+};
+let code = 0;
+try {
+  const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
+  assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+  const csrf = (await (await fetch(origin + '/api/state', { headers: { Cookie: cookie } })).json()).csrf;
+  const inv = async (cmd, args) => { const r = await call('/api/invoke/' + cmd, args, csrf); if (r.status !== 200) throw new Error(cmd + ': ' + JSON.stringify(r.json)); return r.json.value; };
+  const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
+  const rust = spawn('cargo', ['test', '--manifest-path', path.join(HERE, '..', '..', 'src-tauri', 'Cargo.toml'), '-p', 'dreamsuite-hs', '--lib', 'the_link_against_a_running_web_admin', '--', '--ignored', '--nocapture'],
+    { env: { ...process.env, DS_LINK_ORIGIN: origin, DS_LINK_CODE: pc.code }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; rust.stdout.on('data', (d) => { out += d; }); rust.stderr.on('data', (d) => { out += d; });
+  const ended = new Promise((r) => rust.on('close', r));
+  // waits for the Rust side's Tower to show up on, then asks for a job and approves it with a made-up 6-digit code
+  // (the device side here is the test, which takes any code; the app itself checks it against its vault)
+  let tower = null;
+  for (let i = 0; i < 600 && !tower; i++) { await new Promise((r) => setTimeout(r, 500)); tower = (await inv('web_devices')).devices.find((d) => d.name === 'Tower' && d.online); }
+  assert.ok(tower, 'the Rust device paired and synced');
+  assert.equal(tower.info.mission, 'dream-street');
+  const asked = await inv('web_job_ask', { id: tower.id, action: 'push_branch' });
+  await inv('web_job_approve', { job: asked.devices[0].jobs[0].id, code: '246810' });
+  code = await ended;
+  if (code !== 0) { console.error(out.split('\n').slice(-40).join('\n')); throw new Error('the Rust side failed'); }
+  const audit = JSON.stringify(await inv('web_audit'));
+  assert.match(audit, /device job done/); assert.match(audit, /device unlinked/);
+  assert.equal((await inv('web_devices')).devices.length, 0, 'the device unlinked itself');
+  console.log('link e2e: the desktop link code paired, synced, ran an approved job, reported it and unlinked against a real web Admin');
+} finally {
+  await new Promise((r) => srv.close(r));
+  fs.rmSync(data, { recursive: true, force: true });
+}

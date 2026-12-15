@@ -71,6 +71,7 @@
         <li><a href="#m-briefing">Mission Briefing: every release explained</a></li>
         <li><a href="#m-webadmin">PC Admin or web Admin</a></li>
         <li><a href="#m-webput">Put DreamSuite on the web</a></li>
+        <li><a href="#m-devices">Several devices, one Admin</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
         <li><a href="#m-badges">Security badges</a></li>
         <li><a href="#m-logs">Logs and run history</a></li>
@@ -552,6 +553,29 @@
         <p>In Render, open the service's Logs and find the line with setup code. Open your address, type that code, pick a name and a passphrase, scan the picture with your authenticator app, write the recovery codes down and type the 6-digit code. The setup code works for an hour; a new one is printed after that.</p>
         <h3>How do I update it?</h3>
         <p>In Render, open the service and press Manual Deploy, then Deploy latest commit. A signed Update button in the web edition comes in a later release.</p>
+        <h3>What comes next?</h3>
+        <p>Link your PCs, laptop and Tower to it: see <a href="#m-devices">Several devices, one Admin</a>.</p>
+      </section>
+      <section id="m-devices" data-words="several devices one admin link pair pairing code laptop tower pc multi device devices page unlink rename job approve 2fa auth code web admin dial out sync off offline queue">
+        <h2>Several devices, one Admin</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Link this PC, your laptop and your Tower to your web Admin, each with a one-use pairing code.</li><li>Each device dials out to the web, so nothing on the internet reaches into your PCs, and keys stay in each device's own vault.</li><li>From your phone you see every device and approve jobs with that device's own 2FA Auth Code.</li></ul></div>
+        <p>You need your web Admin running first: see <a href="#m-webput">Put DreamSuite on the web</a>. Then link each device once. It takes a minute per device.</p>
+        <h3>How do I add a device?</h3>
+        <p>On your web Admin, open the Devices page, type your web 2FA Auth Code and press <strong>Make a pairing code</strong>. The code lasts 10 minutes and works once. On the PC, laptop or Tower, open DreamSuite, go to the Admin screen and find the card <strong>Several devices, one Admin</strong>. Type your web Admin's address, a name for this device such as Tower, the pairing code and this DreamSuite's own 2FA Auth Code, then press <strong>Link this device</strong>. It shows on the Devices page with a green light within a few seconds. Do the same on each device, with a new code each time.</p>
+        <h3>Which 2FA Auth Code goes where?</h3>
+        <p>Your authenticator app has one DreamSuite entry for the web Admin and one for each PC's vault. Making a pairing code, unlinking from the web and inviting people take the web Admin's code. Linking on a PC, and approving a job for that PC, take that PC's own code. The Devices page names the device in the box, so you always know which entry to read.</p>
+        <h3>What can I do from the web?</h3>
+        <p>Each device card shows its light, the Mission it has open, its DreamSuite version and whether its vault is open. Pick a job from the list and press Ask: push this branch to GitHub, open a pull request, deploy to Render, or send a test email. The job waits for your approval. Type that device's 2FA Auth Code and press Approve; the device checks the code against its own vault, runs the job with its own key and sends the result back to the card.</p>
+        <h3>What happens when a device is off?</h3>
+        <p>Its light turns grey and a job you ask for waits, for up to 24 hours. Approve it once the light is green again: a 2FA Auth Code lasts only seconds, so the web waits until the device can take it. The link runs while DreamSuite is open on that device and its key vault is open; when the vault shuts, the card on the PC says the link is paused.</p>
+        <h3>How do I rename or unlink a device?</h3>
+        <p>On the Devices page, open Rename or unlink under the device. Rename takes a new name. Unlink takes your web 2FA Auth Code, and the device is refused from its very next call. You can also unlink from the PC itself: the card's Unlink this device button takes that PC's code and removes its link key from the vault. To link it again, make a new pairing code.</p>
+        <h3>How do I replace a device?</h3>
+        <p>Unlink the old one on the Devices page, then add the new one with a new pairing code. A new PC gets its own key; nothing moves between devices.</p>
+        <h3>Why is this safe?</h3>
+        <p>Your PCs open every connection themselves and never listen to the internet. Each call they send is signed with the device's own key, numbered and time-stamped, so a copied call is refused. The web holds no keys and can only ask for jobs from the fixed list, and each one runs only after the device's own vault takes your code. The codes you type are never written to the web Admin's database or its audit log.</p>
+        <h3>What if it does not link?</h3>
+        <p>The card says why. "That pairing code was already used or has run out": make a new one. "The device clock is more than two minutes off": set the PC's time to automatic. "Cannot reach": check the address and the PC's internet. "This device is not linked to this Admin": it was unlinked; pair it again.</p>
       </section>
       <section id="m-safety" data-words="safe safety security shield shields badges encryption aes 2fa data network website deploy agents scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>

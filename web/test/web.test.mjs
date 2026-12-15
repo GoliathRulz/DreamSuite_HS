@@ -115,3 +115,114 @@ test('settings that would weaken the server are refused', async () => {
   assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' }).listen, '127.0.0.1');
   fs.rmSync(data, { recursive: true, force: true });
 });
+
+// A linked device as the desktop app signs (src-tauri/src/link.rs): Ed25519 over the fixed lines in lib/link.mjs.
+function device(origin, signedFor = origin) {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pub = publicKey.export({ format: 'jwk' }).x;
+  let seq = Date.now();
+  const d = { pub, id: '' };
+  // Pairs with a code, signed by the device's key.
+  d.pair = async (code, name) => {
+    const text = ['dreamsuite-pair/1', code.toUpperCase().replace(/[^A-Z0-9]/g, ''), name, signedFor].join('\n');
+    const sig = crypto.sign(null, Buffer.from(text), privateKey).toString('base64url');
+    const r = await fetch(origin + '/api/link/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name, pubkey: pub, sig }) });
+    const j = await r.json(); if (r.ok) d.id = j.device; return { status: r.status, json: j };
+  };
+  // One signed call; `again` sends the exact same headers a second time (a copied call).
+  d.call = async (p, body, { again = false, tamper = false } = {}) => {
+    const bytes = Buffer.from(JSON.stringify(body));
+    const s = String(again ? seq : ++seq); const at = String(Math.floor(Date.now() / 1000));
+    const text = ['dreamsuite-link/1', 'POST', p, d.id, s, at, crypto.createHash('sha256').update(bytes).digest('hex')].join('\n');
+    const sig = crypto.sign(null, Buffer.from(text), privateKey).toString('base64url');
+    const r = await fetch(origin + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DS-Device': d.id, 'X-DS-Seq': s, 'X-DS-At': at, 'X-DS-Sig': sig }, body: tamper ? JSON.stringify({ ...body, info: { app: 'evil' } }) : bytes });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  return d;
+}
+
+test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip }, async () => {
+  const pg = (await import('pg')).default;
+  const admin = new pg.Client({ connectionString: DB }); await admin.connect();
+  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const origin = 'http://localhost:' + port;
+  let setupCode = '';
+  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const { start } = await import('../server/server.mjs');
+  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  console.log = log;
+  let cookie = '';
+  const call = async (p, body, csrf) => {
+    const h = { Cookie: cookie, 'Content-Type': 'application/json', Origin: origin }; if (csrf) h['X-CSRF-Token'] = csrf;
+    const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  // A fresh 2FA Auth Code each time (each one works once): steps -1, 0, 1 in turn, then wait for the next window.
+  try {
+    const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
+    assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    const csrf = (await (await fetch(origin + '/api/state', { headers: { Cookie: cookie } })).json()).csrf;
+    const inv = (cmd, args) => call('/api/invoke/' + cmd, args, csrf);
+    // A pairing code needs a fresh code; it works once, for the device that signs it.
+    assert.equal((await inv('web_pair_make', { code: '000000' })).status, 400);
+    const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
+    assert.equal(pc.status, 200, JSON.stringify(pc.json));
+    assert.match(pc.json.value.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const tower = device(origin); const laptop = device(origin);
+    const forged = device(origin);
+    // a pairing signed for another Admin's address is refused, and does not use up the code
+    assert.equal((await device(origin, 'https://other.example').pair(pc.json.value.code, 'Tower')).status, 401);
+    const p1 = await tower.pair(pc.json.value.code.toLowerCase(), 'Tower');
+    assert.equal(p1.status, 200, JSON.stringify(p1.json));
+    assert.equal((await forged.pair(pc.json.value.code, 'Forged')).status, 410, 'a pairing code works once');
+    const pc2 = await inv('web_pair_make', { code: totp(en.secret, 1) });
+    assert.equal((await laptop.pair(pc2.json.value.code, 'Laptop')).status, 200);
+    // Signed sync: saves what the device says; a copied, tampered or unsigned call is refused.
+    const s1 = await tower.call('/api/link/sync', { info: { app: '1.1.0', mission: 'dream-street', missions: ['dream-street'], vault: true } });
+    assert.equal(s1.status, 200, JSON.stringify(s1.json)); assert.equal(s1.json.linked, true);
+    assert.equal((await tower.call('/api/link/sync', { info: {} }, { again: true })).status, 401, 'a copied call is refused');
+    assert.equal((await tower.call('/api/link/sync', { info: { app: 'x' } }, { tamper: true })).status, 401, 'a changed body is refused');
+    assert.equal((await fetch(origin + '/api/link/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
+    await laptop.call('/api/link/sync', { info: { app: '1.1.0', mission: 'notes' } });
+    let list = (await inv('web_devices')).json.value;
+    assert.deepEqual(list.devices.map((d) => [d.name, d.online, d.info.mission]), [['Tower', true, 'dream-street'], ['Laptop', true, 'notes']]);
+    assert.equal(list.devices[0].info.app, '1.1.0', 'the tampered body did not land');
+    // A job: asked, approved with the device's code, collected by its waiting sync, then reported.
+    assert.equal((await inv('web_job_ask', { id: tower.id, action: 'rm_rf' })).status, 400, 'only jobs on the list');
+    list = (await inv('web_job_ask', { id: tower.id, action: 'push_branch' })).json.value;
+    const job = list.devices[0].jobs[0]; assert.equal(job.state, 'waiting');
+    const waiting = tower.call('/api/link/sync', { info: { app: '1.1.0' }, wait: true });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await inv('web_job_approve', { job: job.id, code: '12345' })).status, 400);
+    assert.equal((await inv('web_job_approve', { job: job.id, code: '654321' })).status, 200);
+    const got = await waiting;
+    assert.deepEqual(got.json.jobs.map((j) => [j.action, j.code]), [['push_branch', '654321']], 'the waiting sync got the job at once');
+    const rows = await admin.query("SELECT * FROM jobs"); assert.ok(!JSON.stringify(rows.rows).includes('654321'), 'no code in the database');
+    assert.equal((await laptop.call('/api/link/sync', { info: {} })).json.jobs.length, 0, 'jobs go only to their device');
+    await tower.call('/api/link/sync', { info: {}, results: [{ job: job.id, ok: true, text: 'Pushed claude/x.' }] });
+    list = (await inv('web_devices')).json.value;
+    assert.deepEqual([list.devices[0].jobs[0].state, list.devices[0].jobs[0].result], ['done', 'Pushed claude/x.']);
+    // A device that is off cannot be approved; the job waits.
+    await admin.query("UPDATE devices SET seen = now() - interval '5 minutes' WHERE id = $1", [laptop.id]);
+    const j2 = (await inv('web_job_ask', { id: laptop.id, action: 'deploy_render' })).json.value.devices[1].jobs[0];
+    assert.equal((await inv('web_job_approve', { job: j2.id, code: '111111' })).status, 409);
+    assert.equal((await inv('web_job_cancel', { job: j2.id })).status, 200);
+    // Rename and unlink: an unlinked device is refused from its next call.
+    assert.equal((await inv('web_device_rename', { id: laptop.id, name: '<b>x</b>' })).status, 400);
+    assert.equal((await inv('web_device_rename', { id: laptop.id, name: 'Work laptop' })).json.value.devices[1].name, 'Work laptop');
+    await new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+    assert.equal((await inv('web_device_unlink', { id: laptop.id, code: totp(en.secret, 1) })).status, 200);
+    assert.equal((await laptop.call('/api/link/sync', { info: {} })).status, 401);
+    assert.equal((await tower.call('/api/link/unlink', {})).status, 200);
+    assert.equal((await inv('web_devices')).json.value.devices.length, 0);
+    const audit = JSON.stringify((await inv('web_audit')).json.value);
+    assert.match(audit, /device linked/); assert.ok(!audit.includes('654321'), 'no code in the audit log');
+  } finally {
+    await admin.end();
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});

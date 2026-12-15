@@ -111,6 +111,9 @@ pub mod techwatch;
 pub mod browser;
 #[path = "../../src/watch.rs"]
 pub mod watch;
+/// Several devices, one Admin: the signed outbound link to the web Admin.
+#[path = "../../src/link.rs"]
+pub mod link;
 #[path = "../../src/record.rs"]
 pub mod record;
 #[path = "../../src/movepc.rs"]
