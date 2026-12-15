@@ -5,13 +5,13 @@ codename: Next Up
 base: 8c0344670b412bdf94d778edbb09f4bfb8fb9fef
 ---
 ## Summary
-Work since 1.0.3, filled in as it lands.
+Work since 1.0.3, filled in as it lands. First fix: the web edition image now builds on Render.
 
 ## What's new
 - Nothing yet.
 
 ## Changes to earlier features
-- Nothing yet.
+- Web edition image: installs libatomic1, which Node.js 26 needs on Debian slim; without it the Render build stopped at npm ci ("libatomic.so.1: cannot open shared object file").
 
 ## How it was validated
 - Not yet: filled in with the release.
