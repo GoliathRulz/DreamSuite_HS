@@ -101,21 +101,24 @@ each step is and why. The list on the left shows which steps are done.
 5. **Put it on GitHub**, in three parts shown one at a time (done parts fold to a tick, later ones wait dimmed):
    - **Make the repository**: Open GitHub opens GitHub's new repository page with the name filled in and Private picked;
      press Create repository, copy the address from your browser and paste it here.
-   - **Give the app a GitHub key**: the steps for a fine-grained token are on the page; paste it with a 2FA Auth Code
-     and it goes straight into your vault as GITHUB_TOKEN.
+   - **Give the app a GitHub key**: Open GitHub's new key page opens it with the name and Contents, Pull requests and
+     Workflows (Read and write) filled in; pick Only select repositories and your project, press Generate token, then
+     paste the key with a 2FA Auth Code and it goes straight into your vault as GITHUB_TOKEN.
    - **Send your project up**: one 2FA Auth Code. The app makes the first commit and pushes it, only into a repository
      that is still empty on GitHub, so nothing can be overwritten. It refuses files that look like secrets (.env, private
-     keys) and checks git ignores the Admin's book first.
+     keys) and checks git ignores the Admin's book first. With the same code it makes the ready-for-ci label on GitHub.
      If GitHub says your key cannot see the repository (a key made before the repository existed cannot), or that it
-     lacks the Workflows permission (your project has workflow files), a popup lists what to do with a button to GitHub's new key page, and the key part opens again: make a new key that
+     lacks the Workflows permission (your project has workflow files), or no longer takes the key (expired or deleted), a popup lists what to do with a button to GitHub's new key page, and the key part opens again: make a new key that
      includes the repository with Contents, Pull requests and Workflows set to Read and write, keep it in your vault (it replaces the old one) and press Send it up again.
 6. **GitHub settings**, one at a time; each has a button that opens the right GitHub page and **Done, next**:
-   Labels: make ready-for-ci. Secrets: press Make
-     the key (a 2FA Auth Code; it takes about 30 seconds), copy it and add it as HARNESS_KEY; the page shows it once and
+   Labels: already done when Send it up made ready-for-ci; otherwise type a 2FA Auth Code and press **Make it for me**.
+     Secrets: press Make the key (a 2FA Auth Code; it takes about 30 seconds); it is copied for you, so open Secrets and
+     add it as HARNESS_KEY; the page shows it once and
      clears it after 2 minutes, and your vault keeps a copy. Variables: HARNESS_URL only if your Admin has a web address;
      if it runs on this computer only, leave it out (DreamSuite reports runs for you; inferred from the kit's report
-     step, not yet tried on GitHub's machines). Branches: protect main and require the harness-gate check (it shows in
-     GitHub's list once a first check has run). The last one has **Done, save all four** with a 2FA Auth Code;
+     step, not yet tried on GitHub's machines). Variables' main button is Skip. Branches: protect main, require a pull request and the harness-gate check (it shows in
+     GitHub's list once a first check has run; until then make the rule without it and add it after your first pull
+     request's checks). The last one has **Done, save all four** with a 2FA Auth Code;
      **Back one setting** goes back. Every page ends with a Next button once its work is done.
 
 The last page says you are all set and opens your Missions. AI roles are optional and never hold setup up.

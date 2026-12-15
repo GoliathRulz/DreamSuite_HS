@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-label-make"
+description = "Enables the mission_label_make command without any pre-configured scope."
+commands.allow = ["mission_label_make"]
+
+[[permission]]
+identifier = "deny-mission-label-make"
+description = "Denies the mission_label_make command without any pre-configured scope."
+commands.deny = ["mission_label_make"]

@@ -3642,12 +3642,40 @@ async fn mission_first_push(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     if project.join(".git").exists() { push_scan(&app, &project)?; }
     let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
         .ok_or("Your vault has no GITHUB_TOKEN yet: add your GitHub key first (the step above).")?;
-    let res = keyhand::first_push(&project, &o, &r, &key).await;
+    let mut res = keyhand::first_push(&project, &o, &r, &key).await;
+    // GitHub settings step 1 done in the same go (the push was approved with this code): the ready-for-ci label. A
+    // label that could not be made leaves the push done; the wizard then offers its own Make it for me button.
+    if let Ok(out) = &res {
+        let lab = keyhand::make_label(&o, &r, &key).await;
+        res = Ok(match lab { Ok(l) => format!("{out}; {l}"), Err(_) => out.clone() });
+    }
     let secrets = vec![key.to_string()];
     drop(key);
     match res {
         Ok(out) => { key_log(&app, "owner", "first_push", "done", &out); Ok(out) }
         Err(e) => { let e = keyhand::scrub(&e, &secrets); key_log(&app, "owner", "first_push", "failed", e.lines().next().unwrap_or("")); Err(e) }
+    }
+}
+
+/// Makes the ready-for-ci label on the current Mission's repository with the vault's GitHub key (setup wizard,
+/// GitHub settings step 1; Goliath 2026-12-14: "needs things to be automated and buttons"). Needs the app unlocked
+/// and a fresh 2FA Auth Code; the page passes only the code.
+#[tauri::command]
+async fn mission_label_make(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    app.state::<VaultState>().lock().map_err(|_| "the vault is busy".to_string())?.step_up_as(&code, "mission_label_make")?;
+    let l = mission_sync(&app)?;
+    let m = l.missions.iter().find(|m| Some(&m.card.id) == l.current.as_ref()).ok_or("No Mission is on board yet: run Set it up first.")?;
+    let repo = m.card.repo.clone().ok_or("Link the Mission's GitHub repository first.")?;
+    let (o, r) = keyhand::github_repo(&format!("https://github.com/{repo}")).ok_or("that is not a github.com repository")?;
+    let key = app.state::<VaultState>().lock().ok().and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
+        .ok_or("Your vault has no GITHUB_TOKEN yet: add your GitHub key first.")?;
+    let res = keyhand::make_label(&o, &r, &key).await;
+    let secrets = vec![key.to_string()];
+    drop(key);
+    match res {
+        Ok(out) => { key_log(&app, "owner", "make_label", "done", &out); Ok(out) }
+        Err(e) => { let e = keyhand::scrub(&e, &secrets); key_log(&app, "owner", "make_label", "failed", &e); Err(e) }
     }
 }
 
@@ -4530,7 +4558,7 @@ pub fn run() {
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
+            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, mission_label_make, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
             needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])

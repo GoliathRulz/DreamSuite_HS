@@ -498,6 +498,30 @@ pub async fn first_push(project: &Path, o: &str, r: &str, key: &str) -> Result<S
     Ok(format!("pushed your project to github.com/{o}/{r} ({BRANCH})"))
 }
 
+/// The label the harness waits for before it runs the checks on GitHub (kit HARNESS.md: the `ready-for-ci` label).
+pub const READY_LABEL: &str = "ready-for-ci";
+
+/// Makes the ready-for-ci label on the repository (GitHub settings step 1, done for the owner). GitHub's REST docs:
+/// "Create a label" takes Issues or Pull requests write, and the wizard's key has Pull requests write. A label that is
+/// already there (422) counts as made. Fixed name, colour and words; nothing comes from the page.
+pub async fn make_label(o: &str, r: &str, key: &str) -> Result<String, String> {
+    let body = serde_json::json!({ "name": READY_LABEL, "color": "2fa8c8", "description": "Run the harness checks on GitHub" });
+    let res = crate::updates::client()?.post(format!("https://api.github.com/repos/{o}/{r}/labels"))
+        .header("Authorization", format!("Bearer {key}")).header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28").json(&body).send().await.map_err(|e| format!("cannot reach GitHub: {e}"))?;
+    label_answer(res.status().as_u16(), o, r)
+}
+
+/// What a Create a label answer means for the owner (201 made, 422 already there, anything else said plainly).
+pub fn label_answer(st: u16, o: &str, r: &str) -> Result<String, String> {
+    match st {
+        201 => Ok(format!("made the {READY_LABEL} label on github.com/{o}/{r}")),
+        422 => Ok(format!("the {READY_LABEL} label is already on github.com/{o}/{r}")),
+        403 | 404 => Err(format!("GitHub did not let your key make the label on {o}/{r} (answer {st}): the key needs Pull requests Read and write on that repository")),
+        _ => Err(format!("GitHub answered {st} when making the label")),
+    }
+}
+
 /// A file name that usually holds a secret (.env files, private keys), never pushed by the first push.
 pub fn looks_secret(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
@@ -834,6 +858,14 @@ pub fn mcp_main() -> i32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_label_answer_counts_made_and_already_there_as_done() {
+        assert!(label_answer(201, "o", "r").unwrap().contains("made"));
+        assert!(label_answer(422, "o", "r").unwrap().contains("already"));
+        assert!(label_answer(403, "o", "r").unwrap_err().contains("Pull requests"));
+        assert!(label_answer(500, "o", "r").is_err());
+    }
+
     use super::*;
 
     #[test]

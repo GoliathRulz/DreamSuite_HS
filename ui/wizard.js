@@ -6,7 +6,7 @@
 // Flow: app.js check() calls Wizard.need(steps) after every status read; the wizard picks the first page not done,
 // and each action calls one command and then DS.check() again, which redraws it or closes it once everything is done.
 // Works with: ui/app.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup,
-// move_import (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page, mission_first_push, vault_set,
+// move_import (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page, mission_first_push, mission_label_make, setup_fix_open, vault_set,
 // agent_connect_view, agent_connect; ui/app.css (.wiz*). Every value the page sends is a name, a code or a typed key.
 (function () {
   'use strict';
@@ -351,11 +351,11 @@
       if (keyRedo === 'workflows') p2.append(el('p', 'warn-line', 'Your saved GitHub key has no Workflows permission, and your project has workflow files. Make a new key with Contents, Pull requests and Workflows set to Read and write, then save it here. It replaces the old one in your vault.'));
       else if (keyRedo) p2.append(el('p', 'warn-line', 'Your saved GitHub key cannot see github.com/' + repo + '. Make a new key that includes it (the repository has to exist before the key is made, and be picked under Only select repositories), then save it here. It replaces the old one in your vault.'));
       else p2.append(el('p', 'hint', 'A GitHub key lets the app send your code up for you. It goes straight into your vault.'));
-      p2.append(btn('Open GitHub\'s new key page', 'ghost', () => invoke('setup_fix_open', { which: 'github-token' }).catch((e) => status(String(e), true))));
+      p2.append(btn('Open GitHub\'s new key page (filled in for you)', 'go', () => invoke('setup_fix_open', { which: 'github-token' }).catch((e) => status(String(e), true))));
       const how = el('ol', 'wiz__how');
-      ['On github.com: your picture (top right), Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.',
-        'Name it DreamSuite. Repository access: Only select repositories, pick this project.',
-        'Permissions: Contents, Pull requests and Workflows, each Read and write (the new key page button fills these in). Press Generate token and copy it (GitHub shows it once).']
+      ['Press the button above: GitHub opens its new key page with the name and the three permissions (Contents, Pull requests, Workflows: Read and write) already filled in.',
+        'Under Repository access pick Only select repositories, then pick ' + (String(repo).split('/').pop() || 'this project') + '. Expiration: GitHub picks 30 days; choose longer if you like. When it runs out, make a new one the same way and save it in Keys and vault.',
+        'Press Generate token at the bottom, copy the key (GitHub shows it once) and paste it below with a 2FA Auth Code.']
         .forEach((t) => how.append(el('li', '', t)));
       const k = el('input'); k.type = 'password'; k.placeholder = 'Paste the GitHub key'; k.autocomplete = 'off'; k.maxLength = 400;
       const c = codeBox();
@@ -378,12 +378,16 @@
         try { said = await invoke('mission_first_push', { code }); }
         catch (err) {
           // The key cannot see the repository: open the key part again with what to do, instead of a dead end.
+          // A key GitHub no longer takes (expired, deleted or mistyped) is the same way out.
+          if (/answered 401|Bad credentials|Authentication failed/.test(String(err))) { keyRedo = true; await githubPage(); status('GitHub did not take your saved key (expired, deleted or mistyped). Part 2 is open again: make a new key.', true); keyHelp(repo); return; }
           if (/does not show/.test(String(err))) { keyRedo = true; await githubPage(); status('Your GitHub key cannot see this repository yet. Part 2 is open again: make a new key that includes it.', true); keyHelp(repo); return; }
           // GitHub refuses workflow files from a key without the Workflows permission: same way out, its own words.
           if (/workflow` scope|without `workflow`/.test(String(err))) { keyRedo = 'workflows'; await githubPage(); status('Your GitHub key needs the Workflows permission. Part 2 is open again: make a new key that has it.', true); keyHelp(repo, 'workflows'); return; }
           throw err;
         }
         status(said); pose('thumb'); document.dispatchEvent(new Event('missions-changed'));
+        // The push also made the ready-for-ci label: GitHub settings step 1 is then done already.
+        if (/ready-for-ci label/.test(String(said)) && setsDone() < 1) setSets(1);
         // Waits a moment for GitHub to show the push, then redraws (the next part opens).
         await new Promise((r) => setTimeout(r, 1500)); githubPage();
       }));
@@ -394,10 +398,10 @@
 
   // PAGE 6: GitHub's four settings, one at a time: open the page, do what it says, then Done takes you to the next.
   const SETTINGS = [
-    { page: 'labels', title: 'A label for the checks', open: 'Open Labels', what: 'Press New label, name it ready-for-ci, press Create label.' },
+    { page: 'labels', title: 'A label for the checks', open: 'Open Labels', what: 'The checks run on GitHub when a pull request gets the ready-for-ci label. Type a 2FA Auth Code and press Make it for me; the app makes it with your GitHub key. (By hand instead: Open Labels, New label, name it ready-for-ci, Create label, then Done, next.)', label: true },
     { page: 'secrets', title: 'Your runner key', open: 'Open Secrets', what: 'Make the key below, copy it, then on GitHub press New repository secret, name it HARNESS_KEY, paste the key and press Add secret.', key: true },
     { page: 'variables', title: 'Your Admin\'s address', open: 'Open Variables', what: 'Only if your Admin has a web address: New repository variable, name it HARNESS_URL, paste the address. If your Admin runs on this computer only, skip this one (DreamSuite reports runs for you).', skip: true },
-    { page: 'branches', title: 'Protect main', open: 'Open Branches', what: 'Add classic branch protection rule, pattern main, tick Require status checks to pass, add harness-gate (it shows once a first check has run), press Create.' },
+    { page: 'branches', title: 'Protect main', open: 'Open Branches', what: 'Add classic branch protection rule, pattern main, tick Require a pull request before merging and Require status checks to pass, add harness-gate, press Create. If harness-gate is not in GitHub\'s list yet (it shows once a first check has run), create the rule without it now and add it after your first pull request\'s checks.' },
   ];
   // How many of the four settings are done on this computer (kept so a restart resumes at the right one).
   function setsDone() { try { return Math.min(SETTINGS.length, Number(localStorage.getItem('ds.wiz.sets') || 0)); } catch (e) { return 0; } }
@@ -418,6 +422,17 @@
       box.append(el('p', 'hint', x.what));
       const acts = el('div', 'wiz__row');
       acts.append(btn(x.open, 'ghost', () => invoke('mission_repo_page', { id: m.id, page: x.page }).catch((e) => status(String(e), true))));
+      if (x.label) {
+        // The label, made by the app with the vault's GitHub key (lib.rs mission_label_make).
+        const lc = codeBox();
+        const mk = btn('Make it for me', 'go', () => run(mk, 'Making it...', async () => {
+          const code = lc.input.value.trim(); lc.input.value = '';
+          if (!/^[0-9]{6}$/.test(code)) throw new Error('Type the 6-digit 2FA Auth Code first.');
+          const said = await invoke('mission_label_make', { code }); pose('thumb');
+          setSets(n + 1); await settingsPage(); status('Done: ' + said + '.');
+        }));
+        const lr = el('div', 'wiz__row'); lr.append(lc.label, mk); box.append(lr);
+      }
       if (x.key) {
         // The runner key: the app makes it on your Admin and shows it once to copy, with its own code.
         const kc = codeBox();
@@ -427,6 +442,9 @@
         const mk = btn('Make the key', 'go', () => run(mk, 'Making it (about 30 s)...', async () => {
           const code = kc.input.value.trim(); kc.input.value = '';
           shownKey.value = await invoke('admin_runner_key', { code }); shownKey.hidden = false; copy.hidden = false; kc.label.hidden = true; mk.hidden = true;
+          // Copied for the owner straight away, so the next press is Open Secrets and a paste.
+          try { await navigator.clipboard.writeText(shownKey.value); status('Made and copied. Press Open Secrets, then New repository secret, name it HARNESS_KEY, paste and press Add secret. The key is cleared from here in two minutes.'); }
+          catch (e) { status('Made. Press Copy, then Open Secrets. The key is cleared from here in two minutes.'); }
           // Shown once, then cleared from the page.
           setTimeout(() => { shownKey.value = ''; shownKey.hidden = true; copy.hidden = true; }, 120000);
         }));
@@ -435,8 +453,9 @@
       box.append(acts);
       const last = n === SETTINGS.length - 1;
       if (!last) {
-        acts.append(btn('Done, next', 'go', () => { setSets(n + 1); settingsPage(); }));
-        if (x.skip) acts.append(btn('Skip this one', 'ghost', () => { setSets(n + 1); settingsPage(); }));
+        // Variables is optional and most Admins run on this computer, so its skip is the main button.
+        if (x.skip) acts.append(btn('Skip this one (my Admin runs on this computer)', 'go', () => { setSets(n + 1); settingsPage(); }));
+        acts.append(btn(x.skip ? 'Done, I added it' : 'Done, next', x.skip || x.label ? 'ghost' : 'go', () => { setSets(n + 1); settingsPage(); }));
       } else {
         // The last one saves all four with one code, and the page closes out with Next.
         const fc = codeBox();
