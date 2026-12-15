@@ -5,6 +5,21 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-15",
+  "codename": "Next Up",
+  "base": "c08e5788239674de8a8994f106ada1d0dae7b257",
+  "sections": {
+   "Summary": "Work since 1.2.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Nothing yet.",
+   "How it was validated": "- Not yet: filled in with the release.",
+   "Quality check": "- Not yet: filled in with the release.",
+   "Known issues": "- Carried from 1.2.0 until fixed: see v1.2.0."
+  }
+ },
+ {
+  "file": "v1.2.0.md",
+  "version": "1.2.0",
+  "date": "2026-12-15",
   "codename": "Admin Suite",
   "base": "a6491d87c53b761d9a5c8c6f6037c8a96f821cae",
   "sections": {
