@@ -9,6 +9,7 @@
  *     "testFixes": [{ "title": "...", "why": "..." }],
  *     "actual": { "hours": 6.5, "with": "person|ai" } }   (optional: what the fixes from the last report really took)
  */
+import './browser-guard.mjs';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

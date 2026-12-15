@@ -1,6 +1,7 @@
 // harness/selftest/housekeep.mjs - R-16: a machine that runs checks cleans up on its own and says so before a disk
 // fills. Pure: fake listings and stats. Proves what it removes and, above all, what it never removes.
-import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue } from '../bin/housekeep.mjs';
+import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue, guestMount, hostFloors, guestDiskDrives, uncoveredDrives, commitVerdict } from '../bin/housekeep.mjs';
+import { parseCap, capCommand } from '../bin/mem-cap.mjs';
 import { cloudRefusal, parseArgs } from '../bin/precheck.mjs';
 import path from 'node:path';
 
@@ -39,6 +40,21 @@ export function housekeepSelftest(check) {
   check('housekeep: a drive under its floor is named with why', fl[1].below && /under the floor of 30 GB/.test(fl[1].why) && /%/.test(fl[1].why));
   check('housekeep: a drive that is not here is reported, not an alarm', fl[2].below === false && /not here/.test(fl[2].why));
   check('housekeep: compaction is due only past the slack', compactDue(77, 40, 20) && !compactDue(50, 40, 20) && !compactDue(null, 1));
+  check('host: a host path maps to its guest mount', guestMount('E:\\') === '/mnt/e' && guestMount('D:\\tmp\\h.json') === '/mnt/d/tmp/h.json' && guestMount('/x') === null);
+  const hf = hostFloors([{ path: 'E:\\', minFreeGB: 25 }, { path: 'Q:\\', minFreeGB: 1 }], { exists: (p) => p === '/mnt/e', statfs: (p) => (p === '/mnt/e' ? { bavail: 6e9, blocks: 2e12, bsize: 1 } : null) });
+  check('host: a host drive under its floor is seen from the guest, by its host name; an unmounted one is skipped', hf.length === 1 && hf[0].path === 'E:\\' && hf[0].below);
+  const reg = '    BasePath    REG_SZ    \\\\?\\E:\\WSL\\Ubuntu\r\n    BasePath    REG_EXPAND_SZ    C:\\Users\\u\\CI\\wsl\r\n';
+  check('host: the drives under WSL disks and the default swap are read', guestDiskDrives(reg, '', 'D:\\Temp').join() === 'C,D,E');
+  check('host: a swapFile in .wslconfig wins over the default', guestDiskDrives('', '[wsl2]\nSwapFile = "F:\\\\swap.vhdx"\n', 'C:\\T').join() === 'F');
+  check('host: a WSL disk drive with no floor is named', uncoveredDrives(['C', 'E'], [{ path: 'C:\\' }, { path: 'D:\\' }]).join() === 'E');
+  const at = new Date(1e12).toISOString();
+  const hi = commitVerdict({ at, commitGB: 52.1, limitGB: 56.1, top: [{ name: 'vmmemWSL', gb: 16 }] }, { now: 1e12 });
+  check('host: commit at or over the ceiling refuses and names the biggest', hi.below && /93%/.test(hi.why) && /vmmemWSL 16\.0 GB/.test(hi.why));
+  check('host: commit under the ceiling runs', commitVerdict({ at, commitGB: 37.8, limitGB: 56.1 }, { now: 1e12 }).below === false);
+  check('host: no reading or an old one is said, not a refusal', !commitVerdict(null).below && /not watched/.test(commitVerdict({ at, commitGB: 55, limitGB: 56 }, { now: 1e12 + 600000 }).why));
+  check('mem-cap: needs a size and a command', parseCap(['--gb', '8', '--', 'python3', 'x.py']).ok && !parseCap(['--', 'x']).ok && !parseCap(['--gb', '8']).ok);
+  const sd = capCommand(2, ['job'], (t) => t === 'systemd-scope'), pl = capCommand(2, ['job'], (t) => t === 'prlimit');
+  check('mem-cap: a systemd scope with no swap first, else an address-space limit, else nothing', sd[0] === 'systemd-run' && sd[1].includes('MemorySwapMax=0') && pl[0] === 'prlimit' && pl[1][0] === '--as=' + 2 * 1024 ** 3 && capCommand(2, ['job'], () => false) === null);
   check('local: a cloud precheck that reports needs a reason (R-1)', !!cloudRefusal('cloud', parseArgs([])));
   check('local: with --cloud-why it runs, and the owner\'s machine needs none', cloudRefusal('cloud', parseArgs(['--cloud-why', 'owner machine overloaded'])) === null && cloudRefusal('local', parseArgs([])) === null);
   check('local: a dry or --no-send run is not a precheck', cloudRefusal('cloud', parseArgs(['--dry'])) === null && cloudRefusal('cloud', parseArgs(['--no-send'])) === null);

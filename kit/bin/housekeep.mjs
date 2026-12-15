@@ -86,6 +86,55 @@ export function checkFloors(floors, statfs = (p) => fs.statfsSync(p)) {
   return out;
 }
 
+/** A host path as a Linux guest sees it: "E:\\" is "/mnt/e" and "D:\\tmp\\x.json" is "/mnt/d/tmp/x.json" (WSL mounts the
+ * host's drives there). Not a drive path: null. */
+export const guestMount = (p, mnt = '/mnt') => {
+  const m = /^([A-Za-z]):[\\/]*(.*)$/.exec(String(p));
+  if (!m) return null;
+  const rest = m[2].replace(/\\/g, '/').replace(/\/+$/, '');
+  return mnt + '/' + m[1].toLowerCase() + (rest ? '/' + rest : '');
+};
+
+/** The host's floors, checked from inside its Linux guest. The guest's whole disk is one file on a host drive, so the
+ * guest's own free space says nothing about that drive filling. Only drives the guest can see are checked; each
+ * result keeps the host's name for the drive. */
+export function hostFloors(floors, { mnt = '/mnt', exists = (p) => fs.existsSync(p), statfs } = {}) {
+  const seen = (floors || []).map((f) => ({ ...f, host: f.path, path: guestMount(f.path, mnt) })).filter((f) => f.path && exists(f.path));
+  return checkFloors(seen, statfs).map((r, i) => ({ ...r, path: seen[i].host }));
+}
+
+/** The host drives that hold a guest's disks and its swap: from the text of `reg query HKCU\\Software\\Microsoft\\Windows\\
+ * CurrentVersion\\Lxss /s` (each distribution's BasePath) and of %USERPROFILE%\\.wslconfig (swapFile; unset, the swap is
+ * %Temp%\\swap.vhdx, per Microsoft's wsl-config page). Upper-case letters, sorted. */
+export function guestDiskDrives(regText = '', wslconfig = '', temp = '') {
+  const out = new Set();
+  const letter = (p) => { const d = /^(?:\\\\\?\\)?["']?([A-Za-z]):/.exec(String(p).trim()); return d ? d[1].toUpperCase() : null; };
+  for (const m of String(regText).matchAll(/^\s*BasePath\s+REG_\w+\s+(.+?)\s*$/gim)) { const d = letter(m[1]); if (d) out.add(d); }
+  const sw = /^\s*swapfile\s*=\s*(.+?)\s*$/im.exec(String(wslconfig));
+  const swap = sw ? letter(sw[1]) : letter(temp);
+  if (swap) out.add(swap);
+  return [...out].sort();
+}
+
+/** The drives in `drives` that no floor covers: a guest disk there could fill its drive unseen. */
+export const uncoveredDrives = (drives, floors) => drives.filter((d) => !(floors || []).some((f) => String(f.path).toUpperCase().startsWith(d + ':')));
+
+/** The host's memory as its watcher last wrote it ({ at, commitGB, limitGB, top: [{ name, pid, gb }] }), judged before a
+ * run starts. A guest that grows into a host near its commit limit can take every guest down at once, so a run never
+ * starts with the host's commit charge at or above `ceiling` of its limit. No reading, or one older than `maxAgeMs`,
+ * is not a refusal (the host may not watch), but it is said. */
+export function commitVerdict(state, { ceiling = 0.85, now = Date.now(), maxAgeMs = 180000 } = {}) {
+  if (!state || !state.limitGB) return { path: 'host memory', below: false, why: 'not watched (no host reading)' };
+  const age = now - Date.parse(state.at);
+  if (!(age <= maxAgeMs)) return { path: 'host memory', below: false, why: 'not watched (last reading ' + Math.round(age / 1000) + ' s old)' };
+  const share = state.commitGB / state.limitGB;
+  const top = (state.top || []).slice(0, 5).map((t) => t.name + ' ' + Number(t.gb).toFixed(1) + ' GB').join(', ');
+  const line = state.commitGB.toFixed(1) + ' of ' + state.limitGB.toFixed(1) + ' GB committed (' + Math.round(100 * share) + '%)';
+  return share >= ceiling
+    ? { path: 'host memory', below: true, share, why: line + ', at or over the ceiling of ' + Math.round(100 * ceiling) + '%' + (top ? '; most: ' + top : '') }
+    : { path: 'host memory', below: false, share, why: line };
+}
+
 /** A virtual disk worth compacting: its file is more than `slackGB` bigger than what is used inside it. */
 export const compactDue = (fileGB, usedGB, slackGB = 20) => fileGB != null && usedGB != null && fileGB - usedGB > slackGB;
 

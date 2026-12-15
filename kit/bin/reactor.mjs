@@ -260,12 +260,16 @@ const BLOCKS = ['REFUSE', 'ASK', 'STEP', 'ERROR'];
  * outputs that would hold a change (REFUSE, ASK, STEP, ERROR) go as ONE line appended to the day's file in `dir`
  * (reactor-shadow-YYYY-MM-DD.jsonl: appended, never rewritten), and day files older than `keepDays` are removed in the
  * same call. NEVER THROWS and never blocks: any fault, or a run past its cap, is recorded and said in one line.
- * extraFacts(gitFacts) may add the project's own facts; it runs inside the cap. Returns { line, record }.
+ * extraFacts(gitFacts) may add the project's own facts; it runs inside the cap.
+ * PHASE 3, THE HARD STOPS: `enforce` lists the REFUSE rows a person has made hard stops (each by name, after the shadow).
+ * When one fires, the record says `stopped` and the answer's `stops` holds it with its text, and the caller fails the step.
+ * Fail-open on the engine itself: a run that was skipped (slow, a git fault) stops nothing. Returns { line, record, stops }.
  */
-export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/main', dir, keepDays = 30, capMs = 2000, extraFacts = null, now = Date.now } = {}) {
+export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/main', dir, keepDays = 30, capMs = 2000, extraFacts = null, now = Date.now, enforce = [] } = {}) {
   const t0 = now();
   const at = new Date(t0).toISOString();
   let record = { at, ms: 0 };
+  let stops = [];
   try {
     gitTimeout = capMs;
     const tables = spec || JSON.parse(fs.readFileSync(specPath, 'utf8'));
@@ -277,11 +281,14 @@ export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/mai
     const result = evaluate(tables, { ...g, ...extra });
     record.would = result.outputs.filter((o) => BLOCKS.includes(o.kind)).map((o) => ({ kind: o.kind, table: o.table, row: o.row || null, rule: o.rule || null }));
     record.read = result.outputs.filter((o) => o.kind === 'READ').length;
+    stops = result.outputs.filter((o) => o.kind === 'REFUSE' && o.row && enforce.includes(o.row)).map((o) => ({ row: o.row, rule: o.rule || null, text: o.text || '' }));
+    if (stops.length) record.stopped = stops.map((o) => o.row);
   } catch (err) {
     record.skipped = err && (err.slow || err.code === 'ETIMEDOUT' || err.signal === 'SIGTERM') ? 'slow' : String((err && err.message) || err).split('\n')[0].slice(0, 160);
   } finally { gitTimeout = 0; }
   record.ms = now() - t0;
   if (record.ms > capMs && !record.skipped) { record.skipped = 'slow'; delete record.would; }
+  if (record.skipped) { stops = []; delete record.stopped; }
   let wrote = '';
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -290,7 +297,8 @@ export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/mai
     for (const f of fs.readdirSync(dir)) { const m = SHADOW_FILE.exec(f); if (m && m[1] < cutoff) fs.rmSync(path.join(dir, f), { force: true }); }
   } catch (err) { wrote = '; not recorded: ' + String((err && err.message) || err).split('\n')[0].slice(0, 120); }
   const what = record.skipped ? 'shadow skipped: ' + record.skipped : (record.would.length ? 'would hold this change on ' + record.would.map((w) => w.kind + ' ' + (w.row || w.table)).join(', ') : 'would hold nothing');
-  return { line: '[reactor] ' + what + ' (' + record.ms + ' ms; recorded, never enforced)' + wrote, record };
+  const held = stops.length ? ', STOPPED on ' + stops.map((o) => o.row + (o.rule ? ' [' + o.rule + ']' : '')).join(', ') : (enforce.length ? ', nothing stopped' : ', never enforced');
+  return { line: '[reactor] ' + what + ' (' + record.ms + ' ms; recorded' + held + ')' + wrote, record, stops };
 }
 
 /** The shadow's tally over `dir`: runs, skipped, and per row how often it would have held a change, and on how many branches. */
@@ -327,10 +335,13 @@ export async function main(argv = process.argv.slice(2), extraFacts = {}) {
     return 0;
   }
   if (cmd === 'shadow') {
-    // never fails its caller: the shadow records, it does not judge (exit 0 whatever happens)
+    // records always; fails its caller only on a row named in --enforce (a hard stop a person chose), never on its own fault
     try {
-      const out = shadow({ specPath: tablesPath, base: arg('--base') || 'origin/main', dir: arg('--dir') || '.reactor-shadow', keepDays: Number(arg('--keep-days')) || 30, capMs: Number(arg('--cap-ms')) || 2000 });
+      const enforce = (arg('--enforce') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const out = shadow({ specPath: tablesPath, base: arg('--base') || 'origin/main', dir: arg('--dir') || '.reactor-shadow', keepDays: Number(arg('--keep-days')) || 30, capMs: Number(arg('--cap-ms')) || 2000, enforce });
       console.log(out.line);
+      for (const o of out.stops) console.log('  STOP ' + o.row + (o.rule ? ' [' + o.rule + ']' : '') + ': ' + o.text);
+      return out.stops.length ? 1 : 0;
     } catch (err) { console.log('[reactor] shadow skipped: ' + String((err && err.message) || err).split('\n')[0]); }
     return 0;
   }

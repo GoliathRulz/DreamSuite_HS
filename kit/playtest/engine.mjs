@@ -26,6 +26,7 @@
 //   record   game.shot(name)      a JPEG of the screen into the run's pictures (at most maxShots)
 //            game.problems        what went wrong on its own: script errors, files that failed, a 500, a dialog the
 //                                 page opened, a new window, a request to another site
+import '../bin/browser-guard.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';

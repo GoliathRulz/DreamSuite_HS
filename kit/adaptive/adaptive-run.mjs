@@ -16,6 +16,7 @@
  * It needs Node 18+ and Playwright's Chromium:  npm i -D playwright  and  npx playwright install chromium
  * (or PLAYWRIGHT_MODULE=<path to playwright>, CHROMIUM_PATH=<a Chrome or Chromium binary>).
  */
+import './browser-guard.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
