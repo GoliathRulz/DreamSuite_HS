@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-code-record-export"
+description = "Enables the code_record_export command without any pre-configured scope."
+commands.allow = ["code_record_export"]
+
+[[permission]]
+identifier = "deny-code-record-export"
+description = "Denies the code_record_export command without any pre-configured scope."
+commands.deny = ["code_record_export"]

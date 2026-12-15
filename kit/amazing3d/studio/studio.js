@@ -23,6 +23,7 @@
   const WORKSPACES = [
     { id: 'library', name: 'Library', tip: 'Find a piece, see it in 3D and read its facts.' },
     { id: 'build', name: 'Build', tip: 'Shape it: body sliders, face and skin; brushes and water on a land; physics on an object or machine.' },
+    { id: 'rig', name: 'Rig', tip: 'Rig the open piece: its skeleton, the mirror check, added bones in plain words, fingers, skin weights and moves.' },
     { id: 'author', name: 'Author', tip: 'Edit a working copy: parts, transforms, materials, vertices and new actions. The Original never changes.' },
     { id: 'animate', name: 'Animate', tip: 'Play every move, give it sound and effects, check clothes in motion, then author new ones.' },
     { id: 'fit', name: 'Fit to Art', tip: 'The self-run: up to five tries against the art, then help.' },
@@ -69,6 +70,8 @@
   animate.append(h('p', null, 'Play every move of the open piece below the view: its walks, its waiting moves, its attacks and the twelve test moves that check a new skeleton for glitches. Clothes are checked in every move.'));
   const anRow = h('div', 'a3s-row'); const author = h('button', null, 'Author a working copy'); author.type = 'button'; author.addEventListener('click', () => authorCopy()); anRow.appendChild(author); animate.appendChild(anRow);
   animate.append(h('p', null, 'The Author workspace opens a working copy of the open piece with its own timeline, keys and rig, and never changes the library.'));
+
+  panel('rig', 'Rig');
 
   const fit = panel('fit', 'Fit to Art');
   const fitPiece = h('p'); const fitStages = h('ul'); const fitCmd = h('code', 'a3s-cmd'); const fitRow = h('div', 'a3s-row'); const fitCopy = h('button', null, 'Copy the command'); fitCopy.type = 'button'; fitRow.appendChild(fitCopy);
@@ -169,7 +172,7 @@
       .then(() => { say.textContent = 'Copied.'; }, () => { say.textContent = 'Select the text and copy it by hand.'; });
   }
 
-  const PANES = [['.a3d-lib', 'Library'], ['.a3d-insp', 'Inspector'], ['.a3d-moves', 'Moves'], ['.a3d-sfx', 'Sound and FX'],
+  const PANES = [['.a3d-lib', 'Library'], ['.a3d-insp', 'Inspector'], ['.a3d-moves', 'Moves'], ['.a3d-sfx', 'Sound and FX'], ['.a3s-panel[data-ws="rig"]', 'Rig'],
     ['.a3s-panel[data-ws="fit"]', 'Fit to Art'], ['.a3s-panel[data-ws="versions"]', 'Versions'], ['#queue', 'Request queue'],
     ['#aishare', 'AI and Blender use'], ['#pic', 'From a picture']];
   const canPop = typeof global.open === 'function' && !global.matchMedia('(pointer: coarse)').matches;
@@ -274,7 +277,7 @@
   const STEPS = [
     { at: app('.a3m-menus, .a3m-sheet-btn', null), title: 'The menus', text: 'File, Edit, View, Model, Animate, Queue, Window and Help hold every command, with its key beside it. View, Toolbars shows or hides each toolbar; on a phone, Menu holds them all.' },
     { at: app('.a3m-kind', kinds), title: 'Pick the kind of work', text: 'Characters, Objects, Complex Machines or Landscapes. Each opens its own shelf and its own tools.' },
-    { at: () => tabs, title: 'One workspace at a time', text: 'Library, Build, Author, Animate, Fit to Art, Versions, Queue and From a picture. Each shows only what that work needs.' },
+    { at: () => tabs, title: 'One workspace at a time', text: 'Library, Build, Rig, Author, Animate, Fit to Art, Versions, Queue and From a picture. Each shows only what that work needs.' },
     { at: () => main.querySelector('.a3d-lib'), ws: 'library', title: 'The library', text: 'Search names, tags and notes. Pick a piece and it opens in the view.' },
     { at: () => main.querySelector('.a3d-stage'), ws: 'library', title: 'The view', text: 'Drag to turn, right-drag or two fingers to move, scroll or pinch to zoom. The buttons on the view do the same; the one at its top left shows the view alone, full screen.' },
     { at: () => fit, ws: 'fit', title: 'Fit to Art', text: 'Amazing3D fixes a model on its own: up to five tries against the art, then it asks for help.' },

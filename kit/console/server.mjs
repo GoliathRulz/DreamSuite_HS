@@ -33,6 +33,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as A from './auth.mjs';
 import * as B from './book.mjs';
+import * as SP from './speed.mjs';
+import * as FL from './flow.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, 'public');
@@ -89,6 +91,7 @@ export function createConsole(opts) {
   const log = typeof o.log === 'function' ? o.log : (line) => console.log(line);
   const project = B.text(o.project || '', 80);
   const branch = String(o.branch || 'main');
+  const limits = SP.limitsOf(o.speed).limits;   // harness.config.json "speed" (LESSONS.md P-40)
   const trustProxy = o.trustProxy === true;
   const file = path.join(o.dir, BOOK_FILE);
   const mapFile = path.join(o.dir, MAP_FILE);
@@ -254,6 +257,8 @@ export function createConsole(opts) {
         return json(req, res, 200, { ok: true, gz: m.gz, at: m.at, run: m.run });
       } catch (err) { return fail(req, res, 404, 'no-map'); }
     }
+    // the Flow log's force list (LESSONS.md P-42): what every precheck must run now; a read, like the map
+    if (pathname === '/api/harness/flow' && req.method === 'GET') return json(req, res, 200, { ok: true, force: FL.flowLog(book.runs, now(), branch).force });
     if (req.method !== 'POST') return fail(req, res, 405, 'method', { Allow: 'POST' });
     if (overRate(key)) return fail(req, res, 429, 'rate');
     const body = await readBody(req, pathname === '/api/harness/map' ? MAX_MAP_BODY : MAX_RUN_BODY);
@@ -393,9 +398,13 @@ export function createConsole(opts) {
       const list = B.builds(runs, book.deploys, t, branch);
       let map = null;
       try { const m = JSON.parse(fs.readFileSync(mapFile, 'utf8')); map = { at: m.at, run: m.run, suites: m.suites, keys: m.keys }; } catch (err) { map = null; }
+      const sp = SP.speed(runs, list, t, limits, branch);
+      const flow = FL.flowLog(runs, t, branch);
+      const needs = B.insights(runs, list, st, book.keys, t).concat(sp.needs, FL.flowNeeds(flow, t));
+      delete sp.needs;
       return json(req, res, 200, {
         ok: true, project, branch, at: new Date(t).toISOString(),
-        builds: list, stats: st, needs: B.insights(runs, list, st, book.keys, t),
+        builds: list, stats: st, needs, speed: sp, flow, letThrough: SP.letThrough(runs, list, t, branch).slice(0, 30),
         runs: runs.slice(-300).reverse().map(B.summary),
         keys: book.keys.map(keyView), deploys: book.deploys.slice(-20).reverse(), map,
       });
@@ -464,7 +473,7 @@ export function createConsole(opts) {
 }
 
 function readProject(root) {
-  try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main' }; } catch (err) { return { project: '', branch: 'main' }; }
+  try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main', speed: c.speed || null }; } catch (err) { return { project: '', branch: 'main', speed: null }; }
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -480,8 +489,8 @@ if (isMain) {
     console.log('[console] the owner\'s sign-in is forgotten; runs and runner keys stay. Start the console for a new setup code.');
     process.exit(0);
   }
-  const { project, branch } = readProject(root);
-  const app = createConsole({ dir, project, branch, trustProxy: process.env.HARNESS_TRUST_PROXY === '1' });
+  const { project, branch, speed } = readProject(root);
+  const app = createConsole({ dir, project, branch, speed, trustProxy: process.env.HARNESS_TRUST_PROXY === '1' });
   const port = Number(process.env.HARNESS_CONSOLE_PORT || 8787);
   const host = process.env.HARNESS_CONSOLE_HOST || '127.0.0.1';
   const server = http.createServer((req, res) => {

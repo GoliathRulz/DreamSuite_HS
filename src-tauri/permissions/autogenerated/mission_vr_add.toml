@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-vr-add"
+description = "Enables the mission_vr_add command without any pre-configured scope."
+commands.allow = ["mission_vr_add"]
+
+[[permission]]
+identifier = "deny-mission-vr-add"
+description = "Denies the mission_vr_add command without any pre-configured scope."
+commands.deny = ["mission_vr_add"]

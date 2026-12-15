@@ -47,6 +47,42 @@ a file, an argument you type or a chat, and it stops working after an hour. Runn
 the registration, brings the packages and the browser up to date and writes a new stamp. A new `RUNNER_VERSION` and
 hash move it to a newer runner app.
 
+## A runner on your Windows PC (WSL)
+
+`runner/wsl-runner-setup.sh` puts the same Ubuntu runner inside a WSL distro made for it alone on a Windows PC, the
+way this kit's home project runs its gate on its owner's PC. Use it for a **private** repository only: GitHub warns
+that a self-hosted runner on a public repository can run a stranger's pull request on your machine.
+
+1. WSL: `wsl --version` in PowerShell. If it does not answer, run `wsl --install --no-distribution` in PowerShell as
+   administrator and restart.
+2. A distro of its own, on the drive you pick (Canonical's Ubuntu 24.04 WSL image, checked against its SHA256SUMS
+   file from the same folder):
+
+   ```powershell
+   curl.exe -L -o ubuntu.rootfs.tar.gz https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-24.04lts.rootfs.tar.gz
+   curl.exe -L -o SHA256SUMS https://cloud-images.ubuntu.com/wsl/releases/24.04/current/SHA256SUMS
+   (Get-FileHash .\ubuntu.rootfs.tar.gz -Algorithm SHA256).Hash.ToLower()
+   Select-String "amd64-24.04lts.rootfs" .\SHA256SUMS
+   wsl --import Harness-CI D:\Harness-CI\wsl .\ubuntu.rootfs.tar.gz --version 2
+   ```
+
+   The two hash lines must show the same 64 characters before the import.
+3. Run the script in it as root, with the same settings as above (`REPO_URL`, `RUNNER_VERSION`, `RUNNER_SHA256` from
+   the **Linux x64** download, `RUNNER_NAME`, `RUNNER_LABELS`, `IMAGE_OS`, `INSTALL_CHROME`):
+
+   ```powershell
+   wsl -d Harness-CI -u root -- env REPO_URL=https://github.com/<owner>/<repo> RUNNER_VERSION=<x.y.z> RUNNER_SHA256=<hash> RUNNER_NAME=<name> RUNNER_LABELS=harness bash /mnt/d/<project>/harness/runner/wsl-runner-setup.sh
+   ```
+
+   The first run writes the distro's settings and stops with `RESTART NEEDED`: run `wsl --terminate Harness-CI` and
+   the same line again. The token is read from standard input (typed hidden, or piped in by a program) and given to
+   GitHub's `config.sh` through its `ACTIONS_RUNNER_INPUT_TOKEN` variable, never its command line.
+4. The distro's settings keep the runner's user out of the Windows drives (they are root's only) and turn interop
+   off, so a job cannot start a Windows program. WSL stops an idle distro, so keep one `wsl -d Harness-CI` session
+   open while the runner should take jobs.
+5. Set the repository variable `HARNESS_RUNNER` to `own` and the gate's `runs-on` asks for `self-hosted`, `linux`,
+   `x64`, `harness`.
+
 ## Two runners, one gate
 
 Give both machines a label in common and ask for it in `runs-on`: GitHub hands each job to an idle runner whose labels

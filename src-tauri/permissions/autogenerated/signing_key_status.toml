@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-signing-key-status"
+description = "Enables the signing_key_status command without any pre-configured scope."
+commands.allow = ["signing_key_status"]
+
+[[permission]]
+identifier = "deny-signing-key-status"
+description = "Denies the signing_key_status command without any pre-configured scope."
+commands.deny = ["signing_key_status"]

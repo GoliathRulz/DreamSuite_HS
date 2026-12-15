@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-a3d-open"
+description = "Enables the a3d_open command without any pre-configured scope."
+commands.allow = ["a3d_open"]
+
+[[permission]]
+identifier = "deny-a3d-open"
+description = "Denies the a3d_open command without any pre-configured scope."
+commands.deny = ["a3d_open"]

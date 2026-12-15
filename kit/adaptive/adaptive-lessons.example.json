@@ -1,0 +1,64 @@
+{
+  "about": "The Adaptive Framework's lessons file: what earlier runs taught this game's test. Copy it to adaptive-lessons.json beside your config. Each lesson says what happened, why, the fix and what holds it now; a lesson with an 'apply' block changes every later run by itself. Apply keys: addDevices (device ids from devices.json), fonts ('wide'), reduceMotion (true), transitions (true), cycles (a number), scan (scan options, merged), accept (findings accepted with a reason and an 'until' date). The four lessons below are EXAMPLES that show the shape (the kinds of fault this framework was built from, not your game's history): delete them and write your own. Never delete a real lesson: mark it 'retired' with the date and the reason. Produced by the Harness Kit.",
+  "lessons": [
+    {
+      "id": "EXAMPLE-1",
+      "date": "YYYY-MM-DD",
+      "title": "A line fitted only in the test machine's font",
+      "happened": "The scan passed the shop list on every device; on a real phone, in its own font, the price ran under the Buy button.",
+      "cause": "The test machine's font and the phone's are different widths, so a line that only just fitted in one did not fit in the other.",
+      "fix": "The price wraps under the name instead of sharing its line.",
+      "heldBy": "Every run now measures in a second, wider font as well, so a line that only just fits is caught.",
+      "apply": {
+        "fonts": "wide"
+      }
+    },
+    {
+      "id": "EXAMPLE-2",
+      "date": "YYYY-MM-DD",
+      "title": "The shortest sideways phone was not in the core matrix",
+      "happened": "Safari's toolbars took the height on a sideways phone and the results sheet's Continue button went below the screen.",
+      "cause": "The core matrix had no sideways phone shorter than 360 px; with its bars a sideways iPhone gives about 320.",
+      "fix": "The sheet scrolls inside itself with its buttons kept in a bar under it.",
+      "heldBy": "The core run includes the short sideways shapes.",
+      "apply": {
+        "addDevices": [
+          "iphone-14-bars",
+          "phone-shortest"
+        ]
+      }
+    },
+    {
+      "id": "EXAMPLE-3",
+      "date": "YYYY-MM-DD",
+      "title": "A turn mid-match lost the selected card",
+      "happened": "Turning the phone during a match cleared the card the player had picked.",
+      "cause": "The layout code rebuilt the hand on resize instead of moving it.",
+      "fix": "Resize lays the hand out again and keeps the selection; a drag in progress is cancelled safely.",
+      "heldBy": "Every run turns the phone and back three times on the match screen and compares the fingerprint.",
+      "apply": {
+        "transitions": true,
+        "cycles": 3
+      }
+    },
+    {
+      "id": "EXAMPLE-4",
+      "date": "YYYY-MM-DD",
+      "title": "The legal line under the store button is a decision, not a fault",
+      "happened": "AF-TEXT flagged the 12 px store notice on every run, hiding new findings in the noise.",
+      "cause": "The platform asks for that line; the same words sit at 18 px on the About screen.",
+      "fix": "Accepted with a reason and a date, so it is decided again then.",
+      "heldBy": "The acceptance below; it counts again after the date.",
+      "apply": {
+        "accept": [
+          {
+            "rule": "AF-TEXT",
+            "key": "small.legal",
+            "reason": "required by the store; repeated at 18 px on About",
+            "until": "2027-05-01"
+          }
+        ]
+      }
+    }
+  ]
+}

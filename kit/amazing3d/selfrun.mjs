@@ -110,9 +110,9 @@ export const STAGES = {
       const dir = path.dirname(path.resolve(file));
       const views = Object.values(recipe.views).map((v) => path.join(dir, v));
       for (const f of views) if (!fs.existsSync(f)) throw new Error('the recipe names a view that is not there: ' + f);
-      const tools = new Set(recipe.steps.map((step) => step.tool));
-      if (!tools.has('layover')) throw new Error('the recipe has no layover step: a build the loop cannot score is not a try');
-      const has = (tool, flag, value) => recipe.steps.some((step) => step.tool === tool && (step.args || []).some((a, i, all) => a === flag && (value === true || all[i + 1] === String(value))));
+      const tools = new Set(recipe.steps.map(stepName));
+      if (!recipe.steps.some(isLayover)) throw new Error('the recipe has no layover step: a build the loop cannot score is not a try');
+      const has = (tool, flag, value) => recipe.steps.some((step) => stepName(step) === tool && (step.args || []).some((a, i, all) => a === flag && (value === true || all[i + 1] === String(value))));
       const fits = (settings) => Object.fromEntries(Object.entries(settings).filter(([tool]) => tools.has(tool))
         .map(([tool, flags]) => [tool, Object.fromEntries(Object.entries(flags).filter(([flag, value]) => !has(tool, flag, value)))])
         .filter(([, flags]) => Object.keys(flags).length));
@@ -123,7 +123,7 @@ export const STAGES = {
         if (step.script) inputs.push(path.join(dir, step.script));
         for (const arg of step.args || []) if (/^\{recipe\}\//.test(arg)) inputs.push(path.join(dir, arg.slice(9)));
       }
-      return { recipe: file, tools, fits, built: new Set(), sources: ['recipe:' + file, ...views.map((v) => 'art:' + v), ...inputs.filter((f) => fs.existsSync(f)).map((f) => 'input:' + f)], start: null, cache: new Map() };
+      return { recipe: file, family: recipe.family, tools, fits, built: new Set(), sources: ['recipe:' + file, ...views.map((v) => 'art:' + v), ...inputs.filter((f) => fs.existsSync(f)).map((f) => 'input:' + f)], start: null, cache: new Map() };
     },
     strategies: [
       {},
@@ -154,7 +154,7 @@ export const STAGES = {
       }
       if (!run.glb || !fs.existsSync(run.glb) || !run.layoverReport) throw Object.assign(new Error('the recipe made no game file or no layover report'), { retry: true });
       const bytes = fs.readFileSync(run.glb);
-      prepared.cache.set(sha(bytes), { report: run.layoverReport, run: run.summary });
+      prepared.cache.set(sha(bytes), { report: run.layoverReport, run: run.summary, settings: tries });
       return { main: bytes };
     },
     async measure(files, ctx, prepared) {
@@ -201,6 +201,69 @@ export function kitLod(kit) {
   };
 }
 
+export const stepName = (step) => (step.tool === 'kit' ? step.name || path.basename(String(step.script || ''), '.py') : step.tool);
+const isLayover = (step) => step.tool === 'layover' || (step.tool === 'kit' && /(^|\/)layover\.py$/.test(String(step.script || '')));
+
+export function recipeChain(recipe) {
+  return recipe.steps.map((step) => (step.tool === 'kit' ? 'kit:' + step.script : step.tool)).join(' > ');
+}
+
+export function withSettings(recipe, settings = {}) {
+  const out = JSON.parse(JSON.stringify(recipe));
+  for (const step of out.steps) {
+    const flags = settings[stepName(step)];
+    if (!flags) continue;
+    const args = [...(step.args || [])];
+    for (const [flag, value] of Object.entries(flags)) {
+      for (let i = args.length - 1; i >= 0; i--) if (args[i] === flag) args.splice(i, i + 1 < args.length && !/^--\D/.test(args[i + 1]) ? 2 : 1);
+      if (value === null) continue;
+      args.push(...(value === true ? [flag] : [flag, typeof value === 'string' ? value : JSON.stringify(value)]));
+    }
+    step.args = args;
+  }
+  return out;
+}
+
+export function recipeNeeds(recipe) {
+  const needs = new Set();
+  for (const step of recipe.steps) {
+    if (step.spec) needs.add(step.spec);
+    if (step.script && step.tool === 'run') needs.add(step.script);
+    for (const arg of step.args || []) for (const m of String(arg).matchAll(/\{recipe\}\/([^\s'"]+)/g)) needs.add(m[1]);
+  }
+  return [...needs].sort();
+}
+
+export function recipeEntry(recipe, { family, piece, source, scores = null, passed = false }) {
+  const { views, start, ...rest } = recipe;
+  return { kind: 'recipe', stage: 'build', family: family || recipe.family || 'any', piece: piece || recipe.piece, passed, scores, source, chain: recipeChain(recipe), needs: recipeNeeds(recipe), start: Object.keys(start || {}), recipe: rest };
+}
+
+export function recipesFor(book, family) {
+  const chains = new Map();
+  for (const r of book) if (r.kind === 'recipe' && r.family === family) {
+    if (!chains.has(r.chain)) chains.set(r.chain, { chain: r.chain, passedBy: new Set(), latest: null, best: -Infinity });
+    const c = chains.get(r.chain);
+    if (r.passed) c.passedBy.add(r.piece);
+    const score = r.scores?.mean ?? (r.passed ? 1 : 0);
+    if (!c.latest || (r.passed && !c.latest.passed) || (r.passed === c.latest.passed && score >= c.best)) { c.latest = r; c.best = score; }
+  }
+  return [...chains.values()].sort((a, b) => b.passedBy.size - a.passedBy.size || b.best - a.best)
+    .map((c) => ({ ...c.latest, learned: c.passedBy.size >= 2 ? 'promoted' : c.passedBy.size ? 'passed once' : 'by hand, not passed' }));
+}
+
+export function draftRecipe(book, family, { piece, views, start = {}, turns, height }) {
+  const best = recipesFor(book, family)[0];
+  if (!best) throw new Error('the recipe book has no recipe for the family ' + family + ': build one by hand and teach it (--learn)');
+  const swap = (x) => (typeof x === 'string' ? x.split(best.piece).join(piece) : x);
+  const steps = best.recipe.steps.map((step) => ({ ...JSON.parse(JSON.stringify(step)), ...(step.args ? { args: step.args.map(swap) } : {}) }));
+  const recipe = { ...JSON.parse(JSON.stringify(best.recipe)), steps, piece, family, views, start, notes: 'Drafted by amazing3d-selfrun --draft from ' + best.piece + ' (' + best.learned + ', chain ' + best.chain + '). Give this model its own files under needs before the build stage runs it.' };
+  if (turns) recipe.turns = turns; else delete recipe.turns;
+  if (height) recipe.height = height;
+  const missingStart = best.start.filter((k) => !start[k]);
+  return { recipe, from: { piece: best.piece, learned: best.learned, chain: best.chain }, needs: recipeNeeds(recipe), missingStart };
+}
+
 export function readRecipe(file) {
   if (!file || !fs.existsSync(file)) throw new Error('give the build recipe (--recipe recipe.json): not found: ' + file);
   const recipe = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -222,7 +285,8 @@ export function kitRecipe(kit, python, dir) {
     const runFile = path.join(work, 'recipe-run.json');
     if (!fs.existsSync(runFile)) return { verdict: 'failed', steps: [{ tool: 'recipe.py', exit: 1, tail: 'no recipe-run.json (the runner did not start: check AMAZING3D_PYTHON has bpy)' }] };
     const run = JSON.parse(fs.readFileSync(runFile, 'utf8'));
-    const lay = run.steps.find((step) => step.tool === 'layover' && step.layover);
+    const lay = run.steps.find((step) => step.tool === 'layover' && step.layover) || run.steps.find((step) => step.tool === 'kit' && step.reports?.layover && /layover/.test(step.cmd || ''));
+    if (lay && !lay.layover) lay.layover = lay.reports.layover;
     let glb = null;
     if (run.glb && fs.existsSync(run.glb)) { glb = path.join(work, path.basename(run.glb)); fs.copyFileSync(run.glb, glb); }
     for (const entry of fs.readdirSync(work, { withFileTypes: true })) {
@@ -246,7 +310,7 @@ const append = (file, record) => fs.appendFileSync(file, JSON.stringify({ at: ne
 
 export function learnedOrder(book, stage, family) {
   const pieces = new Map();
-  for (const r of book) if (r.stage === stage && r.family === family) {
+  for (const r of book) if (r.kind !== 'recipe' && r.stage === stage && r.family === family) {
     const key = settingsKey(r.settings);
     if (!pieces.has(key)) pieces.set(key, { settings: r.settings, pieces: new Set() });
     pieces.get(key).pieces.add(r.piece);
@@ -421,6 +485,7 @@ export async function selfRun(options) {
         best = { files, raw: m.raw, score: m.score, attempt: counted, fails: [] };
         append(ledgerFile, { event: 'pass', best: { attempt: counted, files: Object.values(files).map((f) => path.basename(f)), score: m.score }, attempts: counted });
         append(bookFile, { stage: stageName, family, piece, settings: plain, attempts: counted, source: sourceKey });
+        if (stageName === 'build') append(bookFile, recipeEntry(withSettings(readRecipe(prepared.recipe), plain), { family, piece, source: 'loop', passed: true, scores: { mean: prepared.cache.get(candidate)?.report?.mean ?? null } }));
         const wip = options.wip || process.env.AMAZING3D_WIP;
         const shown = wip ? toWip(wip, piece, stageName, files, 'Self-run ' + stageName + ', attempt ' + counted) : null;
         return { verdict: 'pass', attempts: counted, best, ledger: ledgerFile, wip: shown };
@@ -444,12 +509,41 @@ function escalate(dir, ledgerFile, { piece, stage, best, counted, reason }) {
   return { verdict: 'escalate', attempts: counted, best, ledger: ledgerFile, escalation };
 }
 
+export function recipeBookCommand(args) {
+  const work = path.resolve(args.work || process.env.AMAZING3D_WORK || path.join(root, '../.harness/amazing3d-selfrun'));
+  const bookFile = path.join(work, 'learned.jsonl');
+  if (args.learn) {
+    const recipe = readRecipe(args.learn);
+    const run = args.run && fs.existsSync(args.run) ? JSON.parse(fs.readFileSync(args.run, 'utf8')) : null;
+    const passed = !!run && run.verdict === 'built';
+    const entry = recipeEntry(withSettings(recipe, run?.settings || {}), { family: args.family, source: 'hand: ' + path.basename(path.dirname(path.resolve(args.learn))), passed, scores: run?.layover ? { mean: run.layover.mean } : null });
+    fs.mkdirSync(work, { recursive: true });
+    append(bookFile, entry);
+    return { learned: entry.piece, family: entry.family, chain: entry.chain, passed, needs: entry.needs, book: bookFile };
+  }
+  if (!/^[a-z0-9][a-z0-9._-]{0,80}$/i.test(String(args.draft))) throw new Error('give --draft a plain piece id');
+  if (!args.family) throw new Error('--draft needs --family');
+  if (!args.out) throw new Error('--draft needs --out <new recipe.json>');
+  const outDir = path.dirname(path.resolve(args.out));
+  const views = { ...args.views };
+  for (const v of ['front', 'side', 'back']) if (args.art[v]) views[v] = args.art[v];
+  for (const v of ['front', 'side', 'back']) if (!views[v]) throw new Error('--draft needs --' + v);
+  const rel = (f) => path.relative(outDir, path.resolve(f)).split(path.sep).join('/');
+  const d = draftRecipe([...readLines(SEED_BOOK), ...readLines(bookFile)], args.family, { piece: args.draft, views: Object.fromEntries(Object.entries(views).map(([k, f]) => [k, rel(f)])), start: Object.fromEntries(Object.entries(args.start || {}).map(([k, f]) => [k, rel(f)])) });
+  if (fs.existsSync(args.out)) throw new Error('not overwriting ' + args.out);
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(args.out, JSON.stringify(d.recipe, null, 1) + '\n');
+  return { drafted: args.out, from: d.from, needs: d.needs.filter((f) => !fs.existsSync(path.join(outDir, f))), missingStart: d.missingStart };
+}
+
 function parseArgs(argv) {
   const out = { art: {} };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = argv[i + 1];
     if (['--front', '--side', '--back'].includes(flag)) { out.art[flag.slice(2)] = value; i++; }
-    else if (['--piece', '--stage', '--model', '--family', '--work', '--wip', '--max', '--kind', '--kit', '--recipe', '--python'].includes(flag)) { out[flag.slice(2)] = value; i++; }
+    else if (['--piece', '--stage', '--model', '--family', '--work', '--wip', '--max', '--kind', '--kit', '--recipe', '--python', '--learn', '--draft', '--out', '--run'].includes(flag)) { out[flag.slice(2)] = value; i++; }
+    else if (flag === '--view') { const [k, v] = String(value).split('='); (out.views ||= {})[k] = v; i++; }
+    else if (flag === '--start') { const [k, v] = String(value).split('='); (out.start ||= {})[k] = v; i++; }
     else throw new Error('unknown argument: ' + flag);
   }
   return out;
@@ -457,7 +551,9 @@ function parseArgs(argv) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = await selfRun(parseArgs(process.argv.slice(2)));
+    const args = parseArgs(process.argv.slice(2));
+    if (args.learn || args.draft) { console.log(JSON.stringify(recipeBookCommand(args), null, 2)); process.exit(0); }
+    const result = await selfRun(args);
     console.log(JSON.stringify({ verdict: result.verdict, attempts: result.attempts, best: { attempt: result.best.attempt, score: result.best.score }, ledger: result.ledger, escalation: result.escalation?.reason || null, wip: result.wip || null, note: result.note || null }, null, 2));
     process.exit(result.verdict === 'pass' ? 0 : 2);
   } catch (error) {

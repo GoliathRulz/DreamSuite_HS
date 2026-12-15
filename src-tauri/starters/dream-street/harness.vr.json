@@ -1,0 +1,71 @@
+{
+  "note": "The VR checks for Dream Street's VR view (node harness/vr/run.mjs; harness/vr/README.md explains each setting). Only a mission set up with VR has this file.",
+  "root": ".",
+  "pages": [
+    {
+      "name": "dream-street-vr",
+      "path": "/vr.html",
+      "enter": "#enter-vr",
+      "enterAr": null,
+      "before": [],
+      "probe": "window.dreamVr.presses",
+      "expect": {
+        "drawsControllers": true,
+        "drawsHands": true,
+        "snapTurn": null,
+        "sound": false,
+        "hiddenSound": "silent",
+        "exitSound": "any",
+        "minClear": 0.2
+      },
+      "moves": {
+        "scene": [
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "menus": [
+          {
+            "reach": [
+              0.25,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0.45,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "table": []
+      },
+      "budget": {
+        "frameMs": null,
+        "drawCalls": null,
+        "triangles": null,
+        "leaks": 0
+      },
+      "skip": {},
+      "ready": "window.dreamVr && window.dreamVr.ready"
+    }
+  ]
+}

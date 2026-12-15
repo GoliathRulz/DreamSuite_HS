@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rust-install"
+description = "Enables the rust_install command without any pre-configured scope."
+commands.allow = ["rust_install"]
+
+[[permission]]
+identifier = "deny-rust-install"
+description = "Denies the rust_install command without any pre-configured scope."
+commands.deny = ["rust_install"]

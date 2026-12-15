@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>{{NAME}}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <h1 id="place">{{NAME}}</h1>
+    <span id="level" class="chip">Level 1</span>
+    <span id="left" class="chip">0 to find</span>
+    <span id="time" class="chip" aria-label="Time">0:00</span>
+    <span id="score" class="chip" role="status">Score 0</span>
+    <span class="grow"></span>
+    <button type="button" id="hint">Hint (3)</button>
+    <button type="button" id="zout" aria-label="Zoom out">-</button>
+    <button type="button" id="zin" aria-label="Zoom in">+</button>
+    <button type="button" id="mute-music" aria-pressed="true">Music</button>
+    <button type="button" id="mute-sounds" aria-pressed="true">Sounds</button>
+    <button type="button" id="menu">Menu</button>
+  </header>
+  <main class="play">
+    <canvas id="scene" tabindex="0" aria-label="The scene: drag to look around, scroll or pinch to zoom, click or tap a thing to pick it. Arrow keys move, plus and minus zoom."></canvas>
+    <section id="done" class="card done" hidden aria-labelledby="done-title">
+      <h2 id="done-title">Level cleared!</h2>
+      <p id="done-stars" class="stars"></p>
+      <p id="done-text"></p>
+      <button type="button" id="next">Next level</button>
+    </section>
+    <section id="title" class="card title" aria-labelledby="t-title">
+      <h2 id="t-title">{{NAME}}</h2>
+      <p class="lead">Find everything on the list hidden in a huge, busy scene. Samantha and the robot are hiding somewhere too.</p>
+      <form id="t-form">
+        <label>Name your place <input id="t-name" maxlength="32" autocomplete="off" required></label>
+        <p class="hint">The name builds the whole place: the rooms, the crew and the music. A new name is a new place.</p>
+        <fieldset class="scenes"><legend>Scene</legend>
+          <label class="pick"><input type="radio" name="scene" value="space" checked> <span>Space Base</span></label>
+          <label class="pick"><input type="radio" name="scene" value="street"> <span>Night Street</span></label>
+          <label class="pick"><input type="radio" name="scene" value="sea"> <span>Deep Sea</span></label>
+        </fieldset>
+        <p id="t-story" class="story"></p>
+        <div class="row">
+          <label>Music <select id="t-mood"><option value="chill">Chill</option><option value="upbeat">Upbeat</option><option value="spooky">Spooky</option></select></label>
+          <label>Difficulty <select id="t-level"><option value="cadet">Cadet</option><option value="pilot">Pilot</option><option value="commander">Commander</option></select></label>
+          <label>Crew colour <input id="t-hue" type="range" min="0" max="359" step="1"></label>
+        </div>
+        <p id="t-rooms" class="hint"></p>
+        <button type="submit" class="go">Play</button>
+        <a id="vr-link" class="go go--alt vrgo" href="vr.html" hidden>Play in VR</a>
+        <div id="desk-save" class="desk" hidden>
+          <button type="button" id="desk-continue" class="go go--alt">Continue my saved game</button>
+          <p id="desk-save-note" class="hint">Your saved game opens with Windows Hello, so only you can open it.</p>
+        </div>
+      </form>
+    </section>
+  </main>
+  <footer>
+    <aside id="desk-update" class="update" hidden role="status">
+      <span id="desk-update-text"></span>
+      <button type="button" id="desk-update-go">Install with Windows Hello</button>
+      <button type="button" id="desk-update-later">Later</button>
+    </aside>
+    <p id="say" class="say" role="status" aria-live="polite"></p>
+    <h2 class="sr">Things to find</h2>
+    <ul id="finds" class="finds"></ul>
+  </footer>
+  <script type="module" src="src/game.js"></script>
+  <script type="module" src="src/desktop.js"></script>
+</body>
+</html>

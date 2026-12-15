@@ -1,7 +1,8 @@
 // harness/amazing3d/studio/moves.js - GENERATED: the Character Rig Kit's moves: every clip a rigged model can play.
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md).
-export const VERSION = '1.46.4';
+export const VERSION = '1.53.0';
 export function createKit(THREE, env = {}) {
+{ const IBA = THREE.InterleavedBufferAttribute; if (IBA && !IBA.prototype.getComponent) IBA.prototype.getComponent = function (i, k) { const v = this.data.array[i * this.data.stride + this.offset + k]; return this.normalized ? THREE.MathUtils.denormalize(v, this.array) : v; }; }
 const floor = env.floor || new THREE.Object3D();
 let current = null, cfg = env.cfg || {};
 const walk = { on: false, t: 0, speed: 1, stride: 1, line: 0.8, sway: 1, frozen: null, mix: 0, gait: 'walk' };
@@ -684,6 +685,18 @@ const MOVES = {
   ruffle: { label: 'Shaking out', rail: 'wait', species: ['bird'], len: 2.5, keys: [[0, {}], [0.15, { chest: [2, 0, 6], neck1: [0, 0, -6], head: [0, 0, 10] }], [0.25, { chest: [2, 0, -6], neck1: [0, 0, 6], head: [0, 0, -10] }],
     [0.35, { chest: [2, 0, 6], neck1: [0, 0, -6], head: [0, 0, 10] }], [0.45, { chest: [2, 0, -6], neck1: [0, 0, 6], head: [0, 0, -10] }], [0.55, { chest: [1, 0, 3], head: [0, 0, 4] }], [0.7, {}], [1, {}]] },
   sip: { label: 'Having a drink', rail: 'seat', species: ['human'], props: ['bench', 'cup'], len: 8, keys: [[0, SIT], [0.25, { ...SIT, head: [0] }], [0.4, { ...SIT, head: [-12], chest: [-3] }], [0.62, { ...SIT, head: [-14], chest: [-3] }], [0.82, SIT], [1, SIT]] },
+  reachup: { label: 'Reach overhead', rail: 'test', species: ['human'], len: 3.2, keys: [[0, STAND], [0.4, { upper: [-160, 0, 14], fore: [-6], spine: [-4], chest: [-6], head: [-12], shape: 'open' }], [0.6, { upper: [-160, 0, 14], fore: [-6], spine: [-4], chest: [-6], head: [-12], shape: 'open' }], [1, STAND]] },
+  toetouch: { label: 'Toe touch', rail: 'test', species: ['human'], len: 4, keys: [[0, STAND], [0.45, { pelvis: [58], spine: [22], chest: [10], head: [-6], shin: [6], foot: [-2], upper: [-48, 0, 8], fore: [-6], shape: 'relaxed' }], [0.6, { pelvis: [58], spine: [22], chest: [10], head: [-6], shin: [6], foot: [-2], upper: [-48, 0, 8], fore: [-6], shape: 'relaxed' }], [1, STAND]] },
+  lunge: { label: 'Lunge', rail: 'test', species: ['human'], len: 4, keys: [[0, { root: { plant: 0, ground: 1, sole: 1 } }], [0.4, { thighL: [-62, 0, 4], shinL: [76], footL: [-12], thighR: [30, 0, 4], shinR: [52], footR: [8], spine: [2], upper: [-8, 0, 16], fore: [-14], root: { plant: 0, ground: 1, sole: 1 } }], [0.6, { thighL: [-62, 0, 4], shinL: [76], footL: [-12], thighR: [30, 0, 4], shinR: [52], footR: [8], spine: [2], upper: [-8, 0, 16], fore: [-14], root: { plant: 0, ground: 1, sole: 1 } }], [0.8, { thighL: [-26, 0, 2], shinL: [32], footL: [-6], thighR: [12, 0, 2], shinR: [20], footR: [-6], upper: [-4, 0, 12], fore: [-8], root: { plant: 0, ground: 1, sole: 1 } }], [1, { root: { plant: 0, ground: 1, sole: 1 } }]] },
+  sidebend: { label: 'Side bend', rail: 'test', species: ['human'], len: 4, keys: [[0, STAND], [0.25, { spine: [0, 0, 12], chest: [0, 0, 12], head: [0, 0, 6], upper: [0, 0, 16], fore: [-10] }], [0.5, STAND], [0.75, { spine: [0, 0, -12], chest: [0, 0, -12], head: [0, 0, -6], upper: [0, 0, 16], fore: [-10] }], [1, STAND]] },
+  twist: { label: 'Torso twist', rail: 'test', species: ['human'], len: 4, keys: [[0, STAND], [0.25, { pelvis: [0, 8], spine: [0, 16], chest: [0, 20], head: [0, 18], upper: [-34, 0, 24], fore: [-56] }], [0.5, { upper: [-34, 0, 24], fore: [-56] }], [0.75, { pelvis: [0, -8], spine: [0, -16], chest: [0, -20], head: [0, -18], upper: [-34, 0, 24], fore: [-56] }], [1, STAND]] },
+  highknees: { label: 'High knees', rail: 'test', species: ['human'], len: 2.4, keys: [[0, { root: { plant: 0, ground: 1 } }], [0.25, { thighL: [-88], shinL: [96], footL: [6], upperR: [-40, 0, 8], foreR: [-80], upperL: [18, 0, 8], foreL: [-30], root: { plant: 0, ground: 1 } }], [0.5, { root: { plant: 0, ground: 1 } }], [0.75, { thighR: [-88], shinR: [96], footR: [6], upperL: [-40, 0, 8], foreL: [-80], upperR: [18, 0, 8], foreR: [-30], root: { plant: 0, ground: 1 } }], [1, { root: { plant: 0, ground: 1 } }]] },
+  jacks: { label: 'Jumping jacks', rail: 'test', species: ['human'], len: 2, keys: [[0, { root: { plant: 0, ground: 1 } }], [0.25, { thigh: [0, 0, 8], foot: [16, 0, -8], upper: [0, 0, 90], fore: [-8], root: { plant: 0, ground: 1, y: 0.06 } }], [0.5, { thigh: [0, 0, 14], foot: [0, 0, -14], upper: [0, 0, 150], fore: [-6], shape: 'open', root: { plant: 0, ground: 1 } }], [0.75, { thigh: [0, 0, 8], foot: [16, 0, -8], upper: [0, 0, 90], fore: [-8], root: { plant: 0, ground: 1, y: 0.06 } }], [1, { root: { plant: 0, ground: 1 } }]] },
+  kneel: { label: 'Kneel', rail: 'test', species: ['human'], len: 5, keys: [[0, { root: { plant: 0, ground: 1, sole: 1 } }], [0.4, { thighL: [-80], shinL: [84], footL: [-4], thighR: [6], shinR: [92], footR: [40], pelvis: [2], spine: [4], upper: [-6, 0, 12], fore: [-10], root: { plant: 0, ground: 1, sole: 1 } }], [0.6, { thighL: [-80], shinL: [84], footL: [-4], thighR: [6], shinR: [92], footR: [40], pelvis: [2], spine: [4], upper: [-6, 0, 12], fore: [-10], root: { plant: 0, ground: 1, sole: 1 } }], [0.76, { thighL: [-44], shinL: [50], footL: [-6], thighR: [-12], shinR: [56], footR: [-8], pelvis: [2], spine: [3], upper: [-4, 0, 10], fore: [-8], root: { plant: 0, ground: 1, sole: 1 } }], [1, { root: { plant: 0, ground: 1, sole: 1 } }]] },
+  lookabout: { label: 'Look around', rail: 'test', species: ['human'], len: 5, keys: [[0, STAND], [0.2, { neck: [0, 24], head: [0, 36] }], [0.4, { neck: [0, -24], head: [0, -36] }], [0.6, { neck: [-10], head: [-24] }], [0.8, { neck: [10], head: [22] }], [1, STAND]] },
+  armcircles: { label: 'Arm circles', rail: 'test', species: ['human'], len: 4, keys: [[0, STAND], [0.12, { upper: [0, 0, 84], fore: [-4], shape: 'open' }]].concat([1, 2, 3, 4, 5, 6, 7, 8].map(i => [0.12 + i * 0.09, { upper: [-24 * Math.sin(i * Math.PI / 2), 0, 84 + 24 * Math.cos(i * Math.PI / 2) - 24], fore: [-4], shape: 'open' }])).concat([[1, STAND]]) },
+  kick: { label: 'Front kick', rail: 'test', species: ['human'], len: 2.6, keys: [[0, { root: { plant: 0, ground: 1 } }], [0.3, { thighR: [-50], shinR: [100], footR: [10], upper: [-30, 0, 16], fore: [-80], shape: 'grip', root: { plant: 0, ground: 1 } }], [0.48, { thighR: [-75], shinR: [8], footR: [30], spine: [-6], upper: [-30, 0, 16], fore: [-80], shape: 'grip', root: { plant: 0, ground: 1 } }], [0.66, { thighR: [-50], shinR: [100], footR: [10], upper: [-30, 0, 16], fore: [-80], shape: 'grip', root: { plant: 0, ground: 1 } }], [1, { root: { plant: 0, ground: 1 } }]] },
+  jump: { label: 'Jump', rail: 'test', species: ['human'], len: 2.8, keys: [[0, { root: { plant: 0, ground: 1 } }], [0.3, { pelvis: [24], spine: [10], head: [-20], thigh: [-62], shin: [96], foot: [-34], upper: [30, 0, 10], fore: [-10], root: { plant: 0, ground: 1 } }], [0.48, { upper: [-150, 0, 12], fore: [-6], foot: [30], shape: 'open', root: { plant: 0, ground: 1, y: 0.28 } }], [0.62, { thigh: [-20], shin: [30], foot: [-8], upper: [-60, 0, 14], fore: [-20], root: { plant: 0, ground: 1, y: 0.06 } }], [0.76, { pelvis: [18], spine: [8], head: [-16], thigh: [-50], shin: [80], foot: [-28], upper: [-30, 0, 14], fore: [-20], root: { plant: 0, ground: 1 } }], [1, { root: { plant: 0, ground: 1 } }]] },
 };
 const MOVE_HANDS = { sitwave: { R: 'open', from: 0.2, to: 0.85 }, waveon: { R: 'open', from: 0.12, to: 0.87 },
   drink: { L: 'grip', from: 0.14, to: 0.86 }, sandwich: { R: 'grip', from: 0, to: 1 }, sip: { R: 'grip', from: 0, to: 1 },
@@ -734,7 +747,7 @@ function moveVal(a, b, u, nm, s) {
 }
 function moveRoot(a, b, u) {
   const ra = a.root || {}, rb = b.root || {}, g = (o, k, d) => (o[k] === undefined ? d : o[k]);
-  return { plant: lerp(g(ra, 'plant', 1), g(rb, 'plant', 1), u), ground: lerp(g(ra, 'ground', g(ra, 'plant', 1)), g(rb, 'ground', g(rb, 'plant', 1)), u), y: lerp(g(ra, 'y', 0), g(rb, 'y', 0), u), z: lerp(g(ra, 'z', 0), g(rb, 'z', 0), u), pitch: lerp(g(ra, 'pitch', 0), g(rb, 'pitch', 0), u) };
+  return { plant: lerp(g(ra, 'plant', 1), g(rb, 'plant', 1), u), ground: lerp(g(ra, 'ground', g(ra, 'plant', 1)), g(rb, 'ground', g(rb, 'plant', 1)), u), y: lerp(g(ra, 'y', 0), g(rb, 'y', 0), u), z: lerp(g(ra, 'z', 0), g(rb, 'z', 0), u), pitch: lerp(g(ra, 'pitch', 0), g(rb, 'pitch', 0), u), sole: lerp(g(ra, 'sole', 0), g(rb, 'sole', 0), u) };
 }
 const _ik1 = new THREE.Vector3(), _ik2 = new THREE.Vector3(), _ik3 = new THREE.Vector3(), _iq1 = new THREE.Quaternion(), _iq2 = new THREE.Quaternion(), _iq3 = new THREE.Quaternion(), _iI = new THREE.Quaternion();
 function reach(chain, end, target, w = 1, rounds = 10) {
@@ -895,6 +908,15 @@ function moveRest(root) {
   if (moveP && moveP.canteenParts) moveP.canteenParts.forEach(o => { o.visible = true; });
   moveGroup.clear(); moveP = null; squishU.uSq.value.w = 0;
 }
+function soleLow(rig) {
+  const v = new THREE.Vector3(); let now = Infinity; for (const [o, i] of skinPts(rig)) { if (!shown(o)) continue; now = Math.min(now, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); }
+  let rest = rig.sole0; if (rest === undefined) { const keep = []; rig.root.traverse(o => { if (o.isBone) keep.push([o, o.quaternion.clone()]); }); const p0 = rig.root.position.clone(), x0 = rig.root.rotation.x;
+    boneRest(rig.root, true); rig.root.position.set(rig.x0 || 0, 0, 0); rig.root.rotation.x = 0; rig.root.updateMatrixWorld(true); rest = Infinity;
+    for (const [o, i] of skinPts(rig)) { if (!shown(o)) continue; rest = Math.min(rest, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); }
+    for (const [o, q] of keep) o.quaternion.copy(q); rig.root.position.copy(p0); rig.root.rotation.x = x0; rig.root.updateMatrixWorld(true);
+    now = Infinity; for (const [o, i] of skinPts(rig)) { if (!shown(o)) continue; now = Math.min(now, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); } }
+  return { now, rest };
+}
 function movePose(rig, name, t) {
   if (moveP && moveP.bench && moveP.seatTop === undefined && !moveP.seatRec) seatPrep(rig, name);
   if (moveP && (name === 'ledge' || name === 'rope') && !moveP.pushTab && !PUSH.rec) buildPushTab(rig, name);
@@ -916,6 +938,7 @@ function movePose(rig, name, t) {
   if (rig.az0 === undefined) rig.az0 = 0;
   const yP = rig.ankle0 * s - ankleLow(rig), zP = -(rig.legs.reduce((q, l) => q + (l.foot || l.shin).b.getWorldPosition(_v).z, 0) / rig.legs.length - rig.az0);
   r.position.y = lerp(R.y * L, yP + R.y * L, R.ground); r.position.z = R.z * L + zP * R.plant; r.updateMatrixWorld(true);
+  if (R.sole > 0) { const lo = soleLow(rig); if (rig.sole0 === undefined) rig.sole0 = lo.rest; const up = rig.sole0 - lo.now; if (up > 0) { r.position.y += up * R.sole; r.updateMatrixWorld(true); } }
   const pw = rig.pelvis.b.getWorldPosition(_v); floor.position.set(pw.x, Math.max(0, R.y * L * R.ground) + 0.001, pw.z);
   hipHelpers(rig); clothBend(rig);
   if (moveP) moveProps(rig, name, f, m);
@@ -1473,7 +1496,7 @@ function fixPose(root, opts = {}) {   // hands out of the body (L170) and props 
 }
 const SWING = { back: 45, out: 25, fwd: 95 };
 const CREATURE_MOVES = { idle: { label: 'Idle', len: 4, loop: true }, walk: { label: 'Walk', len: 1, loop: true, rate: 1.1 },
-  run: { label: 'Run', len: 1, loop: true, rate: 2.1 }, attack: { label: 'Attack', len: 1.6 }, attack2: { label: 'Attack 2', len: 1.6 }, hurt: { label: 'Hurt', len: 1.0 },
+  run: { label: 'Run', len: 1, loop: true, rate: 2.1 }, attack: { label: 'Attack', len: 1.6 }, attack2: { label: 'Attack 2', len: 1.6 }, power: { label: 'Power attack', len: 2.2 }, hurt: { label: 'Hurt', len: 1.0 },
   ko: { label: 'Knocked out', len: 1.6, hold: true } };
 const _sn = Math.sin, _cs = Math.cos, _P2 = 2 * Math.PI;
 const CREATURE_ACTS = {
@@ -1533,6 +1556,31 @@ const CREATURE_ACTS = {
       return { yaw: (-18 * w + 30 * r + 4 * fo) * back, pitch: (-6 * w + 12 * r) * back, head: -4 * back }; },
     arm: (f, t, s) => { const w = cez(f / 0.4), r = cez((f - 0.42) / 0.1), fo = cez((f - 0.52) / 0.15), back = 1 - cez((f - 0.75) / 0.25);
       return s > 0 ? [(-150 * w + 95 * r + 15 * fo) * back, 8 + (20 * w - 14 * r) * back, (-110 * w + 95 * r) * back] : [-15 * w * back, 10, -25 * w * back]; } },
+  netcast: { label: 'Net cast', len: 2.3, grab: 0.24, throws: 0.46, spread: 6, stay: 0.7, fly: [3.0, 0.7], flat: true,
+    body: (f) => { const w = cez(f / 0.36), r = cez((f - 0.41) / 0.1), fo = cez((f - 0.51) / 0.15), back = 1 - cez((f - 0.78) / 0.22);
+      return { yaw: (18 * w - 30 * r - 4 * fo) * back, pitch: (-8 * w + 14 * r) * back, z: 0.04 * r * back, head: -4 * back }; },
+    arm: (f, t, s) => { const w = cez(f / 0.36), r = cez((f - 0.41) / 0.1), fo = cez((f - 0.51) / 0.15), back = 1 - cez((f - 0.78) / 0.22);
+      return s < 0 ? [(-160 * w + 105 * r + 15 * fo) * back, 8 + (18 * w - 12 * r) * back, (-115 * w + 100 * r) * back] : [(-22 * w + 34 * r) * back, 12 + 6 * r * back, -30 * w * back]; } },
+  netwhirl: { label: 'Net whirl', len: 3.0, grab: 0.12, throws: 0.61, spread: 8, stay: 0.65, fly: [3.4, 0.9], flat: true,
+    body: (f) => { const w = cez(f / 0.18), q = Math.min(1, Math.max(0, (f - 0.18) / 0.38)), ph = 4 * Math.PI * q, r = cez((f - 0.56) / 0.1), fo = cez((f - 0.66) / 0.14), back = 1 - cez((f - 0.8) / 0.2), wh = w * (1 - r);
+      return { yaw: (10 * w + 8 * _sn(ph) * wh - 34 * r - 4 * fo) * back, pitch: (-6 * w + 16 * r) * back, z: 0.05 * r * back, head: -6 * w * back }; },
+    arm: (f, t, s) => { const w = cez(f / 0.18), q = Math.min(1, Math.max(0, (f - 0.18) / 0.38)), ph = 4 * Math.PI * q, r = cez((f - 0.56) / 0.1), fo = cez((f - 0.66) / 0.14), back = 1 - cez((f - 0.8) / 0.2), wh = w * (1 - r);
+      return s < 0 ? [(-165 * w + 12 * _sn(ph) * wh + 120 * r + 15 * fo) * back, (12 * w + 14 * _cs(ph) * wh - 10 * r) * back, (-60 * w + 50 * r) * back] : [(-20 * w + 32 * r) * back, 18 * w * back, -25 * w * back]; } },
+  kegheave: { label: 'Keg heave', len: 1.9, grab: 0.12, throws: 0.53, fly: [3.0, 1.8],
+    body: (f) => { const w = cez(f / 0.4), r = cez((f - 0.44) / 0.1), fo = cez((f - 0.54) / 0.15), back = 1 - cez((f - 0.78) / 0.22);
+      return { y: (-0.04 * w + 0.03 * r) * back, yaw: (16 * w - 30 * r) * back, pitch: (12 * w - 16 * r) * back, z: 0.06 * r * back, head: (6 * w - 8 * r) * back }; },
+    arm: (f, t, s) => { const w = cez(f / 0.4), r = cez((f - 0.44) / 0.1), fo = cez((f - 0.54) / 0.15), back = 1 - cez((f - 0.78) / 0.22);
+      return [(40 * w - 110 * r + 10 * fo) * back, (6 - 4 * w) * back, (-20 * w - 10 * r) * back]; } },
+  kegslam: { label: 'Keg slam', len: 2.4, grab: 0.1, throws: 0.62, fly: [0.5, -0.6], spread: 1.5, stay: 0.35,
+    body: (f) => { const w = cez(f / 0.3), h = _sn(Math.PI * Math.min(1, Math.max(0, (f - 0.4) / 0.2))), sl = cez((f - 0.55) / 0.07), back = 1 - cez((f - 0.8) / 0.2);
+      return { y: (0.06 * h - 0.07 * sl) * back, pitch: (-8 * w * (1 - sl) + 32 * sl) * back, z: 0.06 * sl * back, head: (-6 * w * (1 - sl) + 8 * sl) * back }; },
+    arm: (f, t, s) => { const w = cez(f / 0.3), sl = cez((f - 0.55) / 0.07), back = 1 - cez((f - 0.8) / 0.2);
+      return [(-95 * w + 55 * sl) * back, (6 - 4 * w) * back, (-70 * w + 55 * sl) * back]; } },
+  standfast: { label: 'Stand fast', len: 1.6, body: (f) => { const e = cez(f / 0.2) * (1 - cez((f - 0.8) / 0.2)); return { y: -0.04 * e, pitch: 6 * e, head: 8 * e }; },
+    arm: (f, t, s) => { const e = cez(f / 0.2) * (1 - cez((f - 0.8) / 0.2)); return [-70 * e, -14 * e, -105 * e]; } },
+  quickstep: { label: 'Quickstep', len: 1.0, body: (f) => { const h1 = _sn(Math.PI * Math.min(1, Math.max(0, f / 0.32))), h2 = _sn(Math.PI * Math.min(1, Math.max(0, (f - 0.5) / 0.3))), out = cez(f / 0.32) * (1 - cez((f - 0.5) / 0.3));
+      return { y: 0.035 * h1 + 0.025 * h2, z: -0.16 * out, roll: 9 * h1 - 5 * h2, pitch: -6 * out, head: 4 * out }; },
+    arm: (f, t, s) => { const e = _sn(Math.PI * Math.min(1, f / 0.9)); return [-18 * e, 26 * e, -38 * e]; } },
   shieldram: { label: 'Shield ram', len: 1.3, body: (f) => { const w = cez(f / 0.38), r = cez((f - 0.45) / 0.13), back = 1 - cez((f - 0.78) / 0.22);
       return { yaw: (16 * w - 6 * r) * back, pitch: (-3 * w + 14 * r) * back, z: 0.1 * r * back, head: 6 * r * back }; },
     arm: (f, t, s) => { const w = cez(f / 0.38), r = cez((f - 0.45) / 0.13), back = 1 - cez((f - 0.78) / 0.22);
@@ -1699,7 +1747,7 @@ const FLY_HOVER = 0.45, FLY_FLAP = 38, FLY_HZ = 7, STING_CURL = 32;   // a flyer
 const HAND_PART = /^(.*?)(palm|finger\d+|thumb)$/i;
 const CREATURE_HAND = { open: { f: -6, th: -4 }, claw: { f: 26, th: 14 }, relaxed: { f: 16, th: 10 }, loose: { f: 32, th: 22 }, grip: { f: 55, th: 30 }, fist: { f: 80, th: 30 } };
 const CREATURE_MOVE_HAND = { idle: 'loose', walk: 'loose', run: 'fist', hurt: 'open', ko: 'relaxed' };
-const CREATURE_ACT_HAND = { club: 'grip', keg: 'grip', shieldram: 'grip', blow: 'grip', steer: 'grip', brakeon: 'grip', brakeoff: 'grip', pump: 'grip', sneak: 'grip', carry: 'grip', haul: 'grip', cheer: 'fist', panic: 'open', caught: 'open', sleep: 'relaxed', shrug: 'open', lever: 'grip', stir: 'grip', scoop: 'grip', stoke: 'grip', tea: 'grip', turn: 'loose', throwstar: 'grip', settrap: 'grip', slash: 'grip', stalk: 'open', lope: 'claw', tongs: 'grip' };
+const CREATURE_ACT_HAND = { club: 'grip', keg: 'grip', kegheave: 'grip', kegslam: 'grip', standfast: 'fist', netcast: 'grip', netwhirl: 'grip', shieldram: 'grip', blow: 'grip', steer: 'grip', brakeon: 'grip', brakeoff: 'grip', pump: 'grip', sneak: 'grip', carry: 'grip', haul: 'grip', cheer: 'fist', panic: 'open', caught: 'open', sleep: 'relaxed', shrug: 'open', lever: 'grip', stir: 'grip', scoop: 'grip', stoke: 'grip', tea: 'grip', turn: 'loose', throwstar: 'grip', settrap: 'grip', slash: 'grip', stalk: 'open', lope: 'claw', tongs: 'grip' };
 function creatureHands(root, chains, j) {
   const hk = {}, P = b => b.getWorldPosition(new THREE.Vector3());
   for (const c of Object.values(chains)) { const m = HAND_PART.exec(c.base); if (!m) continue; const bs = c.bones.filter(Boolean); if (!bs.length) continue;
@@ -2192,7 +2240,8 @@ function cmove(jt, offWorld) { jt.b.position.copy(jt.p0).add(_cv.copy(offWorld).
 function legTip(L) { const b = L.js[L.js.length - 1].b; L.js[0].b.updateMatrixWorld(true); return b.localToWorld(L.last.clone()); }
 const cez = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const cez2 = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10);   // smootherstep: no jolt where it starts or stops (L835)
-function creatureRest(rig) { if (rig.tools) for (const g of Object.values(rig.tools)) { g.scale.setScalar(0); g.position.set(0, 0.5 * rig.H, 0); } for (const jt of [rig.pelvis, ...rig.body, ...rig.tail, ...[...rig.legs, ...rig.mouth, ...rig.live, ...(rig.wings || []), ...(rig.hang || []), ...(rig.wheels || []), ...(rig.spin || []), ...(rig.controls || []), ...(rig.mech || [])].flatMap(L => L.js), ...(rig.hands || []).flatMap(h => h.fingers.flatMap(fi => fi.js)), ...(rig.eyes || []), ...(rig.lids || []), ...Object.values(rig.face || {})]) { jt.b.quaternion.copy(jt.q0); jt.b.position.copy(jt.p0); } for (const L of rig.lids || []) L.b.scale.set(1, 1, 1); }
+function creatureRest(rig) { if (cfg && cfg.throwBone && cfg.throwHide) { const tb = rig.root.getObjectByName(cfg.throwBone); if (tb) { if (!tb.userData.s0) { tb.userData.p0 = tb.position.clone(); tb.userData.q0 = tb.quaternion.clone(); tb.userData.s0 = tb.scale.clone(); } tb.position.copy(tb.userData.p0); tb.quaternion.copy(tb.userData.q0); tb.scale.setScalar(1e-4); } }   /* (L1049) a hidden thrown prop is out of sight at rest too, so a file's rest pose never shows it */
+  if (rig.tools) for (const g of Object.values(rig.tools)) { g.scale.setScalar(0); g.position.set(0, 0.5 * rig.H, 0); } for (const jt of [rig.pelvis, ...rig.body, ...rig.tail, ...[...rig.legs, ...rig.mouth, ...rig.live, ...(rig.wings || []), ...(rig.hang || []), ...(rig.wheels || []), ...(rig.spin || []), ...(rig.controls || []), ...(rig.mech || [])].flatMap(L => L.js), ...(rig.hands || []).flatMap(h => h.fingers.flatMap(fi => fi.js)), ...(rig.eyes || []), ...(rig.lids || []), ...Object.values(rig.face || {})]) { jt.b.quaternion.copy(jt.q0); jt.b.position.copy(jt.p0); } for (const L of rig.lids || []) L.b.scale.set(1, 1, 1); }
 const ROBOT_TICK = 0.28, ROBOT_MOVE = 0.4;   // seconds a tick lasts; the share of it spent moving
 const robotTime = (t) => { const k = Math.floor(t / ROBOT_TICK), fr = t / ROBOT_TICK - k; return (k + cez(Math.min(1, fr / ROBOT_MOVE))) * ROBOT_TICK; };
 let WATER_GO = 0;   // 0 still, 1 sliding, 2 sliding fast: the water bed's rings follow it (waterOn)
@@ -2217,16 +2266,46 @@ function bellyCloud(root) { const all = []; let y0 = Infinity; root.updateMatrix
     for (let i = 0; i < pos.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); v.m = o; v.i = i; all.push(v); if (v.y < y0) y0 = v.y; } });
   const cell = new Map(); for (const v of all) { if (v.y > y0 + 0.6) continue; const k = Math.round(v.x / 0.12) + ',' + Math.round(v.z / 0.12), o = cell.get(k); if (!o || v.y < o.y) cell.set(k, v); }
   return [...cell.values()].map(v => ({ m: v.m, i: v.i })); }
+const _win = (f, a, b, c, d) => cez((f - a) / (b - a)) * (1 - cez((f - c) / (d - c)));
+const _arc = (f, a, b) => { const u = (f - a) / (b - a); return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u); };
+const SIGNATURE = {
+  pounce: (f) => { const c = _win(f, 0, 0.22, 0.28, 0.36), air = _arc(f, 0.28, 0.56), go = cez((f - 0.28) / 0.28) * (1 - cez((f - 0.7) / 0.3)), land = _win(f, 0.52, 0.58, 0.64, 0.8);
+    return { ground: 1 - Math.min(1, 3 * air), y: -0.06 * c + 0.2 * air - 0.01 * land, z: 0.26 * go, pitch: 8 * c - 14 * air + 9 * land, head: -12 * air + 12 * land, open: _win(f, 0.26, 0.4, 0.5, 0.57), legLift: 22 * air }; },
+  charge: (f) => { const b = _win(f, 0, 0.18, 0.24, 0.34), d = _win(f, 0.3, 0.5, 0.6, 0.95), bob = d * Math.sin(Math.PI * 2 * 4 * f) ** 2;
+    return { z: -0.06 * b + 0.32 * d, y: 0.015 * bob, pitch: -5 * b + 10 * d, head: -8 * b + 24 * d, roll: 2 * d * Math.sin(Math.PI * 2 * 4 * f), open: 0.3 * d }; },
+  rear: (f) => { const up = _win(f, 0, 0.34, 0.44, 0.54), cr = _win(f, 0.5, 0.56, 0.62, 0.85), sh = _win(f, 0.54, 0.58, 0.66, 0.78);
+    return { y: 0.02 * up, z: -0.03 * up + 0.1 * cr, pitch: -36 * up + 10 * cr, roll: 3 * sh * Math.sin(80 * f), head: -16 * up + 12 * cr, open: 0.8 * up + 0.4 * cr, arms: [-120 * up - 40 * cr, 20 * up, 30 * up, 0] }; },
+  spin: (f) => { const w = _win(f, 0, 0.18, 0.2, 0.28), u = cez((f - 0.25) / 0.45), out = _win(f, 0.2, 0.3, 0.7, 0.85);
+    return { ground: 1 - Math.min(1, 3 * _arc(f, 0.25, 0.7)), yaw: -25 * w + 360 * u, y: 0.03 * _arc(f, 0.25, 0.7), z: 0.06 * out, arms: [-20 * out, 78 * out, 10 * out, 0], open: 0.4 * out, tail: 1 + 2 * out }; },
+  tailwhip: (f, H, rig) => { const t_ = _win(f, 0, 0.3, 0.55, 0.85), lash = _win(f, 0.3, 0.38, 0.44, 0.56), g = !(rig && rig.legs && rig.legs.length);
+    return { yaw: 150 * t_ + 35 * lash, z: 0.05 * t_, pitch: (g ? 0 : 6) * lash, tail: 1 + (g ? 0 : 3) * t_, sting: g ? 0 : 0.6 * lash }; },
+  roar: (f) => { const b = _win(f, 0, 0.3, 0.34, 0.44), bl = _win(f, 0.38, 0.46, 0.8, 0.95), tr = bl * Math.sin(Math.PI * 2 * 11 * f);
+    return { pitch: -10 * b + 6 * bl, head: -20 * b + 14 * bl, open: Math.max(b, bl), z: 0.05 * bl, roll: 2.2 * tr, arms: [30 * bl, 45 * bl, 20 * bl, 0] }; },
+  splat: (f) => { const sq = _win(f, 0, 0.24, 0.28, 0.34), hop = _arc(f, 0.3, 0.6), go = cez((f - 0.3) / 0.3) * (1 - cez((f - 0.75) / 0.25)), fl = _win(f, 0.56, 0.62, 0.68, 0.86);
+    return { ground: 1 - Math.min(1, 3 * hop), y: -0.05 * sq + 0.24 * hop - 0.02 * fl, z: 0.24 * go, pitch: 6 * sq - 8 * hop + 26 * fl, open: 0.6 * hop, arms: [-40 * hop, 50 * hop, 0, 0], legLift: 14 * hop }; },
+  dive: (f, H, rig) => { if (!(rig.wings && rig.wings.length)) return SIGNATURE.pounce(f);
+    const c = _win(f, 0, 0.3, 0.34, 0.44), sw = _win(f, 0.38, 0.55, 0.6, 0.9);
+    return { y: 0.18 * c - 0.2 * sw, z: -0.04 * c + 0.34 * sw, pitch: -12 * c + 34 * sw, head: 10 * sw, open: sw, sting: sw }; },
+  smash: (f) => { const up = _win(f, 0, 0.36, 0.4, 0.5), dn = _win(f, 0.42, 0.5, 0.6, 0.9), sh = _win(f, 0.48, 0.52, 0.6, 0.72);
+    return { pitch: -12 * up + 18 * dn, z: -0.02 * up + 0.07 * dn, y: 0.02 * up - 0.02 * dn, head: -10 * up + 10 * dn, roll: 2 * sh * Math.sin(70 * f), open: 0.7 * up + 0.5 * dn, arms: [-150 * up - 70 * dn, 12 + 8 * up, 35 * up + 10 * dn, 0] }; },
+  flurry: (f) => { const a = _win(f, 0.08, 0.18, 0.22, 0.32), b = _win(f, 0.28, 0.38, 0.42, 0.52), c = _win(f, 0.5, 0.64, 0.7, 0.9);
+    const arm = (p, q) => [-85 * p - 105 * c + 25 * q, 12 + 10 * c, 25 * (1 - p) * (p + q) + 15 * c, 0];
+    return { yaw: 14 * a - 14 * b, pitch: 6 * (a + b) + 14 * c, z: 0.04 * (a + b) + 0.11 * c, head: 4 * (a + b) + 10 * c, open: 0.4 * (a + b) + c, arms: { L: arm(a, b), R: arm(b, a) } }; },
+};
 function creaturePose(rig, name, t) {
   if (cfg && cfg.robot) t = robotTime(t);
-  if (!rig) return; creatureRest(rig); const A = actOf(name), m = CREATURE_MOVES[name] || A || CREATURE_MOVES.idle, H = rig.H;
+  if (!rig) return; creatureRest(rig); if (rig.low0 === undefined && rig.legs.length) { rig.root.updateMatrixWorld(true); rig.low0 = Math.min(...rig.legs.map(chainLow)); }   // its lowest leg joint standing (L1022)
+  const A = actOf(name), m = CREATURE_MOVES[name] || A || CREATURE_MOVES.idle, H = rig.H;
   const fwd = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3(1, 0, 0); let kind = (cfg && cfg.attack) || 'lunge';
   if (name === 'attack2') { name = 'attack'; kind = 'swing'; }
-  const off = new THREE.Vector3(); let pitch = 0, roll = 0, yaw = 0, headP = 0, open = 0, legLift = 0, legCurl = 0, liveAmp = 1, liveRate = 0.6, slam = 0, sting = 0, maul = null;
+  if (name === 'power') { name = 'attack'; kind = (cfg && cfg.power) || 'roar'; }
+  const off = new THREE.Vector3(); let pitch = 0, roll = 0, yaw = 0, headP = 0, open = 0, legLift = 0, legCurl = 0, liveAmp = 1, liveRate = 0.6, slam = 0, sting = 0, maul = null, groundTo = 0;
   const f = m.loop ? (t / m.len) % 1 : Math.min(1, t / m.len), ph = 2 * Math.PI * (m.rate ? t * m.rate : f);
   const gaitOn = name === 'walk' || name === 'run' || !!(A && A.gait), run = name === 'run' || !!(A && A.gait === 'run'), stride = ((A && A.stride) || 1) * (cfg && cfg.stride != null ? +cfg.stride : 1);   // (L860) viewer.json `stride`: a short-legged heavy creature's steps
   if (name === 'idle') { off.y = 0.006 * H * Math.sin(ph); pitch = 1.5 * Math.sin(ph); yaw = 6 * Math.sin(ph / 2); headP = 3 * Math.sin(ph + 1); liveAmp = 0.7; }
   if (gaitOn) { off.y = (run ? 0.03 : 0.012) * H * Math.sin(ph) ** 2; pitch = run ? 6 : 2; roll = (run ? 3 : 2) * Math.sin(ph); liveAmp = run ? 1.6 : 1.2; liveRate = run ? 2.1 : 1.1; }
+  const planted = gaitOn && !A && stepOn(rig, name);
+  if (planted && run) off.y = STEP.run.bob * H * Math.cos(ph - Math.PI * (STEP.run.duty + 0.5)) ** 2;
   const glide = !!(cfg && cfg.glide) && !(cfg && cfg.machine), gw = glide && gaitOn ? (run ? GLIDE.fast : GLIDE.slow) : null;
   WATER_GO = gw ? (run ? 2 : 1) : 0;
   if (gw) { off.y = 0; roll = 0; pitch = gw.lean * (cfg.glideLean ?? 1) * (0.85 + 0.15 * Math.sin(ph)); off.z = gw.surge * H * Math.sin(ph); }   // `glideLean` (L848): a robed floater stands nearly upright   // THE GLIDE RULE (L511): never a bounce
@@ -2238,6 +2317,7 @@ function creaturePose(rig, name, t) {
     else if (kind === 'swing') { maul = [SWING.back * k - SWING.fwd * strike, SWING.out * k + 8 * strike, 30 * k + 15 * strike, 0]; pitch = -8 * k + 14 * strike; off.z = (-0.03 * k + 0.08 * strike) * H; headP = 6 * strike; open = 0.6 * strike; }
     else if (kind === 'sting') { sting = a * (1 - s) * 0.35 + strike; pitch = -12 * a * (1 - s) + 6 * strike; off.z = (-0.04 * k + 0.1 * strike) * H; }   // a wasp's sting: the abdomen swung under and forward (L192)
     else if (kind === 'spit') { headP = -18 * a * (1 - s) + 16 * strike; pitch = -6 * a * (1 - s) + 6 * strike; open = Math.max(a * (1 - s) * 0.4, strike); }
+    else if (SIGNATURE[kind]) { const o = SIGNATURE[kind](f, H, rig); off.set((o.x || 0) * H, (o.y || 0) * H, (o.z || 0) * H); pitch = o.pitch || 0; roll = o.roll || 0; yaw = o.yaw || 0; headP = o.head || 0; open = o.open || 0; legLift = o.legLift || 0; if (o.arms) maul = o.arms; if (o.sting) sting = o.sting; if (o.tail) liveAmp = o.tail; groundTo = o.ground ?? 1; }
     else { pitch = -10 * k + 14 * strike; off.z = (-0.05 * k + 0.14 * strike) * H; headP = 10 * strike; open = Math.max(0.5 * k, strike); }
     liveAmp = 1.4; }
   if (name === 'hurt') { const a = cez(f / 0.15), r = cez((f - 0.25) / 0.75), k = a * (1 - r); pitch = -14 * k; off.z = -0.06 * H * k; roll = 6 * k * Math.sin(f * 40); headP = -10 * k; liveAmp = 1.8; liveRate = 2.5; open = 0.5 * k; }   // a cry (L231)
@@ -2292,10 +2372,10 @@ function creaturePose(rig, name, t) {
   if (!gw) rig.tail.forEach((jt, i) => { if (sting) cturn(jt, side, -STING_CURL * sting); cturn(jt, _UP, liveAmp * 8 * Math.sin(liveRate * 2 * Math.PI * t - i * 0.8)); cturn(jt, side, liveAmp * 3 * Math.sin(liveRate * 2 * Math.PI * t * 0.7 - i)); });
   if (cfg && cfg.armOut && !(A && A.arm)) for (const L of rig.live.filter(L => /^arm/i.test(L.base))) cturn(L.js[0], fwd, (L.side === 'R' ? -1 : 1) * +cfg.armOut);
   if (A && A.arm) for (const L of rig.live.filter(L => /^arm/i.test(L.base))) { const sg = L.side === 'R' ? -1 : 1, [fw, ou, el, tw, ro] = A.arm(f, t, sg);
-    cturn(L.js[0], fwd, sg * ou); cturn(L.js[0], side, fw); if (tw) cturn(L.js[0], _UP, -sg * tw); if (L.js[1]) cturn(L.js[1], side, el);
+    cturn(L.js[0], fwd, sg * (ou + (cfg && cfg.actArmOut ? +cfg.actArmOut : 0))); cturn(L.js[0], side, fw); if (tw) cturn(L.js[0], _UP, -sg * tw); if (L.js[1]) cturn(L.js[1], side, el);
     if (ro && L.js[1]) L.js[1].b.quaternion.multiply(_cq.setFromAxisAngle(_UP, sg * ro * Math.PI / 180)); }
-  if (maul) for (const L of rig.live.filter(L => /^arm/i.test(L.base))) { const sg = L.side === 'R' ? -1 : 1, [fw, ou, el] = maul;
-    cturn(L.js[0], fwd, sg * ou); cturn(L.js[0], side, fw); cturn(L.js[0], _UP, -sg * maul[3]); if (L.js[1]) cturn(L.js[1], side, el); }
+  if (maul) for (const L of rig.live.filter(L => /^arm/i.test(L.base))) { const sg = L.side === 'R' ? -1 : 1, M = Array.isArray(maul) ? maul : (L.side === 'R' ? maul.R : maul.L), [fw, ou, el] = M;   // {L, R}: each arm its own (a flurry, L1022)
+    cturn(L.js[0], fwd, sg * (ou + (cfg && cfg.actArmOut ? +cfg.actArmOut : 0)));   /* (L1051) */ cturn(L.js[0], side, fw); cturn(L.js[0], _UP, -sg * (M[3] || 0)); if (L.js[1]) cturn(L.js[1], side, el); }
   if (cfg && cfg.armSwing && gaitOn && !(A && A.arm) && !maul && !fly) for (const L of rig.live.filter(L => /^arm/i.test(L.base))) {
     const lg = rig.legs.find(l => l.side === L.side), pL = ph + (((lg ? lg.n : 0) + (L.side === 'R' ? 1 : 0)) % 2) * Math.PI, c = Math.cos(pL);
     const amp = cfg.armSwing[run ? 1 : 0] || 0, bend = (cfg.armBend || [12, 40])[run ? 1 : 0];
@@ -2305,7 +2385,16 @@ function creaturePose(rig, name, t) {
     const ax = new THREE.Vector3().crossVectors(L.out, _UP), hs = heldArm.has(L) ? HELD_SWAY : /^arm/i.test(L.base) && cfg && cfg.armSway != null ? +cfg.armSway : 1;   // `armSway` (L848): a free arm beside a wide robe sways less, or its hand swings into the robe
     cturn(jt, ax, hs * liveAmp * (6 + 2 * i) * Math.sin(w) + (name === 'hurt' && i === 0 && /^arm/i.test(L.base) ? HURT_ARM_OUT : 0) + (name === 'ko' && i === 0 && /^arm/i.test(L.base) && cfg && cfg.koArmOut ? +cfg.koArmOut * cez(f / 0.6) : 0)); cturn(jt, _UP, hs * sg * liveAmp * 4 * Math.sin(w * 0.7));
     if (slam && i === 0 && (!rig.arms || /^arm/i.test(L.base))) { cturn(jt, ax, -40 * slam * (heldArm.has(L) ? SLAM_HELD_IN : slam > 0 && heldArm.size && /^arm/i.test(L.base) ? SLAM_FREE : 1)); if (slam > 0 && heldArm.has(L)) cturn(jt, side, SLAM_HELD * slam); } });
+  if (groundTo > 0 && !fly && rig.legs.length) { rig.root.updateMatrixWorld(true); const lo = Math.min(...rig.legs.map(chainLow));
+    if (isFinite(lo) && lo > rig.low0 + GROUND_CLEAR) { off.y -= (lo - rig.low0 - GROUND_CLEAR) * groundTo; cmove(rig.pelvis, off); rig.root.updateMatrixWorld(true); } }
+  if (planted) { const k = stepSink(rig, name, t) * rig.root.getWorldScale(_sp).y; if (k > 0) { off.y -= k; cmove(rig.pelvis, off); } rig.root.updateMatrixWorld(true); }
   for (const L of rig.legs) { const ax = new THREE.Vector3().crossVectors(L.out, _UP);   // raising the leg turns it about out x up
+    if (planted) { const { P, w } = stepTarget(rig, L, name, t);
+      if (w > 0) { const g = rig._step.per.get(L), Hp = rig.root.worldToLocal(L.js[0].b.getWorldPosition(new THREE.Vector3())), d = P.distanceTo(Hp), r = STEP.margin * g.tab[0][1]; if (d > r) P.sub(Hp).multiplyScalar(r / d).add(Hp); }   // a lifted foot is never sent past its reach
+      stepSolve(rig, L, P); stepFoot(rig, L, w, name);
+      const g = rig._step.per.get(L), k = STEP.guard * rig._step.drop, dy = g.low0 + STEP[name].lift * rig._step.drop * stepBump(w) - stepLow(rig, L), up = dy <= 0 ? 0 : dy < 2 * k ? dy * dy / (4 * k) : dy - k;
+      if (up > 1e-5 * rig._step.drop) { P.y += up; stepSolve(rig, L, P); stepFoot(rig, L, w, name); }
+      continue; }
     let lift = legLift, swing = 0, flatW = null;
     if (fly && name !== 'ko') { lift += 10 + 6 * Math.sin(2 * Math.PI * 0.9 * t + L.n); swing = 4 * Math.sin(2 * Math.PI * 0.7 * t + L.n); }   // flying, the legs hang and drift
     else if (gaitOn) { const p = ph + ((L.n + (L.side === 'R' ? 1 : 0)) % 2) * Math.PI; swing = stride * (run ? 22 : 15) * Math.sin(p); lift += stride * (run ? 28 : 18) * Math.max(0, Math.cos(p)) ** 2;   // squared (L735): a foot lifts and sets down with no corner
@@ -2324,10 +2413,13 @@ function creaturePose(rig, name, t) {
     for (let i = 1; i < L.js.length; i++) cturn(L.js[i], ax, legCurl * (i === 1 ? 1 : 0.6));
     if (L.hang) footFlat(rig, L, flatW); if (!((cfg && cfg.bodyLift) || (A && A.bodyLift) || rig.upright)) floorHold(L); }   // (L860) with bodyLift the body rises instead
   for (const L of rig.live) floorHold(L);
-  if (((cfg && cfg.bodyLift) || (A && A.bodyLift) || rig.upright) && !fly && rig.legs.length) { let lo = Infinity; rig.root.updateMatrixWorld(true);
+  if (((cfg && cfg.bodyLift) || (A && A.bodyLift) || rig.upright) && !fly && rig.legs.length) if (!planted) { let lo = Infinity; rig.root.updateMatrixWorld(true);   // (L1063) not under planted feet: they stand at their rest height, and lifting the body off them would float them
     const ys = []; for (const L of rig.legs) { ys.push(chainLow(L)); for (const q of (L.cloud || []).concat(rig.upright ? L.sole || [] : [])) ys.push(q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld).y + 0.0045); }
     lo = Math.min(...ys);
     const s3 = FLOOR_SOFT / 2, at3 = FLOOR_AT + (+cfg.liftClear || 0), need = s3 * Math.log1p(Math.exp((at3 - lo) / s3)); if (need > 1e-5) { off.y += need; cmove(rig.pelvis, off); rig.root.updateMatrixWorld(true); } }
+  if (groundTo > 0 && !fly && rig.legs.length && !((cfg && cfg.bodyLift) || (A && A.bodyLift) || rig.upright)) { let lo = Infinity; rig.root.updateMatrixWorld(true);
+    for (const L of rig.legs) for (const q of (L.sole || []).concat(L.cloud || [])) { const y = q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld).y; if (y < lo) lo = y; }
+    const at5 = FLOOR_AT + (+(cfg && cfg.liftClear) || 0); if (isFinite(lo) && lo < at5) { off.y += at5 - lo; cmove(rig.pelvis, off); rig.root.updateMatrixWorld(true); } }   // `liftClear` (L861): a big body's clearance for the game's blend between frames
   if (cfg && cfg.bodyLift && !fly && glide && !rig.legs.length) { if (!rig.belly) rig.belly = bellyCloud(rig.root); let lo = Infinity; rig.root.updateMatrixWorld(true);
     for (const q of rig.belly) { const y = q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld).y + 0.0045; if (y < lo) lo = y; }
     const s3 = FLOOR_SOFT / 2, at3 = FLOOR_AT + (+cfg.liftClear || 0), need = isFinite(lo) ? s3 * Math.log1p(Math.exp((at3 - lo) / s3)) : 0; if (need > 1e-5) { off.y += need; cmove(rig.pelvis, off); rig.root.updateMatrixWorld(true); } }
@@ -2340,7 +2432,7 @@ function creaturePose(rig, name, t) {
       tryA(sg * hi4); } }
   heldOffLegs(rig, heldArm);   // a prop held at the side kept off the legs (L614)
   if (rig.hands && rig.hands.length) {   // the hands take the shape the move uses (THE HAND RULE, L271)
-    const hs = name.startsWith('hand_') ? name.slice(5) : (A ? (A.own && A.own.hand) || CREATURE_ACT_HAND[name] : name === 'attack' ? (kind === 'slam' || kind === 'swing' ? 'fist' : (kind === 'lunge' || kind === 'maul') ? 'claw' : 'loose') : CREATURE_MOVE_HAND[name]) || 'loose';
+    const hs = name.startsWith('hand_') ? name.slice(5) : (A ? (A.own && A.own.hand) || CREATURE_ACT_HAND[name] : name === 'attack' ? (['slam', 'swing', 'smash', 'flurry'].includes(kind) ? 'fist' : ['lunge', 'maul', 'pounce'].includes(kind) ? 'claw' : 'loose') : CREATURE_MOVE_HAND[name]) || 'loose';
     const hs2 = cfg && cfg.hand && !name.startsWith('hand_') && !A && (name === 'idle' || name === 'walk' || name === 'hurt' || name === 'ko') ? cfg.hand : hs;
     const breath = name === 'idle' && !(cfg && cfg.robot) ? 4 * Math.sin(ph * 0.5) : 0;
     for (const h of rig.hands) handShape(h, h.held.length ? 'grip' : (A && A.own && A.own.grip && A.own.grip[h.side]) || hs2, h.held.length ? 0 : breath); }   // a hand on its prop never breathes into it (L612)
@@ -2351,13 +2443,27 @@ function throwBonePose(rig, A, t) {
   const nm = cfg && cfg.throwBone; if (!nm) return; const b = rig.root.getObjectByName(nm); if (!b || !b.parent) return;
   const u = b.userData; if (!u.p0) { u.p0 = b.position.clone(); u.q0 = b.quaternion.clone(); u.s0 = b.scale.clone(); }
   b.position.copy(u.p0); b.quaternion.copy(u.q0); b.scale.copy(u.s0);
-  const tr = A && A.throws ? A.throws * A.len : null; if (tr === null || t <= tr) { u.rel = null; return; }
+  const hide = !!cfg.throwHide, S1 = cfg.throwHold || 1, HID = 1e-4;
+  const tr = A && A.throws ? A.throws * A.len : null; if (tr === null) { u.rel = null; if (hide) b.scale.setScalar(HID); return; }
+  if (t <= tr) { u.rel = null; if (hide) { const g = A.grab != null ? A.grab * A.len : 0; b.scale.setScalar(t < g ? HID : S1 * Math.max(HID, cez((t - g) / 0.08))); } return; }
   const R = rig.root, H = rig.H || 1, dt = t - tr; R.updateMatrixWorld(true);
   if (!u.rel || dt < u.rel.dt) u.rel = { M: R.matrixWorld.clone().invert().multiply(b.matrixWorld), dt };
-  const fl = dt - u.rel.dt; if (dt > 0.5) { b.scale.setScalar(1e-4); return; }
+  const fl = dt - u.rel.dt, life = A.stay != null ? 0.5 + A.stay : 0.5; if (dt > life) { b.scale.setScalar(HID); return; }
   const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(); u.rel.M.decompose(P, Q, S);
-  P.z += 3.2 * H * fl; P.y += 1.2 * H * fl - 4.9 * fl * fl; Q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 14 * fl));
+  const v = A.fly || [3.2, 1.2]; P.z += v[0] * H * (A.stay != null ? (1 - Math.exp(-2 * fl)) / 2 : fl);   /* (L1049) a net drags in the air and slows to its place */
+  P.y += v[1] * H * fl - (A.stay != null ? 2.8 * H : 4.9) * fl * fl;
+  if (A.stay != null) P.x *= 1 - cez(fl / 0.6);   // (L1049) thrown from one hand, the net comes down on the line straight ahead, where the foe stands   // (L1049) its fall in the model's own units (a 1.75 m body falls at 9.8 m/s/s)
+  if (A.flat) {   // (L1049) it flies flat, turned as it was built (its rest place on the body), not end over end
+    const sk = rig.root.getObjectByProperty('isSkinnedMesh', true), sk2 = sk && sk.skeleton, bi = sk2 ? sk2.bones.indexOf(b) : -1;
+    if (bi >= 0) { const Mb = sk.matrixWorld.clone().multiply(sk2.boneInverses[bi].clone().invert()), Qf = new THREE.Quaternion(); R.matrixWorld.clone().invert().multiply(Mb).decompose(new THREE.Vector3(), Qf, new THREE.Vector3()); Q.slerp(Qf, cez(fl / 0.18)); }
+  } else Q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 14 * fl));
+  if (A.spread) S.setScalar(S1 * (1 + (A.spread - 1) * cez(fl / 0.3)));
+  if (A.stay != null && dt > life - 0.15) S.multiplyScalar(Math.max(HID, (life - dt) / 0.15));
   const Mw = R.matrixWorld.clone().multiply(new THREE.Matrix4().compose(P, Q, S)), L = b.parent.matrixWorld.clone().invert().multiply(Mw); L.decompose(b.position, b.quaternion, b.scale);
+  if (A.stay != null) {   // (L1049) a net comes down on the floor over the foe and lies there: its lowest point never under the floor
+    b.updateMatrixWorld(true); const bx = new THREE.Box3(); b.traverse(o => { if (o.isMesh) bx.expandByObject(o); });
+    const fy = R.parent ? R.parent.getWorldPosition(new THREE.Vector3()).y : 0, lo = bx.isEmpty() ? 0 : (fy - bx.min.y) / R.getWorldScale(new THREE.Vector3()).y;   // the floor the figure stands on, in the figure's own units
+    if (lo > 0) { P.y += lo; const M2 = R.matrixWorld.clone().multiply(new THREE.Matrix4().compose(P, Q, S)); b.parent.matrixWorld.clone().invert().multiply(M2).decompose(b.position, b.quaternion, b.scale); } }
 }
 const _soleV = new THREE.Vector3();
 const SOLE_SOFT = 0.002;
@@ -2375,6 +2481,115 @@ function footFlat(rig, L, gw) { if (!L.footUp) return; if (rig.upright && L.js.l
   R.slerp(new THREE.Quaternion(), 1 - w); const pq = fb.parent.getWorldQuaternion(_ffp);
   fb.quaternion.premultiply(pq.clone().invert().multiply(R).multiply(pq)); fb.updateMatrixWorld(true); }
 const FLOOR_AT = -0.002, FLOOR_SOFT = 0.012;
+const STEP = { walk: { duty: 0.62, reach: 0.3, lift: 0.12, toe: 28, bob: 0.010, dip: 0.06, carry: 1 }, run: { duty: 0.42, reach: 0.46, lift: 0.2, toe: 50, bob: 0.024, dip: 0.1, carry: 1 },
+  margin: 0.975, tol: 2e-5, guard: 0.012 };
+const _sp = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion();
+function stepOn(rig, name) { return (name === 'walk' || name === 'run') && !(cfg && (cfg.plantedGait === false || cfg.glide || cfg.machine || cfg.robot)) && !!stepPrep(rig); }
+function stepEff(rig, L) {   // the point a leg steps with: the middle of its sole skin (what stands on the floor; up to 12 of its points), else its ankle or its tip
+  L.js[0].b.updateMatrixWorld(true);
+  if (L.stepSole === undefined) L.stepSole = L.sole && L.sole.length ? L.sole.filter((_, i, a) => i % Math.max(1, Math.ceil(a.length / 12)) === 0) : null;
+  if (L.stepSole) { const c = new THREE.Vector3(); for (const q of L.stepSole) c.add(q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld)); return rig.root.worldToLocal(c.divideScalar(L.stepSole.length)); }
+  const n = L.js.length; return rig.root.worldToLocal(n >= 3 ? L.js[n - 1].b.getWorldPosition(new THREE.Vector3()) : legTip(L)); }
+function stepSet(rig, L, x) {   // the leg posed by x = [hip forward, fold, hip out] (degrees) from its rest; the effector (ankle, or a two-bone leg's tip) in the root's frame
+  const side = new THREE.Vector3(1, 0, 0), fwd = new THREE.Vector3(0, 0, 1), n = L.js.length;
+  for (const jt of L.js) jt.b.quaternion.copy(jt.q0);
+  if (n >= 4 && L.flex) { for (let i = 1; i < n - 1; i++) cturn(L.js[i], side, L.flex[i] * x[1]); } else cturn(L.js[1], side, x[1]);
+  cturn(L.js[0], side, -x[0]); cturn(L.js[0], fwd, (L.side === 'R' ? -1 : 1) * x[2]);
+  if (n >= 3 && rig._step) stepLevel(rig, L);   // the foot at its rest pitch, so the sole is measured as it will stand
+  return stepEff(rig, L); }
+function stepLow(rig, L) {   // the leg's lowest sole point (its effector's height when it has no sole), in the root's frame
+  L.js[0].b.updateMatrixWorld(true); if (!L.sole || !L.sole.length) return stepEff(rig, L).y; let lo = Infinity;
+  for (const q of L.sole) lo = Math.min(lo, rig.root.worldToLocal(q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld)).y); return lo; }
+function stepPrep(rig) {
+  if (rig._step !== undefined) return rig._step;
+  const legs = rig.legs.filter(L => L.hang && L.js.length >= 3);   // a foot bone to lay flat: a two-bone leg's boot tips with its shin (heel and toe into the floor)
+  if (!legs.length || legs.length !== rig.legs.length || (rig.wings && rig.wings.length)) return (rig._step = null);   // a sprawler, a flier: the old gait
+  creatureRest(rig); rig.root.updateMatrixWorld(true);
+  const per = new Map(), rq = rig.root.getWorldQuaternion(new THREE.Quaternion()).invert(); let drop = 0;
+  for (const L of legs) per.set(L, { fq: rq.clone().multiply(L.js[L.js.length - 1].b.getWorldQuaternion(new THREE.Quaternion())) });   // each foot's rest turn in the body's frame
+  rig._step = { per };   // (stepSet lays the foot flat from here on, so the reach is measured as the leg will step)
+  for (const L of legs) { const g = per.get(L), Hp = rig.root.worldToLocal(L.js[0].b.getWorldPosition(new THREE.Vector3())), A = stepEff(rig, L);
+    let bS = 0, R = 0; for (let b = -45; b <= 45; b += 1) { const r = stepSet(rig, L, [0, b, 0]).distanceTo(Hp); if (r > R) { R = r; bS = b; } }
+    const sg = bS > 8 ? -1 : 1, tab = [];   // a leg near straight at rest folds the walk's own way (+, L690's flex)
+    for (let k = 0; k <= 130; k += 2) tab.push([bS + sg * k, stepSet(rig, L, [0, bS + sg * k, 0]).distanceTo(Hp)]);
+    for (const jt of L.js) jt.b.quaternion.copy(jt.q0);
+    Object.assign(g, { A, H: Hp, R, d: Hp.y - A.y, lo: Math.min(bS, bS + sg * 130), hi: Math.max(bS, bS + sg * 130), tab }); drop += (Hp.y - A.y) / legs.length;
+    g.low0 = stepLow(rig, L); if (L.js.length >= 3) { cturn(L.js[L.js.length - 1], new THREE.Vector3(1, 0, 0), 20); g.curl = stepLow(rig, L) >= g.low0 ? 1 : -1; } for (const jt of L.js) jt.b.quaternion.copy(jt.q0); }
+  rig.root.updateMatrixWorld(true);
+  const st = (cfg && cfg.stride != null ? +cfg.stride : 1), s = {}; Object.assign(rig._step, { s, drop });
+  for (const k of ['walk', 'run']) { let sMax = Infinity; for (const g of per.values()) sMax = Math.min(sMax, Math.sqrt(Math.max(0, (STEP.margin * g.R) ** 2 - (g.d - STEP[k].dip * drop) ** 2)));
+    s[k] = Math.max(0.02 * drop, Math.min(STEP[k].reach * drop * st, 0.9 * sMax));
+    for (let tries = 0; tries < 10; tries++) { let ok = true;
+      for (const [L, g] of per) for (const u of [0, STEP[k].duty, STEP[k].duty + 0.1 * (1 - STEP[k].duty), STEP[k].duty + 0.25 * (1 - STEP[k].duty), 0.999]) {   // both ends of the step on the floor, and the lifted foot leaving
+        g.x = null; const { P } = stepPath(g.A, s[k], STEP[k], drop, u); P.y += STEP[k].dip * drop; if (stepSolve(rig, L, P) > 0.004 * drop) ok = false; }
+      if (ok) break; s[k] *= 0.85; } }
+  for (const [L, g] of per) { g.x = null; for (const jt of L.js) jt.b.quaternion.copy(jt.q0); }
+  return rig._step; }
+function stepPhase(L, name, t) { const rate = CREATURE_MOVES[name].rate || 1, u = rate * t + ((L.n + (L.side === 'R' ? 1 : 0)) % 2) * 0.5; return ((u % 1) + 1) % 1; }
+const stepBump = (w) => w <= 0 || w >= 1 ? 0 : Math.sin(Math.PI * w) ** 2;   // the swing's lift, 0 to 1 to 0, leaving and landing level (sin squared: L735)
+function stepPath(A, s, G, drop, u) {   // the step's point at cycle share u from its rest point A (down for the first G.duty), and w, how far through its swing
+  const D = G.duty, P = A.clone(); if (u < D) { P.z += s * (1 - 2 * u / D); return { P, w: 0 }; }
+  const w = (u - D) / (1 - D), m = -G.carry * 2 * s * (1 - D) / D, w3 = w * w * w, w4 = w3 * w, w5 = w4 * w;
+  P.z += (1 - 10 * w3 + 15 * w4 - 6 * w5) * -s + (w - 6 * w3 + 8 * w4 - 3 * w5) * m + (-4 * w3 + 7 * w4 - 3 * w5) * m + (10 * w3 - 15 * w4 + 6 * w5) * s;
+  P.y += G.lift * drop * stepBump(w); return { P, w }; }
+function stepTarget(rig, L, name, t) {   // where this leg's effector goes at time t, in the root's frame; and w, how far through its swing (0 down)
+  const S = rig._step; return stepPath(S.per.get(L).A, S.s[name], STEP[name], S.drop, stepPhase(L, name, t)); }
+function stepNewton(rig, L, P, x, iters) {   // damped Newton (Levenberg) on the three turns; returns the miss left
+  const g = rig._step.per.get(L), h = 0.25, tol = STEP.tol * rig._step.drop;
+  const clamp = () => { x[0] = Math.max(-85, Math.min(85, x[0])); x[1] = Math.max(g.lo, Math.min(g.hi, x[1])); x[2] = Math.max(-20, Math.min(20, x[2])); }; clamp();
+  let e = stepSet(rig, L, x).sub(P);
+  for (let it = 0; it < iters && e.length() > tol; it++) {
+    const J = [0, 1, 2].map(k => { const y = x.slice(); y[k] += (k === 1 && y[1] + h > g.hi) ? -h : h; return stepSet(rig, L, y).sub(P).sub(e).divideScalar(y[k] - x[k]); });
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+    for (let i = 0; i < 3; i++) { b[i] = -J[i].dot(e); for (let j = 0; j < 3; j++) M[i][j] = J[i].dot(J[j]); }
+    const lam = 1e-4 * (M[0][0] + M[1][1] + M[2][2]) / 3 + 1e-14; for (let i = 0; i < 3; i++) M[i][i] += lam;
+    const det = (a) => a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    const d0 = det(M); if (!d0) break; const x0 = x.slice();
+    for (let k = 0; k < 3; k++) { const Mk = M.map((r, i) => r.map((w, j) => j === k ? b[i] : w)); x[k] += Math.max(-10, Math.min(10, det(Mk) / d0)); }
+    clamp(); const e2 = stepSet(rig, L, x).sub(P); if (e2.length() > e.length()) { for (let k = 0; k < 3; k++) x[k] = 0.5 * (x[k] + x0[k]); e = stepSet(rig, L, x).sub(P); } else e = e2; }
+  return e.length(); }
+function stepGuess(rig, L, P) {   // a first guess with no history: the fold from the reach asked (looked up), the hip's turns from the angles
+  const g = rig._step.per.get(L), x = [0, 0, 0], tb = g.tab; rig.root.updateMatrixWorld(true);
+  const Hp = rig.root.worldToLocal(L.js[0].b.getWorldPosition(new THREE.Vector3())), u = P.clone().sub(Hp), d = u.length();
+  if (d >= tb[0][1]) x[1] = tb[0][0]; else { let k = 1; while (k < tb.length - 1 && tb[k][1] > d) k++; const [b0, r0] = tb[k - 1], [b1, r1] = tb[k]; x[1] = b0 + (b1 - b0) * (r0 - d) / ((r0 - r1) || 1); }
+  const v = stepSet(rig, L, x).sub(Hp); x[0] = (Math.atan2(u.z, -u.y) - Math.atan2(v.z, -v.y)) * 180 / Math.PI;
+  const v2 = stepSet(rig, L, x).sub(Hp); x[2] = (L.side === 'R' ? -1 : 1) * (Math.atan2(u.x, -u.y) - Math.atan2(v2.x, -v2.y)) * 180 / Math.PI; return x; }
+function stepSolve(rig, L, P) {   // from the last frame's answer (a few steps), else afresh, whichever lands closer
+  const g = rig._step.per.get(L), tol = 3 * STEP.tol * rig._step.drop; let x = g.x ? g.x.slice() : null, e = x ? stepNewton(rig, L, P, x, 3) : Infinity;
+  if (e > tol) { const y = stepGuess(rig, L, P), e2 = stepNewton(rig, L, P, y, 6); if (e2 < e) { x = y; e = e2; } }
+  g.x = x; g.miss = e; stepSet(rig, L, x); return e; }
+function stepFoot(rig, L, w, name) {   // curled through the swing (stepSet has laid it flat)
+  if (L.js.length < 3 || !(w > 0)) return; cturn(L.js[L.js.length - 1], new THREE.Vector3(1, 0, 0), (rig._step.per.get(L).curl || 1) * STEP[name].toe * stepBump(w)); L.js[L.js.length - 1].b.updateMatrixWorld(true); }
+function stepLevel(rig, L) {   // the foot bone back to its rest turn in the body's frame: flat on the floor while down, pointing ahead
+  const g = rig._step.per.get(L), fb = L.js[L.js.length - 1].b; L.js[0].b.updateMatrixWorld(true);
+  const want = rig.root.getWorldQuaternion(_sq).multiply(g.fq), pq = fb.parent.getWorldQuaternion(_sr);
+  fb.quaternion.copy(pq.invert().multiply(want)); fb.updateMatrixWorld(true); }
+function stepSink(rig, name, t) {   // how far (root frame) the body must come down so every planted foot is in reach: a soft max over the legs
+  rig.root.updateMatrixWorld(true); const S = rig._step; let acc = 0; const k = 0.025 * S.drop;   // wide enough that the body eases down, never a jolt (gaitcheck)
+  for (const L of rig.legs) { const g = S.per.get(L), { P } = stepTarget(rig, L, name, t), Hp = rig.root.worldToLocal(L.js[0].b.getWorldPosition(_sp)); P.y = g.A.y;   // every foot as if on the floor where its path is: the body eases down and up as a foot goes back and comes forward, and not at once as it lifts
+    const hz = Math.hypot(P.x - Hp.x, P.z - Hp.z), r = STEP.margin * g.R, need = (Hp.y - P.y) - Math.sqrt(Math.max(0, r * r - hz * hz));
+    acc += Math.exp(need / k); }
+  return Math.max(0, k * Math.log(acc + 1)); }   // softplus of the largest: 0 when all reach with room
+function creatureGait(rig, name = 'walk') {
+  if (!rig || !(name === 'walk' || name === 'run') || !stepOn(rig, name)) return null;
+  const S = rig._step, G = STEP[name], rate = CREATURE_MOVES[name].rate || 1, sc = rig.root.getWorldScale(new THREE.Vector3()).z, cycle = 2 * S.s[name] / G.duty * sc;
+  return { name, speed: +(cycle * rate).toFixed(5), heights: +(cycle * rate / rig.H).toFixed(5), cycle: +cycle.toFixed(5), rate, duty: G.duty, height: +rig.H.toFixed(4), planted: true }; }
+function soleMid(rig, L) {   // the middle of a leg's sole skin as it is posed (the points the step plants, stepEff), its tip when it has none, in the root's frame: what the check follows
+  if (!L.sole || !L.sole.length) return rig.root.worldToLocal(legTip(L)); if (L.stepSole === undefined) stepEff(rig, L); const c = new THREE.Vector3();
+  for (const q of L.stepSole) c.add(q.m.getVertexPosition(q.i, _soleV).applyMatrix4(q.m.matrixWorld)); return rig.root.worldToLocal(c.divideScalar(L.stepSole.length)); }
+function creatureSlip(rig, name = 'walk', n = 96) {
+  const G = creatureGait(rig, name), rate = CREATURE_MOVES[name].rate || 1, T = 1 / rate, P = [], LO = []; let miss = 0;
+  creatureRest(rig); rig.root.updateMatrixWorld(true); const low0 = rig.legs.map(L => stepLow(rig, L));
+  for (let i = 0; i <= n; i++) { creaturePose(rig, name, T * i / n); rig.root.updateMatrixWorld(true); P.push(rig.legs.map(L => soleMid(rig, L))); LO.push(rig.legs.map(L => stepLow(rig, L)));
+    for (const L of rig.legs) { const g = rig._step && rig._step.per && rig._step.per.get(L); if (G && g && g.miss > miss) miss = g.miss; } }
+  creatureRest(rig); const sc = rig.root.getWorldScale(new THREE.Vector3()).z, v = G ? G.speed / sc : 0, H = rig.H / sc;
+  const legs = rig.legs.map((L, j) => { const down = (i) => LO[i][j] < low0[j] + 0.002 * H;   // on the floor: its lowest sole point within 0.2% of its height of where it stands at rest
+    let along = 0, across = 0, worst = 0, run = 0, frames = 0;
+    for (let i = 0; i < n; i++) if (down(i) && down(i + 1)) { const dz = P[i + 1][j].z - P[i][j].z + v * T / n, dx = P[i + 1][j].x - P[i][j].x; run += Math.hypot(dz, dx); along += Math.abs(dz); across += Math.abs(dx); frames++; worst = Math.max(worst, run); } else run = 0;
+    const under = Math.max(0, low0[j] - Math.min(...LO.map(r => r[j])));   // how far its lowest sole point went below where it stands at rest
+    return { leg: L.key, down: +(frames / n).toFixed(2), slip: +(worst / H).toFixed(4), along: +(along / H).toFixed(4), across: +(across / H).toFixed(4), under: +(under / H).toFixed(4) }; });
+  return { name, speed: G ? G.speed : null, heights: G ? G.heights : null, slip: Math.max(0, ...legs.map(l => l.slip)), under: Math.max(0, ...legs.map(l => l.under)), miss: +(miss / H).toFixed(4), legs }; }
+const GROUND_CLEAR = 0.008;   // (L1030) how far over its standing height a signature move sets a creature down
 function floorHold(L) { const y0 = chainLow(L); if (y0 >= FLOOR_AT + 6 * FLOOR_SOFT) return; const need = FLOOR_SOFT * Math.log1p(Math.exp((FLOOR_AT - y0) / FLOOR_SOFT)), ok = () => chainLow(L) - y0 >= need;
   const ax = new THREE.Vector3().crossVectors(L.out, _UP), q0 = L.js[0].b.quaternion.clone(), at = a => { L.js[0].b.quaternion.copy(q0); cturn(L.js[0], ax, a); };
   let lo = 0, hi = 120; at(hi); if (!ok()) return; for (let k = 0; k < 16; k++) { const m = 0.5 * (lo + hi); at(m); if (ok()) hi = m; else lo = m; } at(hi); }
@@ -2454,7 +2669,7 @@ function crewPoseIn(c, name, t) {
   else if (role === 'crank') { creaturePose(r, name === 'hurt' ? 'hurt' : 'idle', t + ph); R.updateMatrixWorld(true);
     const q = R.getWorldQuaternion(new THREE.Quaternion()), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(q), w = 2 * Math.PI * (gaitOn ? (run ? 2.2 : 1.3) : name === 'attack' ? 2.6 : 0.35) * t;
     for (const L of r.live.filter(L => /^arm/i.test(L.base))) cturn(L.js[0], ax, -35 + 35 * Math.sin(w)); }
-  else creaturePose(r, name === 'attack' || name === 'attack2' ? name : name === 'hurt' ? 'hurt' : 'idle', t + ph);
+  else creaturePose(r, name === 'attack' || name === 'attack2' || name === 'power' ? name : name === 'hurt' ? 'hurt' : 'idle', t + ph);
   } finally { actSway = 1; }
   if (PLANT) plantLegs(r);   // the act bends its knees, its feet stay on its floor (L580)
   if (HF) holdHandle(c, r, HF, t);   // both hands on the handle (L616)
@@ -2951,7 +3166,7 @@ function creatureFloor(rig) { return Math.min(...[...rig.legs, ...rig.live].map(
 const LIMITS = { body: [-1, 1], height: [0.85, 1.15], speed: [0.25, 1.75], stride: [0.4, 1.5], line: [0, 1.2], sway: [0, 1.5] };
 function limits(controls) { const out = {}; for (const [k, v] of Object.entries(controls || {})) { const r = LIMITS[k] || LIMITS.body; out[k] = Math.min(r[1], Math.max(r[0], +v)); } return out; }
 
-return { FACE_BONE, faceRig, faceSize, faceRestOff, facePose, faceApply, CREW_FACES, CREW_SHOUT, crewShoutAt, STORM, stormPose, stormStop, stormTab, CREATURE_MOVES, CREATURE_ACTS, GLIDE, GLIDE_LABEL, glideWave, creatureMoveLabel, CREATURE_HAND, creatureHandCheck, CREATURE_TOOLS, creatureTool, creatureTools, handSize, HAND_MIN, creatureRig, creaturePose, creatureRest, creatureFloor, crewPose, CREW_SCATTER, CREW_TEMPO, MECH_GRIP, MECH_SLIP, footSpeed, crewHands, crewFit, mechPose, flingAt, FLING, legTipOf: legTip, treadLegs, driveAngle, pedalAt, pedalLegs, pedalAnkle, TREAD, fireOn, VERSION, POSE_CHECKS, checkPose, fixPose, LIMITS, limits, setCurrent(r) { current = r; fireOn(r); fluidOn(r); waterOn(r); eyesOn(r); }, fireOn, fluidOn, waterOn, fluidBurst, fluidStep, FLUIDS, eyePairs, blinkAt, eyesLive, eyesOn, eyesTick, CONTROL_BONE, CONTROL_KIND, controlKind, controlAngle, crewClash, CLASH, CONTROL_REACH, stationWorks, setConfig(c) { cfg = c || {}; }, get current() { return current; },
+return { FACE_BONE, faceRig, faceSize, faceRestOff, facePose, faceApply, CREW_FACES, CREW_SHOUT, crewShoutAt, STORM, stormPose, stormStop, stormTab, CREATURE_MOVES, CREATURE_ACTS, GLIDE, GLIDE_LABEL, glideWave, creatureMoveLabel, CREATURE_HAND, creatureHandCheck, CREATURE_TOOLS, creatureTool, creatureTools, handSize, HAND_MIN, creatureRig, creaturePose, creatureRest, creatureFloor, creatureGait, creatureSlip, STEP, crewPose, CREW_SCATTER, CREW_TEMPO, MECH_GRIP, MECH_SLIP, footSpeed, crewHands, crewFit, mechPose, flingAt, FLING, legTipOf: legTip, treadLegs, driveAngle, pedalAt, pedalLegs, pedalAnkle, TREAD, fireOn, VERSION, POSE_CHECKS, checkPose, fixPose, LIMITS, limits, setCurrent(r) { current = r; fireOn(r); fluidOn(r); waterOn(r); eyesOn(r); }, fireOn, fluidOn, waterOn, fluidBurst, fluidStep, FLUIDS, eyePairs, blinkAt, eyesLive, eyesOn, eyesTick, CONTROL_BONE, CONTROL_KIND, controlKind, controlAngle, crewClash, CLASH, CONTROL_REACH, stationWorks, setConfig(c) { cfg = c || {}; }, get current() { return current; },
   get moveP() { return moveP; }, get REST_CURL() { return REST_CURL; }, set REST_CURL(v) { REST_CURL = v; },
   walk, GAITS, ARM_FWD, ARM_HAND_MAX, gait, bname, WALK_NEEDS, WALK_ARM_OUT, WALK_ARM_OUT_PROP, walkRig, _v, ankleLow, _q, _q2, D, turn, walkPose, TAIL_LIFT, TAIL_CURL, TAIL_CLEAR, _a, _b, _c, segDist, tailClearance, LEG_CLEAR, WALK_PASS, LEG_GAP, LEG_ROOT, WALK_WIDE, FOLD_DEG, FOLD_MAX, foldPrep, foldAngles, jointFolds, legClearance, ARM_CLEAR, ARM_MARGIN, ARM_TRIES, ARM_STEP, armClearance, tailWalk, SWAY_RE, SWAY_DEG, SWAY_WALK, SWAY_RATE, swayPrep, swayLife, TAIL_GAP, TAIL_STEP, TAIL_TRIES, TAIL_IDLE, TAIL_SWAY, TAIL_MAX, TAIL_AHEAD, tailFwd, tailAhead, tailPrep, tailWorld, shownUp, boxGap, tailGap, tailLife, CLOTH_NEAR, CLOTH_TOL, CLOTH_HOPS, CLOTH_RIM, CLOTH_RIM_TOL, CLOTH_OFF, clothMeshes, vpos, clothPosed, clothNear, clothSide, HIDE_RIM, rayMeets, clothHide, clothPrep, clothThrough, BEND_MAX, bendOf, clothBend, SKIRT_LOW, SKIRT_KNEE, longSkirt, hipHelpers, curlFinger, curlHands, HANDS, shapeCurl, fingerCurlAt, openness, SHAPE_OPEN, walkRest, wing, wingRig, smooth, wingPose, WINGS_UP, wingsUp, MOVE, LIMBS, keyOf, STAND, SQ, PICK, PICK_POLE, BEND, NINJA, PROWL, READY, REL, WHEEL, SIT, HIPS, WAVE, SWEEP, MOVES, MOVE_HANDS, LADDER, ROPEKEYS, MANTLE_U, mantleKeys, ez, lerp, moveKeyAt, moveVal, moveRoot, _ik1, _ik2, _ik3, _iq1, _iq2, _iq3, _iI, reach, reach2, hingePole, hingeSense, hingeRoll, reachBlend, moveGroup, propMat, buildProps, star, attachSword, moveRest, movePose, armOf, legOf, _mp, _mq, moveProps, _hq, mouthOf, sideArms, dailyScene, palmOf, lipsOf, lapOf, fingerOf, aimHand, waistSide, handFrame, gripCentre, turnHandOn, ringIn, gripBar, closeOn, HOLD_ARC, HOLD_POLE, CLIMB_POLE, withPole, holdAt, CHEST_LO, chestIn, rigidPiece, bodyIn, handsOut, headIn, faceOut, aroundBody, ladderLimbs, ropeHands, ropeScene, _sv, CONTACT, skinPts, shown, bodyPts, handPts, intoSolid, thighTop, handInLap, PUSH, buildPushTab, tablePush, HOUT, buildHandTab, tableHands, solidPush, _fq, _fp, _fd, _fw, layFlat, mantleLimbs, feetOnWall, SQUISH, SPREAD, SQUISH_WIN, squishU, squishMats, squishSet, SEAT_AT, seatTopOf, seatPrep, CREW_SQUISH, seatSquashAt, crewSeat, SWORD_PATH, SWORD_POLE, DASH_PATH, DASH_CUT, DASH_FLAT, DASH_FREE, FACE_MAX, faceAhead, faceOff, SWORD_TURN, GUARD, LUNGE, swordClear, swordAt, swordScene, billTip, birdSipScene, starScene };
 }

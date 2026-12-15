@@ -1,0 +1,25 @@
+# Self-managed open source updates (Goliath, 2026-12-11: "self managed for any updates on included open source").
+# Once a week Dependabot opens a pull request for each newer version of an open source part the app is built from;
+# security fixes come as soon as they are published. Nothing merges by itself: a person reviews, the Windows build
+# (started by hand) tests it, and the fix reaches users as a new signed release. The app also checks every part it
+# ships against OSV every 6 hours (Security, Open source).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      rust-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

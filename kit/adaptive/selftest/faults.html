@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Adaptive Framework selftest: planted faults</title>
+<style>
+  body { margin: 0; font: 18px/1.5 sans-serif; background: #1d1b26; color: #fff; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #4a2a7a; display: flex; align-items: center; gap: 8px; padding: 0; }
+  .bar h1 { font-size: 20px; margin: 0; }
+  button { font: inherit; min-height: 48px; min-width: 48px; }
+  main { padding: 80px 16px 16px; }
+  .stack { position: relative; height: 140px; }
+  .a { position: absolute; left: 0; top: 0; width: 160px; }
+  .b { position: absolute; left: 100px; top: 10px; width: 160px; }
+  .on-words { position: relative; top: -40px; left: 40px; }
+  .tiny { width: 30px; height: 30px; min-height: 0; min-width: 0; padding: 0; }
+  .just44 { width: 44px; height: 44px; min-height: 0; min-width: 0; padding: 0; }
+  .small { font-size: 12px; }
+  input { font-size: 14px; }
+  .wide { width: 1500px; height: 20px; background: #333; }
+  .cut { width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cover { position: relative; }
+  .cover .lid { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
+  .tall { height: 1400px; }
+</style>
+</head>
+<body>
+  <header class="bar"><button id="menu">Menu</button><h1>Planted faults</h1></header>
+  <main>
+    <div class="stack"><button class="a">First button</button><button class="b">Second button</button></div>
+    <p>These words sit under a button that was placed over them.</p>
+    <button class="on-words">Over the words</button>
+    <p><button class="tiny">x</button> <button class="just44">ok</button></p>
+    <p class="small">A word under the floor.</p>
+    <p><label>Name <input id="name" type="text"></label></p>
+    <div class="wide"></div>
+    <p class="cut">A long name that will not fit in its box at all</p>
+    <p><button id="icon"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e9c46a"/></svg></button></p>
+    <div class="cover"><button id="lidded">Covered</button><div class="lid"></div></div>
+    <div class="tall"></div>
+  </main>
+</body>
+</html>

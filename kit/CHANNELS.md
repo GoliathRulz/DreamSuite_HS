@@ -108,6 +108,9 @@ terminal closes.
 
 ## 3b. What a console needs to hold channels
 
+The kit's Admin holds them (`/channels.html`, `harness/admin/channels.mjs`, `harness/admin/README.md`) as below, and its
+Releases tile (`/releases.html`) reads the release notes of section 2c.
+
 - One record per channel: its seed (the owner's words, where and when), its contract, its status (seed, contract,
   approved, building, live, closed, dropped), the pull requests it carries and a note for each change, with who and
   when. A note is never edited; old detail folds into counts (below).

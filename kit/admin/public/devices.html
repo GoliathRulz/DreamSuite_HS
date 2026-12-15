@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Device review</title>
+<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/admin.css">
+<script src="/devices.js" defer></script>
+</head>
+<body data-page="devices">
+<header class="bar">
+  <div class="brand">
+    <img class="emblem" src="/manual/art/emblem.webp" alt="" width="40" height="40">
+    <span><b>Device review</b> <span id="count" class="muted"></span></span>
+  </div>
+  <nav class="links"><a href="/">Admin home</a> <a href="/releases.html">Releases</a> <a href="/console/">Console</a></nav>
+</header>
+
+<main id="main">
+  <p id="status" class="status" role="status" aria-live="polite">Loading...</p>
+  <section id="signin" class="card narrow" hidden>
+    <h1>Sign in first</h1>
+    <p><a class="button" href="/console/">Open the Console to sign in</a></p>
+  </section>
+  <section id="none" class="card" hidden>
+    <h1>No device review yet</h1>
+    <p>The pictures come from the <code>check:devices</code> suite (the kit's device size walk), at every precheck and gate.
+      The setup page's Device review step adds it for a project with pages: <code>npm run harness:setup</code>. Then run
+      <code>npm run check:devices</code> once, or the precheck.</p>
+  </section>
+  <section id="list" hidden>
+    <p class="small muted" id="from"></p>
+    <div class="filters">
+      <label class="small">Kind <select id="group"><option value="">Every device</option></select></label>
+      <label class="small">Screen <select id="screen"><option value="">Every screen</option></select></label>
+      <label class="small"><input id="only" type="checkbox"> Only with findings</label>
+    </div>
+    <div id="shots" class="shots"></div>
+    <h2 id="vr-title" hidden>Headsets (VR checks)</h2>
+    <div id="vr" class="shots"></div>
+  </section>
+</main>
+</body>
+</html>

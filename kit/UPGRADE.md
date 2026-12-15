@@ -4,6 +4,175 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.15.0: Amazing3D's studio gains a Rig workspace
+
+Replace `harness/` as usual. Nothing by hand.
+
+## Version 2.14.0: a runner on a Windows PC inside WSL
+
+Replace `harness/` as usual. Nothing by hand: `runner/wsl-runner-setup.sh` and its guide in `runner/RUNNER.md` are new
+and nothing else reads them.
+
+## Version 2.13.2: the device review manual gives the selftest count 25
+
+Replace `harness/` as usual. Nothing by hand: a documentation fix only.
+
+## Version 2.13.1: Ask the harness in a "type": "module" project
+
+Replace `harness/` as usual. Nothing by hand: `bin/harness-ask.mjs` now loads its engine in a project whose package.json
+says `"type": "module"` (P-50). Roll back by restoring the old `bin/harness-ask.mjs`.
+
+## Version 2.13.0: a stopped run keeps what it finished, and gives way to the gate
+
+Replace `harness/` as usual. A stop now halts the running suites at once and every finished suite keeps its row; a
+run killed hard leaves `partial-<ref>.json` in the log folder, which the next sending run logs and sends once (P-46).
+`bin/suite-cost.mjs` gains `watchGate`, `stressBlocked` and their parts (P-47): a project with a stress mode calls
+`stressBlocked({ patterns })` before it starts, with its own list of heavy job names, and `watchGate({ onFound })` for
+the run. `HARNESS_STRESS_MEM_FLOOR_MB` sets the memory floor (4096 by default). Add
+`node harness/bin/fixed-wait-scan.mjs --base origin/main` to the pre-label chain (T-1). Prove it with
+`npm run harness:selftest`. To roll back, restore the previous `bin/precheck.mjs` and `bin/suite-cost.mjs`; the scan
+has no state to undo.
+
+## Version 2.12.1: the device review works on a fresh project
+
+Replace `harness/` as usual: the device review's own server now serves a folder's index.html once, so a screen at
+"/" no longer answers 404 (P-45). Then copy the step "Browser for the device review" from
+`harness/templates/harness.yml` into `.github/workflows/harness.yml`, right after "Install the project's packages", so
+the gate installs Chromium when the project has `check:devices`. A screen written as "/index.html" to work around the
+old server may go back to "/". Prove it with `npm run check:devices` on your machine and one gate run. To roll back,
+restore the previous `adaptive/adaptive-run.mjs` and remove the step.
+
+## Version 2.10.5: a lost keep says why
+
+Replace `harness/` as usual: the precheck names why recent passes were not kept (P-4). Nothing to set. Prove it with
+`npm run harness:selftest`. To roll back, restore the previous `bin/precheck.mjs`.
+
+## Version 2.10.4: a closing browser is never other work
+
+Replace `harness/` as usual: `bin/suite-cost.mjs`'s mid-run watch keeps counting a process that left the run's tree
+while it lives (T-37). Nothing to set. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`bin/suite-cost.mjs`.
+
+## Version 2.10.3: frame time under load is measured, not judged
+
+Replace `harness/` as usual: `vr/run.mjs` reads `HARNESS_STRESS_LOAD` (T-37). If your precheck has a stress mode, set
+it in each suite's environment to the busy processes beside it, and keep a quiet pass of the same commit in your
+receipt; without it nothing changes. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`vr/run.mjs`.
+
+## Version 2.10.2: the run's own work is never other work
+
+Replace `harness/` as usual: `bin/suite-cost.mjs`'s mid-run watch counts only work outside the run's own process tree
+as other work (T-37). Nothing to set. Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`bin/suite-cost.mjs`.
+
+## Version 2.10.1: a pass under load counts when it was kept
+
+Replace `harness/` as usual: `bin/green-receipt.mjs` counts a flaky suite's kept row in a load run on the tree as a
+pass under load (P-36). Nothing to set. It matters only if your precheck keeps passes in its load runs (by the load in
+its identity). Prove it with `npm run harness:selftest`. To roll back, restore the previous `bin/green-receipt.mjs`.
+
+## Version 2.10.0: the Flow log
+
+Replace `harness/` as usual. The console gains a Flow log card and a runner-key read, `GET /api/harness/flow`; the
+precheck reads it and runs every suite the precheck let through lately, until its date (P-42). Nothing to set: with no
+console the precheck uses its last list in `.harness/flow-force.json`, or none. Prove it with
+`npm run harness:selftest`. To roll back, keep the 2.9.0 `harness/` (the book is unchanged; the log is computed from
+the runs, so nothing is stored or migrated).
+
+## Version 2.9.0: the precheck runs suites side by side
+
+Replace `harness/` as usual: `bin/precheck.mjs` now runs up to 4 suites at once on a machine of 16 threads or more
+(P-41), each in its own worktree of the commit beside the checkout (`.<checkout>-lanes/`, removed when the run ends).
+Your suites must be safe side by side, as the gate's lanes already need (P-33): no fixed port shared by two suites, no
+file outside the checkout written by two. Prove it with `npm run harness:selftest`, then one `npm run harness:check --
+--all` on a clean checkout. To roll back, set `HARNESS_LANES=1` (or pass `--lanes=1`); no file to restore.
+## Version 2.8.0: the self-run recipe book
+
+Copy `amazing3d/selfrun.mjs`. Nothing you keep changes: the learned book stays where it is, and its old lines are read
+as before. Teach it a recipe built by hand with `--learn <recipe.json>`, and start a new model with `--draft <piece>
+--family <family> --front .. --side .. --back .. --out <recipe.json>` (`amazing3d/SELF-RUN.md`). Kit steps need a Character
+Rig Kit with recipe.py's `kit` step (L1072). Prove it with `npm run harness:selftest`. To roll back, restore the previous
+`amazing3d/selfrun.mjs`; recipe lines in the book are then ignored.
+## Version 2.7.0: Amazing3D's rules from rig kit c4a1a66
+
+Replace `harness/` as usual. Only Amazing3D's rule copies change (`amazing3d/rules.json`, `amazing3d/source.json`,
+`amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`); nothing you keep is touched. Prove it by opening the
+rules desk: it names rig kit commit c4a1a66 and holds 984 rules.
+## Version 2.6.1: a suite that times its own work never runs on a busy machine
+
+Replace `harness/` as usual. `bin/suite-cost.mjs` gains the strict idle wait (`strict`, `strictNeed`) and the mid-run
+watch (`watchIdle`, `busyFloor`); nothing you keep changes until your precheck calls them (T-37). Prove it with
+`npm run harness:selftest`. To roll back, call `waitIdle` without `strict` and drop the watch.
+
+## Version 2.6.0: the logic map
+
+Replace `harness/` as usual: the precheck now writes `.harness/live.json` as it runs, and the Admin has a new tile,
+Logic map (turn it off in `admin.tiles.json` `off`). Nothing to set. Prove it with `npm run harness:selftest`. To roll
+back, restore the previous `harness/` and delete `.harness/live.json` (it is only this machine's last run).
+
+## Version 2.5.0: the play tester
+
+Replace `harness/` as usual: it now has `harness/playtest/` and `harness/admin/playtest.mjs`, and the Admin has a new
+tile, Play tests (turn it off in `admin.tiles.json` `off`). For a project with pages, take the setup page's Device
+review step again (`npm run harness:setup`): it adds the script `"playtest": "node harness/playtest/play.mjs --config
+adaptive.config.mjs"` and `playtest-report/` to `.gitignore`, or add both by hand. It needs Playwright's Chromium, as
+the size walk does. Prove it with `node harness/playtest/play.mjs selftest` and `npm run harness:selftest`. To roll
+back, restore the previous `harness/`, drop the script and delete `playtest-report/` (it is only this machine's runs).
+
+## Version 2.4.0: speed, double green, let through; channels and releases in the Admin; the device size walk
+
+Replace `harness/` as usual: it now has `harness/console/speed.mjs`, `harness/admin/channels.mjs` and
+`harness/admin/releases.mjs`, and the Admin has two new tiles, Requirements channels and Releases (turn either off in
+`admin.tiles.json` `off`). Channels are kept under the Admin's folder in `channels/`; nothing to move. The console's board shows the speed chart, double
+green and the let-through list with no setup; to change the limits add `"speed": { "allowancePercent": 150,
+"slackMinutes": 10, "doubleGreenPercent": 98 }` to `harness.config.json`. Restart the console (or the Admin) to read
+it. Prove the kit with `npm run harness:selftest`. To roll back, restore the previous `harness/` and drop `speed`.
+
+The new `harness/adaptive/` (the device size walk) does nothing until you use it: for a project with pages, run
+`npm run harness:setup` and take the Device review step (or copy `harness/adaptive/adaptive.config.example.mjs` to
+`adaptive.config.mjs`, describe your pages and add the `check:devices` suite by hand, `harness/adaptive/README.md`).
+Playwright's Chromium is needed, as for the VR checks. The Admin's Device review tile then shows the pictures.
+## Version 2.3.1: a stress run gives a suite that waits for idle cores only the gate's load
+
+Replace `harness/` as usual. `bin/suite-cost.mjs` gains `stressFor`; a precheck with a stress mode uses it for each
+suite's busy-process count (T-37). Nothing you keep changes. Prove it with `npm run harness:selftest`. To roll back,
+give every suite the whole stress count again.
+
+## Version 2.3.0: Speech
+
+Replace `harness/` as usual: it now has `harness/speech/` (optional, offline text to speech). Run the installer again
+(or add by hand) for the script `harness:speech`, `node harness/speech/cli.mjs`. Nothing is downloaded until someone
+runs `npm run harness:speech -- install`; it goes to `SPEECH_DIR` or the user's cache folder, never the repository.
+Prove the kit with `npm run harness:selftest`. To roll back, restore the previous `harness/` and drop the script; delete
+the speech folder (`npm run harness:speech -- where` says where) to free its 420 MB.
+
+## Version 2.2.1: the precheck measures against a fresh default branch
+
+Replace `harness/` as usual. Nothing else changes by hand. A reporting precheck now runs
+`git fetch origin +refs/heads/<defaultBranch>:refs/remotes/origin/<defaultBranch>` before measuring, so the machine
+needs read access to the remote it already pulls from. To roll back, restore the previous `harness/bin/precheck.mjs`.
+
+## Version 2.2.0: Amazing3D's rules from the rig kit's newest commit
+
+Replace `harness/` as usual. Only Amazing3D's rule copies change (`amazing3d/rules.json`, `amazing3d/source.json`,
+`amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`); nothing you keep is touched. Prove it by opening the
+rules desk: it names rig kit commit 505d56e.
+
+## Version 2.1.0: Ask the harness, a local model, idle suites together
+
+Replace `harness/` as usual. New files: `harness/bin/harness-ask.mjs`, `harness/ai/avalon.js` with
+`harness/ai/LICENSE-avalon.txt`, `harness/ai/local.mjs`. Run the installer again (or add by hand) for the script
+`harness:ask` and the file `harness.ask.json`; list in it your own guides, as `{"path": "...", "kind": "sections"}`, and
+lesson files, as `"kind": "lessons"`. Prove it with `npm run harness:ask -- "when do I label"`.
+In `.github/workflows/harness.yml`, the suite loop now reads
+`for s in $(node harness/bin/proven-suites.mjs order | node harness/bin/suite-cost.mjs together); do`: copy that line from
+`harness/templates/harness.yml` to run the needs-idle suites in one block (T-39). In your `scope.json` for scoped suites,
+add `"notes": [...]` with your release notes and lesson folders (P-38). A local model needs `providers.local` with a
+private `url`, a `model` and a token in `LOCAL_AI_TOKEN` (`harness/ai/README.md`). Prove all of it with
+`npm run harness:selftest`. To roll back, restore the previous `harness/` and the workflow line; `harness.ask.json`
+can stay.
+
 ## Version 2.0.0: the Amazing3D studio in the Admin
 
 Replace `harness/` as usual. The new files arrive in `harness/amazing3d/` (`studio/`, `help/`, `ground/`,

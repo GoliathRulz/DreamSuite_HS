@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-needs-view"
+description = "Enables the needs_view command without any pre-configured scope."
+commands.allow = ["needs_view"]
+
+[[permission]]
+identifier = "deny-needs-view"
+description = "Denies the needs_view command without any pre-configured scope."
+commands.deny = ["needs_view"]

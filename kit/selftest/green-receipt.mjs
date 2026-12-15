@@ -42,6 +42,8 @@ export function greenReceiptSelftest(check) {
   check('receipt: a flaky suite with no pass under load is RED', !flaky.green && /--stress/.test(flaky.reds[0]));
   check('receipt: a flaky suite that passed under --stress on this tree is GREEN', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ ref: 's', stress: 3, suites: [{ s: 'check:a', r: 'pass' }] }), run()] }).green);
   check('receipt: a later --stress run of named suites adds evidence and does not replace the preflight', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run(), run({ ref: 's', stress: 3, why: 'the named suites', scope: { mode: 'named' }, suites: [{ s: 'check:a', r: 'pass' }] })] }).green);
+  check('receipt: a --stress run that kept the suite (a pass under the same load, every read file unchanged) is GREEN (P-36)', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ ref: 's', stress: 3, suites: [{ s: 'check:a', r: 'kept' }] }), run()] }).green);
+  check('receipt: a kept row in a plain run is no pass under load', !judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ suites: [{ s: 'check:a', r: 'kept' }] })] }).green);
   check('receipt: uncommitted changes are no receipt', !judgeReceipt({ ...base, clean: false, runs: [run()] }).green);
   check('receipt: sparse-checkout faults are RED', !judgeReceipt({ ...base, runs: [run({ result: 'fail', sparse: [{ s: 'check:a', n: 2 }] })] }).green);
   const text = sayReceipt(red, T);

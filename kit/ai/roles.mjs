@@ -16,13 +16,16 @@
 // value shaped like one. The model is the owner's choice, typed from the provider's own docs: the kit names none, so it
 // never goes stale. Every ask is logged as its tokens (never its text) to the Admin's folder, ai-usage-YYYY-MM.jsonl.
 //
-// THE PROVIDERS: claude, gemini and openai (harness/ai/claude.mjs, gemini.mjs, openai.mjs). An adapter is one
-// file with request(config, ask) and answer(json); adding one is that file and one line in ADAPTERS.
+// THE PROVIDERS: claude, gemini, openai and local (harness/ai/claude.mjs, gemini.mjs, openai.mjs, local.mjs). An adapter
+// is one file with request(config, ask) and answer(json); adding one is that file and one line in ADAPTERS. local is a
+// model on the owner's own machine (LM Studio, Ollama): it also takes "url", which must be this machine or a private
+// address (W-21), and its token's variable (LOCAL_AI_TOKEN by default).
 import fs from 'node:fs';
 import path from 'node:path';
 import * as claude from './claude.mjs';
 import * as gemini from './gemini.mjs';
 import * as openai from './openai.mjs';
+import * as local from './local.mjs';
 
 export const AI_ROLES = Object.freeze([
   { id: 'art', name: 'Art', line: 'Pictures, icons, reference sheets and the look of things.' },
@@ -30,9 +33,9 @@ export const AI_ROLES = Object.freeze([
   { id: 'qc', name: 'QC', line: 'Checking the work: reviews, tests to add, what could break.' },
 ]);
 const ROLE_IDS = AI_ROLES.map((r) => r.id);
-export const ADAPTERS = Object.freeze({ claude, gemini, openai });
+export const ADAPTERS = Object.freeze({ claude, gemini, openai, local });
 export const PROVIDERS = Object.freeze(Object.keys(ADAPTERS));
-export const DEFAULT_KEY_ENV = Object.freeze({ claude: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', openai: 'OPENAI_API_KEY' });
+export const DEFAULT_KEY_ENV = Object.freeze({ claude: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', openai: 'OPENAI_API_KEY', local: 'LOCAL_AI_TOKEN' });
 export const FILE = 'ai.roles.json';
 const ENV_NAME = /^[A-Z][A-Z0-9_]{2,63}$/;
 const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$/;
@@ -62,6 +65,12 @@ export function cleanRoles(raw) {
     const keyEnv = String((p && p.keyEnv) || DEFAULT_KEY_ENV[name]).trim();
     if (!MODEL_NAME.test(model) || KEYISH_VALUE.test(model)) { problems.push('providers.' + name + '.model: type the model name from the provider\'s docs'); continue; }
     if (!ENV_NAME.test(keyEnv)) { problems.push('providers.' + name + '.keyEnv: an environment variable name in capitals, like ' + DEFAULT_KEY_ENV[name]); continue; }
+    if (name === 'local') {
+      const url = String((p && p.url) || '').trim();
+      if (!local.localUrlOk(url)) { problems.push('providers.local.url: the address of the model on this machine or a private one, like http://127.0.0.1:1234 (never a public host)'); continue; }
+      config.providers[name] = { model, keyEnv, url };
+      continue;
+    }
     config.providers[name] = { model, keyEnv };
   }
   if (raw.all != null && raw.all !== '') {
@@ -128,7 +137,9 @@ export async function ask(config, role, q, opts) {
   if (prompt.length > MAX_PROMPT) return { ok: false, reason: 'too-long' };
   const maxTokens = Math.max(1, Math.min(MAX_OUT, Math.floor(Number(q.maxTokens) || 4096)));
   const adapter = ADAPTERS[p.name];
-  const r = adapter.request({ model: p.model, key }, { system: q.system ? String(q.system) : '', prompt, maxTokens });
+  let r;
+  try { r = adapter.request({ model: p.model, key, url: p.url }, { system: q.system ? String(q.system) : '', prompt, maxTokens }); }
+  catch (err) { return { ok: false, reason: 'bad-config', detail: scrub(err && err.message, key), provider: p.name }; }
   let res, body;
   try {
     res = await doFetch(r.url, { method: 'POST', headers: r.headers, body: JSON.stringify(r.body), signal: AbortSignal.timeout(TIMEOUT_MS) });

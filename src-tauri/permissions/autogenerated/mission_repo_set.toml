@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-repo-set"
+description = "Enables the mission_repo_set command without any pre-configured scope."
+commands.allow = ["mission_repo_set"]
+
+[[permission]]
+identifier = "deny-mission-repo-set"
+description = "Denies the mission_repo_set command without any pre-configured scope."
+commands.deny = ["mission_repo_set"]

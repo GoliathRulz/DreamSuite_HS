@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-auto-patch-set"
+description = "Enables the auto_patch_set command without any pre-configured scope."
+commands.allow = ["auto_patch_set"]
+
+[[permission]]
+identifier = "deny-auto-patch-set"
+description = "Denies the auto_patch_set command without any pre-configured scope."
+commands.deny = ["auto_patch_set"]

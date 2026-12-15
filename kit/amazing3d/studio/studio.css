@@ -21,6 +21,9 @@ main.a3d[data-a3d-ws="build"] .a3d-grid { grid-template-columns: minmax(0, 1fr) 
 main.a3d[data-a3d-ws="animate"] .a3d-lib, main.a3d[data-a3d-ws="animate"] .a3d-insp { display: none; }
 main.a3d[data-a3d-ws="animate"] .a3d-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
 main.a3d[data-a3d-ws="animate"] .a3d-moves, main.a3d[data-a3d-ws="animate"] .a3d-sfx, main.a3d[data-a3d-ws="animate"] .a3s-panel[data-ws="animate"] { display: flex; }
+main.a3d[data-a3d-ws="rig"] .a3d-lib, main.a3d[data-a3d-ws="rig"] .a3d-insp { display: none; }
+main.a3d[data-a3d-ws="rig"] .a3d-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
+main.a3d[data-a3d-ws="rig"] .a3d-moves, main.a3d[data-a3d-ws="rig"] .a3s-panel[data-ws="rig"] { display: flex; }
 main.a3d[data-a3d-ws="fit"] .a3d-lib, main.a3d[data-a3d-ws="fit"] .a3d-insp,
 main.a3d[data-a3d-ws="versions"] .a3d-lib, main.a3d[data-a3d-ws="versions"] .a3d-insp { display: none; }
 main.a3d[data-a3d-ws="fit"] .a3d-grid, main.a3d[data-a3d-ws="versions"] .a3d-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
@@ -104,7 +107,8 @@ html[data-a3d-layout="pc"] main.a3d[data-a3d-ws] .a3d-stage { height: calc(100vh
 
 html[data-a3d-layout="tablet"] .a3s-kinds button, html[data-a3d-layout="tablet"] .a3s-tabs button, html[data-a3d-layout="tablet"] .a3s-tools button { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="build"] .a3d-grid, html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="animate"] .a3d-grid,
-html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="fit"] .a3d-grid, html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="versions"] .a3d-grid { grid-template-columns: minmax(0, 1fr); }
+html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="fit"] .a3d-grid, html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="versions"] .a3d-grid,
+html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws="rig"] .a3d-grid { grid-template-columns: minmax(0, 1fr); }
 html[data-a3d-layout="tablet"] main.a3d[data-a3d-ws] .a3d-view { position: static; }
 
 html[data-a3d-layout="phone"] .a3s-bar { position: static; padding: 6px; }
@@ -156,3 +160,36 @@ html[data-a3d-layout="phone"] .a3s-nav { display: grid; grid-template-columns: r
 .a3h-inline .avl { --avl-ink: var(--a3d-parch); --avl-soft: var(--a3d-muted); --avl-accent: var(--a3d-gold); --avl-panel: rgba(183, 179, 214, .06); --avl-field: rgba(7, 11, 30, .6); --avl-button: #241d3c; --avl-line: rgba(245, 194, 66, .3); --avl-text: 14px; }
 #a3d:not([data-a3d-ws="build"]) .a3h-inline[data-ws="build"] { display: none; }
 .a3d-why { margin-left: 4px; min-height: 32px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(245, 194, 66, .45); background: transparent; color: var(--a3d-gold); font-size: 13px; cursor: pointer; }
+
+.a3r-steps { list-style: none; margin: 0; padding: 0 !important; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px !important; }
+.a3r-steps button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: 8px; cursor: pointer; text-align: left;
+  border: 1px solid rgba(183, 179, 214, .22); background: rgba(7, 11, 30, .5); color: var(--a3d-parch); font: 14px var(--a3d-font); }
+.a3r-steps i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-style: normal; font-size: 13px; color: var(--a3d-muted); box-shadow: inset 0 0 0 1px rgba(183, 179, 214, .4); }
+.a3r-steps button[aria-current="step"] { border-color: var(--a3d-gold); background: rgba(245, 194, 66, .14); color: var(--a3d-gold-hi); }
+.a3r-steps button[aria-current="step"] i { color: var(--a3d-ink); background: var(--a3d-gold); box-shadow: none; }
+.a3r-body { display: grid; gap: 8px; }
+.a3r-body button[aria-pressed="true"] { border-color: var(--a3d-teal); background: rgba(127, 224, 214, .16); color: var(--a3d-teal); }
+.a3r-note { font-size: 13px !important; color: var(--a3d-dim) !important; }
+.a3r-ok { color: var(--a3d-teal) !important; }
+.a3r-bad { color: var(--a3d-red) !important; }
+.a3r-checks { padding: 8px 10px; border-radius: 8px; background: rgba(7, 11, 30, .55); font-size: 13px !important; color: var(--a3d-teal) !important; }
+.a3r-checks:not([data-off="0"]) { color: var(--a3d-red) !important; }
+.a3r-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 14px; }
+.a3r-facts dt { color: var(--a3d-dim); }
+.a3r-facts dd { margin: 0; color: var(--a3d-parch); }
+.a3r-bones { list-style: none; padding: 0 !important; display: flex !important; flex-wrap: wrap; gap: 4px !important; max-height: 220px; overflow-y: auto; }
+.a3r-bones button { min-height: 32px; padding: 2px 10px; border-radius: 99px; border: 1px solid rgba(183, 179, 214, .28); background: rgba(7, 11, 30, .5); color: var(--a3d-parch); cursor: pointer; font: 13px var(--a3d-font); }
+.a3r-say { display: flex; gap: 6px; }
+.a3r-say input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(183, 179, 214, .35); background: rgba(7, 11, 30, .7); color: var(--a3d-parch); font: 16px var(--a3d-font); }
+.a3r-say button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(245, 194, 66, .45); background: rgba(245, 194, 66, .1); color: var(--a3d-gold-hi); cursor: pointer; font: 14px var(--a3d-font); }
+.a3r-heard { min-height: 20px; font-size: 14px !important; color: var(--a3d-teal) !important; }
+.a3r-heard em { font-style: normal; color: var(--a3d-red); }
+.a3r-slide { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--a3d-muted); }
+.a3r-slide input { flex: 1; min-width: 0; min-height: 32px; accent-color: var(--a3d-gold); }
+.a3r-slide output { min-width: 3em; text-align: right; color: var(--a3d-gold-hi); font-variant-numeric: tabular-nums; }
+.a3r-time { width: 100%; height: 48px; display: block; }
+.a3r-time-bg { fill: rgba(7, 11, 30, .7); }
+.a3r-time-tick { stroke: rgba(183, 179, 214, .35); stroke-width: 1; }
+.a3r-time-key { fill: var(--a3d-gold); }
+.a3r-time-head { stroke: var(--a3d-parch); stroke-width: 2; }
+.a3r-timesay { font-size: 13px !important; color: var(--a3d-dim) !important; }

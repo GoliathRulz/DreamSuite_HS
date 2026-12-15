@@ -115,7 +115,8 @@ export function judgeReceipt(opts) {
   if (flaky.size) {
     const picked = (run.suites || []).map((x) => x.s).filter((s) => flaky.has(s));
     for (const s of picked) {
-      const underLoad = onTree.some((r) => r.stress && (r.suites || []).some((x) => x.s === s && x.r === 'pass'));
+      // a stress run's kept row is a pass under the same load whose every read file is unchanged (P-36)
+      const underLoad = onTree.some((r) => r.stress && (r.suites || []).some((x) => x.s === s && (x.r === 'pass' || x.r === 'kept')));
       if (!underLoad) reds.push(s + ' is flaky on the gate and has no pass under load on this tree: run the preflight for it with --stress');
     }
   }

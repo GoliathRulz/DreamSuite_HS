@@ -1,0 +1,46 @@
+{
+  "file": "Samantha_High.glb",
+  "bytes": 28842956,
+  "glb_version": 2,
+  "triangles": 170000,
+  "bounds_m": [
+    [
+      -0.3634710907936096,
+      0.0,
+      -0.19019152224063873
+    ],
+    [
+      0.3634674549102783,
+      1.6799999475479126,
+      0.18826979398727417
+    ]
+  ],
+  "height_m": 1.6799999475479126,
+  "embedded_images": 2,
+  "skins": 0,
+  "mesh_details": [
+    {
+      "name": "Samantha_Body_Swimsuit",
+      "triangles": 105000,
+      "geometry_vertices": 52502,
+      "exported_vertices": 315000,
+      "texture": [
+        4096,
+        4096
+      ]
+    },
+    {
+      "name": "Samantha_Hair",
+      "triangles": 65000,
+      "geometry_vertices": 32502,
+      "exported_vertices": 195000,
+      "texture": [
+        4096,
+        2048
+      ]
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_materials_unlit"
+  ]
+}

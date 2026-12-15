@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Play tests</title>
+<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/admin.css">
+<script src="/playtest.js" defer></script>
+</head>
+<body data-page="playtest">
+<header class="bar">
+  <div class="brand">
+    <img class="emblem" src="/manual/art/emblem.webp" alt="" width="40" height="40">
+    <span><b>Play tests</b> <span id="count" class="muted"></span></span>
+  </div>
+  <nav class="links"><a href="/">Admin home</a> <a href="/devices.html">Device review</a> <a href="/console/">Console</a></nav>
+</header>
+
+<main id="main">
+  <p id="status" class="status" role="status" aria-live="polite">Loading...</p>
+  <section id="signin" class="card narrow" hidden>
+    <h1>Sign in first</h1>
+    <p><a class="button" href="/console/">Open the Console to sign in</a></p>
+  </section>
+  <section id="none" class="card" hidden>
+    <h1>No play tests yet</h1>
+    <p>The play tester plays your pages in a real browser at the device walk's sizes, picks every move on this machine
+      (no model, no tokens) and keeps what went wrong and the numbers it read. The setup page's Device review step adds
+      it for a project with pages; then run <code>npm run playtest</code> (Playwright's Chromium once:
+      <code>npm i -D playwright &amp;&amp; npx playwright install chromium</code>). Runs show here as they play.</p>
+  </section>
+  <section id="list" hidden>
+    <div class="filters">
+      <label class="small">Game <select id="game"><option value="">Every game</option></select></label>
+      <label class="small">Result <select id="verdict"><option value="">Every result</option></select></label>
+    </div>
+    <div class="table-wrap"><table class="runs">
+      <thead><tr><th scope="col">Started</th><th scope="col">Game</th><th scope="col">Device</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col">Screens</th><th scope="col">Moves</th><th scope="col">Problems</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="pager"><button type="button" id="prev">Newer</button> <span id="page" class="small muted"></span> <button type="button" id="next">Older</button></div>
+  </section>
+  <section id="run" class="card" hidden>
+    <h2 id="run-title"></h2>
+    <p id="run-note" class="small muted"></p>
+    <ul id="kpis" class="kpis"></ul>
+    <h3>Over time</h3>
+    <div id="charts" class="charts"></div>
+    <h3 id="find-h">What it found</h3>
+    <ul id="finds" class="small"></ul>
+    <h3>Moves</h3>
+    <div class="table-wrap"><table class="runs"><thead><tr><th scope="col">Move</th><th scope="col">Tried</th><th scope="col">Worked</th><th scope="col">Did nothing</th><th scope="col">Time each (ms)</th></tr></thead><tbody id="moves"></tbody></table></div>
+    <h3 id="shots-h">Screens it found</h3>
+    <div id="shots" class="shots"></div>
+  </section>
+</main>
+</body>
+</html>

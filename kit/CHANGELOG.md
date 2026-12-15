@@ -7,6 +7,536 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.17.1, 2026-12-14
+
+Files: sha256 db00097ffea29cb6bcda597f6146d604703c3bae8b67e0adc805183f6730f6be
+
+What changed:
+- The selftest passes on Windows (CI-434). DreamSuite's setup proof, the kit's selftest run in a fresh project, failed
+  6 of 538 on Windows: five clean-up (housekeep) cases built their fake folders with `/` while the clean-up joins paths
+  with `path.join`, which writes `\` there, and the lanes case cloned with the machine's `core.autocrlf` (Git for
+  Windows turns it on), so the clone held converted line endings and the precheck's checkout byte check refused it, as
+  it should. The fake folders are now keyed the way the clean-up joins them, and the lanes clone keeps the committed
+  bytes (`core.autocrlf=false`). Only `selftest/housekeep.mjs` and `selftest/run.mjs` changed; nothing the clean-up or
+  the precheck does changed. On a clean Windows machine (GitHub's windows-latest) the selftest now reads 538 passed,
+  0 failed, from the kit folder and from a project set up by DreamSuite.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.17.1).
+
+## 2.17.0, 2026-12-14
+
+Files: sha256 f88bf92000c89612282a95c47fda589210aacf1e8003dfd3de299b03c6a31320
+
+What changed:
+- Amazing3D's studio (`amazing3d/studio/amazing3d.js`, `index.html`, `amazing3d.css`, `appbar.js`): a **3MF** download
+  (the 3MF Consortium's core format, made in the browser: one object a part with its colour, millimetres, standing on
+  the plate; File, Export, 3MF too), a **part picker** in the inspector (every part listed, one picked from the list or
+  clicked in the view, boxed, shown alone, downloaded on its own as OBJ, STL or 3MF) and **Shape guide and game-ready**
+  (a Rig Kit guide file read on this machine, drawn over the piece and the piece measured against it, and the Rig Kit
+  commands for the guide, the game-ready PC and phone versions and a drawing to 3D: Character Rig Kit PRs 73 to 75,
+  L1153 to L1155). `help-pack.js` and `amazing3d/STUDIO-GUIDE.md` (a new Parts topic) are rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.17.0). The commands need Character Rig Kit at ef4830a
+  or later.
+
+## 2.16.0, 2026-12-14
+
+Files: sha256 5d2816fa58e93b74a8c0e837529ac7377d49460682e5d6e97d6c26a777e73ac7
+
+What changed:
+- Amazing3D's **Rig** workspace (`amazing3d/studio/rig.js`) has eight steps. The new **Face points** step picks a painted
+  eye, a brow, the nose, the mouth's corners or an ear of skin on the model (an ear by its root and its tip), or skips a
+  part the model has not. **Skin weights** has a brush that paints the picked bone on or takes it away, shown at once
+  with every point's weights kept to a total of one. **Moves** has a **Size** slider (the model drawn 50% to 150%, and
+  the height the Rig Kit stands it at). **Copy the picks** gives the file the Rig Kit's `tools/rigpicks.py` reads, and
+  the commands add `tools/meshblend.py` (a model with no art views wears its own look into the rig), `rigpicks.py`,
+  `rig/skel.py --face` and `rig/paintweights.py` (Character Rig Kit PR 72, L1151 and L1152). The stage gives the
+  workspace its camera, canvas and view turning (`amazing3d/studio/amazing3d.js`); `help-pack.js` and
+  `amazing3d/STUDIO-GUIDE.md` (the Rig topic) are rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.16.0). The Rig Kit steps need Character Rig Kit at
+  445b581 or later.
+
+## 2.15.0, 2026-12-14
+
+Files: sha256 ceb9082255e3d4aeca832a0c1437170302de2c7ac6a020057c5cea7e1bceb666
+
+What changed:
+- Amazing3D's studio has a **Rig** workspace (`amazing3d/studio/rig.js`): the open piece's skeleton drawn over the
+  model (it follows every move), the mirror check the Rig Kit's `tools/addbones.py` makes (a left and right pair more
+  than 3% of the height off its mirror is marked red), bones added from a menu or from plain words read with the Rig
+  Kit's own fixed word list (no AI; every word not understood is said back), a gold preview of them by the body's
+  proportions, the fingers on each hand, a skin weights view (each point coloured by its bone, or one bone's own
+  weights, and the points no bone moves counted), the walk's stride and a timeline of the move playing. Each step
+  gives the Rig Kit command for your build machine (`tools/meshprep.py`, `tools/joints.py`, `tools/addbones.py`,
+  `rig/hands.py`, `rig/skel.py`). `amazing3d/studio/studio.js`, `studio.css`, `appbar.js`, `amazing3d.js`,
+  `index.html`, `help-pack.js`, `amazing3d/help-pack.mjs` and `amazing3d/STUDIO-GUIDE.md` (the new Rig topic) are
+  rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.15.0).
+
+## 2.14.0, 2026-12-14
+
+Files: sha256 fb7e0c8b6528a00af3526a4b85917523d0d5288d6fd777b7a2ff9423f79b8f2d
+
+What changed:
+- `runner/wsl-runner-setup.sh`: a self-hosted runner inside a WSL distro of its own on a Windows PC, ported from the
+  home project's Tower runner (its `tools/tower-runner-setup.sh`): systemd on, the Windows drives root's only, interop
+  off, the clock left to WSL, GitHub's runner app checked against its hash before unpacking, its own user with no sudo,
+  a systemd service and a weekly tidy. The registration token is read from standard input (typed hidden or piped in by
+  a program such as DreamSuite) and reaches GitHub's `config.sh` through `ACTIONS_RUNNER_INPUT_TOKEN`, never its
+  command line. For private repositories only.
+- `runner/RUNNER.md`: "A runner on your Windows PC (WSL)", from importing Canonical's checked image to
+  `HARNESS_RUNNER=own`.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.14.0).
+
+## 2.13.2, 2026-12-14
+
+Files: sha256 ae30431b77d31d71191fda862960e99cfe9ee72a714e3502bff796f15ae587ec
+
+What changed:
+- The device review's manual (`adaptive/ADAPTIVE-FRAMEWORK.md`) gives the selftest's count as 25, the number 2.12.1's
+  three new root and folder page cases made it; it still said 22. No code changes.
+
+By hand:
+- Nothing: reinstall or upgrade the kit as usual.
+
+## 2.13.1, 2026-12-14
+
+Files: sha256 6356b1159506a0fc8ea132a36408b4b4325cba219a0f7ec3c8d896721bef771c
+
+What changed:
+- Ask the harness loads its Avalon engine in a project whose package.json says `"type": "module"` (`bin/harness-ask.mjs`,
+  P-50). Node loaded `ai/avalon.js` there as a module with no exports, so `harness:ask` gave nothing and the kit
+  selftest (the setup's proof step) threw "Avalon.build is not a function" before its first result. The engine is now
+  run in a fresh context when it comes back empty. The selftest checks a `"type": "module"` project. Rule P-50, 159 rules.
+
+By hand:
+- Nothing: reinstall or upgrade the kit as usual. Roll back by restoring `bin/harness-ask.mjs`.
+
+## 2.13.0, 2026-12-14
+
+Files: sha256 9189212bf151ac2ca2752d57b84aeb738751ee7031373f3a21d5ae2941425cd9
+
+What changed:
+- A stopped run keeps every suite it finished, and stops at once (LESSONS.md P-46): a stop halts the running suites
+  (each a stop from outside, neither a pass nor a fail), a suite waiting for idle cores stops waiting, and
+  `bin/precheck.mjs` writes `partial-<ref>.json` after each suite ends; the next sending run logs and sends a leftover
+  once (`haltSuites`, `partialOf`, `adoptPartials`).
+- A local run on the gate's machine gives way to the gate and to heavy jobs (P-47): `bin/suite-cost.mjs` gains
+  `watchGate` (a gate job looked for every 30 s for the whole run), `stressBlocked` (a gate job, a heavy job from the
+  project's list, memory under `HARNESS_STRESS_MEM_FLOOR_MB`, 4096 by default), `gateJobs`, `heavyJobs`,
+  `memAvailableMB`, `procCmdlines`, and `waitIdle({ stopped })`.
+- `bin/fixed-wait-scan.mjs` (T-1 extended): a branch adds no fixed sleep within three lines after a resize or a
+  navigation; it reads the diff only.
+- New rules P-48 (a carrier stacked on another merges its base each time the base's lessons change), P-49 (a run says
+  its own end, never through the session watching it) and T-40 (a check that needs a page's frames to move on is a
+  needs-idle suite). Each new rule names its public RHE rule (T-2, P-13, P-14, P-17, P-19); the kit's own ids differ.
+  157 rules.
+
+By hand:
+- Add `node harness/bin/fixed-wait-scan.mjs --base origin/main` to the pre-label chain. A project with a stress mode
+  calls `stressBlocked` before it and `watchGate` during it (`UPGRADE.md`, version 2.13.0).
+
+## 2.12.1, 2026-12-13
+
+Files: sha256 a2ca9420ba9e47f922033ed60b18394feb3d625ffc5fe4a162cc82f37fe79b76
+
+What changed:
+- The device review's own server serves a folder's index.html once (`adaptive/adaptive-run.mjs`, P-45). The site root
+  "/" became index.html/index.html and answered 404, so a project whose screens start at "/" (the setup's own default
+  `adaptive.config.mjs`) failed every device on its first review. The selftest now asks for "/", a folder with and
+  without its slash, and a missing page. Rule P-45, 153 rules.
+- The gate template installs the browser the device review needs (`templates/harness.yml`, step "Browser for the
+  device review"): `npm ci` installs Playwright but not Chromium, so `check:devices` failed on the gate with
+  "Executable doesn't exist". It runs only when package.json has `check:devices` and Playwright is installed.
+
+By hand:
+- Projects set up before this version: copy the new step from `templates/harness.yml` into
+  `.github/workflows/harness.yml`, after "Install the project's packages" (UPGRADE.md). Roll back by restoring the two
+  files.
+
+## 2.12.0, 2026-12-13
+
+Files: sha256 2cb4c83e0a61ad301e9f10ae38eaf2ff3e490ba043642d054b5698e6926fac86
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit c58d714 (2.2.0 took them at 505d56e): 1009 rules kept, 61
+  left out because they name this project's own characters or places. New among them: an outline score never proves a
+  face, so a face is checked close up against the art (L1109), and a face is checked in every view and in clay, and a
+  model whose triangles share no vertices fails (L1110, standard S127). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay where they were.
+- `INSTALL.md` section 6, step 8: a newer Amazing3D than the kit carries comes from the public Amazing3D repository by
+  signed tag.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.12.0).
+
+
+## 2.11.0, 2026-12-13
+
+Files: sha256 fdc5ecdc407cc78e6fafbac5c429abe19517cbc28bce95bce08b36531e965a61
+
+What changed:
+- Carriers (`bin/carrier.mjs`, `npm run harness:carrier`, LESSONS.md P-43): `plan <pull requests in order>` trial
+  merges each onto the default branch in memory, finds the stacks and the files more than one changes, and lays out
+  the carriers the rules allow (up to `carrier.batchMax`, 5), each with its next name (Carrier A, B ... Z, AA, AB), and
+  each pull request that must go alone with its reason; `verify <carrier> <pull requests>` says TIGHT or LOOSE before
+  a label; `name` gives the next carrier's name. It reads git only and pushes nothing.
+- The five measures (`console/value.mjs`, LESSONS.md P-44): efficiency, speed to release, accuracy, quality and
+  security from the console's runs, this week against last, each ok, watch or act, and a measure bought with another
+  named. New settings in harness.config.json: `carrier` and `value` (both optional, checked by `bin/config.mjs`).
+- 152 rules (P-43, P-44).
+
+By hand:
+- Optional: add `"carrier": { "batchMax": 5, "settledOnce": ["CHANGELOG.md"] }` and `"value": { "targets": { ... } }`
+  to harness.config.json; left out, the starting values hold. Add the script `"harness:carrier": "node
+  harness/bin/carrier.mjs"` to package.json (the installer adds it to a new install). Roll back by restoring the
+  previous kit; nothing else reads the new files.
+
+## 2.10.5, 2026-12-13
+
+Files: sha256 cfd170e1d8edb32ec8d54602a0766e9085eea2156a33156b5a07a34540ee82ae
+
+What changed:
+- A precheck whose picked suites have recent passes made under another identity (another Node, Chrome or key file)
+  says so once, naming the parts that differ and for how many suites (`keepLost` in `bin/precheck.mjs`, LESSONS.md
+  P-4). It keeps and drops nothing; before, it ran them all and said nothing about why.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/precheck.mjs`.
+
+## 2.10.4, 2026-12-13
+
+Files: sha256 d7a67e07ede5a8284df0f24a058f9cffa71d5b37a7cac9777dc8b3b77a96ee8f
+
+What changed:
+- The mid-run idle watch's own-work meter keeps a process that left the run's tree (`bin/suite-cost.mjs` `ownMeter`,
+  T-37). Reading the tree afresh each sample, a browser closing a page left its GPU and renderer processes to init for a
+  moment, the run's own total fell by their whole CPU time, and that window read every busy core as other work: a VR
+  suite under a stress pass was recorded as not proven on a machine with nothing else on it. Now a process once in
+  the tree stays the run's own while it lives (pid and start time, so a reused pid is never taken for it), each
+  sample adds only what each process used since the last, and a reaped child is counted once. `parseStat` also
+  returns `start`. `ownTicks` stays for a one-off read.
+
+By hand:
+- Nothing to set. Roll back by restoring the previous `bin/suite-cost.mjs`.
+
+## 2.10.3, 2026-12-13
+
+Files: sha256 a23d9bf2b200834db97da38648abc5a4ae65d57d9bba49c6788f049243f58b71
+
+What changed:
+- Under a stress run's load a VR page's frame time over budget is measured, not judged (`vr/run.mjs`, LESSONS.md
+  T-37): the runner that started busy processes beside the suite sets `HARNESS_STRESS_LOAD` to their count, and the
+  frame-time check then records status `load` (printed, counted in the summary as `underLoad`, never a fail). It must
+  pass on the quiet run of the same commit. Draw calls and triangles are judged as always, and a CI job
+  (`GITHUB_ACTIONS=true`) never takes the load, so the gate always judges frame time.
+
+By hand:
+- If your precheck has a stress mode, set `HARNESS_STRESS_LOAD` in each suite's environment to the busy processes
+  beside it (empty otherwise), and keep a quiet pass of the same commit in your receipt. Roll back by restoring the
+  previous `vr/run.mjs`.
+
+## 2.10.2, 2026-12-13
+
+Files: sha256 b507d7f0b1880c639480ed2d34686df15e70ba1eb3bbe364ecc9d7bcc9c513f0
+
+What changed:
+- The mid-run watch beside a needs-idle suite (`watchIdle` in `bin/suite-cost.mjs`, LESSONS.md T-37) counts as other
+  work only what is busy outside the run's own process tree (`ownTicks`, from /proc on Linux): the suite itself and the
+  stress load beside it never count. Before, a VR suite's own renderer beside its stress read as other work, so a real
+  frame-time fail was run again and recorded as not proven. Off Linux it reads idle cores alone, as before.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/suite-cost.mjs`.
+
+## 2.10.1, 2026-12-13
+
+Files: sha256 a9959191cc2b31a563d627b65835f6b9d34ec70af76eca243473549b1c984f9a
+
+What changed:
+- The green receipt counts a flaky suite's kept row in a load run on the tree as a pass under load
+  (`bin/green-receipt.mjs`, LESSONS.md P-36): a pass made under the same load with every file it read unchanged, kept as
+  a plain pass is. A kept row in a plain run still does not count.
+
+By hand:
+- Nothing. Roll back by restoring the previous `bin/green-receipt.mjs`.
+
+## 2.10.0, 2026-12-12
+
+Files: sha256 a2aebbd130e601cfcff89e71bbdd96833bcac3c1e068dc6e4ffff58889ec2b1c
+
+What changed:
+- The Flow log (`console/flow.mjs`, LESSONS.md P-42): the harness measures its own checks and corrects what it safely
+  can. From the console's runs it keeps a record of each flaky suite, each suite the precheck let through, each red on
+  the default branch, each run that went quiet and each machine fault, with what it did, when, and the failure share
+  before and after. A suite the precheck let through runs in every precheck for 14 days (`GET /api/harness/flow`,
+  read by `bin/precheck.mjs`, never kept from an older pass); a flaky suite is cleared after 10 passes on 3 trees and
+  reopened if it flips again. It never skips or loosens a check on its own. The console shows it as a card with its
+  meters, and What needs you names a correction that did not hold. Rule P-42, 150 rules.
+
+By hand:
+- Nothing to set. Roll back by keeping 2.9.0; nothing is stored, so nothing to migrate.
+
+## 2.9.0, 2026-12-12
+
+Files: sha256 967b4841b9b96052e60fc9959abace13a773f82a61ff48990bf7d9b2390b841b
+
+What changed:
+- The precheck runs suites side by side, as the gate does (`bin/precheck.mjs`, LESSONS.md P-41): up to 4 at once on a
+  machine of 16 threads or more, each lane in its own worktree of the commit beside the checkout, heavy suites by
+  machine slot, a needs-idle suite alone, rows in the picked order, each suite's output in its log. `--lanes=N` or
+  `HARNESS_LANES` sets the count; a checkout with uncommitted work runs one lane. The live file's `running` names every
+  suite running now Rule P-41, 149 rules.
+
+By hand:
+- Nothing to set. Suites must already be safe side by side (P-33). Roll back with `HARNESS_LANES=1`.
+
+## 2.8.0, 2026-12-12
+
+Files: sha256 9778d6958594f52c63222e3c9484f0f352812f2f9678e6c8934204b127a13db7
+
+What changed:
+- Amazing3D's self-run loop keeps a recipe book (`amazing3d/selfrun.mjs`): every build that passes is learned as a whole
+  recipe with its winning settings, `--learn` takes a recipe built by hand, a chain of steps two models of a family
+  passed with is promoted, and `--draft` writes a new model's recipe from its family's best with its own id, views and
+  start and a list of the files it must make of its own. Rig kit `kit` steps (recipe.py L1072) are tuned by their own
+  name, and a kit step that runs `tools/layover.py` is the build's layover.
+- `adaptive/ADAPTIVE-FRAMEWORK.md` takes this project's PH-19 and PH-20 safe-area rows and the Gate Deckbuilder
+  section in its place above the sign-off (synced by `tools/kit-adaptive.mjs`, carrier AH).
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.8.0).
+## 2.7.0, 2026-12-12
+
+Files: sha256 cf20a742e785444265f869face55e95ca42a2261dd4f25e0534749e83acad442
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit c4a1a66 (2.2.0 took them at 505d56e): 984 rules kept, 61
+  left out because they name this project's own characters or places. New among them: several shape runs are scored
+  against the art and only the best are shown (L1066, `shapepick.py`); an arm a shape model fused to the hips swings
+  free of them (L1067); a partial redo takes out one region and moves nothing else (L1068, `regionredo.py`); a cap is
+  built round from the art, not trimmed out of a shape model (L1069); any model is stood in the kit's frame before it
+  is rigged, and turned there, never mirrored (L1070, L1073); a finer head run is joined to a body run by wrapping
+  (L1074); a shape fitted to the art runs through the carve's own tools (L1075); long hair swings, lags and settles on
+  bone chains (L1076); a hairline is fine hair growing, with pale roots and fanned ends (L1077).
+  `amazing3d/rules.json`, `amazing3d/source.json`, `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js`
+  are rebuilt; the moves stay at 186a8e3.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.7.0).
+## 2.6.1, 2026-12-12
+
+Files: sha256 91a55cea95c0531782e49cf5ffe1f4c280689f3bcac4533a5f29563c469ca035
+
+What changed:
+- `bin/suite-cost.mjs` (T-37): `waitIdle` takes `strict: true`, which past its wait gives up instead of running anyway;
+  `strictNeed(load)` is the idle cores to wait for when the run adds `load` busy processes itself (idleNeed + load);
+  `watchIdle({ floor: busyFloor(load) })` samples idle cores while a suite runs and says when other work arrived
+  mid-run (two low samples in a row). A precheck uses them so a suite that times its own work never runs on a busy
+  machine, and a fail while a gate job took the machine is run once more instead of counted.
+
+By hand:
+- A precheck with needs-idle suites: wait with `strict: true` and `need: strictNeed(load)`, record a suite that could not
+  start as not run (red), run `watchIdle` beside it, and run a fail once more when the watch saw other work. To roll
+  back, drop `strict` and the watch.
+
+## 2.6.0, 2026-12-12
+
+Files: sha256 a3cf4a9f9f6465f962fff7ca653a449159106eb57bf332c78d8a042a935b1d4f
+
+What changed:
+- The precheck writes a live file, `.harness/live.json`, as each suite starts and ends and once the run is over: the
+  run's reference, kind, branch, commit, estimate, the suite running now, and every picked suite's state (waiting,
+  running, pass, fail, kept, skip), reason and seconds. Never a key, a variable or a log line. It is written whole and
+  renamed into place, and a run never fails for it.
+- The Admin's Logic map tile, `/logicmap.html` (`admin/logicmap.mjs`, `logicmap:read`): a run's suites as a map, each
+  node coloured and named by its state, linked by how they tie together, read from this machine's read map
+  (`.harness/local-map.json`): "feeds" (one suite reads what another writes, the map's deps) and "shares" (two suites
+  read many of the same files, at least a fifth of them in common, three links a suite at most). Pick a node, or its
+  row in the table, for its state, reason, seconds, last result and its links. Followed live every 2 seconds while a
+  run is going. The reader gives the page suite names, states and counts, never a file name from the read map.
+
+By hand:
+- Nothing: replace `harness/` as usual. The Logic map tile is on unless listed in `admin.tiles.json` `off`, and it
+  fills in after the next precheck on that machine. `.harness/` is already kept out of git.
+
+## 2.5.0, 2026-12-12
+
+Files: sha256 3d4e876b8c32ab9de7b957cb51482e7ef54e4b49538fdebd3c48cef53b634afb
+
+What changed:
+- The play tester, `playtest/`: plays a project's pages in a real Chromium at the size walk's devices
+  (`adaptive/devices.json`), on a copy of the site on this machine, and picks every move with plain arithmetic over
+  what earlier runs learned (no model, no tokens, nothing sent anywhere; any other host is refused in the browser).
+  Four kinds of run: explore (every screen, every control), test (also the size walk's rules on each new screen),
+  verify and goal (a project's own harness settles a claim or reaches something). It keeps what went wrong (script
+  errors, failed files, requests to other sites, broken pictures, browser dialogs, presses that landed on something
+  else, controls that never did anything) and, once a second, the run's own counts and the project's numbers from its
+  harness's new `metrics(obs)` (score, coins, health: up to 12, for balancing), into `report.json`, `report.md` and a
+  live `live.json`. Ported from the proving ground's own play tester, with the browser moved to Playwright and the
+  site read from `adaptive.config.mjs`. `node harness/playtest/play.mjs selftest` proves it on a planted page.
+- The Admin's Play tests tile, `/playtest.html` (`admin/playtest.mjs`, `playtest:read`): every run newest first with
+  filters and pages, one run's numbers over time as small charts (one per number, one axis each), its findings, moves
+  and pictures, followed live every 2 seconds while it plays. It reads only `playtest-report/`, pictures by number.
+- The setup page's Device review step also adds the script `playtest` and `playtest-report/` to `.gitignore`.
+- `selftest/playtest.mjs`: the picker, the runtime and the report on a made-up game, with no browser.
+
+By hand:
+- For a project with pages: take the setup page's Device review step again (`npm run harness:setup`), or add the
+  script `"playtest": "node harness/playtest/play.mjs --config adaptive.config.mjs"` and `playtest-report/` to
+  `.gitignore`. Playwright's Chromium is needed, as for the size walk. The Play tests tile is on unless listed in
+  `admin.tiles.json` `off`.
+
+## 2.4.0, 2026-12-12
+
+Files: sha256 45090ec8127924298b953b02fda558a1b425431e0ea09ee3c67e2ebea6e543ef
+
+What changed:
+- The console shows every run against its usual speed, double green for the week, and what our checks let through
+  (rule P-40, 148 rules). New `console/speed.mjs`: a speed chart of the last 14 days (each run's minutes against what
+  its suites usually take in that place, a red dot when outside `allowancePercent` of that plus `slackMinutes`, the
+  slower suites named), double green over 7 days (precheck green and first gate run green; or, with no precheck, the
+  gate run on the project's own runner green), its misses worst first (red on the default branch, flake, escape, red on
+  the own runner, a gate after a red precheck, no precheck), and the suites that failed a gate after our precheck
+  passed them or never ran them. What needs you gains a line when the week is under its target with a miss open, and
+  for a run in the last 3 days outside its allowance. `/api/board` carries `speed` and `letThrough`. Ported from the
+  proving ground's own console, where the owner asked for both. `selftest/speed.mjs` proves each kind of miss.
+- `harness.config.json` takes an optional `speed`: `allowancePercent` (100 to 1000, default 150), `slackMinutes` (0 to
+  240, default 10), `doubleGreenPercent` (0 to 100, default 98). A value out of range stops the config check.
+- The Admin holds requirements channels (`CHANNELS.md`, rule P-35) as a tile, `/channels.html`
+  (`admin/channels.mjs`): the owner's seed, the contract an agent drafts, the owner's approval, drop, close and reopen
+  (each with a fresh authenticator code), notes, pull requests (marked when noted before approval), and a merge and
+  deploy noted by the console's own runs. An agent opens one only by quoting the owner with where and when. Each channel
+  is its own 0600 file under `channels/`, written alone; details older than 5 days fold into counts. New capabilities
+  `channels:read` and `channels:write` (the owner; agents with their key).
+- The Admin's Releases tile, `/releases.html` (`admin/releases.mjs`, `releases:read`): the major releases read from the
+  release notes the project already writes (`RELEASE_NOTES.md` and the release notes part of each `docs/changes/` file;
+  `harness.config.json` `releases` to change them), with why each is major, never a second copy.
+- A device size walk, `adaptive/` (the Adaptive Framework): every page of a project with a screen opened in Chromium as
+  each phone (upright and sideways, with its safe-area insets), tablet, laptop and desktop in `devices.json`, measured
+  against the framework's rules, photographed, and ranked in a report; exit 1 on anything that blocks use, so it can
+  be a suite (`check:devices`). It is the kit's device review point at the precheck and before a merge; headsets stay
+  with `vr/`. Written by the proving ground's generator from its own framework, so never edited in the kit.
+- Device review is set up and shown for you: the setup page's new Device review step finds a project's pages (an
+  `index.html` in public, static, www, dist, build, site, web, src, app or the top) and writes `adaptive.config.mjs`
+  (never over yours), the `check:devices` script and suite, and `adaptive-report/` in `.gitignore`, so every precheck
+  and gate walks the devices; a project with no pages has nothing to do. The Admin's new Device review tile
+  (`/devices.html`, `admin/devices.mjs`, `devices:read`) shows the last walk's pictures and findings by device and
+  screen, and the VR checks' headset pictures when kept in `vr-report/`.
+
+By hand:
+- To review devices: copy `adaptive/adaptive.config.example.mjs` to `adaptive.config.mjs`, describe your pages, and add
+  the `check:devices` suite (`adaptive/README.md`). Set `speed` or `releases` in `harness.config.json` only to change their defaults. An `admin.tiles.json` that
+  lists `off` tiles keeps them off; the two new tiles are on unless listed there.
+## 2.3.1, 2026-12-12
+
+Files: sha256 81e78d34312c5d295458fe3b94dc07615c120bf5bd2ab97f090bf239548f024a
+
+What changed:
+- `bin/suite-cost.mjs` has `stressFor(suite, n, needsIdle, cores)` (T-37): under a stress run, a suite that waits for
+  idle cores gets at most the load the gate lets beside it, the cores less `idleNeed(cores)` (14 of 28), and every
+  other suite gets all of it. A frame-time check measured beside every core but one failed for a load no gate run
+  gives it (40 ms a frame against 2.6 ms quiet). Nothing is cut: every check still runs and must pass.
+
+By hand:
+- A precheck with a stress mode calls `stressFor` for each suite's busy-process count and records it in the suite's
+  row. To roll back, give every suite the whole count again.
+
+## 2.3.0, 2026-12-11
+
+Files: sha256 8f0e80fd3cba389db20ee58c222cb27c92b3386f9cf795ff5de4efb73c827dd0
+
+What changed:
+- Speech (`harness/speech/`, optional): offline text to speech for a project's apps, spoken walkthroughs and narrated
+  reports. `npm run harness:speech -- install` downloads the pinned engine once (about 470 MB): Kokoro 82M v1.0 in full
+  precision (Apache 2.0), ONNX Runtime 1.31.1 for Node, CPU only (MIT), and phonemizer 1.2.1 (Apache 2.0, carrying
+  eSpeak NG, GPL-3.0-or-later). Every address, size and SHA-256, and every kept file's SHA-256 per platform, is in
+  `pins.json`; a download off its hosts, past its size or with the wrong hash is refused before it is opened; no package
+  install script runs; DirectML (not open source) is left out. Then `say "text" --out file.wav`, or `openSpeaker()`
+  from code, with no network and no key. The steps follow kokoro-onnx 0.6.1, so the voice matches what its Python
+  package makes from the same text. `selftest/speech.mjs` proves the pins, the readers and the text steps.
+
+By hand:
+- The script `"harness:speech": "node harness/speech/cli.mjs"` if the installer did not add it. Nothing else; nothing
+  downloads until someone runs the install.
+
+## 2.2.1, 2026-12-11
+
+Files: sha256 28ef4c8e7c068c874305e42e61799218be71c09aeccb20b0e22b11541a8cdb37
+
+What changed:
+- The precheck fetches the default branch before it measures what changed. A checkout that fetched only its own
+  branch kept an old `origin/<default>`, so a change that already held the newest default branch was measured against
+  the one before and ran far more suites than it needed. A run that reports now fetches
+  `origin/<defaultBranch>` first; a failed fetch only warns, since an older base can only pick more suites, never
+  fewer. `--base`, `--all`, a named suite, `--dry` and `--no-send` fetch nothing. No rule changes.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.2.1).
+
+## 2.2.0, 2026-12-11
+
+Files: sha256 6ace596685509d9613e8e727dd12be4c863be74f698023816a3f652f9ea966d6
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit 505d56e (2.1.1 took them at 186a8e3): 974 rules kept, 61
+  left out because they name this project's own characters or places. New among them: a hidden throw prop is not
+  gripped (L1064), and a shape reference is checked against the art outline before it is used, any single part past
+  the outline failing it rather than being averaged away (L1065). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay at 186a8e3.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.2.0).
+
+## 2.1.1, 2026-12-11
+
+Files: sha256 5d2b471ad90bd5f07ee78594c362d72a45db3059e465044e1a12dfed3c0c9783
+
+What changed:
+- Amazing3D follows Character Rig Kit 186a8e3 (kit moves 1.53.0): creature walk and run keep every sole planted while
+  it is down, each sole moving back at one even speed (kit L1063), and `creatureGait(rig, 'walk' | 'run')` gives the
+  figure's own ground speed (`speed`, `heights` per second), so a game can pace its steps to how fast the figure
+  crosses the ground. The rules and the studio's copies of the moves follow.
+
+By hand:
+- Copy `amazing3d/studio/moves.js`, `amazing3d/studio/rules.js`, `amazing3d/studio/kit-source.js`,
+  `amazing3d/rules.json` and `amazing3d/source.json`. Restore the previous copies to roll back.
+
+## 2.1.0, 2026-12-10
+
+Files: sha256 7b9539808744a8a2537190646ff4510bff90fd6bfde0943192999a2f1c73f0d6
+
+What changed:
+- Ask the harness (W-20): `npm run harness:ask -- "<question>"` answers from your rules with the lessons and guide
+  sections that hold the answer, a few hundred bytes instead of whole files. It is a search with the pinned Avalon
+  engine (`ai/avalon.js`, the help chat's copy, Apache 2.0): offline, no AI call, no key, no network. What it reads is
+  `harness.ask.json`, made at install when absent.
+- A local model as an AI provider (W-21): `local` in `ai.roles.json` sends a role to a model server on your own
+  machine or private network that speaks Chat Completions (LM Studio, for one). Only `localhost`, `::1` and private
+  numeric addresses are taken; a token is required (`LOCAL_AI_TOKEN` by default) and no tools are ever sent. Rules
+  still decide first; a model only advises (R-5).
+- Notes never wake a scoped suite (P-38): `scope-skip.mjs` reads a `notes` list (release notes, lessons, handoffs) and
+  a change there no longer counts as touching a feature, even when its words name it.
+- Idle suites together (T-39): `suite-cost.mjs together` moves the needs-idle suites into one block right after the
+  always-run ones, so the machine drains once, not once a suite at the end; the gate template pipes its order through it.
+- The chooser's records are trusted in parallel (P-39): `proven-gate.mjs` reads each record's key files at once and
+  caches each commit's, so choosing what to run is quicker, with the same answer. 147 rules.
+- The manuals' last page says where the kit was proven and links to it, with a button to play it.
+
+By hand:
+- Nothing you keep is overwritten. Replace `harness/` as usual (`UPGRADE.md`, version 2.1.0). To get Ask the harness,
+  add the script `"harness:ask": "node harness/bin/harness-ask.mjs"` if the installer did not, and list your own
+  guides in `harness.ask.json`. To use the idle block, compare your `.github/workflows/harness.yml` with
+  `harness/templates/harness.yml` (one changed line). To use a local model, see `harness/ai/README.md`.
+
 ## 2.0.0, 2026-12-10
 
 Files: sha256 6cef0158f05c02e9427c7488b49ef80cc4fe339a7ffda7c392718ee69f2a44ec

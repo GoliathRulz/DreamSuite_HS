@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-missions-in"
+description = "Enables the move_missions_in command without any pre-configured scope."
+commands.allow = ["move_missions_in"]
+
+[[permission]]
+identifier = "deny-move-missions-in"
+description = "Denies the move_missions_in command without any pre-configured scope."
+commands.deny = ["move_missions_in"]

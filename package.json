@@ -1,18 +1,28 @@
 {
   "name": "dreamsuite-hs",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "DreamSuite Harness Studio: the Harness Kit as one secure desktop app",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn",
+    "kit:sync": "node tools/sync-kit.mjs --from ../Shadows_of_the_Corn --amazing3d ../Amazing3D",
     "node:fetch": "node tools/fetch-node.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "icons": "tauri icon icon-source.svg"
+    "test": "node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/lessons-test.mjs && node tools/wizard-test.mjs && cargo test --manifest-path src-tauri/Cargo.toml",
+    "briefings": "node tools/briefing-pack.mjs --write",
+    "check:code-docs": "node tools/check-code-docs.mjs",
+    "icons": "tauri icon icon-source.svg",
+    "check:amazing3d": "node tools/check-amazing3d.mjs",
+    "starters": "node tools/starters-pack.mjs --write",
+    "test:screens": "node tools/screen-test.mjs",
+    "test:lessons": "node tools/lessons-test.mjs",
+    "test:wizard": "node tools/wizard-test.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
   }
 }

@@ -98,6 +98,21 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   the project, and asks again on the next version. *Holds it:* `bin/version.mjs`, the public package's
   `RELEASE-NOTES.md` and `UPDATES.md`.
 
+- **W-20. Ask the harness before reading it.** A project's lessons and harness docs outgrow what an agent can read
+  each session, so it either spends tokens on rules that do not apply or skips the one that does. `npm run harness:ask
+  -- "<question>"` searches the sources in `harness.ask.json` (the kit's lessons, the project's, the harness guide and
+  CLAUDE.md by default; add your own docs) and prints the few lessons and sections that answer, each with its id, file
+  and line, in about 2 KB. It uses the Avalon engine (`ai/avalon.js`): search only, no model, no network, no key, so it
+  costs nothing and quotes only what is really there. An answer is where to read, never a ruling: the lesson is the
+  rule. *Holds it:* `bin/harness-ask.mjs` and its selftest.
+
+- **W-21. Rules before models, and a local model before a paid one.** A job a rule can decide never goes to a model.
+  A routine job that needs words (a first read of a red log, a lesson's area) may go to a model on the owner's own
+  machine (LM Studio, Ollama) through the `local` provider in `ai.roles.json`: its address must be this machine or a
+  private one, it needs a token, and it is sent no tools. Its answers are notes for a person or an agent, never a
+  check result, a label or a merge; a job starts in shadow, scored, and moves up only with the owner's OK. *Holds it:*
+  `ai/local.mjs`, `ai/roles.mjs` and the AI selftest.
+
 ## P. The pipeline and its spending
 
 - **P-1. Merged is not live.** A deploy follows the default branch's own gate run, and a newer merge can cancel the one
@@ -135,6 +150,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   request is labelled, `node harness/bin/proven-suites.mjs forecast` on its trial merge says how many passes the gate
   would keep, from every recent record, and which inputs void the most (a file both sides of a merge changed is new
   to every record); a suite that runs is given the newest record's reason. *Held by:* `harness/bin/proven-suites.mjs`.
+  When recent passes are not kept because the identity changed, the precheck says so once, naming the parts that
+  differ and for how many suites (`keepLost`); it keeps and drops nothing.
 - **P-5. A pull request runs on the hosted CI once, when it is ready.** Run the checks that read the changed files
   locally first (`npm run harness:check`), push, and put the `ready-for-ci` label on last. A push before the label makes
   a run whose job is skipped and bills nothing; every push after the label runs again. *Learned:* on the line this kit
@@ -337,7 +354,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   answers only from the precheck log: the newest finished run on this exact tree, from a clean checkout, that ran every
   suite or the changed-files set against today's merge base, with nothing failed, skipped or stopped. An environment
   red counts only from a listed entry with the owner's go-ahead, proof that the gate passes it and an expiry; a suite
-  flaky on the gate needs a pass under load on that tree. Any new commit, fold or merge changes the tree, so the
+  flaky on the gate needs a pass under load on that tree; a load run that kept the suite (a pass under the same load,
+  every file it read unchanged, as a plain pass is kept) counts, a kept row in a plain run does not. Any new commit, fold or merge changes the tree, so the
   receipt goes stale by itself. The verdict is one block that starts and ends with GREEN or RED. Call it from the step
   that applies the label and from the batch check. *Measures:* gate runs per merged pull request, and labels refused.
 - **P-37. A feature's slow suites run only when the change touches what launches that feature.** Suites that test one
@@ -351,6 +369,110 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   tested. It loosens what a run checks, so it needs the owner's written go-ahead (P-29's tripwire). *Measures:*
   gate minutes per run, and reds found later in a scoped suite (each one is a reason to widen the scope).
 
+- **P-38. A note named for a feature is not the feature.** A handoff or a changes file named for a fix ("vr-fix.md")
+  matches the scope's path words and runs the feature's slow suites for a note alone. A scope's `notes` list (folders
+  ending in /, or files) names where notes, handoffs and lessons live: a file there never counts by a word of its name,
+  though a listed launch file still does. *Holds it:* `bin/scope-skip.mjs` and its selftest.
+
+- **P-39. The gate reads its earlier records in parallel.** Choosing which passes to keep reads, for each recent
+  record, its run, the key files at its commit and the record: all independent reads. One after another they cost
+  minutes before the first suite; `bin/proven-gate.mjs` reads each commit's key files at once and every candidate at
+  once, with the same verdicts and the proofs in the same order. *Measures:* the select step's minutes.
+
+- **P-40. Every run against its usual speed, every change double green, every red that got past us named.** A run
+  that takes over `speed.allowancePercent` of what its suites usually take in that place (each suite's median of the
+  last 30 days there, three timed runs at least) plus `speed.slackMinutes` shows under What needs you with the suites
+  that were slower: its owner finds the root cause, as a flake is fixed. Double green is a pull request whose precheck
+  was green and whose first gate run was green too (or, with no precheck, whose gate run on the project's own runner
+  went green); a red on the default branch, a flake, an escape, a red precheck and a missing one count against it.
+  Under `speed.doubleGreenPercent` for the week with a miss still open, each miss is reviewed and the checks get a
+  fix. A suite that failed the gate after our precheck passed it, or never ran it, is listed as let through. Neither
+  is ever met by cutting a check. *Holds it:* `console/speed.mjs` and its selftest.
+
+- **P-41. The precheck runs suites side by side, as the gate does.** One suite at a time left most of a 28-thread
+  machine idle for hours while the gate ran four lanes (P-33). Up to N suites now run at once, each lane in its own
+  worktree of the same commit (lane 0 is the checkout), so no suite sees another's `resetPaths` or files; a heavy suite
+  still takes a machine slot, a needs-idle suite (T-37) runs alone, and the rows come back in the picked order. N is
+  `--lanes=N`, else `HARNESS_LANES`, else 4 on 16 threads or more and 1 below that or on Windows; a checkout with
+  uncommitted work runs one lane, since a lane is a copy of the last commit. Lane worktrees sit beside the checkout,
+  never inside it or in the temp folder, and go when the run ends. `HARNESS_LANES=1` is the rollback. *Holds it:*
+  `bin/precheck.mjs` and its selftest. *Measures:* a full precheck's minutes.
+
+- **P-42. The harness measures its own checks and corrects what it safely can, on a Flow log.** From the console's
+  runs alone (`console/flow.mjs`), each fault in the flow becomes a record: a flaky suite (passed and failed on the same
+  code with the same tools), an escape (the precheck was green on a commit and the gate failed a suite on it), a red
+  default branch, a run that went quiet, a machine fault. Each record carries what the harness did, when and why, and
+  the suite's failure share before and after, so it says whether the correction helped. The harness acts on its own
+  only to make checks STRICTER or keep them as they are: an escaped suite runs in every precheck for 14 days
+  (`force`, never kept from an older pass); a flaky suite keeps running and blocking and is cleared only after 10
+  passes on 3 trees with no flip, reopened when it flips again; a red default branch holds deploys. It NEVER skips,
+  switches off, quarantines or loosens a check (a longer timeout, a lower bar, a suite left out): that is the owner's
+  call, asked with what it costs. Security suites are never touched. Flake is still not a root cause (T-3): a record
+  open more than a day, or one that came back, is under What needs you. *Holds it:* `console/flow.mjs` and its
+  selftest (every action it can take is listed and none loosens). *Measures:* open, fixed and came-back records.
+- **P-43. Ready pull requests land together as a carrier, named in order, with their conflicts settled when it is
+  made.** Pull requests that sit next to each other in the line land as one carrier (Carrier A, B ... Z, then AA, AB),
+  up to `carrier.batchMax` (5), with one gate run and one deploy. A pull request goes alone only for a stated reason:
+  it changes how the gate runs (the key files, P-4; package.json outside its scripts), it conflicts with the default
+  branch, or the owner asked. Two may change the same file when their trial merge, one after another onto the default
+  branch, is clean; the files settled once per carrier (`carrier.settledOnce`) are settled by hand. The carrier is made
+  at once, its conflicts first: it merges the newest default branch and each carried head in order, fixes every
+  conflict with no newer work lost on either side, then runs the full precheck on the combined head. Before its label
+  it is TIGHT: the newest default branch and every carried pull request's current head are inside it, no conflict
+  markers were added and no new file is added twice. A pull request that is not ready waits for the next carrier, and
+  once a carrier is in its final pass nothing more is folded in. *Holds it:* `bin/carrier.mjs` (`plan`, `verify`,
+  `name`) and its selftest. *Measures:* pull requests per gate run, carriers that went red and why.
+- **P-44. Five measures are balanced, watched every week, and a slide is named before it becomes a miss.**
+  Efficiency (kept passes), speed to release (runs inside the speed allowance, P-40), accuracy (pull requests with no
+  flake and no escape), quality (the default branch's gate runs green) and security (security suites green) are
+  counted from the console's runs alone (`console/value.mjs`), this week against last. Under its target a measure
+  says act; at or over it but down 5 points or more, or within 3 of the target and falling, it says watch, so the AI
+  and the owner act before it slips under. A gain bought with another measure is not a gain: a measure that rose while
+  another fell is named. Targets are the project's own (`value.targets`); security and quality misses are red. It only
+  measures and names: no check is loosened or skipped to lift a number (P-42). *Holds it:* `console/value.mjs` and its
+  selftest. *Measures:* weeks with every measure ok.
+- **P-45. The device review works from a fresh project on the first run, on the owner's machine and on the gate.**
+  Dream Street, a new project set up by the kit, failed its first device review twice for reasons of the kit's own:
+  the review's server turned the site root "/" into index.html/index.html (404 on every screen that starts at "/", the
+  setup's own default), and the gate installed Playwright with `npm ci` but never its browser ("Executable doesn't
+  exist"). A folder now serves its index.html once, and the gate installs Chromium with its system libraries whenever
+  the project has `check:devices`. A part the setup turns on must pass on a project the setup just made, or the setup
+  is not done. *Holds it:* the adaptive selftest (root and folder pages), the gate template's browser step.
+- **P-46. A stopped run keeps every suite it finished, and stops at once.** A stop (a signal, a gate job, P-47) halts
+  the suites running now: each ends as a stop from outside, neither a pass nor a fail (T-12), and every suite that
+  finished keeps its row exactly as a finished run would, with the load it ran under beside it. The run writes its
+  state after each suite ends (`partial-<ref>.json` in its log folder) and the next run logs a leftover once and sends
+  it once, so a run killed hard before its end still keeps what it finished. Waiting for the running suite to end let
+  a stop outlive its grace: one project's named stress run, stopped from outside, recorded no pass for the
+  suites it had already finished. A suite waiting for idle cores stops waiting when the run
+  stops. *Holds it:* `bin/precheck.mjs` (`haltSuites`, `partialOf`, `adoptPartials`), `waitIdle({ stopped })` and the
+  selftest. Public rule: RHE P-19.
+- **P-47. A local run on the gate's machine gives way to the gate and to heavy jobs.** A stress or precheck run that
+  shares the gate's machine looks for a gate job (the runner's `Runner.Worker`) every 30 s for the whole run, never
+  only at the scheduled times, because a scheduled job can start two hours late; when one starts the run stops itself
+  (P-46). A stress run never starts beside a gate job, a heavy job (a 3D scene export, a model build, a rig run, named in the
+  project's list) or with memory under a floor (4 GB by default): it says each reason and runs nothing. On a shared
+  virtual machine another guest's processes are out of sight, so the memory floor is the guard that always holds: on a
+  16 GB shared machine a stress run and a heavy 3D job each take what the other needs. *Holds it:* `bin/suite-cost.mjs` (`watchGate`,
+  `stressBlocked`, `gateJobs`, `heavyJobs`, `memAvailableMB`) and the selftest. Public rule: RHE P-19.
+- **P-48. A carrier stacked on another merges its base each time the base's lessons change.** A carrier built on a
+  carrier that has not landed yet takes the base's newest head whenever the base adds or renumbers a lesson or a rule,
+  not only at the end: two carriers that each take the next free id give the same id to two lessons, and the clash
+  shows only when the second lands, as a red lessons check and a rebuild. A pull request on a stacked carrier takes its
+  ids from the base's newest head. *Holds it:* [doc]; the lessons check finds a clash. Public rule: RHE P-17.
+- **P-49. A run says its own end where the owner sees it, never through the session watching it.** A finished run,
+  green or red, sends its outcome from its own process (`bin/send-run.mjs`), so a watching session that restarts, or a
+  machine's idle sweep that stops it, never hides the end: one run ended at night and sat unseen for four hours, one
+  ended at 08:51 and was reported at 09:30 because its watcher went with the session. An agent's first step after a
+  restart is to read every run it had started. A run killed before it could send leaves its partial log (P-46), sent
+  by the next run. *Holds it:* `bin/send-run.mjs` from the precheck's end and start. Public rule: RHE P-14.
+- **P-50. The kit's own parts load in any project, whatever its package.json says.** Dream Street's setup proof
+  failed on its first run because the project's package.json says `"type": "module"` (as a fresh Vite or Node project
+  does): Node then loaded the Avalon engine, a plain script, as a module with no exports, and the selftest threw before
+  it checked anything. The engine is now run on its own when it comes back empty. A part the kit ships is tested in a
+  project shaped like the ones people make, not only in the kit's home. *Holds it:* the ask selftest's
+  `"type": "module"` project.
+
 ## T. Writing checks that hold
 
 - **T-1. Never wait a fixed time.** Poll for the state, with a deadline sized for the slowest CI machine, and print
@@ -362,7 +484,11 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   whole run until the runner's wall. So does every call to a browser over its debugging pipe: a browser's own script
   timeout bounds the script's running time, not the wait for its promise, so a page promise that never settles held
   a suite for 45 minutes with no CPU (`vr/chrome.mjs` gives each call a deadline). When the code under test stops waiting by design (a cap on its own wait), the
-  check asks it whether it did, never assumes the cap was not reached.
+  check asks it whether it did, never assumes the cap was not reached. After a resize or a navigation, wait for the very
+  thing the check reads next (the layout as drawn, not a flag set before it is drawn), and check the wait's result: a
+  wait that runs out and carries on reads the stale state and fails only under load (three checks of one project, one
+  release, three fixes and four reruns in a night). `bin/fixed-wait-scan.mjs` names a sleep a branch adds within three
+  lines after a resize or a navigation. Public rule: RHE T-2.
 - **T-2. Capture passing feedback when the action happens.** Read a toast or a flash right after the real press; poll
   the lasting state (balances, rows) separately. Never remove a state check to make a timing failure green.
 - **T-3. "Flake" is not a root cause.** Compare with the default branch, rerun once at most; a second failure is real.
@@ -516,11 +642,32 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
 - **T-37. A suite that times its own work starts only once the machine has cores to spare.** Under load a VR suite's
   frame time measured the cores other suites held, not the page. A suite named as timing its own work takes a heavy
   slot and then waits until half the machine's cores sit idle (at least two), at most 15 minutes, before it runs;
-  past that it runs anyway and says so. A fixed count is not enough: two idle cores is always true on a big machine. Nothing is skipped or cut, and a pass means what it did: the suite only starts later.
+  past that it runs anyway and says so. A fixed count is not enough: two idle cores is always true on a big machine. Nothing is skipped or cut, and a pass means what it did: the suite only starts later. A stress run gives such a suite
+  only the load the gate lets beside it (`stressFor` in `bin/suite-cost.mjs`: the cores less those it waits to find
+  idle), never every core but one, and says what it gave. In a precheck such a suite never runs on a busy machine
+  (`waitIdle(..., { strict: true, need: strictNeed(load) })`: past the wait it is not run), and `watchIdle` beside it
+  turns a fail while other work arrived mid-run into one more run on an idle machine. Other work is what is busy
+  outside the run's own process tree (`ownMeter`): the suite and its stress are never other work, so a fail under its
+  own load stays a fail; a process once in the tree stays the run's own while it lives (a browser's GPU process left
+  to init as the browser closes), so a closing page never reads as other work. Under a stress run's load a VR frame time over budget is measured, not judged (`vr/run.mjs`
+  status `load`, from `HARNESS_STRESS_LOAD`, never in a CI job): beside busy processes it reads the machine, not the
+  page, and the quiet run of the same commit is where it must pass. Draw calls and triangles are judged as always.
 - **T-38. A test that presses something names what the press landed on, and one miss fails only its own case.** A
   browser test that presses reads `document.elementFromPoint` at the press spot just before pressing, and a miss says
   that element and where the target is now. A test that keeps a running count across cases counts what the page
   kept, never what it sent, so one missed press fails one case and not every case after it.
+
+- **T-39. With lanes, the needs-idle suites run back to back.** A suite that needs an idle machine drains every lane
+  first, waiting for the slowest suite then running, so needs-idle suites spread through the order cost one drain each.
+  The gate gathers them where the first one was (after the security block when there is one) with `suite-cost.mjs
+  together`; each still runs alone and every suite still runs. *Holds it:* `bin/suite-cost.mjs` `idleTogether` and its
+  selftest.
+
+- **T-40. A check that needs a page's frames to move on is a needs-idle suite too.** A check that drives a 3D or
+  animated page (a model viewer, a battle scene) waits for drawn frames, so under load it starves as a timing check
+  does even though it times nothing, and goes red only beside other work. Such a suite is on the needs-idle list (T-37),
+  waits for idle cores and gets only the load the gate lets beside it; the list says why each is on it. *Holds it:*
+  the needs-idle list, `stressFor` and `waitIdle` in `bin/suite-cost.mjs`. Public rule: RHE P-13.
 
 ## S. Security
 

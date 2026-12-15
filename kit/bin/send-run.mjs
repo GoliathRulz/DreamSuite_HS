@@ -126,6 +126,14 @@ export async function getMap(opts) {
   } catch (err) { return { ok: false, status: r.status, reason: 'bad-map' }; }
 }
 
+/** The Flow log's force list from the console (LESSONS.md P-42): { ok, force: [{ s, until, why }] } or { ok: false }. */
+export async function getFlow(opts) {
+  const r = await call('GET', '/api/harness/flow', undefined, opts);
+  if (!r.ok) return { ok: false, status: r.status, reason: r.reason || r.json.reason || 'no-flow' };
+  const force = Array.isArray(r.json.force) ? r.json.force.slice(0, 400).filter((e) => e && /^check:[a-z0-9][a-z0-9-]{0,63}$/.test(String(e.s || ''))) : null;
+  return force ? { ok: true, force } : { ok: false, status: r.status, reason: 'bad-flow' };
+}
+
 export function sayResult(r, what) {
   if (r.ok) return `[harness] ${what} sent${r.id ? ' (' + r.id + ')' : ''}`;
   if (r.reason === 'no-key') return `[harness] no HARNESS_KEY here, so ${what} was not sent (the console's Runner keys makes one)`;

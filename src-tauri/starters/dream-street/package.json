@@ -1,0 +1,23 @@
+{
+  "name": "dream-street",
+  "version": "0.1.0",
+  "description": "A DreamSuite starter mission: a hidden-object game where you find every thing on the list in a huge, busy space base, night street or deep sea station, with Samantha and the robot hidden in every level.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "check:unit": "node --test",
+    "serve": "node serve.mjs",
+    "check:desktop": "node tools/pack-desktop.mjs --check",
+    "desktop:pack": "node tools/pack-desktop.mjs",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "desktop:icons": "tauri icon icon-source.svg",
+    "playtest:game": "node harness/playtest/play.mjs --harness playtest/dream-street.mjs"
+  },
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-desktop-add"
+description = "Enables the mission_desktop_add command without any pre-configured scope."
+commands.allow = ["mission_desktop_add"]
+
+[[permission]]
+identifier = "deny-mission-desktop-add"
+description = "Denies the mission_desktop_add command without any pre-configured scope."
+commands.deny = ["mission_desktop_add"]

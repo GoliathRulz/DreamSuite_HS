@@ -2,25 +2,208 @@
 name: build
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the installer as the Latest GitHub release (keeps the newest two)
+        type: boolean
+        default: true
+      build:
+        description: Build and test the installer
+        type: boolean
+        default: true
+      version:
+        description: A named release such as 1.0.0 (empty = a numbered build, major.minor.<run number>); kept, never pruned
+        type: string
+        default: ''
+      speech:
+        description: Check Samantha's optional speech engine end to end on Windows (downloads about 470 MB)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   windows:
+    if: ${{ inputs.build }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
         with:
           node-version: 22
+      # A release needs its briefing first (docs/CODE-STANDARD.md section 4; Goliath, 2026-12-13): docs/briefings/next.md
+      # must follow the newest release's commit, so no release goes out undocumented and no briefing is used twice.
+      - name: Release briefing
+        if: ${{ inputs.release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(.created_at) | reverse | .[0].tag_name')
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$prev" --jq .sha)
+          node tools/briefing-pack.mjs --release "$sha"
       - run: npm ci
+      # Every screen, empty and full, at the default and smallest window sizes, in Microsoft Edge (the engine of the
+      # app's WebView2). No installer is built unless it passes.
+      - run: node tools/screen-test.mjs --browser msedge
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
+      - run: node tools/fetch-rustup.mjs --target x86_64-pc-windows-msvc
+      # The PC runner's pinned GitHub runner app (src-tauri/src/runner.rs) must match the hash GitHub publishes in that
+      # release's own notes; a mismatch stops the build.
+      - name: Check the pinned runner app against GitHub's release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^pub const RUNNER_VERSION: &str = "\(.*\)";/\1/p' src-tauri/src/runner.rs)
+          h=$(sed -n 's/^pub const RUNNER_SHA256: &str = "\(.*\)";/\1/p' src-tauri/src/runner.rs)
+          [ -n "$v" ] && [ -n "$h" ] || { echo "runner pin not found"; exit 1; }
+          gh api "repos/actions/runner/releases/tags/v$v" --jq '.body' > runner-notes.txt
+          grep -qi "$h" runner-notes.txt || { echo "the pinned runner hash for $v is not in GitHub's release notes"; exit 1; }
+          echo "runner $v pin matches GitHub's release notes"
+      # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
+      # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
+      # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Every build gets its own version, major.minor.<run number>, so the installer replaces an older install instead of
+      # stopping at "already installed" (Goliath, 2026-12-11: a same-version reinstall left the old app in place). A
+      # named release (the version input, such as 1.0.0 for "Go live with v1", Goliath 2026-12-15) uses that version; it
+      # must keep the file's major.minor, so every numbered build after it (run numbers are above 0) sorts newer.
+      - name: Number this build
+        shell: bash
+        env:
+          NAMED: ${{ inputs.version }}
+        run: node -e "const f='src-tauri/tauri.conf.json';const c=JSON.parse(require('fs').readFileSync(f,'utf8'));const [a,b]=c.version.split('.');const n=process.env.NAMED||'';if(n&&!(new RegExp('^'+a+'[.]'+b+'[.]0$')).test(n))throw new Error('a named release must be '+a+'.'+b+'.0, got '+n);c.version=n||a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\\n');console.log(c.version)"
+      # The updater signature (installer.exe.sig) is made with the owner's key from the repository's secrets; the app
+      # checks it against its built-in public key before installing an update of itself.
       - run: npx tauri build --bundles nsis
-      - uses: actions/upload-artifact@v4
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (node24)
         with:
           name: dreamsuite-windows-unsigned
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
+          retention-days: 3
+
+  # Publishes the installer as the Latest release so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
+  # old links after it has been replaced by 2 releases"). Only this job can write, and only releases: it keeps the
+  # newest two of its own (releases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
+  # touched.
+  release:
+    needs: windows
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src-tauri/tauri.conf.json
+            docs/briefings/next.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (node24)
+        with:
+          name: dreamsuite-windows-unsigned
+          path: out
+      - name: Publish the release
+        env:
+          NAMED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
+          version="${NAMED:-${base}.${GITHUB_RUN_NUMBER}}"
+          if [ -n "$NAMED" ]; then kind="release"; else kind="test build"; fi
+          tag="v${version}"
+          exe=$(ls out/*.exe | head -n 1)
+          asset="out/DreamSuite-Harness-Studio_${version}_x64-setup.exe"
+          mv "$exe" "$asset"
+          mv "${exe}.sig" "${asset}.sig"
+          sum=$(sha256sum "$asset" | cut -d' ' -f1)
+          short=$(echo "$GITHUB_SHA" | cut -c1-7)
+          {
+            # The release's briefing first (docs/briefings/next.md without its header), then the build facts.
+            echo "# Mission briefing: $(sed -n 's/^codename: //p' docs/briefings/next.md)"
+            echo
+            awk 'f>=2{print} /^---$/{f++}' docs/briefings/next.md
+            echo
+            echo "---"
+            echo
+            echo "Unsigned Windows ${kind} of DreamSuite Harness Studio ${version}, from branch ${GITHUB_REF_NAME}, commit ${short}."
+            echo
+            echo "Build run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "SHA-256 of the installer: ${sum}"
+            echo
+            echo "Test builds are not signed yet, so Windows Smart App Control blocks them and SmartScreen may warn (choose More info, check the name, then Run anyway). Signing is coming through SignPath Foundation: see the code signing policy, ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/CODE-SIGNING-POLICY.md"
+            echo
+            echo "Named releases are kept; only the newest two numbered test builds are kept."
+          } > notes.md
+          # Marked Latest (Goliath, 2026-12-14: the README always links the newest install), so the fixed address
+          # /releases/latest opens it; the updater feed below stays a prerelease and is never Latest.
+          gh release create "$tag" "$asset" "${asset}.sig" --latest --target "$GITHUB_SHA" \
+            --title "DreamSuite Harness Studio ${version} (${kind})" --notes-file notes.md
+          # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
+          # its address and its signature (the app refuses it unless the signature matches the owner's key).
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/$(basename "$asset")"
+          node -e "const fs=require('fs');fs.writeFileSync('out/latest.json',JSON.stringify({version:process.argv[1],notes:'DreamSuite Harness Studio '+process.argv[1],pub_date:new Date().toISOString(),platforms:{'windows-x86_64':{signature:fs.readFileSync(process.argv[3],'utf8').trim(),url:process.argv[2]}}},null,2))" "$version" "$url" "${asset}.sig"
+          if ! gh release view updater >/dev/null 2>&1; then
+            gh release create updater --prerelease --target "$GITHUB_SHA" --title "DreamSuite updater feed" \
+              --notes "The app's self-update feed: latest.json names the newest build and carries its signature. Not an installer."
+          fi
+          gh release upload updater out/latest.json --clobber
+      # Only numbered test builds are pruned (their title ends "(test build)"); a named release such as v1.0.0 stays.
+      - name: Keep the newest two test builds
+        run: |
+          set -euo pipefail
+          gh release list --limit 100 --json tagName,name,createdAt \
+            --jq 'map(select(.name | endswith("(test build)"))) | sort_by(.createdAt) | reverse | .[].tagName' \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n +3 \
+            | while read -r old; do echo "Removing ${old}"; gh release delete "$old" --cleanup-tag --yes; done
+
+  # Samantha's optional speech engine, end to end on Windows: downloads the pinned files (src-tauri/speech-pins.json),
+  # checks each SHA-256, installs, checks every kept file, starts the engine with the bundled Node and its permission
+  # model, and has her say one line, which must come out the same length as the recorded clip. The line is kept 3 days.
+  speech:
+    if: ${{ inputs.speech }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
+        with:
+          node-version: 22
+      - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
+      - name: Download the pinned speech files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/speech-src"
+          node -e "for (const s of require('./src-tauri/speech-pins.json').sources) console.log(s.url)" | while read -r url; do
+            curl -sSfL --retry 3 -o "$RUNNER_TEMP/speech-src/${url##*/}" "$url"
+          done
+          ls -l "$RUNNER_TEMP/speech-src"
+      - name: Install, check and speak
+        shell: bash
+        run: |
+          SPEECH_SRC="$RUNNER_TEMP/speech-src" SPEECH_WAV="$RUNNER_TEMP/samantha-windows.wav" \
+            cargo test --manifest-path src-tauri/Cargo.toml real_engine -- --ignored --nocapture
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (node24)
+        with:
+          name: samantha-windows-line
+          path: ${{ runner.temp }}/samantha-windows.wav
           retention-days: 3

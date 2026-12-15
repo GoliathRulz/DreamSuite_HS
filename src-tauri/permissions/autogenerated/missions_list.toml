@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-missions-list"
+description = "Enables the missions_list command without any pre-configured scope."
+commands.allow = ["missions_list"]
+
+[[permission]]
+identifier = "deny-missions-list"
+description = "Denies the missions_list command without any pre-configured scope."
+commands.deny = ["missions_list"]

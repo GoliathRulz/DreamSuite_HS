@@ -10,7 +10,8 @@
 // map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too many
 // tries, a run of the wrong shape); the installer (and that a second install changes nothing it should not); and the
 // precheck end to end in a real repository (a first run, a kept pass, a change that reruns it, a skipped part that is
-// not a pass, and the refusal on a production host); and the Admin, the Team board and the setup page (selftest/admin.mjs).
+// not a pass, and the refusal on a production host); the Admin, the Team board and the setup page (selftest/admin.mjs);
+// and the play tester's picker, runtime and report on a made-up game (selftest/playtest.mjs).
 // Exit 1 on any failure.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,13 +33,20 @@ import * as B from '../console/book.mjs';
 import { createConsole } from '../console/server.mjs';
 import { plan, upgradeInfo } from '../install.mjs';
 import { pick, skipLines, costsHere } from '../bin/precheck.mjs';
+import * as PC from '../bin/precheck.mjs';
 import { adminSelftest, tilesSelftest, peopleSelftest } from './admin.mjs';
 import { aiSelftest } from './ai.mjs';
 import { partsSelftest } from './parts.mjs';
 import { checkoutBytesSelftest } from './checkout-bytes.mjs';
 import { headlessEnvironmentSelftest } from './headless-environment.mjs';
 import { greenReceiptSelftest } from './green-receipt.mjs';
+import { playtestSelftest } from './playtest.mjs';
 import { scopeSkipSelftest } from './scope-skip.mjs';
+import { harnessAskSelftest } from './harness-ask.mjs';
+import { speechSelftest } from './speech.mjs';
+import { speedSelftest } from './speed.mjs';
+import { flowSelftest } from './flow.mjs';
+import { carrierSelftest } from './carrier.mjs';
 import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
@@ -54,6 +62,12 @@ try {
   headlessEnvironmentSelftest(check);
   greenReceiptSelftest(check);
   scopeSkipSelftest(check);
+  harnessAskSelftest(check);
+  await speechSelftest(check);
+  await speedSelftest(check);
+  flowSelftest(check);
+  carrierSelftest(check);
+  await playtestSelftest(check);
   housekeepSelftest(check);
   check('checkout preflight names all new literal files for effective-membership validation',
     JSON.stringify(addedLiterals(['/old'], ['/old', '/new/a.jpg', '!/new/', '/new/*.png', '/dir/'])) === '["new/a.jpg"]');
@@ -192,6 +206,15 @@ try {
       && starts.filter((m) => m[1] === 's1' || m[1] === 's2').every((m) => m[2] === '0') && s5 && s5[2] === '0'
       && dones.some((m) => m[1] === 's3' && m[2] === 'FAIL') && (out.match(/out of s\d/g) || []).length === 7);
     } finally { fs.rmSync(lb, { recursive: true, force: true }); }
+  }
+  // THE NEEDS-IDLE SUITES TOGETHER (T-39): one drain of the lanes, not one each; every suite still runs.
+  {
+    const { idleTogether } = await import('../bin/suite-cost.mjs');
+    const o = idleTogether(['a', 'v1', 'b', 'c', 'v2', 'd', 'v3'], ['v1', 'v2', 'v3']);
+    check('idle together: the needs-idle suites run back to back where the first was, the rest in their order (T-39)', o.join(' ') === 'a v1 v2 v3 b c d');
+    const e = idleTogether(['s1', 'seal', 's2', 'x', 'v1', 'y', 'v2'], ['seal', 'v1', 'v2'], new Set(['s1', 'seal', 's2']));
+    check('  after the security block when there is one, a security suite that needs idle keeping its place', e.join(' ') === 's1 seal s2 v1 v2 x y');
+    check('  one alone, or none, changes nothing, and no suite is lost', idleTogether(['a', 'v', 'b'], ['v']).join(' ') === 'a v b' && idleTogether(['a', 'b'], []).join(' ') === 'a b' && o.length === 7);
   }
   // TEST WHAT WILL LAND (P-34): the plan for a test merge built on an older default branch.
   {
@@ -378,14 +401,40 @@ try {
   sh(repo, 'git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '-A']);
   sh(repo, 'git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'harness']);
   sh(repo, 'git', ['branch', 'base']);
+  {
+    // LANES (P-41): on a clean checkout two suites run side by side, one in a worktree of the commit, rows in picked
+    // order, the worktrees gone after; HARNESS_LANES picks the count, and 1 stays 1.
+    const lr = path.join(temp, 'repo-lanes');
+    // a clone keeps the committed LF bytes on Windows too, whatever core.autocrlf the machine sets (Git for Windows
+    // turns it on): the precheck's checkout byte check refuses a converted clone, as it should
+    sh(temp, 'git', ['-c', 'core.autocrlf=false', 'clone', '-q', '--config', 'core.autocrlf=false', repo, lr]);
+    const lp = spawnSync(process.execPath, [path.join(lr, 'harness', 'bin', 'precheck.mjs'), '--no-send', 'check:unit', 'check:other'], { cwd: lr, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '2' }) });
+    const lrun = (() => { try { return JSON.parse(fs.readFileSync(path.join(lr, '.harness', 'runs.jsonl'), 'utf8').trim().split('\n').pop()); } catch (err) { return {}; } })();
+    check('lanes: two suites side by side on a clean checkout, rows in picked order, the lane worktrees gone after (P-41)', lp.status === 0 && /lanes: up to 2 suites at once/.test(lp.stdout) && /starts in lane 1/.test(lp.stdout)
+      && lrun.lanes === 2 && (lrun.suites || []).map((x) => x.s + ' ' + x.r).join() === 'check:unit pass,check:other pass' && !fs.existsSync(PC.laneHome(lr)) && sh(lr, 'git', ['worktree', 'list']).trim().split('\n').length === 1, lp.stdout.slice(-800) + lp.stderr.slice(-300));
+    check('lanes: 4 on 16 threads or more, 1 below that and on Windows, --lanes then HARNESS_LANES (P-41)', PC.laneCount({}, 28, {}, 'linux') === 4 && PC.laneCount({}, 8, {}, 'linux') === 1 && PC.laneCount({}, 28, {}, 'win32') === 1
+      && PC.laneCount({ lanes: 2 }, 28, { HARNESS_LANES: '1' }, 'linux') === 2 && PC.laneCount({}, 28, { HARNESS_LANES: '1' }, 'linux') === 1 && PC.laneCount({}, 28, { HARNESS_LANES: '9' }, 'linux') === 4);
+    fs.rmSync(lr, { recursive: true, force: true });
+  }
+  {
+    // a pass lost to another identity is named once, by the part that differs (P-36); a match, an old pass or an always-run suite is not counted
+    const fpA = { schema: 2, complete: true, node: 'v1', keys: 'k1' }, fpB = { schema: 2, complete: true, node: 'v2', keys: 'k1' };
+    const at = new Date(Date.now() - 3600e3).toISOString(), old = new Date(Date.now() - 48 * 3600e3).toISOString();
+    const bk = { 'check:a': { result: 'pass', at, fp: fpA }, 'check:b': { result: 'pass', at, fp: fpB }, 'check:c': { result: 'pass', at: old, fp: fpA }, 'check:s': { result: 'pass', at, fp: fpA } };
+    const kl = PC.keepLost(['check:a', 'check:b', 'check:c', 'check:s'], bk, fpB, Date.now(), 24, new Set(['check:s']));
+    check('a run that keeps no pass because the identity changed names the part (P-4)', kl && kl.suites === 1 && kl.parts[0][0] === 'node' && PC.keepLost(['check:b'], bk, fpB, Date.now(), 24) === null, JSON.stringify(kl));
+  }
   // Keep a real candidate delta: selection must still include unit before testing proof reuse.
   fs.appendFileSync(path.join(repo, 'src', 'a.js'), '\n// candidate delta\n');
-  const pre = (args, env) => spawnSync(process.execPath, [path.join(repo, 'harness', 'bin', 'precheck.mjs'), '--no-send', '--base', 'base'].concat(args || []), { cwd: repo, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '' }, env || {}) });
+  const pre = (args, env) => spawnSync(process.execPath, [path.join(repo, 'harness', 'bin', 'precheck.mjs'), '--no-send', '--base', 'base'].concat(args || []), { cwd: repo, encoding: 'utf8', env: Object.assign({}, process.env, { HARNESS_KEY: '', HARNESS_URL: '', NODE_OPTIONS: '', HARNESS_LANES: '1' }, env || {}) });
   fs.mkdirSync(path.join(repo, 'data'));
   fs.writeFileSync(path.join(repo, 'data', 'mine.txt'), 'local state');
   let p = pre();
   check('the first run runs every suite (no read map yet) and passes', p.status === 0 && /3 of 3 suites/.test(p.stdout), p.stdout.slice(-400) + p.stderr.slice(-400));
   check('the data folder this machine had comes back as it was', fs.readFileSync(path.join(repo, 'data', 'mine.txt'), 'utf8') === 'local state' && !fs.existsSync(path.join(repo, 'data', 'x')));
+  const liveF = path.join(repo, '.harness', 'live.json');
+  const liveJ = fs.existsSync(liveF) ? JSON.parse(fs.readFileSync(liveF, 'utf8')) : {};
+  check('the run leaves its live file for the logic map: ended, with its result and every suite\'s state', liveJ.v === 1 && liveJ.state === 'done' && liveJ.result === 'pass' && liveJ.running === null && Array.isArray(liveJ.suites) && liveJ.suites.length === 3 && liveJ.suites.every((x) => x.state === 'pass'), JSON.stringify(liveJ).slice(0, 400));
   const hooks = typeof Module.registerHooks === 'function';
   const whole = P.fingerprint({}, []).complete;
   p = pre();
@@ -471,7 +520,7 @@ try {
     // WHAT A SUITE COSTS (LESSONS.md P-26): the meter counts a tree from when it starts, a process born later in full, and
     // never the watcher itself; budgets come from three runs; faults name the budget or the threads; slots are shared.
     const C = await import('../bin/suite-cost.mjs');
-    ok(JSON.stringify(C.parseStat('42 (a b) c) S 7 1 1 0 -1 0 0 0 0 0 150 50 0 0')) === '{"pid":42,"ppid":7,"cpu":200,"kids":0}', 'a stat line with a ") " in its name is read from its last ")"');
+    ok(JSON.stringify(C.parseStat('42 (a b) c) S 7 1 1 0 -1 0 0 0 0 0 150 50 0 0 20 0 1 0 777')) === '{"pid":42,"ppid":7,"cpu":200,"kids":0,"start":777}', 'a stat line with a ") " in its name is read from its last ")", its start time too');
     const tbl = (rows) => new Map(rows.map(([pid, ppid, cpu, kids = 0]) => [pid, { pid, ppid, cpu, kids }]));
     ok([...C.treeOf(tbl([[1, 0, 0], [2, 1, 0], [3, 2, 0], [4, 9, 0]]), 1)].sort().join() === '1,2,3', 'a tree is its root and everything under it');
     let clock = 0, table = tbl([[10, 1, 500], [11, 10, 300]]);
@@ -505,13 +554,71 @@ try {
     // its most it starts anyway and says so; it is never skipped
     {
       let t = 0; const seq = [0.4, 0.8, 2.6], said = [];
+      ok(C.strictNeed(14, 28) === 27 && C.strictNeed(0, 28) === 14 && C.busyFloor(14, 28) === 7 && C.busyFloor(0, 28) === 14,
+        'a strict idle wait counts the run\'s own load, and a mid-run watch knows what its own load leaves idle');
+      ok(C.stressFor('vr', 27, ['vr'], 28) === 14 && C.stressFor('other', 27, ['vr'], 28) === 27 && C.stressFor('vr', 5, ['vr'], 28) === 5
+        && C.stressFor('vr', 3, ['vr'], 4) === 2 && C.stressFor('vr', 1, ['vr'], 2) === 1 && C.stressFor('vr', 0, ['vr'], 28) === 0,
+        'a needs-idle suite under stress gets at most the load the gate lets beside it (28 threads, 27 asked: 14); others get all of it');
       ok(C.idleNeed(28) === 14 && C.idleNeed(4) === 2 && C.idleNeed(2) === 1 && C.idleNeed(1) === 1, 'the idle wait needs half the machine, not a fixed 2 (28 threads: 14; 4: 2; 2: 1)');
       const w = await C.waitIdle('check:vr', { need: 2, maxMs: 60000, now: () => t, sample: async () => { t += 3000; return seq.shift(); }, say: (m) => said.push(m) });
       ok(!w.gaveUp && w.idle === 2.6 && w.waitedMs === 9000 && said.length === 2 && /waits for 2 idle cores/.test(said[0]) && /starts/.test(said[1]), 'a needs-idle suite waits for its idle cores, says once what it waits for, and starts when they come: ' + JSON.stringify(w));
       t = 0; const said2 = [];
       const g = await C.waitIdle('check:vr', { need: 2, maxMs: 10000, now: () => t, sample: async () => { t += 3000; return 0.1; }, say: (m) => said2.push(m) });
       ok(g.gaveUp && g.waitedMs >= 10000 && /starts after/.test(said2[said2.length - 1]), 'past its most it starts anyway and says the machine stayed busy');
+      {
+        // the run's own tree is never other work (P-36): 3 idle of 28 with the run using 25 is quiet; using 14, busy
+        const fake = (mine) => { let t = 0, ticks = 0; return { now: () => t, own: () => ticks, sample: async () => { await new Promise((r) => setTimeout(r, 2)); t += 1000; ticks += mine * 100; return 3; } }; };
+        const a = fake(25), b = fake(14);
+        const wa = C.watchIdle({ floor: 7, everyMs: 1, cores: 28, ...a }), wb = C.watchIdle({ floor: 7, everyMs: 1, cores: 28, ...b });
+        await new Promise((r) => setTimeout(r, 30));
+        const sa = await wa.stop(), sb = await wb.stop();
+        ok(!sa.busy && sa.other === 0 && sb.busy && sb.other === 11, 'a mid-run watch counts only work outside the run\'s own tree (its suite and its stress) as other work: ' + JSON.stringify([sa, sb]));
+      }
+      {
+        // CI-419 / T-37: a process once in the run's tree stays its own while it lives (Chrome's GPU process left to init as
+        // its browser closes), a reaped child is counted once, a short child whose whole life fell between samples is
+        // counted through its reaper, and a reused pid is never the run's
+        const P = (pid, ppid, cpu, kids = 0, start = pid) => [pid, { pid, ppid, cpu, kids, start }];
+        const tables = [
+          new Map([P(1, 0, 10), P(2, 1, 100), P(3, 2, 500)]),
+          new Map([P(1, 0, 10), P(2, 1, 110), P(3, 2, 600)]),
+          new Map([P(1, 0, 10, 110), P(3, 999, 700), P(999, 0, 0)]),
+          new Map([P(1, 0, 10, 150), P(3, 500, 50, 0, 99), P(500, 0, 0), P(999, 0, 0, 800)]),
+        ];
+        let i = 0;
+        const own = C.ownMeter(1, () => tables[Math.min(i++, tables.length - 1)]);
+        const seen = [own(), own(), own(), own()];
+        let j = 0;
+        const fresh = [1, 2, 3].map(() => C.ownTicks(1, () => tables[j++]));
+        ok(seen.join() === '0,110,210,250' && fresh[1] - fresh[0] === 110 && fresh[2] < fresh[1] && C.ownMeter(7, () => tables[0])() === null,
+          'the run\'s own ticks keep a process that left its tree, count a reaped child once and a reused pid never (read afresh, the tree fell by ' + (fresh[1] - fresh[2]) + '): ' + seen.join());
+      }
       ok(C.needsIdleOf('{"suites":["check:a"]}').join() === 'check:a' && C.needsIdleOf('["check:b"]').join() === 'check:b' && C.needsIdleOf('nonsense').length === 0 && C.needsIdleOf(null).length === 0, 'the needs-idle list reads as an object or a list, and nothing from nonsense');
+    }
+    {
+      // P-47: the stress guard and the gate watch read the process table and the free memory; P-46: a stopping run ends the idle wait
+      const procs = [{ pid: 5, cmd: '/home/runner/bin/Runner.Worker spawnclient 1 2' }, { pid: 6, cmd: '/opt/blender/blender -b a.blend' }];
+      const why = C.stressBlocked({ patterns: ['(^|[\\\\/ ])blender( |$)'], floorMB: 4096, read: () => procs, mem: () => 1024, self: 1 });
+      const none = C.stressBlocked({ patterns: [], floorMB: 4096, read: () => [], mem: () => 8192, self: 1 });
+      ok(why.length === 3 && !none.length && C.gateJobs(() => procs, 5).length === 0 && C.memAvailableMB('MemAvailable: 1048576 kB') === 1024,
+        'a stress run names each reason it may not start: a gate job, a heavy job, memory under the floor (P-47)');
+      let seenJobs = null;
+      const w = C.watchGate({ everyMs: 5, find: () => procs.slice(0, 1), onFound: (j) => { seenJobs = j; } });
+      w.stop();
+      const stopped = await C.waitIdle('check:x', { sample: async () => 0, maxMs: 3600e3, stopped: () => true });
+      ok(seenJobs && seenJobs[0].pid === 5 && C.watchGate({ env: { HARNESS_GATE_WATCH: '0' } }).off && stopped.stopped && stopped.gaveUp,
+        'the gate watch says the first gate job it sees, and a stopping run ends the idle wait at once (P-46, P-47)');
+      const PC = await import('../bin/precheck.mjs');
+      const h = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-part-'));
+      try {
+        const run = { ref: 'ab12', started: new Date(Date.now() - 5000).toISOString(), why: 'named', result: 'running', suites: [] };
+        fs.writeFileSync(PC.partialFile(h, 'ab12'), JSON.stringify(PC.partialOf(run, [{ s: 'check:a', r: 'pass' }, null])));
+        fs.writeFileSync(PC.partialFile(h, 'cd34'), JSON.stringify(PC.partialOf(Object.assign({}, run, { ref: 'cd34' }), [])));
+        fs.writeFileSync(path.join(h, 'runs.jsonl'), JSON.stringify({ ref: 'cd34' }) + '\n');
+        const got = PC.adoptPartials(h);
+        ok(got.length === 1 && got[0].result === 'cancelled' && got[0].suites.length === 1 && run.result === 'running' && PC.adoptPartials(h).length === 0 && PC.haltSuites() === 0,
+          'a run stopped hard leaves what it finished, logged once by the next run and never twice (P-46)');
+      } finally { fs.rmSync(h, { recursive: true, force: true }); }
     }
     ok(C.WATCH_MS <= 250 && C.WATCH_MS < C.SAMPLE_MS, 'the watcher reads the running suite at least four times a second, so a short suite is metered');
     const est = C.estimate(['check:a', 'check:b', 'check:c'], new Map([['check:a', 600], ['check:b', 1200]]), new Map([['check:a', { cpuSec: 1200 }]]));
@@ -637,6 +744,18 @@ try {
     const extra = find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;']), { gateFiles: L.gatePaths('ci/,scripts/check-') });
     ok(extra.found.length === 1 && !find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;'])).found.length,
       'a project adds its own gate folders by path prefix, and only then is a limit there read');
+    // T-1: an added fixed sleep after a resize or a navigation is named; one already there is left (the markers are built
+    // in pieces, so this file is never itself read as one)
+    const FW = await import('../bin/fixed-wait-scan.mjs');
+    const RS = 'await cdp.send("Emulation.setDevice' + 'MetricsOverride", m);', SL = 'await sle' + 'ep(500);', GO = 'await page.go' + 'to(url);';
+    const hunk = (file, lines) => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1,3 +1,4 @@\n` + lines.join('\n') + '\n';
+    const addedAfter = FW.findWaits(FW.parseDiff(hunk('tools/check-a.mjs', [' ' + RS, '+' + SL])));
+    const navAdded = FW.findWaits(FW.parseDiff(hunk('tools/check-b.mjs', ['+' + GO, ' const x = 1;', ' ' + SL])));
+    const old = FW.findWaits(FW.parseDiff(hunk('tools/check-c.mjs', [' ' + RS, ' ' + SL, '+const y = 2;'])));
+    const far = FW.findWaits(FW.parseDiff(hunk('tools/check-d.mjs', ['+' + RS, '+a();', '+b();', '+c();', '+' + SL])));
+    const doc = FW.findWaits(FW.parseDiff(hunk('docs/HOW.md', ['+' + RS, '+' + SL])));
+    ok(addedAfter.length === 1 && navAdded.length === 1 && !old.length && !far.length && !doc.length && /rule T-1/.test(FW.words(addedAfter)) && /No fixed sleep/.test(FW.words([])),
+      'a fixed sleep added after a resize, or a navigation added before one, is named; one already there, one past three lines and a doc are not');
     const D = await import('../bin/decision-log.mjs');
     const tf = path.join(temp, 'decisions', 'run.tsv');
     D.add(tf, ['merge', 'label #12', 'its precheck passed', 'run 41', '=green'], new Date('2026-11-18T10:00:00Z'));

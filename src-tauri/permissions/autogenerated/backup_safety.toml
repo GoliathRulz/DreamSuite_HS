@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-safety"
+description = "Enables the backup_safety command without any pre-configured scope."
+commands.allow = ["backup_safety"]
+
+[[permission]]
+identifier = "deny-backup-safety"
+description = "Denies the backup_safety command without any pre-configured scope."
+commands.deny = ["backup_safety"]

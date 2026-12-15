@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tech-check"
+description = "Enables the tech_check command without any pre-configured scope."
+commands.allow = ["tech_check"]
+
+[[permission]]
+identifier = "deny-tech-check"
+description = "Denies the tech_check command without any pre-configured scope."
+commands.deny = ["tech_check"]

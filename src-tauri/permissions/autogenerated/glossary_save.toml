@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-glossary-save"
+description = "Enables the glossary_save command without any pre-configured scope."
+commands.allow = ["glossary_save"]
+
+[[permission]]
+identifier = "deny-glossary-save"
+description = "Denies the glossary_save command without any pre-configured scope."
+commands.deny = ["glossary_save"]

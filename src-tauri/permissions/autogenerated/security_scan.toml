@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-security-scan"
+description = "Enables the security_scan command without any pre-configured scope."
+commands.allow = ["security_scan"]
+
+[[permission]]
+identifier = "deny-security-scan"
+description = "Denies the security_scan command without any pre-configured scope."
+commands.deny = ["security_scan"]

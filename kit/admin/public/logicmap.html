@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Logic map</title>
+<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/admin.css">
+<script src="/logicmap.js" defer></script>
+</head>
+<body data-page="logicmap">
+<header class="bar">
+  <div class="brand">
+    <img class="emblem" src="/manual/art/emblem.webp" alt="" width="40" height="40">
+    <span><b>Logic map</b> <span id="count" class="muted"></span></span>
+  </div>
+  <nav class="links"><a href="/">Admin home</a> <a href="/playtest.html">Play tests</a> <a href="/console/">Console</a></nav>
+</header>
+
+<main id="main">
+  <p id="status" class="status" role="status" aria-live="polite">Loading...</p>
+  <section id="signin" class="card narrow" hidden>
+    <h1>Sign in first</h1>
+    <p><a class="button" href="/console/">Open the Console to sign in</a></p>
+  </section>
+  <section id="none" class="card" hidden>
+    <h1>No run to map yet</h1>
+    <p>The map draws the suites of a precheck run (<code>npm run precheck</code>) as they start and end, and links them by
+      how they tie together: a suite that feeds on another, and suites that read many of the same files. It fills in
+      after the first run on this machine.</p>
+  </section>
+  <section id="map" hidden>
+    <h2 id="run-title"></h2>
+    <p id="run-note" class="small muted"></p>
+    <ul id="kpis" class="kpis"></ul>
+    <div class="filters">
+      <label class="small">Show <select id="only"><option value="">Every suite</option><option value="run">This run only</option><option value="fail">Failed only, with their links</option></select></label>
+      <label class="small"><input type="checkbox" id="shares" checked>Shared files links</label>
+    </div>
+    <ul id="legend" class="lm-legend small"></ul>
+    <div class="lm-box"><svg id="graph" class="lm-graph" role="img" aria-label="The suites of the run and how they tie together"></svg></div>
+    <section id="detail" class="card" hidden>
+      <h3 id="d-title"></h3>
+      <ul id="d-facts" class="small"></ul>
+      <h4 class="small">Tied to</h4>
+      <ul id="d-links" class="small"></ul>
+    </section>
+    <h3>Every suite</h3>
+    <div class="table-wrap"><table class="runs">
+      <thead><tr><th scope="col">Suite</th><th scope="col">State</th><th scope="col">Seconds</th><th scope="col">Why it runs</th><th scope="col">Last result here</th><th scope="col">Links</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="pager"><button type="button" id="prev">Previous</button> <span id="page" class="small muted"></span> <button type="button" id="next">Next</button></div>
+  </section>
+</main>
+</body>
+</html>

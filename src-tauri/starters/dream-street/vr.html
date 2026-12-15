@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>{{NAME}}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="vrpage">
+  <main class="vrmain">
+    <h1>{{NAME}} in VR</h1>
+    <p id="story" class="story"></p>
+    <p class="hint">The level lies on the table in front of you. Point and pull the trigger, or pinch, to pick a thing. The left stick or the arrows on the panel move the board; grip (or pinch away from the board) to move the room or the panel.</p>
+    <canvas id="view" width="640" height="240" aria-label="The VR view, shown in the headset"></canvas>
+    <div class="row">
+      <button type="button" id="enter-vr" class="go" hidden>Enter VR</button>
+      <a class="go go--alt" href="index.html">Back to the flat game</a>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="src/vr.js"></script>
+</body>
+</html>

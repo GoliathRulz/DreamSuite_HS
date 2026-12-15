@@ -1,0 +1,9 @@
+# Every text file keeps LF line endings in every checkout, Windows included. The app compiles its starters, engine
+# scripts and help into the exe, so a Windows build checked out with core.autocrlf would bake CRLF into every mission
+# it writes, and the kit's checkout-bytes check then fails the first test (owner's report, 2026-12-13).
+* text=auto eol=lf
+# The kit is checked byte for byte against KIT-SOURCE.json, so git must never change its line endings
+# (a Windows checkout with core.autocrlf would, and the manifest check then refuses every file).
+kit/** -text
+ui/vendor/** -text
+src-tauri/tech/** -text

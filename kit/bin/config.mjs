@@ -7,6 +7,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { limitsOf } from '../console/speed.mjs';
+import { settingsOf as releaseSettings } from '../admin/releases.mjs';
+import { settingsOf as carrierSettings } from './carrier-settings.mjs';
+import { settingsOf as valueSettings } from '../console/value-settings.mjs';
 
 export const HARNESS_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ROOT = path.dirname(HARNESS_DIR);
@@ -26,10 +30,14 @@ const DEFAULTS = {
   refuseOnEnv: [],
   suiteEnv: [],
   needsIdle: [],
+  speed: null,
+  releases: null,
+  carrier: null,
+  value: null,
 };
 
 // The settings that change no suite's answer: a pass recorded before a change to one of them still holds.
-export const NOT_AN_INPUT = ['project', 'defaultBranch', 'label', 'suites', 'offGate', 'alwaysRun', 'refuseOnEnv', 'console', 'needsIdle'];
+export const NOT_AN_INPUT = ['project', 'defaultBranch', 'label', 'suites', 'offGate', 'alwaysRun', 'refuseOnEnv', 'console', 'needsIdle', 'speed', 'releases', 'carrier', 'value'];
 
 /** The settings, checked whole. A setting of the wrong shape stops the tool: a guess here would run the wrong suites. */
 export function checkConfig(raw, pkgText) {
@@ -60,6 +68,13 @@ export function checkConfig(raw, pkgText) {
   if (!Array.isArray(c.refuseOnEnv) || !c.refuseOnEnv.every((v) => typeof v === 'string' && /^[A-Z_][A-Z0-9_]{0,63}$/.test(v))) problems.push('refuseOnEnv: environment variable names');
   if (!Array.isArray(c.suiteEnv) || !c.suiteEnv.every((v) => typeof v === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(v))) problems.push('suiteEnv: environment variable names a suite may see');
   else if (c.suiteEnv.some((v) => /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE/.test(v.toUpperCase()))) problems.push('suiteEnv: a name that says it holds a secret is never given to a suite (LESSONS.md R-11)');
+  // "speed" (LESSONS.md P-40): the console's speed allowance and double green target; left out, the starting values
+  if (c.speed != null) for (const p of limitsOf(c.speed).problems) problems.push(p);
+  // "releases" (CHANNELS.md 2c): where the Admin's Releases tile reads the notes; left out, RELEASE_NOTES.md and docs/changes
+  if (c.releases != null) for (const p of releaseSettings(c.releases).problems) problems.push(p);
+  // "carrier" (LESSONS.md P-43): how carriers are planned; "value" (P-44): the five measures' targets
+  if (c.carrier != null) for (const p of carrierSettings(c.carrier).problems) problems.push(p);
+  if (c.value != null) for (const p of valueSettings(c.value).problems) problems.push(p);
   return { config: c, problems };
 }
 

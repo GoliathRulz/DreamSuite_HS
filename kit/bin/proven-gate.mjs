@@ -211,33 +211,41 @@ async function select(config) {
   // CANDIDATES, so a busy line never pushes it out while the fix is written (1.10.7)
   const top = candidates.slice(0, CANDIDATES), own = process.env.GITHUB_HEAD_REF && candidates.find((a) => a.workflow_run.head_branch === process.env.GITHUB_HEAD_REF);
   if (own && !top.includes(own)) top.push(own);
-  const proofs = [], keyed = new Map(), sparseAt = new Map();
-  for (const a of top) {
+  // IN PARALLEL (P-39): the runs, the key files at each run's commit and the records are all reads; one after another
+  // they took minutes before the first suite. Each commit's key files are read at once and every candidate at once; the
+  // verdicts are the same and the proofs keep the candidates' order.
+  const keyed = new Map(), sparseAt = new Map();
+  const keysAt = (sha) => {
+    if (!keyed.has(sha)) keyed.set(sha, (async () => {
+      const bodies = await Promise.all(files.map((f) => api(`contents/${f}?ref=${sha}`).catch((err) => { if (/ 404 /.test(err.message)) return null; throw err; })));
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i], c = bodies[i];
+        if (c && c.encoding !== 'base64') return false;
+        const body = c ? Buffer.from(c.content, 'base64').toString('utf8') : null;
+        if (keyValue(f, body) !== state.keys[f]) return false;
+        // the checkout list the record ran under, held against this run's in choose (P-32)
+        if (body !== null && suiteRunPart(body) !== null) sparseAt.set(sha, sparseList(body));
+      }
+      return true;
+    })());
+    return keyed.get(sha);
+  };
+  const one = async (a) => {
     try {
       const run = await api(`actions/runs/${a.workflow_run.id}`);
-      if (run.path !== config.workflow || run.repository?.full_name !== repo || run.head_repository?.full_name !== repo) continue;
+      if (run.path !== config.workflow || run.repository?.full_name !== repo || run.head_repository?.full_name !== repo) return null;
       // The tools that wrote this record, read from the CI host at the recording run's own commit.
-      if (!keyed.has(run.head_sha)) {
-        let same = true;
-        for (const f of files) {
-          const c = await api(`contents/${f}?ref=${run.head_sha}`).catch((err) => { if (/ 404 /.test(err.message)) return null; throw err; });
-          if (c && c.encoding !== 'base64') { same = false; break; }
-          const body = c ? Buffer.from(c.content, 'base64').toString('utf8') : null;
-          if (keyValue(f, body) !== state.keys[f]) { same = false; break; }
-          // the checkout list the record ran under, held against this run's in choose (P-32)
-          if (body !== null && suiteRunPart(body) !== null) sparseAt.set(run.head_sha, sparseList(body));
-        }
-        keyed.set(run.head_sha, same);
-      }
-      if (!keyed.get(run.head_sha)) continue;
+      if (!(await keysAt(run.head_sha))) return null;
       const proof = JSON.parse(unzipOne(await api(`actions/artifacts/${a.id}/zip`, true), 'harness-proof.json').toString('utf8'));
-      if (proof.v !== 1 || String(proof.run?.id) !== String(run.id) || !sameFingerprint(proof.fingerprint, fp)) continue;
+      if (proof.v !== 1 || String(proof.run?.id) !== String(run.id) || !sameFingerprint(proof.fingerprint, fp)) return null;
       proof.sparse = sparseAt.has(run.head_sha) ? sparseAt.get(run.head_sha) : null;
-      proofs.push(proof);
+      return proof;
     } catch (err) {
       console.log(`Record ${a.id} from run ${a.workflow_run.id} not used: ${err.message}`);
+      return null;
     }
-  }
+  };
+  const proofs = (await Promise.all(top.map(one))).filter(Boolean);
   const { reused, why } = choose(order, proofs, state, fp, now, config.freshHours, new Set(config.alwaysRun));
   const running = order.filter((s) => !reused.has(s));
   fs.writeFileSync(temp('harness-proven', 'reused.json'), JSON.stringify(Object.fromEntries(reused)));

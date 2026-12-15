@@ -2,13 +2,17 @@
 // fills. Pure: fake listings and stats. Proves what it removes and, above all, what it never removes.
 import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue } from '../bin/housekeep.mjs';
 import { cloudRefusal, parseArgs } from '../bin/precheck.mjs';
+import path from 'node:path';
 
 const DAY = 86400000, now = 100 * DAY;
+// planSweeps joins with path.join, which writes backslashes on Windows: the fake listings are keyed the same way, so the
+// test says the same thing on every system (DreamSuite's Windows setup proof failed here, 2026-12-14).
+const J = (...a) => path.join(...a);
 const tree = { '/t': ['run-1', 'run-2', 'run-3', 'keepme', 'big'], '/w': ['repo', 'carrier-a'] };
-const ages = { '/t/run-1': 5, '/t/run-2': 0.2, '/t/run-3': 9, '/t/keepme': 30, '/t/big': 40, '/w/repo': 50, '/w/carrier-a': 10 };
-const stat = (p) => ({ newest: now - ages[p] * DAY, bytes: 1e6, complete: p !== '/t/big' });
+const ages = { [J('/t', 'run-1')]: 5, [J('/t', 'run-2')]: 0.2, [J('/t', 'run-3')]: 9, [J('/t', 'keepme')]: 30, [J('/t', 'big')]: 40, [J('/w', 'repo')]: 50, [J('/w', 'carrier-a')]: 10 };
+const stat = (p) => ({ newest: now - ages[p] * DAY, bytes: 1e6, complete: p !== J('/t', 'big') });
 const list = (d) => tree[d] || [];
-const exists = (p) => p === '/t/run-3/.running';
+const exists = (p) => p === J('/t', 'run-3', '.running');
 
 export function housekeepSelftest(check) {
   check('housekeep: a path is under itself and its parents only', isUnder('/a/b/c', '/a/b') && isUnder('/a/b', '/a/b') && !isUnder('/a/bc', '/a/b'));
@@ -17,7 +21,7 @@ export function housekeepSelftest(check) {
   const plan = planSweeps([{ dir: '/t', names: ['run-*', 'big'], days: 1, kind: 'temp' }, { dir: '/w', names: ['*'], days: 3, kind: 'checkout' }],
     { protect: ['/w/repo'], locks: ['.running'], now, list, stat, exists });
   const got = plan.map((e) => e.path).sort().join();
-  check('housekeep: old matching entries are planned', got === '/t/run-1,/w/carrier-a');
+  check('housekeep: old matching entries are planned', got === [J('/t', 'run-1'), J('/w', 'carrier-a')].sort().join());
   check('housekeep: a young entry stays', !got.includes('run-2'));
   check('housekeep: an entry holding a lock file stays (a run still going)', !got.includes('run-3'));
   check('housekeep: a name no sweep matches stays', !got.includes('keepme'));
@@ -26,7 +30,7 @@ export function housekeepSelftest(check) {
   check('housekeep: a sweep over a protected path\'s parent cannot take the parent', planSweeps([{ dir: '/', names: ['w'], days: 0 }], { protect: ['/w/repo'], now, list: () => ['w'], stat: () => ({ newest: 0, bytes: 1, complete: true }), exists }).length === 0);
   const gone = [];
   const r = applyPlan([...plan, { path: '/w/repo/sub', bytes: 5 }], { protect: ['/w/repo'], rm: (p) => gone.push(p) });
-  check('housekeep: apply removes the plan and refuses a protected path again', r.removed === 2 && gone.join() === '/t/run-1,/w/carrier-a' && r.failed[0].why === 'protected');
+  check('housekeep: apply removes the plan and refuses a protected path again', r.removed === 2 && gone.join() === [J('/t', 'run-1'), J('/w', 'carrier-a')].join() && r.failed[0].why === 'protected');
   const r2 = applyPlan([{ path: '/x', bytes: 1 }], { rm: () => { const e = new Error('busy'); e.code = 'EBUSY'; throw e; } });
   check('housekeep: a failed remove is reported, not thrown', r2.removed === 0 && r2.failed[0].why === 'EBUSY');
   const fl = checkFloors([{ path: 'C:', minFreeGB: 30 }, { path: 'D:', minFreeGB: 30, minFreePct: 10 }, { path: 'Q:', minFreeGB: 1 }],

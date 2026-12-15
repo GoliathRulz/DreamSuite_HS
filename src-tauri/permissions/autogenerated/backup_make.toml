@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-make"
+description = "Enables the backup_make command without any pre-configured scope."
+commands.allow = ["backup_make"]
+
+[[permission]]
+identifier = "deny-backup-make"
+description = "Denies the backup_make command without any pre-configured scope."
+commands.deny = ["backup_make"]

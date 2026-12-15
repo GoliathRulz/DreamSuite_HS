@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tech-view"
+description = "Enables the tech_view command without any pre-configured scope."
+commands.allow = ["tech_view"]
+
+[[permission]]
+identifier = "deny-tech-view"
+description = "Denies the tech_view command without any pre-configured scope."
+commands.deny = ["tech_view"]

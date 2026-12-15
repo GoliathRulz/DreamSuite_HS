@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-note-list"
+description = "Enables the rule_note_list command without any pre-configured scope."
+commands.allow = ["rule_note_list"]
+
+[[permission]]
+identifier = "deny-rule-note-list"
+description = "Denies the rule_note_list command without any pre-configured scope."
+commands.deny = ["rule_note_list"]

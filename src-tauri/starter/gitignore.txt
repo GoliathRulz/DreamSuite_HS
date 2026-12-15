@@ -1,0 +1,18 @@
+# Secrets never enter the repository (keys live in the DreamSuite vault).
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+# Build output and dependencies
+node_modules/
+dist/
+build/
+target/
+# The harness's local state
+.harness-console/
+.harness-local/
+# Data the app writes while it runs (a starter like Captain's Log keeps its entries here)
+data/

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runner-setup"
+description = "Enables the runner_setup command without any pre-configured scope."
+commands.allow = ["runner_setup"]
+
+[[permission]]
+identifier = "deny-runner-setup"
+description = "Denies the runner_setup command without any pre-configured scope."
+commands.deny = ["runner_setup"]

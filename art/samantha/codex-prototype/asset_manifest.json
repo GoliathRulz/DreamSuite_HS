@@ -1,0 +1,491 @@
+{
+  "characters/Samantha_High.glb": {
+    "triangles": 170000,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "fe15515fb477363dd727ad9feddcc3f33f98372783e95a76fa3d47788f5de359",
+    "bytes": 28842956,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "characters/Samantha_PC.glb": {
+    "triangles": 60000,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "7254873c204f3e74c25c10c23b5edc6d582509d75b39c1f2fbfeb6224964452f",
+    "bytes": 15337320,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "characters/Samantha_Phone.glb": {
+    "triangles": 20000,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "272288c4acf114ef47a948ab7cce3a3b30268dd91103d5a8e049d65fcb764a7a",
+    "bytes": 4793080,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "characters/Samantha_Wardrobe_PC.glb": {
+    "triangles": 40000,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "9149531a161e48e985a535b87662f74848e1ddf3cf7e7a14eda93516c5ee804f",
+    "bytes": 12654244,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "characters/Samantha_Wardrobe_Phone.glb": {
+    "triangles": 14000,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "a6d93cc513519f5dc256a5f591cd2349f7ee03d984490a8993af326f8754018d",
+    "bytes": 3960148,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "outfits/01_Casual.glb": {
+    "triangles": 22582,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "50a4e0596c6485234463f37eba865131c54364db5123bdcc43942df5b303a409",
+    "bytes": 2954800,
+    "mesh_names": [
+      "Crew_Tee",
+      "Denim_Jeans",
+      "Jeans_Waistband"
+    ]
+  },
+  "outfits/02_Athletic.glb": {
+    "triangles": 21525,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "9ef67974606d22e1a2f5af56816ee9f2f4464e6bdb87fd90060f1cee8ba07e3d",
+    "bytes": 2827596,
+    "mesh_names": [
+      "Training_Top",
+      "High_Waist_Leggings",
+      "Mint_Waistband",
+      "Mint_Ankle_Cuffs"
+    ]
+  },
+  "outfits/03_Explorer.glb": {
+    "triangles": 23768,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "cd0efa3e3c4b881529ce7df87731f9e63bdd05fa6893cf1ee1ffb8b9e2eb6f27",
+    "bytes": 2870872,
+    "mesh_names": [
+      "Field_Tunic",
+      "Cargo_Trousers",
+      "Utility_Belt"
+    ]
+  },
+  "outfits/04_Evening.glb": {
+    "triangles": 8427,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "5cbfd51e909e975a4485a3f676de9e23704ed39c00d4751213c01da6697f0b62",
+    "bytes": 1636560,
+    "mesh_names": [
+      "Dress_Bodice",
+      "A_Line_Skirt",
+      "Silver_Sash"
+    ]
+  },
+  "outfits/05_Futuristic.glb": {
+    "triangles": 27014,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "c8c59d8b0fc89932d28f657694374e25db0777fb6987eaedb0d298e302c26d15",
+    "bytes": 2986536,
+    "mesh_names": [
+      "Flight_Suit_Torso",
+      "Flight_Suit_Legs",
+      "Violet_Waist_Panel",
+      "Cyan_Wrist_Cuffs",
+      "Cyan_Ankle_Cuffs"
+    ]
+  },
+  "outfits/PC/01_Casual.glb": {
+    "triangles": 19992,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "c402a98b24f2eebd4ec2df35dbe336d2bac41fb2ff1c703bc11850958b44ce56",
+    "bytes": 2873960,
+    "mesh_names": [
+      "Crew_Tee",
+      "Denim_Jeans",
+      "Jeans_Waistband"
+    ]
+  },
+  "outfits/PC/02_Athletic.glb": {
+    "triangles": 19987,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "141c74a198ced4411582fee61d815513a43f651b7f9035c737a5faf84337bc51",
+    "bytes": 2776976,
+    "mesh_names": [
+      "Training_Top",
+      "High_Waist_Leggings",
+      "Mint_Waistband",
+      "Mint_Ankle_Cuffs"
+    ]
+  },
+  "outfits/PC/03_Explorer.glb": {
+    "triangles": 19991,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "154161d091dad68fb0e36458c9bf7eae23813cd35c774ce89f8da6fa1e609e96",
+    "bytes": 2757280,
+    "mesh_names": [
+      "Field_Tunic",
+      "Cargo_Trousers",
+      "Utility_Belt"
+    ]
+  },
+  "outfits/PC/04_Evening.glb": {
+    "triangles": 8427,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "8691d67e06116b2986794e57e99f3db4174cb85e32627905d83f06229b294112",
+    "bytes": 1636692,
+    "mesh_names": [
+      "Dress_Bodice",
+      "A_Line_Skirt",
+      "Silver_Sash"
+    ]
+  },
+  "outfits/PC/05_Futuristic.glb": {
+    "triangles": 19983,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "39553447b164ec560ddf59f90d77043a0a7da5e01ffbfd8f740b47792ecd4937",
+    "bytes": 2776440,
+    "mesh_names": [
+      "Flight_Suit_Torso",
+      "Flight_Suit_Legs",
+      "Violet_Waist_Panel",
+      "Cyan_Wrist_Cuffs",
+      "Cyan_Ankle_Cuffs"
+    ]
+  },
+  "outfits/Phone/01_Casual.glb": {
+    "triangles": 5992,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "749827642ff9a72aab84eb96a1b2ad972a84305b4da124d78185e26359b45edb",
+    "bytes": 2477112,
+    "mesh_names": [
+      "Crew_Tee",
+      "Denim_Jeans",
+      "Jeans_Waistband"
+    ]
+  },
+  "outfits/Phone/02_Athletic.glb": {
+    "triangles": 5988,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "84ad5cf673753694e494797fd6cced6f667eae519c6b15028c9612713f6b3ef7",
+    "bytes": 2376556,
+    "mesh_names": [
+      "Training_Top",
+      "High_Waist_Leggings",
+      "Mint_Waistband",
+      "Mint_Ankle_Cuffs"
+    ]
+  },
+  "outfits/Phone/03_Explorer.glb": {
+    "triangles": 5992,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "30c19964c73f6d4fe63a1ab3b367873a76c86090a8f81afd7e58b60215c9774d",
+    "bytes": 2360520,
+    "mesh_names": [
+      "Field_Tunic",
+      "Cargo_Trousers",
+      "Utility_Belt"
+    ]
+  },
+  "outfits/Phone/04_Evening.glb": {
+    "triangles": 5990,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "cca64b7ce7d6a43f5a2ca62242c3e57731ef59b5c0118890e57eae8fa01e35ff",
+    "bytes": 1561784,
+    "mesh_names": [
+      "Dress_Bodice",
+      "A_Line_Skirt",
+      "Silver_Sash"
+    ]
+  },
+  "outfits/Phone/05_Futuristic.glb": {
+    "triangles": 5987,
+    "embedded_images": 3,
+    "skins": 0,
+    "sha256": "a6f43fc36953a0b570cb1908d718b31ebede30cdcae2aba7592b1ef47219c4c0",
+    "bytes": 2377592,
+    "mesh_names": [
+      "Flight_Suit_Torso",
+      "Flight_Suit_Legs",
+      "Violet_Waist_Panel",
+      "Cyan_Wrist_Cuffs",
+      "Cyan_Ankle_Cuffs"
+    ]
+  },
+  "source/Samantha_Prototype.glb": {
+    "triangles": 55500,
+    "embedded_images": 2,
+    "skins": 0,
+    "sha256": "a0f56628db0d88cda3163c263849c052144ac9eac79116fce267b367dfe465d5",
+    "bytes": 14806740,
+    "mesh_names": [
+      "Samantha_Body_Swimsuit",
+      "Samantha_Hair"
+    ]
+  },
+  "textures/High/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      4096,
+      4096
+    ],
+    "mode": "RGB",
+    "sha256": "c3e035845580fc63ce71c1eb7497d7d71384bcf566fb4f3ac375e0a0ce702625",
+    "bytes": 6206328
+  },
+  "textures/High/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "8b1c5677ae7e81d8ab873f9150a059ade1aab257e1551e8a30c425d6d46da05e",
+    "bytes": 4273236
+  },
+  "textures/PC/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "54da92d3fea063ab1800da5522ddb77bfaa777e5492329e72b2512c0bc19b7c5",
+    "bytes": 5339528
+  },
+  "textures/PC/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "644291b00304ebc50007274c6dc19a373ee6e5f982b955a7889978c8514f1586",
+    "bytes": 3514420
+  },
+  "textures/Phone/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      2048,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "54f54b85de574c8f41b88c6f9d9603789f7ff60d10c2acc42283e1fa34f6e626",
+    "bytes": 1566216
+  },
+  "textures/Phone/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      2048,
+      512
+    ],
+    "mode": "RGB",
+    "sha256": "b7db428dff665636bd2562c7c62105475e1e0f93fffc08fa6f66b4c2c3d978f5",
+    "bytes": 1063516
+  },
+  "textures/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "3f41a58bbda5eb8061dde662625e88ad8efc09c021b74a527c0601d9e2599fc1",
+    "bytes": 5312156
+  },
+  "textures/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "5931ad0299f6c5b6b3e010456bb9103f5ed43259dc5f90bde237dd0c24d1f2de",
+    "bytes": 3497216
+  },
+  "textures/Wardrobe_PC/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "746c361f93258e4a6dd177e07c20c38546b8482ef6493fe33e0acddcafe1e872",
+    "bytes": 5001236
+  },
+  "textures/Wardrobe_PC/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      4096,
+      2048
+    ],
+    "mode": "RGB",
+    "sha256": "6e4ccc9bd04bbe3bf50f3faa9387d4c6d466274e54218b75790c1e411d29f564",
+    "bytes": 3329644
+  },
+  "textures/Wardrobe_Phone/Samantha_body_swimsuit_basecolor.png": {
+    "dimensions": [
+      2048,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "e5cdb0c7e824927bdd66484b06b09c7b6f8436893a06dce1f40134643793235b",
+    "bytes": 1446164
+  },
+  "textures/Wardrobe_Phone/Samantha_hair_basecolor.png": {
+    "dimensions": [
+      2048,
+      512
+    ],
+    "mode": "RGB",
+    "sha256": "b11606a9f2a2c514f5e9b248e19daf20b6ea764886305d67e0315d1f4ff5eb73",
+    "bytes": 998640
+  },
+  "textures/brown_leather_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "b181854b898e9978ac81a649e5e3d0944ca30e6cebc9175885615e68ab547c12",
+    "bytes": 690452
+  },
+  "textures/charcoal_sport_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "1204d92109a12469f20d8eddd6f9e9278afc06d7c58db0fb6c2ba8fa4dec3fef",
+    "bytes": 730731
+  },
+  "textures/cyan_tech_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "1b8815aefcd18efc677a074e0d71c6dbed91f6c83a65881df570900ccfe49aba",
+    "bytes": 731868
+  },
+  "textures/denim_stitch_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "708c1c5495683f4ab892e4b8aed90043a6117a446b56732a15615d65437b1ac3",
+    "bytes": 747245
+  },
+  "textures/forest_canvas_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "4a31959f9e6aee1ede023546abadf5ee500cf0087ae76643a297ee953fc58cb5",
+    "bytes": 747591
+  },
+  "textures/graphite_tech_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "c98e421896f52a3761cd78627b354b41d85fb56029217b9ca9ec2363db856950",
+    "bytes": 730645
+  },
+  "textures/indigo_denim_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "e39439bc43c07506be253599cd5644feca8742381e73303eae1e7e60d19f2145",
+    "bytes": 807371
+  },
+  "textures/ivory_cotton_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "9ec060771b986488456613d713002ad4f1de8b5cfe0bc15d498e7d3557abd6b3",
+    "bytes": 746720
+  },
+  "textures/midnight_satin_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "e0fec431c6c46d75846f812d64622698f46abbb64d7a2fd0dad4e33d2fbaab4d",
+    "bytes": 691106
+  },
+  "textures/mint_sport_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "6dca8895b3257d5d6cac75895fc15550882bec63a18b6b814c4cceb71321f14d",
+    "bytes": 733605
+  },
+  "textures/plum_sport_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "9939935c09dafb971b3ea3bd76321117bc0b693ec509d14ac49616d3954180f9",
+    "bytes": 733881
+  },
+  "textures/sand_canvas_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "da592df1dea2de99577188d1594defb4d844fb4d9fbf9803a939416cec032703",
+    "bytes": 747037
+  },
+  "textures/silver_satin_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "6b0cd1106be9f33d397a208f399eee44043646d8d89855f88dae912973b2bbfe",
+    "bytes": 691430
+  },
+  "textures/violet_tech_basecolor.png": {
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "mode": "RGB",
+    "sha256": "ffd3cb465d52bc0e148b6fc7b69faf7ff30f33ea5407e3f00fa40b394b0f0bcb",
+    "bytes": 735399
+  }
+}

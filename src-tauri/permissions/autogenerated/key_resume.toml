@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-key-resume"
+description = "Enables the key_resume command without any pre-configured scope."
+commands.allow = ["key_resume"]
+
+[[permission]]
+identifier = "deny-key-resume"
+description = "Denies the key_resume command without any pre-configured scope."
+commands.deny = ["key_resume"]

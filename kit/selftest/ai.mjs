@@ -78,6 +78,19 @@ export async function aiSelftest(check, temp) {
   a = await ask(oc, 'code', { prompt: 'x' }, { env: { OPENAI_API_KEY: OKEY }, fetch: f, now });
   check('  a refusal is an answer declined', !a.ok && a.reason === 'refused');
 
+  // the local provider (W-21): a model on the owner's machine, never a public host
+  const LKEY = 'lm-' + 'l'.repeat(20);
+  const pub = cleanRoles({ roles: { qc: 'local' }, providers: { local: { model: 'qwen/qwen3-vl-8b', url: 'https://api.example.com' } } });
+  check('local: a public address is refused', pub.problems.some((p) => /providers\.local\.url/.test(p)) && !pub.config.providers.local);
+  check('  and so are a host name, a user in the address and a query', ['http://my-box:1234', 'http://u:p@127.0.0.1:1234', 'http://127.0.0.1:1234?x=1', 'file:///etc/passwd'].every((u) => cleanRoles({ providers: { local: { model: 'm', url: u } } }).problems.length === 1));
+  const lc = cleanRoles({ roles: { qc: 'local' }, providers: { local: { model: 'qwen/qwen3-vl-8b', url: 'http://172.29.144.1:1234/' } } }).config;
+  check('  a private address is kept, its token variable LOCAL_AI_TOKEN by default', lc.providers.local && lc.providers.local.url === 'http://172.29.144.1:1234/' && lc.providers.local.keyEnv === 'LOCAL_AI_TOKEN');
+  f = fakeFetch([{ status: 200, json: { choices: [{ message: { content: 'Timeout in check:x.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 40, completion_tokens: 5 } } }]);
+  a = await ask(lc, 'qc', { system: 'Read the log.', prompt: 'lines', maxTokens: 64 }, { env: { LOCAL_AI_TOKEN: LKEY }, fetch: f, now });
+  const lq = f.seen[0];
+  check('  one Chat Completions request to that address, the token only in its header, no tools sent', lq.url === 'http://172.29.144.1:1234/v1/chat/completions' && lq.init.headers.Authorization === 'Bearer ' + LKEY && !lq.init.body.includes(LKEY) && !('tools' in lq.body) && !('integrations' in lq.body) && lq.body.max_tokens === 64 && a.ok && a.text === 'Timeout in check:x.');
+  a = await ask(lc, 'qc', { prompt: 'x' }, { env: {}, fetch: fakeFetch([]), now });
+  check('  and with no token set, nothing is sent', !a.ok && a.reason === 'no-key' && /LOCAL_AI_TOKEN/.test(a.detail));
   a = await ask(c.config, 'qc', { prompt: 'x' }, { env: {}, fetch: fakeFetch([]), now });
   check('a role whose key variable is not set says so before any request', !a.ok && a.reason === 'no-key' && /ANTHROPIC_API_KEY/.test(a.detail));
   a = await ask(cleanRoles({}).config, 'qc', { prompt: 'x' }, { env, fetch: fakeFetch([]), now });

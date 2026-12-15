@@ -1,0 +1,35 @@
+# {{NAME}}'s desktop app: the Mission's pages in a Tauri 2 window, with signed auto-updates. Added by DreamSuite.
+[package]
+name = "{{ID}}"
+version = "0.1.0"
+description = "{{NAME}} as a desktop app"
+edition = "2021"
+rust-version = "1.92"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "{{CRATE}}_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "{{ID}}"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# Updates come only from the one address in tauri.conf.json, and install only when their signature matches the
+# public key there. Used from Rust only: the window holds no updater permission.
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

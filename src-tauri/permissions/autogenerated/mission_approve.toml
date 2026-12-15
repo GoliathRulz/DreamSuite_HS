@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-approve"
+description = "Enables the mission_approve command without any pre-configured scope."
+commands.allow = ["mission_approve"]
+
+[[permission]]
+identifier = "deny-mission-approve"
+description = "Denies the mission_approve command without any pre-configured scope."
+commands.deny = ["mission_approve"]

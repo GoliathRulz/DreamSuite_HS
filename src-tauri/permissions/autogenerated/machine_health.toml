@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-machine-health"
+description = "Enables the machine_health command without any pre-configured scope."
+commands.allow = ["machine_health"]
+
+[[permission]]
+identifier = "deny-machine-health"
+description = "Denies the machine_health command without any pre-configured scope."
+commands.deny = ["machine_health"]

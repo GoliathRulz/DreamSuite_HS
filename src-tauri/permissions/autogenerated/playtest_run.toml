@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-playtest-run"
+description = "Enables the playtest_run command without any pre-configured scope."
+commands.allow = ["playtest_run"]
+
+[[permission]]
+identifier = "deny-playtest-run"
+description = "Denies the playtest_run command without any pre-configured scope."
+commands.deny = ["playtest_run"]

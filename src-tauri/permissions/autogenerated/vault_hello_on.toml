@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-hello-on"
+description = "Enables the vault_hello_on command without any pre-configured scope."
+commands.allow = ["vault_hello_on"]
+
+[[permission]]
+identifier = "deny-vault-hello-on"
+description = "Denies the vault_hello_on command without any pre-configured scope."
+commands.deny = ["vault_hello_on"]

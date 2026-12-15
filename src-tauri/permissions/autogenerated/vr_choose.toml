@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vr-choose"
+description = "Enables the vr_choose command without any pre-configured scope."
+commands.allow = ["vr_choose"]
+
+[[permission]]
+identifier = "deny-vr-choose"
+description = "Denies the vr_choose command without any pre-configured scope."
+commands.deny = ["vr_choose"]

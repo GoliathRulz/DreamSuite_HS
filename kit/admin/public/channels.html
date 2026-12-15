@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Requirements channels</title>
+<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/admin.css">
+<script src="/channels.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <img class="emblem" src="/manual/art/emblem.webp" alt="" width="40" height="40">
+    <span><b>Requirements channels</b> <span id="waits" class="muted"></span></span>
+  </div>
+  <nav class="links"><a href="/">Admin home</a> <a href="/releases.html">Releases</a> <a href="/console/">Console</a></nav>
+</header>
+
+<main id="main">
+  <p id="status" class="status" role="status" aria-live="polite">Loading...</p>
+  <section id="signin" class="card narrow" hidden>
+    <h1>Sign in first</h1>
+    <p><a class="button" href="/console/">Open the Console to sign in</a></p>
+  </section>
+
+  <section id="board" hidden>
+    <p class="small muted">One channel per goal (CHANNELS.md). You write the seed; an AI drafts the contract; nothing builds until you approve it. Only you approve, drop or close a channel. Every change takes a fresh code from your authenticator and lands in the audit log.</p>
+    <label class="small">Your authenticator code, for the next change <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+
+    <details class="card">
+      <summary><b>Write a seed</b></summary>
+      <form id="seed-form">
+        <label>Title <input name="title" required maxlength="120"></label>
+        <label>The seed, in your own words <textarea name="words" required maxlength="2000"></textarea></label>
+        <label>Tier <select name="tier"><option value="3">3, an enhancement</option><option value="2">2, a break to fix</option><option value="1">1, an emergency</option></select></label>
+        <button type="submit">Open the channel</button>
+      </form>
+    </details>
+
+    <h2>Open</h2>
+    <div id="open" class="items"></div>
+
+    <h2>Closed and dropped</h2>
+    <p id="totals" class="small muted"></p>
+    <div id="done" class="items"></div>
+  </section>
+</main>
+</body>
+</html>

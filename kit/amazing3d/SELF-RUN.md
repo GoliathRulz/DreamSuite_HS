@@ -48,6 +48,20 @@ Exit 0 means passed, 2 means it went to help (read `escalation.json`), 1 means t
 counted. From code: `import { selfRun } from './harness/amazing3d/selfrun.mjs'` and
 `await selfRun({ piece, stage: 'fit', model, art: { front, side }, family })`.
 
+## The recipe book (2.8.0)
+
+With the rig kit's `build` stage, the loop learns each passing model's whole recipe (its chain of steps, with the winning
+settings laid in), and the next model of its family starts from it:
+
+```
+npm run harness:selfrun -- --learn my-model/recipe.json [--run <work>/recipe-run.json]   # teach it one built by hand
+npm run harness:selfrun -- --draft next-model --family my-family --front f.png --side s.png --back b.png \
+    [--view q045=q.png] [--start mesh=body.glb] --out next-model/recipe.json
+```
+
+A draft names the files the new model must make of its own (a joints file, a parts script): they are never copied
+from the other model. A chain two models of a family passed with is tried before the rest.
+
 ## What it keeps
 
 Everything lands under `--work`, else `AMAZING3D_WORK`, else `.harness/amazing3d-selfrun/` (the installer keeps

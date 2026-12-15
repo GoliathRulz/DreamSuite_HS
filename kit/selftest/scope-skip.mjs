@@ -15,6 +15,8 @@ export function scopeSkipSelftest(check) {
   check('scope: "*/" matches a vendored copy in any folder', /launches/.test(scopeTouched(['game/vendor/engine.js'], scope, { text }) || ''));
   check('scope: a changed file holding the launch code touches it', /holds navigator\.xr/.test(scopeTouched(['js/main.js'], scope, { text }) || ''));
   check('scope: removing the launch code touches it too', /held navigator\.xr/.test(scopeTouched(['js/old.js'], scope, { text }) || ''));
+  check('scope: a note named for the feature launches nothing (P-38)', scopeTouched(['docs/changes/claude-vr-harness-fix.md'], Object.assign({ notes: ['docs/changes/'] }, scope), { text }) === null);
+  check('scope: outside the notes folders the same name still touches it', /vr/.test(scopeTouched(['docs/vr-fix.md'], Object.assign({ notes: ['docs/changes/'] }, scope), { text }) || ''));
   check('scope: the scope file itself touches it', /scope itself/.test(scopeTouched(['docs/scope.json'], scope, { text, scopeFile: 'docs/scope.json' }) || ''));
   check('scope: a changed script line of a scoped suite touches it',
     /script line of check:a-vr/.test(scopeTouched([], scope, { text, scriptsBase: { 'check:a-vr': 'node a.mjs' }, scriptsHead: { 'check:a-vr': 'node a2.mjs' } }) || ''));

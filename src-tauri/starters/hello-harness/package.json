@@ -1,0 +1,12 @@
+{
+  "name": "hello-harness",
+  "version": "1.0.0",
+  "description": "DreamSuite training sample 1: a tiny greeting library to set up the harness on.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "check:unit": "node --test"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-folder-pick"
+description = "Enables the agent_folder_pick command without any pre-configured scope."
+commands.allow = ["agent_folder_pick"]
+
+[[permission]]
+identifier = "deny-agent-folder-pick"
+description = "Denies the agent_folder_pick command without any pre-configured scope."
+commands.deny = ["agent_folder_pick"]

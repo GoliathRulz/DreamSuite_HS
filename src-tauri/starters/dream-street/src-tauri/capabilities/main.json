@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "The game window may read the app's version and whether Windows Hello and a saved game are here, open the saved game with Windows Hello, save the level and score it reached (numbers only, checked by the app), and check for and install a signed update after Windows Hello confirms it is the owner. Nothing else: no file system, shell, network, updater or opener permission of its own.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-desktop-info",
+    "allow-progress-open",
+    "allow-progress-save",
+    "allow-update-check",
+    "allow-update-install"
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-progress-open"
+description = "Enables the progress_open command without any pre-configured scope."
+commands.allow = ["progress_open"]
+
+[[permission]]
+identifier = "deny-progress-open"
+description = "Denies the progress_open command without any pre-configured scope."
+commands.deny = ["progress_open"]

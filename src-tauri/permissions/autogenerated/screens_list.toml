@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screens-list"
+description = "Enables the screens_list command without any pre-configured scope."
+commands.allow = ["screens_list"]
+
+[[permission]]
+identifier = "deny-screens-list"
+description = "Denies the screens_list command without any pre-configured scope."
+commands.deny = ["screens_list"]
