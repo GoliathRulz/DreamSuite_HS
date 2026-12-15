@@ -1,0 +1,94 @@
+//! The DreamSuite core for Node.js: the web edition's server (web/server) calls the same Rust modules as the desktop
+//! app through this add-on. It offers only what the server needs, each as a fixed function with plain arguments: no
+//! path, program or flag comes from a browser through here, because the server picks every path from its own config.
+//! Flow: web/server/lib/core.mjs loads the built add-on (dreamsuite.node); its routes call Vault, catalogue and
+//! missions_list; each call runs the core's own checks (Argon2id + AES-256-GCM vault, RFC 6238 codes, wait after
+//! wrong tries) exactly as on desktop.
+//! Works with: src-tauri/core (dreamsuite-core), web/server (the Node.js server), docs/WEB-EDITION.md.
+
+use dreamsuite_core::{manifest, missions, stack, vault, workspace};
+use napi::bindgen_prelude::*;
+use napi_derive::napi;
+use std::path::PathBuf;
+
+/// Turns a core error (a plain sentence) into a JavaScript error with the same words.
+fn js(e: String) -> Error { Error::new(Status::GenericFailure, e) }
+
+/// Turns anything the core can serialize into a plain JavaScript value.
+fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> { serde_json::to_value(v).map_err(|e| js(e.to_string())) }
+
+/// The core's version, the same as the desktop app's.
+#[napi]
+pub fn core_version() -> String { env!("CARGO_PKG_VERSION").to_string() }
+
+/// Checks a new passphrase by the desktop rules (12 to 256 keyboard characters); the error says what is wrong.
+#[napi]
+pub fn pass_ok(pass: String) -> Result<()> { vault::pass_ok(&pass).map_err(js) }
+
+/// The platform's stack catalogue, id and name, as on desktop.
+#[napi]
+pub fn catalogue() -> Result<serde_json::Value> {
+    val(&stack::CATALOGUE.iter().map(|(id, name)| serde_json::json!({ "id": id, "name": name })).collect::<Vec<_>>())
+}
+
+/// The Harness Kit the server ships (its kit folder, chosen by the server): version and source commit, after the
+/// kit's file list is checked file for file as on desktop.
+#[napi]
+pub fn kit_source(kit: String) -> Result<serde_json::Value> {
+    let k = PathBuf::from(kit);
+    manifest::verify(&k).map_err(js)?;
+    let s = manifest::read_source(&k).map_err(js)?;
+    Ok(serde_json::json!({ "version": s.version, "commit": s.sotc_commit }))
+}
+
+/// The Missions in a workspace folder the server chose (never a path from a browser), with the picked one.
+#[napi]
+pub fn missions_list(root: String, current: Option<String>) -> Result<serde_json::Value> {
+    let ws = workspace::Workspace::open(&PathBuf::from(root)).map_err(js)?;
+    val(&missions::list(&ws, current.as_deref()).map_err(js)?)
+}
+
+/// One person's key vault, sealed in a file the server names from its own data folder: the desktop vault, unchanged.
+/// It opens only with the passphrase and a 2FA Auth Code, holds keys only in memory while open, and waits after
+/// wrong tries (the wait is kept beside the vault, so a restart does not reset it).
+#[napi]
+pub struct Vault { inner: vault::Vault }
+
+#[napi]
+impl Vault {
+    /// A vault handle for one file; nothing is read or made until a method asks.
+    #[napi(constructor)]
+    pub fn new(path: String) -> Self { Self { inner: vault::Vault::new(PathBuf::from(path)) } }
+
+    /// Whether the vault exists and is open, its key names (never values), the wait after wrong tries and recovery codes left.
+    #[napi]
+    pub fn status(&mut self) -> Result<serde_json::Value> { val(&self.inner.status()) }
+
+    /// Makes a new vault: returns the authenticator secret, its QR modules and the recovery codes, shown once.
+    #[napi]
+    pub fn create(&mut self, pass: String, account: String) -> Result<serde_json::Value> { val(&self.inner.create(&pass, &account).map_err(js)?) }
+
+    /// Confirms a new vault with the first code from the authenticator.
+    #[napi]
+    pub fn confirm(&mut self, code: String) -> Result<()> { self.inner.confirm(&code).map_err(js) }
+
+    /// Opens the vault with the passphrase and a fresh 2FA Auth Code.
+    #[napi]
+    pub fn unlock(&mut self, pass: String, code: String) -> Result<()> { self.inner.unlock(&pass, &code).map_err(js) }
+
+    /// Closes the vault: every key leaves memory.
+    #[napi]
+    pub fn lock(&mut self) { self.inner.lock(); }
+
+    /// Checks a fresh 2FA Auth Code for one named step (logged by name, never the code).
+    #[napi]
+    pub fn step_up(&mut self, code: String, what: String) -> Result<()> { self.inner.step_up_as(&code, &what).map_err(js) }
+
+    /// Saves or replaces one key with a fresh code; the value never comes back out through this add-on.
+    #[napi]
+    pub fn set(&mut self, name: String, value: String, code: String) -> Result<()> { self.inner.set(&name, &value, &code).map_err(js) }
+
+    /// Removes one key with a fresh code.
+    #[napi]
+    pub fn remove(&mut self, name: String, code: String) -> Result<()> { self.inner.remove(&name, &code).map_err(js) }
+}

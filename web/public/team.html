@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- team.html - the web edition's people page: who is signed in, and for the owner an invite link (made with a fresh
+     2FA Auth Code) and the newest audit rows. Values go in as text only.
+     Flow: team.js asks web_whoami, web_invite and web_audit through the web bridge.
+     Works with: web/public/bridge.js, web/public/team.js, web/server/lib/routes.mjs. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DreamSuite: people</title>
+  <link rel="stylesheet" href="/web/start.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/team.js" defer></script>
+</head>
+<body>
+  <main class="door wide">
+    <h1>People</h1>
+    <p class="sub" id="who"></p>
+    <section id="owner" hidden>
+      <h2>Invite someone</h2>
+      <p class="hint">The link works once, for 72 hours. Send it to the person yourself; they pick their own name, passphrase and authenticator.</p>
+      <form id="f-inv"><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
+      <p class="key" id="inv-out" hidden>Link: <code id="inv-link"></code></p>
+      <h2>Audit log</h2>
+      <table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Passed</th><th scope="col">Detail</th></tr></thead><tbody id="log"></tbody></table>
+    </section>
+    <p><a href="/">Back to DreamSuite</a> · <button type="button" id="out" class="link">Sign out</button></p>
+    <p class="error" id="err" role="alert" hidden></p>
+  </main>
+</body>
+</html>

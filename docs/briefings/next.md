@@ -1,36 +1,28 @@
 ---
 version: next
 date: 2026-12-15
-codename: Launch Day
-base: 9d1477b4352fd1cf71c15d407e3f4ec2f23312a4
+codename: Web Edition
+base: bda8d635da693b68dd493a02a0f4aa18ee9ed99a
 ---
 ## Summary
-DreamSuite Harness Studio 1.0.0: the first full release. Goliath's clean Windows install of 0.1.79 went through the whole setup wizard to "You are all set", and he called it: "Go live with v1." This release also takes the fixes from his first Mission run.
+The first early-access build of DreamSuite's web edition: install it on your own server (Docker Compose, Render or by hand) with Node.js 26 and PostgreSQL 18, sign in with your password and 2FA Auth Code, and invite people. The desktop app is unchanged.
 
 ## What's new
-- Version 1.0.0. Releases with a name (1.0.0) are kept; numbered builds after it are 1.0.<build> and the newest two are kept.
-- Missions, Stack: when the files now name a new version (for example Node.js 24) or a new catalogue item, a notice says so with a Pin it on the card button (your 2FA Auth Code still decides).
-- The PC runner's setup uses a short-lived GitHub key with Administration and Variables. Set up first shows how to make it; once the runner is set up, a popup asks you to put your everyday key back and delete the setup key, and to tick that you did. Until then it is a to do on the runner card and a reminder each time the app starts.
-- Every switch in the app is one button: press it and it saves, green with On when on. Phone approvals and Line status while locked take the 2FA Auth Code from the box first, then the switch saves at once.
+- Web edition (early access): sign-in, owner setup with a one-time setup code printed on the server console, invites, the People page with the audit log, and each account's sealed vault. Full requirements and setup: docs/WEB-EDITION.md.
+- The shared DreamSuite core is now its own Rust crate, used by the desktop app and by the web edition's Node.js add-on.
 
 ## Changes to earlier features
-- A Mission's own copy of the stack check and its allowed list now follows the app's catalogue every time the Missions list is read, so a Mission made by an older build is never failed for tech the catalogue has (Rust was failing on one).
-- Connect's Test for an AI helper counts the bridge's own tools: it said "expected 2 tools, got 8" although the connection was fine.
-- The setup wizard's AI helpers page waits for at least one helper to be connected (a Skip button says what you give up), so a Mission's helper can push and open pull requests.
-- Each Mission's start text and AGENTS.md tell the helper what to say when it has no dreamsuite-keys tool ("In DreamSuite open Agents, press Connect for me, then restart me") and never to push another way.
-- When every other start-up step is done, Samantha points at Approve start-up.
-- The PC runner's GitHub refusals (Administration, Variables) say exactly which permissions the GitHub key needs and how to replace it, with a short-lived key used only for the runner setup; the manual's GITHUB_TOKEN steps say the same.
-- The runner card's progress bar stops once setup ends (it kept sliding after "taking jobs").
-- Security, Agent keys: each setting in its own ruled section, words full width.
-- Harness Kit 2.17.1 re-synced from SOTC main 5caa8709a (carrier AN); every file's SHA-256 unchanged.
+- None for the desktop app: the code moved into the shared core without changing what it does (every test still passes).
 
 ## How it was validated
-- npm test: briefing, starters and demo packs, code docs, the screen test with the keyboard sweep and axe, the lessons test, the wizard test (5 walks) and 220 Rust tests, including a stale allowed list brought up to date once and a Mission without a stack check left alone.
-- The Agent keys page drawn in Chromium with sample data, before and after.
+- The web edition's end-to-end test against a real PostgreSQL 18 and the built core add-on: owner setup with the console code, 2FA confirm, sign in and out, wrong-try waits, an invite used once, CSRF and Origin refusals, and commands not in the web edition yet answered 501.
+- The by-hand checker (npm run check) on Node.js 26 and PostgreSQL 18, and the Docker image built from web/Dockerfile.
+- npm test, with the Rust tests now run across the workspace (core, app and add-on).
 
 ## Quality check
-- The refresh writes only a file whose text differs, never through a link, and never touches the card: a pin stays the owner's call.
-- Switches that need a code refuse without one and show what the app holds, never an unsaved flip.
+- Every web edition entry point has a row in docs/THREAT-MODEL.md (Web edition section); one row that depends on Render's proxy is marked INFERRED.
+- Every refusal at sign-in reads the same, so it does not say which part was wrong.
 
 ## Known issues
-- Windows builds are not signed yet (SignPath Foundation is the plan), so SmartScreen may warn.
+- Early access: most screens still answer "not in the web edition yet". Agents over HTTPS, the sandboxed runner, the signed updater and passkeys are the next phases (docs/WEB-EDITION.md).
+- Windows desktop builds are not signed yet (SignPath Foundation is the plan), so SmartScreen may warn.
