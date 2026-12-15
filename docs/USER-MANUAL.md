@@ -829,6 +829,12 @@ keys without ever seeing them. They ask the app; you say yes in the app; the app
 `harness/bin/green-receipt.mjs`). Without it the action is held and the agent gets the kit's reason. A backup of the
 Mission is made before every push.
 
+**Pushing it yourself.** When a branch of the Mission on board has commits that are only on this PC (for example
+your helper says it has no dreamsuite-keys tool), Missions shows **Work waiting on this PC**. Type your 2FA Auth Code
+and press **Push this branch**: the app runs the same push an agent asks for, with the same green receipt, backup,
+secrets scan and Mission rules, and never pushes to main. To let the helper push next time, open **Keys and vault**,
+press **Connect** on that helper under **Agent connections**, then restart it.
+
 **The five things they can ask for.** The list is fixed in the app; nothing else can be asked, and an agent never
 sends a command, a file path, an address or a key.
 
@@ -867,6 +873,16 @@ and pick the folder that holds its settings file in Windows' own folder window. 
 folder (not a link), not a system folder, and either holds that agent's settings file or has its usual name (`.codex`,
 `.gemini`, `.lmstudio`, `Claude`); **Use usual folder** puts it back. The agent itself must read its settings from that
 folder too.
+
+**Prove it.** Connect only writes the agent's settings, so it is not proof. After Connect and a restart, the box shows
+a line with a one-time code ("Run the DreamSuite connection check with code 123456"). Type it into the agent; the agent
+sends the code back through its `connection_check` tool, and only then does the light turn green, naming the agent
+that called. Amber means set up but not proven yet: press **Prove it** on that row. If the agent asks to allow the
+dreamsuite-keys tool, allow it; nothing runs and no key is used.
+
+**Which agents can connect.** Only agents that run on this computer. A Claude chat that runs in the cloud (claude.ai,
+a Claude project thread, the phone app) cannot reach DreamSuite on your computer: give that work to Claude Code or the
+Claude desktop app here, or push the branch yourself with **Push this branch** on Missions.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
 your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this

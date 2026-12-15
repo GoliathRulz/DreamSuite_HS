@@ -1659,6 +1659,7 @@ fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
     if q.op == "mission" { return key_mission(app, &agent, &q.action); }
     if matches!(q.op.as_str(), "inbox" | "reply" | "post") { return key_board(app, &agent, &q.op, &q.action); }
     if q.op == "line" { return key_line(app, &agent); }
+    if q.op == "proof" { return key_proof(app, &agent, &q.action); }
     if q.op != "run" { return no("unknown request".into()); }
     let Some(a) = keyhand::action(&q.action) else { return no("unknown action".into()) };
     let refuse = |why: &str| { key_log(app, &agent, a.id, "refused", why); no(format!("refused: {why}")) };
@@ -3665,6 +3666,30 @@ async fn mission_label_make(app: tauri::AppHandle, lk: tauri::State<'_, LockStat
     }
 }
 
+#[derive(serde::Serialize)]
+struct PushWait { branch: String, ahead: u32 }
+
+/// Missions: the branch of the Mission on board that has commits only on this PC, if any. Reads git only, no key.
+#[tauri::command]
+fn mission_push_state(app: tauri::AppHandle) -> Result<Option<PushWait>, String> {
+    let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+    let Ok(project) = ws.project() else { return Ok(None) };
+    Ok(keyhand::unpushed(&project)?.map(|(branch, ahead)| PushWait { branch, ahead }))
+}
+
+/// Missions, Push this branch (Goliath, 2026-12-15: a helper without the keys tool could not push; "clear and
+/// automated"): the owner runs the same push_branch action an agent asks for, with the same holds (green receipt,
+/// backup, secrets scan, Mission rules, never main or the default branch), after a fresh 2FA Auth Code. Audited as owner.
+#[tauri::command]
+async fn mission_push_branch(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, v: tauri::State<'_, VaultState>, code: String) -> Result<String, String> {
+    unlocked(&lk)?;
+    vault_job(v, move |v| v.step_up_as(&code, "mission_push_branch")).await?;
+    let a = keyhand::action("push_branch").ok_or("the push action is missing")?;
+    let ctx = key_ctx(&app)?;
+    let r = tauri::async_runtime::spawn_blocking(move || key_execute(&app, "owner", a, &ctx)).await.map_err(|e| e.to_string())?;
+    if r.ok { Ok(r.text) } else { Err(r.text) }
+}
+
 // THE TEAM BOARD IN THE APP (Goliath, 2026-12-13: "the whole Team Board in app", messages to the agents from any
 // screen). The owner reads and writes as the vault-held Admin owner; a decision pick, a go-ahead between agents or a
 // work queue move needs a fresh 2FA Auth Code first (the plan's recommendation); a message or an answer does not,
@@ -3874,6 +3899,38 @@ fn crew_job(app: tauri::AppHandle, dir: std::path::PathBuf, prep: crew::Prepared
     crew_say(&app, &item, &say, if good { Some("ready") } else { None });
     key_log(&app, who, &format!("crew_{}", r.id), &result, &format!("item {item}, {commits} commit(s)"));
     crew_clear(&app);
+}
+
+/// CONNECTION PROOF (Goliath, 2026-12-15: after a restart, "it actually runs a test and validates that it is actually
+/// connected ... There should be no question in the mind of the user"): the app shows a one-time 6-digit check code for
+/// 10 minutes; an agent that sends it back through connection_check proves its own session reached this app.
+/// Nothing runs and no key is touched; a wrong code changes nothing.
+type ProofState = std::sync::Mutex<keyhand::Proof>;
+
+/// An agent's connection_check through the bridge: marks the waiting check proven when its code matches.
+fn key_proof(app: &tauri::AppHandle, agent: &str, code: &str) -> keyhand::Reply {
+    let no = |t: &str| keyhand::Reply { ok: false, text: t.into() };
+    let st = app.state::<ProofState>();
+    let checked = match st.lock() { Ok(mut p) => p.check(code, agent), Err(_) => Err("DreamSuite is busy: try again") };
+    if let Err(e) = checked { return no(e); }
+    key_log(app, agent, "connection_check", "done", "connection proven");
+    use tauri::Emitter;
+    let _ = app.emit("agent-proof", 1);
+    keyhand::Reply { ok: true, text: "DreamSuite received your check: you are connected, and the user's screen now says so. Tell the user it worked.".into() }
+}
+
+/// Agent connections, Prove it: starts a 10-minute connection check and returns its new 6-digit code. No argument.
+#[tauri::command]
+fn agent_proof_start(app: tauri::AppHandle) -> Result<String, String> {
+    app.state::<ProofState>().lock().map_err(|_| "DreamSuite is busy".to_string())?.start()
+}
+
+/// The connection check's state: who called in, if anyone, and whether it is still waiting. No argument.
+#[tauri::command]
+fn agent_proof_status(app: tauri::AppHandle) -> Result<(bool, Option<keyhand::ProofSeen>), String> {
+    let st = app.state::<ProofState>();
+    let p = st.lock().map_err(|_| "DreamSuite is busy".to_string())?;
+    Ok((p.waiting(), p.got.clone()))
 }
 
 /// LINE STATUS FOR AGENTS (Goliath, 2026-12-14: "the ability to see the current runs in line in the Agent if I'm not
@@ -4513,6 +4570,7 @@ pub fn run() {
             if let Err(e) = keyhand::listen(&dir, std::sync::Arc::new(move |q| key_request(&kh, q))) { health_note(app.handle(), "agents", &e); }
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
+            app.manage(ProofState::default());
             if std::env::args().any(|a| a == "--autostart") { tauri::async_runtime::spawn(autostart_resume(app.handle().clone())); }
             let adm: AdminState = std::sync::Arc::new(std::sync::Mutex::new(None));
             app.manage(adm);
@@ -4544,7 +4602,7 @@ pub fn run() {
             workspace_pick, workspace_set, workspace_reset, missions_list, mission_pick, mission_create, mission_adopt, mission_repo_set, mission_repo_open, mission_repo_new, mission_repo_page, mission_starter, mission_purpose_set, mission_approve, mission_stack_view, mission_stack_save, tech_view, tech_request, tech_check, tech_approve, tech_remove, mission_releases, mission_release_open, data_view, backup_make, backup_test, backup_restore, backup_safety, backup_sheet, backup_restore_typed, backup_mirror_pick, backup_mirror_off, watch_view, mission_site_set, mission_desktop_add, watch_site_open, setup_preflight, setup_fix_git, setup_fix_open, watch_start, watch_stop, code_record_export, move_export, move_import, move_staged, move_missions_in, gate_stats, console_view, home_view, local_server_view, local_server_set, weather_place_find, weather_place_pick, weather_place_clear, key_asks, key_answer, key_view, relay_set, key_resume, key_mail_set, weather_now, devices_view, devices_shot, playtest_view, playtest_run, playtest_shot, logicmap_view, popout_open, popout_place, popout_back, a3d_status, a3d_open, a3d_place, screens_list, vr_spread, health_view, security_scan, security_view, app_update_install, update_before_setup, rust_status, rust_install, rust_update, auto_patch_set, updates_installed, updates_roll_back, optional_set, vr_choose, mission_vr_add, first_test, drive_space, machine_health,
             updates_check, updates_later, updates_open, updates_install,
             lock_status, lock_now, lock_open, lock_set, lock_off,
-            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, mission_label_make, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
+            admin_status, admin_open, admin_owner_setup, admin_runner_key, mission_first_push, mission_label_make, mission_push_state, mission_push_branch, agent_proof_start, agent_proof_status, team_board, team_post, team_reply, crew_view, crew_set, crew_run, crew_stop, admin_stop,
             needs_view, notify_set, contract_list, contract_add, contract_act, rule_note_list, rule_note_add, rule_note_act, comms_view, carrier_run,
             speech_status, speech_install, speech_remove, speech_say
         ])

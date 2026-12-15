@@ -3,7 +3,7 @@
 // say is known ahead of time: this tool speaks each one once, offline, and the app plays the clips. Nothing speaks at
 // run time, no model ships with the app, and nothing leaves the machine.
 //
-//   node tools/samantha-voice.mjs --models <folder> [--python <venv python>] [--say <kokoro-say.py>] [--jokes-only]
+//   node tools/samantha-voice.mjs --models <folder> [--python <venv python>] [--say <kokoro-say.py>] [--jokes-only] [--fresh]
 //
 // <folder> holds kokoro-v1.0.onnx and voices-v1.0.bin, checked against the sha256 values below (the voice standard,
 // Shadows of the Corn docs/VOICE-STANDARD.md section 3). Needs Playwright (to read the help page exactly as the app
@@ -121,7 +121,29 @@ if (JOKES_ONLY) {
   kept = box.window.SAMANTHA_VOICE;
   const now = crypto.createHash('sha256').update(fs.readFileSync(helpFile, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
   if (kept.help_sha256 !== now) { console.error('ui/help.html changed since the voice was recorded: run without --jokes-only.'); process.exit(1); }
-} else {
+}
+// REUSE (speed rule, 2026-12-15: one changed Help line re-recorded all 1,844 lines, about 75 minutes): a sentence whose
+// words are unchanged keeps its clip from the last recording (the folder, or Git's HEAD when the folder is gone),
+// when that recording used the same voice and speed. --fresh speaks everything again.
+const old = { lines: {}, read: null };
+if (!JOKES_ONLY && !argv.includes('--fresh')) {
+  const mine = path.join(outDir, 'lines.js');
+  const fromGit = (rel) => { try { return execFileSync('git', ['show', 'HEAD:' + rel], { cwd: ROOT, maxBuffer: 1 << 26 }); } catch { return null; } };
+  const text = fs.existsSync(mine) ? fs.readFileSync(mine, 'utf8') : (fromGit('ui/voice/lines.js') || '').toString();
+  if (text) {
+    const box = { window: {} };
+    try { vm.runInNewContext(text, box); } catch { box.window = {}; }
+    const v = box.window.SAMANTHA_VOICE;
+    if (v && v.voice === VOICE && v.speed === SPEED) {
+      old.lines = v.lines;
+      old.read = (name) => fs.existsSync(path.join(outDir, name)) ? fs.readFileSync(path.join(outDir, name)) : fromGit('ui/voice/' + name);
+    }
+  }
+}
+// Old clips are read into memory before the folder is emptied, so a reused clip never depends on the order of writes.
+const keep = new Map();
+if (old.read) for (const t of shown) { const n = old.lines[t]; if (n && /^[0-9]{4}\.ogg$/.test(n)) { const b = old.read(n); if (b && b.length) keep.set(t, b); } }
+if (!JOKES_ONLY) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 }
@@ -132,14 +154,20 @@ try {
   const res = kept ? { seconds: 0 } : speakAll();
   // Speaks every new sentence in one Kokoro run from a script file.
   function speakAll() {
+  // kept clips first, under their new numbers; only the new sentences go to Kokoro
+  shown.forEach((t, i) => { if (keep.has(t)) { const name = String(i + 1).padStart(4, '0') + '.ogg'; fs.writeFileSync(path.join(outDir, name), keep.get(t)); lines[t] = name; } });
+  const todo = shown.map((t, i) => [t, i]).filter(([t]) => !keep.has(t));
+  console.log(`${keep.size} clips kept, ${todo.length} lines to speak`);
+  if (!todo.length) return { seconds: 0, paragraphs: [] };
   const script = path.join(tmp, 'script.txt');
-  fs.writeFileSync(script, shown.map(ear).join('\n\n') + '\n');
+  fs.writeFileSync(script, todo.map(([t]) => ear(t)).join('\n\n') + '\n');
   const wav = path.join(tmp, 'all.wav');
   const res = JSON.parse(execFileSync(PY, ['-I', SAY, '--models', MODELS, '--in', script, '--out', wav, '--voice', VOICE, '--speed', String(SPEED)], { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').pop());
-  if (res.paragraphs.length !== shown.length) throw new Error(`spoke ${res.paragraphs.length} lines, expected ${shown.length}`);
+  if (res.paragraphs.length !== todo.length) throw new Error(`spoke ${res.paragraphs.length} lines, expected ${todo.length}`);
   const loud = path.join(tmp, 'loud.wav');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', wav, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '24000', '-ac', '1', loud]);
-  res.paragraphs.forEach(([from, to], i) => {
+  res.paragraphs.forEach(([from, to], k) => {
+    const i = todo[k][1];
     const name = String(i + 1).padStart(4, '0') + '.ogg';
     const piece = FORECAST.has(shown[i]);
     execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', Math.max(0, from - 0.08).toFixed(3), '-to', (to + 0.18).toFixed(3), '-i', loud,
