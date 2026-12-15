@@ -646,8 +646,21 @@ button.linkish { background: none; border: 0; padding: 0; color: #7fb6ff; text-d
 .c3-head { display: flex; }
 button.tiny { padding: 2px 10px; font-size: 12px; min-height: 0; }
 .c3-toggle button[aria-pressed="true"] { background: rgba(217, 204, 255, 0.16); border-color: var(--ink); }
-label.switch { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-weight: 600; }
-label.switch input { width: 18px; height: 18px; accent-color: #9887ef; }
+/* A setting switch is one button you press (Goliath, 2026-12-15): a pill with a sliding knob that turns green and says
+   On when the app holds it on, Off in grey otherwise; it saves the moment it is pressed. */
+label.switch { display: inline-flex; align-items: center; gap: 10px; margin: 10px 0 2px; font-weight: 600; cursor: pointer; width: fit-content; max-width: 100%;
+  padding: 6px 14px 6px 8px; border: 1px solid var(--edge); border-radius: 999px; background: rgba(8, 5, 30, .45); }
+label.switch input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 22px; min-width: 0; margin: 0; padding: 0;
+  border-radius: 999px; background: #4a4470; border: 1px solid #6d6699; cursor: pointer; transition: background .15s; }
+label.switch input::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+label.switch input:checked { background: #2fae6b; border-color: #5fdc98; }
+label.switch input:checked::before { transform: translateX(18px); }
+label.switch::after { content: 'Off'; font-size: 12px; font-weight: 700; color: var(--quiet); margin-left: 2px; }
+label.switch:has(input:checked) { border-color: #5fdc98; background: rgba(47, 174, 107, .16); }
+label.switch:has(input:checked)::after { content: 'On'; color: #7ff0b3; }
+label.switch:has(input:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
+label.switch:has(input:disabled) { opacity: .6; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { label.switch input, label.switch input::before { transition: none; } }
 /* Pop-out windows (Studio 2 step 7) */
 .banner__pop { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(14, 10, 46, .7); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .banner__pop svg { width: 15px; height: 15px; }
@@ -878,6 +891,16 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 .keys-mail { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .keys-mail label { display: grid; gap: 4px; font-size: 13px; }
 .keys-mail input { font: inherit; font-size: 14px; color: var(--ink); background: rgba(8, 5, 30, .6); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; min-width: 200px; }
+/* Security, Agent keys (Goliath, 2026-12-15: "clean up the formatting ... It looks messy"): each setting is its own
+   block under a ruled heading, its words full width, its switch on one line, then the code box and Save. */
+#sec-p-keys > .sec-rb__h { margin: 24px 0 10px; padding-top: 18px; border-top: 1px solid var(--edge); }
+#sec-p-keys .keys-mail { row-gap: 12px; }
+#sec-p-keys .keys-mail > p { flex: 1 1 100%; margin: 0; }
+#sec-p-keys .keys-mail > label.switch { display: inline-flex; margin: 0; align-self: end; }
+#sec-p-keys .keys-mail label.switch input { min-width: 0; padding: 0; }
+#sec-p-keys .keys-mail > .sub { flex: 1 1 100%; }
+#sec-p-keys .keys-mail > .sub:empty { display: none; }
+#sec-p-keys > .procs { margin: 6px 0 10px; }
 .keyask__go button { min-width: 130px; border-radius: 999px; }
 button.bad { color: #fff; background: #b3324a; border: 1px solid #e86a7e; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
 button.bad:hover { background: #c93c56; }
@@ -1153,6 +1176,11 @@ details.vault__set summary { cursor: pointer; font-weight: 600; }
 .stackp__item--out { border-color: rgba(255, 214, 138, .5); }
 .stackp__item--out span { color: #ffe3ad; }
 .stackp__none { font-size: 13px; color: var(--muted, #b9b3e6); padding: 4px 0; }
+.rn-todo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.rn-todo p { margin: 0; flex: 1 1 260px; font-size: 13px; }
+.rn-prep__code { display: grid; gap: 4px; font-size: 13px; max-width: 220px; margin: 4px 0 8px; }
+.stackp__drift { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.stackp__drift p { margin: 0; flex: 1 1 260px; font-size: 13px; }
 .stackp__pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .stackp__pick label { display: grid; gap: 4px; font-size: 13px; }
 .stackp__change { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid rgba(110, 220, 255, .35); }

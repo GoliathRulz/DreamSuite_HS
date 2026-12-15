@@ -1,6 +1,6 @@
 # DreamSuite Harness Studio: User's Manual
 
-For version 0.1 (the release candidate for 1.0), December 2026. The same text is in the app (Help) and in the PDF
+For version 1.0, December 2026. The same text is in the app (Help) and in the PDF
 `docs/DreamSuite-User-and-Training-Manual.pdf`. The training course with sample projects is
 [TRAINING.md](TRAINING.md).
 
@@ -797,7 +797,15 @@ folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits 
 **GITHUB_TOKEN** (a fine-grained personal access token): on github.com, your profile picture, Settings, Developer
 settings, Personal access tokens, Fine-grained tokens, Generate new token. Name it, pick an expiry, Repository access
 Only select repositories, and under Repository permissions set Contents, Pull requests and Workflows to Read and write (Workflows because a project has .github/workflows files) (GitHub
-adds Metadata, read-only). Generate and copy it at once: it is shown only once.
+adds Metadata, read-only). To run the Mission's gate on this PC (Your PC as the gate's runner), also set
+Administration and Variables to Read and write: the runner asks GitHub for a registration token (Administration) and
+sets the HARNESS_RUNNER variable (Variables), and only while it sets up; the runner then keeps its own sign-in. A
+fine-grained key gives the same permissions to every repository it covers, so make a short-lived key with those two
+for the one repository, press Set it up, then put your everyday key (no Administration) back and delete the short-lived
+one on GitHub. The runner card walks you through it: Set up first shows the setup key's steps, and once the runner is
+set up a popup asks you to put your everyday key back and delete the setup key, and to tick that you did. Until you
+tick it, the card shows it as a to do and the app reminds you each time it starts; setting a runner up again (or for a
+new repository) asks for a setup key the same way. Generate and copy a key at once: it is shown only once.
 
 **RENDER_DEPLOY_HOOK** (not a Render API key): on dashboard.render.com, open the service, Settings, Deploy Hook, and
 copy the URL (it starts `https://api.render.com/deploy/srv-`). If it leaks, Regenerate hook and save the new one.
@@ -871,8 +879,9 @@ refuses everything waiting and ends every 30-minute yes.
 request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for
 Claude Code, the Claude desktop app, Codex, Gemini CLI, Antigravity CLI and LM Studio.
 
-1. On this computer: Security, Agent keys, **Phone approvals**. Tick "Allow approvals relayed through an agent", type a
-   2FA Auth Code and press Save. It is off until you do.
+1. On this computer: Security, Agent keys, **Phone approvals**. Type a 2FA Auth Code in the box first, then press the
+   "Allow approvals relayed through an agent" switch: it saves at once and turns green with On. It is off until you do.
+   Every switch in the app works this way: press it and it saves; one that needs a code takes it from the box beside it.
 2. Work with your agent from anywhere, for example a Claude Code session on this computer driven from your phone.
 3. When the agent asks to push a branch, open a pull request or report a run, DreamSuite answers with a request line:
    "Request 12: Push a branch to GitHub, branch level-4 of dream-street". Where the agent shows cards, the line appears

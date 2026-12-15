@@ -432,7 +432,7 @@
             <svg id="sec-heal" viewBox="0 0 400 132" role="img" aria-labelledby="sec-heal-t"><title id="sec-heal-t">Services restarted and files repaired by the app, per day</title></svg>
           </figure>
           <div class="patch">
-            <label class="switch"><input type="checkbox" id="sec-patch" checked> Patch itself: signed updates install by themselves</label>
+            <label class="switch"><input type="checkbox" role="switch" id="sec-patch" checked> Patch itself: signed updates install by themselves</label>
             <span class="sub" id="sec-app-up"></span>
             <button type="button" class="ghost" id="sec-app-now" hidden>Install the app update now</button>
           </div>
@@ -473,18 +473,16 @@
           <form class="keys-mail form" id="sec-relay">
             <p class="tl">In short: away from this computer, approve an agent's push, pull request or run report by giving it your 2FA Auth Code for that one request.</p>
             <p class="hint">The agent shows DreamSuite's request line (its number, what it does, the branch). Read it, then type "approve &lt;number&gt; with &lt;code&gt;" in the agent's chat. The code works once, for that request only, within 5 minutes, and only if the mission and branch are still the same. Where the agent shows cards, the request appears on a card first, and Decline there refuses it. Deploys and emails are never approved this way: they wait for you here. Three wrong codes pause the agent. Only ever type a code for a request line you just read.</p>
-            <label class="keyask__session"><input type="checkbox" id="relay-on"> Allow approvals relayed through an agent</label>
             <label>2FA Auth Code<input id="relay-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
-            <button type="submit" class="ghost">Save</button>
+            <label class="switch"><input type="checkbox" role="switch" id="relay-on"> Allow approvals relayed through an agent</label>
             <span class="sub" id="relay-say" aria-live="polite"></span>
           </form>
           <h3 class="sec-rb__h">Line status while locked</h3>
           <form class="keys-mail form" id="sec-line">
             <p class="tl">In short: away from this computer, ask your agent "how is the line?" and it reads the runs, even while the screen is locked.</p>
             <p class="hint">A connected agent's line_status tool reads the picked Mission's line: runs going now, changes in flight and their stage, failures being fixed, what needs you, the week's pass rate and the last change to go live. Titles and counts only, never log lines or keys. It changes nothing. While the app is unlocked it always works; this switch lets it work while the screen is locked too.</p>
-            <label class="keyask__session"><input type="checkbox" id="line-on"> Let agents read the line while the screen is locked</label>
             <label>2FA Auth Code<input id="line-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
-            <button type="submit" class="ghost">Save</button>
+            <label class="switch"><input type="checkbox" role="switch" id="line-on"> Let agents read the line while the screen is locked</label>
             <span class="sub" id="line-say" aria-live="polite"></span>
           </form>
           <h3 class="sec-rb__h">Test email addresses</h3>
@@ -947,6 +945,7 @@
               <div><h4>On the card</h4><ul class="stackp__list" id="mi-stack-card"></ul></div>
               <div><h4>Found in its files</h4><ul class="stackp__list" id="mi-stack-found"></ul></div>
             </div>
+            <div class="stackp__drift" id="mi-drift" role="status" hidden><p id="mi-drift-t"></p><button type="button" id="mi-drift-pin">Pin it on the card</button></div>
             <div class="stackp__pick">
               <label>Starting shape <select id="mi-shape"></select></label>
               <button type="button" class="ghost" id="mi-suggest">Not sure: suggest one</button>
@@ -1037,7 +1036,7 @@
              buttons ... a switch ... to code mode"): who does each role on this Mission, the job running now, the last
              jobs. Buttons only; Code mode shows the exact commands and the agents' raw output. Drawn by ui/crew.js. -->
         <div class="card comms crew" role="tabpanel" id="mi-p-crew" aria-labelledby="mi-t-crew" tabindex="0" hidden>
-          <div class="launch__head"><h3>Crew</h3><label class="crew__mode"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
+          <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
           <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
           <div id="crew-live"></div>
           <div class="crew__roles" id="crew-roles"></div>
@@ -1124,14 +1123,14 @@
           <div class="card form">
             <h3>Notifications</h3>
             <p class="hint">When a contract or an agent's ask on the Team board waits on you and the app is minimized or behind another window, Windows tells you. It names the mission and a count only, never the words.</p>
-            <label class="switch"><input type="checkbox" id="nt-on" checked> Windows notifications when something needs you</label>
+            <label class="switch"><input type="checkbox" role="switch" id="nt-on" checked> Windows notifications when something needs you</label>
             <p class="hint" id="nt-msg" role="status"></p>
           </div>
           <div class="card form" id="as-card">
             <h3>Start with Windows</h3>
             <p class="tl">In short: after a restart, DreamSuite opens by itself when you sign in, and a PC runner you left on starts again.</p>
             <p class="hint">It starts at sign-in, not before: a computer that restarts and waits at the sign-in screen does not run it until someone signs in. Your screen lock and the key vault stay shut until you open them; checks, the runner and the line keep going behind them.</p>
-            <label class="switch"><input type="checkbox" id="as-on"> Start DreamSuite when I sign in</label>
+            <label class="switch"><input type="checkbox" role="switch" id="as-on"> Start DreamSuite when I sign in</label>
             <p class="hint" id="as-msg" role="status"></p>
           </div>
           <div class="card form" id="mv-card">
@@ -1172,11 +1171,11 @@
           <div class="card form" id="rn-card">
             <h3>Your PC as the gate's runner</h3>
             <p class="tl">In short: the Mission's gate runs on this PC for free instead of GitHub's paid machines. Private repositories only.</p>
-            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder), the way the Tower runs Shadows of the Corn's gate. It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Your GITHUB_TOKEN needs Administration and Variables (write) on the repository. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
+            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder), the way the Tower runs Shadows of the Corn's gate. It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
+            <div class="rn-todo" id="rn-todo" role="status" hidden><p><strong>To do:</strong> <span id="rn-todo-t"></span></p><button type="button" class="go" id="rn-todo-open">Remove the setup permissions</button></div>
             <p><span class="pill" id="rn-state" data-state="busy">Checking</span> <span class="hint" id="rn-repo"></span></p>
             <div class="sp-prog" id="rn-prog" hidden><progress id="rn-bar"></progress><span class="hint" id="rn-step" aria-live="polite"></span></div>
             <div class="lk-acts">
-              <label>2FA Auth Code <input id="rn-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
               <button type="button" class="go" id="rn-setup">Set up the runner</button>
               <button type="button" id="rn-start" hidden>Start taking jobs</button>
               <button type="button" class="ghost" id="rn-stop" hidden>Stop</button>
@@ -1200,7 +1199,7 @@
           <div class="card form">
             <img class="set-pic set-pic--bot" src="bot/wave.webp" alt="" width="104" height="104">
             <h3>The helper robot</h3>
-            <label class="switch"><input type="checkbox" id="set-bot-sound" checked> His beeps and warbles</label>
+            <label class="switch"><input type="checkbox" role="switch" id="set-bot-sound" checked> His beeps and warbles</label>
             <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
             <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
             <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
@@ -1211,10 +1210,10 @@
             <h3>3D and VR</h3>
             <p class="tl novr-only">VR is off on this computer, so its screens and buttons are hidden; they still update with every release. <button type="button" class="go" id="vr-add">Add VR</button></p>
             <p class="tl vr-only">VR is on. <button type="button" class="ghost" id="vr-off">Turn VR off</button> (hides the headset screens again; nothing is deleted)</p>
-            <label class="switch"><input type="checkbox" id="set-3d" checked> 3D views on the charts</label>
+            <label class="switch"><input type="checkbox" role="switch" id="set-3d" checked> 3D views on the charts</label>
             <p class="hint">On: every chart opens in 3D (the Play tester's walls, the Logic map's cloud, and Gate health, Releases and This machine as 3D columns). Each chart keeps its own 3D / Flat switch, and the flat view always has the exact numbers. Off: every chart opens flat.</p>
             <div class="vr-only">
-            <label class="switch"><input type="checkbox" id="set-vr"> VR mode</label>
+            <label class="switch"><input type="checkbox" role="switch" id="set-vr"> VR mode</label>
             <p class="tl">In short: a headset layout for Meta Quest 3 through Windows Mixed Reality Link.</p>
             <p class="hint">For a Meta Quest 3 showing this computer through Windows Mixed Reality Link, whose virtual screens Windows treats as real screens. On: bigger text and buttons for reading in the headset, charts open in 3D (drag to spin them with the mouse or the controller's pointer), and <strong>Spread to screens</strong> sends Gate health, the Logic map and the Play tester to a screen each. Off: the normal desk layout.</p>
             <div class="row"><button type="button" class="ghost" id="vr-spread" hidden>Spread to screens</button></div>
@@ -1304,6 +1303,36 @@
       <div class="about__actions"><button type="submit" class="bad">Uninstall</button><button type="button" class="ghost" id="un-close">Cancel</button></div>
     </form>
     <p class="hint">You can also uninstall from Windows Settings, Apps: it asks the same two questions. Updates never remove anything.</p>
+  </dialog>
+  <!-- The runner's setup key, before and after (Goliath, 2026-12-15: "inform the user once it is setup they should remove
+       the settings that are not needed so we don't have a security hole ... require them to acknowledge"; "If it is
+       needed in the future then have another reminder popup as a TO DO"). -->
+  <dialog class="about vault" id="rn-prep" aria-labelledby="rn-prep-h">
+    <div class="about__head"><h2 id="rn-prep-h">First: a short-lived setup key</h2></div>
+    <p class="hint">Setting up the runner asks GitHub for a one-hour registration token (that needs Administration) and saves one Actions variable (that needs Variables). Your everyday key should not carry those, so use a key just for this, then take it away.</p>
+    <ol class="wiz__how">
+      <li>On github.com: your picture, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.</li>
+      <li>Name it DreamSuite runner setup. Expiration: 7 days. Repository access: Only select repositories, then this Mission's repository only.</li>
+      <li>Repository permissions, each Read and write: Contents, Pull requests, Workflows, Administration and Variables.</li>
+      <li>Generate it and copy it. In DreamSuite: Security, Add a key, GITHUB_TOKEN, paste it with a 2FA Auth Code. It replaces your everyday key for now.</li>
+      <li>Back here: type a fresh 2FA Auth Code below and press I saved the setup key: set it up.</li>
+    </ol>
+    <label class="rn-prep__code">2FA Auth Code<input id="rn-prep-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+    <p class="error" id="rn-prep-err" role="alert" hidden></p>
+    <div class="about__actions"><button type="button" class="go" id="rn-prep-go">I saved the setup key: set it up</button><button type="button" class="ghost" id="rn-prep-gh">Open GitHub's token page</button><button type="button" class="ghost" id="rn-prep-close">Not now</button></div>
+  </dialog>
+  <dialog class="about vault" id="rn-clean" aria-labelledby="rn-clean-h">
+    <div class="about__head"><h2 id="rn-clean-h">Now take the setup permissions away</h2></div>
+    <p class="hint">The runner is set up and keeps its own sign-in from here. The setup key can still change this repository's settings, so remove it now. Nothing else needs Administration or Variables until you set a runner up again.</p>
+    <ol class="wiz__how">
+      <li>In DreamSuite: Security, Add a key, GITHUB_TOKEN. Paste your everyday key (Contents, Pull requests and Workflows only, no Administration) with a 2FA Auth Code. It replaces the setup key in the vault.</li>
+      <li>On github.com: Settings, Developer settings, Personal access tokens, Fine-grained tokens. Open DreamSuite runner setup and press Delete.</li>
+    </ol>
+    <form class="form" id="rn-clean-form">
+      <label class="check"><input type="checkbox" id="rn-clean-ok" required> I put my everyday key back and deleted the setup key on GitHub</label>
+      <div class="about__actions"><button type="submit" class="go" id="rn-clean-done" disabled>Done, I removed them</button><button type="button" class="ghost" id="rn-clean-gh">Open my GitHub tokens</button><button type="button" class="ghost" id="rn-clean-later">Remind me later</button></div>
+    </form>
+    <p class="hint">Until you confirm, the runner card keeps this as a to do and the app reminds you each time it starts.</p>
   </dialog>
   <!-- Connect, Disconnect or Reconnect, step by step with the helper robot (Goliath, 2026-12-12): the steps, then
        "restart it", then Confirm, which runs Test connection. -->

@@ -5,15 +5,15 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-15",
-  "codename": "next",
+  "codename": "Launch Day",
   "base": "9d1477b4352fd1cf71c15d407e3f4ec2f23312a4",
   "sections": {
-   "Summary": "The kit now comes from Shadows of the Corn's main (carrier AN) instead of the fix branch; its files are byte for byte the same.",
-   "What's new": "- Nothing yet.",
-   "Changes to earlier features": "- Harness Kit 2.17.1 re-synced from SOTC main 5caa8709a (carrier AN, which carried #1162); every file's SHA-256 unchanged, only the source commit in KIT-SOURCE.json.",
-   "How it was validated": "- tools/sync-kit.mjs from a sparse checkout of main: 295 files, diff limited to KIT-SOURCE.json's commit and date; manifest tests pass.",
-   "Quality check": "- Nothing yet.",
-   "Known issues": "- Goliath's Windows walk of the 0.1.79 setup wizard, GitHub settings and finish page is still to come."
+   "Summary": "DreamSuite Harness Studio 1.0.0: the first full release. Goliath's clean Windows install of 0.1.79 went through the whole setup wizard to \"You are all set\", and he called it: \"Go live with v1.\" This release also takes the fixes from his first Mission run.",
+   "What's new": "- Version 1.0.0. Releases with a name (1.0.0) are kept; numbered builds after it are 1.0.<build> and the newest two are kept.\n- Missions, Stack: when the files now name a new version (for example Node.js 24) or a new catalogue item, a notice says so with a Pin it on the card button (your 2FA Auth Code still decides).\n- The PC runner's setup uses a short-lived GitHub key with Administration and Variables. Set up first shows how to make it; once the runner is set up, a popup asks you to put your everyday key back and delete the setup key, and to tick that you did. Until then it is a to do on the runner card and a reminder each time the app starts.\n- Every switch in the app is one button: press it and it saves, green with On when on. Phone approvals and Line status while locked take the 2FA Auth Code from the box first, then the switch saves at once.",
+   "Changes to earlier features": "- A Mission's own copy of the stack check and its allowed list now follows the app's catalogue every time the Missions list is read, so a Mission made by an older build is never failed for tech the catalogue has (Rust was failing on one).\n- Connect's Test for an AI helper counts the bridge's own tools: it said \"expected 2 tools, got 8\" although the connection was fine.\n- The setup wizard's AI helpers page waits for at least one helper to be connected (a Skip button says what you give up), so a Mission's helper can push and open pull requests.\n- Each Mission's start text and AGENTS.md tell the helper what to say when it has no dreamsuite-keys tool (\"In DreamSuite open Agents, press Connect for me, then restart me\") and never to push another way.\n- When every other start-up step is done, Samantha points at Approve start-up.\n- The PC runner's GitHub refusals (Administration, Variables) say exactly which permissions the GitHub key needs and how to replace it, with a short-lived key used only for the runner setup; the manual's GITHUB_TOKEN steps say the same.\n- The runner card's progress bar stops once setup ends (it kept sliding after \"taking jobs\").\n- Security, Agent keys: each setting in its own ruled section, words full width.\n- Harness Kit 2.17.1 re-synced from SOTC main 5caa8709a (carrier AN); every file's SHA-256 unchanged.",
+   "How it was validated": "- npm test: briefing, starters and demo packs, code docs, the screen test with the keyboard sweep and axe, the lessons test, the wizard test (5 walks) and 220 Rust tests, including a stale allowed list brought up to date once and a Mission without a stack check left alone.\n- The Agent keys page drawn in Chromium with sample data, before and after.",
+   "Quality check": "- The refresh writes only a file whose text differs, never through a link, and never touches the card: a pin stays the owner's call.\n- Switches that need a code refuse without one and show what the app holds, never an unsaved flip.",
+   "Known issues": "- Windows builds are not signed yet (SignPath Foundation is the plan), so SmartScreen may warn."
   }
  },
  {

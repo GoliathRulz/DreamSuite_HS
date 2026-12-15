@@ -2521,11 +2521,51 @@
     if (!$('rn-card')) return;
     if (listen) listen('runner-progress', (e) => { $('rn-prog').hidden = false; $('rn-step').textContent = String(e.payload || ''); });
     const err = (x) => { $('rn-err').textContent = x ? String(x) : ''; $('rn-err').hidden = !x; };
-    $('rn-setup').addEventListener('click', async () => {
-      err(''); const b = $('rn-setup'); b.disabled = true; $('rn-prog').hidden = false; $('rn-step').textContent = 'Starting';
-      try { const m = await invoke('runner_setup', { code: $('rn-code').value.trim() }); $('rn-step').textContent = m; $('rn-code').value = ''; if (window.Bot) window.Bot.come('cheer', 'Your PC is the gate\'s runner now. GitHub minutes saved.', { kind: 'install', always: true }); }
-      catch (x) { err(x); } finally { b.disabled = false; rnLoad(); }
+    // THE SETUP KEY, BEFORE AND AFTER (Goliath, 2026-12-15): Set up first shows how to make a short-lived key with
+    // Administration and Variables; once the runner is set up, a popup asks the owner to put the everyday key back and
+    // delete the setup key, and needs a tick to close as done. Until then it stays a to do on the card (localStorage
+    // ds.runner.clean, the repository and when) and pops up once each time the app starts.
+    const CLEAN = 'ds.runner.clean';
+    const cleanDue = () => { try { return JSON.parse(localStorage.getItem(CLEAN) || 'null'); } catch (e) { return null; } };
+    // Shows or hides the card's to-do line for removing the setup permissions.
+    const cleanTodo = () => {
+      const due = cleanDue();
+      $('rn-todo').hidden = !due;
+      if (due) $('rn-todo-t').textContent = 'take the runner setup permissions (Administration, Variables) away again' + (due.repo ? ' for ' + due.repo : '') + ': put your everyday key back and delete the setup key on GitHub.';
+    };
+    // Opens the after-setup popup with its tick cleared.
+    const cleanOpen = () => { $('rn-clean-ok').checked = false; $('rn-clean-done').disabled = true; $('rn-clean').showModal(); };
+    $('rn-clean-ok').addEventListener('change', () => { $('rn-clean-done').disabled = !$('rn-clean-ok').checked; });
+    $('rn-clean-form').addEventListener('submit', (e) => {
+      e.preventDefault(); if (!$('rn-clean-ok').checked) return;
+      try { localStorage.removeItem(CLEAN); } catch (x) { /* nothing kept */ }
+      $('rn-clean').close(); cleanTodo();
+      if (window.Bot) window.Bot.come('thumb', 'Setup permissions taken away. Your everyday key is back.', { always: true });
     });
+    $('rn-clean-later').addEventListener('click', () => { $('rn-clean').close(); cleanTodo(); });
+    $('rn-clean-gh').addEventListener('click', () => invoke('setup_fix_open', { which: 'github-tokens' }).catch((x) => err(x)));
+    $('rn-todo-open').addEventListener('click', cleanOpen);
+    $('rn-prep-gh').addEventListener('click', () => invoke('setup_fix_open', { which: 'github-tokens' }).catch((x) => err(x)));
+    $('rn-prep-close').addEventListener('click', () => $('rn-prep').close());
+    $('rn-prep-go').addEventListener('click', () => {
+      const c = $('rn-prep-code').value.trim(); $('rn-prep-code').value = '';
+      if (!/^[0-9]{6}$/.test(c)) { $('rn-prep-err').textContent = 'Type a fresh 6-digit 2FA Auth Code first.'; $('rn-prep-err').hidden = false; $('rn-prep-code').focus(); return; }
+      $('rn-prep-err').hidden = true; $('rn-prep').close(); runSetup(c);
+    });
+    cleanTodo();
+    if (cleanDue()) setTimeout(() => { if (!document.querySelector('dialog[open]')) cleanOpen(); }, 4000);
+    $('rn-setup').addEventListener('click', () => { err(''); $('rn-prep-err').hidden = true; $('rn-prep').showModal(); $('rn-prep-code').focus(); });
+    // Runs the runner setup with the typed code; on success the setup permissions become a to do and the popup opens.
+    async function runSetup(code) {
+      err(''); const b = $('rn-setup'); b.disabled = true; $('rn-prog').hidden = false; $('rn-bar').hidden = false; $('rn-step').textContent = 'Starting';
+      try {
+        const m = await invoke('runner_setup', { code }); $('rn-step').textContent = m;
+        try { localStorage.setItem(CLEAN, JSON.stringify({ repo: ($('rn-repo').textContent.match(/For ([^ ]+?)\./) || [])[1] || '', at: Date.now() })); } catch (x) { /* shown this time only */ }
+        cleanTodo(); cleanOpen();
+        if (window.Bot) window.Bot.come('cheer', 'Your PC is the gate\'s runner now. One more step: take the setup permissions away.', { kind: 'install', always: true });
+      }
+      catch (x) { err(x); } finally { b.disabled = false; $('rn-bar').hidden = true; rnLoad(); }
+    }
     $('rn-start').addEventListener('click', async () => { err(''); try { await invoke('runner_start'); } catch (x) { err(x); } rnLoad(); });
     $('rn-stop').addEventListener('click', async () => { err(''); try { await invoke('runner_stop'); } catch (x) { err(x); } rnLoad(); });
     document.addEventListener('linetab', (e) => { if (e.detail === 'settings') rnLoad(); });
@@ -3393,8 +3433,8 @@
         p.append(name + ' is paused after three refusals in a row. ', b);
         return p;
       }));
-      if (document.activeElement !== $('relay-on')) $('relay-on').checked = !!kv.relay;
-      if (document.activeElement !== $('line-on')) $('line-on').checked = !!kv.line_locked;
+      if (!$('relay-on').disabled) $('relay-on').checked = !!kv.relay;
+      if (!$('line-on').disabled) $('line-on').checked = !!kv.line_locked;
       if (kv.mail && !$('km-from').value) { $('km-from').value = kv.mail[0]; $('km-to').value = kv.mail[1]; }
       const rows = kv.audit;
       const [a, b] = pager($('sec-keys-pg'), rows.length, keyPg, keys, 'requests');
@@ -3406,20 +3446,25 @@
         return row(when(r.at), r.agent, act, c, r.detail);
       }) : [row('No agent has asked yet.', '', '', '', '')]));
     }
-    // PHONE APPROVALS: on or off, with a fresh code (lib.rs relay_set).
-    $('sec-relay').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const say = $('relay-say');
-      try { const on = await invoke('relay_set', { on: $('relay-on').checked, code: $('relay-code').value }); say.textContent = on ? 'On: agents can carry your code for one request.' : 'Off: every approval waits for you here.'; $('relay-code').value = ''; }
-      catch (err) { say.textContent = String(err); }
-    });
-    // LINE STATUS WHILE LOCKED: on or off, with a fresh code (lib.rs line_lock_set).
-    $('sec-line').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const say = $('line-say');
-      try { const on = await invoke('line_lock_set', { on: $('line-on').checked, code: $('line-code').value }); say.textContent = on ? 'On: agents can read the line while the screen is locked.' : 'Off: agents read the line only while the app is unlocked.'; $('line-code').value = ''; }
-      catch (err) { say.textContent = String(err); }
-    });
+    // A switch that takes a fresh code (Goliath, 2026-12-15: "the code should be first and it should be a button you push
+    // to turn it on and it automatically saves"): the code box comes first; pressing the switch saves at once with that
+    // code, and the switch shows what the app holds, never a flip that was not saved.
+    const codeSwitch = (box, codeId, sayId, cmd, onText, offText) => {
+      $(box).addEventListener('submit', (e) => e.preventDefault());
+      const sw = box === 'sec-relay' ? $('relay-on') : $('line-on');
+      sw.addEventListener('change', async () => {
+        const want = sw.checked; sw.checked = !want;
+        const say = $(sayId); const code = $(codeId).value.trim(); $(codeId).value = '';
+        if (!/^[0-9]{6}$/.test(code)) { say.textContent = 'Type a fresh 6-digit 2FA Auth Code in the box first, then press the switch.'; $(codeId).focus(); return; }
+        sw.disabled = true; say.textContent = 'Saving...';
+        try { const on = await invoke(cmd, { on: want, code }); sw.checked = !!on; say.textContent = on ? onText : offText; }
+        catch (err) { say.textContent = String(err); }
+        finally { sw.disabled = false; }
+      });
+    };
+    // PHONE APPROVALS (lib.rs relay_set) and LINE STATUS WHILE LOCKED (lib.rs line_lock_set), each with a fresh code.
+    codeSwitch('sec-relay', 'relay-code', 'relay-say', 'relay_set', 'On: agents can carry your code for one request.', 'Off: every approval waits for you here.');
+    codeSwitch('sec-line', 'line-code', 'line-say', 'line_lock_set', 'On: agents can read the line while the screen is locked.', 'Off: agents read the line only while the app is unlocked.');
     // 2FA ACTION RECORD: saved as a CSV where the owner picks, with a fresh code (lib.rs code_record_export).
     $('sec-rec').addEventListener('submit', async (e) => {
       e.preventDefault();

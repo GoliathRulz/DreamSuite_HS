@@ -7,7 +7,9 @@ This mission was started by DreamSuite Harness Studio. These rules hold from the
    set-up in DreamSuite, do start-up work only. Replace each `<!-- FILL: ... -->` marker with real content; never leave
    a placeholder, never invent facts. Ask the owner when you do not know.
 2. **Security beats speed.** No secrets in the repository, logs, comments, tests or chat. Keys live only in the
-   DreamSuite vault; name them in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), never their values. Use a key only through DreamSuite's `dreamsuite-keys` tools, which ask the owner each time.
+   DreamSuite vault; name them in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), never their values. Use a key only through DreamSuite's `dreamsuite-keys` tools, which ask the owner each time. If you have no
+   `dreamsuite-keys` tool, stop and tell the owner: "In DreamSuite open Agents, press Connect for me, then restart me."
+   Never push or deploy another way.
    Anything that widens what the project can reach (a new host, port, permission or dependency) gets a threat model
    row in the same change. Never loosen or skip a check without the owner's approval.
 3. **Repository.** One GitHub repository: {{REPO_URL}}. `main` is protected; every change goes on its own branch and

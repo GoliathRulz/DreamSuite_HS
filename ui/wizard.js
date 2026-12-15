@@ -305,8 +305,19 @@
     };
     found.forEach((a) => { const li = el('li', 'wiz__agent'); rowFor(a, li); ul.append(li); });
     if (found.length) body.append(ul, el('p', 'hint', 'Each Connect takes its own fresh 2FA Auth Code. Restart a helper after connecting it so it sees DreamSuite.'), out);
-    const next = btn('Next: Put it on GitHub', 'go', () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); });
-    const row = el('div', 'about__actions'); row.append(next); body.append(row);
+    const go = () => { agentsSeen = true; try { localStorage.setItem('ds.wiz.agents', '1'); } catch (e) { /* kept for this run */ } show(); };
+    const next = btn('Next: Put it on GitHub', 'go', go);
+    const row = el('div', 'about__actions'); row.append(next);
+    // A helper that is found but not connected cannot push or open a pull request for a Mission (Goliath, 2026-12-15:
+    // "automate this process for the users ... on project setup"), so Next waits for one Connect; skipping says why.
+    if (found.length && !found.some((a) => a.status === 'on')) {
+      next.disabled = true;
+      const hint = el('p', 'hint', 'Connect at least one helper to go on: without it, your helper cannot push code or open a pull request for your Mission.');
+      const skip = btn('Skip: I will connect one later from Agents', 'ghost', go);
+      row.append(skip); body.append(hint);
+      const watch = setInterval(() => { if (!next.isConnected) { clearInterval(watch); return; } if (found.some((a) => a.status === 'on')) { next.disabled = false; hint.remove(); skip.remove(); clearInterval(watch); } }, 500);
+    }
+    body.append(row);
   }
 
   // One numbered part of a GitHub page. Only the part to do now is open (Goliath, 2026-12-14: "This screen either

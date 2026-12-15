@@ -685,6 +685,8 @@ fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(), String> {
         // Pre-filled per GitHub's docs (Managing your personal access tokens): name, description and the three
         // repository permissions the first push needs; the owner still picks the repository and presses Generate.
         "github-token" => "https://github.com/settings/personal-access-tokens/new?name=DreamSuite&description=DreamSuite%20Harness%20Studio%3A%20push%20code%2C%20open%20pull%20requests%2C%20update%20workflow%20files&contents=write&pull_requests=write&workflows=write",
+        // The owner's fine-grained token list, to delete the short-lived runner setup key (Goliath, 2026-12-15).
+        "github-tokens" => "https://github.com/settings/personal-access-tokens",
         _ => return Err("unknown page".into()),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("could not open the browser: {e}"))
@@ -801,7 +803,14 @@ async fn missions_list(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -
         // An older setup's own files loose in the projects folder are moved aside first, so the hangar never asks the
         // owner to dock them as a project (missions::tidy_leftovers moves only what is provably the app's).
         if let Ok(ws) = workspace::Workspace::open(&chosen_root(&app)?) { let _ = missions::tidy_leftovers(&ws); }
-        mission_sync(&app)
+        let l = mission_sync(&app)?;
+        // Each mission's copy of the stack check and allowed list follows this app's catalogue (engine::catalogue_refresh),
+        // so a mission made by an older build is never failed for tech the catalogue now has. Best effort: a mission it
+        // cannot write to keeps its old copy and the check says so.
+        if let (Ok(ws), Ok(allowed)) = (workspace::Workspace::open(&chosen_root(&app)?), allowed_tech(&app)) {
+            for m in &l.missions { if let Ok(d) = missions::dir_of(&ws, &m.card.id) { let _ = engine::catalogue_refresh(&d, &allowed); } }
+        }
+        Ok(l)
     }).await.map_err(|e| format!("the missions read stopped: {e}"))?
 }
 
@@ -2575,7 +2584,7 @@ async fn runner_setup_steps(app: &tauri::AppHandle) -> Result<String, String> {
     say("Asking GitHub for a one-hour registration token".into());
     let (st, tv) = runner_api(app, reqwest::Method::POST, &format!("repos/{o}/{r}/actions/runners/registration-token"), None).await?;
     let token = zeroize::Zeroizing::new(tv.get("token").and_then(|t| t.as_str()).unwrap_or("").to_string());
-    if st != 201 || token.is_empty() { return Err(format!("GitHub answered {st} for a registration token: your GITHUB_TOKEN needs Administration (write) on {o}/{r}")); }
+    if st != 201 || token.is_empty() { return Err(format!("GitHub answered {st} for a registration token: your GITHUB_TOKEN needs Administration (write) on {o}/{r}. To fix it: on github.com make a short-lived fine-grained token for only {o}/{r} with Contents, Pull requests, Workflows, Administration and Variables each Read and write, save it in Security, Add a key, GITHUB_TOKEN (it replaces the old one), then press Set it up again. Administration and Variables are used only by this setup: afterwards put your everyday key (no Administration) back and delete the short-lived one on GitHub.")); }
     let host = std::env::var("COMPUTERNAME").unwrap_or_default();
     let args = runner::setup_args(&format!("https://github.com/{o}/{r}"), &runner::runner_name(&host));
     let mut last = String::new();
@@ -2598,7 +2607,7 @@ async fn runner_setup_steps(app: &tauri::AppHandle) -> Result<String, String> {
     let body = serde_json::json!({ "name": "HARNESS_RUNNER", "value": "own" });
     let (st, _) = runner_api(app, reqwest::Method::POST, &format!("repos/{o}/{r}/actions/variables"), Some(body.clone())).await?;
     if st == 409 { let (st2, _) = runner_api(app, reqwest::Method::PATCH, &format!("repos/{o}/{r}/actions/variables/HARNESS_RUNNER"), Some(body)).await?; if st2 != 204 { return Err(format!("GitHub answered {st2} setting HARNESS_RUNNER")); } }
-    else if st != 201 { return Err(format!("GitHub answered {st} setting HARNESS_RUNNER: your GITHUB_TOKEN needs Variables (write)")); }
+    else if st != 201 { return Err(format!("GitHub answered {st} setting HARNESS_RUNNER: your GITHUB_TOKEN needs Variables (write). To fix it: on github.com make a short-lived fine-grained token for only {o}/{r} with Contents, Pull requests, Workflows, Administration and Variables each Read and write, save it in Security, Add a key, GITHUB_TOKEN (it replaces the old one), then press Set it up again. Administration and Variables are used only by this setup: afterwards put your everyday key (no Administration) back and delete the short-lived one on GitHub.")); }
     runner_keep(app)?;
     Ok(format!("The runner is set up for {o}/{r} and taking jobs."))
 }

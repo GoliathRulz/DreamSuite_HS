@@ -378,10 +378,13 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
         }
         if got[&1].pointer("/result/serverInfo").is_none() { return Err("Step 3 failed: the MCP handshake gave no server info.".into()); }
         let tools = got[&2].pointer("/result/tools").and_then(|t| t.as_array()).map(|a| a.len()).unwrap_or(0);
-        if tools != 2 { return Err(format!("Step 4 failed: expected 2 tools, got {tools}.")); }
+        // The bridge's own tool list is the measure, so a new tool never fails the test (it said "expected 2 tools, got
+        // 8" once the bridge grew past its first two; Goliath, 2026-12-15).
+        let want = crate::keyhand::tools_json()["tools"].as_array().map(|a| a.len()).unwrap_or(0);
+        if tools != want { return Err(format!("Step 4 failed: expected {want} tools, got {tools}.")); }
         let said = got[&3].pointer("/result/content/0/text").and_then(|t| t.as_str()).unwrap_or("");
         if let Some(i) = said.find(crate::keyhand::NOT_RUNNING) { return Err(format!("Step 5 failed: {}", said[i..].trim())); }
-        Ok(format!("Test confirmed, operational: the {} entry starts this app, the MCP handshake works, both tools are there and this app answered.", agent.title()))
+        Ok(format!("Test confirmed, operational: the {} entry starts this app, the MCP handshake works, all its tools are there and this app answered.", agent.title()))
     };
     let res = r();
     drop(input);

@@ -335,6 +335,30 @@ pub fn local_serve(node: &Path, ws: &Workspace, set: Option<(&str, u16)>) -> Res
 /// The mission's stack check (engine/stack-check.mjs), written into each mission as .dreamsuite/stack-check.mjs.
 pub const STACK_CHECK: &str = include_str!("../engine/stack-check.mjs");
 
+/// The allowed list file the stack check reads, as DreamSuite writes it: the catalogue plus approved tech.
+fn catalogue_text(allowed: &[String]) -> Result<String, String> {
+    let cat = serde_json::json!({ "allowed": allowed, "note": "Written by DreamSuite from its catalogue and approved new tech. Change it in the app, not here." });
+    Ok(serde_json::to_string_pretty(&cat).map_err(|e| e.to_string())? + "\n")
+}
+
+/// Brings a mission's own copy of the stack check and its allowed list up to this app's, when the mission already has
+/// the stack check (Goliath, 2026-12-15, "automate this process for the users": a mission made by an older build kept
+/// an allowed list without Rust, so check:stack failed on Rust although the catalogue has it). It runs nothing, never
+/// touches the card (a pin stays the owner's call) and writes only a file whose text differs, never through a link.
+/// Returns the files it changed.
+pub fn catalogue_refresh(dir: &Path, allowed: &[String]) -> Result<Vec<String>, String> {
+    let mut did = vec![];
+    if !crate::under_no_link(dir, &[".dreamsuite", "stack-check.mjs"])?.is_file() { return Ok(did); }
+    let want = [("stack-check.mjs", STACK_CHECK.to_string()), ("catalogue.json", catalogue_text(allowed)?)];
+    for (name, text) in want {
+        let f = crate::under_no_link(dir, &[".dreamsuite", name])?;
+        if std::fs::read_to_string(&f).map(|t| t.replace("\r\n", "\n") == text).unwrap_or(false) { continue; }
+        crate::write_no_link(dir, &format!(".dreamsuite/{name}"), text.as_bytes())?;
+        did.push(format!(".dreamsuite/{name}"));
+    }
+    Ok(did)
+}
+
 /// Writes the stack check and the allowed list (the catalogue plus approved tech) into the mission's .dreamsuite
 /// folder, then has the check add itself as check:stack to the project's package.json and harness.config.json, when
 /// those exist. Returns the files it changed. Writes only inside the mission folder.
@@ -342,8 +366,7 @@ pub fn stack_check_install(node: &Path, dir: &Path, allowed: &[String]) -> Resul
     let cd = dir.join(".dreamsuite");
     std::fs::create_dir_all(&cd).map_err(|e| format!("cannot make .dreamsuite: {e}"))?;
     std::fs::write(cd.join("stack-check.mjs"), STACK_CHECK).map_err(|e| format!("cannot write the stack check: {e}"))?;
-    let cat = serde_json::json!({ "allowed": allowed, "note": "Written by DreamSuite from its catalogue and approved new tech. Change it in the app, not here." });
-    std::fs::write(cd.join("catalogue.json"), serde_json::to_string_pretty(&cat).map_err(|e| e.to_string())? + "\n").map_err(|e| format!("cannot write the catalogue list: {e}"))?;
+    std::fs::write(cd.join("catalogue.json"), catalogue_text(allowed)?).map_err(|e| format!("cannot write the catalogue list: {e}"))?;
     let out = run(node, &[".dreamsuite/stack-check.mjs".as_ref(), "--install".as_ref()], dir)?;
     let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or("the stack check gave no answer")?;
     let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("the stack check's answer could not be read: {e}"))?;
@@ -808,6 +831,17 @@ mod tests {
         stack_check_install(&node, &d, &more).unwrap();
         let (ok, out) = check(&d);
         assert!(!ok && out.contains("is not on the mission card"), "{out}");
+        // An older build's allowed list (no Rust) and stack check are brought up to this app's by the refresh, once.
+        std::fs::write(d.join(".dreamsuite/catalogue.json"), "{\"allowed\": [\"node\"]}\n").unwrap();
+        std::fs::write(d.join(".dreamsuite/stack-check.mjs"), "// old\n").unwrap();
+        assert_eq!(catalogue_refresh(&d, &allowed).unwrap(), vec![".dreamsuite/stack-check.mjs", ".dreamsuite/catalogue.json"]);
+        assert!(catalogue_refresh(&d, &allowed).unwrap().is_empty(), "a second refresh changes nothing");
+        assert!(std::fs::read_to_string(d.join(".dreamsuite/catalogue.json")).unwrap().contains("\"rust\""));
+        // A mission without the stack check gets nothing written.
+        let bare = std::env::temp_dir().join(format!("ds-bare-{}", std::process::id()));
+        std::fs::create_dir_all(&bare).unwrap();
+        assert!(catalogue_refresh(&bare, &allowed).unwrap().is_empty() && !bare.join(".dreamsuite").exists());
+        let _ = std::fs::remove_dir_all(&bare);
         let _ = std::fs::remove_dir_all(&d);
     }
 

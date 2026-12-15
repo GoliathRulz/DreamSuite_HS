@@ -119,7 +119,7 @@
       + 'Its folder on my computer: ' + (m.dir || 'shown on its bay in DreamSuite') + '\n'
       + (m.repo ? 'Its GitHub repository: https://github.com/' + m.repo + '\n' : '')
       + 'Before any work, read its CLAUDE.md (or AGENTS.md) and docs/STARTUP.md, and follow every rule in them.\n'
-      + 'Never ask me for a key or a password, and never put one in a file or a chat. When a step needs a key (push a branch, open a pull request, report a run, deploy), use the dreamsuite-keys tool: I approve it in DreamSuite with my 2FA Auth Code.\n'
+      + 'Never ask me for a key or a password, and never put one in a file or a chat. When a step needs a key (push a branch, open a pull request, report a run, deploy), use the dreamsuite-keys tool: I approve it in DreamSuite with my 2FA Auth Code. If you have no dreamsuite-keys tool, stop and tell me: "In DreamSuite open Agents, press Connect for me, then restart me." Never push another way.\n'
       + 'If the work needs a new Mission, ask with request_mission; I approve that with a code too.';
   }
   // The robot's guide to starting Claude on a mission: two things to copy, then where to paste them.
@@ -165,6 +165,7 @@
     const next = steps.find((x) => !x.done);
     if (l.missions.length && !l.legacy) {
       if (!next) say('cheer', m.name + ' is launched: every start-up step is done and approved.');
+      else if (ready && next.id === 'approved') say('wrench', 'Every start-up step of ' + m.name + ' is done. Your turn: type a 2FA Auth Code and press Approve start-up, just below the checklist.');
       else say('wrench', m.name + ' is at start-up step ' + (steps.indexOf(next) + 1) + ' of ' + steps.length + ': ' + next.title + '. ' + next.why);
     }
   }
@@ -197,12 +198,27 @@
     fillList($('mi-stack-card'), v.stack.map((i) => stackLine(i.name, i.version, i.source, false)), 'Nothing yet. Use what was found, or pick a starting shape.');
     fillList($('mi-stack-found'), v.found.map((f) => stackLine(f.name, f.version, 'found in ' + f.found_in, !f.catalogue)), 'Its files name nothing yet (no package.json, Cargo.toml, requirements.txt, go.mod, Dockerfile or render.yaml).');
     $('mi-use-found').hidden = !v.found.some((f) => f.catalogue);
+    const drift = stackDrift(v);
+    $('mi-drift').hidden = !drift.length;
+    $('mi-drift-t').textContent = drift.length ? 'The files changed since the card was saved: ' + drift.join('; ') + '. The stack check fails until the card matches. Pin it on the card (it takes your 2FA Auth Code), or change the files back.' : '';
     const sel = $('mi-shape'); const keep = sel.value;
     sel.textContent = '';
     v.shapes.forEach((sh) => { const o = el('option', '', sh.title); o.value = sh.id; sel.append(o); });
     sel.value = v.shapes.some((sh) => sh.id === keep) ? keep : (v.shape || v.suggest);
     shapeWhat();
     $('mi-stack-change').hidden = true; $('mi-stack-msg').textContent = '';
+  }
+  // What the files now name that the card does not hold as saved (a new version, or a new catalogue item), one line each,
+  // so the owner can pin it with one button (Goliath, 2026-12-15: "automate this process for the users").
+  function stackDrift(v) {
+    if (!v.stack.length) return [];
+    const out = [];
+    v.found.filter((f) => f.catalogue).forEach((f) => {
+      const c = v.stack.find((x) => x.id === f.id);
+      if (!c) out.push(f.name + ' is new in ' + f.found_in);
+      else if (c.version && f.version && c.version !== f.version) out.push(f.name + ' is ' + f.version + ' in ' + f.found_in + ', ' + c.version + ' on the card');
+    });
+    return out;
   }
   // Says what the picked shape is for and what it holds.
   function shapeWhat() {
@@ -343,6 +359,7 @@
     });
     $('mi-use-shape').addEventListener('click', () => preview($('mi-shape').value));
     $('mi-use-found').addEventListener('click', () => preview('found'));
+    $('mi-drift-pin').addEventListener('click', () => preview('found'));
     $('mi-stack-cancel').addEventListener('click', () => { $('mi-stack-change').hidden = true; });
     $('mi-stack-form').addEventListener('submit', saveStack);
     $('mi-train').addEventListener('click', () => { if (window.SamStage && window.SamStage.train) window.SamStage.train('m-mtrain'); });
