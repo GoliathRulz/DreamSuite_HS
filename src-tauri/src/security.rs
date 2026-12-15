@@ -369,7 +369,7 @@ mod tests {
             }
         }
         let mut hits = Vec::new();
-        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit"), &mut hits);
+        walk(&std::path::Path::new(crate::SRC_TAURI).join("..").join("kit"), &mut hits);
         assert!(hits.is_empty(), "kit lines the push scan would hold: {hits:?}");
     }
 }

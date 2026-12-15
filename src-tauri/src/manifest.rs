@@ -166,7 +166,7 @@ mod tests {
     /// records it, and nothing else in the folder. A changed or added file fails until it is checked and recorded.
     #[test]
     fn vendored_three_is_the_recorded_release() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("ui").join("vendor").join("three");
+        let dir = Path::new(crate::SRC_TAURI).join("..").join("ui").join("vendor").join("three");
         let rec: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
         let want = rec["sha256"].as_object().unwrap();
         for (name, sha) in want { assert_eq!(sha256_file(&dir.join(name)).unwrap(), sha.as_str().unwrap(), "{name} is not the recorded three.js file"); }
@@ -247,7 +247,7 @@ mod tests {
             "ui/help.html changed after Samantha's voice was recorded: run node tools/samantha-voice.mjs --models <folder>"
         );
         // Every clip it names is in the folder.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/voice");
+        let dir = std::path::Path::new(crate::SRC_TAURI).join("../ui/voice");
         for name in lines.split('"').filter(|t| t.ends_with(".ogg")) {
             assert!(dir.join(name).is_file(), "ui/voice/{name} is missing");
         }

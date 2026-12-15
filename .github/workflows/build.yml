@@ -68,7 +68,7 @@ jobs:
       # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
       # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
       # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --workspace --manifest-path src-tauri/Cargo.toml
       # Every build gets its own version, major.minor.<run number>, so the installer replaces an older install instead of
       # stopping at "already installed" (Goliath, 2026-12-11: a same-version reinstall left the old app in place). A
       # named release (the version input, such as 1.0.0 for "Go live with v1", Goliath 2026-12-15) uses that version; it
@@ -201,7 +201,7 @@ jobs:
         shell: bash
         run: |
           SPEECH_SRC="$RUNNER_TEMP/speech-src" SPEECH_WAV="$RUNNER_TEMP/samantha-windows.wav" \
-            cargo test --manifest-path src-tauri/Cargo.toml real_engine -- --ignored --nocapture
+            cargo test --workspace --manifest-path src-tauri/Cargo.toml real_engine -- --ignored --nocapture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (node24)
         with:
           name: samantha-windows-line

@@ -152,7 +152,7 @@ fn enrol_for(b32: &str, account: &str, recovery: Vec<String>) -> Result<Enrol, S
 }
 
 /// Stretches the passphrase with Argon2id into the 32-byte key that seals the vault.
-pub(crate) fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
+pub fn derive(pass: &str, salt: &[u8; 16], kdf: Kdf) -> Result<Zeroizing<[u8; 32]>, String> {
     let params = Params::new(kdf.m_kib, kdf.t, kdf.p, Some(32)).map_err(|e| format!("vault settings: {e}"))?;
     let mut out = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
@@ -174,7 +174,7 @@ fn random<const N: usize>() -> Result<[u8; N], String> {
 }
 
 /// True when a key name is safe: capital letters, digits and underscores only.
-pub(crate) fn valid_name(n: &str) -> bool {
+pub fn valid_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 64 && n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
         && !n.starts_with(|c: char| c.is_ascii_digit())
 }

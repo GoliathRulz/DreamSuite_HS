@@ -302,7 +302,7 @@ fn git(project: &Path, args: &[&str]) -> Result<String, String> {
 
 /// One child: its environment emptied except the plain variables a program needs, plus `env` for this run only.
 /// Returns the exit code and stdout + stderr (capped), killed after `limit`.
-pub(crate) fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
+pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
     c.env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     for k in crate::engine::KEEP_ENV { if let Some(v) = std::env::var_os(k) { c.env(k, v); } }
     c.env("GIT_TERMINAL_PROMPT", "0");

@@ -8,52 +8,50 @@
 //! admin, updates, security and the rest).
 //! Works with: every module in src-tauri/src, build.rs and capabilities/main.json (the allowed commands), ui/ (the window).
 
-mod admin;
-mod cleanup;
-mod rollback;
-mod runner;
-mod publish;
-mod signkey;
-mod glossary;
+use dreamsuite_core::{under_no_link, write_no_link};
+use dreamsuite_core::admin;
+use dreamsuite_core::cleanup;
+use dreamsuite_core::rollback;
+use dreamsuite_core::runner;
+use dreamsuite_core::publish;
+use dreamsuite_core::signkey;
+use dreamsuite_core::glossary;
 mod a3d;
-mod starters_gen;
-mod health;
-mod security;
-pub mod engine;
-pub mod manifest;
-mod machine;
-mod place;
+use dreamsuite_core::health;
+use dreamsuite_core::security;
+pub use dreamsuite_core::engine;
+pub use dreamsuite_core::manifest;
+use dreamsuite_core::machine;
+use dreamsuite_core::place;
 mod popout;
-mod releases;
-mod rules;
-mod rulenotes;
-mod speech;
-mod totp;
-mod updates;
-mod install;
-mod lock;
-mod vault;
-mod weather;
-mod keyhand;
-mod agentcfg;
-mod uninstall;
-mod quick;
-mod missions;
-mod stack;
-mod tech;
-mod backup;
-mod comms;
-mod initiate;
-mod crew;
-mod rustup;
-mod techwatch;
-mod browser;
-mod watch;
-mod record;
-mod movepc;
-mod desktop_part;
-mod preflight;
-pub mod workspace;
+use dreamsuite_core::releases;
+use dreamsuite_core::rules;
+use dreamsuite_core::rulenotes;
+use dreamsuite_core::speech;
+use dreamsuite_core::updates;
+use dreamsuite_core::install;
+use dreamsuite_core::lock;
+use dreamsuite_core::vault;
+use dreamsuite_core::weather;
+use dreamsuite_core::keyhand;
+use dreamsuite_core::agentcfg;
+use dreamsuite_core::uninstall;
+use dreamsuite_core::quick;
+use dreamsuite_core::missions;
+use dreamsuite_core::stack;
+use dreamsuite_core::tech;
+use dreamsuite_core::backup;
+use dreamsuite_core::comms;
+use dreamsuite_core::initiate;
+use dreamsuite_core::crew;
+use dreamsuite_core::rustup;
+use dreamsuite_core::techwatch;
+use dreamsuite_core::watch;
+use dreamsuite_core::record;
+use dreamsuite_core::movepc;
+use dreamsuite_core::desktop_part;
+use dreamsuite_core::preflight;
+pub use dreamsuite_core::workspace;
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -231,27 +229,6 @@ async fn mission_rules(app: tauri::AppHandle) -> Result<MissionRules, String> {
 
 /// The Mission's Reactor tables file, beside its PROJECT-LESSONS.md.
 fn reactor_file(lessons: &Path) -> PathBuf { lessons.parent().unwrap_or(Path::new(".")).join("harness").join("reactor.json") }
-
-/// A file under a folder the app already checked, refused when any part of the way is a link (the deep check,
-/// 2026-12-14): an agent working in a Mission could otherwise plant a link that sends the app's write outside it.
-pub(crate) fn under_no_link(base: &Path, parts: &[&str]) -> Result<PathBuf, String> {
-    let mut p = base.to_path_buf();
-    for part in parts {
-        p.push(part);
-        if std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
-            return Err(format!("{} is a link, so the app will not write through it", p.display()));
-        }
-    }
-    Ok(p)
-}
-
-/// Writes a file at a slash-separated path under a folder, refusing when the file or any folder on the way is a link.
-pub(crate) fn write_no_link(base: &Path, rel: &str, bytes: &[u8]) -> Result<(), String> {
-    let parts: Vec<&str> = rel.split('/').filter(|x| !x.is_empty()).collect();
-    let f = under_no_link(base, &parts)?;
-    if let Some(parent) = f.parent() { std::fs::create_dir_all(parent).map_err(|e| format!("cannot make {}: {e}", parent.display()))?; }
-    std::fs::write(&f, bytes).map_err(|e| format!("cannot write {rel}: {e}"))
-}
 
 /// Writes the Mission's rule list back, keeping the rest of PROJECT-LESSONS.md word for word, and its checks into the
 /// Mission's Reactor (rules.rs reactor_apply), linted by the kit's own reactor.mjs. A bad table puts both files back.

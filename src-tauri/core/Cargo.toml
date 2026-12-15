@@ -1,0 +1,42 @@
+# The DreamSuite core (core/src/lib.rs): the app's modules without the desktop window, shared by the desktop app and
+# the web edition's Node.js add-on. Same version as the app (keyhand.rs names it to agents).
+[package]
+license = "Apache-2.0"
+name = "dreamsuite-core"
+version = "1.0.0"
+description = "DreamSuite Harness Studio core: vault, missions, kit engine, keys and checks, without the desktop window"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+
+[lib]
+name = "dreamsuite_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+argon2 = "0.6"
+aes-gcm = "0.11"
+hmac = "0.13"
+sha1 = "0.11"
+zeroize = "1"
+getrandom = "0.4"
+base32 = "0.5"
+qrcode = { version = "0.15", default-features = false }
+dunce = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy", "json"] }
+minisign-verify = "0.3"
+base64 = "0.22"
+minisign = "=0.10.0"
+dryoc = { version = "2.1", default-features = false, features = ["std"] }
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+dirs = "7"
+toml_edit = "0.25"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography"] }

@@ -1,0 +1,48 @@
+# DreamSuite web edition with Docker Compose (docs/WEB-EDITION.md, "Install with Docker Compose"): Caddy does HTTPS
+# for your domain (certificates from Let's Encrypt), DreamSuite runs behind it, PostgreSQL 18 beside it. Only Caddy's
+# ports 80 and 443 are open to the internet; the app and the database are on a private network.
+# Put DREAMSUITE_DOMAIN and POSTGRES_PASSWORD in a .env file next to this one, then: docker compose up -d
+name: dreamsuite
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DREAMSUITE_DOMAIN: ${DREAMSUITE_DOMAIN:?set DREAMSUITE_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+  app:
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    environment:
+      DREAMSUITE_ORIGIN: https://${DREAMSUITE_DOMAIN}
+      DREAMSUITE_TRUST_PROXY: "1"
+      DATABASE_URL: postgresql://dreamsuite:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/dreamsuite
+    volumes:
+      - dreamsuite-data:/var/lib/dreamsuite
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dreamsuite
+      POSTGRES_DB: dreamsuite
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dreamsuite -d dreamsuite"]
+      interval: 5s
+      retries: 20
+volumes:
+  caddy-data:
+  caddy-config:
+  dreamsuite-data:
+  db-data:

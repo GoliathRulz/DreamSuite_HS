@@ -24,7 +24,7 @@ pub struct Settings {
     pub deferred: std::collections::BTreeMap<String, String>,
     /// Where each popped-out section's window was last (Studio 2 step 7), by section id.
     #[serde(default)]
-    pub windows: std::collections::BTreeMap<String, crate::popout::Place>,
+    pub windows: std::collections::BTreeMap<String, Place>,
     /// Self-patching (Goliath, 2026-12-11): signed updates install by themselves. None means on; the user can turn it off.
     #[serde(default)]
     pub auto_patch: Option<bool>,
@@ -137,6 +137,10 @@ pub fn system_folders(extra: &[PathBuf]) -> Vec<PathBuf> {
     }
     v
 }
+
+/// A window's last place, in physical pixels.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct Place { pub x: i32, pub y: i32, pub w: u32, pub h: u32, #[serde(default)] pub max: bool }
 
 #[cfg(test)]
 mod tests {

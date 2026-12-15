@@ -62,11 +62,11 @@ fn chunk_nonce(prefix: &[u8; 7], n: u32, last: bool) -> [u8; 12] {
 }
 
 /// Writes a sealed file: the header, then each 64 KiB of plain bytes as one sealed chunk; finish() seals the last.
-pub(crate) struct Sealer<W: Write> { out: W, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, buf: Vec<u8> }
+pub struct Sealer<W: Write> { out: W, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, buf: Vec<u8> }
 
 impl<W: Write> Sealer<W> {
     /// Starts a sealed file on `out` under `key`, with a fresh random prefix.
-    pub(crate) fn new(mut out: W, key: &[u8; 32]) -> Result<Self, String> {
+    pub fn new(mut out: W, key: &[u8; 32]) -> Result<Self, String> {
         let mut prefix = [0u8; 7];
         getrandom::fill(&mut prefix).map_err(|e| format!("no secure random numbers: {e}"))?;
         let mut head = [0u8; 13];
@@ -86,7 +86,7 @@ impl<W: Write> Sealer<W> {
     }
 
     /// Seals what is left as the last chunk (it may be empty) and hands back the writer.
-    pub(crate) fn finish(mut self) -> Result<W, String> {
+    pub fn finish(mut self) -> Result<W, String> {
         let rest = std::mem::take(&mut self.buf);
         self.seal(&rest, true).map_err(|e| format!("cannot finish the backup: {e}"))?;
         self.out.flush().map_err(|e| format!("cannot finish the backup: {e}"))?;
@@ -115,11 +115,11 @@ impl<W: Write> Write for Sealer<W> {
 }
 
 /// Reads a sealed file back as plain bytes, checking every chunk; a missing last chunk or any change is an error.
-pub(crate) struct Opener<R: Read> { inp: R, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, next: Option<Vec<u8>>, plain: Vec<u8>, pos: usize, done: bool }
+pub struct Opener<R: Read> { inp: R, cipher: Aes256Gcm, prefix: [u8; 7], head: [u8; 13], n: u32, next: Option<Vec<u8>>, plain: Vec<u8>, pos: usize, done: bool }
 
 impl<R: Read> Opener<R> {
     /// Checks the header and gets ready to open chunks under `key`.
-    pub(crate) fn new(mut inp: R, key: &[u8; 32]) -> Result<Self, String> {
+    pub fn new(mut inp: R, key: &[u8; 32]) -> Result<Self, String> {
         let mut head = [0u8; 13];
         inp.read_exact(&mut head).map_err(|_| "the backup is not a sealed backup")?;
         if &head[..6] != MAGIC { return Err("the backup is not a sealed backup".into()); }

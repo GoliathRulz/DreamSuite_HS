@@ -1,0 +1,39 @@
+// server.mjs - starts the DreamSuite web edition: reads and checks the settings, loads the shared Rust core, opens
+// PostgreSQL and applies its migrations, prints the one-time owner setup code when there is no owner yet, then serves
+// HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS (DREAMSUITE_TRUST_PROXY=1),
+// or plain HTTP on localhost only. Every quiet session is closed each minute.
+// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> listen -> routes.handle.
+// Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import * as config from './lib/config.mjs';
+import * as core from './lib/core.mjs';
+import * as db from './lib/db.mjs';
+import * as auth from './lib/auth.mjs';
+import { handle } from './lib/routes.mjs';
+
+// Starts everything and returns the listening server (tests stop it with close()).
+export async function start(env = process.env) {
+  const c = config.load(env);
+  core.load(env);
+  db.open(c);
+  await db.migrate();
+  if (await auth.needsOwner()) auth.newSetupCode();
+  const onReq = (req, res) => { handle(req, res, c).catch((e) => { console.error('[web] ' + e.message); try { res.statusCode = 500; res.end(); } catch (x) { /* closed */ } }); };
+  const srv = c.tlsCert
+    ? https.createServer({ cert: fs.readFileSync(c.tlsCert), key: fs.readFileSync(c.tlsKey), minVersion: 'TLSv1.2' }, onReq)
+    : http.createServer(onReq);
+  srv.headersTimeout = 20000; srv.requestTimeout = 30000; srv.keepAliveTimeout = 5000;
+  const timer = setInterval(() => auth.sweep(c).catch((e) => console.error('[web] sweep: ' + e.message)), 60000);
+  timer.unref();
+  await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
+  console.log('[web] DreamSuite web edition ' + core.get().coreVersion() + ' on ' + c.origin + ' (listening on ' + c.listen + ':' + srv.address().port + ')');
+  srv.on('close', () => { clearInterval(timer); db.close().catch(() => {}); });
+  return srv;
+}
+
+if (import.meta.url === 'file://' + process.argv[1]) {
+  start().catch((e) => { console.error('DreamSuite web edition did not start: ' + e.message); process.exit(1); });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
+}
