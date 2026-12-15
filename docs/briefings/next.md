@@ -2,23 +2,22 @@
 version: next
 date: 2026-12-15
 codename: next
-base: 141371316a1af018dbbcb7b56768179b958b1068
+base: fc5723bcb9c68f4b401bc8d2af5cf4f4849ad330
 ---
 ## Summary
-Help describes the six setup steps, with Samantha's voice re-recorded for it.
+Nothing yet since 0.1.77.
 
 ## What's new
 - Nothing yet.
 
 ## Changes to earlier features
-- Help's setup wizard paragraph: six steps, Next on each, the code box stepping aside while setup runs, a code box
-  beside each AI helper's Connect with Test after, GitHub one part at a time and its settings one at a time.
+- Nothing yet.
 
 ## How it was validated
-- Samantha's voice re-recorded for the new help; the voice and help pack tests check it.
+- Nothing yet.
 
 ## Quality check
-- Words only; no command, check or security guard changed.
+- Nothing yet.
 
 ## Known issues
 - The rest of the wizard on Windows (AI helpers, GitHub, GitHub settings) still to be walked by Goliath.
