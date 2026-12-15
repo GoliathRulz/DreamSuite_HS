@@ -22,7 +22,7 @@ ARG NODE_SHA256_AMD64=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b
 ARG NODE_SHA256_ARM64=9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl xz-utils git; \
+    apt-get install -y --no-install-recommends ca-certificates curl xz-utils git libatomic1; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in amd64) n=x64; sum="$NODE_SHA256_AMD64";; arm64) n=arm64; sum="$NODE_SHA256_ARM64";; *) echo "unsupported: $arch"; exit 1;; esac; \
     f="node-v${NODE_VERSION}-linux-${n}.tar.xz"; \
