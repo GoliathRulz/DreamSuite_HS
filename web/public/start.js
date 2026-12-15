@@ -1,7 +1,8 @@
 // start.js - runs the web edition's front door (start.html): picks sign-in, owner setup or invite from /api/state and
 // the address (#<invite>), sends each form as JSON with the site's own Origin, draws the authenticator QR code as SVG
 // squares (never markup from the server), and opens the Admin suite's Home once signed in.
-// Flow: load -> /api/state -> one form -> /api/signin, or /api/setup/start or /api/invite/start then /api/enrol/confirm.
+// Flow: load -> /api/state -> one form -> /api/signin, or /api/setup/start, /api/invite/start or /api/recover/start
+// (lost authenticator) then /api/enrol/confirm.
 // Works with: web/public/start.html, web/server/lib/auth.mjs, web/server/lib/routes.mjs.
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -10,7 +11,7 @@
   // Shows one sentence as the error, or hides it.
   const err = (t) => { $('err').textContent = t || ''; $('err').hidden = !t; };
   // Shows one form and hides the others.
-  const show = (id) => { for (const f of ['f-signin', 'f-make', 'f-confirm']) $(f).hidden = f !== id; const first = $(id).querySelector('input'); if (first) first.focus(); };
+  const show = (id) => { for (const f of ['f-signin', 'f-recover', 'f-make', 'f-confirm']) $(f).hidden = f !== id; const first = $(id).querySelector('input'); if (first) first.focus(); };
   // Sends JSON to the server and returns its answer, or throws its sentence.
   async function post(url, value) {
     const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
@@ -35,6 +36,14 @@
     e.preventDefault(); err('');
     try { await post('/api/signin', { name: $('si-name').value.trim(), pass: $('si-pass').value, code: $('si-code').value.trim() }); location.replace('/web/home.html'); }
     catch (x) { $('si-code').value = ''; err(x.message); }
+  });
+  // Lost authenticator: passphrase and a recovery code start a new authenticator set-up, then the same confirm step.
+  $('to-recover').addEventListener('click', () => { err(''); $('rc-name').value = $('si-name').value; show('f-recover'); });
+  $('to-signin').addEventListener('click', () => { err(''); show('f-signin'); });
+  $('f-recover').addEventListener('submit', async (e) => {
+    e.preventDefault(); err('');
+    try { toConfirm(await post('/api/recover/start', { name: $('rc-name').value.trim(), pass: $('rc-pass').value, recovery: $('rc-code').value.trim() })); $('rc-pass').value = ''; $('rc-code').value = ''; }
+    catch (x) { err(x.message); }
   });
   $('f-make').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');

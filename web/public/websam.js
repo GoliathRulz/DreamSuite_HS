@@ -58,7 +58,7 @@
   }
 
   // ===== her chat panel =====
-  const launch = el('button', 'sam-launch'); launch.type = 'button'; launch.setAttribute('aria-expanded', 'false'); launch.setAttribute('aria-controls', 'sam');
+  const launch = el('button', 'sam-launch'); launch.type = 'button'; launch.setAttribute('aria-expanded', 'false'); launch.setAttribute('aria-controls', 'sam'); launch.setAttribute('aria-label', 'Ask Samantha');
   const lface = el('img'); lface.dataset.sam = ''; lface.src = '/sam/smirk-rest.webp'; lface.alt = ''; lface.width = 44; lface.height = 44;
   launch.append(lface, el('span', null, 'Ask Samantha'));
   const panel = el('section', 'sam'); panel.id = 'sam'; panel.hidden = true; panel.setAttribute('aria-labelledby', 'sam-name');

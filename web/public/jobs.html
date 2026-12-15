@@ -23,7 +23,7 @@
   <title>DreamSuite Admin suite: Jobs and deploys</title>
 </head>
 <body data-page="jobs">
-  <main class="page" id="main">
+  <main class="page" id="main" tabindex="-1">
     <section class="banner">
       <h1>Jobs and deploys</h1>
       <p>Every job you asked a device for in the last 30 days: pushes, pull requests, deploys to Render and test emails, with how each one ended.</p>
@@ -32,7 +32,7 @@
     <p class="error" id="err" role="alert" hidden></p>
     <section class="panel">
       <form class="inline" id="j-filter"><label>Device<select id="j-dev"><option value="">All devices</option></select></label><label>State<select id="j-state"><option value="">Any state</option><option value="waiting">Waiting for you</option><option value="running">On its way or running</option><option value="done">Done</option><option value="failed">Failed, cancelled or ran out</option></select></label></form>
-      <div class="tablewrap"><table class="log" id="j-list"><thead><tr><th scope="col">Asked</th><th scope="col">Device</th><th scope="col">Job</th><th scope="col">How it ended</th></tr></thead><tbody id="j-rows"></tbody></table></div>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Jobs table"><table class="log" id="j-list"><thead><tr><th scope="col">Asked</th><th scope="col">Device</th><th scope="col">Job</th><th scope="col">How it ended</th></tr></thead><tbody id="j-rows"></tbody></table></div>
       <p class="empty" id="j-none" hidden>No jobs yet. Ask a device for one on the Devices page.</p>
     </section>
   </main>

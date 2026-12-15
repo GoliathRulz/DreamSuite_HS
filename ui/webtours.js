@@ -26,7 +26,14 @@ window.DS_WEB_TOURS = {
   people: { title: 'People', stops: [
     { spot: null, sam: 'People is where the owner invites someone and reads the audit log.', bot: 'There is no open sign up. Invites only.' },
     { spot: 'f-inv', sam: 'Type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours.', bot: 'They pick their own name, passphrase and authenticator.' },
-    { spot: 'audit', sam: 'The audit log records every sign in, invite, pairing and job, and whether it passed.', bot: 'Codes you type are never written here.', last: true },
+    { spot: 'people-p', sam: 'Everyone lists each person with an account. To remove a member, type your 2FA Auth Code and press Remove. They are signed out at once.', bot: 'Let them back in the same way.' },
+    { spot: 'audit', sam: 'The audit log records every sign in, invite, pairing and job, who did it and whether it passed.', bot: 'Codes you type are never written here.', last: true },
+  ] },
+  account: { title: 'Account', stops: [
+    { spot: null, sam: 'Account is your own page. Everything here needs a fresh 2FA Auth Code.', bot: 'Only you see your account.' },
+    { spot: 'a-rec', sam: 'Recovery codes set up a new authenticator if you lose your phone. Make new ones here; the old ones stop working.', bot: 'Write them down somewhere safe.' },
+    { spot: 'a-pass', sam: 'Change your passphrase with the current one and a code. Your other sign ins close.', bot: 'Twelve characters or more.' },
+    { spot: 'a-out', sam: 'Sign out everywhere closes every sign in of yours, this one too.', bot: 'Handy after using a computer that is not yours.', last: true },
   ] },
   help: { title: 'Help', stops: [
     { spot: null, sam: 'This is the Admin suite\'s help. Every section is also a lesson I can read to you.', bot: 'Press Play lesson on any section.' },

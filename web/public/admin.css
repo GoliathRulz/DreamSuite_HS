@@ -32,6 +32,19 @@ body { margin: 0; min-height: 100vh; color: var(--ink); font: 15px/1.5 "Segoe UI
 .nav a:hover, .nav button:hover { background: rgba(255, 255, 255, .07); }
 .nav a[aria-current="page"] { background: linear-gradient(120deg, rgba(185, 163, 255, .35), rgba(143, 240, 228, .25)); border-color: rgba(143, 240, 228, .5); }
 .nav .out { color: var(--quiet); border-color: var(--edge); }
+.top .menu { display: none; align-items: center; min-height: 44px; padding: 6px 16px; background: none; color: var(--ink); border: 1px solid var(--edge); }
+.nav__you { display: inline-flex; gap: 6px; align-items: center; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--edge); }
+/* Skip to main content: hidden until it has the keyboard focus (Section 508, WCAG 2.4.1). */
+.skip { position: absolute; left: -9999px; top: 0; z-index: 100; background: var(--teal); color: #08111a; padding: 10px 16px; border-radius: 0 0 12px 0; font-weight: 700; }
+.skip:focus { left: 0; }
+main:focus { outline: none; }
+form.stack { display: grid; gap: 10px; max-width: 420px; }
+ol.rec { columns: 2; font: 600 15px/1.8 ui-monospace, monospace; }
+.ok-note:empty { display: none; }
+.people { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.people li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--edge); }
+.people .who { flex: 1; min-width: 14ch; }
+.people form.inline { margin: 0; }
 
 /* The footer: always there, always readable (Goliath, 2026-12-15: "always keeping a proper footer on this so folk
    know that this is a DreamSuite_HE built toolset"). */
@@ -116,8 +129,11 @@ details summary { cursor: pointer; color: var(--teal); min-height: 32px; }
 .walkbar .btns { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 640px) {
   .walkbar { flex-wrap: wrap; } .walkbar .btns { flex-direction: row; width: 100%; justify-content: flex-end; }
-  .top { position: static; } .nav { margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .nav a, .nav button { flex: none; }
+  .top { position: static; } .nav { margin-left: 0; width: 100%; display: none; flex-direction: column; align-items: stretch; }
+  .top--open .nav { display: flex; }
+  .nav a, .nav button { justify-content: flex-start; }
+  .nav__you { border-left: 0; padding-left: 0; margin-left: 0; border-top: 1px solid var(--edge); padding-top: 6px; flex-wrap: wrap; }
+  .top .menu { display: inline-flex; margin-left: auto; }
   .sam-launch span { display: none; } .sam-launch { padding: 6px; } }
 
 /* The helper robot (copied from ui/app.css, robot.js draws him). */
@@ -152,3 +168,13 @@ details summary { cursor: pointer; color: var(--teal); min-height: 32px; }
   .log td { border: 0; padding: 0 4px; }
   .log td:first-child { color: var(--quiet); font-size: 13px; }
 }
+
+/* Motion off (the top bar's Motion button, Section 508 / WCAG 2.2.2): nothing moves on any page. */
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+/* The idle warning (WCAG 2.2.1): a real dialog that takes the focus. */
+dialog.idle { max-width: min(460px, calc(100vw - 32px)); color: var(--ink); background: #1c1452; border: 1px solid var(--teal); border-radius: 18px; padding: 20px 22px; }
+dialog.idle::backdrop { background: rgba(8, 6, 30, .65); }
+dialog.idle h2 { margin: 0 0 8px; font: 700 18px/1.3 'Orbitron', "Segoe UI", sans-serif; }
+dialog.idle .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+.tablewrap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.grid > .wide { grid-column: 1 / -1; }

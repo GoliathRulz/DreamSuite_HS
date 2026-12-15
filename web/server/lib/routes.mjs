@@ -59,13 +59,22 @@ const COMMANDS = {
   web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
   // The owner reads every job of the last 30 days on every device (the Jobs and deploys page).
   web_jobs: async (c, s) => link.history(s),
+  // People (lib/auth.mjs): the owner lists everyone, removes a member or lets them back in, and cancels open invites.
+  web_people: async (c, s) => auth.people(s),
+  web_person_set: async (c, s, a, ctx) => auth.personSet(s, a, ctx.ip),
+  web_invites_cancel: async (c, s, a, ctx) => auth.invitesCancel(s, a, ctx.ip),
+  // Each person's own account: recovery codes left, new recovery codes, a new passphrase, Sign out everywhere.
+  web_account: async (c, s) => auth.account(s),
+  web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
+  web_pass_change: async (c, s, a, ctx) => auth.passChange(s, a, ctx.ip, ctx.sid),
+  web_signout_all: async (c, s, a, ctx) => { await auth.signOutAll(s); http.cookie(ctx.res, c, ''); return null; },
   // The owner reads the newest audit rows.
   web_audit: async (c, s) => { if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can read the audit log.'), { status: 403 }); return recent(200); },
 };
 
 // The commands the Admin suite answers in Admin only mode: devices, jobs, people, the audit log. Nothing here reads or
 // writes keys, files or Missions on the server.
-export const ADMIN = ['web_whoami', 'web_invite', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
+export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_invites_cancel', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
 // The names of the commands the site answers in a mode, for the page and the docs.
@@ -98,7 +107,7 @@ export async function handle(req, res, config) {
   }
 }
 
-// The API: state, setup, invites, sign-in and -out, and the fixed command list.
+// The API: state, setup, invites, a lost authenticator, sign-in and -out, and the fixed command list.
 async function api(req, res, config, p, ip) {
   // Linked devices are not browsers: no cookie, no Origin; every call but pairing is signed by the device's own key.
   if (p.startsWith('/api/link/')) {
@@ -109,7 +118,9 @@ async function api(req, res, config, p, ip) {
     return http.json(res, 404, { error: 'not found' });
   }
   const sid = http.readCookie(req, config);
-  const s = await auth.session(config, sid);
+  // A page's background refresh (X-DS-Background: 1) does not count as the person being there, so an open tab never
+  // keeps a quiet session, and its vault, open past 30 minutes.
+  const s = await auth.session(config, sid, req.headers['x-ds-background'] !== '1');
   if (req.method === 'GET' && p === '/api/state') {
     return http.json(res, 200, { owner: !(await auth.needsOwner()), signedIn: !!s, name: s && s.name, role: s && s.role, csrf: s && s.csrf, mode: config.mode, version: link.adminVersion(), commands: commandNames(config.mode) });
   }
@@ -119,6 +130,7 @@ async function api(req, res, config, p, ip) {
   const signedIn = (r) => { http.cookie(res, config, r.sid); return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf }); };
   if (p === '/api/setup/start') return http.json(res, 200, await auth.setupStart(config, b, ip));
   if (p === '/api/invite/start') return http.json(res, 200, await auth.inviteStart(config, b, ip));
+  if (p === '/api/recover/start') return http.json(res, 200, await auth.recoverStart(config, b, ip));
   if (p === '/api/enrol/confirm') return signedIn(await auth.confirm(config, b, ip));
   if (p === '/api/signin') return signedIn(await auth.signIn(config, b, ip));
   if (!s) return http.json(res, 401, { error: 'Sign in first.' });

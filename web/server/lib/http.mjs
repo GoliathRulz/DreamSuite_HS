@@ -51,16 +51,17 @@ export function body(req, cap = 64 * 1024) {
   return new Promise((resolve, reject) => {
     if (!/^application\/json\b/.test(String(req.headers['content-type'] || ''))) { reject(Object.assign(new Error('send JSON'), { status: 415 })); return; }
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > cap) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); return; } chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > cap) { reject(Object.assign(new Error('too large'), { status: 413 })); req.pause(); req.removeAllListeners('data'); return; } chunks.push(c); });
     req.on('end', () => { try { const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('x'); resolve(v); } catch (e) { reject(Object.assign(new Error('not JSON'), { status: 400 })); } });
     req.on('error', reject);
   });
 }
 
-// Sends a JSON answer with no caching.
+// Sends a JSON answer with no caching (and closes the connection after a too-large body).
 export function json(res, status, value) {
   const b = JSON.stringify(value);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(b) });
+  // A body that was too large is not read to its end: the answer closes the connection so nothing more is taken.
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(b) }, status === 413 ? { Connection: 'close' } : {}));
   res.end(b);
 }
 

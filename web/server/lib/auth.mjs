@@ -3,7 +3,10 @@
 // IS a DreamSuite vault: signing in opens that person's vault with their passphrase and a 2FA Auth Code (Argon2id,
 // AES-256-GCM, RFC 6238, the desktop core's own code), and signing out, 30 quiet minutes or 12 hours close it again.
 // Open vaults live only in this process's memory, so a restart signs everyone out.
-// Flow: routes.mjs calls setupStart/setupConfirm, inviteMake/inviteStart/inviteConfirm, signIn, signOut and session();
+// A lost authenticator is set up again with the passphrase and one recovery code (recoverStart); the owner lists people
+// and removes or lets back in a member (people, personSet); each person manages their own account (account, recoveryNew,
+// passChange, signOutAll).
+// Flow: routes.mjs calls setupStart, inviteMake/inviteStart, recoverStart, confirm, signIn, signOut and session();
 // every call is written to the audit table (lib/audit.mjs).
 // Works with: lib/core.mjs (vaults), lib/db.mjs (accounts, sessions, invites, tries), lib/http.mjs, routes.mjs.
 import crypto from 'node:crypto';
@@ -62,14 +65,15 @@ async function begin(acc, vault, ip) {
   return { sid, s };
 }
 
-// The session for a cookie, or null; a session past 30 quiet minutes or 12 hours is closed here.
-export async function session(config, sid) {
+// The session for a cookie, or null; a session past 30 quiet minutes or 12 hours is closed here. A background refresh
+// (touch false) reads the session without counting as the person being there.
+export async function session(config, sid, touch = true) {
   if (!sid) return null;
   const h = hash(sid); const s = sessions.get(h);
   if (!s) return null;
   const now = Date.now();
   if (now - s.seen > config.idleMs || now - s.created > config.maxMs) { await end(h, 'timed out'); return null; }
-  s.seen = now;
+  if (touch) s.seen = now;
   return s;
 }
 
@@ -135,8 +139,24 @@ export async function confirm(config, { pending: pid, code }, ip) {
   const p = pending.get(String(pid || ''));
   if (!p || Date.now() > p.until) throw Object.assign(new Error('Start again: that setup has run out.'), { status: 410 });
   await gate('ip:' + ip);
-  try { p.vault.confirm(String(code || '')); } catch (e) { await failed('ip:' + ip); throw Object.assign(new Error(e.message), { status: 401 }); }
+  try { p.vault.confirm(String(code || '')); } catch (e) {
+    await failed('ip:' + ip);
+    // Five wrong codes end this set-up, so nobody can keep guessing a code for it.
+    p.tries = (p.tries || 0) + 1;
+    if (p.tries >= 5) { pending.delete(pid); p.vault.lock(); throw Object.assign(new Error('Too many wrong codes. Start again.'), { status: 410 }); }
+    throw Object.assign(new Error(e.message), { status: 401 });
+  }
   pending.delete(pid);
+  if (p.kind === 'recover') {
+    // The new authenticator is written; every session that opened the vault with the old one is closed. Someone
+    // removed while the set-up was open is not signed in.
+    const still = await q('SELECT 1 FROM accounts WHERE id = $1 AND NOT disabled', [p.id]);
+    if (!still.length) { p.vault.lock(); throw Object.assign(new Error('That did not match.'), { status: 401 }); }
+    await endAccount(p.id, 'authenticator set up again');
+    await passed('name:' + p.name);
+    await log(p.id, 'authenticator set up again', true, p.name, ip);
+    return begin({ id: p.id, name: p.name, role: p.role }, p.vault, ip);
+  }
   try {
     if (p.role === 'owner' && !(await needsOwner())) throw new Error('This server already has an owner.');
     await q('INSERT INTO accounts (id, name, role) VALUES ($1, $2, $3)', [p.id, p.name, p.role]);
@@ -172,6 +192,82 @@ export async function inviteStart(config, { invite, name, pass }, ip) {
   if (!r.length) { await failed('ip:' + ip); throw Object.assign(new Error('That invite was already used or has run out. Ask the owner for a new one.'), { status: 410 }); }
   return enrol(config, 'member', { name, pass }, h);
 }
+
+// Closes every session of one account (removed, new authenticator, Sign out everywhere).
+async function endAccount(id, why) { for (const [h, s] of sessions) if (s.id === id) await end(h, why); }
+
+// Lost authenticator, step 1: name, passphrase and one unused recovery code start a new authenticator set-up for that
+// vault (new secret and new recovery codes, shown once). Step 2 is confirm(). Every refusal reads the same.
+export async function recoverStart(config, { name, pass, recovery }, ip) {
+  await gate('ip:' + ip); await gate('name:' + String(name).slice(0, 32));
+  const bad = async (why) => { await failed('ip:' + ip); await failed('name:' + String(name).slice(0, 32)); await log('', 'authenticator reset', false, why, ip); throw Object.assign(new Error('That did not match.'), { status: 401 }); };
+  if (!nameOk(name) || typeof pass !== 'string' || typeof recovery !== 'string' || recovery.length > 40) return bad('bad form');
+  const r = await q('SELECT id, name, role, disabled FROM accounts WHERE name = $1', [name]);
+  if (!r.length || r[0].disabled) return bad('no such account');
+  const vault = vaultFor(config, r[0].id);
+  let en;
+  try { en = vault.reenrol(pass, recovery, name + '@' + config.host); } catch (e) { return bad(e.message); }
+  const pid = token();
+  pending.set(pid, { kind: 'recover', role: r[0].role, id: r[0].id, name: r[0].name, vault, until: Date.now() + 10 * 60 * 1000 });
+  return { pending: pid, secret: en.secret, uri: en.uri, qr: en.qr, qr_size: en.qr_size, recovery: en.recovery };
+}
+
+// OWNER: everyone who has an account, with whether they are signed in now, and the open invites.
+export async function people(s) {
+  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner sees everyone.'), { status: 403 });
+  const on = new Set([...sessions.values()].map((x) => x.id));
+  const rows = await q("SELECT a.id, a.name, a.role, a.created, a.disabled, (SELECT max(created) FROM sessions WHERE account = a.id) AS last FROM accounts a ORDER BY a.role DESC, a.name");
+  const inv = await q('SELECT count(*)::int AS n FROM invites WHERE used IS NULL AND expires > now()');
+  return { people: rows.map((r) => ({ id: r.id, name: r.name, role: r.role, created: r.created, removed: r.disabled, last: r.last, on: on.has(r.id), me: r.id === s.id })), invites: inv[0].n };
+}
+
+// OWNER: removes a member (they are signed out at once and cannot sign in) or lets them back in, with a fresh code.
+export async function personSet(s, { id, removed, code }, ip) {
+  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can remove people.'), { status: 403 });
+  const r = await q("SELECT id, name, role FROM accounts WHERE id = $1", [String(id || '')]);
+  if (!r.length) throw Object.assign(new Error('No one by that id.'), { status: 404 });
+  if (r[0].role === 'owner') throw Object.assign(new Error('The owner cannot be removed.'), { status: 400 });
+  s.vault.stepUp(String(code || ''), removed ? 'web_person_remove' : 'web_person_restore');
+  await q('UPDATE accounts SET disabled = $2 WHERE id = $1', [r[0].id, !!removed]);
+  if (removed) await endAccount(r[0].id, 'removed by the owner');
+  await log(s.id, removed ? 'person removed' : 'person let back in', true, r[0].name, ip);
+  return people(s);
+}
+
+// OWNER: cancels every invite link that has not been used yet, with a fresh code.
+export async function invitesCancel(s, { code }, ip) {
+  if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can cancel invites.'), { status: 403 });
+  s.vault.stepUp(String(code || ''), 'web_invites_cancel');
+  const r = await q('UPDATE invites SET expires = now() WHERE used IS NULL AND expires > now() RETURNING token_hash');
+  await log(s.id, 'invites cancelled', true, String(r.length), ip);
+  return people(s);
+}
+
+// The signed-in person's own account: name, role, recovery codes left and open sessions.
+export function account(s) {
+  const st = s.vault.status();
+  return { name: s.name, role: s.role, recovery_left: st.recovery_left, sessions: [...sessions.values()].filter((x) => x.id === s.id).length };
+}
+
+// New recovery codes for the signed-in person, with a fresh code; the old ones stop working. Shown once.
+export async function recoveryNew(s, { code }, ip) {
+  const codes = s.vault.newRecovery(String(code || ''));
+  await log(s.id, 'recovery codes made', true, '', ip);
+  return { recovery: codes };
+}
+
+// A new passphrase for the signed-in person: the current one and a fresh code; their other sessions are closed.
+export async function passChange(s, { old, pass, code }, ip, sid) {
+  if (typeof old !== 'string' || typeof pass !== 'string') throw Object.assign(new Error('Type both passphrases.'), { status: 400 });
+  try { s.vault.changePass(old, pass, String(code || '')); } catch (e) { await log(s.id, 'passphrase changed', false, e.message, ip); throw e; }
+  const keep = hash(sid);
+  for (const [h, x] of sessions) if (x.id === s.id && h !== keep) await end(h, 'passphrase changed');
+  await log(s.id, 'passphrase changed', true, '', ip);
+  return account(s);
+}
+
+// Signs the person out on every device and browser, this one too.
+export async function signOutAll(s) { await endAccount(s.id, 'signed out everywhere'); }
 
 // How many sessions are open (Server health).
 export function openCount() { return sessions.size; }

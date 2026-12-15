@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- account.html - the Admin suite's Account page, for everyone signed in: recovery codes left and new ones, a new passphrase, and Sign out everywhere. Each change needs a fresh 2FA Auth Code. Values go in as text only.
+     Flow: account.js asks web_account and calls web_recovery_new, web_pass_change and web_signout_all.
+     Works with: web/public/account.js, shell.js, websam.js, admin.css, web/server/lib/auth.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/account.js" defer></script>
+  <title>DreamSuite Admin suite: Account</title>
+</head>
+<body data-page="account">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Your account</h1>
+      <p id="a-who">Your recovery codes, your passphrase and where you are signed in.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <p class="ok-note" id="ok" role="status"></p>
+    <div class="grid two">
+      <section class="panel" id="a-rec" aria-labelledby="a-rec-t"><h2 id="a-rec-t">Recovery codes</h2>
+        <p id="a-rec-left">Checking...</p>
+        <p class="hint">A recovery code sets up a new authenticator if you lose your phone or app (Lost your authenticator app? on the sign-in page). Making new codes stops the old ones working.</p>
+        <form id="f-rec" class="inline"><label>2FA Auth Code<input id="rec-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make new recovery codes</button></form>
+        <div id="rec-out" hidden><p class="hint"><strong>Shown once.</strong> Write them down and keep them somewhere safe.</p><ol class="rec" id="rec-list"></ol></div>
+      </section>
+      <section class="panel" id="a-pass" aria-labelledby="a-pass-t"><h2 id="a-pass-t">Passphrase</h2>
+        <form id="f-pass" class="stack">
+          <label>Current passphrase<input id="p-old" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <label>New passphrase (12 or more keyboard characters)<input id="p-new" type="password" autocomplete="new-password" maxlength="256" required></label>
+          <label>New passphrase again<input id="p-new2" type="password" autocomplete="new-password" maxlength="256" required></label>
+          <label>2FA Auth Code<input id="p-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>
+          <button type="submit">Change passphrase</button>
+        </form>
+        <p class="hint">Your other sign-ins close when the passphrase changes.</p>
+      </section>
+      <section class="panel" id="a-out" aria-labelledby="a-out-t"><h2 id="a-out-t">Where you are signed in</h2>
+        <p id="a-sessions">Checking...</p>
+        <button type="button" class="danger" id="out-all">Sign out everywhere</button>
+        <p class="hint">Closes every sign-in of yours, this one too. Use it if you signed in on a computer that is not yours.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

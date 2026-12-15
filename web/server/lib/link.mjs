@@ -100,7 +100,7 @@ function verify(key, text, sig) {
 function raw(req, cap = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > cap) { reject(fail(413, 'too large')); req.destroy(); return; } chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > cap) { reject(fail(413, 'too large')); req.pause(); req.removeAllListeners('data'); return; } chunks.push(c); });
     req.on('end', () => {
       const bytes = Buffer.concat(chunks);
       try { const v = JSON.parse(bytes.toString('utf8') || '{}'); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('x'); resolve({ bytes, v }); }
@@ -114,8 +114,8 @@ function raw(req, cap = 64 * 1024) {
 export async function pairMake(config, s, code, ip) {
   owner(s);
   s.vault.stepUp(String(code || ''), 'web_pair_make');
-  const bytes = crypto.randomBytes(8);
-  const c = Array.from(bytes, (b) => ALPHA[b % ALPHA.length]).join('');
+  // Each character drawn evenly from the 31 (randomInt has no modulo bias).
+  const c = Array.from({ length: 8 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
   await q("INSERT INTO pairings (code_hash, made_by, expires) VALUES ($1, $2, now() + make_interval(secs => $3))", [sha(c), s.id, PAIR_MS / 1000]);
   await log(s.id, 'pairing code made', true, '', ip);
   return { code: c.slice(0, 4) + '-' + c.slice(4), minutes: PAIR_MS / 60000, address: config.origin };

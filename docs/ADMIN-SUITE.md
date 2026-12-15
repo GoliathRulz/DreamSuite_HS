@@ -51,14 +51,15 @@ flowchart LR
 
 | Page | Address | Who | What it does |
 |---|---|---|---|
-| Sign in | `/web/start.html` | Everyone | Sign in; first start makes the owner with the console's setup code; invite links join here |
+| Sign in | `/web/start.html` | Everyone | Sign in; first start makes the owner with the console's setup code; invite links join here; Lost your authenticator app? |
 | Home | `/web/home.html` | Everyone | Owner: devices at a glance, jobs waiting, versions (with the robot), latest results. Member: a welcome and Help |
 | Devices | `/web/devices.html` | Owner | Every linked device with its light, Mission, version and vault state; Add a device; ask, approve, cancel jobs; rename, unlink |
 | Jobs and deploys | `/web/jobs.html` | Owner | Every job of the last 30 days on every device, with filters |
-| People | `/web/team.html` | Everyone (invites and audit: owner) | Who is signed in; invite links; the audit log |
+| People | `/web/team.html` | Everyone (invites, people and audit: owner) | Who is signed in; invite links; everyone with an account, remove or let back in, cancel open invites; the audit log with who and from where |
+| Account | `/web/account.html` | Everyone | Recovery codes left and new ones; change passphrase; Sign out everywhere |
 | Help | `/web/help.html` | Everyone | The Admin suite's help sections, the architecture picture, Play lesson |
 
-Every page has the same top bar (pages, version, Sign out), "Walk me through this page", Ask Samantha, and the footer
+Every page has the same top bar (Skip to main content, pages, version, then Account, Motion on/off and Sign out; a Menu button on phones), "Walk me through this page", Ask Samantha, and the footer
 "Built with DreamSuite HE".
 
 ## Flows

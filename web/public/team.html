@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- team.html - the Admin suite's People page: who is signed in, and for the owner an invite link (made with a fresh 2FA Auth Code) and the newest audit rows. Values go in as text only.
-     Flow: team.js asks web_whoami, web_invite and web_audit. Works with: web/public/team.js, shell.js, websam.js, web/server/lib/routes.mjs. -->
+<!-- team.html - the Admin suite's People page: who is signed in, and for the owner an invite link (made with a fresh 2FA Auth Code), everyone with an account (remove or let back in, with a fresh code), open invites and the newest audit rows. Values go in as text only.
+     Flow: team.js asks web_whoami, web_people, web_person_set, web_invites_cancel, web_invite and web_audit. Works with: web/public/team.js, shell.js, websam.js, web/server/lib/routes.mjs. -->
 <html lang="en" data-assets="/">
 <head>
   <meta charset="utf-8">
@@ -23,7 +23,7 @@
   <title>DreamSuite Admin suite: People</title>
 </head>
 <body data-page="people">
-  <main class="page" id="main">
+  <main class="page" id="main" tabindex="-1">
     <section class="banner">
       <h1>People</h1>
       <p id="who">Who can sign in to this Admin suite. There is no open sign up: the owner invites each person.</p>
@@ -36,8 +36,13 @@
         <form id="f-inv" class="inline"><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
         <p id="inv-out" hidden>Link: <code id="inv-link"></code></p>
       </section>
-      <section class="panel" id="audit"><h2>Audit log</h2>
-        <div class="tablewrap"><table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Passed</th><th scope="col">Detail</th></tr></thead><tbody id="log"></tbody></table></div>
+      <section class="panel" id="people-p" aria-labelledby="pp-t"><h2 id="pp-t">Everyone <span class="count" id="pp-n">0</span></h2>
+        <ul class="people" id="pp-list"></ul>
+        <p class="hint" id="pp-inv"></p>
+        <form id="f-invx" class="inline" hidden><label>2FA Auth Code<input id="invx-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit" class="ghost">Cancel open invite links</button></form>
+      </section>
+      <section class="panel wide" id="audit"><h2>Audit log</h2>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Audit log table"><table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Who</th><th scope="col">Passed</th><th scope="col">Detail</th><th scope="col">Address</th></tr></thead><tbody id="log"></tbody></table></div>
       </section>
     </div>
   </main>

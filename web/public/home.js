@@ -32,7 +32,7 @@
     fill('h-recent-list', h.jobs.slice(0, 6).map((j) => row(el('span', 'vtag ' + (j.state === 'done' ? 'same' : j.state === 'failed' || j.state === 'expired' ? 'old' : 'behind'), DONE[j.state] || j.state), j.title + ' on ' + j.device + ', ' + S.ago(j.ended || j.made), null)), 'No jobs yet.');
   }
   // Asks for the devices and the jobs and redraws.
-  async function refresh() { try { draw(await S.invoke('web_devices'), await S.invoke('web_jobs')); S.err(''); } catch (x) { S.err(String(x)); } }
+  async function refresh() { try { draw(await window.DS_WEB.poll('web_devices'), await window.DS_WEB.poll('web_jobs')); S.err(''); } catch (x) { S.err(String(x)); } }
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
   S.who.then((w) => {
     $('hello').textContent = 'Welcome, ' + w.name;
