@@ -13,7 +13,9 @@
   const ALT = { 'Thumbs up': 'thumb', Waving: 'wave', 'Holding a wrench': 'wrench', Cheering: 'cheer', 'Looking through a magnifying glass': 'scan', Floating: 'idle' };
   const altOf = (pose) => Object.keys(ALT).find((k) => ALT[k] === pose) || 'Floating';
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const src = (f) => 'bot/' + f + '.webp';
+  // His pictures sit beside the page in the app; the web Admin's pages name their folder in <html data-assets="/">.
+  const base = (document.documentElement && document.documentElement.dataset.assets) || '';
+  const src = (f) => base + 'bot/' + f + '.webp';
   // Load every frame once so a pose change never flashes.
   POSES.concat(Object.values(BLINKS)).forEach((f) => { const i = new Image(); i.src = src(f); });
 

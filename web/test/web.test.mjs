@@ -66,11 +66,18 @@ test('the web edition, end to end', { skip }, async () => {
     // A second owner cannot be made.
     assert.equal((await call('/api/setup/start', { method: 'POST', body: { setupCode, name: 'x2', pass: 'correct horse battery staple' } })).status, 409);
     // Commands need the CSRF token and come from the fixed list.
-    assert.equal((await call('/api/invoke/vault_status', { method: 'POST', body: {} })).status, 403);
-    const vs = await call('/api/invoke/vault_status', { method: 'POST', body: {}, csrf });
-    assert.equal(vs.json.value.open, true);
-    assert.equal((await call('/api/invoke/setup_fix_git', { method: 'POST', body: {}, csrf })).status, 501);
-    assert.equal((await call('/api/invoke/app_info', { method: 'POST', body: {}, csrf })).json.value.edition, 'web');
+    assert.equal((await call('/api/invoke/web_whoami', { method: 'POST', body: {} })).status, 403);
+    const me = await call('/api/invoke/web_whoami', { method: 'POST', body: {}, csrf });
+    assert.equal(me.json.value.mode, 'admin', 'Admin only is the default');
+    assert.equal(me.json.value.version, JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'package.json'), 'utf8')).version, 'the web Admin reports the app\'s own version');
+    assert.equal(st.json.mode, 'admin');
+    assert.ok(!st.json.commands.includes('vault_set'), 'Admin only lists no key command');
+    // Admin only: the desktop app's commands are not served at all (keys, files and Missions stay on the PCs).
+    for (const c of ['vault_status', 'vault_set', 'missions_list', 'app_info', 'setup_fix_git']) {
+      const r = await call('/api/invoke/' + c, { method: 'POST', body: {}, csrf });
+      assert.equal(r.status, 404, c); assert.match(r.json.error, /runs on your PC/);
+    }
+    assert.equal((await call('/api/invoke/web_jobs', { method: 'POST', body: {}, csrf })).json.value.jobs.length, 0);
     // Invite with a fresh code; the invitee joins once.
     const inv = await call('/api/invoke/web_invite', { method: 'POST', body: { code: totp(en.secret, 0) }, csrf });
     assert.equal(inv.status, 200, JSON.stringify(inv.json));
@@ -93,13 +100,26 @@ test('the web edition, end to end', { skip }, async () => {
     // Sign out ends the session.
     assert.equal((await call('/api/signout', { method: 'POST', body: {}, csrf })).status, 200);
     assert.equal((await call('/api/state')).json.signedIn, false);
-    // Files: the app's pages carry the web bridge; nothing outside ui/ or web/public is served.
-    const page = await fetch(origin + '/'); assert.match(await page.text(), /<script src="\/web\/bridge.js"><\/script>/);
+    // Files, Admin only: "/" opens the Admin suite's Home; from ui/ only what its pages share with the app.
+    const home = await fetch(origin + '/', { redirect: 'manual' });
+    assert.equal(home.status, 302); assert.equal(home.headers.get('location'), '/web/home.html');
+    for (const p of ['/web/home.html', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
+    for (const p of ['/index.html', '/help.html', '/app.js', '/missions.js', '/vendor/', '/sam/../app.js', '/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p, { redirect: 'manual' })).status === 200, false, p);
     for (const p of ['/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p)).status, 404, p);
   } finally {
     await new Promise((r) => srv.close(r));
     fs.rmSync(data, { recursive: true, force: true });
   }
+});
+
+test('versions: same, behind, ahead, too old or unknown', async () => {
+  const { versionState, vcmp, LINK_MIN } = await import('../server/lib/link.mjs');
+  assert.equal(vcmp('1.10.0', '1.9.9'), 1); assert.equal(vcmp('1.2.0', '1.2.0'), 0); assert.equal(vcmp('1.2', '1.2.0'), null);
+  assert.equal(versionState('1.2.0', '1.2.0'), 'same');
+  assert.equal(versionState('1.1.0', '1.2.0'), 'behind');
+  assert.equal(versionState('1.3.0', '1.2.0'), 'ahead');
+  assert.equal(versionState('1.0.3', '1.2.0'), 'old', 'older than ' + LINK_MIN + ' gets no jobs');
+  assert.equal(versionState('', '1.2.0'), 'unknown'); assert.equal(versionState('1.2.0-x; drop', '1.2.0'), 'unknown');
 });
 
 test('settings that would weaken the server are refused', async () => {
@@ -113,6 +133,9 @@ test('settings that would weaken the server are refused', async () => {
   const ok = load({ ...base, DREAMSUITE_ORIGIN: 'https://d.example.com', DREAMSUITE_TRUST_PROXY: '1' });
   assert.equal(ok.https, true); assert.equal(ok.listen, '0.0.0.0');
   assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' }).listen, '127.0.0.1');
+  assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' }).mode, 'admin', 'Admin only by default');
+  assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'Full' }).mode, 'full');
+  assert.throws(() => load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'everything' }), /DREAMSUITE_MODE/);
   fs.rmSync(data, { recursive: true, force: true });
 });
 
@@ -190,6 +213,9 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     let list = (await inv('web_devices')).json.value;
     assert.deepEqual(list.devices.map((d) => [d.name, d.online, d.info.mission]), [['Tower', true, 'dream-street'], ['Laptop', true, 'notes']]);
     assert.equal(list.devices[0].info.app, '1.1.0', 'the tampered body did not land');
+    // Versions: each device's against this Admin's, and the sync tells the device the Admin's version.
+    assert.equal(s1.json.admin, list.admin); assert.equal(s1.json.minimum, '1.1.0');
+    assert.equal(list.devices[0].version, '1.1.0'); assert.equal(list.devices[0].vstate, list.admin === '1.1.0' ? 'same' : 'behind');
     // A job: asked, approved with the device's code, collected by its waiting sync, then reported.
     assert.equal((await inv('web_job_ask', { id: tower.id, action: 'rm_rf' })).status, 400, 'only jobs on the list');
     list = (await inv('web_job_ask', { id: tower.id, action: 'push_branch' })).json.value;
@@ -205,7 +231,14 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     await tower.call('/api/link/sync', { info: {}, results: [{ job: job.id, ok: true, text: 'Pushed claude/x.' }] });
     list = (await inv('web_devices')).json.value;
     assert.deepEqual([list.devices[0].jobs[0].state, list.devices[0].jobs[0].result], ['done', 'Pushed claude/x.']);
-    // A device that is off cannot be approved; the job waits.
+    // A device too old for the link gets no jobs: approving is refused until it is updated.
+    await laptop.call('/api/link/sync', { info: { app: '1.0.3' } });
+    const j0 = (await inv('web_job_ask', { id: laptop.id, action: 'send_test_email' })).json.value.devices[1].jobs[0];
+    const old = await inv('web_job_approve', { job: j0.id, code: '222222' });
+    assert.equal(old.status, 426); assert.match(old.json.error, /Update it/);
+    assert.equal((await inv('web_job_cancel', { job: j0.id })).status, 200);
+    await laptop.call('/api/link/sync', { info: { app: '1.1.0' } });
+        // A device that is off cannot be approved; the job waits.
     await admin.query("UPDATE devices SET seen = now() - interval '5 minutes' WHERE id = $1", [laptop.id]);
     const j2 = (await inv('web_job_ask', { id: laptop.id, action: 'deploy_render' })).json.value.devices[1].jobs[0];
     assert.equal((await inv('web_job_approve', { job: j2.id, code: '111111' })).status, 409);

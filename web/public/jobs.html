@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- jobs.html - the Admin suite's Jobs and deploys page: every job of the last 30 days on every device, newest first, with a device and state filter. Asking and approving stay on Devices.
+     Flow: jobs.js asks web_jobs every 10 seconds and draws the list. Works with: web/public/jobs.js, shell.js, websam.js, web/server/lib/link.mjs (history). -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/jobs.js" defer></script>
+  <title>DreamSuite Admin suite: Jobs and deploys</title>
+</head>
+<body data-page="jobs">
+  <main class="page" id="main">
+    <section class="banner">
+      <h1>Jobs and deploys</h1>
+      <p>Every job you asked a device for in the last 30 days: pushes, pull requests, deploys to Render and test emails, with how each one ended.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel">
+      <form class="inline" id="j-filter"><label>Device<select id="j-dev"><option value="">All devices</option></select></label><label>State<select id="j-state"><option value="">Any state</option><option value="waiting">Waiting for you</option><option value="running">On its way or running</option><option value="done">Done</option><option value="failed">Failed, cancelled or ran out</option></select></label></form>
+      <div class="tablewrap"><table class="log" id="j-list"><thead><tr><th scope="col">Asked</th><th scope="col">Device</th><th scope="col">Job</th><th scope="col">How it ended</th></tr></thead><tbody id="j-rows"></tbody></table></div>
+      <p class="empty" id="j-none" hidden>No jobs yet. Ask a device for one on the Devices page.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -2,8 +2,12 @@
 // makes a pairing code with a fresh 2FA Auth Code, asks a device for a job from the fixed list, approves a waiting job
 // with THAT device's 2FA Auth Code, cancels, renames and unlinks. Everything is built as DOM text, never markup, and
 // the list refreshes every 5 seconds unless the owner is typing.
-// Flow: load -> web_whoami -> (owner) web_devices every 5 s; the forms and buttons call the matching web_* command.
-// Works with: web/public/devices.html, web/public/bridge.js, web/server/lib/link.mjs.
+// Each card shows the device's DreamSuite version against this Admin's (same, behind, ahead, too old). The robot
+// drops in when a device comes on, goes off, links, or finishes a job, and explains Add a device the first time
+// there is none (Bot.guide, once).
+// Flow: load -> Suite.who (shell.js) -> (owner) web_devices every 5 s; the forms and buttons call the matching
+// web_* command; Walk me through -> WebSam.walk('devices').
+// Works with: web/public/devices.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs.
 (function () {
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__.core.invoke;
@@ -41,8 +45,9 @@
     const c = el('article', 'card dev');
     const h = el('h3'); h.append(el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'), document.createTextNode(' ' + d.name)); c.append(h);
     const i = d.info || {};
-    const bits = [i.mission ? 'Mission: ' + i.mission : 'No Mission open', i.app ? 'DreamSuite ' + i.app : '', i.vault ? 'vault open' : 'vault closed', i.locked ? 'screen locked' : '', i.busy || ''].filter(Boolean);
-    c.append(el('p', 'hint', bits.join(' · ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
+    h.append(window.Suite.vtag(d.version, d.vstate));
+    const bits = [i.mission ? 'Mission: ' + i.mission : 'No Mission open', i.os || '', i.vault ? 'vault open' : 'vault closed', i.locked ? 'screen locked' : '', i.busy || ''].filter(Boolean);
+    c.append(el('p', 'hint', bits.join(', ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
     const f = el('form', 'inline'); const sel = el('select'); sel.setAttribute('aria-label', 'Job for ' + d.name);
     for (const a of actions) { const o = el('option', null, a.title); o.value = a.id; sel.append(o); }
     const ask = el('button', null, 'Ask ' + d.name); ask.type = 'submit';
@@ -59,8 +64,30 @@
     c.append(more);
     return c;
   }
+  // What the robot last saw: each device's light and each job's state, so he speaks only about changes.
+  let seen = null;
+  // The robot drops in about what changed since the last look: a device on, off or new, a job done or failed.
+  function notice(v) {
+    const now = { on: {}, jobs: {} };
+    for (const d of v.devices) { now.on[d.id] = d.online; for (const j of d.jobs) now.jobs[j.id] = [j.state, d.name, j.title]; }
+    if (seen && window.Bot) {
+      for (const d of v.devices) {
+        if (!(d.id in seen.on)) window.Bot.come('cheer', d.name + ' is linked. Welcome aboard.', { kind: 'link-' + d.id, always: true });
+        else if (d.online && !seen.on[d.id]) window.Bot.come('wave', d.name + ' is on and dialing in.', { kind: 'on-' + d.id });
+        else if (!d.online && seen.on[d.id]) window.Bot.come('idle', d.name + ' went quiet. Jobs for it wait.', { kind: 'off-' + d.id });
+      }
+      for (const [id, [st, dn, title]] of Object.entries(now.jobs)) {
+        const was = seen.jobs[id] && seen.jobs[id][0];
+        if (was && was !== st && st === 'done') window.Bot.come('cheer', 'Done on ' + dn + ': ' + title + '.', { kind: 'job-' + id, always: true });
+        if (was && was !== st && st === 'failed') window.Bot.come('wrench', 'That did not work on ' + dn + ': ' + title + '. The card says why.', { kind: 'job-' + id, always: true });
+      }
+    }
+    seen = now;
+  }
   // Redraws the whole device list from the answer.
   function draw(v) {
+    notice(v);
+    $('dev-n').textContent = String(v.devices.length);
     actions = v.actions || actions;
     $('list').replaceChildren(...v.devices.map(card));
     $('none').hidden = v.devices.length > 0;
@@ -87,15 +114,20 @@
     if (s <= 0) { pairUntil = 0; $('pair-out').hidden = true; return; }
     $('pair-left').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
   }, 1000);
-  $('out').addEventListener('click', async () => {
-    await window.DS_WEB.ready;
-    const st = await (await fetch('/api/state')).json();
-    await fetch('/api/signout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': st.csrf }, body: '{}' });
-    location.replace('/web/start.html');
-  });
-  invoke('web_whoami').then((w) => {
-    $('who').textContent = 'Signed in as ' + w.name + '. Every DreamSuite linked to this Admin; each one dials out to here, nothing reaches into your PCs.';
+  $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('devices'));
+  // The first time there is no device yet, the robot explains how to add one (once; the "?" is the Walk button).
+  function firstGuide(v) {
+    if (v.devices.length || !window.Bot || window.Bot.seen('web-add-device')) return;
+    window.Bot.guide('web-add-device', { title: 'Add your first device', pose: 'wave',
+      what: 'A device is a PC, laptop or Tower running DreamSuite. Linking it lets you see it here and ask it for jobs.',
+      why: 'Your PCs keep their keys and do the work. This Admin only asks; you approve each job with that device\'s own 2FA Auth Code.',
+      steps: ['Type your web 2FA Auth Code below and press Make a pairing code.', 'On the PC, open DreamSuite, then Admin, then Several devices, one Admin.', 'Type this address, a name, the pairing code and that PC\'s own 2FA Auth Code. Press Link this device.'],
+      done: 'Got it' });
+  }
+  window.Suite.who.then(async (w) => {
     if (w.role !== 'owner') { $('member').hidden = false; return; }
-    $('owner').hidden = false; refresh(); setInterval(refresh, 5000);
+    $('owner').hidden = false;
+    try { const v = await invoke('web_devices'); draw(v); firstGuide(v); } catch (x) { err(String(x)); }
+    setInterval(refresh, 5000);
   }).catch((x) => err(String(x)));
 })();

@@ -12,7 +12,7 @@
 // is behind.
 // Flow: read every sentence the help page and her persona can say, speak each new one with Kokoro offline, encode
 // it to Opus and write ui/voice/lines.js with the help page's hash.
-// Works with: ui/help.html, ui/persona.js, ui/tours.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
+// Works with: ui/help.html, ui/persona.js, ui/tours.js, ui/webtours.js, tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -45,8 +45,12 @@ const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 const toursBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'tours.js'), 'utf8'), toursBox);
 const TOUR_LINES = Object.values(toursBox.window.DS_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
+// Her walks through the web Admin suite's pages (ui/webtours.js, played by web/public/websam.js): recorded the same way.
+const webBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'webtours.js'), 'utf8'), webBox);
+const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
 export const PHRASES = [
-  ...TOUR_LINES,
+  ...TOUR_LINES, ...WEB_TOUR_LINES,
   ...PERSONA.hello, ...(PERSONA.catchup || []), ...PERSONA.lost, ...PERSONA.cocky, ...PERSONA.treats, ...(PERSONA.stage || []),
   'You might also like:',
   // The line she opens a security badge with (samstage.js present), one per badge in ui/badges.js.

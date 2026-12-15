@@ -1,32 +1,45 @@
 <!DOCTYPE html>
-<!-- team.html - the web edition's people page: who is signed in, and for the owner an invite link (made with a fresh
-     2FA Auth Code) and the newest audit rows. Values go in as text only.
-     Flow: team.js asks web_whoami, web_invite and web_audit through the web bridge.
-     Works with: web/public/bridge.js, web/public/team.js, web/server/lib/routes.mjs. -->
-<html lang="en">
+<!-- team.html - the Admin suite's People page: who is signed in, and for the owner an invite link (made with a fresh 2FA Auth Code) and the newest audit rows. Values go in as text only.
+     Flow: team.js asks web_whoami, web_invite and web_audit. Works with: web/public/team.js, shell.js, websam.js, web/server/lib/routes.mjs. -->
+<html lang="en" data-assets="/">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DreamSuite: people</title>
-  <link rel="stylesheet" href="/web/start.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
   <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
   <script src="/web/team.js" defer></script>
+  <title>DreamSuite Admin suite: People</title>
 </head>
-<body>
-  <main class="door wide">
-    <nav class="tabs" aria-label="Admin"><a href="/web/devices.html">Devices</a><a href="/web/team.html" aria-current="page">People</a><a href="/">DreamSuite screens</a></nav>
-    <h1>People</h1>
-    <p class="sub" id="who"></p>
-    <section id="owner" hidden>
-      <h2>Invite someone</h2>
-      <p class="hint">The link works once, for 72 hours. Send it to the person yourself; they pick their own name, passphrase and authenticator.</p>
-      <form id="f-inv"><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
-      <p class="key" id="inv-out" hidden>Link: <code id="inv-link"></code></p>
-      <h2>Audit log</h2>
-      <table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Passed</th><th scope="col">Detail</th></tr></thead><tbody id="log"></tbody></table>
+<body data-page="people">
+  <main class="page" id="main">
+    <section class="banner">
+      <h1>People</h1>
+      <p id="who">Who can sign in to this Admin suite. There is no open sign up: the owner invites each person.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
-    <p><a href="/">Back to DreamSuite</a> · <button type="button" id="out" class="link">Sign out</button></p>
     <p class="error" id="err" role="alert" hidden></p>
+    <div class="grid" id="owner" hidden>
+      <section class="panel"><h2>Invite someone</h2>
+        <p class="hint">The link works once, for 72 hours. Send it to the person yourself; they pick their own name, passphrase and authenticator.</p>
+        <form id="f-inv" class="inline"><label>2FA Auth Code<input id="inv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit">Make an invite link</button></form>
+        <p id="inv-out" hidden>Link: <code id="inv-link"></code></p>
+      </section>
+      <section class="panel" id="audit"><h2>Audit log</h2>
+        <div class="tablewrap"><table class="log"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Passed</th><th scope="col">Detail</th></tr></thead><tbody id="log"></tbody></table></div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

@@ -621,6 +621,29 @@ device, **Rename or unlink**: unlink takes your web code, and the device is refu
 
 Help, **Several devices, one Admin**, has the same steps, and Samantha reads it as a lesson.
 
+#### The Admin suite on the web
+
+Your web Admin is the **Admin suite**: the meeting point between your devices and your deploys, from your phone or any
+browser. It is not a runner and holds no keys; your PCs do the work. Architecture and every flow, with diagrams:
+[ADMIN-SUITE.md](ADMIN-SUITE.md).
+
+| Page | What you do there |
+|---|---|
+| Home | See your devices, the jobs waiting for you, versions and the latest results |
+| Devices | Add a device with a pairing code, ask a device for a job, approve it with that device's 2FA Auth Code, rename or unlink |
+| Jobs and deploys | Read every job of the last 30 days on every device |
+| People | Invite someone (owner, with a fresh 2FA Auth Code) and read the audit log |
+| Help | The Admin suite's help, with Play lesson and the architecture picture |
+
+- **Samantha** is on every page: Ask Samantha answers from the Admin suite's help in her voice, and **Walk me through
+  this page** rings each part of the page while she explains it. The robot adds tips and drops in when a device links
+  or a job finishes.
+- **Versions:** each device shows its DreamSuite version beside the web Admin's: up to date, behind or ahead. A device
+  older than 1.1.0 gets no jobs until it is updated. Update the web Admin first (Render: Manual Deploy, then Deploy
+  latest commit), then each PC with its Update button.
+- **Admin only or Full:** the site shows only the Admin suite unless the server's `DREAMSUITE_MODE` is set to `full`,
+  an early test of the app's own screens on the web.
+
 ### Security
 
 > **In short:** The app scans itself, its open source and your runs every 6 hours, restarts stopped services and installs only signed updates.

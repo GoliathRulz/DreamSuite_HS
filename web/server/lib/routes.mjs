@@ -1,7 +1,10 @@
 // routes.mjs - every address the web edition answers. /api/... is the only door to the core: sign-in, setup and
-// invites, and /api/invoke/<command> for the app's screens, which takes a command from a fixed list (COMMANDS) and a
-// small JSON body, never a path, program or flag. Every change needs a session, its CSRF token in X-CSRF-Token and the
-// site's own Origin. Everything else is a file from the app's ui/ folder or web/public/, read only, no listing.
+// invites, and /api/invoke/<command>, which takes a command from a fixed list (COMMANDS) and a small JSON body, never
+// a path, program or flag. Every change needs a session, its CSRF token in X-CSRF-Token and the site's own Origin.
+// Everything else is a file from web/public/ or the app's ui/ folder, read only, no listing. ADMIN ONLY (the default,
+// DREAMSUITE_MODE=admin): the site is the Admin suite: "/" opens its Home, only the Admin's commands (ADMIN) answer,
+// and from ui/ only the pictures, fonts, voice clips and scripts its pages share with the app (SHARED); the desktop
+// app's screens are not served at all. FULL (DREAMSUITE_MODE=full, early access) also serves those screens.
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), web/public/bridge.js.
 import fs from 'node:fs';
@@ -18,7 +21,7 @@ const ROOT = path.resolve(HERE, '..', '..', '..');
 const UI = path.join(ROOT, 'ui');
 const PUB = path.join(ROOT, 'web', 'public');
 const KIT = path.join(ROOT, 'kit');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.pdf': 'application/pdf', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.pdf': 'application/pdf', '.ico': 'image/x-icon' };
 const MAX_FILE = 64 * 1024 * 1024;
 
 // The commands a signed-in page may call, each with what it needs. The web edition grows this list phase by phase
@@ -41,8 +44,8 @@ const COMMANDS = {
   missions_list: async (c) => { fs.mkdirSync(c.workspace, { recursive: true, mode: 0o700 }); return core().missionsList(c.workspace, null); },
   // The web screen lock is the session's own 30-minute limit, so there is no separate lock to set.
   lock_status: async () => ({ set: false, locked: false, kind: 'none' }),
-  // Who is signed in, and the server's edition.
-  web_whoami: async (c, s) => ({ name: s.name, role: s.role, edition: 'web' }),
+  // Who is signed in, the server's edition, mode and version.
+  web_whoami: async (c, s) => ({ name: s.name, role: s.role, edition: 'web', mode: c.mode, version: link.adminVersion() }),
   // The owner makes an invite link (fresh code).
   web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a.code, ctx.ip),
   // Several devices, one Admin (lib/link.mjs): the owner pairs, lists, renames and unlinks devices and asks them
@@ -54,12 +57,27 @@ const COMMANDS = {
   web_job_ask: async (c, s, a, ctx) => link.ask(s, a, ctx.ip),
   web_job_approve: async (c, s, a, ctx) => link.approve(s, a, ctx.ip),
   web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
+  // The owner reads every job of the last 30 days on every device (the Jobs and deploys page).
+  web_jobs: async (c, s) => link.history(s),
   // The owner reads the newest audit rows.
   web_audit: async (c, s) => { if (s.role !== 'owner') throw Object.assign(new Error('Only the owner can read the audit log.'), { status: 403 }); return recent(200); },
 };
 
-// The names of the commands the web edition answers, for the page and the docs.
+// The commands the Admin suite answers in Admin only mode: devices, jobs, people, the audit log. Nothing here reads or
+// writes keys, files or Missions on the server.
+export const ADMIN = ['web_whoami', 'web_invite', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
+for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
+
+// The names of the commands the site answers in a mode, for the page and the docs.
+export function commandNames(mode) { return mode === 'full' ? Object.keys(COMMANDS) : ADMIN.slice(); }
 export const COMMAND_NAMES = Object.keys(COMMANDS);
+
+// What the Admin suite's pages share with the app from ui/ (Admin only mode serves nothing else from there): Samantha's
+// pictures, voice clips and scripts, the robot, the fonts, the art and the help pack.
+const SHARED_DIRS = ['sam/', 'bot/', 'voice/', 'avalon/', 'fonts/'];
+const SHARED_FILES = ['help-pack.js', 'avatar.js', 'robot.js', 'persona.js', 'webtours.js', 'samantha.css', 'samantha.webp', 'mark.svg', 'admin-suite.svg', 'art-night.webp', 'art-aurora.webp', 'art-dawn.webp'];
+// True when Admin only mode may serve this ui/ file (a path relative to ui/, forward slashes).
+export function shared(sub) { return SHARED_FILES.includes(sub) || SHARED_DIRS.some((d) => sub.startsWith(d) && sub.length > d.length && !sub.slice(d.length).includes('/')); }
 
 // Answers one request: the API first, then files.
 export async function handle(req, res, config) {
@@ -71,7 +89,8 @@ export async function handle(req, res, config) {
     if (p.startsWith('/api/')) return await api(req, res, config, p, ip);
     if (req.method !== 'GET' && req.method !== 'HEAD') return http.json(res, 405, { error: 'not allowed' });
     if (p === '/healthz') return http.json(res, 200, { ok: true });
-    return serveFile(req, res, p);
+    if (config.mode !== 'full' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/web/home.html', 'Cache-Control': 'no-store' }); res.end(); return; }
+    return serveFile(req, res, p, config.mode);
   } catch (e) {
     const status = e.status || 500;
     if (status === 500) console.error('[web] ' + (e.stack || e.message));
@@ -92,7 +111,7 @@ async function api(req, res, config, p, ip) {
   const sid = http.readCookie(req, config);
   const s = await auth.session(config, sid);
   if (req.method === 'GET' && p === '/api/state') {
-    return http.json(res, 200, { owner: !(await auth.needsOwner()), signedIn: !!s, name: s && s.name, role: s && s.role, csrf: s && s.csrf, commands: COMMAND_NAMES });
+    return http.json(res, 200, { owner: !(await auth.needsOwner()), signedIn: !!s, name: s && s.name, role: s && s.role, csrf: s && s.csrf, mode: config.mode, version: link.adminVersion(), commands: commandNames(config.mode) });
   }
   if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
   if (!http.sameOrigin(req, config)) return http.json(res, 403, { error: 'This request did not come from the site itself.' });
@@ -108,7 +127,8 @@ async function api(req, res, config, p, ip) {
   const m = /^\/api\/invoke\/([a-z0-9_]{1,40})$/.exec(p);
   if (!m) return http.json(res, 404, { error: 'not found' });
   const fn = Object.hasOwn(COMMANDS, m[1]) ? COMMANDS[m[1]] : null;
-  if (!fn) return http.json(res, 501, { error: m[1] + ' is not in the web edition yet.' });
+  if (fn && config.mode !== 'full' && !ADMIN.includes(m[1])) return http.json(res, 404, { error: m[1] + ' runs on your PC, not in the web Admin.' });
+  if (!fn) return http.json(res, config.mode === 'full' ? 501 : 404, { error: config.mode === 'full' ? m[1] + ' is not in the web edition yet.' : m[1] + ' runs on your PC, not in the web Admin.' });
   try { return http.json(res, 200, { value: (await fn(config, s, b, { req, res, sid, ip })) ?? null }); }
   catch (e) { if (e.status) throw e; return http.json(res, 400, { error: e.message }); }
 }
@@ -121,14 +141,16 @@ function sameToken(a, b) {
 // Constant-time equality for two buffers of the same length.
 function cryptoEqual(x, y) { let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; }
 
-// Serves one file from web/public (under /web/) or ui/, refusing links, dot files and anything outside them.
-function serveFile(req, res, p) {
+// Serves one file from web/public (under /web/) or ui/, refusing links, dot files and anything outside them; in Admin
+// only mode, from ui/ only what the Admin's pages share with the app.
+function serveFile(req, res, p, mode) {
   let rel; try { rel = decodeURIComponent(p); } catch (e) { return http.json(res, 400, { error: 'bad address' }); }
   if (rel.includes('\0') || rel.split('/').some((x) => x.startsWith('.'))) return http.json(res, 404, { error: 'not found' });
   const base = rel.startsWith('/web/') ? PUB : UI;
   const sub = rel.startsWith('/web/') ? rel.slice(5) : (rel === '/' ? 'index.html' : rel.slice(1));
   const file = path.resolve(base, sub);
   if (!file.startsWith(base + path.sep)) return http.json(res, 404, { error: 'not found' });
+  if (base === UI && mode !== 'full' && !shared(path.relative(UI, file).split(path.sep).join('/'))) return http.json(res, 404, { error: 'not found' });
   let st; try { st = fs.lstatSync(file); } catch (e) { return http.json(res, 404, { error: 'not found' }); }
   if (!st.isFile() || st.size > MAX_FILE) return http.json(res, 404, { error: 'not found' });
   const type = TYPES[path.extname(file).toLowerCase()];

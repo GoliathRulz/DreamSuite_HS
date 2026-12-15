@@ -4,7 +4,7 @@
 source, so Windows Smart App Control and SmartScreen trust them. Only builds made by this repository's GitHub Actions
 from its own source are signed. The app sends nothing to anyone unless a feature listed below needs it.
 
-**Status:** applied for, not signed yet. Until SignPath Foundation accepts the project, test builds are unsigned and
+**Status:** ready to apply, not signed yet. Until SignPath Foundation accepts the project, builds are unsigned and
 Windows Smart App Control blocks them.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
@@ -18,7 +18,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 - Third-party programs shipped beside the app (the Node.js runtime) keep their own publisher's signature or ship
   unsigned; they are not signed as ours. Their licences are in [NOTICE](../NOTICE).
 - The product name in every signed file is "DreamSuite Harness Studio" and the version is the build's version
-  (`0.1.<run number>`), set by the build.
+  (`x.y.z`, from `package.json`), set by the build.
 
 ## Team roles
 
@@ -42,6 +42,9 @@ other services only for the features below, each over HTTPS:
 | OSV (api.osv.dev) | When you run the open source security scan | Package names and versions the app uses (already public in this repository) |
 | npm registry and GitHub releases | Only after you turn on Samantha's speech engine | Requests for fixed, hash-checked files |
 | Render (api.render.com), Resend (api.resend.com) | Only when you press Deploy or Send a test email | What that action needs, with your own key from your vault |
+| Node.js (nodejs.org) and Rust (static.rust-lang.org) | Routine update checks; installing Rust only when you press Install | Requests for public version lists and fixed, hash-checked files |
+| Your own web Admin (the address you pair it with) | Only after you link this PC to your web Admin | This PC's name, app version and job results, signed with this PC's own key; never a key from the vault |
+| Your own Mission's website | Only when you turn on the live site watch for it | Plain page requests to the address you gave |
 
 Every service sees your computer's IP address, as any website would. Keys stay in the app's encrypted vault on your
 computer and are never sent anywhere but the one service they belong to. The full list of hosts and why each is

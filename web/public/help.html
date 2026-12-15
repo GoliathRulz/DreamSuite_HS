@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- help.html - the Admin suite's Help: the web Admin's own sections of the app's manual (read from the help pack, so the words are the ones Samantha's voice was recorded from), the architecture picture, and a Play lesson button on each section.
+     Flow: help.js draws each section from window.HELP_PACK; Play lesson calls WebSam.lesson. Works with: web/public/help.js, websam.js, ui/help.html, ui/admin-suite.svg. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/help.js" defer></script>
+  <title>DreamSuite Admin suite: Help</title>
+</head>
+<body data-page="help">
+  <main class="page" id="main">
+    <section class="banner">
+      <h1>Help</h1>
+      <p>How the Admin suite works, step by step. Press Play lesson on any section and Samantha reads it to you, or ask her anything.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <section class="panel" id="hp-fig"><h2>How it fits together</h2><figure class="fig"><img src="/admin-suite.svg" alt="The Admin suite: your phone or browser signs in to the web Admin; each PC, laptop and Tower dials out to it with signed calls; each device keeps its own key vault and runs jobs with its own keys on GitHub and Render." width="760" height="420"></figure></section>
+    <nav aria-label="Sections"><ul class="toc" id="hp-toc"></ul></nav>
+    <div class="doc" id="hp-doc"></div>
+  </main>
+</body>
+</html>

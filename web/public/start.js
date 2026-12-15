@@ -1,6 +1,6 @@
 // start.js - runs the web edition's front door (start.html): picks sign-in, owner setup or invite from /api/state and
 // the address (#<invite>), sends each form as JSON with the site's own Origin, draws the authenticator QR code as SVG
-// squares (never markup from the server), and opens the Devices page (the web Admin's home) once signed in.
+// squares (never markup from the server), and opens the Admin suite's Home once signed in.
 // Flow: load -> /api/state -> one form -> /api/signin, or /api/setup/start or /api/invite/start then /api/enrol/confirm.
 // Works with: web/public/start.html, web/server/lib/auth.mjs, web/server/lib/routes.mjs.
 (function () {
@@ -33,7 +33,7 @@
   }
   $('f-signin').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');
-    try { await post('/api/signin', { name: $('si-name').value.trim(), pass: $('si-pass').value, code: $('si-code').value.trim() }); location.replace('/web/devices.html'); }
+    try { await post('/api/signin', { name: $('si-name').value.trim(), pass: $('si-pass').value, code: $('si-code').value.trim() }); location.replace('/web/home.html'); }
     catch (x) { $('si-code').value = ''; err(x.message); }
   });
   $('f-make').addEventListener('submit', async (e) => {
@@ -46,11 +46,11 @@
   $('f-confirm').addEventListener('submit', async (e) => {
     e.preventDefault(); err('');
     if (!$('cf-saved').checked) { err('Write your recovery codes down first.'); return; }
-    try { await post('/api/enrol/confirm', { pending, code: $('cf-code').value.trim() }); history.replaceState(null, '', '/web/start.html'); location.replace('/web/devices.html'); }
+    try { await post('/api/enrol/confirm', { pending, code: $('cf-code').value.trim() }); history.replaceState(null, '', '/web/start.html'); location.replace('/web/home.html'); }
     catch (x) { $('cf-code').value = ''; err(x.message); }
   });
   fetch('/api/state', { credentials: 'same-origin' }).then((r) => r.json()).then((st) => {
-    if (st.signedIn) { location.replace('/web/devices.html'); return; }
+    if (st.signedIn) { location.replace('/web/home.html'); return; }
     if (invite) { $('mk-h').textContent = 'Join this DreamSuite'; $('mk-hint').textContent = 'The owner invited you. Pick your name and passphrase; this link works once.'; $('mk-setup-row').hidden = true; show('f-make'); return; }
     if (!st.owner) { show('f-make'); return; }
     show('f-signin');

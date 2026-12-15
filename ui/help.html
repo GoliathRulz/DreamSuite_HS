@@ -72,6 +72,8 @@
         <li><a href="#m-webadmin">PC Admin or web Admin</a></li>
         <li><a href="#m-webput">Put DreamSuite on the web</a></li>
         <li><a href="#m-devices">Several devices, one Admin</a></li>
+        <li><a href="#m-adminsuite">The Admin suite</a></li>
+        <li><a href="#m-admflows">Admin suite flows</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
         <li><a href="#m-badges">Security badges</a></li>
         <li><a href="#m-logs">Logs and run history</a></li>
@@ -525,11 +527,11 @@
         <h3>Do I need the web?</h3>
         <p>No. Your Admin works whenever DreamSuite is open on this PC. The web is for when you want to look in from your phone or another computer while you are away, or to let people you invite sign in.</p>
         <h3>What stays on my PC?</h3>
-        <p>Your key vault and every key in it, the building, the checks, the runners, Amazing3D and the deep checks. The web holds the sign-in, the people you invite and, in the next releases, the Admin itself. Anything that needs a key is approved with your 2FA Auth Code and run by your PC.</p>
+        <p>Your key vault and every key in it, the building, the checks, the runners, Amazing3D and the deep checks. The web Admin holds the sign-in, the people you invite, your linked devices, the jobs you ask them for and the audit log. Anything that needs a key is approved with that PC's 2FA Auth Code and run by that PC.</p>
         <h3>What does it cost?</h3>
         <p>DreamSuite is free. The web server is yours: on Render, DreamSuite's blueprint picks the smallest paid plans, a small server with a disk and a small database (prices are on Render's site). A domain name costs a few dollars a year at a domain company. You can also use a server of your own.</p>
         <h3>Can several computers use one web Admin?</h3>
-        <p>That is the plan: your laptop, your PC and your Tower each link to the same web Admin with their own pairing code and your 2FA Auth Code, and each keeps its own vault. Linking computers comes in a coming release, with its own guide and lesson. Today the web edition has sign-in, People and invites.</p>
+        <p>Yes. Your laptop, your PC and your Tower each link to the same web Admin with their own pairing code and keep their own vault. See <a href="#m-devices">Several devices, one Admin</a>, and <a href="#m-adminsuite">The Admin suite</a> for how it all fits together.</p>
         <h3>Is it safe?</h3>
         <p>The web edition signs in with a passphrase and a 2FA Auth Code for everyone, has no open sign-up, works over HTTPS only and never holds your keys. Your PC will dial out to it, so no door is opened into your PC. Every guard is in the threat model in the repository.</p>
         <h3>How do I put it on the web?</h3>
@@ -576,6 +578,46 @@
         <p>Your PCs open every connection themselves and never listen to the internet. Each call they send is signed with the device's own key, numbered and time-stamped, so a copied call is refused. The web holds no keys and can only ask for jobs from the fixed list, and each one runs only after the device's own vault takes your code. The codes you type are never written to the web Admin's database or its audit log.</p>
         <h3>What if it does not link?</h3>
         <p>The card says why. "That pairing code was already used or has run out": make a new one. "The device clock is more than two minutes off": set the PC's time to automatic. "Cannot reach": check the address and the PC's internet. "This device is not linked to this Admin": it was unlinked; pair it again.</p>
+      </section>
+      <section id="m-adminsuite" data-words="admin suite web admin architecture how it fits together home devices jobs deploys people help version versions update mismatch behind ahead runner manual deploy admin only full mode where work runs">
+        <h2>The Admin suite</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>The web Admin is the meeting point between your devices and your deploys. It is not a runner.</li><li>Your PCs do the work with their own keys; the web Admin shows them and asks them for jobs you approve.</li><li>Every page shows which DreamSuite version each device runs, and flags one that is behind.</li></ul></div>
+        <figure class="fig"><img src="admin-suite.svg" alt="The Admin suite: your phone or browser signs in to the web Admin; each PC, laptop and Tower dials out to it with signed calls; each device keeps its own key vault and runs jobs with its own keys on GitHub and Render." width="760" height="420"></figure>
+        <p>The Admin suite is the web Admin you open at your own address, such as admin.dreamsuitehe.com. It has five pages: Home, Devices, Jobs and deploys, People and Help. Samantha and the robot are there too.</p>
+        <h3>What is the Admin suite?</h3>
+        <p>It is the control room for all your DreamSuite devices in one place on the web. You sign in from your phone or any browser with your passphrase and your 2FA Auth Code. You see every linked device, ask one of them for a job, approve it, and read what happened.</p>
+        <h3>Where does the work run?</h3>
+        <p>On your PCs. Each PC, laptop or Tower runs its own harness, keeps its keys in its own vault and can host a GitHub runner. The web Admin runs no code and holds none of your GitHub, Render or email keys, so a break-in there cannot reach them.</p>
+        <h3>How do the parts talk?</h3>
+        <p>Each device dials out to the web Admin every few seconds with a signed call. The web Admin answers with any job you approved for it. Nothing on the internet ever connects into your PCs, and your laptop and Tower never talk to each other directly: they both meet at the web Admin.</p>
+        <h3>What is on each page?</h3>
+        <p>Home shows your devices at a glance, the jobs waiting for you, versions and recent results. Devices is where you add, rename and unlink devices and ask them for jobs. Jobs and deploys lists every job of the last 30 days on every device. People is where the owner invites someone and reads the audit log. Help is this guide, with Samantha.</p>
+        <h3>How do versions stay in step?</h3>
+        <p>Every release has one version number for the desktop app and the web Admin, built from the same code. Each device tells the web Admin which version it runs. The Devices page and Home show it beside the web Admin's own version: same, behind or ahead. A device older than the first release with the link is told to update and gets no jobs until it does.</p>
+        <h3>How do I update everything?</h3>
+        <p>On each PC, press the Update button when a new release is out. For the web Admin, open your Render dashboard, open the dreamsuite service, and press Manual Deploy, then Deploy latest commit. Update the web Admin first, then each device, so no device is ahead of it for long.</p>
+        <h3>Can the web Admin run my builds?</h3>
+        <p>No. It is the Admin only, on purpose: it is where you sign in, so it should never run test code next to that. Your builds and checks run on your PCs and their runners. A sandboxed web runner is planned for later as its own service, never on the Admin.</p>
+        <h3>Admin only or Full?</h3>
+        <p>The web Admin runs in Admin only mode unless you change it. It shows the Admin suite and nothing else. Full mode also shows the desktop app's own screens on the web; it is an early test and most of those screens still say they run on your PC.</p>
+      </section>
+      <section id="m-admflows" data-words="admin suite flows flow step by step owner setup code sign in invite pairing pair job ask approve done unlink device off update order">
+        <h2>Admin suite flows</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Each flow below is what happens, step by step, when you use the Admin suite.</li><li>A 2FA Auth Code guards every step that changes something.</li></ul></div>
+        <h3>Making the owner</h3>
+        <p>The first time the web Admin starts, it writes a one-time setup code to its own log. You open your Admin's address, type that code, pick your name and passphrase, and scan the QR code into your authenticator app. The 2FA Auth Code it shows signs you in. Keep the recovery codes somewhere safe.</p>
+        <h3>Signing in</h3>
+        <p>Type your name, your passphrase and your 2FA Auth Code. A session lasts until 30 quiet minutes pass, or 12 hours at most. Press Sign out when you are done on a shared computer.</p>
+        <h3>Inviting someone</h3>
+        <p>On People, type your 2FA Auth Code and press Make an invite link. Send the link yourself. It works once, for 72 hours, and the person picks their own name, passphrase and authenticator. People you invite can sign in and read Help; only the owner manages devices and jobs.</p>
+        <h3>Linking a device</h3>
+        <p>On Devices, type your web 2FA Auth Code and press Make a pairing code. On the PC, open DreamSuite, go to the Admin screen and the card Several devices, one Admin, then type the address, a name, the pairing code and that PC's own 2FA Auth Code. The PC makes its own signing key, keeps it in its vault and sends only the public half. It shows on Devices with a green light.</p>
+        <h3>A job from ask to done</h3>
+        <p>On a device's card, pick a job and press Ask. It waits for you. Type that device's 2FA Auth Code and press Approve. The device collects the job on its next call, checks the code against its own vault, runs the job with its own key and sends the result back. The card and Jobs and deploys show Done or Failed with the device's words.</p>
+        <h3>When a device is off</h3>
+        <p>Its light turns grey. A job you ask for waits up to 24 hours. Approve it once the light is green again, because the code you type lasts only seconds.</p>
+        <h3>Unlinking a device</h3>
+        <p>On Devices, open Rename or unlink, type your web 2FA Auth Code and press Unlink. The device is refused from its very next call, and its waiting jobs are cancelled. To link it again, make a new pairing code.</p>
       </section>
       <section id="m-safety" data-words="safe safety security shield shields badges encryption aes 2fa data network website deploy agents scan osv advisory vulnerability self healing restart fingerprint hash manifest tamper verify check stopped csp commands">
         <h2>How the app keeps you safe</h2>

@@ -9,12 +9,15 @@
 // the database, and the device checks it against its own vault before it runs the job with its own key.
 // Flow: routes.mjs sends /api/link/pair, /api/link/sync and /api/link/unlink here (no cookie, no Origin: devices are
 // not browsers) and the owner's commands (web_pair_make, web_devices, web_device_rename, web_device_unlink,
-// web_job_ask, web_job_approve, web_job_cancel) through COMMANDS; a device's sync waits up to 20 seconds for a job.
+// web_job_ask, web_job_approve, web_job_cancel, web_jobs) through COMMANDS; a device's sync waits up to 20 seconds
+// for a job. VERSIONS: each device says which DreamSuite it runs; the Admin compares it with its own version, shows
+// same, behind or ahead, and hands no job to a device older than LINK_MIN (it is told to update first).
 // Works with: lib/db.mjs (devices, pairings, jobs), lib/audit.mjs, lib/routes.mjs, web/public/devices.js,
 // src-tauri/src/link.rs (the device side; its test signs the same message this file checks).
 import crypto from 'node:crypto';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
+import { get as core } from './core.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -31,6 +34,8 @@ const ONLINE_MS = 45 * 1000;              // a device that synced this recently 
 const CODE_MS = 90 * 1000;                // an approval's 2FA Auth Code is held this long for the device
 const JOB_HOURS = 24;                     // an asked job waits this long for approval
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// The oldest DreamSuite that may take jobs from this Admin: the first release with the link.
+export const LINK_MIN = '1.1.0';
 
 const codes = new Map();    // job id -> { code, until }: approvals waiting for their device, memory only
 const waiters = new Map();  // device id -> Set of wake functions (a waiting sync)
@@ -41,6 +46,25 @@ const fail = (status, msg) => Object.assign(new Error(msg), { status });
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 // Only the owner manages devices.
 function owner(s) { if (s.role !== 'owner') throw fail(403, 'Only the owner manages devices.'); }
+
+// A version's three numbers (1.1.0 -> [1, 1, 0]), or null when it is not one.
+export function vparts(v) { const m = /^(\d{1,4})\.(\d{1,4})\.(\d{1,6})$/.exec(String(v || '').trim()); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; }
+// Compares two versions: -1, 0 or 1, or null when either is not a version.
+export function vcmp(a, b) {
+  const x = vparts(a); const y = vparts(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+// This Admin's own version (the shared core's, which every release keeps equal to the app's).
+export function adminVersion() { try { return String(core().coreVersion()); } catch (e) { return ''; } }
+// How a device's version stands against this Admin: same, behind, ahead, old (too old for jobs) or unknown.
+export function versionState(app, admin = adminVersion()) {
+  if (!vparts(app)) return 'unknown';
+  if (vcmp(app, LINK_MIN) < 0) return 'old';
+  const c = vcmp(app, admin);
+  return c === null ? 'unknown' : c === 0 ? 'same' : c < 0 ? 'behind' : 'ahead';
+}
 
 // A device's name as people see it: 1 to 40 letters, digits, spaces, dots, dashes or underscores.
 export function deviceName(n) {
@@ -142,8 +166,9 @@ function cleanInfo(i) {
 }
 
 // The approved jobs ready for a device, marked sent in the database as they leave; their codes leave memory here.
-async function collect(device) {
+async function collect(device, app) {
   const out = [];
+  if (versionState(app) === 'old') return out;
   for (const r of await q("SELECT id, action FROM jobs WHERE device = $1 AND state = 'approved' ORDER BY id", [device])) {
     const held = codes.get(String(r.id)); codes.delete(String(r.id));
     if (!held || Date.now() > held.until) { await q("UPDATE jobs SET state = 'waiting' WHERE id = $1 AND state = 'approved'", [r.id]); continue; }
@@ -161,23 +186,24 @@ function wake(device) { const set = waiters.get(device); if (set) for (const f o
 export async function sync(req, ip) {
   const { bytes, v } = await raw(req);
   const d = await signed(req, bytes);
-  await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [d.id, JSON.stringify(cleanInfo(v.info)), String(ip).slice(0, 64)]);
+  const info = cleanInfo(v.info);
+  await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [d.id, JSON.stringify(info), String(ip).slice(0, 64)]);
   for (const r of Array.isArray(v.results) ? v.results.slice(0, 20) : []) {
     const done = await q("UPDATE jobs SET state = $3, result = $4, ended = now() WHERE id = $1 AND device = $2 AND state = 'sent' RETURNING action", [String(r.job || '0').replace(/\D/g, '') || '0', d.id, r.ok ? 'done' : 'failed', String(r.text || '').slice(0, 2000)]);
     if (done.length) await log(d.account, 'device job ' + (r.ok ? 'done' : 'failed'), !!r.ok, d.name + ': ' + done[0].action, ip);
   }
-  let jobs = await collect(d.id);
-  if (!jobs.length && v.wait) {
+  let jobs = await collect(d.id, info.app);
+  if (!jobs.length && v.wait && versionState(info.app) !== 'old') {
     await new Promise((resolve) => {
       const set = waiters.get(d.id) || new Set(); waiters.set(d.id, set);
       const done = () => { clearTimeout(t); set.delete(done); if (!set.size) waiters.delete(d.id); resolve(); };
       const t = setTimeout(done, WAIT_MS); t.unref();
       set.add(done);
     });
-    jobs = await collect(d.id);
+    jobs = await collect(d.id, info.app);
   }
   const linked = (await q('SELECT 1 FROM devices WHERE id = $1 AND unlinked IS NULL', [d.id])).length > 0;
-  return { linked, jobs, name: d.name };
+  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN };
 }
 
 // DEVICE: unlinks itself (its owner pressed Unlink on the PC).
@@ -202,11 +228,13 @@ export async function devices(s) {
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q('SELECT id, name, created, seen, info FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created', [s.id]);
   const jobs = await q("SELECT j.id, j.device, j.action, j.state, j.made, j.ended, j.result FROM jobs j JOIN devices d ON d.id = j.device WHERE d.account = $1 AND d.unlinked IS NULL AND j.made > now() - interval '24 hours' ORDER BY j.id DESC LIMIT 100", [s.id]);
-  const now = Date.now();
+  const now = Date.now(); const admin = adminVersion();
   return {
     actions: Object.entries(ACTIONS).map(([id, title]) => ({ id, title })),
+    admin, minimum: LINK_MIN,
     devices: rows.map((r) => ({
       id: r.id, name: r.name, linked: r.created, seen: r.seen, online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS, info: r.info || {},
+      version: (r.info && r.info.app) || '', vstate: versionState(r.info && r.info.app, admin),
       jobs: jobs.filter((j) => j.device === r.id).map((j) => ({ id: String(j.id), action: j.action, title: ACTIONS[j.action] || j.action, state: j.state, made: j.made, ended: j.ended, result: j.result })),
     })),
   };
@@ -256,8 +284,9 @@ export async function approve(s, { job, code }, ip) {
   owner(s);
   const c = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(c)) throw fail(400, 'Type the 6-digit 2FA Auth Code from that device\'s DreamSuite entry in your authenticator app.');
-  const r = await q("SELECT j.id, j.device, j.action, d.seen, d.name FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
+  const r = await q("SELECT j.id, j.device, j.action, d.seen, d.name, d.info FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()", [String(job || '0').replace(/\D/g, '') || '0', s.id]);
   if (!r.length) throw fail(404, 'That job is not waiting any more.');
+  if (versionState(r[0].info && r[0].info.app) === 'old') throw fail(426, r[0].name + ' runs DreamSuite ' + ((r[0].info && r[0].info.app) || '(unknown)') + ', older than ' + LINK_MIN + '. Update it with its Update button first.');
   if (!r[0].seen || Date.now() - new Date(r[0].seen).getTime() > ONLINE_MS) throw fail(409, r[0].name + ' is off or not linked right now. The job waits; approve it when the device shows a green light.');
   await q("UPDATE jobs SET state = 'approved' WHERE id = $1 AND state = 'waiting'", [r[0].id]);
   codes.set(String(r[0].id), { code: c, until: Date.now() + CODE_MS });
@@ -275,6 +304,17 @@ export async function cancel(s, { job }, ip) {
   codes.delete(String(r[0].id));
   await log(s.id, 'device job cancelled', true, String(r[0].id), ip);
   return devices(s);
+}
+
+// OWNER: every job of the last 30 days on every device (linked or not), newest first: the Jobs and deploys page.
+export async function history(s) {
+  owner(s);
+  await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
+  const rows = await q("SELECT j.id, j.action, j.state, j.made, j.sent, j.ended, j.result, d.name, d.unlinked FROM jobs j JOIN devices d ON d.id = j.device WHERE d.account = $1 AND j.made > now() - interval '30 days' ORDER BY j.id DESC LIMIT 200", [s.id]);
+  return {
+    actions: Object.entries(ACTIONS).map(([id, title]) => ({ id, title })),
+    jobs: rows.map((j) => ({ id: String(j.id), action: j.action, title: ACTIONS[j.action] || j.action, state: j.state, device: j.name, unlinked: !!j.unlinked, made: j.made, sent: j.sent, ended: j.ended, result: j.result })),
+  };
 }
 
 // Lets every waiting sync go (the server is stopping).
