@@ -99,6 +99,9 @@ export function removeTree(dir, ms = 5000) {
   }
 }
 
+// NOTHING OUTLIVES ITS LAUNCHER (rule T-32): the first import of this file starts the launcher watchdog (browser-guard.mjs).
+export { ORPHAN_LOG, GUARD_SOURCE, guardLauncher } from './browser-guard.mjs';
+
 const made = new Set();
 let hooked = false;
 /** A new temp folder that is removed when this process exits. */

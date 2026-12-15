@@ -595,6 +595,11 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   Left alone, profiles of a few hundred megabytes a run fill a machine's disk in a day and the next run dies halfway.
   A suite that runs a program as another account checks, as that account, that it can pass through its temp folder,
   and uses the machine's own when it cannot, so an older runner's closed folder never turns it red.
+  A launcher killed hard (a closed terminal, a SIGKILL) never reaches its own clean-up, and its browser goes on under
+  init, drawing: one such browser held 11 of 28 threads for hours and starved every needs-idle suite. So on Linux the
+  first import of `bin/browser-guard.mjs` (every file that starts a browser imports it, or `bin/suite-env.mjs`, which does) starts a small watchdog beside the launcher (never its child, outside its group):
+  when the launcher is gone it stops what the launcher had started (the same pids, the same start times), and writes
+  it to `harness-orphans.log` in the temp folder. `HARNESS_ORPHAN_GUARD=0` turns it off.
 - **T-33. A check of sound that waits for a press starts its browser holding sound until a press.** A headless
   browser plays Web Audio with no press at all unless it is told otherwise (in Chrome,
   `--autoplay-policy=document-user-activation-required`; the older `user-gesture-required` still let it play), so a
@@ -821,8 +826,14 @@ console's "Where the work ran" meter counts the machine minutes, and the weekly 
   folder a run still holds; logs keep the owner's number of days; a virtual disk is compacted while its runner is
   idle once its file is much bigger than what it holds. Each drive has a free-space floor: below it the console shows
   a red alarm and no new run starts. Anything old that is not plainly temporary is listed with its size for the
-  owner, never deleted by a guess. *Measures:* space freed a week, the lowest free space seen, and runs refused for
-  space.
+  owner, never deleted by a guess. Where the checks run in a guest of a virtual machine, the host is part of the
+  machine: several guests of one VM share its memory, and the VM shares the host's commit limit, so a job in any guest
+  can take every guest down at once. A run reads the host before it starts (`commitVerdict`: at or over the ceiling of
+  the commit limit it refuses, naming the biggest committers; `hostFloors`: the host drives that hold the guests'
+  disk files, seen from inside), work that is not a check runs under a memory cap (`bin/mem-cap.mjs`), the drives
+  that hold a guest disk or its swap each have a floor (`guestDiskDrives`, `uncoveredDrives`), and a compaction
+  that stops the guest waits while any run, not only a gate job, is going. *Measures:* space freed a week, the
+  lowest free space seen, runs refused for space or host memory, and guests lost mid-run.
 
 ---
 

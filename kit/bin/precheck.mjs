@@ -47,7 +47,7 @@ import { loadConfig, keyFiles, productionMarker, ROOT as HARNESS_ROOT } from './
 import { indexState, parseTrace, scriptsGap, recordEntries, choose as keepChoose, fingerprint, sameFingerprint, chromeVersion } from './proven-suites.mjs';
 import { send, sayResult, tailOf, getMap, getFlow, expandMap } from './send-run.mjs';
 import { suiteEnv, leftIn, removeAll, chromeKillsWithoutStop } from './suite-env.mjs';
-import { meter, meterHere, usualCosts, faultsOf, notesOf, isHeavy, estimate, overEstimate, takeSlot, releaseSlot, waitIdle } from './suite-cost.mjs';
+import { meter, meterHere, usualCosts, faultsOf, notesOf, isHeavy, estimate, overEstimate, takeSlot, releaseSlot, waitIdle, otherWork } from './suite-cost.mjs';
 
 export const LOG_DAYS = 14;
 export const KEEP_RUNS = 500;
@@ -575,7 +575,7 @@ async function main() {
       // a needs-idle suite (rule T-37) takes a heavy slot and then waits for idle cores; a heavy one takes a slot
       const idleOne = (config.needsIdle || []).includes(p.s), sayH = (m) => console.log('[harness] ' + m);
       const slot = (idleOne || isHeavy(costs.get(p.s))) && process.platform !== 'win32' ? await takeSlot(p.s, process.pid, { say: sayH }) : null;
-      if (idleOne) await waitIdle(p.s, { say: sayH, stopped: () => stopped });
+      if (idleOne) await waitIdle(p.s, { say: sayH, stopped: () => stopped, who: process.platform === 'linux' ? () => otherWork() : null });
       if (stopped) { releaseSlot(slot); runningNow.delete(p.s); setRunning(); put(p, { s: p.s, r: 'skip' }); return; }
       if (laneList.length > 1) sayH(p.s + ' starts in lane ' + ln.lane);
       const r = await runSuite(p.s, logFile, env, { root: ln.root, quiet: ln.quiet }).finally(() => { releaseSlot(slot); runningNow.delete(p.s); setRunning(); });

@@ -310,7 +310,30 @@ export function needsIdleOf(text) {
 }
 /** Waits until `need` cores are idle (or `maxMs` passes): { idle, waitedMs, gaveUp }. `sample` is for the selftest. */
 const spanOf = (ms) => (ms >= 120000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s');
-export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false, stopped = () => false } = {}) {
+/**
+ * WHAT HOLDS THE CORES (rule T-37): the processes outside this run's own tree that used the most CPU over `ms`, busiest
+ * first, as { pid, cores, cmd }; [] off Linux. An idle wait that gives up says only a count otherwise, and carrier AN's
+ * stress lost 30 min to 11 cores of other work no log named.
+ */
+export async function otherWork({ ms = IDLE_SAMPLE_MS, top = 5, root = process.pid, read = procTable, cmds = procCmdlines, wait = (t) => new Promise((r) => setTimeout(r, t)), tick = TICK } = {}) {
+  const a = read();
+  if (!a.size) return [];
+  await wait(ms);
+  const b = read(), own = treeOf(b, root);
+  const out = [];
+  for (const [pid, s] of b) {
+    if (own.has(pid) || pid === root) continue;
+    const was = a.get(pid);
+    const used = was && was.start === s.start ? s.cpu - was.cpu : 0;
+    if (used > 0) out.push({ pid, cores: used / tick / (ms / 1000) });
+  }
+  out.sort((x, y) => y.cores - x.cores);
+  const names = new Map(cmds().map((c) => [c.pid, c.cmd]));
+  return out.slice(0, top).filter((x) => x.cores >= 0.2).map((x) => ({ pid: x.pid, cores: Math.round(x.cores * 10) / 10, cmd: String(names.get(x.pid) || '?').slice(0, 120) }));
+}
+/** One line for otherWork's answer. */
+export const otherWorkText = (list) => (list && list.length ? 'held by ' + list.map((x) => x.pid + ' ' + x.cores + ' cores (' + x.cmd + ')').join('; ') : 'no single process outside this run used a core');
+export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false, stopped = () => false, who = null } = {}) {
   const t0 = now();
   let told = false, idle = 0;
   for (;;) {
@@ -321,9 +344,13 @@ export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_COR
     if (now() - t0 >= maxMs) {
       say(strict ? `${suite} does not run: after ${spanOf(maxMs)} only ${idle.toFixed(1)} of ${need} cores are idle, so what it times would read other work (not run, not a pass)`
         : `${suite} starts after ${spanOf(maxMs)} with only ${idle.toFixed(1)} of ${need} cores idle: what it times may read the machine (it says so if it does)`);
+      if (who) say(`${suite}: what held the cores at the end: ${otherWorkText(await who())}`);
       return { idle, waitedMs: now() - t0, gaveUp: true };
     }
-    if (!told) { say(`${suite} times its own work, so it waits for ${need} idle cores (${idle.toFixed(1)} now; at most ${spanOf(maxMs)})`); told = true; }
+    if (!told) {
+      say(`${suite} times its own work, so it waits for ${need} idle cores (${idle.toFixed(1)} now; at most ${spanOf(maxMs)})`); told = true;
+      if (who) say(`${suite}: what holds the cores: ${otherWorkText(await who())}`);
+    }
   }
 }
 /**

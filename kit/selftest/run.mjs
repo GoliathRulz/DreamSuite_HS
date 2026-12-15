@@ -474,6 +474,26 @@ try {
     check('a file that kills Chrome bare is named, a server killed beside it is not (T-32)', chromeKillsWithoutStop("const c = spawn(CHROME, [`--user-data-dir=${p}`]);\nc.kill();\n").length === 2 && chromeKillsWithoutStop("const s = spawn(node, ['server.js']);\nconst c = spawn(CHROME, [`--user-data-dir=${p}`]);\nawait stopProcess(c);\nfunction f() { const s = spawn(node, []); s.kill(); }\n").length === 0);
     check('stopProcess waits until a process that ignores SIGTERM is gone, and removeTree then leaves nothing', stopped && kid.exitCode === null && (process.platform === 'win32' ? ['SIGTERM', 'SIGKILL'].includes(kid.signalCode) : kid.signalCode === 'SIGKILL') && removeTree(dir) && !fs.existsSync(dir), String(kid.signalCode));
   }
+  if (process.platform === 'linux') {
+    // T-32: a launcher killed hard leaves nothing running; the watchdog its first import of suite-env started stops it
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-orphan-'));
+    try {
+      const lib = new URL('../bin/suite-env.mjs', import.meta.url).href;
+      fs.writeFileSync(path.join(dir, 'launch.mjs'), "import { spawn } from 'node:child_process';\nconst { ORPHAN_LOG: at } = await import(" + JSON.stringify(lib) + ");\nconst k = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });\nconsole.log(k.pid + ' ' + at);\nsetInterval(() => {}, 1000);\n");
+      // the launcher's temp folder is this test's own, so the watchdog's log goes with it (a suite removes what it makes, CI-454)
+      const L = spawn(process.execPath, [path.join(dir, 'launch.mjs')], { stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, { TMPDIR: dir, TMP: dir, TEMP: dir }) });
+      const [kid, logAt] = await new Promise((res) => L.stdout.once('data', (d) => { const [k, ...f] = String(d).trim().split(' '); res([Number(k), f.join(' ')]); }));
+      await new Promise((r) => setTimeout(r, 1600));
+      const before = fs.existsSync(logAt) ? fs.readFileSync(logAt, 'utf8').length : 0;
+      L.kill('SIGKILL');
+      const live = () => { try { return !/\) Z /.test(fs.readFileSync('/proc/' + kid + '/stat', 'utf8')); } catch (e) { return false; } };
+      const said = () => (fs.existsSync(logAt) ? fs.readFileSync(logAt, 'utf8').slice(before) : '');
+      for (let i = 0; i < 40 && (live() || !said().includes('launcher ' + L.pid + ' ')); i++) await new Promise((r) => setTimeout(r, 250));
+      const alive = live();
+      if (alive) { try { process.kill(kid, 'SIGKILL'); } catch (e) { /* gone */ } }
+      check('a launcher killed hard leaves nothing running, and the watchdog writes down what it stopped (T-32)', !alive && new RegExp('stopped what it left: ' + kid + ' ').test(said()), JSON.stringify({ alive, said: said() }));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
   {
     // The lessons check (D-12) on a project's own lessons file: a stale holder and a missing "held by" are red.
     const ld = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-lessons-'));
@@ -565,6 +585,18 @@ try {
       t = 0; const said2 = [];
       const g = await C.waitIdle('check:vr', { need: 2, maxMs: 10000, now: () => t, sample: async () => { t += 3000; return 0.1; }, say: (m) => said2.push(m) });
       ok(g.gaveUp && g.waitedMs >= 10000 && /starts after/.test(said2[said2.length - 1]), 'past its most it starts anyway and says the machine stayed busy');
+      {
+        // T-37: the wait names what holds the cores, outside its own tree, busiest first, at its start and when it gives up
+        const t0 = new Map([[10, { pid: 10, ppid: 1, cpu: 0, start: 5 }], [11, { pid: 11, ppid: 1, cpu: 50, start: 6 }], [20, { pid: 20, ppid: 1, cpu: 0, start: 7 }], [21, { pid: 21, ppid: 20, cpu: 0, start: 8 }], [30, { pid: 30, ppid: 1, cpu: 0, start: 9 }]]);
+        const t1 = new Map([[10, { pid: 10, ppid: 1, cpu: 300, start: 5 }], [11, { pid: 11, ppid: 1, cpu: 60, start: 6 }], [20, { pid: 20, ppid: 1, cpu: 0, start: 7 }], [21, { pid: 21, ppid: 20, cpu: 900, start: 8 }], [30, { pid: 30, ppid: 1, cpu: 900, start: 99 }]]);
+        let k = 0;
+        const held = await C.otherWork({ ms: 3000, root: 20, read: () => [t0, t1][k++], cmds: () => [{ pid: 10, cmd: 'blender -b scene.blend' }], wait: async () => {} });
+        let tt = 0; const told = [];
+        await C.waitIdle('check:vr', { need: 2, maxMs: 6000, now: () => tt, sample: async () => { tt += 3000; return 0.5; }, say: (m) => told.push(m), strict: true, who: async () => held });
+        ok(held.length === 1 && held[0].pid === 10 && held[0].cores === 1 && C.otherWorkText(held) === 'held by 10 1 cores (blender -b scene.blend)'
+          && told.filter((m) => /held by 10 1 cores/.test(m)).length === 2 && C.otherWorkText([]) === 'no single process outside this run used a core',
+          'the idle wait names what holds the cores (own tree, a reused pid and a sliver left out): ' + JSON.stringify([held, told]));
+      }
       {
         // the run's own tree is never other work (P-36): 3 idle of 28 with the run using 25 is quiet; using 14, busy
         const fake = (mine) => { let t = 0, ticks = 0; return { now: () => t, own: () => ticks, sample: async () => { await new Promise((r) => setTimeout(r, 2)); t += 1000; ticks += mine * 100; return 3; } }; };
@@ -884,6 +916,14 @@ try {
     const t = R.shadowTally(sd);
     check('the Reactor shadow: a run past its cap is skipped as slow, a fault is recorded, neither throws; the tally counts them',
       slow.record.skipped === 'slow' && typeof broken.record.skipped === 'string' && t.runs === 4 && t.skipped === 2, JSON.stringify([slow.record, broken.record.skipped, t.runs, t.skipped]));
+    const stopSpec = { start: ['t'], tables: { t: { hit: 'collect', rows: [{ id: 'always-no', rule: 'X-1', when: { always: true }, then: { kind: 'REFUSE', text: 'never this' } }], otherwise: { kind: 'STEP', text: 'go on' } } } };
+    const free = R.shadow({ spec: stopSpec, cwd: rd, base: 'main', dir: sd, now: nowF });
+    const hard = R.shadow({ spec: stopSpec, cwd: rd, base: 'main', dir: sd, now: nowF, enforce: ['always-no'] });
+    let tick2 = 0;
+    const hardSlow = R.shadow({ spec: stopSpec, cwd: rd, base: 'main', dir: sd, capMs: 5, now: () => clockT + (tick2 += 10), enforce: ['always-no'] });
+    check('the Reactor hard stops: only a REFUSE row named in enforce stops, with its text; a skipped run stops nothing',
+      free.stops.length === 0 && hard.stops.length === 1 && hard.stops[0].text === 'never this' && hard.record.stopped.join() === 'always-no' && /STOPPED on always-no \[X-1\]/.test(hard.line) && hardSlow.stops.length === 0 && !hardSlow.record.stopped,
+      JSON.stringify([free.stops, hard.stops, hardSlow.record]));
   }
   check('no em or en dash in the kit (house style D-6)', !dashed.length, dashed.map((f) => path.relative(KIT, f)).join(', '));
 } finally {

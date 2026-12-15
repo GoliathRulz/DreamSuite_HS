@@ -4,6 +4,11 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.19.0: the Reactor's hard stops
+
+Replace `harness/` as usual. Nothing changes until you name a row: `reactor.mjs shadow --enforce <row id>` makes that
+REFUSE row fail the precheck. Take it back by removing the id.
+
 ## Version 2.15.0: Amazing3D's studio gains a Rig workspace
 
 Replace `harness/` as usual. Nothing by hand.

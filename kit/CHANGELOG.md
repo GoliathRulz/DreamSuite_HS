@@ -7,6 +7,104 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.19.1, 2026-12-15
+
+Files: sha256 141b5787fa704a7b3243d7ce63b11a016453de596357072f952ae594498c2f8e
+
+What changed:
+- The selftest's T-32 case gives its launcher a temp folder of its own (`TMPDIR`, `TMP` and `TEMP` set to the case's
+  folder), so the watchdog's `harness-orphans.log` lands there and goes with the case's clean-up. Run as a suite under
+  a runner that gives each suite its own temp folder and fails a suite that leaves anything (CI-152, CI-155), the case
+  left that log behind and turned the suite red. Only `selftest/run.mjs` changed.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.19.1).
+
+## 2.19.0, 2026-12-15
+
+Files: sha256 910d7709456928fadd5ddded269ff9a93475c4eab518fbd1f2d03751c02fe5f4
+
+What changed:
+- The Reactor's **hard stops** (`bin/reactor.mjs`, Reactive Harness Engineering phase 3, conceived by Michael Frenchik):
+  `shadow({ enforce: [row ids] })` and `reactor.mjs shadow --enforce id,id` fail the precheck step when a REFUSE row the
+  owner named fires, and print each with its words. Every run is still recorded. A run that was skipped (past its cap, a
+  git fault) stops nothing: the engine fails open on its own faults. With no `--enforce` it behaves as before.
+- `REACTOR.md` phase 3 says how a row becomes a hard stop: after the shadow, by name, one line to take it back.
+
+By hand:
+- Nothing to stay as you are. To make a row a hard stop, add `--enforce <row id>` to the precheck's shadow step (or pass
+  `enforce` from your own wrapper) once the shadow shows it never fired wrongly.
+
+## 2.18.0, 2026-12-15
+
+Files: sha256 6cfef36e536c18898f7cac3c0ea946ccb668ef972223a88cac9431e728f00ce5
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit ba8bc3b (2.12.0 took them at c58d714): 1022 rules kept, 61
+  left out because they name this project's own characters or places. New among them: a model goes out as one checked
+  package (L1111); the head is measured against the art before any face work (L1120); the face's own edges are checked
+  with the hair hidden (L1130); bones added by menu or words (L1150); rigging a model with no art views (L1151); face
+  points and painted weights (L1152); shape guides (L1153); game-ready under budget with the head kept (L1154); a
+  drawing to a solid (L1155); a finished head's paint baked back (L1160); mirrored bones that move no skin (L1161); a
+  moved part's paint (L1162); a body's skin closed before the rig (L1163). `amazing3d/rules.json`,
+  `amazing3d/source.json`, `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay
+  where they were.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.18.0).
+
+## 2.17.4, 2026-12-15
+
+Files: sha256 e9f88c319e49e9445cd336744c2422ac39fe8152fc7e24069c7b5facaa0492ea
+
+What changed:
+- A run reads the host before it starts (R-16). Several Linux guests of one VM share its memory, and the VM shares
+  the host's commit limit, so a job in any guest can take every guest down at once; inside a guest, its own free
+  memory and disk say nothing about the host. New pure parts in `bin/housekeep.mjs`: `commitVerdict` (refuses at or
+  over a ceiling of the host's commit limit, naming the biggest committers; no reading, or an old one, is said and
+  not refused), `guestMount` and `hostFloors` (the host drives' floors, seen through `/mnt/<drive>`),
+  `guestDiskDrives` and `uncoveredDrives` (the drives that hold a guest disk or its swap but have no floor). New
+  `bin/mem-cap.mjs --gb <GB> -- <command>`: work that is not a check runs under a memory cap (a systemd scope with
+  no swap, else an address-space limit), so a runaway ask fails alone. On the proving ground an 18 GB ask in a
+  neighbour guest took the CI guest down mid-run.
+
+By hand:
+- Nothing to do for the pure parts. To use them, a host-side task writes the host's reading where the guest can read
+  it, and the precheck calls `commitVerdict` and `hostFloors` before its first suite (the proving ground's wiring is
+  listed in SOURCES.md; the kit precheck's own call is owed). Run other work in a shared VM under `bin/mem-cap.mjs`.
+
+## 2.17.3, 2026-12-15
+
+Files: sha256 65057b3f590affc18b3dec68c616e0d8c243ee7cef303bf75e3ac7c1b538fd1b
+
+What changed:
+- Nothing a suite starts outlives its launcher (T-32). New `bin/browser-guard.mjs` (a copy ships in `adaptive/`;
+  `bin/suite-env.mjs`, `playtest/engine.mjs`, `vr/chrome.mjs` and the adaptive runner import it). On Linux its first
+  import starts one small watchdog beside the process that imported it, through a step that exits at once, so the watchdog is never
+  that process's child (a launcher with a child never reads as stuck in its exit) and sits outside its group and its
+  pipes. Once a second it notes the launcher's descendants (pid and start time); when the launcher is gone it stops
+  the ones it noted that still live (SIGTERM, then SIGKILL after 3 s), writes them to `harness-orphans.log` in the
+  temp folder, and exits. It never stops a process the launcher did not start, and it ends after 24 hours at most.
+  On the proving ground an orphaned headless browser from a page-weight run held 11 of 28 threads for hours.
+
+By hand:
+- Nothing to do. To turn it off (the rollback), set `HARNESS_ORPHAN_GUARD=0` for the runs.
+
+## 2.17.2, 2026-12-15
+
+Files: sha256 54414054d1e9a6f937365f2ed61ef00f5b98ef5f2db01655df254f3cab83cccb
+
+What changed:
+- An idle wait names what holds the cores (T-37). `waitIdle` takes `who`, and `bin/suite-cost.mjs` gains `otherWork()`
+  and `otherWorkText()`: the processes outside the run's own tree that used the most CPU over a sample, busiest first,
+  with their cores and command line (Linux; none elsewhere). The precheck passes it for a needs-idle suite, so the
+  wait's first line and its give-up line say what held the machine. A stress run on the proving ground lost 30 minutes
+  to about 11 cores of other work (an orphaned headless browser's GPU process) that no log named. Nothing about when a
+  suite runs changed: the need, the wait and its limit are as before.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.17.2).
+
 ## 2.17.1, 2026-12-14
 
 Files: sha256 db00097ffea29cb6bcda597f6146d604703c3bae8b67e0adc805183f6730f6be

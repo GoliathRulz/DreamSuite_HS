@@ -7,6 +7,7 @@
 // WHERE IT LOOKS, in this order: CHROME_PATH when it is set (and nothing else, so a wrong one is said, not passed over);
 // Chrome's usual places on Windows (then Edge), a Mac and Linux; then Playwright's Chromium (PLAYWRIGHT_BROWSERS_PATH,
 // /opt/pw-browsers, ~/.cache/ms-playwright), its newest build.
+import '../bin/browser-guard.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
