@@ -1,6 +1,4 @@
-// THE FIRST-LOAD DEMO TOUR (Goliath, 2026-12-13: "on first load ... a walkthrough on all the components of the system
-// in the real screens that is fake projects; fake data; and fake logs ... to show what it will look like once they
-// finish the setup and start the process with Samantha being the guide and the robot as a team"). The real screens
+// THE FIRST-LOAD DEMO TOUR. The real screens
 // are filled with made-up data, a DEMO ribbon stays on top, nothing the page asks can change anything, and Samantha
 // and the robot explain each screen in turn. At the end the page reloads with the real data and the setup wizard.
 // Flow: loaded first (index.html), wraps the app bridge once; the wrapper answers from demo data only while the tour
@@ -99,7 +97,7 @@
     foot.append(el('span', 'tour__n', (at + 1) + ' of ' + STOPS.length));
     const back = el('button', 'ghost', 'Back'); back.type = 'button'; back.disabled = at === 0; back.addEventListener('click', () => { at--; draw(); });
     const next = el('button', 'go', s.last ? (then ? 'Set me up' : 'Finish') : 'Next'); next.type = 'button'; next.addEventListener('click', () => { if (s.last) end(); else { at++; draw(); } });
-    const skip = el('button', 'linkish', 'Skip the tour'); skip.type = 'button'; skip.hidden = !!s.last; skip.addEventListener('click', end);
+    const skip = el('button', 'linkish', walking ? 'Stop' : 'Skip the tour'); skip.type = 'button'; skip.hidden = !!s.last; skip.addEventListener('click', end);
     foot.append(skip, back, next);
     box.append(head, sam, bot, foot);
     next.focus();
@@ -107,7 +105,7 @@
   }
   // Starts a tour (the grand tour unless another is named): the ribbon, the card and the first stop.
   function start(done, id) {
-    if (on) return;
+    if (on || walking) return;
     tourId = TOURS[id] ? id : 'first'; STOPS = TOURS[tourId].stops; if (!STOPS.length) return;
     on = true; at = 0; then = done || null;
     document.body.classList.add('demo');
@@ -116,10 +114,26 @@
     document.body.append(ribbon, box);
     draw();
   }
+  // SHOW ME: plays one screen's walk (ui/walks.js) on that screen as it is, with the person's own data. No
+  // ribbon, no pretend data (the bridge is left alone), and no reload at the end.
+  let walking = false;
+  // Plays one screen's Show me walk on the real screen, with no demo data.
+  function walk(view) {
+    const W = window.DS_SCREEN_WALKS || {};
+    if (on || walking || !W[view]) return false;
+    tourId = 'walk-' + view;
+    TOURS[tourId] = { title: 'Show me: ' + W[view].title, what: '', stops: W[view].stops.map((s) => Object.assign({ view }, s)) };
+    STOPS = TOURS[tourId].stops; at = 0; then = null; walking = true;
+    box = el('section', 'tour tour--walk'); box.setAttribute('aria-label', TOURS[tourId].title + ' with Samantha');
+    document.body.append(box);
+    draw();
+    return true;
+  }
   // Ends the tour and opens the page fresh, so every screen reads the real data again; the wizard opens next if
   // setup is left.
   function end() {
     hush(); ring(null);
+    if (walking) { walking = false; if (box) box.remove(); box = null; delete TOURS[tourId]; tourId = 'first'; return; }
     try { localStorage.setItem('ds.tour.done', '1'); localStorage.setItem('ds.tour.' + tourId, '1'); } catch (e) { /* the tour may show again next start */ }
     on = false;
     if (then) { const t = then; then = null; t(); }
@@ -144,7 +158,10 @@
     const x = document.getElementById('tours-close'); if (x) x.addEventListener('click', () => document.getElementById('tours-dlg').close());
     const want = new URLSearchParams(location.search).get('tour');
     if (want && TOURS[want] && !new URLSearchParams(location.search).get('pop')) setTimeout(() => start(null, want), 600);
+    // Help's Show me opens index.html?walk=<screen>: the screen opens, then its walk plays.
+    const wv = new URLSearchParams(location.search).get('walk');
+    if (wv && (window.DS_SCREEN_WALKS || {})[wv] && !new URLSearchParams(location.search).get('pop')) setTimeout(() => { if (window.DS) window.DS.go(wv); walk(wv); }, 900);
   });
 
-  window.Tour = { wanted, start, pick, active: () => on };
+  window.Tour = { wanted, start, pick, walk, active: () => on || walking };
 })();

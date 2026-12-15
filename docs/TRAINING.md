@@ -1,12 +1,12 @@
 # DreamSuite Harness Studio: Training Course
 
-Eight lessons, about three hours in all, from a first look at the studio to watching the harness catch a broken change
+Seventeen lessons, about five and a half hours in all, from a first look at the studio to watching the harness catch a broken change
 and pick only the checks a change can reach. Two sample projects come with the repository, in `samples/`. Every
 command and every output quoted here was run on the samples with the kit this app carries (December 2026); where your
 output differs in a small way (times, dates, run ids), that is expected.
 
-The User's Manual is [USER-MANUAL.md](USER-MANUAL.md). Both are in the PDF
-`docs/DreamSuite-User-and-Training-Manual.pdf`.
+The User's Manual is [USER-MANUAL.md](USER-MANUAL.md). Both are in the app's Help, word for word: press Play lesson on
+a lesson there and Samantha teaches it one step at a time.
 
 ## What you need
 

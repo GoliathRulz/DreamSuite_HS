@@ -114,8 +114,9 @@ export function commandNames(mode) { return mode === 'full' ? Object.keys(COMMAN
 export const COMMAND_NAMES = Object.keys(COMMANDS);
 
 // What the Admin suite's pages share with the app from ui/ (Admin only mode serves nothing else from there): Samantha's
-// pictures, voice clips and scripts, the robot, the fonts, the art and the help pack.
-const SHARED_DIRS = ['sam/', 'bot/', 'voice/', 'avalon/', 'fonts/'];
+// pictures, voice clips and scripts, the robot, the fonts, the art, the help pack and Help's pictures of the screens
+// (help/img/, made with sample data by tools/help-shots.mjs).
+const SHARED_DIRS = ['sam/', 'bot/', 'voice/', 'avalon/', 'fonts/', 'help/img/'];
 const SHARED_FILES = ['help-pack.js', 'avatar.js', 'robot.js', 'persona.js', 'webtours.js', 'samantha.css', 'samantha.webp', 'mark.svg', 'admin-suite.svg', 'art-night.webp', 'art-aurora.webp', 'art-dawn.webp'];
 // True when Admin only mode may serve this ui/ file (a path relative to ui/, forward slashes).
 export function shared(sub) { return SHARED_FILES.includes(sub) || SHARED_DIRS.some((d) => sub.startsWith(d) && sub.length > d.length && !sub.slice(d.length).includes('/')); }

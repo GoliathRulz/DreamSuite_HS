@@ -1,12 +1,12 @@
 /* The help page (2026-12-11, help.html). Shares app.css's colours and backdrop; words sit on solid panels. */
 .help-body { padding-bottom: 48px; }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
-/* Back stays on screen at any scroll (Goliath, 2026-12-14: "There is no way to exit Help when you are in it"). */
+/* Back stays on screen at any scroll. */
 .side .back { flex: none; align-self: flex-start; padding: 10px 18px; font-size: 15px; background: rgba(28, 20, 58, .92); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
 @media (max-width: 900px) { .side .back { position: fixed; left: 16px; bottom: 16px; z-index: 60; } }
 .back svg { width: 16px; height: 16px; }
 .back:hover { border-color: var(--lav); background: rgba(185, 163, 255, .12); }
-/* Full screen (Goliath, 2026-12-11: "blank spots when you go full screen"): the reading column stops at a width that
+/* Full screen: the reading column stops at a width that
    suits a line of text and the page centres, so panels fit their words instead of stretching past them. */
 .help { display: grid; grid-template-columns: 320px minmax(0, 960px); justify-content: center; gap: 20px; align-items: start; }
 .side { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
@@ -81,3 +81,20 @@ blockquote cite { display: block; margin-top: 6px; color: var(--quiet); font-sty
 .in-short strong { display: block; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
 .in-short ul { margin: 0; padding-left: 18px; }
 .in-short li { margin: 2px 0; }
+
+/* THE FULL MANUAL AND TRAINING COURSE (tools/manual-pack.mjs): pictures of the real screens, code
+   to copy, tables as lists, and a band that opens each part. */
+.doc .shot { margin: 14px 0; }
+.doc .shot img { display: block; max-width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(217, 204, 255, .25); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.doc .shot figcaption { margin-top: 6px; color: #c9c2ea; font-size: 13px; }
+.doc pre { margin: 10px 0; padding: 12px 14px; overflow-x: auto; border-radius: 10px; background: rgba(8, 6, 28, .7); border: 1px solid rgba(217, 204, 255, .18); font-size: 13px; line-height: 1.5; }
+.doc pre code { background: none; padding: 0; font-size: inherit; white-space: pre; }
+.doc dl.mtable { display: grid; grid-template-columns: minmax(140px, 30%) 1fr; gap: 6px 16px; margin: 10px 0; }
+.doc dl.mtable dt { font-weight: 600; }
+.doc dl.mtable dd { margin: 0; }
+.doc h4 { margin: 18px 0 6px; font-size: 16px; }
+.doc .mpack--part { border-top: 2px solid rgba(143, 240, 228, .45); padding-top: 18px; }
+@media (max-width: 640px) { .doc dl.mtable { grid-template-columns: 1fr; } .doc dl.mtable dd { margin-bottom: 8px; } }
+.showme-row { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.showme { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid rgba(143, 240, 228, .5); color: #8ff0e4; text-decoration: none; font-size: 14px; font-weight: 600; }
+.showme:hover, .showme:focus-visible { background: rgba(143, 240, 228, .12); }

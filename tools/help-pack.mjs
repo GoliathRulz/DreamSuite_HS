@@ -24,11 +24,22 @@ const entries = [];
 for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/section>/g)) {
   const words = (/data-words="([^"]*)"/.exec(m[2]) || [, ''])[1];
   const h = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(m[3]);
-  const body = m[3].replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<(svg|figure)[\s\S]*?<\/\1>/g, ' ');
+  // Pictures, drawings and code are not words to say: commands in <pre> stay on the page, never in her answers.
+  const body = m[3].replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<(svg|figure|pre)[\s\S]*?<\/\1>/g, ' ');
   // A section with <h3> steps also carries them as steps, for Samantha's step-by-step training (SamStage.train).
+  // Commands to copy in a step, kept apart (never spoken) so the web Admin's Help can show them too.
+  const codes = (h) => [...h.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map((x) => x[1].replace(/&[a-z#0-9]+;/gi, (e) => ENT[e] || e));
+  const raw = m[3].replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '');
   const steps = [...body.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|$)/g)].map((x) => ({ title: text(x[1]), text: text(x[2]) }));
+  const rawSteps = [...raw.matchAll(/<h3[^>]*>[\s\S]*?<\/h3>([\s\S]*?)(?=<h3|$)/g)].map((x) => codes(x[1]));
+  steps.forEach((st, i) => { if (rawSteps[i] && rawSteps[i].length) st.code = rawSteps[i]; });
+  // Pictures of the real screens in the section (tools/help-shots.mjs), for the web Admin's Help.
+  const pics = [...raw.matchAll(/<figure class="shot"><img src="(help\/img\/[a-z0-9-]+\.webp)" alt="([^"]*)"/g)].map((x) => ({ src: x[1], alt: text(x[2]) }));
   const entry = { id: m[1], title: h ? text(h[1]) : m[1], text: text(body), keywords: words.split(' ').filter(Boolean), ref: m[1] };
-  if (steps.length) entry.steps = steps;
+  if (pics.length) entry.pics = pics;
+  if (!steps.length && codes(raw).length) entry.code = codes(raw);
+  // The full manual's chapters (data-steps="no", tools/manual-pack.mjs) are read, not taught step by step.
+  if (steps.length && !/data-steps="no"/.test(m[2])) entry.steps = steps;
   entries.push(entry);
 }
 // THE GLOSSARY (Goliath, 2026-12-14): the shared dictionary in section m-glossary, one <dt> term and its <dd> meaning,

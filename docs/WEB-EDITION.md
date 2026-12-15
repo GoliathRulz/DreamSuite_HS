@@ -425,7 +425,8 @@ The phases, from the plan:
   and the robot), `admin.css`, and `bridge.js`, which stands in for the desktop window's command bridge.
 - From `ui/`, Admin only serves just what those pages share with the app (`routes.mjs` SHARED): Samantha's pictures
   (`sam/`), voice (`voice/`), `avatar.js`, `persona.js`, `samantha.css`, the robot (`bot/`, `robot.js`), the help pack,
-  the offline search (`avalon/`), her page walks (`webtours.js`), the fonts, the mark and some art.
+  the offline search (`avalon/`), her page walks (`webtours.js`), Help's pictures (`help/img/`, made from sample data
+  by `tools/help-shots.mjs`), the fonts, the mark and some art.
 - `web/Dockerfile`, `web/deploy/` (Docker Compose, Caddy) and `render.yaml` (Render).
 - Tests: `cd web && npm run build-core -- --debug && DREAMSUITE_TEST_DB=postgresql://... npm test`. Use an empty
   database, because the test resets its schema.

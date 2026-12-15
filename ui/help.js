@@ -12,7 +12,8 @@
   const sections = Array.from(document.querySelectorAll('.doc section[id]'));
   const entries = sections.map((s) => {
     const h = s.querySelector('h2');
-    const body = Array.from(s.querySelectorAll('p, dd, dt, li, blockquote')).map((n) => n.textContent).join(' ');
+    // Code in <pre> stays on the page and out of the search's words (Samantha never reads a command aloud).
+    const body = Array.from(s.querySelectorAll('p, dd, dt, li, blockquote')).filter((n) => !n.closest('.showme-row')).map((n) => { const c = n.cloneNode(true); c.querySelectorAll('pre').forEach((x) => x.remove()); return c.textContent; }).join(' ');
     return { id: s.id, title: h ? h.textContent : s.id, text: body, keywords: (s.dataset.words || '').split(' ').filter(Boolean), ref: s.id };
   });
   let lit = null;

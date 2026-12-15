@@ -1,9 +1,10 @@
-// websam.js - Samantha and the robot on the web Admin suite (Goliath, 2026-12-15: "I want to have the online version
-// of the admin to have Samantha's ability to speak as well and include the robot where appropriate"). Three things:
-//  - her chat: the same panel as the app's Help (/samantha.css), answering from the Admin suite's own help sections
-//    (window.HELP_PACK, ui/help.html) with the offline Avalon search; nothing is sent anywhere, nothing is kept;
+// websam.js - Samantha and the robot on the web Admin suite. Three things:
+//  - her chat: the same panel as the app's Help (/samantha.css), answering from the whole guide (window.HELP_PACK,
+//    ui/help.html: the Admin suite's sections first, then the app's guides, the full manual and the training course) with the offline Avalon search;
+//    nothing is sent anywhere, nothing is kept;
 //  - her walks: "Walk me through this page" plays window.DS_WEB_TOURS[page] (ui/webtours.js), ringing each stop's
-//    thing on the page, while the robot adds his tip;
+//    thing on the page, while the robot adds his tip; ?walk=1 in the address starts it (Help's Show me), and the first
+//    visit to each page offers it once;
 //  - her lessons: WebSam.lesson(entry) reads one help section's steps aloud, one at a time (the Help page).
 // Her voice is clips recorded ahead in her standard voice (ui/voice/lines.js); a sentence with no clip is shown, not
 // spoken. There is no speech engine on the web. Her round face's mouth follows the sound (ui/avatar.js). Everything is
@@ -19,9 +20,9 @@
   const vKeys = Object.keys(V);
   const SA = window.SamAvatar; const Bot = window.Bot;
   const TOURS = window.DS_WEB_TOURS || {};
-  // The help sections that are about the web Admin suite: the only ones she answers from here.
+  // The help sections about the web Admin suite: shown first on Help, and her answers lean to them when two fit as well.
   const IDS = ['m-adminsuite', 'm-admflows', 'm-devices', 'm-webadmin', 'm-webput'];
-  const entries = H ? H.entries.filter((e) => IDS.includes(e.id)) : [];
+  const entries = H ? IDS.map((id) => H.entries.find((e) => e.id === id)).filter(Boolean).concat(H.entries.filter((e) => !IDS.includes(e.id))) : [];
   const synonyms = { device: ['devices', 'pc', 'laptop', 'tower'], job: ['jobs', 'deploy', 'deploys'], version: ['versions', 'update'], pair: ['pairing', 'link'], invite: ['people'] };
   const pack = A && entries.length ? A.build(entries, { synonyms }) : null;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -171,10 +172,30 @@
   function walk(id) { const t = TOURS[id]; if (t) play(t.stops, 'Samantha walks you through ' + t.title); }
   // Reads one help section's steps aloud, one at a time; a section with no steps is read whole.
   function lesson(entry) {
-    const steps = entry.steps && entry.steps.length ? entry.steps.map((s) => ({ sam: s.title + ' ' + s.text, spot: entry.id })) : [{ sam: entry.text, spot: entry.id }];
+    // A long section with no steps is read three sentences at a time, so Next keeps up with the reader.
+    const chunks = (t) => { const s = t.match(/[^.!?]+[.!?]*\s*/g) || [t]; const out = []; for (let i = 0; i < s.length; i += 3) out.push(s.slice(i, i + 3).join('').trim()); return out; };
+    const steps = entry.steps && entry.steps.length ? entry.steps.map((s) => ({ sam: s.title + ' ' + s.text, spot: entry.id })) : chunks(entry.text).map((t) => ({ sam: t, spot: entry.id }));
     play(steps, 'Lesson: ' + entry.title);
   }
 
-  document.addEventListener('DOMContentLoaded', () => { document.body.append(launch, panel); });
-  window.WebSam = Object.freeze({ say, hush, walk, lesson, show, entries, IDS });
+  // Opens her panel with a question already asked (Help's search box).
+  function askOpen(q) { show(true); ask(q); }
+  // The first visit to a page with a walk offers it once, in a small card by her launcher; ?walk=1 starts it at once.
+  function offer() {
+    const pg = S && S.page; if (!pg || !TOURS[pg]) return;
+    if (new URLSearchParams(location.search).get('walk') === '1') { setTimeout(() => walk(pg), 400); return; }
+    const key = 'ds.web.walkoffer.' + pg;
+    try { if (localStorage.getItem(key) || localStorage.getItem('ds.web.walkoffer.off') === '1') return; localStorage.setItem(key, '1'); } catch (e) { return; }
+    const card = el('div', 'walkoffer'); card.setAttribute('role', 'status');
+    const yes = el('button', null, 'Show me'); yes.type = 'button';
+    const no = el('button', 'ghost', 'Not now'); no.type = 'button';
+    const never = el('button', 'linkish', 'Stop offering'); never.type = 'button';
+    card.append(el('p', null, 'New here? I can walk you through ' + TOURS[pg].title + '.'), yes, no, never);
+    yes.addEventListener('click', () => { card.remove(); walk(pg); });
+    no.addEventListener('click', () => card.remove());
+    never.addEventListener('click', () => { try { localStorage.setItem('ds.web.walkoffer.off', '1'); } catch (e) { /* this page only */ } card.remove(); });
+    document.body.append(card);
+  }
+  document.addEventListener('DOMContentLoaded', () => { document.body.append(launch, panel); offer(); });
+  window.WebSam = Object.freeze({ say, hush, walk, lesson, show, ask: askOpen, entries, IDS });
 })();
