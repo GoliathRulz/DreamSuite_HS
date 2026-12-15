@@ -123,9 +123,9 @@ async function walk(browser, name, opts) {
     if (!opts.label) { await expect('GitHub settings', 'Make it for me'); await code('#wiz-dlg .wiz__part.is-now'); await press('Make it for me'); }
     await expect('GitHub settings', 'Make the key');
     await code('#wiz-dlg .wiz__part.is-now'); await press('Make the key');
-    await press('Done, next'); await expect('GitHub settings', 'Skip this one');
-    await press('Skip this one'); await expect('GitHub settings', 'Done, save all four');
-    await code('#wiz-dlg .wiz__part.is-now'); await press('Done, save all four'); await expect('GitHub settings', 'Next: Finish');
+    await press('Done, next'); await expect('GitHub settings', 'Done, save all three');
+    if ((await p.evaluate(() => document.getElementById('wiz-dlg').textContent)).includes('HARNESS_URL')) faults.push(name + ': the wizard still asks for the Admin address');
+    await code('#wiz-dlg .wiz__part.is-now'); await press('Done, save all three'); await expect('GitHub settings', 'Next: Finish');
     await press('Next: Finish'); await expect('You are all set', 'Show me my Missions');
   } catch (e) { faults.push(name + ': ' + (e && e.message || e)); }
   for (const e of errs) faults.push(name + ': script error: ' + e);

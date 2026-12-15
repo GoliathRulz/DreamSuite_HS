@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-web-site-check"
+description = "Enables the web_site_check command without any pre-configured scope."
+commands.allow = ["web_site_check"]
+
+[[permission]]
+identifier = "deny-web-site-check"
+description = "Denies the web_site_check command without any pre-configured scope."
+commands.deny = ["web_site_check"]

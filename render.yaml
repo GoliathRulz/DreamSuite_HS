@@ -1,18 +1,24 @@
 # Render Blueprint for the DreamSuite web edition (docs/WEB-EDITION.md, "Install on Render"): one Docker web service
 # with a persistent disk for vaults and Missions, and a Render PostgreSQL 18 database in your own Render account.
 # Render does HTTPS at its edge. Set DREAMSUITE_ORIGIN when Render asks (your onrender.com or custom address).
+# The smallest paid plans (Goliath, 2026-12-15: "smallest Render server"): the server peaked at 148 MB in the web
+# tests and opens one vault at a time (Argon2id, 64 MiB), so 512 MB fits an Admin with a few people. The disk can grow
+# later in Render's dashboard but never shrink (render.com/docs/disks); raise plan and disk for Full mode.
 services:
   - type: web
     name: dreamsuite
     runtime: docker
     dockerfilePath: ./web/Dockerfile
     dockerContext: .
-    plan: 1c-2g
+    plan: 0.5c-512mb
+    # Updates only when the owner presses Manual Deploy: a new commit on DreamSuite's repository never reaches a
+    # running server by itself (Render's Deploy to Render docs recommend this for button deploys).
+    autoDeployTrigger: "off"
     healthCheckPath: /healthz
     disk:
       name: dreamsuite-data
       mountPath: /var/lib/dreamsuite
-      sizeGB: 10
+      sizeGB: 1
     envVars:
       - key: DREAMSUITE_ORIGIN
         sync: false
@@ -25,6 +31,6 @@ services:
 databases:
   - name: dreamsuite-db
     postgresMajorVersion: "18"
-    plan: 0.5c-1g
+    plan: 0.1c-256mb
     databaseName: dreamsuite
     user: dreamsuite

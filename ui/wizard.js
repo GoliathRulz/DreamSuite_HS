@@ -254,6 +254,21 @@
     c.input.focus();
   }
 
+  // WHERE YOUR ADMIN LIVES (Goliath's plan card, 2026-12-15, "PC first, web Admin when ready"): said plainly once the
+  // owner is made, with no question to answer. The web is optional and comes later from the Admin screen's card.
+  function whereItLives() {
+    const box = el('div', 'wiz__part is-now');
+    box.append(el('h4', '', 'Where your Admin lives'),
+      el('p', 'hint', 'Your Admin runs on this PC. That is all you need to start.'),
+      el('p', 'hint', 'It is open while DreamSuite is open. To use it from your phone when you are away, you can put it on the web later: the Admin screen has a card, Your Admin on the web, that walks you through it.'));
+    const said = el('p', 'hint');
+    const r = el('div', 'wiz__row');
+    r.append(btn('I already have a web server', 'ghost', () => {
+      try { localStorage.setItem('ds.web.want', '1'); } catch (e) { /* asked again on Home */ }
+      said.textContent = 'Noted. Finish setup here first (your PC Admin is what the web one starts from); then Home shows Put your Admin on the web, and the Admin screen walks you through it.';
+    }));
+    box.append(r, said); body.append(box);
+  }
   // PAGE 3: the Admin owner. The app makes it, keeps it in the vault, and signs in by itself (Goliath's card, 12-13).
   async function ownerPage() {
     page('Your Admin', 'the app makes your Admin sign-in and keeps it in your vault. Nothing to type.',
@@ -263,6 +278,7 @@
       const say = await invoke('admin_owner_setup');
       status(say); pose('thumb'); row.hidden = true;
       await refresh();
+      whereItLives();
       nextRow('Next: Your AI helpers');
     }));
     const row = el('div', 'about__actions'); row.append(b); body.append(row);
@@ -339,7 +355,7 @@
   // PAGE 5: put the project on GitHub in three parts, one at a time; the app opens each GitHub page already filled in.
   async function githubPage() {
     page('Put it on GitHub', 'your project\'s online home, in three short parts, one at a time.',
-      'GitHub is where your project lives online. I open each GitHub page for you with everything filled in; you press GitHub\'s own buttons and type codes. The four GitHub settings come on the next page.');
+      'GitHub is where your project lives online. I open each GitHub page for you with everything filled in; you press GitHub\'s own buttons and type codes. The three GitHub settings come on the next page.');
     const f = await githubFacts();
     if (f.err) { status(f.err, true); return; }
     const m = f.m;
@@ -411,20 +427,28 @@
     if (now === 4) { pose('thumb'); status('Your project is on GitHub.'); nextRow('Next: GitHub settings'); }
   }
 
-  // PAGE 6: GitHub's four settings, one at a time: open the page, do what it says, then Done takes you to the next.
+  // PAGE 6: GitHub's three settings, one at a time: open the page, do what it says, then Done takes you to the next.
   const SETTINGS = [
     { page: 'labels', title: 'A label for the checks', open: 'Open Labels', what: 'The checks run on GitHub when a pull request gets the ready-for-ci label. Type a 2FA Auth Code and press Make it for me; the app makes it with your GitHub key. (By hand instead: Open Labels, New label, name it ready-for-ci, Create label, then Done, next.)', label: true },
     { page: 'secrets', title: 'Your runner key', open: 'Open Secrets', what: 'Make the key below, copy it, then on GitHub press New repository secret, name it HARNESS_KEY, paste the key and press Add secret.', key: true },
-    { page: 'variables', title: 'Your Admin\'s address', open: 'Open Variables', what: 'Only if your Admin has a web address: New repository variable, name it HARNESS_URL, paste the address. If your Admin runs on this computer only, skip this one (DreamSuite reports runs for you).', skip: true },
     { page: 'branches', title: 'Protect main', open: 'Open Branches', what: 'Add classic branch protection rule, pattern main, tick Require a pull request before merging and Require status checks to pass, add harness-gate, press Create. If harness-gate is not in GitHub\'s list yet (it shows once a first check has run), create the rule without it now and add it after your first pull request\'s checks.' },
   ];
-  // How many of the four settings are done on this computer (kept so a restart resumes at the right one).
-  function setsDone() { try { return Math.min(SETTINGS.length, Number(localStorage.getItem('ds.wiz.sets') || 0)); } catch (e) { return 0; } }
+  // Your Admin's web address (the HARNESS_URL variable) is no longer asked here: the Admin starts on this computer, which
+  // reports runs itself, and Move my Admin to the web sets it later (Goliath, 2026-12-15: the address step was unclear).
+  // How many of the three settings are done on this computer (kept so a restart resumes at the right one).
+  function setsDone() {
+    try {
+      // A count saved when there were four settings (Variables was third) moves back one past Variables.
+      const old = localStorage.getItem('ds.wiz.sets');
+      if (old !== null && localStorage.getItem('ds.wiz.sets3') === null) { const n = Number(old) || 0; localStorage.setItem('ds.wiz.sets3', String(n >= 3 ? n - 1 : n)); localStorage.removeItem('ds.wiz.sets'); }
+      return Math.min(SETTINGS.length, Number(localStorage.getItem('ds.wiz.sets3') || 0));
+    } catch (e) { return 0; }
+  }
   // Remembers how many settings are done.
-  function setSets(n) { try { localStorage.setItem('ds.wiz.sets', String(n)); } catch (e) { /* kept for this run */ } }
+  function setSets(n) { try { localStorage.setItem('ds.wiz.sets3', String(n)); } catch (e) { /* kept for this run */ } }
   // Draws the GitHub settings page with only the current setting open.
   async function settingsPage() {
-    page('GitHub settings', 'four small settings on GitHub, one at a time.',
+    page('GitHub settings', 'three small settings on GitHub, one at a time.',
       'Last stretch. For each one I open the right GitHub page; you do what it says there, come back and press Done.');
     const f = await githubFacts();
     if (f.err) { status(f.err, true); return; }
@@ -468,17 +492,16 @@
       box.append(acts);
       const last = n === SETTINGS.length - 1;
       if (!last) {
-        // Variables is optional and most Admins run on this computer, so its skip is the main button.
-        if (x.skip) acts.append(btn('Skip this one (my Admin runs on this computer)', 'go', () => { setSets(n + 1); settingsPage(); }));
-        acts.append(btn(x.skip ? 'Done, I added it' : 'Done, next', x.skip || x.label ? 'ghost' : 'go', () => { setSets(n + 1); settingsPage(); }));
+        // Done takes the owner to the next setting (ghost beside the label's own Make it for me button).
+        acts.append(btn('Done, next', x.label ? 'ghost' : 'go', () => { setSets(n + 1); settingsPage(); }));
       } else {
-        // The last one saves all four with one code, and the page closes out with Next.
+        // The last one saves all three with one code, and the page closes out with Next.
         const fc = codeBox();
-        const fin = btn('Done, save all four', 'go', () => run(fin, 'Saving...', async () => {
+        const fin = btn('Done, save all three', 'go', () => run(fin, 'Saving...', async () => {
           const code = fc.input.value.trim(); fc.input.value = '';
           const r = await invoke('setup_run', { job: await job(true), code }); await refresh();
           const bad = ((r && r.did) || []).filter((d) => !d.ok);
-          if (bad.length) { status('Not finished: ' + bad.map((d) => d.what).join('; ') + '. Fix that one, type a new 2FA Auth Code and press Done, save all four again.', true); return; }
+          if (bad.length) { status('Not finished: ' + bad.map((d) => d.what).join('; ') + '. Fix that one, type a new 2FA Auth Code and press Done, save all three again.', true); return; }
           setSets(SETTINGS.length); acts.hidden = true; body.querySelectorAll('.wiz__back').forEach((x) => { x.hidden = true; }); pose('thumb'); status('GitHub is set up.'); nextRow('Next: Finish');
         }));
         acts.append(fc.label, fin);

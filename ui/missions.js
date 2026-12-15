@@ -111,7 +111,7 @@
         'On GitHub, press the green Create repository button.',
         'Copy the address from your browser\'s address bar.',
         'Paste it in the box on this bay and press Link.'],
-      after: 'The setup wizard does the rest for the Mission on board: it sends your project up and walks you through GitHub\'s four settings.' };
+      after: 'The setup wizard does the rest for the Mission on board: it sends your project up and walks you through GitHub\'s three settings.' };
   }
   // The instructions a Claude Project (or any AI helper) gets for one mission, ready to paste (Goliath, 2026-12-15:
   // "make it really, really clear that these are the instructions that you give Claude on setup", "click on this to
