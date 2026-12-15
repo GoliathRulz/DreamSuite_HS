@@ -4,8 +4,23 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
-  "date": "2026-12-14",
+  "date": "2026-12-15",
   "codename": "next",
+  "base": "141371316a1af018dbbcb7b56768179b958b1068",
+  "sections": {
+   "Summary": "Help describes the six setup steps, with Samantha's voice re-recorded for it.",
+   "What's new": "- Nothing yet.",
+   "Changes to earlier features": "- Help's setup wizard paragraph: six steps, Next on each, the code box stepping aside while setup runs, a code box\n  beside each AI helper's Connect with Test after, GitHub one part at a time and its settings one at a time.",
+   "How it was validated": "- Samantha's voice re-recorded for the new help; the voice and help pack tests check it.",
+   "Quality check": "- Words only; no command, check or security guard changed.",
+   "Known issues": "- The rest of the wizard on Windows (AI helpers, GitHub, GitHub settings) still to be walked by Goliath."
+  }
+ },
+ {
+  "file": "v0.1.76.md",
+  "version": "0.1.76",
+  "date": "2026-12-14",
+  "codename": "Clean Close",
   "base": "4c006e9d0845491f58fa5b1be09d2e704835b9b5",
   "sections": {
    "Summary": "The setup page reads cleanly while it works and moves on when it is done: the code box and button step aside during setup, and a Next button takes you on once it succeeds. Goliath's clean install of 0.1.74 passed setup on Windows, the proof included.",
