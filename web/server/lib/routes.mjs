@@ -6,7 +6,8 @@
 // and from ui/ only the pictures, fonts, voice clips and scripts its pages share with the app (SHARED); the desktop
 // app's screens are not served at all. FULL (DREAMSUITE_MODE=full, early access) also serves those screens.
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
-// Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), web/public/bridge.js.
+// Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
+// lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ import { recent } from './audit.mjs';
 import * as link from './link.mjs';
 import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
+import * as work from './work.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
@@ -77,9 +79,22 @@ const COMMANDS = {
   web_missions: async (c, s) => missions.list(s),
   web_mission_make: async (c, s, a, ctx) => missions.make(s, a, ctx.ip),
   web_mission_set: async (c, s, a, ctx) => missions.set(s, a, ctx.ip),
+  web_mission_delete: async (c, s, a, ctx) => missions.remove(s, a, ctx.ip),
   web_mission_person: async (c, s, a, ctx) => missions.person(s, a, ctx.ip),
   web_mission_device: async (c, s, a, ctx) => missions.device(s, a, ctx.ip),
   web_directory: async (c, s) => missions.directory(s),
+  web_board: async (c, s, a) => work.board(s, a),
+  web_work_make: async (c, s, a, ctx) => work.make(s, a, ctx.ip),
+  web_work_set: async (c, s, a, ctx) => work.set(s, a, ctx.ip),
+  web_handoff: async (c, s, a, ctx) => work.handoff(s, a, ctx.ip),
+  web_handoff_answer: async (c, s, a, ctx) => work.answer(s, a, ctx.ip),
+  web_my_work: async (c, s) => work.mine(s),
+  web_report: async (c, s) => work.report(s),
+  web_brief: async (c, s, a) => work.brief(s, a),
+  web_brief_version: async (c, s, a) => work.briefVersion(s, a),
+  web_brief_save: async (c, s, a, ctx) => work.briefSave(s, a, ctx.ip),
+  web_brief_suggest: async (c, s, a, ctx) => work.briefSuggest(s, a, ctx.ip),
+  web_brief_answer: async (c, s, a, ctx) => work.briefAnswer(s, a, ctx.ip),
   // Each person's own account: recovery codes left, new recovery codes, a new passphrase, Sign out everywhere.
   web_account: async (c, s) => auth.account(s),
   web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
@@ -91,7 +106,7 @@ const COMMANDS = {
 
 // The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log. Nothing here reads or
 // writes keys, files or Missions on the server.
-export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_role_set', 'web_invites_cancel', 'web_switches', 'web_switch_set', 'web_inventory', 'web_missions', 'web_mission_make', 'web_mission_set', 'web_mission_person', 'web_mission_device', 'web_directory', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_device_unlink_any', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
+export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_role_set', 'web_invites_cancel', 'web_switches', 'web_switch_set', 'web_inventory', 'web_missions', 'web_mission_make', 'web_mission_set', 'web_mission_delete', 'web_mission_person', 'web_mission_device', 'web_directory', 'web_board', 'web_work_make', 'web_work_set', 'web_handoff', 'web_handoff_answer', 'web_my_work', 'web_report', 'web_brief', 'web_brief_version', 'web_brief_save', 'web_brief_suggest', 'web_brief_answer', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_device_unlink_any', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
 // The names of the commands the site answers in a mode, for the page and the docs.

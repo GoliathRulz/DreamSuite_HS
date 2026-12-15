@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-15",
   "codename": "Next Up",
-  "base": "7721b852524f3c27703c2ff79e6931df3f293e1a",
+  "base": "6c1e9da631006393f07447cb46554d88a932ad67",
   "sections": {
-   "Summary": "Work since 1.3.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.4.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.3.0 until fixed: see v1.3.0."
+   "Known issues": "- Carried from 1.4.0 until fixed: see v1.4.0."
+  }
+ },
+ {
+  "file": "v1.4.0.md",
+  "version": "1.4.0",
+  "date": "2026-12-15",
+  "codename": "Who's On What",
+  "base": "6c1e9da631006393f07447cb46554d88a932ad67",
+  "sections": {
+   "Summary": "The web Admin becomes the team's control room for work in flight: Who's on what shows every piece of work on a Mission by stage (Development on a PC and a branch, Pre-production on the private GitHub main, Production live), who owns it, handoffs with why and the phase still owed, and what each linked PC reports about its branch (never code). Reports prints it all. Every Mission gets a brief: its full description, kept in versions, that people and agents use as context; agents can only suggest changes a person accepts.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button, so PCs start reporting their branch and receive briefs. The database gains its work and brief tables by itself on start. Everyone is signed out by the deploy, as with every restart. Give a Mission the same name on the web Admin and on the PC so they match.",
+   "What's new": "- Who's on what (a new page): work items with an owner, a stage, the device and branch they live on, and a timeline of every change. Move to the next stage, or back, with one press; change owner, device or branch; mark done.\n- Handoffs: offer work to someone on the Mission with why and the phase still owed; it moves only when they accept, and they can turn it down. Waiting handoffs show on Home.\n- What a PC reports: each linked PC says which branch is open in its current Mission, how many commits are not on GitHub yet, and whether the branch is on GitHub. Cards say it in words, such as 2 commits on Tower not pushed yet.\n- Reports (a new page): who's on what for every Mission you see, one table each, ready to print or save as PDF.\n- Mission brief (a page per Mission): the full description used as context for building, documents and outputs. Mission leads edit it and answer suggestions, Power users suggest, Viewers and Clients read; every version is kept.\n- Agents and the brief: a linked PC receives its open Mission's brief; connected agents read it with the new mission_brief tool and suggest a whole new version with suggest_brief. Nothing changes until a person says yes.\n- Missions in the side menu (PC) and in the menu (web Admin): every Mission listed, the one on board marked, then Archived and the Bin.\n- Archive and Delete draft: archive a Mission you are not using (nothing moves); delete an archived draft with its name and a 2FA Auth Code. On a PC it waits in the Bin for 30 days with Restore; in the web Admin its team record is removed (never a PC folder or GitHub).\n- Home: Your work, the open work you own and the handoffs waiting on you, for every role.\n- Keys stay out: briefs, titles and handoff reasons that look like a key, token or password are refused, and no brief or work text goes to the audit log.\n- Help, Samantha's walks (Home, Missions, Who's on what, Reports, Mission brief) and the manual explain it all, voiced.",
+   "Changes to earlier features": "- Two new role switches: Add and move work (Mission leads and Power users) and Edit Mission briefs (Mission leads); the Owner changes them on People.\n- Missions cards link their brief and their board; archived Missions sit in their own Archived list on both PC and web, out of the bays.\n- A PC's sync body may be up to 128 KiB (one brief suggestion); it was 64 KiB.",
+   "How it was validated": "- npm test.\n- Web tests against PostgreSQL 18 and the real core, with a new end-to-end test: a linked PC's branch report kept to its three facts, work added, moved and refused by role, a bad branch and a token in a title refused, a handoff offered, refused to the wrong person and accepted, the report, brief versions saved, suggested and accepted, a private key refused, a linked PC receiving the brief and then only its version, an agent's suggestion with a key refused and a clean one waiting for a yes, and no brief text in the audit log; deleting a Mission refused for a lead, before archiving, with a wrong name or code, then done with its work, briefs, people and devices gone and audited.\n- Desktop tests: the branch report on a real git repository (main, a pushed branch with a new commit, a detached HEAD), brief suggestions checked before they cross the bridge, briefs kept per Mission, and the bridge offering 11 tools; Archive, Delete draft into the Bin and Restore on a real git repository (on board, not archived, changes not committed and commits never pushed all refused; an entry past 30 days removed).\n- Section 508: axe-core with every WCAG 2.0 A and AA rule on the new pages and Home, as the Owner and as a Viewer, desktop and phone.",
+   "Quality check": "- New reach: 13 web commands, 3 desktop commands, one migration, two MCP tools and three facts in each PC's sync; seven THREAT-MODEL rows. None reads a key or runs code on the server.",
+   "Known issues": "- Stages move by hand: the Admin cannot see GitHub or Render itself, so Pre-production and Production are what the team sets, with each PC's branch report beside them.\n- Missions are matched between a PC and the web Admin by name.\n- On Render the per-address wrong-try wait counts a Cloudflare edge, not each person (the per-name wait holds); see THREAT-MODEL.\n- Screen reader passes with NVDA and VoiceOver are still to do; the desktop app has not had its Section 508 review yet."
   }
  },
  {

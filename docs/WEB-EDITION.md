@@ -25,6 +25,7 @@ His four picks were:
 - [First start: the owner account](#first-start-the-owner-account)
 - [Inviting people](#inviting-people)
 - [Roles, switches and Missions](#roles-switches-and-missions)
+- [Who's on what and Mission briefs](#whos-on-what-and-mission-briefs)
 - [Your account](#your-account)
 - [Several devices, one Admin](#several-devices-one-admin)
 - [Settings](#settings)
@@ -166,8 +167,8 @@ Six roles (`web/server/lib/roles.mjs`):
 |---|---|---|
 | Owner | The one who set the Admin up; exactly one | Every switch, always |
 | Admin | Runs the system with the Owner | Every switch (the Owner can turn any off) |
-| Mission lead | Runs a team | Link own devices, run jobs on them, add or remove people and devices on own Missions |
-| Power user | Builds | Link own devices, run jobs on them |
+| Mission lead | Runs a team | Link own devices, run jobs on them, add or remove people and devices on own Missions, add and move work, edit Mission briefs and answer suggestions |
+| Power user | Builds | Link own devices, run jobs on them, add and move work (and suggest brief changes) |
 | Viewer | Reads the Missions they are on | None |
 | Client | A client's people; a Viewer for now | None |
 
@@ -186,6 +187,58 @@ only the Missions they are on, with teammates' names and device names, never acc
 **The inventory** (People, Owner and Admins) lists every account: role, status, last sign-in, each device (light,
 version, last seen, the Missions it reports and the Missions it is on) and their Missions. **Unlink this device**
 there unlinks anyone's device with a fresh code.
+
+## Who's on what and Mission briefs
+
+**Missions in the menu, Archive and Delete** (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project
+... archive projects and in some cases delete them if they were done as a draft"; "We need a way to get to the archives
+though"). The menu's **Missions** opens a list of every Mission the person sees, then Archived. The Owner and Admins
+archive a Mission on its card; an archived Mission can be deleted (`web_mission_delete`, `missions.mjs remove`) by an
+Owner or Admin only, with its name typed exactly and a fresh 2FA Auth Code. One transaction removes its work items and
+their timelines, its briefs, and who and which devices are on it; the audit log says `mission deleted` with its name.
+It never touches a PC's folder or GitHub. Render's own database backups may still hold the rows for as long as the
+plan keeps backups. On a PC, Archive is a status on the Mission's card, and Delete draft moves an archived Mission's
+folder into the workspace's `.dreamsuite-bin` for 30 days (refused while on board, with changes not committed, or with
+commits GitHub does not have); Restore brings it back archived, and after 30 days the app removes it for good.
+
+From 1.4.0 (Goliath, 2026-12-15: "who is working on what and if something has been transferred ... what is in
+development ... pre-production ... Production"; and a Mission "full description that can be used as context ...
+auto-edited by AI if the user approves it"). Code: `web/server/lib/work.mjs`; pages `/web/board.html`,
+`/web/report.html`, `/web/brief.html?m=<id>`; Home's Your work panel.
+
+**Work items** belong to a Mission: a title, an owner, a stage, the device and branch it lives on, and a timeline of
+every change. The stages:
+
+| Stage | Means |
+|---|---|
+| Development | On a PC, in a branch |
+| Pre-production | Merged to the private GitHub main |
+| Production | Live |
+
+Anyone on the Mission reads its board; people with the `work_edit` switch (Mission leads and Power users by default)
+add work, move it, change owner, device or branch, hand it off and mark it done. Owner and Admins can on every Mission.
+
+**Handoffs.** Offer an item to someone on the Mission with why it moves and the phase still owed. Nothing changes until
+they press Accept (they own it then) or Turn down. The person who offered can take it back. Handoffs waiting on you show
+on Home.
+
+**What a PC reports.** Each signed sync from a linked PC carries `info.work`: the branch open in its current Mission,
+the number of commits on no remote (`git rev-list --count HEAD --not --remotes`), and whether `origin/<branch>` exists.
+Nothing else: no code, file names or commit text (`lib/link.mjs` `cleanWork` keeps those three fields only). A card
+that names that device and branch shows it in words.
+
+**Reports** (`/web/report.html`) list open work by Mission for everyone you can see, ready to print or save as PDF.
+
+**Mission briefs.** Every version is kept (`mission_briefs`); exactly one is current per Mission. Mission leads
+(`brief_edit`) save new versions and answer suggestions; people with `work_edit` suggest; Viewers and Clients read.
+Briefs are up to 20,000 characters. Text that looks like a key, token, private key or password line is refused
+(`lib/guard.mjs`), and no brief or work text goes to the audit log.
+
+**Briefs and agents.** A linked PC's sync gets the current brief of the Mission it has open (the text only when its
+version changed; the PC keeps it in its data folder, `briefs/<mission id>.json`). Connected agents read it with the MCP
+tool `mission_brief` and may suggest a whole new version with `suggest_brief`; the PC sends one suggestion a sync, it
+waits on the brief page as "Suggested by an agent", and nothing changes until a person with `brief_edit` says yes.
+Missions are matched by name between the PC and the web Admin, so give them the same name.
 
 ## Your account
 
@@ -303,6 +356,7 @@ Until the sandbox exists, the web edition does **not** run project code on the s
 | Where | What |
 |---|---|
 | PostgreSQL | Accounts (name, role), sessions (hashed), invites (hashed), wrong-try counts, the audit log |
+| PostgreSQL (team) | Roles and switches, Missions and their people and devices, work items and their timelines, Mission briefs (every version) |
 | `DREAMSUITE_DATA/vaults/<id>.json` | Each person's sealed vault: keys, authenticator secret, recovery codes (all sealed by their passphrase) |
 | `DREAMSUITE_DATA/workspace/` | Missions, as Git folders |
 
@@ -335,11 +389,12 @@ Migrations run by themselves at start. Each runs once, under a lock.
 |---|---|
 | Owner setup, invites, sign-in, sign-out, sessions, wrong-try waits, audit log | Built and tested end to end (`web/test/web.test.mjs`); the People page (`/web/team.html`) makes invites for a role, lists everyone, changes roles, removes someone or lets them back in, cancels open invites and shows the audit log |
 | Roles, switches, Missions, inventory | Six roles with switches (account switches locked below Admin), Missions with people and devices, the inventory with Unlink for any device; tested end to end (`web/test/web.test.mjs`, "roles, switches, Missions and the inventory") |
+| Who's on what, handoffs, reports, Mission briefs | Built and tested end to end (`web/test/web.test.mjs`, "who's on what, handoffs and Mission briefs"), including a linked PC's branch report, brief sync and an agent's suggestion |
 | Your account, lost authenticator | The Account page (`/web/account.html`): new recovery codes, new passphrase, Sign out everywhere; Lost your authenticator app? on the sign-in page; tested end to end |
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
-| The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, People, Help and Account (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
+| The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |

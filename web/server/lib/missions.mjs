@@ -3,12 +3,12 @@
 // make and archive Missions; a Mission lead adds and removes people and devices on the Missions they are on; everyone
 // else sees only the Missions they are on, with their teammates' names and device names, never account data. The
 // inventory (people_view only) lists every account with role, devices, Missions and last sign-in.
-// Flow: routes.mjs COMMANDS web_missions, web_mission_make, web_mission_set, web_mission_person, web_mission_device,
+// Flow: routes.mjs COMMANDS web_missions, web_mission_make, web_mission_set, web_mission_delete, web_mission_person, web_mission_device,
 // web_directory and web_inventory call here; lib/roles.mjs decides who may.
 // Works with: lib/db.mjs (missions, mission_people, mission_devices), lib/roles.mjs, lib/link.mjs (allDevices),
 // lib/auth.mjs (onlineIds), lib/audit.mjs, web/public/missions.js, web/public/team.js.
 import crypto from 'node:crypto';
-import { q } from './db.mjs';
+import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
 import { can, need, ROLES } from './roles.mjs';
 import { allDevices } from './link.mjs';
@@ -83,6 +83,29 @@ export async function set(s, { id, name, repo, archived }, ip) {
     else await q('UPDATE missions SET name = $2, repo = $4, archived = CASE WHEN $3::boolean IS NULL THEN archived WHEN $3 THEN coalesce(archived, now()) ELSE NULL END WHERE id = $1', [m[0].id, n, archived === undefined ? null : !!archived, repoUrl(repo)]);
   } catch (e) { if (e.status) throw e; throw fail(409, /duplicate key/.test(e.message) ? 'A Mission by that name already exists.' : e.message); }
   await log(s.id, archived === true ? 'mission archived' : archived === false ? 'mission brought back' : 'mission changed', true, n, ip);
+  return list(s);
+}
+
+// OWNER AND ADMINS (missions_make): deletes an ARCHIVED Mission for good (Goliath, 2026-12-15: "in some cases delete
+// them if they were done as a draft that is no longer needed"), with a fresh 2FA Auth Code and its name typed exactly.
+// Its people and devices lists, work items, timelines and briefs go with it in one transaction; the audit log keeps
+// that it happened and its name. Files and keys on the PCs are not touched.
+export async function remove(s, { id, name, code }, ip) {
+  need(s, 'missions_make');
+  const m = await q('SELECT id, name, archived FROM missions WHERE id = $1', [String(id || '')]);
+  if (!m.length) throw fail(404, 'No Mission by that id.');
+  if (!m[0].archived) throw fail(400, 'Archive the Mission first. Only an archived Mission can be deleted.');
+  if (String(name || '').trim() !== m[0].name) throw fail(400, 'Type the Mission\'s name exactly to delete it.');
+  s.vault.stepUp(String(code || ''), 'web_mission_delete');
+  await tx(async (run) => {
+    await run('DELETE FROM work_events WHERE work IN (SELECT id FROM work WHERE mission = $1)', [m[0].id]);
+    await run('DELETE FROM work WHERE mission = $1', [m[0].id]);
+    await run('DELETE FROM mission_briefs WHERE mission = $1', [m[0].id]);
+    await run('DELETE FROM mission_devices WHERE mission = $1', [m[0].id]);
+    await run('DELETE FROM mission_people WHERE mission = $1', [m[0].id]);
+    await run('DELETE FROM missions WHERE id = $1', [m[0].id]);
+  });
+  await log(s.id, 'mission deleted', true, m[0].name, ip);
   return list(s);
 }
 

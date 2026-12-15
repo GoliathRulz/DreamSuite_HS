@@ -116,6 +116,50 @@ const MIGRATIONS = [
      added timestamptz NOT NULL DEFAULT now(),
      PRIMARY KEY (mission, device)
    );`,
+  // 4 (1.4.0): who's on what. Work items on a Mission with an owner, a stage (Development, Pre-production,
+  // Production), the device and branch it lives on, a waiting handoff, and a timeline of every change. Mission briefs:
+  // every version kept; one current per Mission; suggestions (from a person or an agent on a linked PC) wait for a yes.
+  `CREATE TABLE work (
+     id text PRIMARY KEY,
+     mission text NOT NULL REFERENCES missions (id),
+     title text NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+     owner text REFERENCES accounts (id),
+     stage text NOT NULL DEFAULT 'dev' CHECK (stage IN ('dev', 'preprod', 'prod')),
+     device text REFERENCES devices (id),
+     branch text NOT NULL DEFAULT '' CHECK (length(branch) <= 120),
+     state text NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'done')),
+     handoff_to text REFERENCES accounts (id),
+     handoff_why text NOT NULL DEFAULT '' CHECK (length(handoff_why) <= 300),
+     handoff_owed text NOT NULL DEFAULT '' CHECK (length(handoff_owed) <= 300),
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     changed timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX work_mission ON work (mission, state);
+   CREATE TABLE work_events (
+     id bigserial PRIMARY KEY,
+     work text NOT NULL REFERENCES work (id),
+     at timestamptz NOT NULL DEFAULT now(),
+     who text REFERENCES accounts (id),
+     kind text NOT NULL CHECK (length(kind) <= 30),
+     words text NOT NULL DEFAULT '' CHECK (length(words) <= 400)
+   );
+   CREATE INDEX work_events_work ON work_events (work, id);
+   CREATE TABLE mission_briefs (
+     id bigserial PRIMARY KEY,
+     mission text NOT NULL REFERENCES missions (id),
+     body text NOT NULL CHECK (length(body) <= 20000),
+     note text NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+     source text NOT NULL CHECK (source IN ('person', 'agent')),
+     by_account text REFERENCES accounts (id),
+     by_device text REFERENCES devices (id),
+     state text NOT NULL CHECK (state IN ('current', 'old', 'suggested', 'declined')),
+     made timestamptz NOT NULL DEFAULT now(),
+     decided_by text REFERENCES accounts (id),
+     decided timestamptz
+   );
+   CREATE UNIQUE INDEX mission_briefs_one_current ON mission_briefs (mission) WHERE state = 'current';
+   CREATE INDEX mission_briefs_mission ON mission_briefs (mission, id);`,
 ];
 
 let pool = null;

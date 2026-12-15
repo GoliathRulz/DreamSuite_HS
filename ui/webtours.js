@@ -8,6 +8,7 @@
 window.DS_WEB_TOURS = {
   home: { title: 'Home', stops: [
     { spot: null, sam: 'Welcome to your Admin suite. This is the meeting point for all your DreamSuite devices, from your phone or any browser.', bot: 'I run errands between the pages. Nothing here holds a key.' },
+    { spot: 'h-work', sam: 'Your work: the work you own on every Mission, and any handoff waiting on you to accept or turn down.', bot: 'Who is on what has the whole board.' },
     { spot: 'h-devices', sam: 'Your devices at a glance. A green light means that PC is on and dialing in to this Admin right now.', bot: 'Grey just means off. Jobs for it wait.' },
     { spot: 'h-waiting', sam: 'Jobs waiting for you show up here. Each one needs the 2FA Auth Code of the device that will run it.', bot: 'Nothing runs until you approve it.' },
     { spot: 'h-versions', sam: 'Versions. Every device should run the same DreamSuite version as this Admin. If one falls behind, it says so here.', bot: 'Update the web Admin first, then each device.' },
@@ -33,8 +34,25 @@ window.DS_WEB_TOURS = {
   ] },
   missions: { title: 'Missions', stops: [
     { spot: null, sam: 'Missions is the team\'s record of each project: who is on it and which devices work on it. The files and keys stay on the PCs.', bot: 'You only see the Missions you are on.' },
-    { spot: 'm-make', sam: 'The Owner and Admins make a Mission here with a name and, if you like, its repository address.', bot: 'Archive one when it is done. Nothing is deleted.' },
-    { spot: 'm-list-p', sam: 'Each card lists its people and devices. A Mission lead adds or takes people off. Anyone on a Mission can add their own devices.', bot: 'Taking someone off takes their devices off too.', last: true },
+    { spot: 'm-make', sam: 'The Owner and Admins make a Mission here with a name and, if you like, its repository address.', bot: 'Archive one when it is done. Archived ones can be deleted, with a 2FA Auth Code.' },
+    { spot: 'm-list-p', sam: 'Each card lists its people and devices, with links to its brief and to who is on what. A Mission lead adds or takes people off. Anyone on a Mission can add their own devices.', bot: 'Taking someone off takes their devices off too.', last: true },
+  ] },
+  board: { title: "Who's on what", stops: [
+    { spot: null, sam: 'Who is on what shows every piece of work on a Mission, who owns it, and where it is.', bot: 'Only names and branches travel here. Never code.' },
+    { spot: 'b-pick-p', sam: 'Pick the Mission. The line under it counts the work in each stage.', bot: 'The brief link takes you to its description.' },
+    { spot: 'b-add', sam: 'Add work with a title, an owner, the device and the branch it lives on.', bot: 'Viewers and Clients read only.' },
+    { spot: 'b-cols', sam: 'Three stages: Development is on a PC in a branch. Pre production is merged to the private GitHub main. Production is live. Each card says what its PC reports, like commits not pushed yet.', bot: 'Move work along with one press.' },
+    { spot: 'b-done-p', sam: 'To hand work to someone, say why and what phase is still owed. It moves only when they accept. Finished work goes to Done, and each card keeps its timeline.', bot: 'Handoffs waiting on you show on Home too.', last: true },
+  ] },
+  report: { title: 'Reports', stops: [
+    { spot: null, sam: 'Reports puts who is on what for every Mission you can see on one page.', bot: 'Read only.' },
+    { spot: 'r-head', sam: 'Press Print to print it, or pick Save as PDF in the print window. Only the report prints.', bot: 'Each Mission gets its own table.', last: true },
+  ] },
+  brief: { title: 'Mission brief', stops: [
+    { spot: null, sam: 'The brief is the full description of the Mission: what it is, who it is for and what done looks like. People and agents use it as context for building, documents and outputs.', bot: 'Every version is kept.' },
+    { spot: 'br-cur-p', sam: 'This is the current brief, with who set it and when.', bot: 'Linked PCs get it for their agents.' },
+    { spot: 'br-edit-p', sam: 'Mission leads edit it here. Power users send a suggestion instead. An agent on a linked PC can suggest one through DreamSuite too.', bot: 'Keys and passwords are refused.' },
+    { spot: 'br-ver-p', sam: 'Suggestions wait at the top for a yes or a no. Nothing changes until a person says yes. Older versions stay here to read.', bot: 'You decide. Always.', last: true },
   ] },
   account: { title: 'Account', stops: [
     { spot: null, sam: 'Account is your own page. Everything here needs a fresh 2FA Auth Code.', bot: 'Only you see your account.' },

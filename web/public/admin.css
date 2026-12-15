@@ -1,4 +1,4 @@
-/* admin.css - the Admin suite's look (home, devices, jobs, team and help pages): the desktop app's dreamy sky, glass
+/* admin.css - the Admin suite's look (home, devices, jobs, missions, who is on what, reports, briefs, team and help pages; the report prints): the desktop app's dreamy sky, glass
    panels, Orbitron headings, phone first. Samantha's panel styles come from /samantha.css (the app's own); the robot's
    are copied here from ui/app.css so his visits look the same as in the app. Every size is 13px or more; still under
    reduced motion. Flow: loaded by every signed-in page in web/public. Works with: web/public/shell.js, websam.js. */
@@ -32,6 +32,14 @@ body { margin: 0; min-height: 100vh; color: var(--ink); font: 15px/1.5 "Segoe UI
 .nav a:hover, .nav button:hover { background: rgba(255, 255, 255, .07); }
 .nav a[aria-current="page"] { background: linear-gradient(120deg, rgba(185, 163, 255, .35), rgba(143, 240, 228, .25)); border-color: rgba(143, 240, 228, .5); }
 .nav .out { color: var(--quiet); border-color: var(--edge); }
+.mmenu { position: relative; display: inline-flex; }
+.mmenu__b::after { content: ""; width: 7px; height: 7px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.mmenu__b[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+.mmenu__b[aria-current="page"] { background: linear-gradient(120deg, rgba(185, 163, 255, .35), rgba(143, 240, 228, .25)); border-color: rgba(143, 240, 228, .5); }
+.mmenu__l { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 220px; max-height: 60vh; overflow: auto; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--edge); border-radius: 14px; background: #1a1446; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.mmenu__l[hidden] { display: none; }
+.mmenu__l a { display: flex; width: 100%; min-height: 40px; border-radius: 10px; border-color: transparent; }
+.mmenu__l a.mmenu__sub { color: var(--quiet); }
 .top .menu { display: none; align-items: center; min-height: 44px; padding: 6px 16px; background: none; color: var(--ink); border: 1px solid var(--edge); }
 .nav__you { display: inline-flex; gap: 6px; align-items: center; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--edge); }
 /* Skip to main content: hidden until it has the keyboard focus (Section 508, WCAG 2.4.1). */
@@ -132,6 +140,7 @@ details summary { cursor: pointer; color: var(--teal); min-height: 32px; }
   .top { position: static; } .nav { margin-left: 0; width: 100%; display: none; flex-direction: column; align-items: stretch; }
   .top--open .nav { display: flex; }
   .nav a, .nav button { justify-content: flex-start; }
+  .mmenu { flex-direction: column; } .mmenu__l { position: static; box-shadow: none; margin-top: 4px; }
   .nav__you { border-left: 0; padding-left: 0; margin-left: 0; border-top: 1px solid var(--edge); padding-top: 6px; flex-wrap: wrap; }
   .top .menu { display: inline-flex; margin-left: auto; }
   .sam-launch span { display: none; } .sam-launch { padding: 6px; } }
@@ -179,3 +188,25 @@ dialog.idle .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; 
 .tablewrap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .grid > .wide { grid-column: 1 / -1; }
 #sw-code { max-width: 14ch; }
+
+/* Who's on what (1.4.0): three stage columns, work cards, handoff line, brief text, and the printable report. */
+.grid.stages { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1rem; }
+@media (max-width: 900px) { .grid.stages { grid-template-columns: 1fr; } }
+.card.work h4 { margin: 0 0 .4rem; }
+.card.work details { margin-top: .5rem; }
+.btns { display: flex; flex-wrap: wrap; gap: .5rem; }
+.handoff { border-left: 3px solid #f5c76b; padding-left: .6rem; }
+.brieftext { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; padding: .75rem; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; background: rgba(0,0,0,.25); line-height: 1.5; }
+textarea { width: 100%; font: inherit; color: inherit; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: .6rem; }
+textarea:focus-visible, .brieftext:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media print {
+  .sky, .top, .skip, .banner .walk, #r-print, .bot, .botvisit, .walkbar, .sam-launch, .error { display: none !important; }
+  body, .panel { background: #fff !important; color: #000 !important; box-shadow: none !important; }
+  .panel { border: 1px solid #999 !important; break-inside: avoid; }
+  .log th, .log td { color: #000 !important; border-color: #999 !important; }
+  .tablewrap { overflow: visible !important; }
+  a { color: #000 !important; }
+  .banner { background: none !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  .banner::before, .banner::after { display: none !important; }
+  h1, h2, h3, p, .hint, .foot, .foot p, caption { color: #000 !important; text-shadow: none !important; }
+}

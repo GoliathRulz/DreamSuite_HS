@@ -4,6 +4,7 @@
 // Flow: load() asks missions_list and draws the hangar; Board, Launch, Dock, Link and Approve each call one
 // mission_* command and redraw (or reload when the mission changes); pushState() shows work only on this PC with the
 // owner's Push this branch (mission_push_state, mission_push_branch).
+// Archive, the 30-day Bin and the side menu's Missions group: drawShelf, drawBin, drawNav (Goliath, 2026-12-15).
 // Works with: src-tauri/src/missions.rs and lib.rs (the commands), ui/index.html (the Missions view), ui/robot.js,
 // ui/samstage.js (Train with Samantha).
 (function () {
@@ -27,14 +28,16 @@
     const l = state;
     const sw = $('mission-pick'); const tb = $('tb-mission');
     sw.textContent = '';
-    l.missions.forEach((m) => { const o = el('option', '', m.name); o.value = m.id; sw.append(o); });
+    const live = l.missions.filter((m) => m.status !== 'archived' || m.id === l.current);
+    const shelved = l.missions.filter((m) => m.status === 'archived' && m.id !== l.current);
+    live.forEach((m) => { const o = el('option', '', m.name); o.value = m.id; sw.append(o); });
     if (l.legacy && !l.current) { const o = el('option', '', 'Loose project (not docked)'); o.value = ''; sw.prepend(o); }
     sw.value = l.current || '';
     tb.hidden = l.missions.length === 0;
     $('mi-adopt').hidden = !l.legacy;
     $('mi-loose').textContent = l.legacy_items.join(', ') + (l.legacy_items.length >= 8 ? ' and more' : '');
     const bays = $('mi-bays'); bays.textContent = '';
-    l.missions.forEach((m, i) => {
+    live.forEach((m, i) => {
       const on = m.id === l.current;
       const li = el('li', 'bay' + (on ? ' bay--on' : ''));
       const top = el('div', 'bay__top');
@@ -51,21 +54,26 @@
       foot.append(sb);
       if (window.Bot) { const cb = el('button', 'ghost', 'Start Claude'); cb.type = 'button'; cb.title = 'How to start Claude (or another AI helper) on this Mission'; cb.addEventListener('click', () => window.Bot.guide('claude-start', claudeGuide(m))); foot.append(cb); }
       if (on) foot.append(el('span', 'bay__here', 'On board'));
-      else { const b = el('button', 'ghost', 'Board'); b.type = 'button'; b.setAttribute('aria-label', 'Board ' + m.name); b.addEventListener('click', () => pick(m.id, m.name)); foot.append(b); }
+      else {
+        const b = el('button', 'ghost', 'Board'); b.type = 'button'; b.setAttribute('aria-label', 'Board ' + m.name); b.addEventListener('click', () => pick(m.id, m.name)); foot.append(b);
+        const ar = el('button', 'ghost', 'Archive'); ar.type = 'button'; ar.setAttribute('aria-label', 'Archive ' + m.name); ar.title = 'Move it to Archived Missions; its folder and GitHub home stay whole';
+        ar.addEventListener('click', () => setStatus(m, 'archived')); foot.append(ar);
+      }
       li.append(top, img, name, purpose, repo, foot);
       bays.append(li);
     });
     // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships (Goliath, 2026-12-13:
     // "watch the empty spaces in layouts").
     const open = el('li', 'bay bay--open');
-    const top = el('div', 'bay__top'); top.append(el('span', 'bay__n', 'BAY ' + String(l.missions.length + 1).padStart(2, '0')), el('span', 'bay__id', 'open'));
+    const top = el('div', 'bay__top'); top.append(el('span', 'bay__n', 'BAY ' + String(live.length + 1).padStart(2, '0')), el('span', 'bay__id', 'open'));
     open.append(top, newForm);
     bays.append(open);
+    drawShelf(shelved); drawBin(l.bin || []); drawNav(live, shelved.length, (l.bin || []).length);
     drawLaunch();
     const cur = l.missions.find((m) => m.id === l.current);
     if (l.legacy) say('wrench', 'Your project is parked loose in the hangar. Give it a name and I will dock it in a bay of its own.');
-    else if (!l.missions.length) say('wave', 'The hangar is empty. Launch your first mission below and I will get its bay ready.');
-    else if (cur) say('thumb', (l.missions.length === 1 ? 'One ship docked. ' : l.missions.length + ' ships docked. ') + 'Every screen shows ' + cur.name + '. Board another ship to switch.');
+    else if (!live.length) say('wave', 'The hangar is empty. Launch your first mission below and I will get its bay ready.');
+    else if (cur) say('thumb', (live.length === 1 ? 'One ship docked. ' : live.length + ' ships docked. ') + 'Every screen shows ' + cur.name + '. Board another ship to switch.');
     else say('idle', 'Pick a ship to board. Every screen then shows that mission.');
     // The first visit to the hangar: the robot walks through it once (Goliath, 2026-12-13: "a full walkthrough on first time").
     if (window.Bot && !window.Bot.seen('hangar') && !document.body.classList.contains('demo') && $('mi-bays').offsetParent && !document.querySelector('dialog[open]')) {
@@ -75,6 +83,77 @@
           'Start Claude shows the two things to copy so Claude works on that Mission.', 'The open bay at the end launches a new Mission.'],
         after: 'Press the ? beside any box and I explain it again.' });
     }
+  }
+
+  // Fills the side menu's Missions group: every Mission in a bay (the one on board marked), then Archived and Bin rows
+  // that open their shelf on the Missions screen (Goliath, 2026-12-15: "We need a way to get to the archives though").
+  function drawNav(live, archived, binned) {
+    const box = $('grp-msn'); if (!box) return;
+    box.textContent = '';
+    const row = (text, cls, run, label) => { const b = el('button', 'nav__m' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.title = label || text; b.addEventListener('click', run); box.append(b); return b; };
+    const open = (shelf) => () => { if (window.DS) window.DS.go('missions'); const d = $(shelf); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 60); } };
+    live.forEach((m) => {
+      const b = row(m.name, '', () => { if (m.id === state.current) { if (window.DS) window.DS.go('missions'); } else pick(m.id, m.name); }, m.id === state.current ? m.name + ' (on board)' : 'Board ' + m.name);
+      if (m.id === state.current) b.setAttribute('aria-current', 'true');
+    });
+    if (archived) row('Archived (' + archived + ')', 'nav__m--sub', open('mi-arch'), 'Open Archived Missions');
+    if (binned) row('Bin (' + binned + ')', 'nav__m--sub', open('mi-bin'), 'Open the Bin');
+    const any = live.length + archived + binned > 0;
+    document.querySelectorAll('.nav__msn').forEach((x) => { if (x.id === 'grp-msn') x.hidden = !any || x.previousElementSibling.getAttribute('aria-expanded') === 'false'; else x.hidden = !any; });
+  }
+
+  // Draws Archived Missions: Bring back, and Delete draft behind its name typed exactly and a 2FA Auth Code.
+  function drawShelf(list) {
+    $('mi-arch').hidden = !list.length; $('mi-arch-n').textContent = String(list.length);
+    const ul = $('mi-arch-l'); ul.textContent = '';
+    list.forEach((m) => {
+      const li = el('li');
+      li.append(el('span', 'shelf__name', m.name), el('span', 'hint', m.id));
+      const back = el('button', 'ghost', 'Bring back'); back.type = 'button'; back.setAttribute('aria-label', 'Bring back ' + m.name);
+      back.addEventListener('click', () => setStatus(m, 'active'));
+      const del = el('button', 'ghost', 'Delete draft'); del.type = 'button'; del.setAttribute('aria-label', 'Delete ' + m.name); del.setAttribute('aria-expanded', 'false');
+      const f = el('form', 'form shelf__form'); f.hidden = true;
+      const nl = el('label', '', 'Type its name to delete it '); const ni = el('input'); ni.autocomplete = 'off'; ni.placeholder = m.name; nl.append(ni);
+      const cl = el('label', '', '2FA Auth Code '); const ci = el('input'); ci.inputMode = 'numeric'; ci.autocomplete = 'one-time-code'; ci.maxLength = 6; ci.placeholder = '123456'; cl.append(ci);
+      const go = el('button', '', 'Move to the Bin'); go.type = 'submit';
+      const msg = el('span', 'hint'); msg.setAttribute('role', 'status');
+      f.append(nl, cl, go, msg);
+      del.addEventListener('click', () => { f.hidden = !f.hidden; del.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) ni.focus(); });
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (ni.value.trim() !== m.name) { msg.textContent = 'Type the name exactly: ' + m.name + '.'; ni.focus(); return; }
+        if (!/^[0-9]{6}$/.test(ci.value.trim())) { msg.textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app.'; ci.focus(); return; }
+        go.disabled = true; msg.textContent = 'Checking for work not on GitHub, then moving it to the Bin.';
+        try { state = await invoke('mission_bin', { id: m.id, name: ni.value.trim(), code: ci.value.trim() }); draw(); say('wrench', m.name + ' is in the Bin for 30 days. Restore it from there if you change your mind.'); }
+        catch (err) { ci.value = ''; go.disabled = false; msg.textContent = String(err); }
+      });
+      li.append(back, del, f);
+      ul.append(li);
+    });
+  }
+
+  // Draws the Bin: each deleted Mission, the day it goes for good, and Restore.
+  function drawBin(list) {
+    $('mi-bin').hidden = !list.length; $('mi-bin-n').textContent = String(list.length);
+    const ul = $('mi-bin-l'); ul.textContent = '';
+    list.forEach((b) => {
+      const li = el('li');
+      const day = new Date(b.until * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+      li.append(el('span', 'shelf__name', b.name), el('span', 'hint', 'Removed for good on ' + day));
+      const r = el('button', 'ghost', 'Restore'); r.type = 'button'; r.setAttribute('aria-label', 'Restore ' + b.name);
+      r.addEventListener('click', async () => {
+        try { state = await invoke('mission_bin_restore', { entry: b.entry }); draw(); say('thumb', b.name + ' is back, under Archived Missions.'); } catch (err) { say('scan', String(err)); }
+      });
+      li.append(r); ul.append(li);
+    });
+  }
+
+  // Archives a Mission or brings one back, then redraws the hangar and the side menu.
+  async function setStatus(m, status) {
+    try {
+      state = await invoke('mission_status_set', { id: m.id, status }); draw();
+      say(status === 'archived' ? 'idle' : 'thumb', status === 'archived' ? m.name + ' is archived. Find it under Archived Missions, or in the side menu.' : m.name + ' is back in a bay.');
+    } catch (err) { say('scan', String(err)); }
   }
 
   // The mission's GitHub repository (Goliath, 2026-12-13): a link that opens it on github.com when the card has one; the

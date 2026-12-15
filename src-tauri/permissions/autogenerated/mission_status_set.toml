@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-status-set"
+description = "Enables the mission_status_set command without any pre-configured scope."
+commands.allow = ["mission_status_set"]
+
+[[permission]]
+identifier = "deny-mission-status-set"
+description = "Denies the mission_status_set command without any pre-configured scope."
+commands.deny = ["mission_status_set"]

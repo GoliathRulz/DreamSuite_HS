@@ -9,6 +9,9 @@
 //! typed on the web for this device; the job itself is one of the app's own fixed key actions (keyhand.rs).
 //! Flow: lib.rs link_pair / link_forget / link_status, and link_loop (started at launch) calls sync() every time the
 //! web answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results.
+//! Who's on what and briefs (1.4.0): each sync also says which branch is open and whether it is pushed (Work), takes
+//! the open Mission's brief when it changed (kept in briefs/<card id>.json for the mission_brief tool) and carries one
+//! brief suggestion an agent made (suggest_brief), which waits on the web for a person's yes.
 //! Works with: lib.rs (commands, link_loop), vault.rs (DREAMSUITE_LINK_KEY), keyhand.rs (the job list), watch.rs
 //! (web_origin), web/server/lib/link.mjs (the other end; its test signs the same text), ui/link.js (the card).
 use serde::{Deserialize, Serialize};
@@ -29,7 +32,21 @@ pub struct Cfg { pub origin: String, pub device: String, pub name: String, #[ser
 
 /// What the device tells the web about itself on each sync. No key, no path, no secret.
 #[derive(Debug, Clone, Serialize, Default)]
-pub struct Info { pub app: String, pub os: String, pub mission: String, pub missions: Vec<String>, pub vault: bool, pub locked: bool, pub busy: String }
+pub struct Info { pub app: String, pub os: String, pub mission: String, pub missions: Vec<String>, pub vault: bool, pub locked: bool, pub busy: String, pub work: Option<Work> }
+
+/// WHO'S ON WHAT (1.4.0): the branch open in the current Mission, how many commits are on no remote yet, and whether
+/// the branch is on GitHub. Names and counts only (keyhand::branch_report).
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+pub struct Work { pub branch: String, pub ahead: u32, pub pushed: bool }
+
+/// MISSION BRIEF (1.4.0): the current brief of the Mission this device has open, as the web sent it. `body` is None
+/// when the device already holds that version; an empty version means the Mission has no brief yet.
+#[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
+pub struct Brief { #[serde(default)] pub mission: String, #[serde(default)] pub version: String, #[serde(default)] pub body: Option<String> }
+
+/// The web's answer to a brief suggestion this device sent: waiting for a yes, or refused and why.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Said { #[serde(default)] pub ok: bool, #[serde(default)] pub text: String }
 
 /// One job the web hands over: its id, the action's name and the 2FA Auth Code the owner typed for this device.
 #[derive(Debug, Clone, Deserialize)]
@@ -37,7 +54,27 @@ pub struct Job { pub id: String, pub action: String, #[serde(default)] pub title
 
 /// The web's answer to a sync.
 #[derive(Debug, Clone, Deserialize)]
-pub struct SyncReply { pub linked: bool, #[serde(default)] pub jobs: Vec<Job>, #[serde(default)] pub name: String }
+pub struct SyncReply { pub linked: bool, #[serde(default)] pub jobs: Vec<Job>, #[serde(default)] pub name: String, #[serde(default)] pub brief: Option<Brief>, #[serde(default)] pub said: Vec<Said> }
+
+/// The folder in the app's data folder that keeps each Mission's brief as the web last sent it (briefs/<card id>.json).
+pub const BRIEFS: &str = "briefs";
+
+/// Reads the brief kept for a Mission card id, or None.
+pub fn brief_read(dir: &Path, card: &str) -> Option<Brief> {
+    if !crate::missions::valid_id(card) { return None; }
+    serde_json::from_slice(&std::fs::read(dir.join(BRIEFS).join(format!("{card}.json"))).ok()?).ok()
+}
+/// Keeps the brief the web sent for a Mission card id (through a temporary file); an empty one removes it.
+pub fn brief_write(dir: &Path, card: &str, b: &Brief) -> Result<(), String> {
+    if !crate::missions::valid_id(card) { return Err("not a Mission id".into()); }
+    let d = dir.join(BRIEFS);
+    let f = d.join(format!("{card}.json"));
+    if b.version.is_empty() { let _ = std::fs::remove_file(&f); return Ok(()); }
+    std::fs::create_dir_all(&d).map_err(|e| format!("cannot keep the brief: {e}"))?;
+    let tmp = d.join(format!("{card}.json.tmp"));
+    std::fs::write(&tmp, serde_json::to_vec(b).map_err(|e| e.to_string())?).map_err(|e| format!("cannot keep the brief: {e}"))?;
+    std::fs::rename(&tmp, &f).map_err(|e| format!("cannot keep the brief: {e}"))
+}
 
 /// The result of a job, sent on the next sync.
 #[derive(Debug, Clone, Serialize)]
@@ -187,6 +224,22 @@ mod tests {
         let text = signed_text("POST", "/api/link/sync", "0123456789abcdef01234567", 42, 1_800_000_000, b"{}");
         assert_eq!(text, "dreamsuite-link/1\nPOST\n/api/link/sync\n0123456789abcdef01234567\n42\n1800000000\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a");
         assert_eq!(sign(&sk, &text), include_str!("../../web/test/link-vector.sig").trim());
+    }
+
+    #[test]
+    fn a_brief_is_kept_per_mission_and_an_empty_one_removed() {
+        let d = std::env::temp_dir().join(format!("ds-briefs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
+        let b = Brief { mission: "Apollo".into(), version: "7".into(), body: Some("Apollo is a sign-in service.".into()) };
+        brief_write(&d, "apollo", &b).unwrap();
+        assert_eq!(brief_read(&d, "apollo"), Some(b));
+        assert!(brief_write(&d, "../x", &Brief::default()).is_err(), "only Mission ids");
+        assert_eq!(brief_read(&d, "../apollo"), None);
+        brief_write(&d, "apollo", &Brief { mission: "Apollo".into(), version: String::new(), body: Some(String::new()) }).unwrap();
+        assert_eq!(brief_read(&d, "apollo"), None, "no brief any more");
+        let r: SyncReply = serde_json::from_str(r#"{"linked":true,"brief":{"mission":"Apollo","version":"7","body":null},"said":[{"ok":false,"text":"refused"}]}"#).unwrap();
+        assert_eq!(r.brief.unwrap().body, None); assert_eq!(r.said[0].text, "refused");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

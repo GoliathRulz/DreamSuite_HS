@@ -2,8 +2,9 @@
 // devices. A manager (Owner, Admin, or a Mission lead on that Mission) adds and takes off people and devices; anyone
 // on a Mission adds or takes off their own devices; the Owner and Admins make, rename and archive Missions. Everything
 // goes in as text; the server checks every call again (lib/missions.mjs).
+// Each card links its Mission brief (brief.html) and its Who's on what board (board.html).
 // Flow: Suite.who (shell.js) -> web_missions (+ web_directory for managers) -> draw(); the forms -> web_mission_make,
-// web_mission_set, web_mission_person, web_mission_device; Walk me through -> WebSam.walk('missions').
+// web_mission_set, web_mission_person, web_mission_device, web_mission_delete (archived only, Archived section); Walk me through -> WebSam.walk('missions').
 // Works with: web/public/missions.html, shell.js, websam.js, web/server/lib/missions.mjs.
 (function () {
   'use strict';
@@ -24,11 +25,16 @@
   // Draws every Mission this person sees.
   function draw(v) {
     $('m-make').hidden = !v.make;
-    $('m-n').textContent = String(v.missions.length);
-    $('m-none').hidden = v.missions.length > 0;
-    $('m-list').replaceChildren(...v.missions.map((m) => {
+    const live = v.missions.filter((m) => !m.archived); const gone = v.missions.filter((m) => m.archived);
+    $('m-n').textContent = String(live.length);
+    $('m-none').hidden = live.length > 0;
+    $('m-arch-p').hidden = !gone.length; $('m-arch-t').textContent = 'Archived (' + gone.length + ')';
+    const cards = v.missions.map((m) => {
       const card = el('article', 'card'); card.setAttribute('aria-labelledby', 'm-' + m.id);
       const h = el('h3', null, m.name + (m.archived ? ' (archived)' : '')); h.id = 'm-' + m.id; card.append(h);
+      const links = el('p'); const bl = el('a', null, 'Brief'); bl.href = '/web/brief.html?m=' + encodeURIComponent(m.id); bl.setAttribute('aria-label', m.name + ' brief');
+      const wl = el('a', null, "Who's on what"); wl.href = '/web/board.html?m=' + encodeURIComponent(m.id); wl.setAttribute('aria-label', "Who's on what for " + m.name);
+      links.append(bl, document.createTextNode(' · '), wl); card.append(links);
       if (m.repo) { const p = el('p', 'hint'); const a = el('a', null, m.repo); a.href = m.repo; a.rel = 'noopener'; a.target = '_blank'; p.append(document.createTextNode('Repository: '), a); card.append(p); }
       // People on the Mission.
       card.append(el('h4', null, 'People (' + m.people.length + ')'));
@@ -77,20 +83,43 @@
         f.append(nl, rl, save);
         d.append(f, btn(m.archived ? 'ghost' : 'danger', m.archived ? 'Bring it back' : 'Archive this Mission', () => change('web_mission_set', { id: m.id, archived: !m.archived })));
         card.append(d);
+        if (m.archived) card.append(remover(m));
       }
-      return card;
-    }));
+      return { m, card };
+    });
+    $('m-list').replaceChildren(...cards.filter((x) => !x.m.archived).map((x) => x.card));
+    $('m-arch').replaceChildren(...cards.filter((x) => x.m.archived).map((x) => x.card));
+  }
+  // The Delete for good form of an archived Mission: its name typed exactly and a fresh 2FA Auth Code.
+  function remover(m) {
+    const d = el('details'); d.append(el('summary', null, 'Delete ' + m.name + ' for good'));
+    const f = el('form', 'stack');
+    const nl = el('label', null, 'Type ' + m.name + ' to confirm'); const n = el('input'); n.maxLength = 60; n.autocomplete = 'off'; nl.append(n);
+    const cl = el('label', null, '2FA Auth Code'); const c = el('input'); c.inputMode = 'numeric'; c.maxLength = 6; c.autocomplete = 'one-time-code'; cl.append(c);
+    const go = el('button', 'danger', 'Delete for good'); go.type = 'submit';
+    f.addEventListener('submit', (e) => { e.preventDefault(); change('web_mission_delete', { id: m.id, name: n.value, code: c.value }); });
+    f.append(el('p', 'hint', 'This cannot be undone. Work items, timelines and briefs are deleted with it.'), nl, cl, go); d.append(f);
+    return d;
   }
   $('f-make').addEventListener('submit', async (e) => {
     e.preventDefault();
     await change('web_mission_make', { name: $('mk-name').value, repo: $('mk-repo').value });
     if ($('err').hidden) { $('mk-name').value = ''; $('mk-repo').value = ''; }
   });
+  // Goes to the Mission or the Archived list the menu linked to (#m-<id> or #m-arch-p), opening Archived when needed.
+  function jump() {
+    const t = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (!t) return;
+    if (t.id === 'm-arch-p' || t.closest('#m-arch-d')) $('m-arch-d').open = true;
+    t.scrollIntoView({ block: 'start' }); if (t.tabIndex < 0) t.tabIndex = -1; t.focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', jump);
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('missions'));
   S.who.then(async (w) => {
     try {
       if (S.can(w, 'missions_make') || S.can(w, 'missions_members')) dir = await invoke('web_directory');
       draw(await invoke('web_missions'));
+      jump();
     } catch (x) { err(String(x)); }
   }).catch((x) => err(String(x)));
 })();

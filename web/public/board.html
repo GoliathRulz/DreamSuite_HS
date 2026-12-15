@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- board.html - the Admin suite's Who's on what page: one Mission's work by stage (Development on a PC and a branch, Pre-production on the private GitHub main, Production live), each item with its owner, device, branch, what the PC reports about that branch (never code), a waiting handoff and its timeline. People with the work switch add, move, hand off and finish work; everyone on the Mission reads it.
+     Flow: board.js asks web_missions, then web_board for the picked Mission; the forms call web_work_make, web_work_set, web_handoff and web_handoff_answer. Works with: web/public/board.js, shell.js, websam.js, web/server/lib/work.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/board.js" defer></script>
+  <title>DreamSuite Admin suite: Who's on what</title>
+</head>
+<body data-page="board">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Who's on what</h1>
+      <p>Every piece of work on a Mission, who owns it and where it is: Development (on a PC, in a branch), Pre-production (on the private GitHub main) or Production (live). PCs report only their branch and whether it is pushed, never code.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="b-pick-p"><h2>Mission</h2>
+      <form id="f-pick" class="inline"><label>Show the board for<select id="b-pick"></select></label></form>
+      <p class="empty" id="b-none" hidden>You are not on any Mission yet. An Admin or a Mission lead adds you.</p>
+      <p class="hint" id="b-sum" aria-live="polite"></p>
+      <p><a id="b-brief" href="/web/brief.html">Read this Mission's brief</a> · <a href="/web/report.html">Report for every Mission</a></p>
+    </section>
+    <section class="panel gap" id="b-add" hidden><h2>Add work</h2>
+      <form id="f-add" class="stack">
+        <label>What is it<input id="a-title" maxlength="120" required></label>
+        <label>Owner<select id="a-owner"></select></label>
+        <label>Device<select id="a-device"></select></label>
+        <label>Branch (optional)<input id="a-branch" maxlength="120" placeholder="feature/sign-in" autocomplete="off" spellcheck="false"></label>
+        <label>Stage<select id="a-stage"></select></label>
+        <button type="submit">Add it</button>
+      </form>
+    </section>
+    <div id="b-cols" class="grid stages"></div>
+    <section class="panel gap" id="b-done-p"><details><summary id="b-done-t">Done (0)</summary><ul class="mini" id="b-done"></ul></details></section>
+  </main>
+</body>
+</html>

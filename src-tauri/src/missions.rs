@@ -222,7 +222,19 @@ pub struct List {
     /// What that project holds, for the move question (first 8 names).
     pub legacy_items: Vec<String>,
     pub missions: Vec<Shown>,
+    /// Missions in the Bin (deleted drafts), newest first, each restorable until its 30 days are up.
+    #[serde(default)]
+    pub bin: Vec<Binned>,
 }
+
+/// One Mission in the Bin: its folder name there, its id and name, when it went in and when it goes for good.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Binned { pub entry: String, pub id: String, pub name: String, pub binned: u64, pub until: u64 }
+
+/// The Bin: <workspace>/.dreamsuite-bin/<id>.<seconds>/ holds a deleted draft Mission's whole folder for 30 days.
+pub const BIN: &str = ".dreamsuite-bin";
+/// How long a Mission waits in the Bin before it is removed for good (Goliath, 2026-12-15: "30-day Bin works").
+pub const BIN_DAYS: u64 = 30;
 
 /// 2 to 32 characters: lower case letters, digits and single dashes, starting with a letter or digit.
 pub fn valid_id(s: &str) -> bool {
@@ -357,7 +369,7 @@ pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
     let current = current.filter(|c| missions.iter().any(|m| m.card.id == *c)).map(str::to_string);
     let legacy = legacy_entries(ws)?;
     let legacy_items = legacy.iter().take(8).filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
-    Ok(List { current, legacy: !legacy.is_empty(), legacy_items, missions })
+    Ok(List { current, legacy: !legacy.is_empty(), legacy_items, missions, bin: bin_list(ws).unwrap_or_default() })
 }
 
 /// Turns what the owner typed or git holds into "owner/name" when it is a github.com repository, else None. Takes
@@ -444,6 +456,90 @@ pub fn releases(ws: &Workspace, id: &str) -> Result<Vec<String>, String> {
 pub fn release_link(ws: &Workspace, id: &str, tag: &str) -> Result<String, String> {
     if !releases(ws, id)?.iter().any(|t| t == tag) { return Err("that release is not one of this mission's tags".into()); }
     Ok(format!("{}/releases/tag/{}", repo_link(ws, id)?, tag))
+}
+
+/// ARCHIVE (Goliath, 2026-12-15): sets a Mission's status to active, paused or archived. Nothing is moved or deleted.
+pub fn set_status(ws: &Workspace, id: &str, status: &str) -> Result<Card, String> {
+    if !["active", "paused", "archived"].contains(&status) { return Err("a status is active, paused or archived".into()); }
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    let dir = projects(ws)?.join(id);
+    let mut c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    c.status = status.to_string();
+    write_card(&dir, &c)?;
+    Ok(c)
+}
+
+/// The Bin folder in the workspace (made when first needed).
+fn bin_dir(ws: &Workspace) -> Result<PathBuf, String> {
+    let d = ws.root().join(BIN);
+    if fs::symlink_metadata(&d).map(|m| m.file_type().is_symlink()).unwrap_or(false) { return Err("the Bin folder is a link; DreamSuite will not use it".into()); }
+    Ok(d)
+}
+
+/// DELETE A DRAFT (Goliath, 2026-12-15: "delete them if they were done as a draft that is no longer needed"; "30-day
+/// Bin works"): moves a Mission's whole folder into the Bin. Refused for the Mission on board, for one not archived,
+/// for one with changes not committed, and for one whose GitHub copy is behind (commits never pushed), so work is never
+/// lost by accident.
+/// The caller checks the typed name and the 2FA Auth Code first.
+pub fn to_bin(ws: &Workspace, id: &str, current: Option<&str>) -> Result<Binned, String> {
+    if !valid_id(id) { return Err("that mission is not in this workspace".into()); }
+    if current == Some(id) { return Err("This Mission is on board. Board another Mission first.".into()); }
+    let dir = projects(ws)?.join(id);
+    let c = card_in(&dir).ok_or("that mission is not in this workspace")?;
+    if c.status != "archived" { return Err(format!("Archive {} first. Only an archived Mission can be deleted.", c.name)); }
+    if dir.join(".git").exists() {
+        if crate::keyhand::dirty(&dir) { return Err(format!("{} has changes that are not committed. Commit and push them, or remove them, first.", c.name)); }
+        if repo_in_git(&dir).is_some() {
+            if let Some((b, ahead, _)) = crate::keyhand::branch_report(&dir) {
+                if ahead > 0 { return Err(format!("{} has {ahead} commit{} on {b} that GitHub does not have. Push them first, so nothing is lost.", c.name, if ahead == 1 { "" } else { "s" })); }
+            }
+        }
+    }
+    let bin = bin_dir(ws)?;
+    fs::create_dir_all(&bin).map_err(|e| format!("cannot make the Bin: {e}"))?;
+    let at = now();
+    let entry = format!("{id}.{at}");
+    fs::rename(&dir, bin.join(&entry)).map_err(|e| format!("cannot move {} to the Bin: {e}", c.name))?;
+    Ok(Binned { entry, id: c.id, name: c.name, binned: at, until: at + BIN_DAYS * 86400 })
+}
+
+/// What is in the Bin, newest first. Entries whose 30 days are up are removed for good here, first.
+pub fn bin_list(ws: &Workspace) -> Result<Vec<Binned>, String> {
+    let bin = bin_dir(ws)?;
+    let Ok(rd) = fs::read_dir(&bin) else { return Ok(vec![]) };
+    let now = now();
+    let mut out = vec![];
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Some((id, at)) = name.rsplit_once('.') else { continue };
+        let (Ok(at), true) = (at.parse::<u64>(), valid_id(id)) else { continue };
+        let p = e.path();
+        if !is_real_dir(&p) { continue; }
+        if now >= at + BIN_DAYS * 86400 { let _ = fs::remove_dir_all(&p); continue; }
+        let shown = binned_name(&p, id).unwrap_or_else(|| id.to_string());
+        let id = id.to_string();
+        out.push(Binned { entry: name.clone(), id, name: shown, binned: at, until: at + BIN_DAYS * 86400 });
+    }
+    out.sort_by(|a, b| b.binned.cmp(&a.binned));
+    Ok(out)
+}
+
+/// The name on a binned Mission's card, when its card is a plain small file whose id matches.
+fn binned_name(dir: &Path, id: &str) -> Option<String> {
+    let f = dir.join(CARD_DIR).join(CARD);
+    let meta = fs::symlink_metadata(&f).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 64 * 1024 { return None; }
+    let c: Card = serde_json::from_str(&fs::read_to_string(&f).ok()?).ok()?;
+    (c.id == id).then_some(c.name)
+}
+
+/// Brings a Mission back from the Bin to its own folder, unless a Mission by that id exists again.
+pub fn bin_restore(ws: &Workspace, entry: &str) -> Result<String, String> {
+    let item = bin_list(ws)?.into_iter().find(|b| b.entry == entry).ok_or("that is not in the Bin (or its 30 days are up)")?;
+    let to = projects(ws)?.join(&item.id);
+    if fs::symlink_metadata(&to).is_ok() { return Err(format!("There is a Mission folder named {} again. Rename or delete it first.", item.id)); }
+    fs::rename(bin_dir(ws)?.join(&item.entry), &to).map_err(|e| format!("cannot bring {} back: {e}", item.name))?;
+    Ok(item.name)
 }
 
 /// Saves (or clears, with an empty text) a mission's repository on its card after checking it is github.com.
@@ -747,6 +843,41 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         let ws = Workspace::open(&d).unwrap();
         (d, ws)
+    }
+
+    #[test]
+    /// Archive is a status; a draft goes to the Bin and comes back; on board, uncommitted or unpushed work is refused.
+    fn archive_bin_and_restore() {
+        let (d, ws) = temp("bin");
+        let a = create(&ws, "Alpha", "", "", "blank").unwrap();
+        let b = create(&ws, "Beta Draft", "", "", "blank").unwrap();
+        assert_eq!(set_status(&ws, &a.id, "archived").unwrap().status, "archived");
+        assert!(set_status(&ws, &a.id, "gone").is_err());
+        assert!(to_bin(&ws, &b.id, Some(&b.id)).unwrap_err().contains("on board"));
+        assert!(to_bin(&ws, &b.id, None).unwrap_err().contains("Archive"), "only an archived Mission goes to the Bin");
+        set_status(&ws, &b.id, "archived").unwrap();
+        let dir = d.join("projects").join(&b.id);
+        let g = |a: &[&str]| { let o = std::process::Command::new("git").args(a).current_dir(&dir).output().unwrap(); assert!(o.status.success(), "{:?}", a); };
+        g(&["init", "-q", "-b", "main"]); g(&["add", "-A"]); g(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one"]);
+        fs::write(dir.join("notes.txt"), "x").unwrap();
+        assert!(to_bin(&ws, &b.id, None).unwrap_err().contains("not committed"));
+        fs::remove_file(dir.join("notes.txt")).unwrap();
+        g(&["remote", "add", "origin", "https://github.com/example/beta"]);
+        assert!(to_bin(&ws, &b.id, None).unwrap_err().contains("GitHub does not have"), "commits never pushed");
+        g(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let binned = to_bin(&ws, &b.id, None).unwrap();
+        assert_eq!((binned.name.as_str(), binned.until - binned.binned), ("Beta Draft", BIN_DAYS * 86400));
+        assert!(!dir.exists());
+        let l = list(&ws, None).unwrap();
+        assert_eq!(l.missions.len(), 1); assert_eq!(l.bin.len(), 1); assert_eq!(l.bin[0].name, "Beta Draft");
+        assert_eq!(bin_restore(&ws, &binned.entry).unwrap(), "Beta Draft");
+        assert!(dir.join(".dreamsuite").join("mission.json").is_file());
+        assert!(bin_list(&ws).unwrap().is_empty());
+        // An entry past its 30 days is removed for good when the Bin is read.
+        let old = format!("{}.{}", b.id, now() - BIN_DAYS * 86400 - 5);
+        fs::create_dir_all(d.join(BIN).join(&old)).unwrap();
+        assert!(bin_list(&ws).unwrap().is_empty()); assert!(!d.join(BIN).join(&old).exists());
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
