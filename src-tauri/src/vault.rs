@@ -104,6 +104,8 @@ pub struct Enrol {
 
 /// The current time in seconds since 1970, for unlock waits and stamps.
 fn now_unix() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+/// Milliseconds since 1970: the saved end of a wait, so a wait of one second is never lost to rounding on a restart.
+fn now_ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
 
 /// A new passphrase (Goliath, 2026-12-12: "a way to prevent from the weird special character from being allowed"):
 /// 12 to 256 characters a standard keyboard types the same way everywhere: letters A to Z, digits, spaces and the
@@ -187,16 +189,18 @@ impl Vault {
     /// Makes a vault handle with chosen Argon2id settings (smaller ones only in tests).
     pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self {
         // Wrong tries survive a restart (the deep check, 2026-12-14): closing and opening the app is no way round the wait.
+        // The end of the wait is kept in milliseconds (1.1.0's Windows build caught a one-second wait read back as none
+        // when the clock's second turned over between the save and the read).
         let (fails, until) = std::fs::read(path.with_file_name(TRIES_FILE)).ok().and_then(|b| serde_json::from_slice::<(u32, u64)>(&b).ok()).unwrap_or((0, 0));
-        let left = until.saturating_sub(now_unix()).min(300);
-        Vault { path, kdf, open: None, pending: None, fails, wait_until: (left > 0).then(|| Instant::now() + Duration::from_secs(left)) }
+        let left = until.saturating_sub(now_ms()).min(300_000);
+        Vault { path, kdf, open: None, pending: None, fails, wait_until: (left > 0).then(|| Instant::now() + Duration::from_millis(left)) }
     }
 
     /// Keeps the wrong-try count and the end of its wait beside the vault file; none left after a right try.
     fn tries_save(&self) {
         let f = self.path.with_file_name(TRIES_FILE);
         if self.fails == 0 { let _ = std::fs::remove_file(f); return; }
-        let until = now_unix() + self.waiting();
+        let until = now_ms() + self.wait_until.map(|w| w.saturating_duration_since(Instant::now()).as_millis() as u64).unwrap_or(0);
         let _ = std::fs::write(f, serde_json::to_vec(&(self.fails, until)).unwrap_or_default());
     }
 
