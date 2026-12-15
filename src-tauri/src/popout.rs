@@ -12,7 +12,7 @@
 //! Works with: lib.rs (popout_open, popout_place, screens_list, vr_spread), place.rs (settings.windows),
 //! capabilities/popout.json, ui/app.js (?pop= mode).
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// The sections that pop out (Goliath, 2026-12-13: every section gets a Pop out). A popped window only shows: its
 /// buttons that change something send the user to the main window. Keys and vault, Setup, Settings and the Admin
@@ -50,9 +50,8 @@ pub fn spread_plan(screens: &[Screen], main_on: Option<u32>) -> Vec<(&'static st
     SPREAD.iter().enumerate().map(|(i, v)| (*v, order[i % order.len()])).collect()
 }
 
-/// A window's last place, in physical pixels.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
-pub struct Place { pub x: i32, pub y: i32, pub w: u32, pub h: u32, #[serde(default)] pub max: bool }
+/// A window's last place, in physical pixels (kept in place.rs, the settings file, so the shared core holds it).
+pub use crate::place::Place;
 
 /// A screen, as the page sees it.
 #[derive(Serialize, Clone, Debug, PartialEq)]

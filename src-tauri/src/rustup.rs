@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn the_pins_match_the_fetch_tool() {
-        let tool = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/fetch-rustup.mjs")).unwrap();
+        let tool = std::fs::read_to_string(format!("{}{}", crate::SRC_TAURI, "/../tools/fetch-rustup.mjs")).unwrap();
         assert!(tool.contains(&format!("RUSTUP_VERSION = '{VERSION}'")));
         assert!(tool.contains(WIN_SHA256));
     }

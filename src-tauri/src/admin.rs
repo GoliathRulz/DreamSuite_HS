@@ -327,7 +327,7 @@ mod tests {
         }
     }
 
-    fn kit() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit") }
+    fn kit() -> PathBuf { Path::new(crate::SRC_TAURI).join("..").join("kit") }
 
     /// A project installed by the kit's own installer passes; a changed or extra file is refused.
     #[test]

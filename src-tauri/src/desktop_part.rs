@@ -94,7 +94,7 @@ mod tests {
     /// Every file in ../desktop-part/ is in FILES (a new one cannot be forgotten), and every placeholder is filled.
     #[test]
     fn every_part_file_is_listed_and_filled() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("desktop-part");
+        let root = std::path::Path::new(crate::SRC_TAURI).join("desktop-part");
         let mut on_disk = vec![];
         let mut stack = vec![root.clone()];
         while let Some(d) = stack.pop() {

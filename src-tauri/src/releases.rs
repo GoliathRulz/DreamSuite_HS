@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn the_bundled_changelog_parses() {
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../kit/CHANGELOG.md")).unwrap();
+        let text = std::fs::read_to_string(format!("{}{}", crate::SRC_TAURI, "/../kit/CHANGELOG.md")).unwrap();
         let r = parse(&text);
         assert!(r.len() > 10, "found {}", r.len());
         assert!(r.iter().all(|x| !x.summary.is_empty()), "every release has a summary");

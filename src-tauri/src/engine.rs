@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 const LIMIT: Duration = Duration::from_secs(30);
 /// The only variables the engine inherits. Keys never ride the environment wholesale.
-pub(crate) const KEEP_ENV: [&str; 9] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOME", "USERPROFILE", "TEMP", "TMP", "LANG", "ComSpec"];
+pub const KEEP_ENV: [&str; 9] = ["PATH", "SystemRoot", "SYSTEMROOT", "HOME", "USERPROFILE", "TEMP", "TMP", "LANG", "ComSpec"];
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Step {
@@ -548,7 +548,7 @@ mod tests {
     /// Every step the kit prints has an id the page knows, so the wizard never loses a step.
     #[test]
     fn every_kit_step_title_maps_to_its_id() {
-        let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../kit/start.mjs")).unwrap();
+        let src = std::fs::read_to_string(std::path::Path::new(crate::SRC_TAURI).join("../kit/start.mjs")).unwrap();
         let mut n = 0;
         for part in src.split("add('").skip(1) {
             let Some((id, rest)) = part.split_once("', '") else { continue };
@@ -613,7 +613,7 @@ mod tests {
     fn set_it_up_does_the_steps() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
         if std::process::Command::new("git").arg("--version").output().is_err() { return; }
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-setup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -634,7 +634,7 @@ mod tests {
 
     /// The Node the app ships (tools/fetch-node.mjs puts it in src-tauri/binaries), else the one on PATH, else none.
     fn shipped_node() -> Option<PathBuf> {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let dir = Path::new(crate::SRC_TAURI).join("binaries");
         let found = std::fs::read_dir(&dir).ok().and_then(|d| d.flatten().map(|e| e.path()).find(|p| p.file_name().map(|n| n.to_string_lossy().starts_with("node-")).unwrap_or(false)));
         let node = found.unwrap_or_else(|| PathBuf::from("node"));
         match std::process::Command::new(&node).arg("--version").output() { Ok(o) if o.status.success() => Some(node), _ => None }
@@ -665,8 +665,8 @@ mod tests {
     fn a_real_run_goes_through_the_app_from_setup_to_a_caught_failure() {
         let Some(node) = shipped_node() else { return };
         if std::process::Command::new("git").arg("--version").output().is_err() { return; }
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
-        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("samples").join("hello-harness");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
+        let sample = Path::new(crate::SRC_TAURI).join("..").join("samples").join("hello-harness");
         let root = std::env::temp_dir().join(format!("ds-fullrun-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -739,7 +739,7 @@ mod tests {
     fn the_dream_street_mission_goes_through_the_harness() {
         let Some(node) = shipped_node() else { return };
         if std::process::Command::new("git").arg("--version").output().is_err() { return; }
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-dreamstreet-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -851,7 +851,7 @@ mod tests {
     fn set_it_up_adds_device_review_for_a_project_with_pages() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
         if std::process::Command::new("git").arg("--version").output().is_err() { return; }
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-devices-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -874,7 +874,7 @@ mod tests {
     #[test]
     fn device_review_reads_the_walk_and_numbered_pictures_only() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-devview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -901,7 +901,7 @@ mod tests {
         assert!(play_ids_ok("acme", "20260101-000000-abc123"));
         assert!(!play_ids_ok("../x", "20260101-000000-abc123") && !play_ids_ok("acme", "20260101-000000-abc12g") && !play_ids_ok("Acme", "20260101-000000-abc123") && !play_ids_ok("acme", "../../20260101-0000"));
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-play-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -928,7 +928,7 @@ mod tests {
     #[test]
     fn logic_map_reads_states_and_links_without_file_names() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-map-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -951,7 +951,7 @@ mod tests {
     #[test]
     fn gate_stats_with_no_runs_is_all_zeros() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();
@@ -977,7 +977,7 @@ mod tests {
     #[test]
     fn home_view_with_no_runs_has_no_focus() {
         let node = match std::process::Command::new("node").arg("--version").output() { Ok(o) if o.status.success() => PathBuf::from("node"), _ => return };
-        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("kit");
+        let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
         let root = std::env::temp_dir().join(format!("ds-home-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let ws = Workspace::open(&root).unwrap();

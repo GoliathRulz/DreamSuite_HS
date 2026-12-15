@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn the_bundled_lessons_parse() {
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../kit/LESSONS.md")).unwrap();
+        let text = std::fs::read_to_string(format!("{}{}", crate::SRC_TAURI, "/../kit/LESSONS.md")).unwrap();
         let r = parse(&text);
         assert_eq!(r.areas.len(), 6, "W P T S D R");
         let n: usize = r.areas.iter().map(|a| a.rules.len()).sum();

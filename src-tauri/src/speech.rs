@@ -477,7 +477,7 @@ mod tests {
         }
         finish(&root, &part, &p).unwrap();
         assert!(installed(&root));
-        let node = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries").join(if cfg!(windows) { "node-x86_64-pc-windows-msvc.exe" } else { "node-x86_64-unknown-linux-gnu" });
+        let node = PathBuf::from(crate::SRC_TAURI).join("binaries").join(if cfg!(windows) { "node-x86_64-pc-windows-msvc.exe" } else { "node-x86_64-unknown-linux-gnu" });
         let mut e = Engine::start(&node, &version_dir(&root, &p)).unwrap();
         let pcm = e.say("Pick where your workspace goes first. Everything the app makes for you stays inside it.").unwrap();
         // 4.8 seconds in the Python engine the recorded clips came from.

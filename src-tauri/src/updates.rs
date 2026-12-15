@@ -181,13 +181,13 @@ pub fn verify_sig(data: &[u8], sig_b64: &str, pubkey_b64: &str) -> Result<(), St
 const MAX_BODY: usize = 2 << 20;
 
 /// Calls a fixed GitHub API address and returns its JSON, with a size cap.
-pub(crate) async fn get_json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
+pub async fn get_json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
     let body = get_bytes(client, url, "GitHub").await?;
     serde_json::from_slice(&body).map_err(|_| "GitHub's answer is not JSON".to_string())
 }
 
 /// Calls a fixed HTTPS address and returns its body, with a size cap; `who` names the site in errors.
-pub(crate) async fn get_bytes(client: &reqwest::Client, url: &str, who: &str) -> Result<Vec<u8>, String> {
+pub async fn get_bytes(client: &reqwest::Client, url: &str, who: &str) -> Result<Vec<u8>, String> {
     let mut res = client.get(url).send().await.map_err(|e| format!("cannot reach {who}: {e}"))?;
     if !res.status().is_success() { return Err(format!("{who} answered {}", res.status().as_u16())); }
     let mut body: Vec<u8> = Vec::new();
