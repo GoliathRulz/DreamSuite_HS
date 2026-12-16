@@ -21,6 +21,9 @@ import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
 import { need } from './roles.mjs';
 import * as work from './work.mjs';
+import { forAccount } from './waiting.mjs';
+import * as review from './review.mjs';
+import { fromAgent } from './stories.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -283,8 +286,9 @@ function wake(device) {
 // DEVICE: one signed sync. Saves what the device says about itself and the results of jobs it ran, then hands over
 // the jobs approved for it, waiting up to 20 seconds for one when it asks to wait.
 export async function sync(req, ip) {
-  // 128 KiB: room for one brief suggestion of 20,000 characters with the device's own details.
-  const { bytes, v } = await raw(req, 128 * 1024);
+  // 192 KiB: room for one brief suggestion of 20,000 characters, three AI review answers of 8,000 and three suggested
+  // stories, with the device's own details.
+  const { bytes, v } = await raw(req, 192 * 1024);
   const d = await signed(req, bytes);
   const info = cleanInfo(v.info);
   await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [
@@ -305,7 +309,12 @@ export async function sync(req, ip) {
     if (done.length)
       await log(d.account, 'device job ' + (r.ok ? 'done' : 'failed'), !!r.ok, d.name + ': ' + done[0].action, ip);
   }
-  const said = await work.fromDevice(d, v.suggestions, ip);
+  const said = (await work.fromDevice(d, v.suggestions, ip)).map((x) => ({ title: 'Brief suggestion', ...x }));
+  // An agent's answers to AI review asks and its suggested stories, each checked like a person's, at most 3 a sync.
+  for (const a of Array.isArray(v.reviews) ? v.reviews.slice(0, 3) : [])
+    said.push({ title: 'AI review answer', ...(await review.answer(d, info.mission, a, ip)) });
+  for (const a of Array.isArray(v.stories) ? v.stories.slice(0, 3) : [])
+    said.push({ title: 'Suggested story', ...(await fromAgent(d, info.mission, a, ip)) });
   let jobs = await collect(d.id, info.app);
   if (!jobs.length && v.wait && versionState(info.app) !== 'old') {
     await new Promise((resolve) => {
@@ -327,7 +336,11 @@ export async function sync(req, ip) {
   // The open Mission's brief, its text only when the device does not hold that version yet.
   const brief = linked ? await work.briefFor(d, info.mission) : null;
   if (brief && brief.version && brief.version === String(v.brief_have || '')) brief.body = null;
-  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN, brief, said };
+  // What waits on the device's own person (counts and titles only), for the PC's pop-up.
+  const waiting = linked ? await forAccount(d.account) : null;
+  // AI review asks waiting for an agent on the device's open Mission (ticket text with personal data removed).
+  const reviews = linked ? await review.asksFor(d, info.mission) : [];
+  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN, brief, said, waiting, reviews };
 }
 
 // DEVICE: unlinks itself (its owner pressed Unlink on the PC).

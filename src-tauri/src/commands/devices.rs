@@ -21,6 +21,13 @@ pub(crate) struct LinkLive {
     outbox: Vec<link::Done>,
     recent: Vec<serde_json::Value>,
     pub(crate) briefs_out: Vec<serde_json::Value>,
+    waiting: link::Waiting,
+    /// The AI review asks the web last sent for the open Mission, for the review_asks tool.
+    pub(crate) review_asks: Vec<link::ReviewAsk>,
+    /// Agent answers to review asks waiting for the next sync (at most three).
+    pub(crate) reviews_out: Vec<serde_json::Value>,
+    /// Stories agents suggested, waiting for the next sync (at most three).
+    pub(crate) stories_out: Vec<serde_json::Value>,
 }
 pub(crate) type LinkState = std::sync::Arc<std::sync::Mutex<LinkLive>>;
 
@@ -46,7 +53,23 @@ pub(crate) fn link_status(app: tauri::AppHandle) -> Result<serde_json::Value, St
         "error": l.error,
         "recent": l.recent,
         "jobs": link::JOBS,
+        "waiting": if cfg.is_some() { l.waiting.clone() } else { link::Waiting::default() },
     }))
+}
+
+/// Opens Flight Deck on the linked web Admin in the browser, where everything that waits is answered. No argument:
+/// the address is this device's own link (checked again here), never one the web sent.
+#[tauri::command]
+pub(crate) fn link_admin_open(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let cfg = link::read(&data_dir(&app)?).ok_or("This PC is not linked to a web Admin.")?;
+    let origin = watch::web_origin(&cfg.origin)?;
+    app.opener()
+        .open_url(
+            format!("{}/web/flight.html", origin.trim_end_matches('/')),
+            None::<&str>,
+        )
+        .map_err(|e| format!("could not open the browser: {e}"))
 }
 
 /// Links this DreamSuite to a web Admin: its address, a name for this device, the pairing code from the web's Devices
@@ -269,8 +292,19 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
             .lock()
             .map(|l| l.briefs_out.iter().take(1).cloned().collect())
             .unwrap_or_default();
+        // Up to three AI review answers and three suggested stories a sync (the web takes no more).
+        let (answers, stories): (Vec<serde_json::Value>, Vec<serde_json::Value>) = app
+            .state::<LinkState>()
+            .lock()
+            .map(|l| {
+                (
+                    l.reviews_out.iter().take(3).cloned().collect(),
+                    l.stories_out.iter().take(3).cloned().collect(),
+                )
+            })
+            .unwrap_or_default();
         let have = link::brief_read(&dir, &card).map(|b| b.version).unwrap_or_default();
-        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending });
+        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories });
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
@@ -281,8 +315,21 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     l.outbox.drain(..n);
                     let n = sending.len().min(l.briefs_out.len());
                     l.briefs_out.drain(..n);
+                    let n = answers.len().min(l.reviews_out.len());
+                    l.reviews_out.drain(..n);
+                    let n = stories.len().min(l.stories_out.len());
+                    l.stories_out.drain(..n);
+                    if let Some(w) = rep.waiting.as_ref() {
+                        l.waiting = link::waiting_clean(w);
+                    }
+                    l.review_asks = link::reviews_clean(&rep.reviews);
                     for x in &rep.said {
-                        l.recent.insert(0, serde_json::json!({ "title": "Brief suggestion", "ok": x.ok, "text": x.text.chars().take(300).collect::<String>(), "at": link::now() }));
+                        let title = if x.title.is_empty() {
+                            "Brief suggestion".to_string()
+                        } else {
+                            x.title.chars().take(40).collect()
+                        };
+                        l.recent.insert(0, serde_json::json!({ "title": title, "ok": x.ok, "text": x.text.chars().take(300).collect::<String>(), "at": link::now() }));
                         l.recent.truncate(10);
                     }
                 }

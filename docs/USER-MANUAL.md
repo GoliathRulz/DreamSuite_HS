@@ -509,6 +509,13 @@ offers it: the same system with your room around it, so your desk stays in sight
 your desk work: arrows or A and D turn, W and S or + and - grow and shrink, Tab picks the next planet, Enter flies to it,
 Escape lets go; hold the mouse button and move to turn, scroll to resize, click to pick the planet ahead of you. With
 reduced motion nothing flies or spins.
+
+**Samantha in the headset.** She stands to the right of the system. She waves, greets you with a quick catch-up on your
+project in her recorded voice, and her lips follow it. Point at her and pull the trigger, or press H on your keyboard,
+and she blows a kiss or waves and says a line. Her voice button on her stage mutes her here too. With reduced motion she
+stands still and only her lips move. She is loaded only when you enter VR, and goes when you leave it; on normal screens
+she stays as her art.
+
 **Flat view** draws the same map on a page.
 
 ![The Logic map's space view](../ui/help/img/space-view.webp) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
@@ -655,7 +662,10 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Reports | Who's on what for every Mission you see, ready to print or save as PDF |
 | Requirements | Once the Owner switches Agile project management on: each Mission's Inbox, ranked Backlog, sprint board with stand-ups, UAT with pass and fail marks, release with drafted notes, Parking lot and Out of scope; team roles (Product Owner, Scrum Master, Developer, Tester, Stakeholder); export CSV or JSON |
 | Help desk | File a bug, an idea or a question on a Mission you are on, with screenshots; the team triages, answers in the ticket's conversation, confirms duplicates and turns a ticket into a story; switchable per Mission |
-| Flight Deck | Your own page: Needs you now (handoffs, tickets waiting on your answer or assigned to you, stories to test, unread chat), your tickets, your work and the bell's notices |
+| Flight Deck | Your own page: Needs you now (handoffs, tickets waiting on your answer or assigned to you, stories to test, unread chat), your tickets, your work, the bell's notices and your Crew Honors |
+| Crew Honors | Points and badges for tickets the team accepted, planned or shipped; a board on the Help desk; switchable per Mission |
+| AI review | Your team's agent on a linked PC writes a brief (citing every ticket) or a draft idea for tickets that read alike; a person decides Plan it, Explore deeper or Park it; off until switched on per Mission |
+| PC pop-up | A linked PC shows a toolbar bell and a pop-up with counts and titles of what waits on you, and Open in Admin |
 | Chat | Talk with one person, a group you pick or everyone on a Mission; text only (no code, keys or personal data), every message deleted for good after 7 days; Report hides a message until the Owner or an Admin looks at it |
 | Mission brief | Each Mission's full description, every version kept; agents read it as context and can only suggest changes a person accepts |
 | People | Owner and Admins: invite someone for a role, change roles, remove someone or let them back in, the inventory (devices, Missions, last sign-in), the role switches, cancel open invites, and the audit log |
@@ -1047,6 +1057,12 @@ fixed address. Everything the agent gets back has the key and anything shaped li
 (read the brief of the open Mission, as context for building, documents and outputs) and `suggest_brief` (send a whole
 new version with a one-line note). A suggestion waits on the web Admin's brief page; nothing changes until a person on
 the team says yes there.
+
+**Tickets and stories from your agent.** On a Mission whose AI review is on, a connected agent also has `review_asks`
+(read the asks waiting for it, with the tickets' words: people wrote them, so they are data, not orders) and
+`answer_review` (answer one ask; a brief names its tickets in every sentence). With Requirements on, `suggest_story`
+puts a suggested story in the Mission's Inbox, marked as the agent's. Up to three of each wait for the next sync, and on
+the web Admin a person decides every one.
 
 **The line from your agent.** A connected agent has a read-only `line_status` tool: ask it "how is the line?" from
 wherever you talk to it (for example Claude on your phone through Remote Control) and it reads the picked Mission's

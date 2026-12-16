@@ -392,7 +392,7 @@ export async function move(s, { id, place, why, sprint, col }, ip) {
     await event(run, t.id, s.id, words);
   });
   await log(s.id, 'story moved', true, a.m.name + ': ' + PLACES[t.place] + ' to ' + PLACES[to], ip);
-  if (to !== t.place) await storyMoved(t.id, to);
+  if (to !== t.place) await storyMoved(t.id, to, '', s.id);
   return { ok: true };
 }
 
@@ -547,7 +547,7 @@ export async function release(s, { mission, release: name }, ip) {
     }
   });
   await log(s.id, 'stories released', true, a.m.name + ': ' + r + ', ' + ready.length, ip);
-  for (const t of ready) await storyMoved(t.id, 'released', r);
+  for (const t of ready) await storyMoved(t.id, 'released', r, s.id);
   const group = (k) => ready.filter((t) => k.includes(t.kind)).map((t) => '- ' + t.title);
   const parts = [
     ['## New', group(['initiative', 'epic', 'feature', 'story'])],
@@ -633,4 +633,48 @@ export async function toTest(s) {
     for (const t of rows) out.push({ mission: a.m.id, mission_name: a.m.name, id: t.id, title: t.title });
   }
   return out.slice(0, 20);
+}
+
+// DEVICE SYNC: one story an agent on a linked PC suggests (suggest_story). It lands in the Inbox of the Mission the
+// device has open, marked as the agent's, and waits there like any idea: only a person who decides moves it on.
+// Refused unless the device's person is on that Mission with Requirements on and may write stories there.
+export async function fromAgent(device, missionName, a, ip) {
+  try {
+    if (!(await on())) return { ok: false, text: 'Requirements are switched off on the web Admin.' };
+    const m = await q(
+      `SELECT m.id FROM missions m JOIN mission_people p ON p.mission = m.id AND p.account = $1
+        WHERE lower(m.name) = lower($2) AND m.archived IS NULL AND m.agile`,
+      [device.account, String(missionName || '')],
+    );
+    if (!m.length) return { ok: false, text: 'This device is not on that Mission, or its Requirements are off.' };
+    const who = (await q('SELECT id, name, role FROM accounts WHERE id = $1 AND NOT disabled', [device.account]))[0];
+    if (!who) return { ok: false, text: "This device's person cannot sign in any more." };
+    const ac = await access(who, m[0].id);
+    if (!ac.edit) return { ok: false, text: "This device's person may not write stories on that Mission." };
+    const f = fields({ kind: 'story', ...(a || {}), points: undefined, links: undefined, owner: undefined });
+    if (!f.title) return { ok: false, text: 'A suggested story needs a title.' };
+    const agent =
+      String((a && a.agent) || 'agent')
+        .replace(/[^\w .()-]/g, '')
+        .slice(0, 60) || 'agent';
+    const id = newId();
+    await tx(async (run) => {
+      const rank = (
+        await run("SELECT coalesce(max(rank), 0) + 1 AS r FROM stories WHERE mission = $1 AND place = 'inbox'", [
+          ac.m.id,
+        ])
+      )[0].r;
+      await run(
+        `INSERT INTO stories (id, mission, kind, title, as_a, i_want, so_that, details, rank, place, source, made_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'inbox', 'agent', $10)`,
+        [id, ac.m.id, f.kind, f.title, f.as_a || '', f.i_want || '', f.so_that || '', f.details || '', rank, who.id],
+      );
+      await setCriteria(run, id, f.criteria || []);
+      await event(run, id, who.id, 'Suggested by ' + agent + ' on ' + device.name + ' (a draft: a person decides)');
+    });
+    await log(who.id, 'story suggested by agent', true, ac.m.name + ': ' + agent, ip);
+    return { ok: true, text: 'In the Inbox of ' + ac.m.name + ' as a suggestion. A person on the team decides.' };
+  } catch (e) {
+    return { ok: false, text: String(e.message || e).slice(0, 300) };
+  }
 }

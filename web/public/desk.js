@@ -6,7 +6,8 @@
 // only as the server's own WebP; the server checks every call again (lib/helpdesk.mjs).
 // Flow: Suite.who -> web_missions -> pick (address ?t=ticket or ?m=Mission, else the first) -> web_desk + web_tickets
 // -> draw; each form or button calls one web_ticket_*, web_desk_area or web_desk_switch command, then draws again.
-// Works with: web/public/desk.html, shell.js, websam.js, admin.css, web/server/lib/helpdesk.mjs.
+// Works with: web/public/desk.html, desk-crew.js (told by a desk:mission event), shell.js, websam.js, admin.css,
+// web/server/lib/helpdesk.mjs.
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -125,6 +126,10 @@
     }
     drawDesk();
     await list();
+    // Crew Honors and the AI review (desk-crew.js) follow the Mission picked.
+    document.dispatchEvent(
+      new CustomEvent('desk:mission', { detail: { mission: d ? cur : '', triage: !!(d && d.may.triage) } }),
+    );
   }
   // Draws what the Mission's desk allows: the file form, filters, areas and the switch.
   function drawDesk() {
@@ -465,6 +470,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('desk'));
     try {
       me = await S.who;
     } catch {

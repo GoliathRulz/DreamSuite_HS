@@ -159,6 +159,53 @@ fn the_branch_report_gives_names_and_counts_only() {
 }
 
 #[test]
+fn an_ai_review_answer_is_checked_before_it_crosses() {
+    let id = "0123456789abcdef01234567";
+    assert!(review_scope("../x", "ok").is_err(), "only ask ids");
+    assert!(review_scope(id, "  ").is_err(), "empty");
+    assert!(review_scope(id, &"a".repeat(8001)).is_err(), "too long");
+    assert!(review_scope(id, "see <script>").is_err(), "angle brackets");
+    assert!(review_scope(id, "bell\u{7}").is_err(), "control characters");
+    let v: serde_json::Value =
+        serde_json::from_str(&review_scope(id, " Sign in fails (#4).\nTwo people (#4, #7). ").unwrap()).unwrap();
+    assert_eq!(v["text"], "Sign in fails (#4).\nTwo people (#4, #7).");
+}
+
+#[test]
+fn a_suggested_story_is_checked_before_it_crosses() {
+    let none: Vec<String> = vec![];
+    assert!(story_scope("", "", "", "", "", &none).is_err(), "needs a title");
+    assert!(
+        story_scope(&"t".repeat(121), "", "", "", "", &none).is_err(),
+        "title too long"
+    );
+    assert!(
+        story_scope("Two\nlines", "", "", "", "", &none).is_err(),
+        "one-line title"
+    );
+    assert!(story_scope("ok", "", "", "", "<b>", &none).is_err(), "plain details");
+    assert!(
+        story_scope("ok", "", "", "", "", &vec!["c".to_string(); 21]).is_err(),
+        "21 criteria"
+    );
+    let crit = vec!["Works on a phone".to_string(), " ".to_string()];
+    let v: serde_json::Value = serde_json::from_str(
+        &story_scope(
+            "Faster sign in",
+            "tester",
+            "a code box",
+            "I save time",
+            "Line\nTwo",
+            &crit,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(v["criteria"], serde_json::json!(["Works on a phone"]));
+    assert_eq!(v["details"], "Line\nTwo");
+}
+
+#[test]
 fn a_brief_suggestion_is_checked_before_it_crosses() {
     assert!(brief_scope("", "x").is_err(), "empty");
     assert!(brief_scope(&"a".repeat(20001), "").is_err(), "too long");
@@ -426,7 +473,7 @@ fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
         &mut o,
     )
     .unwrap();
-    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 11);
+    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 14);
     let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
     assert_eq!(bad.pointer("/result/isError").unwrap(), true);
     assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");

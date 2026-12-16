@@ -936,6 +936,7 @@ pub fn run() {
             watch_site_open,
             web_site_check,
             link_status,
+            link_admin_open,
             link_pair,
             link_forget,
             web_site_open,
@@ -1100,6 +1101,47 @@ mod tests {
             .await
             .unwrap();
             assert!(r.linked);
+            // the driver left one AI review ask on dream-street: it arrives cleaned, and an answer that cites its
+            // tickets and a suggested story go back in one sync, each answered in `said`
+            let asks = link::reviews_clean(&r.reviews);
+            assert_eq!(asks.len(), 1, "the waiting ask arrived");
+            assert!(
+                !serde_json::to_string(&asks).unwrap().contains("@example.com"),
+                "no email address"
+            );
+            let nos: Vec<String> = asks[0].tickets.iter().map(|t| format!("#{}", t.no)).collect();
+            let answer = crate::keyhand::review_scope(
+                &asks[0].id,
+                &format!("Both tickets are about sign in ({}).", nos.join(", ")),
+            )
+            .unwrap();
+            let mut answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
+            answer["agent"] = serde_json::json!("claude-code");
+            let story =
+                crate::keyhand::story_scope("Retry after a freeze", "tester", "a retry", "I can go on", "", &[])
+                    .unwrap();
+            let mut story: serde_json::Value = serde_json::from_str(&story).unwrap();
+            story["agent"] = serde_json::json!("claude-code");
+            let said: link::SyncReply = link::call(
+                &c,
+                &mut cfg,
+                &seed,
+                "/api/link/sync",
+                &serde_json::json!({ "info": info, "reviews": [answer], "stories": [story] }),
+            )
+            .await
+            .unwrap();
+            let titles: Vec<(String, bool)> = said.said.iter().map(|x| (x.title.clone(), x.ok)).collect();
+            assert_eq!(
+                titles,
+                vec![
+                    ("AI review answer".to_string(), true),
+                    ("Suggested story".to_string(), true)
+                ],
+                "{:?}",
+                said.said.iter().map(|x| x.text.clone()).collect::<Vec<_>>()
+            );
+            assert!(said.reviews.is_empty(), "the answered ask waits no more");
             // the driver asks for a push_branch job and approves it once it sees this device on
             let mut r: link::SyncReply = link::SyncReply {
                 linked: true,
@@ -1107,6 +1149,8 @@ mod tests {
                 name: String::new(),
                 brief: None,
                 said: vec![],
+                waiting: None,
+                reviews: vec![],
             };
             for _ in 0..3 {
                 r = link::call(

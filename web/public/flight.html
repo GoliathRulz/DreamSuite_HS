@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- flight.html - Flight Deck, each person's own page: what needs them now (handoffs waiting, tickets waiting on their answer, tickets assigned to them, stories to test in UAT, unread chat), each with one button; their open tickets; their work; and the bell's notices. Phone first.
-     Flow: flight.js asks web_flight (the counts and lists), web_tickets (mine, open) and web_bells; Accept and Turn down call web_handoff_answer; a notice opened calls web_bells_read; Mark all read calls web_bells_read with no id.
-     Works with: web/public/flight.js, flight.svg, shell.js, websam.js, admin.css, desk.css, web/server/lib/bell.mjs, web/server/lib/helpdesk.mjs, web/server/lib/work.mjs. -->
+     Flow: flight.js asks web_flight (the counts and lists), web_tickets (mine, open), web_bells and web_honors_mine (Your Crew Honors); Accept and Turn down call web_handoff_answer; a notice opened calls web_bells_read; Mark all read calls web_bells_read with no id.
+     Works with: web/public/flight.js, flight.svg, shell.js, websam.js, admin.css, desk.css, web/server/lib/bell.mjs, web/server/lib/helpdesk.mjs, web/server/lib/work.mjs, web/server/lib/honors.mjs, badges/*.svg. -->
 <html lang="en" data-assets="/">
 <head>
   <meta charset="utf-8">
@@ -50,6 +50,11 @@
         <ul class="mini" id="f-work"></ul>
       </section>
     </div>
+    <section class="panel gap" id="f-hon-p" aria-labelledby="f-hon-t" hidden>
+      <h2 id="f-hon-t">Your Crew Honors</h2>
+      <p class="hint">Points and badges for what your tickets did: accepted, planned, shipped. See the whole crew on the Help desk.</p>
+      <ul class="crew" id="f-hon"></ul>
+    </section>
     <section class="panel gap" id="f-bell-p" aria-labelledby="f-bell-t">
       <h2 id="f-bell-t" tabindex="-1">Notices <span class="count" id="f-bell-n">0</span></h2>
       <p class="hint">The bell keeps a line for each thing that concerns you: a ticket answered or assigned, work given to you, a handoff. No email: it lives here. Read notices go after 30 days.</p>

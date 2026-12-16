@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t">
+  <!-- navigator.svg - the Navigator badge of Crew Honors: a compass rose, for ten tickets shipped in releases. Plain shapes in the Admin suite's night
+       colours, no script and no outside file. Works with: web/public/desk-crew.js, flight.js. -->
+  <title id="t">Navigator</title>
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#203a4f"/>
+      <stop offset="1" stop-color="#0d0a24"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#sky)" stroke="#7fe7ff" stroke-width="3"/>
+  <circle cx="14" cy="18" r="1.2" fill="#fff"/>
+  <circle cx="50" cy="14" r="1" fill="#fff"/>
+  <circle cx="52" cy="46" r="1.1" fill="#ffe6a8"/>
+  <circle cx="32" cy="32" r="15" fill="none" stroke="#7fe7ff" stroke-width="1.6"/>
+  <path d="M32 14 L36 32 L32 50 L28 32 Z" fill="#ffd37a"/>
+  <path d="M14 32 L32 28 L50 32 L32 36 Z" fill="#9f8cff"/>
+  <circle cx="32" cy="32" r="3" fill="#ff6fae"/>
+</svg>

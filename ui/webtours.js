@@ -275,6 +275,16 @@ window.DS_WEB_TOURS = {
         spot: 'd-areas-p',
         sam: 'If you triage, you set each area and its owner here. In a ticket you change its status and who has it, confirm a duplicate, or turn it into a story on the Requirements page. A person always decides.',
         bot: 'Every change is in the audit log.',
+      },
+      {
+        spot: 'd-crew-p',
+        sam: 'Crew Honors thanks the people who make the product better. Points come only when the team accepts, plans or ships a ticket, never just for filing one. Badges say what they were for.',
+        bot: 'First Contact, Star Spotter, Co-pilot, Navigator, Mission Legend.',
+      },
+      {
+        spot: 'd-ai-p',
+        sam: 'With the AI review on, your own agent on a linked PC reads tickets that look alike and writes a brief that names every ticket, or a draft idea. Personal details stay behind. You decide: Plan it, Explore deeper, or Park it.',
+        bot: 'The agent drafts. A person decides.',
         last: true,
       },
     ],
@@ -296,6 +306,11 @@ window.DS_WEB_TOURS = {
         spot: 'f-tix-p',
         sam: 'Your tickets are the open ones you filed or that are assigned to you. Your work is what you own on each Mission.',
         bot: 'Open one to pick up where you left off.',
+      },
+      {
+        spot: 'f-hon-p',
+        sam: 'Your Crew Honors: the points and badges your tickets earned on each Mission. When a new badge lands, the robot comes to cheer.',
+        bot: 'Well flown!',
       },
       {
         spot: 'f-bell-p',

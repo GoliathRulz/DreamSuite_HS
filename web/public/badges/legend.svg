@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t">
+  <!-- legend.svg - the Mission Legend badge of Crew Honors: a crowned ringed planet, for the most points in one release. Plain shapes in the Admin suite's night
+       colours, no script and no outside file. Works with: web/public/desk-crew.js, flight.js. -->
+  <title id="t">Mission Legend</title>
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#4a1f5e"/>
+      <stop offset="1" stop-color="#0d0a24"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#sky)" stroke="#ffd37a" stroke-width="3"/>
+  <circle cx="14" cy="18" r="1.2" fill="#fff"/>
+  <circle cx="50" cy="14" r="1" fill="#fff"/>
+  <circle cx="52" cy="46" r="1.1" fill="#ffe6a8"/>
+  <circle cx="32" cy="38" r="10" fill="#9f8cff"/>
+  <ellipse cx="32" cy="38" rx="18" ry="4.5" fill="none" stroke="#7fe7ff" stroke-width="2" transform="rotate(-15 32 38)"/>
+  <path d="M22 24 L26 16 L32 22 L38 16 L42 24 Z" fill="#ffd37a" stroke="#ff6fae" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

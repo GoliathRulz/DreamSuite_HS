@@ -372,6 +372,54 @@ const MIGRATIONS = [
    CREATE INDEX bells_at ON bells (at);
    ALTER TABLE stories DROP CONSTRAINT stories_source_check;
    ALTER TABLE stories ADD CONSTRAINT stories_source_check CHECK (source IN ('person', 'uat', 'retro', 'desk'));`,
+  // 8 (1.6.2): Crew Honors (lib/honors.mjs; on by default per Mission) and the AI review (lib/review.mjs; off by
+  // default per Mission). An honor is given once per ticket, person and kind. A story can now come from the AI review
+  // ('review') or an agent's suggestion ('agent').
+  `ALTER TABLE missions ADD COLUMN honors boolean NOT NULL DEFAULT true, ADD COLUMN ai_review boolean NOT NULL DEFAULT false;
+   CREATE TABLE honors (
+     id bigserial PRIMARY KEY,
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id),
+     kind text NOT NULL CHECK (kind IN ('accepted', 'bug', 'sprint', 'shipped', 'seconded')),
+     points integer NOT NULL CHECK (points BETWEEN 0 AND 100),
+     ticket text REFERENCES tickets (id) ON DELETE SET NULL,
+     title text NOT NULL DEFAULT '' CHECK (length(title) <= 120),
+     release text NOT NULL DEFAULT '' CHECK (length(release) <= 40),
+     by_account text REFERENCES accounts (id),
+     at timestamptz NOT NULL DEFAULT now(),
+     UNIQUE (ticket, account, kind)
+   );
+   CREATE INDEX honors_mission ON honors (mission, account);
+   CREATE TABLE badges (
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id),
+     badge text NOT NULL CHECK (badge IN ('first_contact', 'star_spotter', 'co_pilot', 'navigator', 'legend')),
+     release text NOT NULL DEFAULT '' CHECK (length(release) <= 40),
+     at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (mission, account, badge, release)
+   );
+   CREATE TABLE reviews (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     kind text NOT NULL CHECK (kind IN ('brief', 'idea')),
+     title text NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+     note text NOT NULL DEFAULT '' CHECK (length(note) <= 600),
+     tickets text[] NOT NULL CHECK (cardinality(tickets) BETWEEN 1 AND 20),
+     state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'answered', 'planned', 'explore', 'parked')),
+     asked_by text REFERENCES accounts (id),
+     asked_at timestamptz NOT NULL DEFAULT now(),
+     body text NOT NULL DEFAULT '' CHECK (length(body) <= 8000),
+     agent text NOT NULL DEFAULT '' CHECK (length(agent) <= 60),
+     device text REFERENCES devices (id),
+     answered_at timestamptz,
+     decided_by text REFERENCES accounts (id),
+     decided_at timestamptz,
+     parent text REFERENCES reviews (id) ON DELETE SET NULL
+   );
+   CREATE INDEX reviews_mission ON reviews (mission, state, asked_at);
+   ALTER TABLE stories DROP CONSTRAINT stories_source_check;
+   ALTER TABLE stories ADD CONSTRAINT stories_source_check
+     CHECK (source IN ('person', 'uat', 'retro', 'desk', 'review', 'agent'));`,
 ];
 
 let pool = null;

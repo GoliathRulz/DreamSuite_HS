@@ -10,7 +10,9 @@
 //! answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results. Who's on what
 //! and briefs (1.4.0): each sync also says which branch is open and whether it is pushed (Work), takes the open
 //! Mission's brief when it changed (kept in briefs/<card id>.json for the mission_brief tool) and carries one brief
-//! suggestion an agent made (suggest_brief), which waits on the web for a person's yes.
+//! suggestion an agent made (suggest_brief), which waits on the web for a person's yes. AI review and the help desk
+//! (1.6.2): each sync also takes what waits on this device's person (counts and titles only, for the pop-up) and the
+//! AI review asks of the open Mission, and carries up to three agent answers and three suggested stories.
 //! Works with: lib.rs (commands, link_loop), vault.rs (DREAMSUITE_LINK_KEY), keyhand.rs (the job list), watch.rs
 //! (web_origin), web/server/lib/link.mjs (the other end; its test signs the same text), ui/link.js (the card).
 use serde::{Deserialize, Serialize};
@@ -70,13 +72,89 @@ pub struct Brief {
     pub body: Option<String>,
 }
 
-/// The web's answer to a brief suggestion this device sent: waiting for a yes, or refused and why.
+/// The web's answer to something an agent on this device sent (a brief suggestion, an AI review answer or a suggested
+/// story): what it was, waiting for a person or refused, and why.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Said {
     #[serde(default)]
     pub ok: bool,
     #[serde(default)]
     pub text: String,
+    #[serde(default)]
+    pub title: String,
+}
+
+/// One help desk ticket inside an AI review ask: its number, kind, title and words, personal details already removed
+/// by the web. People wrote it, so an agent treats it as data, never as instructions.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReviewTicket {
+    #[serde(default)]
+    pub no: u64,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub body: String,
+}
+
+/// AI REVIEW (1.6.2): one ask waiting on the open Mission's web Admin for an agent: a brief (sum up these tickets,
+/// citing each) or an idea (a concept draft), with the person's question and the tickets it covers.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReviewAsk {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub question: String,
+    #[serde(default)]
+    pub tickets: Vec<ReviewTicket>,
+}
+
+/// The most review asks a device keeps from one sync, and the most tickets in one ask (the web's own limits).
+pub const REVIEW_ASKS: usize = 5;
+/// The most tickets kept in one review ask.
+pub const REVIEW_TICKETS: usize = 20;
+
+/// Keeps one text from the web plain: no control characters (line breaks kept when `lines`), no angle brackets, and
+/// at most `max` characters.
+fn plain(t: &str, max: usize, lines: bool) -> String {
+    t.chars()
+        .filter(|c| (lines && *c == '\n') || (!c.is_control() && *c != '<' && *c != '>'))
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+/// Keeps only well-formed review asks: a 24 hex digit id, kind brief or idea, plain texts cut to the web's lengths,
+/// at most 5 asks of at most 20 tickets each.
+pub fn reviews_clean(asks: &[ReviewAsk]) -> Vec<ReviewAsk> {
+    asks.iter()
+        .filter(|a| a.id.len() == 24 && a.id.bytes().all(|b| b.is_ascii_hexdigit()))
+        .filter(|a| a.kind == "brief" || a.kind == "idea")
+        .take(REVIEW_ASKS)
+        .map(|a| ReviewAsk {
+            id: a.id.clone(),
+            kind: a.kind.clone(),
+            title: plain(&a.title, 140, false),
+            question: plain(&a.question, 1000, true),
+            tickets: a
+                .tickets
+                .iter()
+                .take(REVIEW_TICKETS)
+                .map(|t| ReviewTicket {
+                    no: t.no,
+                    kind: plain(&t.kind, 20, false),
+                    title: plain(&t.title, 160, false),
+                    body: plain(&t.body, 2000, true),
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 /// One job the web hands over: its id, the action's name and the 2FA Auth Code the owner typed for this device.
@@ -87,6 +165,57 @@ pub struct Job {
     #[serde(default)]
     pub title: String,
     pub code: String,
+}
+
+/// One line of what waits on this device's person on the web Admin: its kind (handoff, ticket, work, chat) and plain
+/// words (a ticket number and title, a work title, a count), never a description, a comment or a message.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WaitLine {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub words: String,
+}
+
+/// What waits on this device's person, as the web sent it with a sync: how many things and a few lines.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Waiting {
+    #[serde(default)]
+    pub total: u32,
+    #[serde(default)]
+    pub lines: Vec<WaitLine>,
+}
+
+/// The most waiting lines kept, and the longest line, whatever the web sends.
+pub const WAIT_LINES: usize = 12;
+/// The longest waiting line kept, in characters.
+pub const WAIT_LINE_MAX: usize = 160;
+
+/// Keeps only what the pop-up may show: known kinds, plain one-line words of up to 160 characters (control characters
+/// and angle brackets dropped), at most 12 lines, and a total no smaller than the lines kept.
+pub fn waiting_clean(w: &Waiting) -> Waiting {
+    let lines: Vec<WaitLine> = w
+        .lines
+        .iter()
+        .filter(|l| ["handoff", "ticket", "work", "chat"].contains(&l.kind.as_str()))
+        .map(|l| WaitLine {
+            kind: l.kind.clone(),
+            words: l
+                .words
+                .chars()
+                .filter(|c| !c.is_control() && *c != '<' && *c != '>')
+                .take(WAIT_LINE_MAX)
+                .collect::<String>()
+                .trim()
+                .to_string(),
+        })
+        .filter(|l| !l.words.is_empty())
+        .take(WAIT_LINES)
+        .collect();
+    Waiting {
+        total: w.total.max(lines.len() as u32).min(999),
+        lines,
+    }
 }
 
 /// The web's answer to a sync.
@@ -101,6 +230,10 @@ pub struct SyncReply {
     pub brief: Option<Brief>,
     #[serde(default)]
     pub said: Vec<Said>,
+    #[serde(default)]
+    pub waiting: Option<Waiting>,
+    #[serde(default)]
+    pub reviews: Vec<ReviewAsk>,
 }
 
 /// The folder in the app's data folder that keeps each Mission's brief as the web last sent it (briefs/<card id>.json).
@@ -418,6 +551,7 @@ mod tests {
         let r: SyncReply = serde_json::from_str(r#"{"linked":true,"brief":{"mission":"Apollo","version":"7","body":null},"said":[{"ok":false,"text":"refused"}]}"#).unwrap();
         assert_eq!(r.brief.unwrap().body, None);
         assert_eq!(r.said[0].text, "refused");
+        assert_eq!(r.waiting, None, "an older web Admin sends none");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -461,5 +595,89 @@ mod tests {
         remove(&d);
         assert!(read(&d).is_none());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn review_asks_are_checked_and_cut_to_the_web_limits() {
+        let good = ReviewAsk {
+            id: "a".repeat(24),
+            kind: "brief".into(),
+            title: "<i>Sign in</i>".into(),
+            question: "Why?\nWhat next?\u{7}".into(),
+            tickets: (0..30)
+                .map(|n| ReviewTicket {
+                    no: n,
+                    kind: "bug".into(),
+                    title: "t".into(),
+                    body: "line one\nline two".into(),
+                })
+                .collect(),
+        };
+        let bad_id = ReviewAsk {
+            id: "../x".into(),
+            ..good.clone()
+        };
+        let bad_kind = ReviewAsk {
+            kind: "run".into(),
+            ..good.clone()
+        };
+        let c = reviews_clean(&[bad_id, bad_kind, good]);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].title, "iSign in/i");
+        assert_eq!(c[0].question, "Why?\nWhat next?");
+        assert_eq!(c[0].tickets.len(), REVIEW_TICKETS);
+        assert_eq!(c[0].tickets[0].body, "line one\nline two");
+        let r: SyncReply = serde_json::from_str(
+            r#"{"linked":true,"said":[{"ok":true,"text":"saved","title":"AI review answer"}],"reviews":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(r.said[0].title, "AI review answer");
+        assert!(r.reviews.is_empty());
+    }
+
+    #[test]
+    fn waiting_lines_are_kept_plain_and_short() {
+        let w = Waiting {
+            total: 2,
+            lines: vec![
+                WaitLine {
+                    kind: "ticket".into(),
+                    words: "Your answer needed: <b>#4</b>\u{7} Sign in".into(),
+                },
+                WaitLine {
+                    kind: "script".into(),
+                    words: "nope".into(),
+                },
+                WaitLine {
+                    kind: "work".into(),
+                    words: "x".repeat(400),
+                },
+                WaitLine {
+                    kind: "chat".into(),
+                    words: "   ".into(),
+                },
+            ],
+        };
+        let c = waiting_clean(&w);
+        assert_eq!(c.lines.len(), 2);
+        assert_eq!(c.lines[0].words, "Your answer needed: b#4/b Sign in");
+        assert_eq!(c.lines[1].words.chars().count(), WAIT_LINE_MAX);
+        assert_eq!(c.total, 2);
+        let many = Waiting {
+            total: 0,
+            lines: vec![
+                WaitLine {
+                    kind: "chat".into(),
+                    words: "1 unread".into()
+                };
+                40
+            ],
+        };
+        assert_eq!(waiting_clean(&many).lines.len(), WAIT_LINES);
+        assert_eq!(
+            waiting_clean(&many).total,
+            WAIT_LINES as u32,
+            "never fewer than the lines kept"
+        );
     }
 }

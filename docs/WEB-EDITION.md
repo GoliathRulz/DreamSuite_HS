@@ -437,6 +437,16 @@ ticket is kept.
 
 No ticket text goes to the audit log, only what happened, on which Mission and the ticket number.
 
+### Crew Honors, the AI review and the PC pop-up (1.6.2)
+
+| Part | How |
+|---|---|
+| Crew Honors | `web/server/lib/honors.mjs`, on for each Mission (`missions.honors`), switched by its manager (`web_honors_switch`). Points only for outcomes a person on the team caused: accepted as a story 10, confirmed bug 5, planned into a sprint 5, shipped 25, seconded a real ticket 2; once per ticket, person and kind (a unique key). Badges First Contact, Star Spotter, Co-pilot, Navigator, and Mission Legend per release (none on a tie). Audited; a badge rings the bell. Board on the Help desk (`web_honors`), your own on Flight Deck (`web_honors_mine`); badges are `web/public/badges/*.svg` |
+| AI review | `web/server/lib/review.mjs`, off for each Mission until its manager switches it on (`missions.ai_review`, needs the Help desk). A person who triages sees a roll-up (open tickets grouped by an offline word match) and asks for a brief; a Mission lead or Product Owner asks for an idea. Asks wait up to 7 days, then are parked |
+| To the agent | Only on the sync of a PC whose person is on that Mission, can sign in and may triage there, with that Mission open (`asksFor`): up to 5 asks, each ticket's number, kind, title and description with emails, phone, card and Social Security numbers and key shapes removed (`chatguard.redact`); if the key scanner is missing nothing leaves. The PC keeps them in memory only (`link.rs reviews_clean`) for the `review_asks` tool |
+| From the agent | `answer_review` (1 to 8,000 characters, plain text, no key shapes; a brief cites a ticket in every sentence, an idea names one) and `suggest_story` (an Inbox story, source `agent`, never points, links or owner) go with the next sync, 3 of each at most, checked on the PC (`keyhand.rs review_scope`, `story_scope`) and again on the web (`review.answer`, `stories.fromAgent`). The answer records the agent, the device and when; the team decides Plan it (an Inbox story, source `review`), Explore deeper (a new ask) or Park it |
+| PC pop-up | Each sync answers with what waits on the device's person (`waiting.mjs forAccount`): handoffs, tickets waiting on them or assigned, work given by someone else, unread chat, as counts and titles only (12 lines of 160 characters at most), never descriptions, comments or messages. The PC shows a toolbar bell and a pop-up with Open in Admin (`link_admin_open`, which opens Flight Deck at the PC's own linked address, never one the web sent) |
+
 ## Data and backups
 
 | Where | What |

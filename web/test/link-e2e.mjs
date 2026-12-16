@@ -1,6 +1,7 @@
 // link-e2e.mjs - the desktop app's own link code (src-tauri/src/link.rs, through the ignored Rust test
 // the_link_against_a_running_web_admin) against a real web Admin: this script starts the server on localhost with an
-// empty test database, makes the owner, makes a pairing code, runs the Rust test, and meanwhile asks the paired
+// empty test database, makes the owner and a Mission with one AI review ask waiting, makes a pairing code, runs the
+// Rust test (which answers the ask and suggests a story), and meanwhile asks the paired
 // "Tower" for a push_branch job and approves it; at the end it checks the job's result landed and the device is gone.
 // Run: DREAMSUITE_TEST_DB=postgresql://... node test/link-e2e.mjs (from web/). Not part of npm test: it builds Rust.
 // Flow: start() -> setup + confirm -> web_pair_make -> cargo test -- --ignored (env DS_LINK_ORIGIN, DS_LINK_CODE) ->
@@ -79,6 +80,21 @@ try {
   };
   // Every person accepts the Rules of Behavior before any other command answers.
   await inv('web_rules_accept', { version: (await inv('web_rules')).version });
+  // dream-street, with its Help desk, AI review and Requirements on, two tickets and one ask for a brief waiting
+  const ms = (await inv('web_mission_make', { name: 'dream-street' })).missions;
+  const ds = ms.find((m) => m.name === 'dream-street').id;
+  const me = (await inv('web_directory')).find((p) => p.name === 'owner').id;
+  await inv('web_mission_person', { mission: ds, account: me, on: true });
+  await inv('web_review_switch', { mission: ds, on: true });
+  await inv('web_agile_set', { on: true });
+  await inv('web_mission_agile', { mission: ds, agile: true });
+  const t1 = await inv('web_ticket_file', {
+    mission: ds,
+    title: 'Sign in freezes on phone',
+    body: 'Write to me at sam@example.com',
+  });
+  const t2 = await inv('web_ticket_file', { mission: ds, title: 'Sign in freezes on tablet' });
+  await inv('web_review_ask', { mission: ds, kind: 'brief', tickets: [t1.id, t2.id], title: 'Freezes' });
   const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
   const rust = spawn(
     'cargo',
@@ -122,10 +138,15 @@ try {
   }
   const audit = JSON.stringify(await inv('web_audit'));
   assert.match(audit, /device job done/);
+  assert.match(audit, /ai review answered/);
+  assert.match(audit, /story suggested by agent/);
+  const rv = await inv('web_review', { mission: ds });
+  assert.equal(rv.asks[0].state, 'answered');
+  assert.equal(rv.asks[0].device, 'Tower');
   assert.match(audit, /device unlinked/);
   assert.equal((await inv('web_devices')).devices.length, 0, 'the device unlinked itself');
   console.log(
-    'link e2e: the desktop link code paired, synced, ran an approved job, reported it and unlinked against a real web Admin',
+    'link e2e: the desktop link code paired, synced, answered an AI review ask, suggested a story, ran an approved job, reported it and unlinked against a real web Admin',
   );
 } finally {
   await new Promise((r) => srv.close(r));
