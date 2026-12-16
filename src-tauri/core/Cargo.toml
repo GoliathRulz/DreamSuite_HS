@@ -3,7 +3,7 @@
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-core"
-version = "1.4.2"
+version = "1.4.3"
 description = "DreamSuite Harness Studio core: vault, missions, kit engine, keys and checks, without the desktop window"
 edition = "2021"
 rust-version = "1.95"
@@ -39,4 +39,4 @@ toml_edit = "0.25"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography"] }
+windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading"] }

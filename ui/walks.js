@@ -385,6 +385,11 @@ window.DS_SCREEN_WALKS = {
         bot: '',
       },
       {
+        spot: 'mg',
+        sam: 'Memory Guard: memory for the last two hours with its lines. At ninety percent it pauses a DreamSuite job, at ninety five it ends one, and under eighty they carry on. Your other programs are never touched.',
+        bot: 'It is on for everyone. Security has its switch.',
+      },
+      {
         spot: null,
         sam: 'The pink slice is the harness. The lavender is everything else.',
         bot: 'Press Show me on any screen to walk it again.',

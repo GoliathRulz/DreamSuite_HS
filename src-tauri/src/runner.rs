@@ -75,6 +75,35 @@ pub fn has_distro(list: &str) -> bool {
     list.lines().any(|l| l.trim().trim_matches('\0') == DISTRO)
 }
 
+/// Memory Guard's first step: when the runner's distro is running (wsl.exe --list --running --quiet names it), writes
+/// its dirty pages out and drops its clean file cache (Linux /proc/sys/vm/drop_caches, 1 = page cache only), so the
+/// WSL machine needs less of the PC's memory. A distro that is not running is never started for this. True when done.
+pub fn cache_drop() -> bool {
+    if !offered() {
+        return false;
+    }
+    let running = wsl(&["--list".into(), "--running".into(), "--quiet".into()], None)
+        .map(|(_, t)| has_distro(&t))
+        .unwrap_or(false);
+    if !running {
+        return false;
+    }
+    let args: Vec<String> = [
+        "-d",
+        DISTRO,
+        "-u",
+        "root",
+        "-e",
+        "sh",
+        "-c",
+        "sync; echo 1 > /proc/sys/vm/drop_caches",
+    ]
+    .iter()
+    .map(|x| x.to_string())
+    .collect();
+    wsl(&args, None).map(|(c, _)| c == 0).unwrap_or(false)
+}
+
 /// The hash Canonical's SHA256SUMS gives for the image, if it lists it.
 pub fn sum_for(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|l| {

@@ -1142,6 +1142,44 @@
       }
       read();
     });
+    // Memory Guard's switch: on saves at once; off needs a fresh 2FA Auth Code typed first. It shows what the app
+    // holds, never a flip that was not saved.
+    $('sec-mg').addEventListener('submit', (e) => e.preventDefault());
+    // Shows whether Memory Guard is on.
+    const mgShow = async () => {
+      try {
+        $('mg-on').checked = !!(await invoke('memory_guard_view')).on;
+      } catch {
+        /* the switch keeps what it showed */
+      }
+    };
+    mgShow();
+    $('mg-on').addEventListener('change', async () => {
+      const sw = $('mg-on');
+      const want = sw.checked;
+      sw.checked = !want;
+      const code = $('mg-code').value.trim();
+      $('mg-code').value = '';
+      if (!want && !/^[0-9]{6}$/.test(code)) {
+        $('mg-set-say').textContent =
+          'Turning it off loosens a safety guard: type a fresh 6-digit 2FA Auth Code first.';
+        $('mg-code').focus();
+        return;
+      }
+      sw.disabled = true;
+      $('mg-set-say').textContent = 'Saving...';
+      try {
+        const v = await invoke('memory_guard_set', { on: want, code });
+        sw.checked = !!v.on;
+        $('mg-set-say').textContent = v.on
+          ? 'On: Memory Guard watches this PC every 30 seconds.'
+          : 'Off: paused jobs carry on now, and nothing is paused or ended for memory.';
+      } catch (err) {
+        $('mg-set-say').textContent = String(err);
+      } finally {
+        sw.disabled = false;
+      }
+    });
     $('sec-app-now').addEventListener('click', async () => {
       $('sec-app-now').disabled = true;
       $('sec-app-up').textContent = 'Downloading and checking the signature... the app restarts when it is done.';

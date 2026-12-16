@@ -88,6 +88,8 @@ pub mod lock;
 pub mod machine;
 #[path = "../../src/manifest.rs"]
 pub mod manifest;
+#[path = "../../src/memguard.rs"]
+pub mod memguard;
 #[path = "../../src/missions.rs"]
 pub mod missions;
 #[path = "../../src/movepc.rs"]

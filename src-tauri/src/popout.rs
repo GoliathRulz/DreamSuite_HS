@@ -257,6 +257,7 @@ mod tests {
             "allow-logicmap-view",
             "allow-drive-space",
             "allow-machine-health",
+            "allow-memory-guard-view",
             "allow-lock-status",
             "allow-screens-list",
             "allow-popout-place",

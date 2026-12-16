@@ -1,7 +1,8 @@
 // server.mjs - starts the DreamSuite web edition: reads and checks the settings, loads the shared Rust core, opens
 // PostgreSQL and applies its migrations, prints the one-time owner setup code when there is no owner yet, then serves
 // HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS
-// (DREAMSUITE_TRUST_PROXY=1), or plain HTTP on localhost only. Every quiet session is closed each minute.
+// (DREAMSUITE_TRUST_PROXY=1), or plain HTTP on localhost only. Every quiet session is closed each minute, and Memory
+// Guard (lib/health.mjs) reads the server's memory every 30 seconds.
 // Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen ->
 // routes.handle.
 // Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
@@ -15,6 +16,7 @@ import * as auth from './lib/auth.mjs';
 import * as roles from './lib/roles.mjs';
 import { handle } from './lib/routes.mjs';
 import { stopAll } from './lib/link.mjs';
+import * as health from './lib/health.mjs';
 
 // Starts everything and returns the listening server (tests stop it with close()).
 export async function start(env = process.env) {
@@ -44,6 +46,7 @@ export async function start(env = process.env) {
   srv.headersTimeout = 20000;
   srv.requestTimeout = 30000;
   srv.keepAliveTimeout = 5000;
+  health.start(stopAll);
   const timer = setInterval(() => auth.sweep(c).catch((e) => console.error('[web] sweep: ' + e.message)), 60000);
   timer.unref();
   await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
@@ -60,6 +63,7 @@ export async function start(env = process.env) {
   );
   srv.on('close', () => {
     clearInterval(timer);
+    health.stop();
     db.close().catch(() => {});
   });
   // Stopping lets every waiting device sync go first, so close() does not wait 20 seconds for them.

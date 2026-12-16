@@ -548,7 +548,27 @@ fn git(project: &Path, args: &[&str]) -> Result<String, String> {
 
 /// One child: its environment emptied except the plain variables a program needs, plus `env` for this run only.
 /// Returns the exit code and stdout + stderr (capped), killed after `limit`.
-pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
+pub fn run_child(c: Command, env: &[(&str, &str)], limit: Duration) -> Result<(i32, String), String> {
+    run_child_as(c, env, limit, None)
+}
+
+/// As run_child, and with `kind` the job goes on Memory Guard's list: it may be paused (paused time does not count
+/// against the limit) or ended, and it waits to start while memory is held.
+pub fn run_child_as(
+    mut c: Command,
+    env: &[(&str, &str)],
+    limit: Duration,
+    kind: Option<crate::memguard::Kind>,
+) -> Result<(i32, String), String> {
+    if kind.is_some() {
+        crate::memguard::may_start()?;
+        // Its own process group, so a pause reaches everything it starts and nothing else.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            c.process_group(0);
+        }
+    }
     c.env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -568,6 +588,7 @@ pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Resul
         c.creation_flags(0x0800_0000);
     }
     let mut child = c.spawn().map_err(|e| format!("cannot start it: {e}"))?;
+    let guard = kind.map(|k| crate::memguard::enroll(child.id(), k));
     let out = Arc::new(Mutex::new(Vec::<u8>::new()));
     let pump = |r: Option<Box<dyn Read + Send>>, o: Arc<Mutex<Vec<u8>>>| {
         std::thread::spawn(move || {
@@ -597,7 +618,16 @@ pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Resul
     let code = loop {
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(s) => break s.code().unwrap_or(-1),
-            None if started.elapsed() > limit => {
+            None if guard.as_ref().map(|g| g.ended()).unwrap_or(false) => {
+                crate::crew::stop_tree(&mut child);
+                break -3;
+            }
+            None if guard
+                .as_ref()
+                .map(|g| g.ran(started))
+                .unwrap_or_else(|| started.elapsed())
+                > limit =>
+            {
                 let _ = child.kill();
                 let _ = child.wait();
                 break -2;
@@ -610,6 +640,14 @@ pub fn run_child(mut c: Command, env: &[(&str, &str)], limit: Duration) -> Resul
     let text = String::from_utf8_lossy(&out.lock().map_err(|_| "output lost")?).to_string();
     if code == -2 {
         return Ok((code, format!("{text}\nstopped after {} minutes", limit.as_secs() / 60)));
+    }
+    if code == -3 {
+        return Ok((
+            code,
+            format!(
+                "{text}\nMemory Guard ended it: this PC's memory was nearly full. Run it again once memory is lower."
+            ),
+        ));
     }
     Ok((code, text))
 }
@@ -637,7 +675,7 @@ pub fn precheck(project: &Path, node: &Path) -> Result<(i32, String), String> {
     }
     let mut c = Command::new(node);
     c.arg(bin).current_dir(project);
-    run_child(c, &[], RUN_LIMIT)
+    run_child_as(c, &[], RUN_LIMIT, Some(crate::memguard::Kind::Check))
 }
 
 /// Reads the kit's receipt answer: Ok with the tree checked when green, otherwise why not, in the kit's own words.

@@ -24,6 +24,7 @@ pub use dreamsuite_core::engine;
 use dreamsuite_core::health;
 use dreamsuite_core::machine;
 pub use dreamsuite_core::manifest;
+use dreamsuite_core::memguard;
 use dreamsuite_core::place;
 use dreamsuite_core::security;
 mod popout;
@@ -811,6 +812,8 @@ pub fn run() {
             app.manage(sp.clone());
             let sb: SpeechBusy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             app.manage(sb);
+            let mg = app.handle().clone();
+            std::thread::spawn(move || memory_watch(mg));
             // The speech engine gives its memory back after 10 minutes with nothing said.
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
@@ -992,6 +995,8 @@ pub fn run() {
             first_test,
             drive_space,
             machine_health,
+            memory_guard_view,
+            memory_guard_set,
             updates_check,
             updates_later,
             updates_open,

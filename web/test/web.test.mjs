@@ -764,13 +764,33 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
     const pw = await join((await ad.b.val('web_invite', { code: totp(ad.secret, 1), role: 'power' })).link, 'pat');
     assert.equal((await own.state()).role, 'owner');
     assert.equal((await vw.b.state()).role, 'viewer');
+    // Memory Guard (lib/health.mjs): the Owner and Admins read Server health; at 90% sign-ins wait with a 503, and
+    // under 80% they work again.
+    const hv = await ad.b.val('web_health');
+    assert.equal(hv.lines.pause, 90);
+    assert.ok(hv.limit > 0 && hv.readings.length >= 1, 'the server took its first reading at start');
+    const guard = await import('../server/lib/health.mjs');
+    guard.tick({ used: 92, limit: 100 });
+    const held = await browser().call('/api/signin', { name: 'lee', pass: 'x', code: '000000' });
+    assert.equal(held.status, 503, 'a sign-in waits while memory is held');
+    assert.match(held.json.error, /nearly out of memory/);
+    guard.tick({ used: 50, limit: 100 });
+    assert.notEqual((await browser().call('/api/signin', { name: 'lee', pass: 'x', code: '000000' })).status, 503);
+    assert.ok((await own.val('web_health')).actions.some((a) => a.act === 'hold'));
     // Account management data stays out of reach of the roles below Admin.
     for (const [who, b] of [
       ['lead', ld.b],
       ['power', pw.b],
       ['viewer', vw.b],
     ]) {
-      for (const cmd of ['web_people', 'web_inventory', 'web_audit', 'web_switches', 'web_device_unlink_any'])
+      for (const cmd of [
+        'web_people',
+        'web_inventory',
+        'web_audit',
+        'web_switches',
+        'web_device_unlink_any',
+        'web_health',
+      ])
         assert.equal((await b.inv(cmd, {})).status, 403, who + ' ' + cmd);
       const me = await b.val('web_whoami');
       assert.ok(

@@ -30,6 +30,7 @@ His four picks were:
 - [Several devices, one Admin](#several-devices-one-admin)
 - [Settings](#settings)
 - [Security](#security)
+- [Memory Guard: Server health](#memory-guard-server-health)
 - [Data and backups](#data-and-backups)
 - [Updating](#updating)
 - [What works today](#what-works-today)
@@ -347,6 +348,24 @@ Not yet, and planned:
 
 Until the sandbox exists, the web edition does **not** run project code on the server (phase 4).
 
+## Memory Guard: Server health
+
+The web Admin watches its own memory so it acts before its host stops it (`web/server/lib/health.mjs`). Every 30
+seconds it reads memory against the real limit: in a container (Render, Docker) the container's cgroup limit
+(cgroup v2 `memory.max`, or v1 `memory.limit_in_bytes`), else the machine's memory. File cache the kernel can drop at
+once (`inactive_file`) does not count as used.
+
+| Line | What happens |
+|---|---|
+| 85% | Home shows a warning to the Owner and Admins |
+| 90% | Sign-in, setup, invites, recovery and device pairing answer "try again in a minute or two": each opens an Argon2id vault that needs 64 MiB. Signed-in people keep working |
+| 95% | Devices waiting on a sync are let go early; they ask again by themselves |
+| under 80% | Everything works again |
+
+The Owner and Admins see the chart, the steps and a table of readings on Home as **Server health** (`web_health`,
+needs `audit_view`). The lines are the same as the desktop app's Memory Guard and the Harness Kit's host guard. If the
+warning stays, move the service to a plan with more memory.
+
 ## Data and backups
 
 | Where | What |
@@ -390,7 +409,7 @@ Migrations run by themselves at start. Each runs once, under a lock.
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
 | The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |

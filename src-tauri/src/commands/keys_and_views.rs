@@ -1054,6 +1054,91 @@ pub(crate) async fn machine_health(
         .map_err(|e| format!("the machine reading stopped: {e}"))?
 }
 
+/// Memory Guard's chart, its lines, what it did and the jobs it watches (This machine tab). Reads only.
+#[tauri::command]
+pub(crate) fn memory_guard_view() -> memguard::View {
+    memguard::view()
+}
+
+/// Turns Memory Guard on or off. On needs only an unlocked app; off loosens a safety guard, so it needs a fresh 2FA
+/// Auth Code. Off wakes every paused job at once.
+#[tauri::command]
+pub(crate) async fn memory_guard_set(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    v: tauri::State<'_, VaultState>,
+    on: bool,
+    code: String,
+) -> Result<memguard::View, String> {
+    unlocked(&lk)?;
+    if !on {
+        vault_job(v, move |v| v.step_up_as(&code, "memory_guard_off")).await?;
+    }
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    st.mem_guard = Some(on);
+    place::write(&f, &st)?;
+    memguard::set_on(on);
+    health_note(
+        &app,
+        "memory",
+        if on {
+            "Memory Guard turned on"
+        } else {
+            "Memory Guard turned off by the owner"
+        },
+    );
+    Ok(memguard::view())
+}
+
+/// Memory Guard's watch, on its own thread for the app's whole life: a reading every 30 seconds, the guard's steps,
+/// each step in the health log, and a Windows notification when a job is paused or ended or new jobs are held.
+pub(crate) fn memory_watch(app: tauri::AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let Ok(mut sys) = sysinfo::System::new() else {
+        health_note(
+            &app,
+            "memory",
+            "Memory Guard could not read this machine's memory, so it is not watching",
+        );
+        return;
+    };
+    memguard::set_on(
+        settings_file(&app)
+            .map(|f| place::read(&f).mem_guard != Some(false))
+            .unwrap_or(true),
+    );
+    let mut memo = memguard::Memo::default();
+    let cache_ok = runner::offered();
+    loop {
+        let r = memguard::read(&mut sys);
+        let said = memguard::tick(r, &mut memo, cache_ok, &runner::cache_drop);
+        for w in &said {
+            health_note(&app, "memory", w);
+        }
+        let loud: Vec<&String> = said
+            .iter()
+            .filter(|w| w.contains("Paused") || w.contains("Ended") || w.contains("new jobs wait"))
+            .collect();
+        let quiet = settings_file(&app)
+            .map(|f| place::read(&f).notify == Some(false))
+            .unwrap_or(false);
+        if !loud.is_empty() && !quiet {
+            let body = loud.iter().map(|w| w.as_str()).collect::<Vec<_>>().join(" ");
+            if let Err(e) = app
+                .notification()
+                .builder()
+                .title("Memory Guard kept your PC safe")
+                .body(body)
+                .show()
+            {
+                health_note(&app, "notify", &format!("a notification did not show: {e}"));
+            }
+        }
+        std::thread::sleep(memguard::EVERY);
+    }
+}
+
 /// Main's newest changes on the Mission on board, to pick one to roll back.
 #[tauri::command]
 pub(crate) async fn rollback_list(app: tauri::AppHandle) -> Result<(String, Vec<rollback::Change>), String> {

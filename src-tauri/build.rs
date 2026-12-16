@@ -168,6 +168,8 @@ fn main() {
             "first_test",
             "drive_space",
             "machine_health",
+            "memory_guard_view",
+            "memory_guard_set",
             "updates_check",
             "updates_later",
             "updates_open",

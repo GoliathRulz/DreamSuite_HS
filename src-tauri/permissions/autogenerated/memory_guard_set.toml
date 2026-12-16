@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-memory-guard-set"
+description = "Enables the memory_guard_set command without any pre-configured scope."
+commands.allow = ["memory_guard_set"]
+
+[[permission]]
+identifier = "deny-memory-guard-set"
+description = "Denies the memory_guard_set command without any pre-configured scope."
+commands.deny = ["memory_guard_set"]
