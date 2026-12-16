@@ -90,6 +90,8 @@ pub mod machine;
 pub mod manifest;
 #[path = "../../src/memguard.rs"]
 pub mod memguard;
+#[path = "../../src/dataconn.rs"]
+pub mod dataconn;
 #[path = "../../src/missions.rs"]
 pub mod missions;
 #[path = "../../src/movepc.rs"]
