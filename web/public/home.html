@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- home.html - the Admin suite's Home: your devices at a glance, the jobs waiting for you, versions (each device's DreamSuite against this Admin's, with the robot) and the latest results. Someone whose role links no devices sees a short welcome, Missions and Help.
+<!-- home.html - the Admin suite's Home: your devices at a glance, the jobs waiting for you, versions (each device's DreamSuite against this Admin's, with the robot), the latest results and, for the Owner and Admins, Server health (Memory Guard's chart). Someone whose role links no devices sees a short welcome, Missions and Help.
      Flow: home.js asks web_devices and web_jobs (devices_own) every 10 seconds and draws the four panels; websam.js walks it.
      Works with: web/public/home.js, shell.js, websam.js, admin.css, web/server/lib/link.mjs. -->
 <html lang="en" data-assets="/">
@@ -42,6 +42,18 @@
       <section class="panel" id="h-versions" aria-labelledby="h-versions-t"><h2 id="h-versions-t">Versions</h2><div class="botspot"><span id="h-bot"></span><p id="h-vsum">Checking...</p></div><ul class="mini" id="h-versions-list"></ul><p class="hint">To update: each PC with its Update button; this web Admin with Manual Deploy on Render. Web Admin first.</p></section>
       <section class="panel" id="h-recent" aria-labelledby="h-recent-t"><h2 id="h-recent-t">Latest results</h2><ul class="mini" id="h-recent-list"></ul><p><a href="/web/jobs.html">All jobs and deploys</a></p></section>
     </div>
+    <section class="panel gap health" id="h-health" aria-labelledby="h-health-t" hidden>
+      <h2 id="h-health-t">Server health <span class="count" id="h-health-n">Reading...</span></h2>
+      <p class="warnline" id="h-health-warn" role="alert" hidden></p>
+      <p class="hint">Memory Guard reads this server's memory every 30 seconds against its real limit (on Render, the plan's memory). At 90% sign-ins, invites and pairing wait a minute so the server never runs out; under 80% they work again.</p>
+      <figure class="hchart">
+        <svg id="h-health-chart" viewBox="0 0 400 150" role="img" aria-labelledby="h-health-ct"><title id="h-health-ct">Server memory in use over the last 2 hours, one reading every 30 seconds, with Memory Guard's lines at 80, 85, 90 and 95 percent</title></svg>
+        <figcaption class="hint" id="h-health-cap"></figcaption>
+      </figure>
+      <h3>What Memory Guard did</h3>
+      <ul class="mini" id="h-health-list"></ul>
+      <details><summary>The last readings as a table</summary><table class="htable"><thead><tr><th scope="col">Time</th><th scope="col">Memory in use</th></tr></thead><tbody id="h-health-rows"></tbody></table></details>
+    </section>
     <section class="panel" id="member" hidden><h2>Welcome</h2><p>Your role does not link devices or run jobs. Open Missions to see the work you are on, read Help, or ask Samantha anything about the Admin suite.</p><p><a href="/web/missions.html">Open Missions</a> · <a href="/web/help.html">Open Help</a></p></section>
   </main>
 </body>

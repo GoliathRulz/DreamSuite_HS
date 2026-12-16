@@ -19,6 +19,7 @@
     'engine_status',
     'drive_space',
     'machine_health',
+    'memory_guard_view',
     'speech_status',
     'needs_view',
     'updates_check',

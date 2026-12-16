@@ -24,6 +24,7 @@
     'console_view',
     'drive_space',
     'machine_health',
+    'memory_guard_view',
     'lock_status',
     'screens_list',
     'popout_place',

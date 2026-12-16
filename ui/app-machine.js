@@ -1,5 +1,6 @@
 // The window's main script, part 5: updates, the robot's visits, the local machine tab, the screen lock, Samantha's
 // speech engine, Rust and Cargo, the PC runner, start with Windows and moving to a new PC.
+// Memory Guard's chart and lists live here too (memory_guard_view).
 // Flow: each card reads its state from its command when its view opens or on its timer, and each button asks one
 // fixed command; passphrases typed for a move are cleared after use.
 // Works with: ui/app.js (the shared helpers), ui/robot.js (his visits), src-tauri/src/lib.rs (update, lock, speech,
@@ -633,15 +634,125 @@
       pcBusy = false;
     }
   }
+  // MEMORY GUARD (memguard.rs). The app reads memory every 30 s for itself; this tab only shows the last 2 hours,
+  // the guard's lines, what it did and the jobs it watches.
+  const MG_EVERY = 30000;
+  const MG_STATE = {
+    ok: 'Watching: memory is fine',
+    alert: 'Watching closely: memory is high',
+    pause: 'Acting: jobs paused, new jobs wait',
+    stop: 'Acting: ending a job to keep the PC up',
+    off: 'Off: turned off in Security',
+  };
+  let mgTimer = null;
+  let mgLast = null;
+  // A reading's time as hours and minutes.
+  const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Draws the memory line with the guard's lines into the chart.
+  function mgChart(v) {
+    const svg = $('mg-chart');
+    while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
+    const W = Math.max(240, Math.round(svg.getBoundingClientRect().width) || 400),
+      H = 150,
+      top = 8,
+      h = 116,
+      left = 34;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const y = (p) => top + h - (p / 100) * h;
+    svg.append(el('line', { class: 'base', x1: left, x2: W, y1: top + h, y2: top + h }));
+    const L = v.lines;
+    for (const [p, cls] of [
+      [L.resume, 'gl gl--good'],
+      [L.alert, 'gl gl--warn'],
+      [L.pause, 'gl gl--warn'],
+      [L.stop, 'gl gl--bad'],
+    ]) {
+      svg.append(el('line', { class: cls, x1: left, x2: W, y1: y(p).toFixed(1), y2: y(p).toFixed(1) }));
+    }
+    for (const p of [0, L.resume, L.stop])
+      svg.append(el('text', { class: 'axis', x: left - 4, y: (y(p) + 4).toFixed(1), 'text-anchor': 'end' }, p + '%'));
+    const r = v.readings;
+    const span = 240;
+    const x = (i) => left + ((span - r.length + i) / (span - 1)) * (W - left);
+    if (r.length) {
+      const pts = r.map((d, i) => x(i).toFixed(1) + ',' + y(d.share * 100).toFixed(1)).join(' ');
+      svg.append(el('polyline', { class: 'mem', points: pts }));
+      const last = r[r.length - 1];
+      const dot = el('circle', { class: 'mem-dot', cx: x(r.length - 1), cy: y(last.share * 100), r: 4 });
+      dot.append(el('title', {}, clock(last.at) + ': ' + Math.round(last.share * 100) + '% in use'));
+      svg.append(dot);
+    }
+    svg.append(el('text', { class: 'axis', x: left, y: H - 4 }, '2 h ago'));
+    svg.append(el('text', { class: 'axis', x: W, y: H - 4, 'text-anchor': 'end' }, 'now'));
+  }
+  // Draws Memory Guard's state, chart, action list, jobs and table.
+  function mgDraw(v) {
+    mgLast = v;
+    const lvl = v.on ? v.level : 'off';
+    $('mg-state').dataset.level = lvl;
+    $('mg-state').textContent = MG_STATE[lvl] || MG_STATE.ok;
+    $('mg-now').textContent = v.share == null ? '' : Math.round(v.share * 100) + '% now';
+    mgChart(v);
+    const li = (t) => {
+      const x = document.createElement('li');
+      x.textContent = t;
+      return x;
+    };
+    $('mg-acts').replaceChildren(
+      ...(v.actions.length
+        ? v.actions.slice(0, 12).map((a) => li(clock(a.at) + ': ' + a.words))
+        : [li('Nothing yet: memory has stayed under its lines since the app started.')]),
+    );
+    $('mg-jobs').replaceChildren(
+      ...(v.jobs.length
+        ? v.jobs.map((j) =>
+            li(j.what.charAt(0).toUpperCase() + j.what.slice(1) + (j.paused ? ' (paused)' : ' (running)')),
+          )
+        : [li('No DreamSuite job is running.')]),
+    );
+    const td = (t) => {
+      const c = document.createElement('td');
+      c.textContent = t;
+      return c;
+    };
+    const p = (n) => (n == null ? 'not on this system' : Math.round(n * 100) + '%');
+    $('mg-rows').replaceChildren(
+      ...v.readings
+        .slice(-10)
+        .reverse()
+        .map((d) => {
+          const tr = document.createElement('tr');
+          tr.append(td(clock(d.at)), td(p(d.share)), td(p(d.physical)), td(p(d.commit)));
+          return tr;
+        }),
+    );
+  }
+  // Reads Memory Guard's view and redraws it.
+  async function readMg() {
+    if (document.hidden || $('pc').hidden) return;
+    try {
+      mgDraw(await invoke('memory_guard_view'));
+    } catch (err) {
+      $('mg-state').dataset.level = 'off';
+      $('mg-state').textContent = 'Memory Guard could not be read: ' + String(err);
+    }
+  }
   document.addEventListener('linetab', (e) => {
     clearInterval(pcTimer);
+    clearInterval(mgTimer);
     pcTimer = null;
+    mgTimer = null;
     if (e.detail === 'pc') {
       readPc();
+      readMg();
       pcTimer = setInterval(readPc, 2000);
+      mgTimer = setInterval(readMg, MG_EVERY);
     }
   });
-  new ResizeObserver(() => drawPcCharts()).observe($('cpu-chart'));
+  new ResizeObserver(() => {
+    drawPcCharts();
+    if (mgLast && !$('pc').hidden) mgChart(mgLast);
+  }).observe($('cpu-chart'));
 
   // THE SCREEN LOCK. The app keeps the lock and checks every way in (lock.rs); this page only notices the quiet time,
   // asks the app to lock, and shows the dreamy screen. Fields that held a secret are cleared as soon as a step ends.

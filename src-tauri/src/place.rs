@@ -76,6 +76,9 @@ pub struct Settings {
     /// When the owner last showed the backup key for the recovery sheet (0 = never).
     #[serde(default)]
     pub backup_sheet_at: u64,
+    /// Memory Guard (memguard.rs): None means on; the owner can turn it off in Security with a 2FA Auth Code.
+    #[serde(default)]
+    pub mem_guard: Option<bool>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

@@ -156,6 +156,8 @@
     "allow-first-test",
     "allow-drive-space",
     "allow-machine-health",
+    "allow-memory-guard-view",
+    "allow-memory-guard-set",
     "allow-updates-check",
     "allow-updates-later",
     "allow-updates-open",

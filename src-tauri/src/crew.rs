@@ -452,7 +452,7 @@ fn crew_env(c: &mut Command) {
 }
 
 /// Stops a program and everything it started (an npm .cmd shim starts node, which starts the agent).
-fn stop_tree(child: &mut std::process::Child) {
+pub(crate) fn stop_tree(child: &mut std::process::Child) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -482,17 +482,22 @@ pub enum Ended {
     Done(i32),
     TimedOut,
     Stopped,
+    /// Memory Guard ended it because the PC's memory was nearly full.
+    Memory,
 }
 
 /// Runs one program in the Mission folder with the crew environment, its output kept (capped), stopped with its whole
-/// tree at the time limit or when `stop` is set.
+/// tree at the time limit, when `stop` is set, or when Memory Guard ends it. Memory Guard may pause it too; paused
+/// time does not count against the limit.
 pub fn run_job(
     dir: &Path,
     program: &Path,
     args: &[String],
     limit: Duration,
     stop: &AtomicBool,
+    kind: crate::memguard::Kind,
 ) -> Result<(Ended, String), String> {
+    crate::memguard::may_start()?;
     let mut c = Command::new(program);
     c.args(args)
         .current_dir(dir)
@@ -513,6 +518,7 @@ pub fn run_job(
     let mut child = c
         .spawn()
         .map_err(|e| format!("{} could not start: {e}", program.display()))?;
+    let guard = crate::memguard::enroll(child.id(), kind);
     let out = Arc::new(Mutex::new(Vec::<u8>::new()));
     let pump = |r: Option<Box<dyn Read + Send>>, o: Arc<Mutex<Vec<u8>>>| {
         std::thread::spawn(move || {
@@ -546,7 +552,11 @@ pub fn run_job(
                 stop_tree(&mut child);
                 break Ended::Stopped;
             }
-            None if started.elapsed() > limit => {
+            None if guard.ended() => {
+                stop_tree(&mut child);
+                break Ended::Memory;
+            }
+            None if guard.ran(started) > limit => {
                 stop_tree(&mut child);
                 break Ended::TimedOut;
             }
@@ -735,6 +745,7 @@ pub fn harness_check(dir: &Path, node: &Path, stop: &AtomicBool) -> Result<(bool
         &["harness/bin/precheck.mjs".to_string()],
         Duration::from_secs(20 * 60),
         stop,
+        crate::memguard::Kind::Check,
     )?;
     Ok((end == Ended::Done(0), tail(&clean_words(&out, 200_000), 12)))
 }
@@ -1073,6 +1084,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_job_is_stopped_at_its_limit() {
+        let _one = crate::memguard::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let d = tmp();
         let t = Instant::now();
         let (e, _) = run_job(
@@ -1081,6 +1093,7 @@ mod tests {
             &["-c".into(), "sleep 30 & sleep 30".into()],
             Duration::from_millis(600),
             &AtomicBool::new(false),
+            crate::memguard::Kind::Check,
         )
         .unwrap();
         assert_eq!(e, Ended::TimedOut);
@@ -1092,6 +1105,7 @@ mod tests {
             &["-c".into(), "sleep 30".into()],
             Duration::from_secs(60),
             &stop,
+            crate::memguard::Kind::Check,
         )
         .unwrap();
         assert_eq!(e, Ended::Stopped);
@@ -1101,6 +1115,7 @@ mod tests {
             &["-c".into(), "echo \"$HOME-$ANTHROPIC_API_KEY-\"".into()],
             Duration::from_secs(10),
             &AtomicBool::new(false),
+            crate::memguard::Kind::Check,
         )
         .unwrap();
         assert_eq!(e, Ended::Done(0));

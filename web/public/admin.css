@@ -1203,3 +1203,63 @@ textarea:focus-visible,
   gap: 10px;
   align-items: center;
 }
+/* Server health on Home: Memory Guard's chart. The memory line uses the app's harness pink; the guard's lines the
+   good, warning and bad inks. */
+.health .count[data-level='alert'],
+.health .count[data-level='pause'] {
+  color: var(--warn);
+}
+.health .count[data-level='stop'] {
+  color: var(--bad);
+}
+.health .warnline {
+  color: var(--warn);
+  font-weight: 600;
+}
+.hchart {
+  margin: 8px 0;
+}
+.hchart svg {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+.hchart .base {
+  stroke: var(--edge);
+}
+.hchart .axis {
+  fill: var(--quiet);
+  font-size: 13px;
+}
+.hchart .gl {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.hchart .gl.good {
+  stroke: var(--good);
+}
+.hchart .gl.warn {
+  stroke: var(--warn);
+}
+.hchart .gl.bad {
+  stroke: var(--bad);
+}
+.hchart .mem {
+  fill: none;
+  stroke: #e8689f;
+  stroke-width: 2;
+}
+.hchart .mem-dot {
+  fill: #e8689f;
+  stroke: #1c1450;
+  stroke-width: 2;
+}
+.htable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.htable td,
+.htable th {
+  text-align: left;
+  padding: 2px 8px 2px 0;
+}

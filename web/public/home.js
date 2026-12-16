@@ -2,7 +2,8 @@
 // person's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel: a
 // thumbs up when all match, a wrench when one is behind) and the latest results. Someone whose role links no devices
 // sees a welcome instead.
-// Everyone sees Your work: the open work they own and any handoff waiting on them, with Accept and Turn down.
+// Everyone sees Your work: the open work they own and any handoff waiting on them, with Accept and Turn down. The
+// Owner and Admins also see Server health: Memory Guard's chart of the server's memory (web_health every 30 seconds).
 // Flow: Suite.who (shell.js) -> (devices_own) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me
 // through -> WebSam.walk('home'); web_my_work now and every 30 seconds -> drawWork(); Accept or Turn down ->
 // web_handoff_answer.
@@ -166,12 +167,118 @@
       S.err(String(x));
     }
   }
+  // SERVER HEALTH (Owner and Admins, audit_view): Memory Guard's chart of the server's memory against its limit.
+  const NS = 'http://www.w3.org/2000/svg';
+  const LEVEL_WORDS = {
+    ok: 'Fine',
+    alert: 'High',
+    pause: 'Holding heavy work',
+    stop: 'Freeing memory',
+  };
+  // Makes one SVG element with its attributes.
+  function svgEl(tag, attrs, text) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  // A time as hours and minutes.
+  const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Megabytes, rounded.
+  const mb = (b) => Math.round(b / 1048576) + ' MB';
+  // Draws the memory line and the guard's lines.
+  function healthChart(v) {
+    const svg = $('h-health-chart');
+    while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
+    const W = Math.max(240, Math.round(svg.getBoundingClientRect().width) || 400),
+      H = 150,
+      top = 8,
+      h = 116,
+      left = 34;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const y = (p) => top + h - (p / 100) * h;
+    svg.append(svgEl('line', { class: 'base', x1: left, x2: W, y1: top + h, y2: top + h }));
+    const L = v.lines;
+    for (const [p, cls] of [
+      [L.resume, 'gl good'],
+      [L.alert, 'gl warn'],
+      [L.pause, 'gl warn'],
+      [L.stop, 'gl bad'],
+    ])
+      svg.append(svgEl('line', { class: cls, x1: left, x2: W, y1: y(p), y2: y(p) }));
+    for (const p of [0, L.resume, L.stop])
+      svg.append(svgEl('text', { class: 'axis', x: left - 4, y: y(p) + 4, 'text-anchor': 'end' }, p + '%'));
+    const r = v.readings;
+    const x = (i) => left + ((240 - r.length + i) / 239) * (W - left);
+    if (r.length) {
+      svg.append(
+        svgEl('polyline', {
+          class: 'mem',
+          points: r.map((d, i) => x(i).toFixed(1) + ',' + y(d.share * 100).toFixed(1)).join(' '),
+        }),
+      );
+      const last = r[r.length - 1];
+      const dot = svgEl('circle', { class: 'mem-dot', cx: x(r.length - 1), cy: y(last.share * 100), r: 4 });
+      dot.append(svgEl('title', {}, clock(last.at) + ': ' + Math.round(last.share * 100) + '% in use'));
+      svg.append(dot);
+    }
+    svg.append(svgEl('text', { class: 'axis', x: left, y: H - 4 }, '2 h ago'));
+    svg.append(svgEl('text', { class: 'axis', x: W, y: H - 4, 'text-anchor': 'end' }, 'now'));
+  }
+  // Draws Server health: the level, the warning, the chart, the actions and the table.
+  function drawHealth(v) {
+    const pct = v.share == null ? null : Math.round(v.share * 100);
+    $('h-health-n').textContent = (LEVEL_WORDS[v.level] || 'Fine') + (pct == null ? '' : ', ' + pct + '%');
+    $('h-health-n').dataset.level = v.level;
+    const warn = v.level !== 'ok';
+    $('h-health-warn').hidden = !warn;
+    $('h-health-warn').textContent = warn
+      ? v.held
+        ? 'The server is at ' +
+          pct +
+          '% of its memory: sign-ins, invites and pairing wait until it is under 80%. If this lasts, move the Admin to a bigger Render plan.'
+        : 'The server is at ' +
+          pct +
+          '% of its memory. Memory Guard holds heavy work at 90%. If this lasts, move the Admin to a bigger Render plan.'
+      : '';
+    $('h-health-cap').textContent =
+      mb(v.used) + ' of ' + mb(v.limit) + ' in use (' + v.source + '); this program itself: ' + mb(v.rss) + '.';
+    healthChart(v);
+    fill(
+      'h-health-list',
+      v.actions.slice(0, 10).map((a) => row(null, clock(a.at) + ': ' + a.words)),
+      'Nothing yet: memory has stayed under its lines.',
+    );
+    $('h-health-rows').replaceChildren(
+      ...v.readings
+        .slice(-10)
+        .reverse()
+        .map((d) => {
+          const tr = el('tr');
+          tr.append(el('td', null, clock(d.at)), el('td', null, Math.round(d.share * 100) + '%'));
+          return tr;
+        }),
+    );
+  }
+  // Asks for Server health and redraws it.
+  async function refreshHealth() {
+    try {
+      drawHealth(await window.DS_WEB.poll('web_health'));
+    } catch (x) {
+      S.err(String(x));
+    }
+  }
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
   S.who
     .then((w) => {
       $('hello').textContent = 'Welcome, ' + w.name;
       refreshWork();
       setInterval(refreshWork, 30000);
+      if (S.can(w, 'audit_view')) {
+        $('h-health').hidden = false;
+        refreshHealth();
+        setInterval(refreshHealth, 30000);
+      }
       if (!S.can(w, 'devices_own')) {
         $('member').hidden = false;
         return;

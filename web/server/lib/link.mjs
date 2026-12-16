@@ -557,7 +557,7 @@ export async function allDevices() {
   }));
 }
 
-// Lets every waiting sync go (the server is stopping).
+// Lets every waiting sync go (the server is stopping, or Memory Guard frees memory at 95%).
 export function stopAll() {
   for (const id of [...waiters.keys()]) wake(id);
 }

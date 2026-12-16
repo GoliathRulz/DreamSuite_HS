@@ -34,6 +34,11 @@ window.DS_WEB_TOURS = {
         bot: 'Update the web Admin first, then each device.',
       },
       {
+        spot: 'h-health',
+        sam: "Server health, for the Owner and Admins: this Admin's memory against its limit. Memory Guard holds sign-ins for a minute at ninety percent, so the server never runs out.",
+        bot: 'If it stays high, pick a bigger Render plan.',
+      },
+      {
         spot: 'h-recent',
         sam: 'And the latest results: what ran, where, and whether it worked.',
         bot: 'Open Jobs and deploys for the full list.',

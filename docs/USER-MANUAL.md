@@ -462,6 +462,12 @@ What your computer is doing, read every 2 seconds while the section is open: CPU
 the workspace drive. Pink is the harness (this app and every program it started), lavender is the rest. Network has no
 per-program counter, so it shows the whole machine. Nothing here leaves your computer.
 
+**Memory Guard** is under the gauges: memory for the last 2 hours with its lines (80, 85, 90 and 95%), what it did
+and the DreamSuite jobs it watches. At 85% it clears the PC runner's Linux file cache; at 90% it pauses one of those
+jobs and holds new ones; at 95% it ends one; under 80% they carry on. It never touches your other programs, and a
+paused job's time limit stands still. It is on unless you turn it off in Security with a 2FA Auth Code. The web Admin
+has its own, shown as Server health on Home for the Owner and Admins.
+
 ![This machine](../ui/help/img/pc.webp)
 
 ### Play tester

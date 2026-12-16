@@ -406,6 +406,23 @@
           <svg id="io-chart" viewBox="0 0 400 120" role="img" aria-labelledby="io-t"><title id="io-t">Disk reads and writes by the harness and by the rest of the machine, one bar every 2 seconds</title></svg>
         </figure>
       </div>
+      <section class="mg" id="mg" aria-labelledby="mg-h">
+        <div class="mg__head"><h3 id="mg-h">Memory Guard</h3><span class="pill" id="mg-state" role="status">Reading...</span></div>
+        <p class="hint" id="mg-say">Memory Guard reads this PC's memory every 30 seconds and pauses or ends DreamSuite's own jobs before memory runs out. It never touches your other programs.</p>
+        <figure class="chart">
+          <figcaption class="chart__head"><strong>Memory in use, last 2 hours</strong><span id="mg-now"></span></figcaption>
+          <svg id="mg-chart" viewBox="0 0 400 150" role="img" aria-labelledby="mg-t"><title id="mg-t">Memory in use over the last 2 hours, one reading every 30 seconds, with Memory Guard's lines at 80, 85, 90 and 95 percent</title></svg>
+          <span class="legend mg__legend"><span class="key key--mem"></span>Memory in use <span class="key key--line"></span>Memory Guard's lines</span>
+        </figure>
+        <div class="mg__lists">
+          <div><h4>What Memory Guard did</h4><ol class="mg__list" id="mg-acts"></ol></div>
+          <div><h4>Jobs it watches now</h4><ul class="mg__list" id="mg-jobs"></ul></div>
+        </div>
+        <details class="mg__table"><summary>The last readings as a table</summary>
+          <table><thead><tr><th scope="col">Time</th><th scope="col">Memory in use</th><th scope="col">Physical</th><th scope="col">Commit charge</th></tr></thead><tbody id="mg-rows"></tbody></table>
+        </details>
+        <p class="hint">The lines: at 85% it clears the PC runner's file cache; at 90% it pauses one job at a time and holds new ones; at 95% it ends one; under 80% paused jobs carry on by themselves. Turn it on or off in Security.</p>
+      </section>
       <h3>Each processor core</h3>
       <ol class="cores" id="pc-cores"></ol>
       <h3>Drives</h3>
@@ -460,6 +477,12 @@
             <span class="sub" id="sec-app-up"></span>
             <button type="button" class="ghost" id="sec-app-now" hidden>Install the app update now</button>
           </div>
+          <form class="keys-mail form" id="sec-mg">
+            <p class="tl">In short: Memory Guard pauses or ends DreamSuite's own jobs before this PC runs out of memory. It is on unless you turn it off.</p>
+            <label>2FA Auth Code (only to turn it off)<input id="mg-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <label class="switch"><input type="checkbox" role="switch" id="mg-on" checked> Memory Guard</label>
+            <span class="sub" id="mg-set-say" aria-live="polite"></span>
+          </form>
           <p class="tl">In short: scans run by themselves every 6 hours and never change your files.</p>
           <p class="hint">The app scans by itself two minutes after it starts and every 6 hours. Nothing in a scan changes your files. With Patch itself on, a signed Amazing3D or rules update installs by itself (one you put off with Later stays put off), and a signed update of the app installs when the app is locked or at its next start, so it never closes under your hands.</p>
         </div>

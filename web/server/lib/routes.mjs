@@ -19,6 +19,7 @@ import * as link from './link.mjs';
 import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
 import * as work from './work.mjs';
+import * as health from './health.mjs';
 
 // The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -120,6 +121,12 @@ const COMMANDS = {
   web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
   // Each person reads every job of the last 30 days on their own devices (the Jobs and deploys page).
   web_jobs: async (c, s) => link.history(s),
+  // Memory Guard's Server health chart (lib/health.mjs): the Owner and Admins only (audit_view), as it shows the
+  // server's own memory.
+  web_health: async (c, s) => {
+    roles.need(s, 'audit_view');
+    return health.view();
+  },
   // The Owner and Admins unlink anyone's device (devices_all).
   web_device_unlink_any: async (c, s, a, ctx) => link.unlinkAny(s, a, ctx.ip),
   // People (lib/auth.mjs, lib/roles.mjs): the Owner and Admins list everyone, remove someone or let them back in,
@@ -219,6 +226,7 @@ export const ADMIN = [
   'web_job_cancel',
   'web_jobs',
   'web_audit',
+  'web_health',
 ];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
@@ -282,7 +290,10 @@ async function api(req, res, config, p, ip) {
   // Linked devices are not browsers: no cookie, no Origin; every call but pairing is signed by the device's own key.
   if (p.startsWith('/api/link/')) {
     if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
-    if (p === '/api/link/pair') return http.json(res, 200, await link.pair(config, req, ip, auth.gate, auth.failed));
+    if (p === '/api/link/pair') {
+      health.heavy();
+      return http.json(res, 200, await link.pair(config, req, ip, auth.gate, auth.failed));
+    }
     if (p === '/api/link/sync') return http.json(res, 200, await link.sync(req, ip));
     if (p === '/api/link/unlink') return http.json(res, 200, await link.unlinkSelf(req, ip));
     return http.json(res, 404, { error: 'not found' });
@@ -311,6 +322,9 @@ async function api(req, res, config, p, ip) {
     http.cookie(res, config, r.sid);
     return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf });
   };
+  // Each of these opens an Argon2id vault (64 MiB): they wait while Memory Guard holds heavy work (lib/health.mjs).
+  if (['/api/setup/start', '/api/invite/start', '/api/recover/start', '/api/enrol/confirm', '/api/signin'].includes(p))
+    health.heavy();
   if (p === '/api/setup/start') return http.json(res, 200, await auth.setupStart(config, b, ip));
   if (p === '/api/invite/start') return http.json(res, 200, await auth.inviteStart(config, b, ip));
   if (p === '/api/recover/start') return http.json(res, 200, await auth.recoverStart(config, b, ip));

@@ -865,3 +865,94 @@
 .upd__go:hover:not(:disabled) {
   background: #b5f7ef;
 }
+/* Memory Guard on This machine: the memory line uses the harness pink, the guard's lines the warning and bad inks. */
+.mg {
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(14, 10, 46, 0.7);
+  border: 1px solid var(--edge);
+}
+.mg__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mg__head h3 {
+  margin: 0;
+}
+.mg .pill[data-level='ok'] {
+  color: var(--good);
+}
+.mg .pill[data-level='alert'],
+.mg .pill[data-level='pause'] {
+  color: var(--warn);
+}
+.mg .pill[data-level='stop'],
+.mg .pill[data-level='off'] {
+  color: var(--bad);
+}
+.mg .chart svg {
+  height: 150px;
+}
+.mg .mem {
+  fill: none;
+  stroke: #e8689f;
+  stroke-width: 2;
+}
+.mg .mem-dot {
+  fill: #e8689f;
+  stroke: #1c1450;
+  stroke-width: 2;
+}
+.mg .gl {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.mg .gl--warn {
+  stroke: var(--warn);
+}
+.mg .gl--bad {
+  stroke: var(--bad);
+}
+.mg .gl--good {
+  stroke: var(--good);
+}
+.key--mem {
+  background: #e8689f;
+}
+.key--line {
+  border-top: 2px dashed var(--warn);
+  background: none !important;
+  height: 0 !important;
+}
+.mg__legend {
+  font-size: 12px;
+}
+.mg__lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 16px;
+}
+.mg__lists h4 {
+  margin: 8px 0 4px;
+}
+.mg__table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.mg__table td,
+.mg__table th {
+  text-align: left;
+  padding: 2px 8px 2px 0;
+}
+.mg__list {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow: auto;
+}
+.mg__list li {
+  margin: 2px 0;
+}

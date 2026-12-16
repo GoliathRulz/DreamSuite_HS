@@ -4,7 +4,7 @@ members = [".", "core", "napi"]
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-hs"
-version = "1.4.2"
+version = "1.4.3"
 description = "DreamSuite Harness Studio: the Harness Kit as one secure desktop app"
 edition = "2021"
 rust-version = "1.95"
@@ -74,7 +74,7 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
-# Windows Hello and the Windows account seal for the vault's quick unlock (src/quick.rs). The same windows crate
-# version Tauri already builds with.
+# Windows Hello and the Windows account seal for the vault's quick unlock (src/quick.rs), and Memory Guard's thread
+# pause and commit charge (src/memguard.rs). The same windows crate version Tauri already builds with.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography"] }
+windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading"] }

@@ -542,6 +542,7 @@ pub(crate) async fn crew_run(
     }
     let r = crew::role(&role).ok_or("that is not a crew role")?;
     disk_floor(&app)?;
+    memguard::may_start()?;
     app.state::<VaultState>()
         .lock()
         .map_err(|_| "the vault is busy".to_string())?
@@ -725,7 +726,7 @@ pub(crate) fn crew_job(
             }
         }
         (Some(p), _) => match crew::command(&agent, r.writes, r.minutes, crew::rust_mission(&dir))
-            .and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop))
+            .and_then(|(_, args)| crew::run_job(&dir, p, &args, limit, &stop, memguard::Kind::Agent))
         {
             Ok((crew::Ended::Done(0), out)) => {
                 usage = crew::usage_of(&out);
@@ -754,6 +755,12 @@ pub(crate) fn crew_job(
             Ok((crew::Ended::Stopped, out)) => (
                 "stopped".to_string(),
                 "Stopped by the owner.".to_string(),
+                crew::clean_words(&crew::tail(&out, 60), 8000),
+            ),
+            Ok((crew::Ended::Memory, out)) => (
+                "stopped".to_string(),
+                "Memory Guard ended it: this PC's memory was nearly full. Run it again once memory is lower."
+                    .to_string(),
                 crew::clean_words(&crew::tail(&out, 60), 8000),
             ),
             Err(e) => ("failed".to_string(), e, String::new()),
