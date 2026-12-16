@@ -73,8 +73,8 @@ package and GitHub action; nothing merges by itself.
 ## Licence
 
 Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), the same as RHE and
-Amazing3D. Every bundled part carries an OSI-approved licence, listed in NOTICE, so the app can be signed free through
-SignPath Foundation: see the [code signing policy](docs/CODE-SIGNING-POLICY.md).
+Amazing3D. Every bundled part carries an OSI-approved licence, listed in NOTICE. Windows code signing: in progress; until it
+is done, Windows may show a warning when you install, and every update is checked with DreamSuite's own signature. See the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 
 ## Art
 

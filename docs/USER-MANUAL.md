@@ -180,7 +180,7 @@ version. The **Publish to public** card under Mission Control walks you through 
 repository on GitHub, empty and public (the card's link opens GitHub's form filled in), and let your GitHub token write
 to it. Each time, **Run the checks** shows Passed or Held for: private repository, public repository, proven in private
 (clean main, the same as main on GitHub), full local check (green receipt), open source licence (Apache 2.0, MIT, BSD,
-GPL, LGPL, AGPL, MPL 2.0, ISC or Unlicense, as SignPath Foundation signing needs) and a secrets scan of every file.
+GPL, LGPL, AGPL, MPL 2.0, ISC or Unlicense, so the public release is truly open source) and a secrets scan of every file.
 When all pass, a 2FA Auth Code publishes: the app checks again, backs up, pushes one commit holding that release (the
 private history never leaves) and makes the next major release, v1.0.0, then v2.0.0 and so on. Every push through the
 app also scans the lines it would send for anything key shaped, and holds the push if it finds one.

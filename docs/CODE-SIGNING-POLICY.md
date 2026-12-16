@@ -1,20 +1,20 @@
 # Code signing policy
 
-**In short:** Windows builds of DreamSuite Harness Studio are to be signed through SignPath Foundation, free for open
-source, so Windows Smart App Control and SmartScreen trust them. Only builds made by this repository's GitHub Actions
-from its own source are signed. The app sends nothing to anyone unless a feature listed below needs it.
+**In short:** Windows code signing is in progress. When it is done, only builds made by this repository's GitHub
+Actions from its own source will be signed. The app sends nothing to anyone unless a feature listed below needs it.
 
-**Status:** ready to apply, not signed yet. Until SignPath Foundation accepts the project, builds are unsigned and
-Windows Smart App Control blocks them.
+**Status:** Windows code signing: in progress. Until it is done, Windows may show a warning when you install (choose
+More info, check the name, then Run anyway; the SHA-256 of each installer is in its release notes). Every update is
+checked with DreamSuite's own signature.
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/).
+In detail: every update is signed with the project's own update key (Ed25519), and a post-quantum release
+key (ML-DSA-65) is being added beside it: see [POST-QUANTUM.md](POST-QUANTUM.md).
 
-## What is signed
+## What will be signed
 
 - Only the Windows installer and app built by `.github/workflows/build.yml` in
   [GoliathRulz/DreamSuite_HS](https://github.com/GoliathRulz/DreamSuite_HS), from source in this repository.
-- Every signing request is approved by hand by an approver below. Nothing built on a personal computer is signed.
+- Every signing request will be approved by an approver below. Nothing built on a personal computer is signed.
 - Third-party programs shipped beside the app (the Node.js runtime) keep their own publisher's signature or ship
   unsigned; they are not signed as ours. Their licences are in [NOTICE](../NOTICE).
 - The product name in every signed file is "DreamSuite Harness Studio" and the version is the build's version
@@ -28,7 +28,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 | Reviewer | [GoliathRulz](https://github.com/GoliathRulz): reviews every change before it reaches `main` |
 | Approver (approves each signing) | [GoliathRulz](https://github.com/GoliathRulz) |
 
-Every member uses two-step (multi-factor) sign in on GitHub and SignPath.
+Every member uses two-step (multi-factor) sign in on GitHub and on the signing service, once one is chosen.
 
 ## Privacy
 
