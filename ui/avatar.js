@@ -4,7 +4,7 @@
 // AnalyserNode). Any <img data-sam> on the page follows.
 // Flow: a timer turns her looks; samstage.js and help.js call start and stop around her voice, and tick picks a mouth
 // frame from the sound's level.
-// Works with: ui/samstage.js, ui/help.js, ui/sam/ (the pictures).
+// Works with: ui/samstage.js, ui/help.js, ui/sam3d.js (reads mouth), ui/sam/ (the pictures).
 (function () {
   const LOOKS = ['smirk', 'wink', 'glance', 'visor'];
   const FRAMES = ['rest', 'ee', 'ah', 'wide', 'oo'];
@@ -128,5 +128,7 @@
     },
     start,
     stop,
+    // The mouth she is making now while she talks, or null: her 3D self in the headset follows it (sam3d.js).
+    mouth: () => (talking ? frame : null),
   };
 })();
