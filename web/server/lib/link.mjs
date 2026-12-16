@@ -157,6 +157,22 @@ function raw(req, cap = 64 * 1024) {
   });
 }
 
+// The ML-DSA-65 public key's size in raw bytes (FIPS 204), checked before the add-on is asked.
+const PQ_KEY_BYTES = 1952;
+// True when pq (base64url) is a well-formed ML-DSA-65 public key.
+function pqKeyOk(pq) {
+  return /^[A-Za-z0-9_-]+$/.test(String(pq || '')) && Buffer.from(String(pq), 'base64url').length === PQ_KEY_BYTES;
+}
+// True when sig is pq's ML-DSA-65 signature of text, checked by the core add-on (AWS-LC, the same code as the PC).
+function pqVerify(pq, text, sig) {
+  if (!pqKeyOk(pq) || !/^[A-Za-z0-9_-]+$/.test(String(sig || ''))) return false;
+  try {
+    return core().pqVerify(String(pq), text, String(sig));
+  } catch {
+    return false;
+  }
+}
+
 // EACH PERSON (devices_own): makes a pairing code with a fresh 2FA Auth Code: 8 characters, 10 minutes, one use.
 export async function pairMake(config, s, code, ip) {
   need(s, 'devices_own');
@@ -178,7 +194,10 @@ export async function pair(config, req, ip, gate, failed) {
   const { v } = await raw(req);
   const name = deviceName(v.name);
   const key = publicKey(v.pubkey);
-  if (!verify(key, pairText(v.code, name, config.origin), v.sig)) {
+  const text = pairText(v.code, name, config.origin);
+  // Hybrid: a device that offers a post-quantum key must sign with it too; both signatures must hold.
+  const pq = v.pqkey == null ? null : String(v.pqkey);
+  if (!verify(key, text, v.sig) || (pq !== null && !pqVerify(pq, text, v.pqsig))) {
     await failed('ip:' + ip);
     throw fail(401, 'That pairing was not signed by the device.');
   }
@@ -193,11 +212,12 @@ export async function pair(config, req, ip, gate, failed) {
   }
   const id = crypto.randomBytes(12).toString('hex');
   try {
-    await q('INSERT INTO devices (id, account, name, pubkey) VALUES ($1, $2, $3, $4)', [
+    await q('INSERT INTO devices (id, account, name, pubkey, pqkey) VALUES ($1, $2, $3, $4, $5)', [
       id,
       used[0].made_by,
       name,
       String(v.pubkey),
+      pq,
     ]);
   } catch (e) {
     throw fail(
@@ -220,13 +240,26 @@ async function signed(req, bytes) {
     throw fail(401, 'not signed');
   if (Math.abs(Math.floor(Date.now() / 1000) - Number(at)) > SKEW_S)
     throw fail(401, 'The device clock is more than two minutes off. Set its time automatically.');
-  const r = await q('SELECT pubkey, name, account FROM devices WHERE id = $1 AND unlinked IS NULL', [id]);
+  const r = await q('SELECT pubkey, pqkey, name, account FROM devices WHERE id = $1 AND unlinked IS NULL', [id]);
   if (!r.length) throw fail(401, 'This device is not linked to this Admin.');
   const path = new URL(req.url, 'http://x').pathname;
-  if (!verify(publicKey(r[0].pubkey), signedText(req.method, path, id, seq, at, sha(bytes)), req.headers['x-ds-sig']))
-    throw fail(401, 'not signed');
-  const took = await q('UPDATE devices SET seq = $2 WHERE id = $1 AND seq < $2 RETURNING id', [id, seq]);
+  const text = signedText(req.method, path, id, seq, at, sha(bytes));
+  if (!verify(publicKey(r[0].pubkey), text, req.headers['x-ds-sig'])) throw fail(401, 'not signed');
+  // The post-quantum half. A device with a key on file must sign with it, every call (no way back to Ed25519
+  // alone). A device linked before 1.9 offers its key once, inside a call its Ed25519 key also signed; it is kept
+  // only if its own signature on that call holds, and only while none is on file (one statement, so two cannot race).
+  const offered = req.headers['x-ds-pq-key'] == null ? null : String(req.headers['x-ds-pq-key']);
+  if (r[0].pqkey && offered !== null && offered !== r[0].pqkey) throw fail(401, 'not signed');
+  const pq = r[0].pqkey || offered;
+  if (r[0].pqkey || offered !== null) {
+    if (!pqVerify(pq, text, req.headers['x-ds-sig-pq'])) throw fail(401, 'not signed');
+  }
+  const took = await q(
+    'UPDATE devices SET seq = $2, pqkey = COALESCE(pqkey, $3) WHERE id = $1 AND seq < $2 AND (pqkey IS NULL OR pqkey = $4) RETURNING id',
+    [id, seq, r[0].pqkey ? null : offered, pq],
+  );
   if (!took.length) throw fail(401, 'That call was already used.');
+  if (!r[0].pqkey && offered !== null) await log(r[0].account, 'device post-quantum key added', true, r[0].name, '');
   return { id, name: r[0].name, account: r[0].account };
 }
 
@@ -374,7 +407,7 @@ export async function devices(s) {
   need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q(
-    'SELECT id, name, created, seen, info FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
+    'SELECT id, name, created, seen, info, pqkey IS NOT NULL AS pq FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
     [s.id],
   );
   const jobs = await q(
@@ -394,6 +427,7 @@ export async function devices(s) {
       seen: r.seen,
       online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS,
       info: r.info || {},
+      pq: r.pq,
       version: (r.info && r.info.app) || '',
       vstate: versionState(r.info && r.info.app, admin),
       jobs: jobs
@@ -558,7 +592,7 @@ export async function unlinkAny(s, { id, code }, ip) {
 // seen and the Missions it reports.
 export async function allDevices() {
   const rows = await q(
-    'SELECT id, account, name, created, seen, info FROM devices WHERE unlinked IS NULL ORDER BY created',
+    'SELECT id, account, name, created, seen, info, pqkey IS NOT NULL AS pq FROM devices WHERE unlinked IS NULL ORDER BY created',
   );
   const now = Date.now();
   const admin = adminVersion();
@@ -571,6 +605,7 @@ export async function allDevices() {
     online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS,
     version: (r.info && r.info.app) || '',
     vstate: versionState(r.info && r.info.app, admin),
+    pq: r.pq,
     missions: (r.info && r.info.missions) || [],
   }));
 }

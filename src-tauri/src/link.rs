@@ -1,10 +1,11 @@
 //! SEVERAL DEVICES, ONE ADMIN. This DreamSuite links to the owner's web Admin by dialing
 //! OUT to it: it opens every connection itself and keeps none open to the internet, so nothing can reach into the PC.
 //! Pairing: the owner makes a one-use pairing code on the web Admin's Devices page; here the owner types the Admin's
-//! address, a device name, that code and THIS vault's 2FA Auth Code. The app makes its own Ed25519 signing key (kept in
-//! the vault, as DREAMSUITE_LINK_KEY), sends only the public half, signed, and saves the address and device id in
-//! web-link.json (no secret in it). From then on every call is signed, numbered and time-stamped (web/server/lib/
-//! link.mjs checks all three), and a job the web asks for runs only after this vault takes the 2FA Auth Code the owner
+//! address, a device name, that code and THIS vault's 2FA Auth Code. The app makes its own signing keys from one seed
+//! (kept in the vault, as DREAMSUITE_LINK_KEY): Ed25519 and, beside it, ML-DSA-65 (FIPS 204, post-quantum). It sends
+//! only the public halves, signed, and saves the address and device id in web-link.json (no secret in it). From then on
+//! every call carries both signatures (a hybrid: a forger must break both), numbered and time-stamped
+//! (web/server/lib/link.mjs checks all of it), and a job the web asks for runs only after this vault takes the 2FA Auth Code the owner
 //! typed on the web for this device; the job itself is one of the app's own fixed key actions (keyhand.rs).
 //! Flow: lib.rs link_pair / link_forget / link_status, and link_loop (started at launch) calls sync every time the web
 //! answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results. Who's on what
@@ -408,6 +409,55 @@ pub fn b64(b: &[u8]) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 
+// ===== the post-quantum half: ML-DSA-65 (FIPS 204) beside Ed25519 =====
+/// What the ML-DSA seed is made from, beside the link seed, so the one seed in the vault makes both keys.
+const PQ_LABEL: &[u8] = b"dreamsuite-link-mldsa65/1";
+
+/// The device's ML-DSA-65 key pair, made from the link seed with a label of its own (SHA-256 of label and seed).
+fn pq_pair(seed: &[u8; 32]) -> Result<aws_lc_rs::signature::PqdsaKeyPair, String> {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    h.update(PQ_LABEL);
+    h.update(seed);
+    let s = zeroize::Zeroizing::new(h.finalize().to_vec());
+    aws_lc_rs::signature::PqdsaKeyPair::from_seed(&aws_lc_rs::signature::ML_DSA_65_SIGNING, &s)
+        .map_err(|_| "the post-quantum link key cannot be made".to_string())
+}
+
+/// The device's ML-DSA-65 public key as base64url (1,952 bytes raw).
+pub fn pq_public(seed: &[u8; 32]) -> Result<String, String> {
+    use aws_lc_rs::signature::KeyPair;
+    Ok(b64(pq_pair(seed)?.public_key().as_ref()))
+}
+
+/// Signs text with the device's ML-DSA-65 key and returns the signature as base64url (3,309 bytes raw).
+pub fn pq_sign(seed: &[u8; 32], text: &str) -> Result<String, String> {
+    let k = pq_pair(seed)?;
+    let mut sig = vec![0u8; aws_lc_rs::signature::ML_DSA_65_SIGNING.signature_len()];
+    let n = k
+        .sign(text.as_bytes(), &mut sig)
+        .map_err(|_| "the post-quantum signature failed".to_string())?;
+    sig.truncate(n);
+    Ok(b64(&sig))
+}
+
+/// True when sig (base64url) is pk's (base64url) ML-DSA-65 signature of text; the web Admin checks with this.
+pub fn pq_verify(pk: &str, text: &str, sig: &str) -> bool {
+    use base64::Engine;
+    let d = |x: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(x.trim()).ok();
+    let (Some(pk), Some(sig)) = (d(pk), d(sig)) else {
+        return false;
+    };
+    if pk.len() != aws_lc_rs::signature::ML_DSA_65_SIGNING.public_key_len()
+        || sig.len() != aws_lc_rs::signature::ML_DSA_65_SIGNING.signature_len()
+    {
+        return false;
+    }
+    aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ML_DSA_65, &pk)
+        .verify(text.as_bytes(), &sig)
+        .is_ok()
+}
+
 /// Signs text with the secret key and returns the signature as base64url.
 pub fn sign(sk: &[u8; 64], text: &str) -> String {
     let mut sig = [0u8; 64];
@@ -483,7 +533,11 @@ pub async fn pair(
     seed: &[u8; 32],
 ) -> Result<Paired, String> {
     let (pk, sk) = keys(seed);
-    let body = serde_json::json!({ "code": code, "name": name, "pubkey": b64(&pk), "sig": sign(&sk, &pair_text(code, name, origin)) });
+    let text = pair_text(code, name, origin);
+    let body = serde_json::json!({
+        "code": code, "name": name, "pubkey": b64(&pk), "sig": sign(&sk, &text),
+        "pqkey": pq_public(seed)?, "pqsig": pq_sign(seed, &text)?,
+    });
     let r = c
         .post(format!("{origin}/api/link/pair"))
         .json(&body)
@@ -509,7 +563,9 @@ pub async fn call<T: for<'de> Deserialize<'de>>(
     let bytes = serde_json::to_vec(body).map_err(|e| e.to_string())?;
     cfg.seq = next_seq(cfg.seq);
     let at = now();
-    let sig = sign(&sk, &signed_text("POST", path, &cfg.device, cfg.seq, at, &bytes));
+    let text = signed_text("POST", path, &cfg.device, cfg.seq, at, &bytes);
+    let sig = sign(&sk, &text);
+    let pq = pq_sign(seed, &text)?;
     let r = c
         .post(format!("{}{path}", cfg.origin))
         .header("Content-Type", "application/json")
@@ -517,6 +573,8 @@ pub async fn call<T: for<'de> Deserialize<'de>>(
         .header("X-DS-Seq", cfg.seq.to_string())
         .header("X-DS-At", at.to_string())
         .header("X-DS-Sig", sig)
+        .header("X-DS-Sig-PQ", pq)
+        .header("X-DS-PQ-Key", pq_public(seed)?)
         .body(bytes)
         .send()
         .await
@@ -536,6 +594,38 @@ fn reach(origin: &str, e: &reqwest::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_post_quantum_half_signs_and_checks_and_matches_the_web_vector() {
+        let seed = [7u8; 32];
+        let pk = pq_public(&seed).unwrap();
+        assert_eq!(pk, pq_public(&seed).unwrap(), "the same seed makes the same key");
+        assert_ne!(pk, pq_public(&[8u8; 32]).unwrap());
+        use base64::Engine;
+        let raw = |x: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(x).unwrap().len();
+        assert_eq!(raw(&pk), 1952);
+        let sig = pq_sign(&seed, "a call").unwrap();
+        assert_eq!(raw(&sig), 3309);
+        assert!(pq_verify(&pk, "a call", &sig));
+        assert!(!pq_verify(&pk, "another call", &sig));
+        assert!(!pq_verify(&pq_public(&[8u8; 32]).unwrap(), "a call", &sig));
+        assert!(!pq_verify(&pk, "a call", &sig[..sig.len() - 8]));
+        assert!(!pq_verify("", "a call", &sig) && !pq_verify(&pk, "a call", "not base64!"));
+        // The vector web/test/link-vector.test.mjs checks with the add-on: the key from seed 7 and one signature.
+        let v: serde_json::Value = serde_json::from_str(include_str!("../../web/test/link-vector.pq.json")).unwrap();
+        assert_eq!(v["key"], pk);
+        assert!(pq_verify(&pk, v["text"].as_str().unwrap(), v["sig"].as_str().unwrap()));
+    }
+
+    /// Writes web/test/link-vector.pq.json once: cargo test -p dreamsuite-core write_pq_vector -- --ignored
+    #[test]
+    #[ignore]
+    fn write_pq_vector() {
+        let seed = [7u8; 32];
+        let text = "dreamsuite-link/1\nPOST\n/api/link/sync\n0123456789abcdef01234567\n42\n1800000000\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+        let v = serde_json::json!({ "text": text, "key": pq_public(&seed).unwrap(), "sig": pq_sign(&seed, text).unwrap() });
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/test/link-vector.pq.json"), v.to_string() + "\n").unwrap();
+    }
 
     #[test]
     fn the_signature_matches_the_web_check() {
