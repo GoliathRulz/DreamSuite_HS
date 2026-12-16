@@ -15,6 +15,8 @@ use zeroize::Zeroizing;
 pub const KEY_NAME: &str = "TAURI_SIGNING_PRIVATE_KEY";
 /// The password's secret name to go with KEY_NAME.
 pub const PASS_NAME: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
+/// The secret name for the post-quantum (ML-DSA-65) half of the release key, which a release run signs with.
+pub const PQ_KEY_NAME: &str = "RELEASE_PQ_SIGNING_KEY";
 /// Shortest password taken for the key.
 pub const PASS_MIN: usize = 12;
 
@@ -68,6 +70,59 @@ pub fn generate(password: &str) -> Result<Pair, String> {
     })
 }
 
+/// The post-quantum half of a release key: ML-DSA-65 (FIPS 204) as PEM, the public key as SubjectPublicKeyInfo and the
+/// private key as PKCS#8 (its seed), which Node.js 24 and OpenSSL 3.5 read. The private PEM is not password-encrypted:
+/// it only ever travels sealed to GitHub's secrets key and into the vault, both encrypted.
+pub struct PqPair {
+    pub public_pem: String,
+    pub private_pem: Zeroizing<String>,
+}
+
+/// The first line of every text a Mission's post-quantum release signature covers, so it cannot pass for another.
+pub const PQ_LABEL: &str = "release-mldsa65/1";
+
+/// Writes DER bytes as PEM with the given label, 64 characters a line.
+fn pem(label: &str, der: &[u8]) -> String {
+    let b = base64::engine::general_purpose::STANDARD.encode(der);
+    let mut out = format!("-----BEGIN {label}-----\n");
+    for chunk in b.as_bytes().chunks(64) {
+        out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
+        out.push('\n');
+    }
+    out.push_str(&format!("-----END {label}-----\n"));
+    out
+}
+
+/// Makes an ML-DSA-65 key pair and proves it before handing it over: it signs a test text and checks the signature
+/// with the public key, so a key that does not work never reaches GitHub.
+pub fn generate_pq() -> Result<PqPair, String> {
+    use aws_lc_rs::encoding::AsDer;
+    use aws_lc_rs::signature::{KeyPair, PqdsaKeyPair, UnparsedPublicKey, ML_DSA_65, ML_DSA_65_SIGNING};
+    let kp = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).map_err(|_| "the post-quantum key could not be made")?;
+    let public_der = kp
+        .public_key()
+        .as_der()
+        .map_err(|_| "the post-quantum public key could not be written")?;
+    let private_der = Zeroizing::new(
+        kp.to_pkcs8v1()
+            .map_err(|_| "the post-quantum private key could not be written")?
+            .as_ref()
+            .to_vec(),
+    );
+    let test = format!("{PQ_LABEL}\nkey-test\n");
+    let mut sig = vec![0u8; ML_DSA_65_SIGNING.signature_len()];
+    let n = kp
+        .sign(test.as_bytes(), &mut sig)
+        .map_err(|_| "the post-quantum key could not sign its test")?;
+    UnparsedPublicKey::new(&ML_DSA_65, public_der.as_ref())
+        .verify(test.as_bytes(), &sig[..n])
+        .map_err(|_| "the post-quantum key failed its own test")?;
+    Ok(PqPair {
+        public_pem: pem("PUBLIC KEY", public_der.as_ref()),
+        private_pem: Zeroizing::new(pem("PRIVATE KEY", &private_der)),
+    })
+}
+
 /// Seals a secret's value to a repository's public secrets key (base64, from GitHub), as base64 for the API.
 pub fn seal(repo_key_b64: &str, value: &[u8]) -> Result<String, String> {
     let b = base64::engine::general_purpose::STANDARD;
@@ -87,6 +142,21 @@ pub fn seal(repo_key_b64: &str, value: &[u8]) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_made_post_quantum_key_is_pem_and_proves_itself() {
+        let p = generate_pq().unwrap();
+        assert!(p.public_pem.starts_with("-----BEGIN PUBLIC KEY-----\n"));
+        assert!(p.private_pem.starts_with("-----BEGIN PRIVATE KEY-----\n"));
+        assert!(p.public_pem.lines().all(|l| l.len() <= 64 || l.starts_with("-----")));
+        assert!(crate::relkey::public_from_pem(&p.public_pem).is_ok());
+        let q = generate_pq().unwrap();
+        assert_ne!(p.public_pem, q.public_pem);
+        if let Ok(dir) = std::env::var("DS_PQ_KEY_OUT") {
+            std::fs::write(format!("{dir}/pub.pem"), &p.public_pem).unwrap();
+            std::fs::write(format!("{dir}/priv.pem"), p.private_pem.as_str()).unwrap();
+        }
+    }
 
     #[test]
     fn a_made_key_signs_what_the_updater_accepts_and_needs_its_password() {

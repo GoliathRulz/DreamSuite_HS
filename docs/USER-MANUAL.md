@@ -206,7 +206,10 @@ may manage its secrets (**Open token settings**, edit the token, add the public 
 Repository permissions, Secrets: Read and write, save). Then a password of 12 or more characters, twice, and your 2FA
 Auth Code: **Make the key and add it to GitHub**. The app makes the key the same way as Tauri's own signer (minisign
 0.10.0, the version tauri-cli 2.13 locks), seals it to the repository's secrets key and adds `TAURI_SIGNING_PRIVATE_KEY`
-and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy of both in the vault. The private key is
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy of both in the vault. It also makes a
+post-quantum key (ML-DSA-65, FIPS 204), proves it signs and checks before sending it, adds it as
+`RELEASE_PQ_SIGNING_KEY` with a vault copy, and writes its public half to `keys/release-mldsa65.pub.pem`: commit that
+file, and each release carries a second signature (`.mldsa`), checked against it before anything is published. The private key is
 never on the clipboard or the screen, and a secret already there is never replaced. Then: **Copy the public key** for
 your app's `tauri.conf.json` (`plugins.updater.pubkey`; the Mission keeps it in `.harness/signing-key.pub`), and make a
 backup on Data.

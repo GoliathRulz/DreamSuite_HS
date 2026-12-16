@@ -527,6 +527,7 @@
     if (!$('sk-pn').value) $('sk-pn').value = k.pass_name;
     $('sk-done').hidden = !k.pubkey;
     $('sk-pub').textContent = k.pubkey || '';
+    $('sk-pq').hidden = !k.pq_pubkey;
   }
   // Hooks up the signing key section of the Publish card.
   function wireSigning() {

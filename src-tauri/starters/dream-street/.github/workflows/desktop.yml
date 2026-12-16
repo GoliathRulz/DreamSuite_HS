@@ -78,12 +78,19 @@ jobs:
           sparse-checkout: |
             src-tauri/tauri.conf.json
             docs/briefings/next.md
+            keys
           sparse-checkout-cone-mode: false
+      # The post-quantum signature needs Node.js 24 or newer (ML-DSA in OpenSSL 3.5).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
+        with:
+          node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (node24)
         with:
           name: dream-street-windows
           path: out
       - name: Publish the prerelease and the update feed
+        env:
+          PQ_KEY: ${{ secrets.RELEASE_PQ_SIGNING_KEY }}
         run: |
           set -euo pipefail
           base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
@@ -93,6 +100,14 @@ jobs:
           asset="out/{{ID}}_${version}_x64-setup.exe"
           mv "$exe" "$asset"
           mv "${exe}.sig" "${asset}.sig"
+          # A second, post-quantum signature (ML-DSA-65) when the Mission has the key (DreamSuite's signing key card
+          # makes both), checked against keys/release-mldsa65.pub.pem before anything is published.
+          extra=""
+          if [ -n "$PQ_KEY" ] || [ -f keys/release-mldsa65.pub.pem ]; then
+            if [ -z "$PQ_KEY" ] || [ ! -f keys/release-mldsa65.pub.pem ]; then echo "::error::The post-quantum key needs both the RELEASE_PQ_SIGNING_KEY secret and keys/release-mldsa65.pub.pem committed."; exit 1; fi
+            node -e "const c=require('crypto'),fs=require('fs'),path=require('path');const f=process.argv[1];const t=Buffer.from('release-mldsa65/1\\n'+path.basename(f)+'\\n'+c.createHash('sha256').update(fs.readFileSync(f)).digest('hex')+'\\n');const s=c.sign(null,t,c.createPrivateKey(process.env.PQ_KEY));if(!c.verify(null,t,c.createPublicKey(fs.readFileSync('keys/release-mldsa65.pub.pem','utf8')),s)){console.error('the post-quantum signature does not match keys/release-mldsa65.pub.pem');process.exit(1)}fs.writeFileSync(f+'.mldsa',s.toString('base64url')+'\\n')" "$asset"
+            extra="${asset}.mldsa"
+          fi
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           {
@@ -108,7 +123,7 @@ jobs:
             echo
             echo "Windows SmartScreen may warn because test builds are not code signed yet: choose More info, check the name, then Run anyway. Updates are signed: the app refuses any update its built-in key did not sign."
           } > notes.md
-          gh release create "$tag" "$asset" "${asset}.sig" --prerelease --target "$GITHUB_SHA" --title "{{NAME}} ${version}" --notes-file notes.md
+          gh release create "$tag" "$asset" "${asset}.sig" ${extra:+"$extra"} --prerelease --target "$GITHUB_SHA" --title "{{NAME}} ${version}" --notes-file notes.md
           url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/$(basename "$asset")"
           node -e "const fs=require('fs');fs.writeFileSync('out/latest.json',JSON.stringify({version:process.argv[1],notes:'{{NAME}} '+process.argv[1],pub_date:new Date().toISOString(),platforms:{'windows-x86_64':{signature:fs.readFileSync(process.argv[3],'utf8').trim(),url:process.argv[2]}}},null,2))" "$version" "$url" "${asset}.sig"
           if ! gh release view updater >/dev/null 2>&1; then

@@ -448,6 +448,7 @@ pub(crate) struct SigningStatus {
     offered: bool,
     public: Option<String>,
     pubkey: Option<String>,
+    pq_pubkey: Option<String>,
     key_name: String,
     pass_name: String,
     note: String,
@@ -461,6 +462,15 @@ pub(crate) fn signing_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String
     )
 }
 
+/// Where the post-quantum public key is kept in the Mission, to be committed: the release run checks each signature
+/// against it before publishing.
+pub(crate) fn signing_pq_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    under_no_link(
+        &workspace::Workspace::open(&chosen_root(app)?)?.project()?,
+        &["keys", "release-mldsa65.pub.pem"],
+    )
+}
+
 /// Whether the boarded Mission can have a signing key made (only one headed for a public repository) and its public
 /// key if one was made. No argument; read only.
 #[tauri::command]
@@ -471,19 +481,26 @@ pub(crate) fn signing_key_status(app: tauri::AppHandle) -> Result<SigningStatus,
         .and_then(|f| std::fs::read_to_string(f).ok())
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty() && t.len() < 4096);
+    let pq_pubkey = signing_pq_pub_file(&app)
+        .ok()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .filter(|t| t.starts_with("-----BEGIN PUBLIC KEY-----") && t.len() < 8192);
     Ok(SigningStatus {
         offered: p.offered,
         public: p.public,
         pubkey,
+        pq_pubkey,
         key_name: signkey::KEY_NAME.into(),
         pass_name: signkey::PASS_NAME.into(),
         note: if p.offered { String::new() } else { p.note },
     })
 }
 
-/// Makes a signing key for the Mission's public repository and puts it there as two GitHub Actions secrets, sealed to
-/// the repository's own key, after a fresh 2FA Auth Code. Refuses to replace a secret that already exists. Keeps a copy
-/// in the vault and the public key in the Mission's .harness/signing-key.pub.
+/// Makes a signing key for the Mission's public repository and puts it there as GitHub Actions secrets, sealed to the
+/// repository's own key, after a fresh 2FA Auth Code: the updater's Ed25519 key and its password, and the post-quantum
+/// ML-DSA-65 key (RELEASE_PQ_SIGNING_KEY) for a second signature on each release. Refuses to replace a secret that
+/// already exists. Keeps a copy of each in the vault, the Ed25519 public key in .harness/signing-key.pub and the
+/// ML-DSA one in keys/release-mldsa65.pub.pem (to commit: the release run checks against it).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 pub(crate) async fn signing_key_make(
@@ -521,7 +538,11 @@ pub(crate) async fn signing_key_make(
         ));
     }
     let perm = "Your GITHUB_TOKEN cannot manage this repository's secrets. Press Open token settings, edit the token, add the public repository under Repository access, set Repository permissions, Secrets, to Read and write, save, then try again.";
-    for n in [&key_name, &pass_name] {
+    let pq_name = signkey::PQ_KEY_NAME.to_string();
+    if key_name == pq_name || pass_name == pq_name {
+        return Err(format!("{pq_name} is kept for the post-quantum key: pick other names."));
+    }
+    for n in [&key_name, &pass_name, &pq_name] {
         let (st, _) = runner_api(
             &app,
             reqwest::Method::GET,
@@ -558,7 +579,14 @@ pub(crate) async fn signing_key_make(
     let pair = tauri::async_runtime::spawn_blocking(move || signkey::generate(&pw))
         .await
         .map_err(|e| format!("the key maker stopped: {e}"))??;
-    for (n, val) in [(&key_name, pair.private.as_bytes()), (&pass_name, password.as_bytes())] {
+    let pq = tauri::async_runtime::spawn_blocking(signkey::generate_pq)
+        .await
+        .map_err(|e| format!("the key maker stopped: {e}"))??;
+    for (n, val) in [
+        (&key_name, pair.private.as_bytes()),
+        (&pass_name, password.as_bytes()),
+        (&pq_name, pq.private_pem.as_bytes()),
+    ] {
         let body = serde_json::json!({ "encrypted_value": signkey::seal(&repo_key, val)?, "key_id": key_id });
         let (st, _) = runner_api(
             &app,
@@ -575,11 +603,13 @@ pub(crate) async fn signing_key_make(
         }
     }
     // A copy in the vault (encrypted there too), so the key is never only on GitHub, where it cannot be read back.
-    let (kn, pn, sk_copy, pw_copy) = (
+    let (kn, pn, sk_copy, pw_copy, qn, pq_copy) = (
         key_name.clone(),
         pass_name.clone(),
         pair.private.clone(),
         password.clone(),
+        pq_name.clone(),
+        pq.private_pem.clone(),
     );
     let kept = app
         .state::<VaultState>()
@@ -587,7 +617,8 @@ pub(crate) async fn signing_key_make(
         .map_err(|_| "the vault is busy".to_string())
         .and_then(|mut v| {
             v.put_made(&kn, &sk_copy)?;
-            v.put_made(&pn, &pw_copy)
+            v.put_made(&pn, &pw_copy)?;
+            v.put_made(&qn, &pq_copy)
         });
     let f = signing_pub_file(&app)?;
     if let Some(d) = f.parent() {
@@ -595,16 +626,22 @@ pub(crate) async fn signing_key_make(
     }
     std::fs::write(&f, format!("{}\n", pair.public))
         .map_err(|e| format!("the public key could not be saved in the Mission: {e}"))?;
+    let fq = signing_pq_pub_file(&app)?;
+    if let Some(d) = fq.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    std::fs::write(&fq, &pq.public_pem)
+        .map_err(|e| format!("the post-quantum public key could not be saved in the Mission: {e}"))?;
     key_log(
         &app,
         "the owner",
         "signing_key",
         "done",
-        &format!("{key_name} and {pass_name} added to {public}"),
+        &format!("{key_name}, {pass_name} and {pq_name} added to {public}"),
     );
     Ok(match kept {
-        Ok(()) => format!("Done. {public} has {key_name} and {pass_name}, and your vault keeps a copy of both."),
-        Err(e) => format!("Done on GitHub: {public} has {key_name} and {pass_name}. The vault copy was not kept ({e}): make a vault backup's recovery sheet before you rely on it."),
+        Ok(()) => format!("Done. {public} has {key_name}, {pass_name} and {pq_name}, and your vault keeps a copy of each. Commit keys/release-mldsa65.pub.pem: each release is checked against it."),
+        Err(e) => format!("Done on GitHub: {public} has {key_name}, {pass_name} and {pq_name}. The vault copy was not kept ({e}): make a vault backup's recovery sheet before you rely on it."),
     })
 }
 

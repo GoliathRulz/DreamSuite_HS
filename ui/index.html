@@ -236,6 +236,7 @@
                 <div class="row"><button type="button" class="ghost" id="sk-copy">Copy the public key</button><button type="button" class="ghost" id="sk-secrets">Open the secrets page</button></div>
                 <ol class="pub__how">
                   <li><b>Next, your app:</b> the public key goes in the app's <code>tauri.conf.json</code> under <code>plugins.updater.pubkey</code>. Ask your agent: "put the key from .harness/signing-key.pub in tauri.conf.json".</li>
+                  <li id="sk-pq"><b>Post-quantum too:</b> the card also made an ML-DSA-65 key (<code>RELEASE_PQ_SIGNING_KEY</code> on GitHub, a copy in your vault). Commit <code>keys/release-mldsa65.pub.pem</code>: each release gets a second signature, checked against that file before it is published.</li>
                   <li><b>Next, a backup:</b> on <button type="button" class="link" data-goto="data">Data</button>, make a backup so the vault's copy of the key is safe too. A key lost is a key that can never sign an update again.</li>
                 </ol>
               </div>
