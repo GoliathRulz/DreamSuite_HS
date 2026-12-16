@@ -6,7 +6,7 @@
 //! wrong tries) exactly as on desktop.
 //! Works with: src-tauri/core (dreamsuite-core), web/server (the Node.js server), docs/WEB-EDITION.md.
 
-use dreamsuite_core::{manifest, missions, stack, vault, workspace};
+use dreamsuite_core::{manifest, missions, security, stack, vault, workspace};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use std::path::PathBuf;
@@ -25,6 +25,16 @@ fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> {
 #[napi]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// The kinds of key found in a text, line by line, never the text itself: the same scanner as Security's scan and
+/// Publish to public. Team chat refuses a message with any.
+#[napi]
+pub fn secret_kinds(text: String) -> Vec<String> {
+    let mut out: Vec<String> = text.lines().flat_map(|l| security::shapes_in(l, &[])).collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Checks a new passphrase by the desktop rules (12 to 256 keyboard characters); the error says what is wrong.

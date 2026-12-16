@@ -1263,3 +1263,118 @@ textarea:focus-visible,
   text-align: left;
   padding: 2px 8px 2px 0;
 }
+/* Team chat: the list of chats beside the open chat (stacked on a phone), messages as a log with yours on the
+   right, and the in-page Report question. */
+.grid.chat {
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);
+}
+@media (max-width: 760px) {
+  .grid.chat {
+    grid-template-columns: 1fr;
+  }
+}
+.clist,
+.cmsgs {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.clist__b {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: rgba(8, 5, 30, 0.6);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font-weight: 400;
+}
+.clist__b.on {
+  border-color: var(--teal);
+}
+.clist__b .what {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.clist__b .count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #08111a;
+  font-weight: 700;
+}
+.cscroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+.cmsg {
+  max-width: 85%;
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.cmsg.mine {
+  justify-self: end;
+  border-color: rgba(143, 240, 228, 0.45);
+}
+.cmsg__h,
+.cmsg__t,
+.cmsg__ask {
+  margin: 0 0 4px;
+}
+.cmsg__t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cmsg__ask {
+  color: var(--warn);
+}
+fieldset {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 0;
+}
+label.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+label.inline input[type='radio'] {
+  min-height: 0;
+  padding: 0;
+}
+.checks {
+  display: grid;
+  gap: 2px;
+}
+.rules {
+  max-height: 50vh;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+.rules p {
+  margin: 0 0 10px;
+}
+/* The Chat link's unread badge in the top bar. */
+.nav a .count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #08111a;
+  font-weight: 700;
+  font-size: 12px;
+}
+/* The chat's writing box uses the room's full width. */
+#c-send {
+  max-width: none;
+}

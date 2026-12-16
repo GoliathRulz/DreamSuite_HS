@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- rules.html - the Rules of Behavior: everyone reads and accepts the current version before using the Admin suite, and again whenever it changes. The Owner also sees who has accepted, and can change the text with a fresh 2FA Auth Code.
+     Flow: rules.js asks web_rules; I accept calls web_rules_accept, then goes on to Home; the Owner's part calls web_rules_accepts and web_rules_set.
+     Works with: web/public/rules.js, shell.js, websam.js, admin.css, web/server/lib/rules.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/rules.js" defer></script>
+  <title>DreamSuite Admin suite: Rules of Behavior</title>
+</head>
+<body data-page="rules">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Rules of Behavior</h1>
+      <p>Everyone on this Admin reads and accepts these rules before anything else, and again whenever they change.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel gap" id="r-text-p" aria-labelledby="r-text-t">
+      <h2 id="r-text-t">The rules <span class="count" id="r-ver"></span></h2>
+      <div class="rules" id="r-text" role="region" aria-label="The rules text" tabindex="0"></div>
+      <p class="ok" id="r-done" role="status" hidden></p>
+      <form id="r-accept" class="stack">
+        <label class="inline"><input type="checkbox" id="r-read" required> I have read the Rules of Behavior and I will follow them.</label>
+        <button type="submit">I accept</button>
+      </form>
+    </section>
+    <section class="panel gap" id="r-owner" aria-labelledby="r-owner-t" hidden>
+      <h2 id="r-owner-t">Who has accepted</h2>
+      <table class="htable"><thead><tr><th scope="col">Person</th><th scope="col">Version accepted</th><th scope="col">When</th></tr></thead><tbody id="r-who"></tbody></table>
+      <details><summary>Change the rules</summary>
+        <p class="hint">Saving makes a new version: everyone, you included, reads and accepts it again. Every version is kept.</p>
+        <form id="r-set" class="stack">
+          <label>The rules<textarea id="r-body" rows="16" maxlength="20000"></textarea></label>
+          <label>2FA Auth Code<input id="r-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"></label>
+          <button type="submit">Save a new version</button>
+        </form>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

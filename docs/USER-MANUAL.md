@@ -653,6 +653,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Missions | The projects you are on, with their people and devices; Owner and Admins make and archive them, a Mission lead manages who is on theirs |
 | Who's on what | Every piece of work on a Mission by stage: Development (on a PC, in a branch), Pre-production (on the private GitHub main), Production (live); who owns it, what its PC reports, handoffs waiting |
 | Reports | Who's on what for every Mission you see, ready to print or save as PDF |
+| Chat | Talk with one person, a group you pick or everyone on a Mission; text only (no code, keys or personal data), every message deleted for good after 7 days; Report hides a message until the Owner or an Admin looks at it |
 | Mission brief | Each Mission's full description, every version kept; agents read it as context and can only suggest changes a person accepts |
 | People | Owner and Admins: invite someone for a role, change roles, remove someone or let them back in, the inventory (devices, Missions, last sign-in), the role switches, cancel open invites, and the audit log |
 | Help | All of Help: the Admin suite's sections first, then this manual, the training course and the PC guides, with search, Ask Samantha, Play lesson, Show me and the architecture picture |
@@ -666,6 +667,8 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
   latest commit), then each PC with its Update button.
 - **Roles:** Owner, Admin, Mission lead, Power user, Viewer and Client. You see only the pages your role allows. Account
   data (people, the inventory, roles, the audit log) stays with the Owner and Admins; no switch can open it to the other roles.
+- **Rules of Behavior:** everyone reads and accepts them before anything else, and again when the Owner changes them.
+  The link is at the bottom of every page.
 - **Lost your authenticator app?** On the sign-in page, use your passphrase and one recovery code to set up a new one.
 - **Signed out after 30 quiet minutes,** with a warning and Stay signed in two minutes before. **Motion on/off** in the top bar stills the sky and the robot. Every page is tested against Section 508 (WCAG 2.0 AA).
 - **Admin only or Full:** the site shows only the Admin suite unless the server's `DREAMSUITE_MODE` is set to `full`,

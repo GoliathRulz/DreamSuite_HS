@@ -1,6 +1,7 @@
 // bridge.js - the web edition's stand-in for the desktop window's command bridge (window.__TAURI__): the app's own
 // pages call invoke(command, args) as on desktop, and this sends it to the server's /api/invoke/<command> with the
-// session's CSRF token. A page opened without a session goes to the sign-in page. DS_WEB.poll sends a background
+// session's CSRF token. A page opened without a session goes to the sign-in page, and one whose person has not yet
+// accepted the Rules of Behavior goes to the Rules page. DS_WEB.poll sends a background
 // refresh, which does not keep a quiet session open; DS_WEB.touched() is when the person last reached the server.
 // Events (live progress) are not sent to the browser yet, so listen() answers with a no-op (docs/WEB-EDITION.md, "What
 // works today").
@@ -42,6 +43,10 @@
         const j = await r.json().catch(() => ({}));
         if (r.status === 401) {
           location.replace('/web/start.html');
+        }
+        // The Rules of Behavior come first: until they are accepted, every page moves to the Rules page.
+        if (r.status === 403 && j.rules && !/\/web\/rules\.html$/.test(location.pathname)) {
+          location.replace('/web/rules.html');
         }
         if (!r.ok) throw j.error || 'The server answered ' + r.status + '.';
         return j.value;

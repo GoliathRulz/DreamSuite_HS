@@ -20,6 +20,8 @@ import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
 import * as work from './work.mjs';
 import * as health from './health.mjs';
+import * as rules from './rules.mjs';
+import * as chat from './chat.mjs';
 
 // The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -121,6 +123,24 @@ const COMMANDS = {
   web_job_cancel: async (c, s, a, ctx) => link.cancel(s, a, ctx.ip),
   // Each person reads every job of the last 30 days on their own devices (the Jobs and deploys page).
   web_jobs: async (c, s) => link.history(s),
+  // Rules of Behavior (lib/rules.mjs): everyone reads and accepts the current version before anything else; the Owner
+  // changes the text with a fresh code and sees who has accepted.
+  web_rules: async (c, s) => rules.view(s),
+  web_rules_accept: async (c, s, a, ctx) => rules.accept(s, a, ctx.ip),
+  web_rules_set: async (c, s, a, ctx) => rules.set(s, a, ctx.ip),
+  web_rules_accepts: async (c, s) => rules.accepts(s),
+  // Team chat (lib/chat.mjs): direct, group and Mission chats, text only, guarded, sealed and gone after 7 days.
+  web_chats: async (c, s) => chat.list(s),
+  web_chat_unread: async (c, s) => chat.unread(s),
+  web_chat_open: async (c, s, a) => chat.read(s, a),
+  web_chat_send: async (c, s, a, ctx) => chat.send(s, a, ctx.ip),
+  web_chat_people: async (c, s) => chat.people(s),
+  web_chat_direct: async (c, s, a, ctx) => chat.direct(s, a, ctx.ip),
+  web_chat_group: async (c, s, a, ctx) => chat.group(s, a, ctx.ip),
+  web_chat_leave: async (c, s, a, ctx) => chat.leave(s, a, ctx.ip),
+  web_chat_report: async (c, s, a, ctx) => chat.report(s, a, ctx.ip),
+  web_chat_reports: async (c, s) => chat.reports(s),
+  web_chat_review: async (c, s, a, ctx) => chat.review(s, a, ctx.ip),
   // Memory Guard's Server health chart (lib/health.mjs): the Owner and Admins only (audit_view), as it shows the
   // server's own memory.
   web_health: async (c, s) => {
@@ -227,6 +247,21 @@ export const ADMIN = [
   'web_jobs',
   'web_audit',
   'web_health',
+  'web_rules',
+  'web_rules_accept',
+  'web_rules_set',
+  'web_rules_accepts',
+  'web_chats',
+  'web_chat_unread',
+  'web_chat_open',
+  'web_chat_send',
+  'web_chat_people',
+  'web_chat_direct',
+  'web_chat_group',
+  'web_chat_leave',
+  'web_chat_report',
+  'web_chat_reports',
+  'web_chat_review',
 ];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
@@ -351,8 +386,10 @@ async function api(req, res, config, p, ip) {
           : m[1] + ' runs on your PC, not in the web Admin.',
     });
   try {
+    await rules.gate(s, m[1]);
     return http.json(res, 200, { value: (await fn(config, s, b, { req, res, sid, ip })) ?? null });
   } catch (e) {
+    if (e.rules) return http.json(res, 403, { error: e.message, rules: true });
     if (e.status) throw e;
     return http.json(res, 400, { error: e.message });
   }
