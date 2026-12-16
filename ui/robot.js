@@ -98,7 +98,9 @@
     }
     const box = document.createElement('div');
     box.className = 'botvisit';
-    box.setAttribute('role', 'status');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'The helper robot');
+    if (window.Narrate) window.Narrate.alert(text);
     const f = figure(o.from || 'wave', 96);
     const say = document.createElement('p');
     say.className = 'botvisit__say';

@@ -30,6 +30,8 @@
   <script src="waiting.js" defer></script>
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
+  <script src="views.js" defer></script>
+  <script src="narrate.js" defer></script>
   <script src="app.js" defer></script>
   <script src="app-rules.js" defer></script>
   <script src="app-line.js" defer></script>
@@ -1360,6 +1362,20 @@
             <label class="slider">Volume <input type="range" id="set-bot-vol" min="0" max="100" step="5" value="35"></label>
             <div class="row"><button type="button" class="ghost" id="bot-try">Hear him</button></div>
             <p class="hint">Made in the app from plain sound waves each time he speaks; no recording, nothing leaves the computer. Off: he still shows up, quietly.</p>
+          </div>
+          <div class="card form" id="narr">
+            <img class="set-pic set-pic--bot" src="sam/smirk-rest.webp" alt="" width="104" height="104">
+            <h3>Samantha talks to me</h3>
+            <fieldset class="narr">
+              <legend>How much she says by herself</legend>
+              <label><input type="radio" name="narr" value="off" checked> Off: only when I ask (Help, lessons, walks)</label>
+              <label><input type="radio" name="narr" value="alerts"> Alerts only: what needs me</label>
+              <label><input type="radio" name="narr" value="where"> Alerts and where I am: also each screen's name</label>
+              <label><input type="radio" name="narr" value="guide"> Guide me: also each screen's tip</label>
+            </fieldset>
+            <div class="row"><button type="button" class="ghost" id="narr-hear">Hear her</button></div>
+            <p class="hint" id="narr-say" role="status"></p>
+            <p class="hint">Her recorded voice, offline; lines with your own data need the optional speech engine, or she stays quiet. A screen reader hears every alert at any level. Her voice button in her chat mutes her everywhere.</p>
           </div>
           </div>
         </div>

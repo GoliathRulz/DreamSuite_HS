@@ -1,5 +1,6 @@
 /* Samantha, the help guide. A glass panel with an aurora edge, her portrait and a breathing light; still under
-   reduced motion. Words sit on solid colour for contrast; every size is 13px or more. */
+   reduced motion. Words sit on solid colour for contrast; every size is 13px or more. Also her Settings card,
+   Samantha talks to me (narrate.js). */
 .sr {
   position: absolute;
   width: 1px;
@@ -306,4 +307,24 @@ img[data-sam].sam-fade {
 .sam__cocky {
   font-style: italic;
   color: #f0d8ff;
+}
+
+/* Samantha talks to me: the four levels, one per line, each a full-size target. */
+.narr {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.narr legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.narr label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
 }

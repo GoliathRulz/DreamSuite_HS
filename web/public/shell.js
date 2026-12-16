@@ -199,10 +199,18 @@
     if (pageId() === 'rules') return;
     const badge = el('span', 'count');
     badge.hidden = true;
+    let seen = null;
     a.append(' ', badge);
     const look = async () => {
       try {
         const n = Number(await window.DS_WEB.poll(cmd)) || 0;
+        // A count that went up is news: the screen reader hears the count, Samantha says her recorded line for it.
+        const N = window.Narrate;
+        if (seen != null && n > seen && N) {
+          N.alert(cmd === 'web_chat_unread' ? N.LINES.chat : N.LINES.waiting, { shown: true });
+          N.announce(name + ': ' + n + ' ' + what + '.');
+        }
+        seen = n;
         badge.textContent = String(n);
         badge.hidden = !n;
         a.setAttribute('aria-label', n ? name + ', ' + n + ' ' + what : name);

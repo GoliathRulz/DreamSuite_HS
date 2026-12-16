@@ -71,6 +71,22 @@ const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {}).flatMap((
 const walksBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'walks.js'), 'utf8'), walksBox);
 const WALK_LINES = Object.values(walksBox.window.DS_SCREEN_WALKS || {}).flatMap((t) => t.stops.map((s) => s.sam));
+// Her narration (ui/narrate.js, Samantha talks to me): each screen's title and tip (ui/views.js), her fixed alert
+// lines, and the helper robot's fixed lines, which she reads out on Alerts only and up.
+const viewsBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'views.js'), 'utf8'), viewsBox);
+const VIEW_LINES = Object.values(viewsBox.window.DS_VIEWS || {}).flatMap((v) => [v[0], v[3]]);
+const narrBox = { window: {}, document: { addEventListener: () => {} } };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'narrate.js'), 'utf8'), narrBox);
+const NARR_LINES = Object.values(narrBox.window.Narrate.LINES);
+const BOT_LINES = fs
+  .readdirSync(path.join(ROOT, 'ui'))
+  .filter((f) => f.endsWith('.js'))
+  .flatMap((f) => [
+    ...fs.readFileSync(path.join(ROOT, 'ui', f), 'utf8').matchAll(/Bot\.come\(\s*'[a-z-]+',\s*'((?:[^'\\]|\\.)*)'/g),
+  ])
+  .map((m) => m[1].replace(/\\'/g, "'"))
+  .filter((t) => /[.!?]$/.test(t));
 // Each lesson step as Samantha reads it (ui/help-pack.js joins a step's paragraphs around its command boxes), cut into
 // sentences the same way her lessons cut them, so a sentence that runs across a command box still has its clip.
 const packBox = { window: {} };
@@ -84,6 +100,10 @@ export const PHRASES = [
   ...TOUR_LINES,
   ...WEB_TOUR_LINES,
   ...WALK_LINES,
+  ...VIEW_LINES,
+  ...Object.values(webBox.window.DS_WEB_TOURS || {}).map((t) => t.title),
+  ...NARR_LINES,
+  ...BOT_LINES,
   ...STEP_LINES,
   ...PERSONA.hello,
   ...(PERSONA.catchup || []),
