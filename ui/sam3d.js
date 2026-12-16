@@ -30,7 +30,8 @@ const MOUTHS = {
   wide: { viseme_aa: 0.9 },
   oo: { viseme_U: 0.5, kiss: 0.5 },
 };
-const TALKING = ['present', 'confident', 'book', 'present', 'tip']; // the moves she turns through while she talks
+// The moves she turns through while she talks. Not tip: there the hand on her hip sinks into her coat.
+const TALKING = ['present', 'confident', 'book'];
 
 // Turns the pack's base64 numbers back into bytes.
 function bytes() {
