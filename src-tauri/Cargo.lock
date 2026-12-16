@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-core"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1150,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-hs"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-napi"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "dreamsuite-core",
  "image",

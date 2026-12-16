@@ -1,6 +1,6 @@
 {
   "name": "dreamsuite-web",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "DreamSuite Harness Studio, web edition: the server you install on your own machine",
   "license": "Apache-2.0",
