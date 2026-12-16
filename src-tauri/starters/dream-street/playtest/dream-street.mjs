@@ -1,12 +1,13 @@
-// playtest/dream-street.mjs - The play tester's harness for {{NAME}} (the kit's play tester, harness/playtest/README.md).
-// It plays the game like the kit's explorer does (every screen, every control) and reads the game's own numbers for
-// the Play tester charts: the level, the score, what is found, what is left and the misses. It only reads them
-// (window.dreamStreet, a copy the game keeps for this), never writes the game's state.
+// playtest/dream-street.mjs - The play tester's harness for {{NAME}} (the kit's play tester,
+// harness/playtest/README.md). It plays the game like the kit's explorer does (every screen, every control) and reads
+// the game's own numbers for the Play tester charts: the level, the score, what is found, what is left and the misses.
+// It only reads them (window.dreamStreet, a copy the game keeps for this), never writes the game's state.
 // Flow: `npm run playtest:game` -> the kit's play.mjs loads this file; observe() reads the numbers each tick and
 // metrics() hands them to the charts.
 // Works with: harness/playtest/explorer.mjs (the kit), src/game.js (keeps window.dreamStreet), adaptive.config.mjs.
 import { Explorer } from '../harness/playtest/explorer.mjs';
 
+// The numbers a play test reads from the game.
 const NUMBERS = ['level', 'score', 'found', 'left', 'misses'];
 
 // Dream Street's harness: the kit's explorer, plus the game's own numbers.

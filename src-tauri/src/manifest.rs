@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// The file in the kit folder that names the kit's source release.
 pub const SOURCE_FILE: &str = "KIT-SOURCE.json";
 
 #[derive(Deserialize, Debug, Clone)]
@@ -304,8 +305,8 @@ mod tests {
     /// the help changes, the clips are behind: this fails until the tool is run again, so she never reads old words.
     #[test]
     fn samantha_voice_matches_the_help_page() {
-        // Hashed with LF line ends, as tools/samantha-voice.mjs does: a Windows checkout turns them into CRLF (build
-        // run 23, 2026-12-11, failed only on that).
+        // Hashed with LF line ends, as tools/samantha-voice.mjs does: a Windows checkout turns them into CRLF, and a
+        // build once failed only on that.
         let help = String::from_utf8_lossy(include_bytes!("../../ui/help.html")).replace("\r\n", "\n");
         let lines = include_str!("../../ui/voice/lines.js");
         let want = sha256_hex(help.as_bytes());

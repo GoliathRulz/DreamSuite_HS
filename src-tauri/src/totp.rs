@@ -6,6 +6,7 @@
 use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 
+/// The authenticator code's step in seconds and its number of digits (RFC 6238 defaults).
 pub const STEP: u64 = 30;
 pub const DIGITS: u32 = 6;
 

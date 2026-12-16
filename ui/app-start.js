@@ -322,7 +322,7 @@
         shared.lastInput = Date.now();
       });
     // a Mission an agent asked for and you approved: the app says so, and the hangar and the picker draw again (the
-    // final bug check, 2026-12-14: the app's missions-changed never reached the page's own missions-changed)
+    // app's missions-changed event is passed on as the page's own missions-changed)
     if (listen) listen('missions-changed', () => document.dispatchEvent(new Event('missions-changed')));
     // AN AGENT ASKS TO USE A KEY (keyhand.rs): the card shows the oldest waiting request; a yes needs a fresh code.
     const ka = $('keyask');
@@ -540,7 +540,7 @@
         openOptional(true);
       } else check();
     };
-    // The VR question comes first ("on startup they need to be asked if they have VR").
+    // The VR question comes first: the first start asks whether the user has a VR headset.
     const askOptional = () => {
       if (info && !info.vr_asked && window.Initiate) window.Initiate.vrAsk(askOpt);
       else askOpt();

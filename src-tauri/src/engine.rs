@@ -1,7 +1,7 @@
 //! Runs the bundled kit with the bundled Node: always the same program, the same script and fixed flags, with a
 //! short list of environment variables (no keys), a time limit, and only after the kit passes its manifest check.
-//! Flow: lib.rs asks for a status, stats or a play test line; each runs the bundled Node on a fixed kit script with fixed
-//! flags in the mission folder, under a time limit, after the kit passed its manifest check.
+//! Flow: lib.rs asks for a status, stats or a play test line; each runs the bundled Node on a fixed kit script with
+//! fixed flags in the mission folder, under a time limit, after the kit passed its manifest check.
 //! Works with: lib.rs (engine_status, gate_stats, playtest_*), manifest.rs, workspace.rs, kit/ (the scripts).
 
 use crate::manifest;
@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// How long one engine run may take before it is stopped.
 const LIMIT: Duration = Duration::from_secs(30);
 /// The only variables the engine inherits. Keys never ride the environment wholesale.
 pub const KEEP_ENV: [&str; 9] = [
@@ -386,6 +387,7 @@ pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json:
     serde_json::from_str(line).map_err(|e| format!("the gate count could not be read: {e}"))
 }
 
+/// The Data page's reader, compiled into the app and run by the bundled Node.js.
 const DATA_VIEW: &str = include_str!("../engine/data-view.mjs");
 
 /// The Data page's query: fixed words for kind, result and place, a short search text and a page number.
@@ -457,6 +459,7 @@ pub fn data_view(node: &Path, kit: &Path, ws: &Workspace, q: &DataQuery) -> Resu
     serde_json::from_str(line).map_err(|e| format!("the data read could not be read: {e}"))
 }
 
+/// Home's summary reader, compiled into the app and run by the bundled Node.js.
 const HOME_VIEW: &str = include_str!("../engine/home-view.mjs");
 
 /// Home's summary: where the next change after the last one that went live is on the line, and the counts (active
@@ -484,6 +487,7 @@ pub fn home_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::
     serde_json::from_str(line).map_err(|e| format!("the home summary could not be read: {e}"))
 }
 
+/// The local server script, compiled into the app and run by the bundled Node.js.
 const LOCAL_SERVE: &str = include_str!("../engine/local-serve.mjs");
 /// How the project runs on this computer: Node.js (default), the framework's dev server, Apache or nginx, always on
 /// 127.0.0.1. "how" and "port" are checked here before the script sees them.
@@ -593,6 +597,7 @@ pub fn stack_check_install(node: &Path, dir: &Path, allowed: &[String]) -> Resul
         .unwrap_or_default())
 }
 
+/// The device review reader, compiled into the app and run by the bundled Node.js.
 const DEVICES: &str = include_str!("../engine/devices.mjs");
 
 /// Device review: the project's last device size walk and headset pictures, as the kit's own reader gives them.
@@ -655,6 +660,7 @@ pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32)
     Ok(v.get("png").and_then(|p| p.as_str()).map(|s| s.to_string()))
 }
 
+/// The play tester reader, compiled into the app and run by the bundled Node.js.
 const PLAYTEST: &str = include_str!("../engine/playtest.mjs");
 
 /// A game id and a run id as the play tester writes them: letters, digits and dashes; and YYYYMMDD-HHMMSS-hex6.
@@ -744,6 +750,7 @@ pub fn playtest_shot(
     Ok(v.get("jpg").and_then(|p| p.as_str()).map(|s| s.to_string()))
 }
 
+/// The logic map reader, compiled into the app and run by the bundled Node.js.
 const LOGICMAP: &str = include_str!("../engine/logicmap.mjs");
 
 /// The logic map (Studio 2 step 5): the project's last or running precheck as suites with their states, linked by how
@@ -771,6 +778,7 @@ pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_js
     serde_json::from_str(line).map_err(|e| format!("the logic map could not be read: {e}"))
 }
 
+/// The console screens' reader, compiled into the app and run by the bundled Node.js.
 const CONSOLE_VIEW: &str = include_str!("../engine/console-view.mjs");
 
 /// The sections the app's own Console screens may ask for; anything else is refused before Node starts.
@@ -874,8 +882,8 @@ pub struct CarrierAsk {
 }
 
 impl CarrierAsk {
-    /// Checks the ask before anything runs: a known verb, 1 to 30 pull request numbers, and a branch name that cannot be
-    /// read as a flag or a path out of the repository. Returns the kit's arguments.
+    /// Checks the ask before anything runs: a known verb, 1 to 30 pull request numbers, and a branch name that cannot
+    /// be read as a flag or a path out of the repository. Returns the kit's arguments.
     pub fn args(&self) -> Result<Vec<String>, String> {
         let ok_n = |n: &u32| *n >= 1 && *n <= 9_999_999;
         if !self.prs.iter().all(ok_n) || !self.alone.iter().all(ok_n) {

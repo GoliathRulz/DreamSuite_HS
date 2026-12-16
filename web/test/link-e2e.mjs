@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// This folder and the throwaway test database; the test stops when none is given.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB = process.env.DREAMSUITE_TEST_DB;
 if (!DB) {

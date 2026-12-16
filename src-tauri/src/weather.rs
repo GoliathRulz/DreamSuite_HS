@@ -10,6 +10,7 @@
 //! Works with: lib.rs (weather_* commands), ui/samstage.js (the forecast wall).
 use serde::{Deserialize, Serialize};
 
+/// The Open-Meteo addresses, the largest answer read, and the credit the weather card shows.
 const GEO: &str = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST: &str = "https://api.open-meteo.com/v1/forecast";
 const MAX_BODY: usize = 256 * 1024;

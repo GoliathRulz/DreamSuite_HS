@@ -1,10 +1,11 @@
 // shell.js - the Admin suite's frame on every signed-in page: the dreamy sky, the top bar (brand, version, the pages,
 // Sign out), the footer that always says this is built with DreamSuite HE, and Suite, the small helper the pages use
-// (invoke, el, err, who, ago, versions), and a Skip to main content link first. Account (everyone) and Sign out sit in a
-// group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person out,
-// a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
+// (invoke, el, err, who, ago, versions), and a Skip to main content link first. Account (everyone) and Sign out sit in
+// a group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person
+// out, a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
-// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account. The server checks every call again.
+// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account.
+// The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
 // Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
@@ -183,7 +184,8 @@
   function frame(me) {
     const sky = el('div', 'sky');
     sky.setAttribute('aria-hidden', 'true');
-    // The first stop for keyboard and screen reader users: straight past the top bar to the page (Section 508, WCAG 2.4.1).
+    // The first stop for keyboard and screen reader users: straight past the top bar to the page (Section 508, WCAG
+    // 2.4.1).
     const skip = el('a', 'skip', 'Skip to main content');
     skip.href = '#main';
     const top = el('header', 'top');

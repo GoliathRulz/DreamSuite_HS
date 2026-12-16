@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Where the starter Missions are read from and the Rust file they are packed into.
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const DIR = path.join(ROOT, 'src-tauri', 'starters');
 const OUT = path.join(ROOT, 'src-tauri', 'src', 'starters_gen.rs');

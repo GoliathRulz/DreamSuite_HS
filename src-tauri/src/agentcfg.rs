@@ -35,6 +35,7 @@
 //! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app-security.js (the agent cards).
 use std::path::{Path, PathBuf};
 
+/// The name the app's entry has in an agent's settings, and the largest settings file it reads.
 pub const NAME: &str = "dreamsuite-keys";
 const MAX: u64 = 1024 * 1024;
 
@@ -94,8 +95,8 @@ impl Agent {
             Agent::LmStudio => (".lmstudio", "mcp.json"),
         }
     }
-    /// The agent's folder and settings file: the folder the user chose (settings.json `agent_dirs`, checked again here),
-    /// else the OS's own folders. Never from the page.
+    /// The agent's folder and settings file: the folder the user chose (settings.json `agent_dirs`, checked again
+    /// here), else the OS's own folders. Never from the page.
     pub fn place(self) -> Option<(PathBuf, PathBuf)> {
         if self == Agent::ClaudeCode {
             return self.usual();

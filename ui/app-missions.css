@@ -390,7 +390,8 @@
   }
 }
 
-/* MISSION BRIEFING: the release list on the left, the briefing as a crew document over a faint star field with scan lines,
+/* MISSION BRIEFING: the release list on the left, the briefing as a crew document over a faint star field with scan
+   lines,
    sections as instrument panels. */
 .brief {
   display: grid;

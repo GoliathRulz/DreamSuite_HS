@@ -13,7 +13,8 @@
 //! After 3 wrong tries each try waits longer, doubling up to 5 minutes.
 //! Flow: the window reports input; after 30 idle minutes (or at start) lib.rs locks; lock_open_way checks a PIN,
 //! passcode, 2FA code or vault passphrase here; every command that changes something first checks unlocked.
-//! Works with: lib.rs (lock_* commands and unlocked), vault.rs (2FA and passphrase), ui/app-machine.js (the lock screen).
+//! Works with: lib.rs (lock_* commands and unlocked), vault.rs (2FA and passphrase), ui/app-machine.js (the lock
+//! screen).
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,7 @@ const PIN_MAX: usize = 12;
 const PASS_MIN: usize = 8;
 const PASS_MAX: usize = 256;
 
+/// The Argon2id settings that stretch the screen lock's secret: 64 MiB of memory, 3 passes and 4 lanes.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 struct Kdf {
     m_kib: u32,

@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The game's folder, the file types it serves, and its port.
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const PORT = Number(process.env.PORT) || 49210;

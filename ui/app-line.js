@@ -478,8 +478,8 @@
     render();
   }
   // TABS under the Line: arrow keys move between them, as a tab list should.
-  // GATE HEALTH. Two charts and the KPIs from the project's own run book, counted by the kit's
-  // own book.mjs (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
+  // GATE HEALTH. Two charts and the KPIs from the project's own run book, counted by the kit's own book.mjs
+  // (gate_stats). One measure per chart, one axis each. Charts are drawn in real pixels, like the releases.
   let gate = null;
   const shortDay = (d) =>
     new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });

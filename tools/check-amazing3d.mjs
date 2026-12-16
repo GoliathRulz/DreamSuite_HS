@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// The repository folder and the pinned Amazing3D release it checks against.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'amazing3d.lock.json'), 'utf8'));
 const r = spawnSync('git', ['ls-remote', '--tags', LOCK.repo], { encoding: 'utf8' });

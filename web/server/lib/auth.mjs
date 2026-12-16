@@ -2,10 +2,10 @@
 // the server's console shows, and everyone else by an invite the owner makes with a fresh 2FA Auth Code. Each account
 // IS a DreamSuite vault: signing in opens that person's vault with their passphrase and a 2FA Auth Code (Argon2id,
 // AES-256-GCM, RFC 6238, the desktop core's own code), and signing out, 30 quiet minutes or 12 hours close it again.
-// Open vaults live only in this process's memory, so a restart signs everyone out.
-// A lost authenticator is set up again with the passphrase and one recovery code (recoverStart); the Owner and Admins
-// list people, remove or let them back in and change their role (people, personSet, roleSet; lib/roles.mjs decides); each person manages their own account (account, recoveryNew,
-// passChange, signOutAll).
+// Open vaults live only in this process's memory, so a restart signs everyone out. A lost authenticator is set up again
+// with the passphrase and one recovery code (recoverStart); the Owner and Admins list people, remove or let them back
+// in and change their role (people, personSet, roleSet; lib/roles.mjs decides); each person manages their own account
+// (account, recoveryNew, passChange, signOutAll).
 // Flow: routes.mjs calls setupStart, inviteMake/inviteStart, recoverStart, confirm, signIn, signOut and session();
 // every call is written to the audit table (lib/audit.mjs).
 // Works with: lib/core.mjs (vaults), lib/db.mjs (accounts, sessions, invites, tries), lib/http.mjs, routes.mjs.

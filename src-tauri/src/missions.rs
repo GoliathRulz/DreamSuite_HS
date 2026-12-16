@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// The folder and file in each Mission that hold its card.
 pub const CARD_DIR: &str = ".dreamsuite";
 pub const CARD: &str = "mission.json";
 
@@ -36,7 +37,8 @@ pub struct Card {
     pub approved: bool,
     #[serde(default)]
     pub approved_at: u64,
-    /// The starting shape the owner picked (web-game, web-app, api, static-site, desktop-app), when the stack came from one.
+    /// The starting shape the owner picked (web-game, web-app, api, static-site, desktop-app), when the stack came from
+    /// one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<String>,
     /// What it is built with: catalogue items only, each saying where it came from (stack.rs).
@@ -450,7 +452,8 @@ fn legacy_entries(ws: &Workspace) -> Result<Vec<PathBuf>, String> {
 /// straight into the projects folder. When every loose entry is one of those and each is provably the app's own
 /// (serve.mjs starts with the app's mark, package.json holds only a name, private, version and the app's own serve
 /// script, .harness-local holds only the app's local.json and server configs), they are moved, never deleted, to
-/// <workspace>/.dreamsuite-leftovers/<time>/. Anything else loose, or anything not provably ours, is left for the owner.
+/// <workspace>/.dreamsuite-leftovers/<time>/. Anything else loose, or anything not provably ours, is left for the
+/// owner.
 pub fn tidy_leftovers(ws: &Workspace) -> Result<usize, String> {
     let loose = legacy_entries(ws)?;
     if loose.is_empty() || !loose.iter().all(|p| app_made(p)) {
@@ -997,9 +1000,9 @@ pub fn repo_page_link(ws: &Workspace, id: &str, page: &str) -> Result<String, St
     Ok(format!("{}{tail}", repo_link(ws, id)?.trim_end_matches('/')))
 }
 
-/// GitHub's "new repository" page with this mission's name and purpose filled in and Private picked (GitHub's documented
-/// pre-fill fields name, description and visibility, github.blog changelog 2023-04-27). The owner still presses
-/// GitHub's own Create button; the app holds no right to make repositories.
+/// GitHub's "new repository" page with this mission's name and purpose filled in and Private picked (GitHub's
+/// documented pre-fill fields name, description and visibility, github.blog changelog 2023-04-27). The owner still
+/// presses GitHub's own Create button; the app holds no right to make repositories.
 pub fn repo_new_link(ws: &Workspace, id: &str) -> Result<String, String> {
     if !valid_id(id) {
         return Err("that mission is not in this workspace".into());

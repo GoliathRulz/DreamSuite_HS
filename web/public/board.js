@@ -1,11 +1,11 @@
 // board.js - runs the Who's on what page (board.html): pick a Mission, see its work in three stage columns
 // (Development, Pre-production, Production) with each item's owner, device, branch, what the PC reports about that
 // branch, a waiting handoff and the last lines of its timeline. With the work switch: add work, move it to the next or
-// previous stage, change owner, device or branch, hand it off with why and the phase still owed, mark it done. The person
-// a handoff waits on accepts or turns it down here or on Home. Everything goes in as text; the server checks each call
-// again (lib/work.mjs). The board refreshes quietly every 30 seconds so PC reports stay current.
-// Flow: Suite.who -> web_missions -> pick (address ?m=id, else the first) -> web_board -> draw(); forms -> web_work_make,
-// web_work_set, web_handoff, web_handoff_answer; Walk me through -> WebSam.walk('board').
+// previous stage, change owner, device or branch, hand it off with why and the phase still owed, mark it done. The
+// person a handoff waits on accepts or turns it down here or on Home. Everything goes in as text; the server checks
+// each call again (lib/work.mjs). The board refreshes quietly every 30 seconds so PC reports stay current.
+// Flow: Suite.who -> web_missions -> pick (address ?m=id, else the first) -> web_board -> draw(); forms ->
+// web_work_make, web_work_set, web_handoff, web_handoff_answer; Walk me through -> WebSam.walk('board').
 // Works with: web/public/board.html, shell.js, websam.js, web/server/lib/work.mjs.
 (function () {
   'use strict';

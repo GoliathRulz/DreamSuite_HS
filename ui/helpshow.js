@@ -79,7 +79,8 @@
         row.append(
           link('Show me', 'index.html?walk=' + encodeURIComponent(v), 'Show me ' + W[v].title + ' in the app'),
         );
-      // A section with step headings is a lesson (tools/help-pack.mjs), unless it is a manual chapter (data-steps="no").
+      // A section with step headings is a lesson (tools/help-pack.mjs), unless it is a manual chapter
+      // (data-steps="no").
       if (s.querySelector('h3') && s.dataset.steps !== 'no')
         row.append(
           link(

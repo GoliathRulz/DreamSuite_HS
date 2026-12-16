@@ -337,7 +337,8 @@
     } catch {
       /* the vault shows its own error */
     }
-    // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet runs.
+    // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet
+    // runs.
     if (home && home.items)
       home.items.forEach((x) =>
         items.push({

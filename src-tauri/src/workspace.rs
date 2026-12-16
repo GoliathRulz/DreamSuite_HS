@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+/// The folders every workspace has.
 pub const SUBFOLDERS: [&str; 6] = ["projects", "kit", "amazing3d", "runs", "backups", "quarantine"];
 
 /// The mission every screen and engine call works on (missions.rs), set from settings at start and on a pick. None =

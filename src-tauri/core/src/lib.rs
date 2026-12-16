@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 /// The src-tauri folder, for tests that read the kit, the samples or the bundled binaries beside it.
 pub const SRC_TAURI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
-/// A file under a folder the app already checked, refused when any part of the way is a link (the deep check,
-/// 2026-12-14): an agent working in a Mission could otherwise plant a link that sends the app's write outside it.
+/// A file under a folder the app already checked, refused when any part of the way is a link: an agent working in a
+/// Mission could otherwise plant a link that sends the app's write outside it.
 pub fn under_no_link(base: &Path, parts: &[&str]) -> Result<PathBuf, String> {
     let mut p = base.to_path_buf();
     for part in parts {

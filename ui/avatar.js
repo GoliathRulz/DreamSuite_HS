@@ -54,7 +54,8 @@
   document.addEventListener('DOMContentLoaded', paint);
 
   // The mouth from the sound: how loud (against her recent loudest, so quiet and loud clips both move) and where the
-  // energy sits: as much above 2 kHz as in the middle reads as "ee", far more below 500 Hz than in the middle as "oo" (tuned on her own recorded lines), otherwise "ah", wide when loudest.
+  // energy sits: as much above 2 kHz as in the middle reads as "ee", far more below 500 Hz than in the middle as "oo"
+  // (tuned on her own recorded lines), otherwise "ah", wide when loudest.
   function mouthFor(lv, low, mid, high) {
     if (lv < 0.18) return 'rest';
     if (high >= mid - 8) return 'ee';

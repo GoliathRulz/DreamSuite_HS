@@ -16,6 +16,7 @@ use crate::agentcfg;
 use crate::keyhand::IDENTIFIER;
 use std::path::{Path, PathBuf};
 
+/// The data files Keep my data keeps and a full uninstall removes.
 const DATA_FILES: [&str; 3] = ["vault.json", "vault-quick.json", crate::keyhand::AUDIT_FILE];
 
 /// The app's roaming data folder.

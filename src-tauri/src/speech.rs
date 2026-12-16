@@ -21,6 +21,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+/// The speech engine's pinned downloads and the script that runs it, compiled into the app.
 const PINS: &str = include_str!("../speech-pins.json");
 const SCRIPT: &str = include_str!("../engine/speak.mjs");
 /// Hosts a speech download may come from or be redirected to (GitHub release files and the npm registry).
@@ -619,7 +620,8 @@ mod tests {
     }
 
     /// The whole engine, end to end, from the pinned downloads in SPEECH_SRC (file names as in the pinned addresses)
-    /// with the bundled Node: `SPEECH_SRC=/path cargo test real_engine -- --ignored` (on Windows: the build workflow's speech job). Not in the normal run (470 MB).
+    /// with the bundled Node: `SPEECH_SRC=/path cargo test real_engine -- --ignored` (on Windows: the build workflow's
+    /// speech job). Not in the normal run (470 MB).
     #[test]
     #[ignore]
     fn real_engine_installs_checks_and_speaks() {

@@ -1074,9 +1074,9 @@ pub(crate) async fn first_test(
         let Some(mid) = workspace::mission() else {
             return Err("board a mission first".to_string());
         };
-        // Before the first test runs its checks: the mission's stack card and allowed list are read again from its files
-        // and this app's catalogue, so a mission made by an older build (one whose catalogue lacked a piece, such as
-        // Rust for the desktop app) is not failed for it. Only catalogue items the files name go on the card.
+        // Before the first test runs its checks: the mission's stack card and allowed list are read again from its
+        // files and this app's catalogue, so a mission made by an older build (one whose catalogue lacked a piece, such
+        // as Rust for the desktop app) is not failed for it. Only catalogue items the files name go on the card.
         if step == "check" && dir.join(".dreamsuite").join("stack-check.mjs").is_file() {
             let approved = tech::approved_ids(&tech_file(&app)?);
             missions::set_stack(&ws, &mid, "found", &approved)?;

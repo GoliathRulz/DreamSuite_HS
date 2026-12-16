@@ -4,6 +4,7 @@
 // Works with: src/logic.js (newGame, step), index.html (the canvas and the score line).
 import { newGame, step, WIDTH, HEIGHT } from './logic.js';
 
+// The canvas, the keys held down, and which key moves the ship which way.
 const canvas = document.getElementById('sky');
 const ctx = canvas.getContext('2d');
 const keys = { left: false, right: false, up: false, down: false };

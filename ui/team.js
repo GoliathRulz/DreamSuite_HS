@@ -2,12 +2,13 @@
 // decision pick, a go-ahead and a queue move need a fresh 2FA Auth Code), and the toolbar's Ask an agent box, which
 // posts a message to one agent with what the owner is looking at (names and ids only, each one removable before
 // sending).
-// Flow: console-board.js drawTeam puts TeamAct.panel(item) in the drawer and TeamAct.newButton on top; screens hand their
-// context with TeamAct.context([...]); Send calls team_post or team_reply in lib.rs, which sign in with the vault-held
-// Admin owner; the app emits team-changed and console.js reads the board again. Everything is written with textContent;
-// nothing here holds a key.
+// Flow: console-board.js drawTeam puts TeamAct.panel(item) in the drawer and TeamAct.newButton on top; screens hand
+// their context with TeamAct.context([...]); Send calls team_post or team_reply in lib.rs, which sign in with the
+// vault-held Admin owner; the app emits team-changed and console.js reads the board again. Everything is written with
+// textContent; nothing here holds a key.
 // Works with: src-tauri/src/lib.rs (team_post, team_reply), ui/console-board.js (drawTeam), ui/index.html (#tb-ask,
-// #ask-dlg), ui/crew.js (Crew.runBox), ui/app-start.js (window.DS.openVault), ui/robot.js (Bot.come), ui/app.css (.ask, .ta__*).
+// #ask-dlg), ui/crew.js (Crew.runBox), ui/app-start.js (window.DS.openVault), ui/robot.js (Bot.come), ui/app-tours.css
+// (.ask), ui/app.css (.ta__*).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

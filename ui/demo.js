@@ -5,8 +5,9 @@
 // runs. wizard.js asks Tour.wanted() before its first page and calls Tour.start(); Menu, Walkthroughs with Samantha
 // picks any tour from ui/tours.js (the grand tour, Getting started, Agent management, The line, Self-correction and
 // you), and help.html starts one with ?tour=<id>. Samantha's lines play in her recorded voice (Voice: on or off).
-// Works with: ui/tours.js (the stops), ui/voice/lines.js (her clips), ui/demo-data.js (made-up runs, checks, team items), ui/app-start.js (window.DS.go), ui/wizard.js,
-// ui/console.js and ui/missions.js (the screens shown), ui/app-tours.css (.tour*, .demo-ribbon).
+// Works with: ui/tours.js (the stops), ui/voice/lines.js (her clips), ui/demo-data.js (made-up runs, checks, team
+// items), ui/app-start.js (window.DS.go), ui/wizard.js, ui/console.js and ui/missions.js (the screens shown),
+// ui/app-tours.css (.tour*, .demo-ribbon).
 (function () {
   'use strict';
   const T = window.__TAURI__;

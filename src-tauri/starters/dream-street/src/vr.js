@@ -479,7 +479,8 @@ function hitMenu(m) {
   const v = 1 - (o[1] + d[1] * t - (p[1] - MENU.h / 2)) / MENU.h;
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { u, v } : null;
 }
-// A press (trigger or pinch): an arrow on the menu moves the board's window; a spot on the board is a click in the game.
+// A press (trigger or pinch): an arrow on the menu moves the board's window; a spot on the board is a click in the
+// game.
 function onSelect(e) {
   dreamVr.presses++;
   const pose = e.frame.getPose(e.inputSource.targetRaySpace, ref);

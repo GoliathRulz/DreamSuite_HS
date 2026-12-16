@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+// The repository folder, the command line options, and the voice standard: Kokoro af_heart at 0.94.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
@@ -61,7 +62,8 @@ const PERSONA = personaBox.window.SAMANTHA_PERSONA;
 const toursBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'tours.js'), 'utf8'), toursBox);
 const TOUR_LINES = Object.values(toursBox.window.DS_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
-// Her walks through the web Admin suite's pages (ui/webtours.js, played by web/public/websam.js): recorded the same way.
+// Her walks through the web Admin suite's pages (ui/webtours.js, played by web/public/websam.js): recorded the same
+// way.
 const webBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'webtours.js'), 'utf8'), webBox);
 const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
@@ -100,10 +102,10 @@ export const PHRASES = [
 // Her forecast pieces (samstage.js joins them into sentences): numbers too, so they skip the "no letters" filter, and
 // each is cut close so the pieces run together.
 const FORECAST = new Set([...(PERSONA.forecast || []), ...(PERSONA.catchup || [])]);
-// CAT JOKES, TIMED (he picked the timed delivery from samples, "The timed sounds good. The lift changes her voice too
-// much"): the setup a little slower (0.9), a pause of 0.75 s, then the punchline slower still (0.84) and ending with
-// "!". Her own voice throughout: no pitch change. The punchline is what follows the last "?", else the first sentence
-// is the setup, else what follows a ":".
+// CAT JOKES, TIMED (a timed delivery reads better than lifting her pitch, which changes her voice): the setup a little
+// slower (0.9), a pause of 0.75 s, then the punchline slower still (0.84) and ending with "!". Her own voice
+// throughout: no pitch change. The punchline is what follows the last "?", else the first sentence is the setup, else
+// what follows a ":".
 const SETUP_SPEED = 0.9;
 const PUNCH_SPEED = 0.84;
 const PAUSE_S = 0.75;
@@ -120,9 +122,9 @@ export function jokeParts(t) {
 const punchEar = (t) => t.replace(/[.]\s*$/, '!');
 const intro = (title) => `Here is what the manual says in "${title}":`;
 
-// EAR-START (the same block is in src-tauri/engine/speak.mjs; a test in speech.rs keeps the two equal)
-// Spell for the ear (the voice standard): only the copy sent to the voice changes, never the words on screen.
-// A word that starts with a lone "A" is joined with hyphens (A-I, not A I): spaced, Kokoro reads that A as the word "a".
+// EAR-START (the same block is in src-tauri/engine/speak.mjs; a test in speech.rs keeps the two equal) Spell for the
+// ear (the voice standard): only the copy sent to the voice changes, never the words on screen. A word that starts with
+// a lone "A" is joined with hyphens (A-I, not A I): spaced, Kokoro reads that A as the word "a".
 const EAR = [
   [/\bCtrl\s?K\b/g, 'Control K'],
   [/\bAmazing3D\b/gi, 'Amazing three D'],
@@ -184,7 +186,8 @@ const got = await p.evaluate(() => {
         return c.textContent;
       });
     const body = parts.join(' ').trim();
-    // Each paragraph's own sentences too: a lesson step is read alone, so a step that ends before a command box still has its clip.
+    // Each paragraph's own sentences too: a lesson step is read alone, so a step that ends before a command box still
+    // has its clip.
     parts.forEach((t) =>
       (t.match(/[^.!?]+[.!?]*\s*/g) || []).forEach((x) => {
         const y = x.replace(/\s+/g, ' ').trim();
@@ -226,7 +229,7 @@ if (JOKES_ONLY) {
     process.exit(1);
   }
 }
-// REUSE (speed rule, 2026-12-15: one changed Help line re-recorded all 1,844 lines, about 75 minutes): a sentence whose
+// REUSE (without it, one changed Help line re-recorded every line, about 75 minutes): a sentence whose
 // words are unchanged keeps its clip from the last recording (the folder, or Git's HEAD when the folder is gone),
 // when that recording used the same voice and speed. --fresh speaks everything again.
 const old = { lines: {}, read: null };

@@ -1,8 +1,10 @@
 // account.js - runs the Account page (account.html) for everyone signed in: shows recovery codes left and open
 // sign-ins, makes new recovery codes and changes the passphrase (each with a fresh 2FA Auth Code), and signs out
 // everywhere. Everything is drawn as text, never markup.
-// Flow: Suite.who (shell.js) -> web_account -> draw(); the forms call web_recovery_new, web_pass_change, web_signout_all.
-// Works with: web/public/account.html, shell.js, web/server/lib/auth.mjs (account, recoveryNew, passChange, signOutAll).
+// Flow: Suite.who (shell.js) -> web_account -> draw(); the forms call web_recovery_new, web_pass_change,
+// web_signout_all.
+// Works with: web/public/account.html, shell.js, web/server/lib/auth.mjs (account, recoveryNew, passChange,
+// signOutAll).
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);

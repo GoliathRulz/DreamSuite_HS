@@ -1,7 +1,8 @@
-// The screen of Dream Street: the title screen (name your place, pick the scene (Space Base, Night Street or Deep Sea), the music's mood, the difficulty and
-// the crew's colour), then the scene itself on a canvas that pans and zooms with a mouse, a trackpad or fingers and
-// fits any screen from a phone to a desktop, the find list, the score, the clock, hints, the crew at their jobs, the
-// distractions, the hidden guests (Samantha and the robot), and the sound, louder where you zoom in.
+// The screen of Dream Street: the title screen (name your place, pick the scene (Space Base, Night Street or Deep Sea),
+// the music's mood, the difficulty and the crew's colour), then the scene itself on a canvas that pans and zooms with a
+// mouse, a trackpad or fingers and fits any screen from a phone to a desktop, the find list, the score, the clock,
+// hints, the crew at their jobs, the distractions, the hidden guests (Samantha and the robot), and the sound, louder
+// where you zoom in.
 // Flow: the title screen calls begin(settings) -> newGame() from src/logic.js, paint() draws the place's fixed parts
 // to a hidden canvas once per level and the things in it to a second one (redrawn after each find); every animation
 // frame draws those, the crew and the distractions as the camera sees them, and a few times a second tells audio.js

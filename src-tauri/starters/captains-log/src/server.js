@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openLog } from './log.js';
 
+// The app's folder, its public pages, the file types served, and the largest request body.
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };

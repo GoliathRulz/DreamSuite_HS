@@ -71,7 +71,8 @@
   const DV_PAGE = 12;
   let dv = null,
     dvAt = 0;
-  // Device names say portrait and landscape. The kit's report says upright and sideways; only the words shown change here.
+  // Device names say portrait and landscape. The kit's report says upright and sideways; only the words shown change
+  // here.
   const orient = (t) =>
     String(t || '')
       .replace(/\bheld sideways\b/g, 'landscape')
@@ -599,8 +600,8 @@
 
   // THE LOGIC MAP (Studio 2 step 5): the project's precheck run as suites, coloured and named by state, linked by how
   // they tie together (the kit's admin/logicmap.mjs through the app). Read every 2 s while a run is going. A 3D cloud
-  // (space.js, a solar system) or a flat map, the same fixed layout start each time so a node stays put. Every state has its name
-  // beside its colour (legend, table, details).
+  // (space.js, a solar system) or a flat map, the same fixed layout start each time so a node stays put. Every state
+  // has its name beside its colour (legend, table, details).
   const LM_STATE = {
     running: ['#338ced', 'Running'],
     waiting: ['#8a8fa3', 'Waiting'],

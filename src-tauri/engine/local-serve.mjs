@@ -16,6 +16,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The project and the job from the app, the ways a project may run locally, the mark every made file starts with, and
+// where the choice is kept.
 const [target, jobText] = process.argv.slice(1);
 const job = JSON.parse(jobText || '{}');
 const HOWS = ['node', 'dev', 'apache', 'nginx'];
@@ -78,6 +80,7 @@ function view() {
   };
 }
 
+// The small Node.js server written into the project: serves only its folder, on 127.0.0.1, GET and HEAD only.
 const SERVER = (root, port) => `${MARK}
 // Serves this project's ${root === '.' ? 'folder' : '"' + root + '" folder'} at http://127.0.0.1:${port}/ on this computer only. Start it with: npm run serve
 // Only GET and HEAD; no folder listings; hidden files and folders (.git, .env and the like) and node_modules are never
@@ -116,6 +119,7 @@ http.createServer((req, res) => {
 }).listen(PORT, '127.0.0.1', () => console.log('Serving ' + ROOT + ' at http://127.0.0.1:' + PORT + '/ (this computer only). Ctrl+C stops it.'));
 `;
 
+// The Apache and nginx files written for the user to include themselves; DreamSuite never edits a server's own files.
 const slash = (p) => p.split(path.sep).join('/');
 const APACHE = (
   root,

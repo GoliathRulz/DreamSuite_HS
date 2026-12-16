@@ -2,7 +2,8 @@
 // per Mission (work, stage, owner, where, what the PC reports, handoff), with counts by stage and the time it was made.
 // Print opens the browser's print window (save as PDF there); admin.css @media print shows only the report. Read only.
 // Flow: Suite.who -> web_report -> draw(); Print -> window.print(); Walk me through -> WebSam.walk('report').
-// Works with: web/public/report.html, shell.js, websam.js, web/public/admin.css (@media print), web/server/lib/work.mjs.
+// Works with: web/public/report.html, shell.js, websam.js, web/public/admin.css (@media print),
+// web/server/lib/work.mjs.
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);

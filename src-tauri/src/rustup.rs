@@ -1,4 +1,4 @@
-//! RUST AND CARGO, ONE TAP (his card pick: "Installer carries rustup, one tap").
+//! RUST AND CARGO, ONE TAP: the installer carries rustup.
 //!
 //! The app's installer carries the official rustup-init.exe, pinned by version and SHA-256 (tools/fetch-rustup.mjs).
 //! One tap checks that hash again and runs it with fixed arguments: no prompt, the stable toolchain, the minimal

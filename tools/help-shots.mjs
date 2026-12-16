@@ -19,6 +19,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { fixtures } from './screen-fixtures.mjs';
 
+// The repository and window folders, where the pictures go, the made-up address the pages load from, and the file types
+// served.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI = path.join(ROOT, 'ui');
 const OUT = path.join(UI, 'help', 'img');
@@ -179,8 +181,9 @@ function answers(now) {
   };
 }
 
-// A pretend project with a made-up run book (.harness-console/console.json, the kit's own book shape), read by the app's
-// real engine scripts (src-tauri/engine/home-view.mjs and gate-stats.mjs) for Home and Gate health, as the app does.
+// A pretend project with a made-up run book (.harness-console/console.json, the kit's own book shape), read by the
+// app's real engine scripts (src-tauri/engine/home-view.mjs and gate-stats.mjs) for Home and Gate health, as the app
+// does.
 function engineAnswers(now) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-shot-book-'));
   try {
@@ -247,8 +250,8 @@ function engineAnswers(now) {
   }
 }
 
-// The kit's own rules and releases, read from the kit this app carries (kit/LESSONS.md, kit/CHANGELOG.md) in the shape of
-// the app's rules.rs and releases.rs answers, so Rules and Kit releases show real words.
+// The kit's own rules and releases, read from the kit this app carries (kit/LESSONS.md, kit/CHANGELOG.md) in the shape
+// of the app's rules.rs and releases.rs answers, so Rules and Kit releases show real words.
 function kitAnswers() {
   const plain = (t) => t.replace(/`/g, '').trim();
   const areas = [];

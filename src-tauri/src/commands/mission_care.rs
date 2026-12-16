@@ -362,7 +362,8 @@ pub(crate) async fn backup_mirror_pick(
     Ok(Some(dest.display().to_string()))
 }
 
-/// Stops the second-drive copy. What was copied stays there. A fresh 2FA Auth Code, as turning a safety off is loosening.
+/// Stops the second-drive copy. What was copied stays there. A fresh 2FA Auth Code, as turning a safety off is
+/// loosening.
 #[tauri::command]
 pub(crate) async fn backup_mirror_off(
     app: tauri::AppHandle,
@@ -1000,8 +1001,8 @@ pub(crate) async fn gate_stats(app: tauri::AppHandle) -> Result<serde_json::Valu
     .map_err(|e| format!("the gate count stopped: {e}"))?
 }
 
-/// One of the app's own Console screens (Runs, Suites, Speed, The line, Team board, Channels, Reactor). The section is a
-/// fixed word checked against engine::CONSOLE_SECTIONS; read only.
+/// One of the app's own Console screens (Runs, Suites, Speed, The line, Team board, Channels, Reactor). The section is
+/// a fixed word checked against engine::CONSOLE_SECTIONS; read only.
 #[tauri::command]
 pub(crate) async fn console_view(
     app: tauri::AppHandle,

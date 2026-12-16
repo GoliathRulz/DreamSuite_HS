@@ -21,6 +21,7 @@ use std::process::{Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// The app's identifier (its data folder name), the bridge file agents read, and the append-only audit log.
 pub const IDENTIFIER: &str = "io.github.goliathrulz.dreamsuite";
 pub const BRIDGE_FILE: &str = "agent-bridge.json";
 pub const AUDIT_FILE: &str = "key-audit.jsonl";
@@ -871,7 +872,8 @@ impl Proof {
     pub fn waiting(&self) -> bool {
         !self.code.is_empty() && self.until.map(|u| Instant::now() < u).unwrap_or(false)
     }
-    /// An agent's answer: the right code while waiting marks it proven and ends the check; anything else changes nothing.
+    /// An agent's answer: the right code while waiting marks it proven and ends the check; anything else changes
+    /// nothing.
     pub fn check(&mut self, code: &str, agent: &str) -> Result<(), &'static str> {
         if !self.waiting() {
             return Err("DreamSuite is not waiting for a check right now. Ask the user to press Prove it on DreamSuite's Agent connections screen, then send the new code.");

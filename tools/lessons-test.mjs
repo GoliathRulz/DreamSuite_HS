@@ -10,7 +10,8 @@
 //     and the full manual and course in Help are current (tools/manual-pack.mjs --check).
 // Flow: start a page per walkthrough, press Next to the end; train each lesson, Next/Back/Stop; read TRAINING.md.
 // Fails with one plain sentence per fault. Run with npm test (after the screen test).
-// Works with: ui/demo.js (Tour), ui/walks.js, ui/samstage.js (SamStage.train), ui/voice/lines.js, tools/screen-fixtures.mjs.
+// Works with: ui/demo.js (Tour), ui/walks.js, ui/samstage.js (SamStage.train), ui/voice/lines.js,
+// tools/screen-fixtures.mjs.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -18,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixtures } from './screen-fixtures.mjs';
 
+// The repository and window folders, the made-up address the pages load from, and the file types served.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI = path.join(ROOT, 'ui');
 const ORIGIN = 'http://app.local';
@@ -252,7 +254,8 @@ async function lessons(browser, data) {
             const s = String(t).trim();
             return V[s] || (keys.find((k) => k.startsWith(s)) ? 1 : null);
           };
-          // Pieces with no letters ("0." of v1.0.0) and web addresses are never spoken: the voice tool leaves them out (unread).
+          // Pieces with no letters ("0." of v1.0.0) and web addresses are never spoken: the voice tool leaves them out
+          // (unread).
           const cut = (t) =>
             (String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)])
               .map((s) => s.trim())

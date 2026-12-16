@@ -42,7 +42,8 @@
     }
     return null;
   }
-  // The answer to a "what is" question from the glossaries, as the lines Samantha says; null to fall back to the manual.
+  // The answer to a "what is" question from the glossaries, as the lines Samantha says; null to fall back to the
+  // manual.
   function answer(question) {
     const w = term(question);
     const hit = w ? find(w) : null;

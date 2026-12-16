@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+// This folder, and the native core once loaded.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let core = null;
 

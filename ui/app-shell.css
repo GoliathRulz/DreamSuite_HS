@@ -1,7 +1,8 @@
 /* The window's styles, part 3 of 8 (after app-line.css): the studio shell (toolbar, side menu, sections), Settings
    and the screen lock, Studio 2's device review, play tester, logic map and 3D chart views, setting switches,
    pop-out windows and VR mode. */
-/* ===== THE STUDIO SHELL (approved mockup). A toolbar, a collapsible side menu, one section at a time with its dreamscape
+/* ===== THE STUDIO SHELL (approved mockup). A toolbar, a collapsible side menu, one section at a time with its
+   dreamscape
    banner, a status bar. The window never scrolls; a section scrolls inside itself only when a screen is too small, and
    lists page. */
 html:has(body.shell) {

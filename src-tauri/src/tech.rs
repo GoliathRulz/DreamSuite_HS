@@ -27,8 +27,9 @@ const PAGES: [&str; 11] = [
     include_str!("../tech/lmstudio.md"),
 ];
 
-/// Licences approved by the Open Source Initiative that a request may name, by SPDX id (https://opensource.org/licenses).
-/// A licence missing here is refused, not guessed: the owner can still ask for it to be added.
+/// Licences approved by the Open Source Initiative that a request may name, by SPDX id
+/// (https://opensource.org/licenses). A licence missing here is refused, not guessed: the owner can still ask for it to
+/// be added.
 const OSI: [&str; 22] = [
     "MIT",
     "Apache-2.0",

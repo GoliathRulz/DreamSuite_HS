@@ -81,7 +81,7 @@ pub fn listen(dir: &Path, handle: Arc<dyn Fn(Req) -> Reply + Send + Sync>) -> Re
     )
     .map_err(|e| e.to_string())?;
     std::thread::spawn(move || {
-        // At most BRIDGE_MAX requests at once (the deep check, 2026-12-14): a flood of local connections cannot pile up
+        // At most BRIDGE_MAX requests at once: a flood of local connections cannot pile up
         // threads; one past the cap is closed at once.
         let busy = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         for s in l.incoming().flatten() {
@@ -297,7 +297,7 @@ pub fn line_text(v: &serde_json::Value, mission: &str) -> String {
 }
 
 /// A Render deploy hook, checked on the parsed address (not a text prefix): https, host api.render.com, no port, no
-/// user part, a path under /deploy/ with no dot segments (the Amazing3D app's scan, 2026-12-14, finding 6).
+/// user part, a path under /deploy/ with no dot segments.
 pub fn render_hook_ok(key: &str) -> bool {
     let Ok(u) = reqwest::Url::parse(key) else { return false };
     u.scheme() == "https"
@@ -398,8 +398,8 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
                             Err(e) => return ok(text(e, true)),
                         }
                     };
-                    // A request waiting for a relayed code: show it on a card where the client has them; a decline there
-                    // refuses it at once. Either way the code comes next, typed by the user in the chat.
+                    // A request waiting for a relayed code: show it on a card where the client has them; a decline
+                    // there refuses it at once. Either way the code comes next, typed by the user in the chat.
                     if let Some(rest) = r.text.strip_prefix(RELAY_MARK) {
                         let (num, line) = rest.split_once('\n').unwrap_or((rest, ""));
                         let n: u64 = num.trim().parse().unwrap_or(0);

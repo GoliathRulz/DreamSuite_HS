@@ -20,7 +20,8 @@ pub(crate) async fn vault_quick_status(v: tauri::State<'_, VaultState>) -> Resul
     .await
 }
 
-/// Turns Windows Hello quick unlock on: the vault open and a fresh code first, then Windows asks for face, finger or PIN.
+/// Turns Windows Hello quick unlock on: the vault open and a fresh code first, then Windows asks for face, finger or
+/// PIN.
 #[tauri::command]
 pub(crate) async fn vault_hello_on(
     lk: tauri::State<'_, LockState>,
@@ -416,7 +417,8 @@ pub(crate) async fn workspace_set(
     Ok(ws.display().to_string())
 }
 
-/// The default place (Documents\\DreamSuite): the first run's "Use Documents", or back to it later. Same guard as a move.
+/// The default place (Documents\\DreamSuite): the first run's "Use Documents", or back to it later. Same guard as a
+/// move.
 #[tauri::command]
 pub(crate) async fn workspace_reset(
     app: tauri::AppHandle,

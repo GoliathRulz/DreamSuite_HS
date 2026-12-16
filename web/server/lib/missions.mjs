@@ -3,8 +3,8 @@
 // make and archive Missions; a Mission lead adds and removes people and devices on the Missions they are on; everyone
 // else sees only the Missions they are on, with their teammates' names and device names, never account data. The
 // inventory (people_view only) lists every account with role, devices, Missions and last sign-in.
-// Flow: routes.mjs COMMANDS web_missions, web_mission_make, web_mission_set, web_mission_delete, web_mission_person, web_mission_device,
-// web_directory and web_inventory call here; lib/roles.mjs decides who may.
+// Flow: routes.mjs COMMANDS web_missions, web_mission_make, web_mission_set, web_mission_delete, web_mission_person,
+// web_mission_device, web_directory and web_inventory call here; lib/roles.mjs decides who may.
 // Works with: lib/db.mjs (missions, mission_people, mission_devices), lib/roles.mjs, lib/link.mjs (allDevices),
 // lib/auth.mjs (onlineIds), lib/audit.mjs, web/public/missions.js, web/public/team.js.
 import crypto from 'node:crypto';
@@ -118,7 +118,8 @@ export async function make(s, { name, repo }, ip) {
   return list(s);
 }
 
-// OWNER AND ADMINS (missions_make): renames a Mission, changes its repository address, or archives it or brings it back.
+// OWNER AND ADMINS (missions_make): renames a Mission, changes its repository address, or archives it or brings it
+// back.
 export async function set(s, { id, name, repo, archived }, ip) {
   need(s, 'missions_make');
   const m = await q('SELECT id, name FROM missions WHERE id = $1', [String(id || '')]);

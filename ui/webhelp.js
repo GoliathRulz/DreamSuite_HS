@@ -6,7 +6,8 @@
 // each; the address is kept in localStorage ds.web.addr (an address only, never a key or a code), and a passed check
 // sets ds.web.up, which ends Home's optional to do (app.js webTodo).
 // Works with: ui/index.html (#webh), lib.rs web_site_check, web_site_open and setup_fix_open (render-deploy,
-// render-dashboard), watch.rs (web_origin, dns_light, web_check), ui/help.html (m-webput), ui/app.css (.web-help).
+// render-dashboard), watch.rs (web_origin, dns_light, web_check), ui/help.html (m-webput), ui/app-tours.css
+// (.web-help).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -28,7 +29,8 @@
       return '';
     }
   }
-  // The DNS record's Name: everything before the last two parts (admin for admin.example.com), or @ for the bare domain.
+  // The DNS record's Name: everything before the last two parts (admin for admin.example.com), or @ for the bare
+  // domain.
   function dnsName(o) {
     const parts = o.replace('https://', '').split('.');
     return parts.length > 2 ? parts.slice(0, -2).join('.') : '@';

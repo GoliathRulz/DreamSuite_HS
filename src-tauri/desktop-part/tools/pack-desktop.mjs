@@ -1,9 +1,9 @@
 // Packs {{NAME}}'s pages for its desktop app (added by DreamSuite): copies the page and the files it needs into
-// desktop-dist/ (its own folder, so a build folder of the project's own is never touched), which the Tauri window serves (src-tauri/tauri.conf.json frontendDist), and adds the app's own line (version and
-// Update bar, desktop/desktop.js and desktop/desktop.css). A Content Security Policy line in the page gains only the
-// app's IPC address, so the page reaches the app's three commands and nothing else.
-// --check packs into a temporary folder and fails when anything remote, any unsafe policy or a missing script would
-// reach the window (npm run check:desktop).
+// desktop-dist/ (its own folder, so a build folder of the project's own is never touched), which the Tauri window
+// serves (src-tauri/tauri.conf.json frontendDist), and adds the app's own line (version and Update bar,
+// desktop/desktop.js and desktop/desktop.css). A Content Security Policy line in the page gains only the app's IPC
+// address, so the page reaches the app's three commands and nothing else. --check packs into a temporary folder and
+// fails when anything remote, any unsafe policy or a missing script would reach the window (npm run check:desktop).
 // Flow: read desktop.json (optional list of files and folders), copy them, add the desktop line, check the result.
 // Works with: src-tauri/tauri.conf.json, desktop/desktop.js, desktop/desktop.css, desktop.json, docs/DESKTOP.md.
 import fs from 'node:fs';
@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The project folder, the --check switch, where the pack goes, the content policy the window needs, and the files and
+// folders the pack takes or leaves out.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const OUT = CHECK ? fs.mkdtempSync(path.join(os.tmpdir(), 'ds-pack-')) : path.join(ROOT, 'desktop-dist');

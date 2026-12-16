@@ -1,14 +1,13 @@
-// websam.js - Samantha and the robot on the web Admin suite. Three things:
-//  - her chat: the same panel as the app's Help (/samantha.css), answering from the whole guide (window.HELP_PACK,
-//    ui/help.html: the Admin suite's sections first, then the app's guides, the full manual and the training course) with the offline Avalon search;
-//    nothing is sent anywhere, nothing is kept;
-//  - her walks: "Walk me through this page" plays window.DS_WEB_TOURS[page] (ui/webtours.js), ringing each stop's
-//    thing on the page, while the robot adds his tip; ?walk=1 in the address starts it (Help's Show me), and the first
-//    visit to each page offers it once;
-//  - her lessons: WebSam.lesson(entry) reads one help section's steps aloud, one at a time (the Help page).
-// Her voice is clips recorded ahead in her standard voice (ui/voice/lines.js); a sentence with no clip is shown, not
-// spoken. There is no speech engine on the web. Her round face's mouth follows the sound (ui/avatar.js). Everything is
-// built with DOM calls and textContent, never markup strings. Reduced motion: no slides, the robot simply appears.
+// websam.js - Samantha and the robot on the web Admin suite. Three things: - her chat: the same panel as the app's Help
+// (/samantha.css), answering from the whole guide (window.HELP_PACK, ui/help.html: the Admin suite's sections first,
+// then the app's guides, the full manual and the training course) with the offline Avalon search; nothing is sent
+// anywhere, nothing is kept; - her walks: "Walk me through this page" plays window.DS_WEB_TOURS[page] (ui/webtours.js),
+// ringing each stop's thing on the page, while the robot adds his tip; ?walk=1 in the address starts it (Help's Show
+// me), and the first visit to each page offers it once; - her lessons: WebSam.lesson(entry) reads one help section's
+// steps aloud, one at a time (the Help page). Her voice is clips recorded ahead in her standard voice
+// (ui/voice/lines.js); a sentence with no clip is shown, not spoken. There is no speech engine on the web. Her round
+// face's mouth follows the sound (ui/avatar.js). Everything is built with DOM calls and textContent, never markup
+// strings. Reduced motion: no slides, the robot simply appears.
 // Flow: shell.js frames the page -> this adds her launcher, panel and walk bar -> the page calls WebSam.walk / lesson.
 // Works with: ui/avalon/avalon.js, ui/help-pack.js, ui/voice/lines.js, ui/persona.js, ui/avatar.js, ui/robot.js,
 // ui/webtours.js, web/public/shell.js, web/public/admin.css, /samantha.css.
@@ -23,7 +22,8 @@
   const SA = window.SamAvatar;
   const Bot = window.Bot;
   const TOURS = window.DS_WEB_TOURS || {};
-  // The help sections about the web Admin suite: shown first on Help, and her answers lean to them when two fit as well.
+  // The help sections about the web Admin suite: shown first on Help, and her answers lean to them when two fit as
+  // well.
   const IDS = ['m-adminsuite', 'm-admflows', 'm-devices', 'm-webadmin', 'm-webput'];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))

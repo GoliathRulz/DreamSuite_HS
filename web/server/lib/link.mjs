@@ -4,16 +4,17 @@
 // signing key, after its own 2FA Auth Code. From then on every call from that device is signed with its Ed25519 key,
 // numbered (a number used once is refused) and time-limited (two minutes), so a copied call cannot be sent again.
 // The web holds no keys and runs nothing: it can only ask a device for one job from a fixed list (push this branch,
-// open a pull request, deploy to Render, send a test email). The person approves each job on their device with the 2FA Auth Code of
-// THAT device's vault; the code is held in this process's memory only until the device collects it, never written to
-// the database, and the device checks it against its own vault before it runs the job with its own key.
+// open a pull request, deploy to Render, send a test email). The person approves each job on their device with the 2FA
+// Auth Code of THAT device's vault; the code is held in this process's memory only until the device collects it, never
+// written to the database, and the device checks it against its own vault before it runs the job with its own key.
 // Flow: routes.mjs sends /api/link/pair, /api/link/sync and /api/link/unlink here (no cookie, no Origin: devices are
 // not browsers) and each person's commands (web_pair_make, web_devices, web_device_rename, web_device_unlink,
 // web_job_ask, web_job_approve, web_job_cancel, web_jobs) through COMMANDS; a device's sync waits up to 20 seconds
 // for a job. VERSIONS: each device says which DreamSuite it runs; the Admin compares it with its own version, shows
 // same, behind or ahead, and hands no job to a device older than LINK_MIN (it is told to update first).
-// Works with: lib/work.mjs (briefs and the branch a device reports), lib/db.mjs (devices, pairings, jobs), lib/audit.mjs, lib/routes.mjs, web/public/devices.js,
-// src-tauri/src/link.rs (the device side; its test signs the same message this file checks).
+// Works with: lib/work.mjs (briefs and the branch a device reports), lib/db.mjs (devices, pairings, jobs),
+// lib/audit.mjs, lib/routes.mjs, web/public/devices.js, src-tauri/src/link.rs (the device side; its test signs the same
+// message this file checks).
 import crypto from 'node:crypto';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
@@ -349,7 +350,8 @@ async function unlinkRow(id) {
   wake(id);
 }
 
-// EACH PERSON (devices_own): their own linked devices with their light, what it says it is doing, and its jobs of the last day.
+// EACH PERSON (devices_own): their own linked devices with their light, what it says it is doing, and its jobs of the
+// last day.
 export async function devices(s) {
   need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
@@ -411,7 +413,8 @@ export async function rename(s, { id, name }, ip) {
   return devices(s);
 }
 
-// EACH PERSON (devices_own): unlinks one of their devices with a fresh 2FA Auth Code; it is refused from its next call on.
+// EACH PERSON (devices_own): unlinks one of their devices with a fresh 2FA Auth Code; it is refused from its next call
+// on.
 export async function unlink(s, { id, code }, ip) {
   need(s, 'devices_own');
   const d = await mine(s, id);
@@ -421,7 +424,8 @@ export async function unlink(s, { id, code }, ip) {
   return devices(s);
 }
 
-// EACH PERSON (jobs_own): asks one of their devices for one job from the fixed list. It waits (24 hours at most) for their approval.
+// EACH PERSON (jobs_own): asks one of their devices for one job from the fixed list. It waits (24 hours at most) for
+// their approval.
 export async function ask(s, { id, action }, ip) {
   need(s, 'jobs_own');
   const d = await mine(s, id);
@@ -439,8 +443,8 @@ export async function ask(s, { id, action }, ip) {
   return devices(s);
 }
 
-// EACH PERSON (jobs_own): approves a waiting job with the 2FA Auth Code of the DEVICE's vault. The device must be on: the code is
-// short-lived, so it waits in memory only, for 90 seconds, and the device checks it against its own vault.
+// EACH PERSON (jobs_own): approves a waiting job with the 2FA Auth Code of the DEVICE's vault. The device must be on:
+// the code is short-lived, so it waits in memory only, for 90 seconds, and the device checks it against its own vault.
 export async function approve(s, { job, code }, ip) {
   need(s, 'jobs_own');
   const c = String(code || '').trim();
@@ -492,7 +496,8 @@ export async function cancel(s, { job }, ip) {
   return devices(s);
 }
 
-// EACH PERSON (devices_own): every job of the last 30 days on their devices (linked or not), newest first: the Jobs and deploys page.
+// EACH PERSON (devices_own): every job of the last 30 days on their devices (linked or not), newest first: the Jobs and
+// deploys page.
 export async function history(s) {
   need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");

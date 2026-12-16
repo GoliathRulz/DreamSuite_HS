@@ -23,6 +23,7 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use zeroize::Zeroizing;
 
+/// The quick unlock file beside the vault, and the label sealed into its Windows Hello part.
 pub const FILE: &str = "vault-quick.json";
 const AAD_HELLO: &[u8] = b"dreamsuite-vault-quick hello v1";
 
@@ -145,6 +146,7 @@ pub fn hello_unwrap(h: &Hello) -> Result<Zeroizing<[u8; 32]>, String> {
     open(&wrap, &h.nonce, &h.ct, AAD_HELLO).ok_or_else(|| "Windows Hello's key has changed since quick unlock was turned on. Open with the passphrase, then turn Windows Hello on again.".into())
 }
 
+/// The name Windows Hello shows for the app's key.
 #[cfg(windows)]
 const HELLO_NAME: &str = "DreamSuite vault";
 

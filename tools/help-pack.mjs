@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+// The repository folder and the help page's main part, which is packed.
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(ROOT, 'ui', 'help.html'), 'utf8').replace(/\r\n/g, '\n');
 const main = html.slice(html.indexOf('<main class="doc">'), html.indexOf('</main>'));

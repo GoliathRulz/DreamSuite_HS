@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+/// The workspace folder's name, made inside the folder the user picks.
 pub const NAME: &str = "DreamSuite";
 
 #[derive(Serialize, Deserialize, Default)]

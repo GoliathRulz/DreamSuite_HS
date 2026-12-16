@@ -1,4 +1,4 @@
-//! THE DESKTOP APP PART (web vs installed, 2026-12-14): turns a Mission's pages into its own installable Windows app
+//! THE DESKTOP APP PART (web vs installed): turns a Mission's pages into its own installable Windows app
 //! with signed updates, the same way the Dream Street starter is built. The files live in ../desktop-part/ and are
 //! compiled into DreamSuite, so the page can name none of them; {{NAME}}, {{ID}} and {{CRATE}} are filled from the
 //! Mission's card, and a public key the app made (signkey.rs) goes in when there is one.

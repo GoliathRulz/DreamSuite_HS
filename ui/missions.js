@@ -767,7 +767,8 @@
         (w.ahead === 1 ? ' commit' : ' commits') +
         " that are only on this PC. GitHub, and so DreamSuite's line, see it only once it is pushed.";
   }
-  // Pushes the waiting branch with the owner's 2FA Auth Code (lib.rs mission_push_branch, the same holds as an agent's push).
+  // Pushes the waiting branch with the owner's 2FA Auth Code (lib.rs mission_push_branch, the same holds as an agent's
+  // push).
   async function pushBranch(e) {
     e.preventDefault();
     const code = $('mi-push-code').value.trim();

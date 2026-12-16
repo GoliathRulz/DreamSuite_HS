@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+// Where the made-up data is read from and the file it is packed into.
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const SRC = path.join(ROOT, 'tools', 'screen-fixtures.mjs');
 const OUT = path.join(ROOT, 'ui', 'demo-data.js');

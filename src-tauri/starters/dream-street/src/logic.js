@@ -1,7 +1,8 @@
-// The rules of Dream Street, a hidden-object game: lay out a whole scene (a night street of shops and flats, a
-// space base of decks and rooms, or a deep sea station of decks under the waves), fill its shelves, sills, tables, crates and floors with small things the way a real
-// lived-in place fills up, hide the things to find among them, decide what a click found, walk the little crew about,
-// compose the scene's music, and keep the score. Plain JavaScript with no browser, so every rule is tested.
+// The rules of Dream Street, a hidden-object game: lay out a whole scene (a night street of shops and flats, a space
+// base of decks and rooms, or a deep sea station of decks under the waves), fill its shelves, sills, tables, crates and
+// floors with small things the way a real lived-in place fills up, hide the things to find among them, decide what a
+// click found, walk the little crew about, compose the scene's music, and keep the score. Plain JavaScript with no
+// browser, so every rule is tested.
 // What the player types shapes the game: the name seeds the layout, the crew and the tune, so every name builds a
 // different place; the scene, the music's mood and the difficulty are picked on the title screen.
 // Flow: settingsFor(input) cleans the title screen's choices; newGame(level, score, settings) builds the place with
@@ -9,6 +10,7 @@
 // member is; song(seed, mood) gives the notes src/audio.js plays.
 // Works with: src/game.js (draws and plays it), src/shapes.js (the drawings), src/audio.js (the sound), the tests.
 
+// The world's size, the height of the sky band, and the three scenes.
 export const WORLD = { w: 3600, h: 2200 };
 export const SKY = 430;
 export const SCENES = ['space', 'street', 'sea'];
@@ -348,7 +350,8 @@ export const ROOMS = {
 };
 
 // Hidden folk: little aliens peeking out of the clutter, and spacemen out on a space walk in the sky (divers out for a
-// swim in the deep sea). Every level hides several of each; they are on the list as "alien 0 of 3" and are never decoys.
+// swim in the deep sea). Every level hides several of each; they are on the list as "alien 0 of 3" and are never
+// decoys.
 export const FOLK = ['alien', 'spaceman', 'diver'];
 // The folk out in the open in each scene: spacemen in the sky, divers in the sea.
 export const FLOATER = { space: 'spaceman', street: 'spaceman', sea: 'diver' };

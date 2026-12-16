@@ -340,7 +340,8 @@ img[data-sam].sam-fade {
   }
 }
 
-/* ===== THE HEADER. The name in a slow aurora gradient, the moon orb with a glow that orbits it, and an aurora line along the
+/* ===== THE HEADER. The name in a slow aurora gradient, the moon orb with a glow that orbits it, and an aurora line
+   along the
    bottom edge. Still under reduced motion. */
 .toolbar {
   background: linear-gradient(100deg, rgba(26, 14, 70, 0.94), rgba(18, 12, 56, 0.9) 40%, rgba(30, 16, 72, 0.92));

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// The only answers the Dream Street starter's questions take: theme, mood, difficulty, clutter and levels.
 pub const THEMES: [&str; 3] = ["space", "street", "sea"];
 pub const MOODS: [&str; 3] = ["chill", "upbeat", "spooky"];
 pub const DIFFICULTIES: [&str; 3] = ["cadet", "pilot", "commander"];

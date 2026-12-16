@@ -27,6 +27,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixtures } from './screen-fixtures.mjs';
 
+// The repository and window folders, the made-up address, the window sizes, the pop-out views, the accessibility rules
+// checked, the charted screens and the file types served.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI = path.join(ROOT, 'ui');
 const ORIGIN = 'http://app.local';
@@ -189,7 +191,8 @@ function inspect(args) {
   return faults;
 }
 
-// Runs axe-core on the screen showing now (its section and the bars around it) and returns each violation as a sentence.
+// Runs axe-core on the screen showing now (its section and the bars around it) and returns each violation as a
+// sentence.
 async function a11y(page, view) {
   if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: AXE });
   const v = await page.evaluate(

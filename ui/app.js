@@ -262,13 +262,13 @@
     $('bot-try').addEventListener('click', () => window.Bot && window.Bot.chatter('', true));
   }
 
-  // MISSION CONTROL: Home's overview of the line. One lane per change in flight, each with its
-  // own ship (picked by its pull request number, so a change keeps its ship), launched from a pad on the left; the
-  // lanes run past a gate for every step of the line and meet at the space station, the main build, named with the
-  // commit of its newest deploy. The full detail of every run lives on the full line (the Admin Console today).
-  // Every ship and number comes from the run book (home_view); nothing is drawn that the book does not say.
-  // Every step of the line as a gate. The run book records Precheck to Smoke; Ask, Contract and Build come before a change's first run, so a
-  // ship is never placed there, and they are drawn a little quieter.
+  // MISSION CONTROL: Home's overview of the line. One lane per change in flight, each with its own ship (picked by its
+  // pull request number, so a change keeps its ship), launched from a pad on the left; the lanes run past a gate for
+  // every step of the line and meet at the space station, the main build, named with the commit of its newest deploy.
+  // The full detail of every run lives on the full line (the Admin Console today). Every ship and number comes from the
+  // run book (home_view); nothing is drawn that the book does not say. Every step of the line as a gate. The run book
+  // records Precheck to Smoke; Ask, Contract and Build come before a change's first run, so a ship is never placed
+  // there, and they are drawn a little quieter.
   const MC_STAGES = [
     ['ask', 'Ask', 0.13, 1],
     ['contract', 'Contract', 0.22, 1],
@@ -646,6 +646,7 @@
     p.textContent = 'Engine: ' + words.toLowerCase();
   }
 
+  // The setup steps the app does by itself, in the kit's order.
   const AUTO_IDS = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'];
   // The kit's own instructions for the steps the app cannot do yet (kit setup/setup.js, version 2.0.0), shortened.
   const HOWTO = {
@@ -1221,8 +1222,9 @@
   function showSetup() {
     go('setup');
   }
-  // Lets the user grab Samantha and move her anywhere in the window. A press that moves under 6 px is still a click that opens her stage. The spot is kept on this
-  // computer, kept inside the window when it resizes, and a double click puts her back in her corner.
+  // Lets the user grab Samantha and move her anywhere in the window. A press that moves under 6 px is still a click
+  // that opens her stage. The spot is kept on this computer, kept inside the window when it resizes, and a double click
+  // puts her back in her corner.
   function dragGuide(guide) {
     let start = null;
     let moved = false;
@@ -1326,7 +1328,8 @@
       slim(on);
       store.set('slim', on ? '1' : '0');
     });
-    // Samantha's tips can be hidden; her face stays, to open her stage (samstage.js). Help's card and the menu open it too.
+    // Samantha's tips can be hidden; her face stays, to open her stage (samstage.js). Help's card and the menu open it
+    // too.
     const guide = $('guide');
     guide.classList.toggle('quiet', store.get('guide') === 'off');
     $('guide-x').addEventListener('click', () => {

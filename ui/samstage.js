@@ -313,6 +313,7 @@
     return d;
   };
 
+  // The words that make a question about the weather or about the project.
   const WEATHER =
     /\b(weather|forecast|rain|raining|snow|snowing|temperature|temp|cold|hot|warm|outside|sunny|cloudy|storm|wind|umbrella|moon)\b/i;
   const PROJECT =
@@ -363,6 +364,7 @@
     return parts;
   }
 
+  // How Samantha says a count, and each station of the line in her words.
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const STATION = {
     precheck: 'at the precheck',

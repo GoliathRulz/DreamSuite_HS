@@ -17,6 +17,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+/// What the open source scan checks: the Rust lock file, the speech pins and three.js, compiled in, and the OSV
+/// addresses it asks.
 const CARGO_LOCK: &str = include_str!("../Cargo.lock");
 const SPEECH_PINS: &str = include_str!("../speech-pins.json");
 const THREE_VENDOR: &str = include_str!("../../ui/vendor/three/VENDOR.json");
@@ -547,7 +549,7 @@ mod tests {
         ] {
             assert_eq!(shapes_in(h, &[]), vec!["Private key".to_string()], "{h}");
         }
-        // The kit's own finder pattern is not a key (it held the first push of a new project, 2026-12-14).
+        // The kit's own finder pattern is not a key (it once held up the first push of a new project).
         assert!(shapes_in(
             "  ['a private key', new RegExp('-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----')],",
             &[]

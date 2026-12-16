@@ -1,4 +1,4 @@
-// Release briefings (docs/CODE-STANDARD.md section 4).
+// Release briefings (docs/CODE-STANDARD.md section 10).
 // Flow: read every docs/briefings/*.md, check its header and its six sections, then either write ui/briefings.js (the
 // page's copy, --write), compare it with the written copy (--check, run by npm test), or, before a release, refuse
 // unless next.md follows the newest release's commit (--release <sha>).
@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Where the briefings are read from and the file they are packed into.
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const DIR = path.join(ROOT, 'docs', 'briefings');
 const OUT = path.join(ROOT, 'ui', 'briefings.js');
@@ -101,7 +102,7 @@ function main() {
       const base = (args[1] || '').trim();
       const next = list.find((b) => b.version === 'next');
       if (!next)
-        throw new Error('no docs/briefings/next.md: a release needs its briefing (docs/CODE-STANDARD.md section 4)');
+        throw new Error('no docs/briefings/next.md: a release needs its briefing (docs/CODE-STANDARD.md section 10)');
       if (next.base !== base)
         throw new Error(
           `next.md follows ${next.base.slice(0, 7)}, but the newest release is ${base.slice(0, 7)}: write this release's briefing`,

@@ -27,6 +27,7 @@ pub struct Source {
     pub kind: &'static str,
 }
 
+/// The three fixed public repositories the app checks for updates.
 pub const SOURCES: [Source; 3] = [
     Source {
         id: "app",

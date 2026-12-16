@@ -1,7 +1,8 @@
 // The window's main script, part 4: the key vault, the key steps for each service, uninstall, how a Mission runs
 // locally, where the workspace goes, optional parts and the machine card. Fields that held a secret are cleared
 // after use; key values never come back from the app.
-// Flow: the vault opens in three panes by state (make, open, use); each action asks its own vault command; the other cards read and set their one setting through their own command.
+// Flow: the vault opens in three panes by state (make, open, use); each action asks its own vault command; the other
+// cards read and set their one setting through their own command.
 // Works with: ui/app.js (the shared helpers, setup steps), ui/wizard.js (window.DS.openVault), ui/team.js,
 // src-tauri/src/lib.rs (vault_*, uninstall, local_server_*, workspace_* commands).
 (function () {
@@ -630,8 +631,8 @@
     });
   }
 
-  // WHERE THE WORKSPACE GOES. The app
-  // opens the system's folder dialog and holds the pick; the page only asks to confirm it, with a code once a vault exists.
+  // WHERE THE WORKSPACE GOES. The app opens the system's folder dialog and holds the pick; the page only asks to
+  // confirm it, with a code once a vault exists.
   let placeOpen = null;
   shared.afterPlace = null;
   // Set by the workspace popup while it waits for the vault; drawVault calls it once the vault is open.

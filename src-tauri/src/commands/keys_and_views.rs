@@ -608,7 +608,8 @@ pub(crate) fn app_exe() -> Result<String, String> {
         .map_err(|e| format!("cannot find the app's own path: {e}"))
 }
 
-/// Connect buttons: for each of the four agents, whether it looks installed and already has dreamsuite-keys. No argument.
+/// Connect buttons: for each of the four agents, whether it looks installed and already has dreamsuite-keys. No
+/// argument.
 #[tauri::command]
 pub(crate) fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
     let exe = app_exe()?;
@@ -826,7 +827,8 @@ pub(crate) fn weather_place_clear(app: tauri::AppHandle) -> Result<(), String> {
     place::write(&f, &st)
 }
 
-/// The weather now, the next ten days and the forecast map at the kept town; None when no town is kept yet. No argument.
+/// The weather now, the next ten days and the forecast map at the kept town; None when no town is kept yet. No
+/// argument.
 #[tauri::command]
 pub(crate) async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, String> {
     let Some(p) = place::read(&settings_file(&app)?).weather_place else {

@@ -1,8 +1,8 @@
-// SHOW ME: A WALKTHROUGH FOR EVERY SCREEN. One short walk per screen of the app, played
-// on the screen as it is, with the person's own data (never the demo's pretend data): Show me on the screen's banner,
-// Show me in Help (index.html?walk=<screen>), or the offer the first time a screen opens. Each stop: what Samantha says,
-// what the robot adds, and spot: the id of one thing on that screen to ring, if any. Every sentence is plain data, so
-// the voice tool (tools/samantha-voice.mjs) records it once, offline, in her standard voice.
+// SHOW ME: A WALKTHROUGH FOR EVERY SCREEN. One short walk per screen of the app, played on the screen as it is, with
+// the person's own data (never the demo's pretend data): Show me on the screen's banner, Show me in Help
+// (index.html?walk=<screen>), or the offer the first time a screen opens. Each stop: what Samantha says, what the robot
+// adds, and spot: the id of one thing on that screen to ring, if any. Every sentence is plain data, so the voice tool
+// (tools/samantha-voice.mjs) records it once, offline, in her standard voice.
 // Flow: loaded before demo.js; Tour.walk(view) plays one (ui/demo.js); tools/lessons-test.mjs plays every one.
 // Works with: ui/demo.js (the player), ui/app.js (the banner's Show me, the first-visit offer), ui/help.js (Show me in
 // Help), tools/samantha-voice.mjs, tools/lessons-test.mjs.

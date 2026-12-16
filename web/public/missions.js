@@ -4,7 +4,8 @@
 // goes in as text; the server checks every call again (lib/missions.mjs).
 // Each card links its Mission brief (brief.html) and its Who's on what board (board.html).
 // Flow: Suite.who (shell.js) -> web_missions (+ web_directory for managers) -> draw(); the forms -> web_mission_make,
-// web_mission_set, web_mission_person, web_mission_device, web_mission_delete (archived only, Archived section); Walk me through -> WebSam.walk('missions').
+// web_mission_set, web_mission_person, web_mission_device, web_mission_delete (archived only, Archived section); Walk
+// me through -> WebSam.walk('missions').
 // Works with: web/public/missions.html, shell.js, websam.js, web/server/lib/missions.mjs.
 (function () {
   'use strict';

@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// This folder, the throwaway test database, and the built native core.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB = process.env.DREAMSUITE_TEST_DB;
 const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
@@ -596,7 +597,8 @@ test('people, your account and a lost authenticator', { skip }, async () => {
       audit.some((r) => r.what === 'person removed' && r.name === 'owner'),
       'the audit log names who did it',
     );
-    // A lost authenticator: passphrase plus one recovery code sets up a new one; the old one and that code stop working.
+    // A lost authenticator: passphrase plus one recovery code sets up a new one; the old one and that code stop
+    // working.
     assert.equal(
       (
         await sam.call('/api/recover/start', {
@@ -944,7 +946,8 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
     for (const n of ['lee', 'pat', 'vic'])
       await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
-    // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else lands.
+    // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else
+    // lands.
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const tower = device(origin);
     assert.equal(

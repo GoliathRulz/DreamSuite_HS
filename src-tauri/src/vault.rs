@@ -1,4 +1,4 @@
-//! THE KEY VAULT (Phase 1, 2026-12-11). The user's keys (GitHub, Render, AI providers) sealed in one file on their own
+//! THE KEY VAULT. The user's keys (GitHub, Render, AI providers) sealed in one file on their own
 //! machine, opened with a passphrase AND an authenticator code; no agent ever reads a key.
 //!
 //! Sealing: a 256-bit key is made from the passphrase with Argon2id (RFC 9106, its second recommended setting: 64 MiB,
@@ -25,6 +25,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::totp;
 
+/// The vault file's format name, how long an open vault waits before it locks, and the size limits for a passphrase and
+/// a key value.
 pub const FORMAT: &str = "dreamsuite-vault";
 pub const IDLE: Duration = Duration::from_secs(15 * 60);
 pub const PASS_MIN: usize = 12;
@@ -192,6 +194,7 @@ pub fn pass_ok(pass: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// How many recovery codes a new vault gets.
 pub const RECOVERY_COUNT: usize = 10;
 
 /// Ten recovery codes, each 12 letters and digits (60 bits) in three groups, and their SHA-256 for the vault.
@@ -282,7 +285,7 @@ impl Vault {
     }
     /// Makes a vault handle with chosen Argon2id settings (smaller ones only in tests).
     pub fn with_kdf(path: PathBuf, kdf: Kdf) -> Self {
-        // Wrong tries survive a restart (the deep check, 2026-12-14): closing and opening the app is no way round the wait.
+        // Wrong tries survive a restart: closing and opening the app is no way round the wait.
         // The end of the wait is kept in milliseconds (1.1.0's Windows build caught a one-second wait read back as none
         // when the clock's second turned over between the save and the read).
         let (fails, until) = std::fs::read(path.with_file_name(TRIES_FILE))
@@ -540,9 +543,10 @@ impl Vault {
         r
     }
 
-    /// The authenticator app was lost (a new phone, the app removed): the passphrase and one unused recovery code open the
-    /// way to a new authenticator set-up. The vault is not opened: a new secret and new recovery codes are held until a
-    /// code from the newly set-up app is confirmed (`confirm`), and only then written; the old secret stops working.
+    /// The authenticator app was lost (a new phone, the app removed): the passphrase and one unused recovery code open
+    /// the way to a new authenticator set-up. The vault is not opened: a new secret and new recovery codes are held
+    /// until a code from the newly set-up app is confirmed (`confirm`), and only then written; the old secret stops
+    /// working.
     pub fn reenrol(&mut self, pass: &str, recovery: &str, account: &str) -> Result<Enrol, String> {
         self.gate()?;
         let (f, salt) = self.read_file()?;
@@ -642,7 +646,8 @@ impl Vault {
         }
     }
 
-    /// Checks a 2FA Auth Code like step_up and writes what it was for, when and whether it was taken to the code record.
+    /// Checks a 2FA Auth Code like step_up and writes what it was for, when and whether it was taken to the code
+    /// record.
     pub fn step_up_as(&mut self, code: &str, what: &str) -> Result<(), String> {
         let r = self.step_up(code);
         self.code_log(what, r.is_ok());
@@ -694,8 +699,8 @@ impl Vault {
     }
 
     /// Keeps a key the app itself made (the Admin's runner key, the web link's signing key), in the same lock right
-    /// after `step_up` passed: the callers, lib.rs admin_runner_key and link_pair, check the owner's fresh 2FA Auth Code
-    /// first. Saves the vault.
+    /// after `step_up` passed: the callers, lib.rs admin_runner_key and link_pair, check the owner's fresh 2FA Auth
+    /// Code first. Saves the vault.
     pub fn put_made(&mut self, name: &str, value: &str) -> Result<(), String> {
         if !valid_name(name) || value.is_empty() || value.len() > VALUE_MAX {
             return Err("that key cannot be kept".into());

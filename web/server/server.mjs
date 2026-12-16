@@ -1,8 +1,9 @@
 // server.mjs - starts the DreamSuite web edition: reads and checks the settings, loads the shared Rust core, opens
 // PostgreSQL and applies its migrations, prints the one-time owner setup code when there is no owner yet, then serves
-// HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS (DREAMSUITE_TRUST_PROXY=1),
-// or plain HTTP on localhost only. Every quiet session is closed each minute.
-// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen -> routes.handle.
+// HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS
+// (DREAMSUITE_TRUST_PROXY=1), or plain HTTP on localhost only. Every quiet session is closed each minute.
+// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen ->
+// routes.handle.
 // Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
 import fs from 'node:fs';
 import http from 'node:http';

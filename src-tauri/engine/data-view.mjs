@@ -1,8 +1,8 @@
 // data-view.mjs - DreamSuite's Data page (Missions plan step 5): what the mission's run book holds and a read-only look
 // at its runs. Read only: it reads the project's run book (.harness-console/console.json) and this machine's own run
 // log (.harness/runs.jsonl, every precheck writes a line there even when nothing is sent to a console), cleans every
-// run with the kit's own cleanRun, drops a local line the book already holds (same ref), then counts and filters. Compiled into the app; run with the bundled Node after the kit passes its
-// manifest check:
+// run with the kit's own cleanRun, drops a local line the book already holds (same ref), then counts and filters.
+// Compiled into the app; run with the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> <query JSON>
 //

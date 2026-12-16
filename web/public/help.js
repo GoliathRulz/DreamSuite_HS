@@ -3,8 +3,8 @@
 // first and open; then the app's guides, the full user's manual (with pictures of the real screens) and the training
 // course, each section folded until opened. Each section has Play lesson (Samantha
 // reads it aloud one step at a time, WebSam.lesson) and, for a page of the Admin, Show me (its walkthrough).
-// Flow: DOMContentLoaded -> draw the search box, the groups and their sections -> open the section named in the address.
-// Built with DOM calls and textContent only. Works with: web/public/help.html, websam.js, ui/help-pack.js,
+// Flow: DOMContentLoaded -> draw the search box, the groups and their sections -> open the section named in the
+// address. Built with DOM calls and textContent only. Works with: web/public/help.html, websam.js, ui/help-pack.js,
 // ui/help/img/ (served by routes.mjs as shared files), ui/webtours.js (the walks).
 (function () {
   'use strict';

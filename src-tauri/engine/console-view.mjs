@@ -6,8 +6,8 @@
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> <section>
 //
-// <section> is one of runs, suites, speed, line, team, chan, reactor, a3d, vr (checked in Rust first). Prints one line of JSON.
-// No book yet is an honest empty answer, never made-up numbers. Key records are never read out.
+// <section> is one of runs, suites, speed, line, team, chan, reactor, a3d, vr (checked in Rust first). Prints one line
+// of JSON. No book yet is an honest empty answer, never made-up numbers. Key records are never read out.
 // Flow: lib.rs console_view runs it in the mission folder; ui/console.js draws the section's screen.
 // Works with: lib.rs (console_view), engine.rs, kit/console/{book,speed,flow}.mjs, kit/admin/{team,channels}.mjs,
 //   kit/bin/reactor.mjs, kit/amazing3d/desk.mjs, kit/vr/checks.mjs, ui/console.js.
@@ -15,6 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// The kit folder, the project and the section asked for (from the app), a loader for the kit's own modules, the one
+// line written back, and one day in milliseconds.
 const [kit, target, section] = process.argv.slice(1);
 const kitMod = (p) => import(pathToFileURL(path.join(kit, ...p.split('/'))).href);
 const out = (v) =>
@@ -397,6 +399,7 @@ async function vrSection() {
   return { found: true, booked: found, headsets: C.HEADSETS, checks, pages, wired, runs: vr };
 }
 
+// Each console section the app may ask for, and the function that reads it.
 const SECTIONS = {
   a3d: a3dSection,
   runs: runsSection,

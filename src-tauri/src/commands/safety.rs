@@ -208,6 +208,7 @@ pub(crate) fn screens_of(app: &tauri::AppHandle) -> Vec<popout::Screen> {
         .collect()
 }
 
+/// When a pop-out window's place was last saved, so a drag saves at most twice a second.
 pub(crate) static PLACE_SAVED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// Keeps a popped window's place (at most twice a second while it is dragged, and always as it closes).
@@ -376,7 +377,8 @@ pub(crate) fn a3d_status(app: tauri::AppHandle) -> Result<A3dStatus, String> {
 
 /// Opens studio window n (1 to 4), or brings it forward, where it was last when that screen is still there. Unlocked
 /// only. The window loads the studio's own address and may move only within it; no capability names it. Async on
-/// purpose: Tauri documents that making a window in a synchronous command deadlocks WebView2 on Windows (a blank window).
+/// purpose: Tauri documents that making a window in a synchronous command deadlocks WebView2 on Windows (a blank
+/// window).
 #[tauri::command]
 pub(crate) async fn a3d_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, n: u8) -> Result<(), String> {
     unlocked(lk.inner())?;

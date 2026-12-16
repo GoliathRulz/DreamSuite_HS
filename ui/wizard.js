@@ -3,10 +3,10 @@
 // Codes and presses GitHub's own buttons. AI roles are optional.
 // Flow: app.js check calls Wizard.need(steps) after every status read; the wizard picks the first page not done, and
 // each action calls one command and then DS.check again, which redraws it or closes it once everything is done.
-// Works with: ui/app-start.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup, move_import
-// (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set, mission_repo_page,
-// mission_first_push, mission_label_make, setup_fix_open, vault_set, agent_connect_view, agent_connect; ui/app.css
-// (.wiz*). Every value the page sends is a name, a code or a typed key.
+// Works with: ui/app-start.js (window.DS: openVault, check, go), lib.rs commands setup_run, admin_owner_setup,
+// move_import (moving from another PC, on the vault page), admin_runner_key, mission_repo_new, mission_repo_set,
+// mission_repo_page, mission_first_push, mission_label_make, setup_fix_open, vault_set, agent_connect_view,
+// agent_connect; ui/app-tours.css (.wiz*). Every value the page sends is a name, a code or a typed key.
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
@@ -389,8 +389,8 @@
         setFill(0, 1);
         now.textContent = 'Starting...';
         prog.hidden = false;
-        // While it runs, the list of what is left and the preflight give way to the live progress, kept in view. The code
-        // box and the button step aside too; they come back only when a retry needs a new code.
+        // While it runs, the list of what is left and the preflight give way to the live progress, kept in view. The
+        // code box and the button step aside too; they come back only when a retry needs a new code.
         todo.hidden = true;
         pre.hidden = true;
         row.hidden = true;

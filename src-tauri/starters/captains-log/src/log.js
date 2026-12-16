@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The moods an entry may have, and the longest entry text.
 export const MOODS = ['calm', 'bold', 'curious', 'tired', 'triumphant'];
 const MAX_TEXT = 4000;
 

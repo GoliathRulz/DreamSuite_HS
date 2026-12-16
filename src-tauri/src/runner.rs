@@ -1,18 +1,16 @@
-//! YOUR PC AS THE GATE'S RUNNER (6:39 AM: "We're not going to have public runners ... run on a private ... with the
-//!   private runner"). The Mission's gate runs on this PC instead of GitHub's paid machines, the way the Tower runs
-//!   Shadows of the Corn's: a Linux runner inside a WSL distro of its own (DreamSuite-CI), set up by the kit's own
-//!   runner/wsl-runner-setup.sh (kit 2.14.0). Private repositories only: GitHub warns a self-hosted runner on a public
-//!   repository can run a stranger's pull request on your machine, so the app checks GitHub says the repository is
-//!   private before it sets up, and again at every start. What the app does, each step with fixed programs and
-//!   arguments and nothing from the page:
-//!   1. checks WSL answers (`wsl.exe --version`); installing WSL needs an administrator and a restart, so it says how;
-//!   2. imports Canonical's Ubuntu 24.04 WSL image into <workspace>/runner/wsl, after checking it against Canonical's
-//!      SHA256SUMS from the same folder (the Tower's documented route);
-//!   3. copies the kit's script into the distro and runs it as root with the runner app's pinned version and hash; the
-//!      one-hour registration token (GitHub's API, with the vault's GITHUB_TOKEN) goes in on standard input only; a
-//!      "RESTART NEEDED" answer is followed by `wsl --terminate` and a second run, as the script asks;
-//!   4. sets the repository variable HARNESS_RUNNER to own, so the kit's gate asks for this runner;
-//!   5. keeps the distro awake with one `sleep infinity` while the runner should take jobs (WSL stops an idle distro).
+//! YOUR PC AS THE GATE'S RUNNER. The Mission's gate runs on this PC instead of GitHub's paid machines, the way the
+//! Tower runs Shadows of the Corn's: a Linux runner inside a WSL distro of its own (DreamSuite-CI), set up by the kit's
+//! own runner/wsl-runner-setup.sh (kit 2.14.0). Private repositories only: GitHub warns a self-hosted runner on a
+//! public repository can run a stranger's pull request on your machine, so the app checks GitHub says the repository is
+//! private before it sets up, and again at every start. What the app does, each step with fixed programs and arguments
+//! and nothing from the page: 1. checks WSL answers (`wsl.exe --version`); installing WSL needs an administrator and a
+//! restart, so it says how; 2. imports Canonical's Ubuntu 24.04 WSL image into <workspace>/runner/wsl, after checking
+//! it against Canonical's SHA256SUMS from the same folder (the Tower's documented route); 3. copies the kit's script
+//! into the distro and runs it as root with the runner app's pinned version and hash; the one-hour registration token
+//! (GitHub's API, with the vault's GITHUB_TOKEN) goes in on standard input only; a "RESTART NEEDED" answer is followed
+//! by `wsl --terminate` and a second run, as the script asks; 4. sets the repository variable HARNESS_RUNNER to own, so
+//! the kit's gate asks for this runner; 5. keeps the distro awake with one `sleep infinity` while the runner should
+//! take jobs (WSL stops an idle distro).
 //!
 //! Flow: lib.rs runner_status / runner_setup / runner_start / runner_stop call the functions here.
 //!
@@ -26,7 +24,7 @@ use std::process::{Command, Stdio};
 
 /// GitHub's runner app for Linux x64, pinned: version and the SHA-256 of
 /// https://github.com/actions/runner/releases/download/v2.339.0/actions-runner-linux-x64-2.339.0.tar.gz, measured
-/// 2026-12-14 from GitHub's download. The build checks it against the release's own published hashes.
+/// (checked on 2026-12-14) from GitHub's download. The build checks it against the release's own published hashes.
 pub const RUNNER_VERSION: &str = "2.339.0";
 pub const RUNNER_SHA256: &str = "f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599";
 /// The distro the runner lives in, and Canonical's Ubuntu 24.04 WSL image with its hash list beside it.

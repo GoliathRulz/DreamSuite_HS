@@ -30,6 +30,7 @@ pub struct Release {
     pub current: bool,
 }
 
+/// The longest summary line a release row shows, in characters.
 const SUMMARY_MAX: usize = 120;
 
 #[derive(PartialEq)]

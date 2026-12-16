@@ -6,7 +6,8 @@
 // Works with: lib/auth.mjs (accounts, sessions, invites), lib/audit.mjs, docs/WEB-EDITION.md ("Data").
 import pg from 'pg';
 
-// Each migration runs once, in order, inside one transaction; a new one is added at the end, never edited after release.
+// Each migration runs once, in order, inside one transaction; a new one is added at the end, never edited after
+// release.
 const MIGRATIONS = [
   `CREATE TABLE accounts (
      id text PRIMARY KEY,

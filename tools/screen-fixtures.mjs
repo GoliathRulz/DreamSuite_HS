@@ -1,6 +1,6 @@
 // Sample answers for the automated screen test (tools/screen-test.mjs): made-up runs, checks, team items and the rest,
-// shaped exactly like what src-tauri/engine/console-view.mjs prints, so the screens can be drawn "full" with no mission.
-// Every value here is test data; nothing is read from a real project and no key or secret appears.
+// shaped exactly like what src-tauri/engine/console-view.mjs prints, so the screens can be drawn "full" with no
+// mission. Every value here is test data; nothing is read from a real project and no key or secret appears.
 // Flow: screen-test.mjs calls fixtures(now) once and hands the result to the page's mocked invoke; the a3d and vr
 // sections are added there from the kit itself, because those come from kit files, not from a mission's books.
 // Works with: tools/screen-test.mjs, ui/console.js (draws these), src-tauri/engine/console-view.mjs (the real shape).

@@ -4,6 +4,7 @@
 // the page draws it (src/game.js). A seeded random source makes a run repeatable in tests.
 // Works with: src/game.js (calls newGame and step every frame), test/logic.test.js.
 
+// The size of the play area in pixels.
 export const WIDTH = 480;
 export const HEIGHT = 640;
 

@@ -1,11 +1,12 @@
-//! DreamSuite Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup stands.
+//! DreamSuite Harness Studio, Phase 0: a signed window that starts the bundled Harness Kit engine and shows where setup
+//! stands.
 //!
 //! The read-only commands take no argument from the window, so nothing the page sends can choose a path, a program or
 //! a flag. The vault commands (Phase 1) take only a passphrase, a six-digit code, a key's name and its value; the vault
 //! file's place is fixed by the app. See docs/THREAT-MODEL.md.
-//! Flow: run() builds the app (window, plugins, states, background jobs), then the window calls the fixed command list in
-//! generate_handler; each command, in this file or in src/commands/ by area, checks the lock and vault where needed and
-//! calls its module (vault, missions, engine, admin, updates, security and the rest).
+//! Flow: run() builds the app (window, plugins, states, background jobs), then the window calls the fixed command list
+//! in generate_handler; each command, in this file or in src/commands/ by area, checks the lock and vault where needed
+//! and calls its module (vault, missions, engine, admin, updates, security and the rest).
 //! Works with: src/commands/ (the commands by area), every module in src-tauri/src, build.rs and capabilities/main.json
 //! (the allowed commands), ui/ (the window).
 
@@ -166,7 +167,8 @@ fn workspace_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     default_workspace(app)
 }
 
-/// The workspace, only once the user has chosen it (first run asks). Every command that makes folders goes through this.
+/// The workspace, only once the user has chosen it (first run asks). Every command that makes folders goes through
+/// this.
 fn chosen_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     place::read(&settings_file(app)?)
         .workspace
@@ -1046,8 +1048,8 @@ pub fn run() {
 mod tests {
     /// The desktop link against a real web Admin (web/test/link-e2e.mjs starts one on localhost and runs this with
     /// DS_LINK_ORIGIN and DS_LINK_CODE): pairs as "Tower" (a second pairing with the same code is refused), syncs its
-    /// info, collects the job the driver approved, reports its result, then unlinks itself and is refused after. Plain http is allowed
-    /// here only because the driver's server is on localhost; the app's own client is https only.
+    /// info, collects the job the driver approved, reports its result, then unlinks itself and is refused after. Plain
+    /// http is allowed here only because the driver's server is on localhost; the app's own client is https only.
     #[test]
     #[ignore]
     fn the_link_against_a_running_web_admin() {

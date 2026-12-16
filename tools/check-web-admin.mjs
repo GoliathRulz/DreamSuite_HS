@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The repository folder.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Runs one of the app's plain data scripts and returns its window.
 function load(rel) {

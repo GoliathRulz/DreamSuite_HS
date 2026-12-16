@@ -67,7 +67,8 @@ body {
     radial-gradient(55% 45% at 92% 62%, rgba(185, 163, 255, 0.3), transparent 70%),
     linear-gradient(180deg, #1a1150 0%, #2a1a6a 40%, #2c1b70 70%, #21155e 100%);
 }
-/* The glows reach the whole window: two more drift through the lower half, and the base gradient stays coloured to the bottom. */
+/* The glows reach the whole window: two more drift through the lower half, and the base gradient stays coloured to the
+   bottom. */
 .sky span {
   position: absolute;
   display: block;
@@ -548,7 +549,8 @@ button:hover {
   grid-column: 1;
   grid-row: 1;
 }
-/* About fills the left column under the line, so the tall engine panel never leaves a hole beside it (no dead space). */
+/* About fills the left column under the line, so the tall engine panel never leaves a hole beside it (no dead space).
+   */
 /* Optional installs fill the left column under the line, so the tall engine panel never leaves a hole beside it. */
 .tabs {
   grid-column: 1;

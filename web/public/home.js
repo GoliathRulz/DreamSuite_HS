@@ -1,9 +1,11 @@
-// home.js - runs the Admin suite's Home (home.html): devices at a glance with their lights, the jobs waiting for
-// the person's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel:
-// a thumbs up when all match, a wrench when one is behind) and the latest results. Someone whose role links no devices sees a welcome instead.
+// home.js - runs the Admin suite's Home (home.html): devices at a glance with their lights, the jobs waiting for the
+// person's approval, versions (each device's DreamSuite against this Admin's, with the robot sitting in the panel: a
+// thumbs up when all match, a wrench when one is behind) and the latest results. Someone whose role links no devices
+// sees a welcome instead.
 // Everyone sees Your work: the open work they own and any handoff waiting on them, with Accept and Turn down.
-// Flow: Suite.who (shell.js) -> (devices_own) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me through
-// -> WebSam.walk('home'); web_my_work now and every 30 seconds -> drawWork(); Accept or Turn down -> web_handoff_answer.
+// Flow: Suite.who (shell.js) -> (devices_own) web_devices + web_jobs now and every 10 seconds -> draw(); Walk me
+// through -> WebSam.walk('home'); web_my_work now and every 30 seconds -> drawWork(); Accept or Turn down ->
+// web_handoff_answer.
 // Works with: web/public/home.html, shell.js, websam.js, ui/robot.js, web/server/lib/link.mjs (devices, history),
 // web/server/lib/work.mjs (your work, handoffs).
 (function () {

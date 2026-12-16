@@ -1,6 +1,6 @@
-// The drawings for Dream Street: every kind of thing in all three scenes and the hidden folk (aliens, spacemen, divers), each
-// in a box from -1 to 1 so the game can draw it at any size, turn and colour.
-// Plain canvas paths, no pictures to load.
+// The drawings for Dream Street: every kind of thing in all three scenes and the hidden folk (aliens, spacemen,
+// divers), each in a box from -1 to 1 so the game can draw it at any size, turn and colour. Plain canvas paths, no
+// pictures to load.
 // Flow: game.js sets the canvas to the item's place, turn and size, then calls draw(ctx, kind, hue); for the crew it
 // draws the crew and the distractions with src/people.js.
 // Works with: src/logic.js (KINDS and FOLK name every kind drawn here), src/game.js (the scene and the find list),

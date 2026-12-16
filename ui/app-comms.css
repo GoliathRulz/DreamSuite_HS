@@ -1,6 +1,7 @@
 /* The window's styles, part 7 of 8 (after app-missions.css): contracts and the communication board (comms.js) and
    the Missions tabs. */
-/* CONTRACTS AND THE COMMUNICATION BOARD (comms.js): the Missions tabs, needs-you counts, contract cards and the board. */
+/* CONTRACTS AND THE COMMUNICATION BOARD (comms.js): the Missions tabs, needs-you counts, contract cards and the board.
+   */
 .mi-tabs {
   margin-bottom: -1px;
 }

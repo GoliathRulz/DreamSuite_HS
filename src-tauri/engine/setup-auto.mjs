@@ -65,7 +65,8 @@ function call(method, url, body) {
 
 const did = [];
 // Progress for the window (lib.rs setup_run passes @@ lines on as setup-progress): the step starting now, each step's
-// result as it lands, and a tick every 5 seconds while the proof runs. Never a key or a password: titles and results only.
+// result as it lands, and a tick every 5 seconds while the proof runs. Never a key or a password: titles and results
+// only.
 const TITLES = {
   machine: 'This machine',
   install: 'Install the kit',

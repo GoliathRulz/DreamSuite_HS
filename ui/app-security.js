@@ -1,5 +1,6 @@
 // The window's main script, part 7: the Security section: services and the health log, the three scans, agent
-// connections and their proof, self-patching and rolling an update back. Text is set with textContent only (never HTML); key values never come back from the app.
+// connections and their proof, self-patching and rolling an update back. Text is set with textContent only (never
+// HTML); key values never come back from the app.
 // Flow: go() in app.js opens Security; health_view and security_view are read and drawn; a scan runs only on a
 // button press and its result is drawn when it ends.
 // Works with: ui/app.js (the shared helpers), ui/badges.js, src-tauri/src/security.rs and lib.rs (the commands).
@@ -448,8 +449,9 @@
     }
     // HOW TO CONNECT: one popup, a tab per agent, each command built from the app's own path.
     // Claude Code and Codex: their documented `mcp add <name> -- <command>`; Codex config.toml table; LM Studio follows
-    // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp); Gemini CLI `gemini mcp add -s user <name> <command> [args]`
-    // and its settings.json mcpServers (google-gemini/gemini-cli docs/tools/mcp-server.md), no `trust`, so it still asks.
+    // Cursor's mcp.json notation (lmstudio.ai/docs/app/mcp); Gemini CLI `gemini mcp add -s user <name> <command>
+    // [args]` and its settings.json mcpServers (google-gemini/gemini-cli docs/tools/mcp-server.md), no `trust`, so it
+    // still asks.
     function connectFill(cmd) {
       const exe = String(cmd || '')
         .replace(/\s+--mcp$/, '')
@@ -485,8 +487,8 @@
     // CONNECT BUTTONS: a light per agent (grey not set up, green connected, red broken with the
     // reason), one button that reads Connect, Disconnect or Reconnect, and Test connection with its result underneath.
     const agentSaid = {};
-    // The vault must be open (the 2FA secret lives in it). Closed: the vault box opens on this screen; once it is open the
-    // user types the NEXT code (a code is never accepted twice) and presses the button again. No screen change.
+    // The vault must be open (the 2FA secret lives in it). Closed: the vault box opens on this screen; once it is open
+    // the user types the NEXT code (a code is never accepted twice) and presses the button again. No screen change.
     let afterVault = null;
     vdlg.addEventListener('close', async () => {
       const a = afterVault;

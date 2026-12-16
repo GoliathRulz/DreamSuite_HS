@@ -5,7 +5,8 @@
 // contract_list, contract_add and contract_act; the board calls comms_view; Answer in the Admin calls admin_open; the
 // Settings switch calls notify_set.
 // Works with: src-tauri/src/comms.rs and lib.rs (the commands and the needs watcher), ui/missions.js (the hangar),
-// ui/app-start.js (window.DS_PAGER, Home's What needs you), ui/index.html (the Missions view), ui/robot.js (his visits).
+// ui/app-start.js (window.DS_PAGER, Home's What needs you), ui/index.html (the Missions view), ui/robot.js (his
+// visits).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

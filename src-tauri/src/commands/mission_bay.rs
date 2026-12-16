@@ -52,9 +52,9 @@ pub(crate) async fn missions_list(
             let _ = missions::tidy_leftovers(&ws);
         }
         let l = mission_sync(&app)?;
-        // Each mission's copy of the stack check and allowed list follows this app's catalogue (engine::catalogue_refresh),
-        // so a mission made by an older build is never failed for tech the catalogue now has. Best effort: a mission it
-        // cannot write to keeps its old copy and the check says so.
+        // Each mission's copy of the stack check and allowed list follows this app's catalogue
+        // (engine::catalogue_refresh), so a mission made by an older build is never failed for tech the catalogue now
+        // has. Best effort: a mission it cannot write to keeps its old copy and the check says so.
         if let (Ok(ws), Ok(allowed)) = (workspace::Workspace::open(&chosen_root(&app)?), allowed_tech(&app)) {
             for m in &l.missions {
                 if let Ok(d) = missions::dir_of(&ws, &m.card.id) {

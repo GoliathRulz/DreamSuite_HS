@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedText, pairText } from '../server/lib/link.mjs';
 
+// This test's folder.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 test('the desktop signature for the fixed vector checks out on the web', () => {

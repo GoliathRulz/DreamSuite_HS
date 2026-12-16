@@ -25,7 +25,8 @@ pub const FILE: &str = "web-link.json";
 /// The jobs the web may ask this device for: the app's own key actions that a person approves with a code.
 pub const JOBS: [&str; 4] = ["push_branch", "open_pull_request", "deploy_render", "send_test_email"];
 
-/// Where this device is linked: the web Admin's address, the id it gave this device, its name, and the last number used.
+/// Where this device is linked: the web Admin's address, the id it gave this device, its name, and the last number
+/// used.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct Cfg {
     pub origin: String,

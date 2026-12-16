@@ -2,7 +2,7 @@
 // Flow: on start, read window.DS_BRIEFINGS (ui/briefings.js, packed from docs/briefings/ by tools/briefing-pack.mjs),
 // list the releases newest first and draw the picked one as a crew briefing. Text is drawn as text, never as HTML.
 // Works with: ui/briefings.js (the data), ui/app.js (the view and its title), app_info (this build's version, for the
-// briefing still named "next"), docs/CODE-STANDARD.md section 4 (what every briefing holds).
+// briefing still named "next"), docs/CODE-STANDARD.md section 10 (what every briefing holds).
 (function () {
   'use strict';
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

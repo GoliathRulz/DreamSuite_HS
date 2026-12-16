@@ -12,6 +12,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// The kit, project and run asked for, the kit's play tester, and the only game and run names it accepts.
 const [kit, target, what, game, run, n] = process.argv.slice(1);
 const P = await import(pathToFileURL(path.join(kit, 'admin', 'playtest.mjs')).href);
 const GAME = /^[a-z0-9][a-z0-9-]{0,39}$/;

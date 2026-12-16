@@ -20,6 +20,7 @@ import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
 import * as work from './work.mjs';
 
+// The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const UI = path.join(ROOT, 'ui');
@@ -173,8 +174,8 @@ const COMMANDS = {
   },
 };
 
-// The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log. Nothing here reads or
-// writes keys, files or Missions on the server.
+// The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log.
+// Nothing here reads or writes keys, files or Missions on the server.
 export const ADMIN = [
   'web_whoami',
   'web_invite',

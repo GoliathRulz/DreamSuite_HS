@@ -131,7 +131,8 @@ mod tests {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let csp = conf["app"]["security"]["csp"].as_str().unwrap();
         assert!(!csp.contains("unsafe") && !csp.contains("https:"), "{csp}");
-        // One update address, on this project's own GitHub releases (the desktop workflow writes the repository's name in).
+        // One update address, on this project's own GitHub releases (the desktop workflow writes the repository's name
+        // in).
         let eps = conf["plugins"]["updater"]["endpoints"].as_array().unwrap();
         let ep = eps[0].as_str().unwrap();
         assert!(eps.len() == 1 && ep.starts_with("https://github.com/") && ep.ends_with("/releases/download/updater/latest.json"), "{ep}");

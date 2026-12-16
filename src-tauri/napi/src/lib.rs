@@ -77,7 +77,8 @@ impl Vault {
         }
     }
 
-    /// Whether the vault exists and is open, its key names (never values), the wait after wrong tries and recovery codes left.
+    /// Whether the vault exists and is open, its key names (never values), the wait after wrong tries and recovery
+    /// codes left.
     #[napi]
     pub fn status(&mut self) -> Result<serde_json::Value> {
         val(&self.inner.status())
@@ -126,7 +127,8 @@ impl Vault {
     }
 
     /// A lost authenticator: the passphrase and one unused recovery code start a new authenticator set-up (new secret,
-    /// new recovery codes, shown once); `confirm` with a code from the new app writes it. The old secret stops working then.
+    /// new recovery codes, shown once); `confirm` with a code from the new app writes it. The old secret stops working
+    /// then.
     #[napi]
     pub fn reenrol(&mut self, pass: String, recovery: String, account: String) -> Result<serde_json::Value> {
         val(&self.inner.reenrol(&pass, &recovery, &account).map_err(js)?)

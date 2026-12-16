@@ -1,4 +1,4 @@
-//! Install now (signed lists picked on his card the same day): downloads a newer Amazing3D or rules package release
+//! Install now: downloads a newer Amazing3D or rules package release
 //! from its fixed public repository and installs it only when
 //! 1. `SHA256SUMS` carries a minisign signature from the owner's key (`updates::UPDATE_PUBKEY`), checked first;
 //! 2. the tag's source archive unpacks to plain files and folders only (no links, no path leaving the folder);

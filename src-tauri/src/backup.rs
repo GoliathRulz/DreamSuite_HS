@@ -2,12 +2,11 @@
 //! with a list of every file's SHA-256, and a small record of when each was made and last test-restored. A test restore
 //! unpacks a backup into a scratch folder beside it, checks every file against its list (nothing missing, nothing
 //! extra), then removes the scratch folder. A real restore never overwrites: it unpacks into
-//! `quarantine/restored/<mission-id>-<time>/` for the owner to copy back. Sealed (the 0.1.48 known issue "backups are
-//! not encrypted"): a new backup and its file list are sealed with AES-256-GCM in 64 KiB chunks (the STREAM layout: a
-//! random 7 byte prefix, a chunk counter and a last-chunk flag in every nonce, so a cut, swapped or reordered chunk
-//! fails), under a random backup key kept inside the vault (vault.rs backup_key). So a backup needs the vault open, and
-//! a copy of the backups folder alone shows neither file names nor contents. Backups made before this stay readable as
-//! they are.
+//! `quarantine/restored/<mission-id>-<time>/` for the owner to copy back. Sealed: a new backup and its file list are
+//! sealed with AES-256-GCM in 64 KiB chunks (the STREAM layout: a random 7 byte prefix, a chunk counter and a
+//! last-chunk flag in every nonce, so a cut, swapped or reordered chunk fails), under a random backup key kept inside
+//! the vault (vault.rs backup_key). So a backup needs the vault open, and a copy of the backups folder alone shows
+//! neither file names nor contents. Backups made before this stay readable as they are.
 //! Flow: lib.rs backup_view/backup_make/backup_test/backup_restore call here inside spawn_blocking; ui/data.js draws.
 //! Works with: missions.rs (dir_of), workspace.rs (the backups and quarantine folders), lib.rs, ui/data.js.
 
@@ -383,8 +382,8 @@ pub fn kept(ats: &[u64], now: u64) -> Vec<bool> {
         .collect()
 }
 
-/// Makes a dated backup of the mission folder: the files go into a tar.gz and their hashes into a list beside it.
-/// Both are sealed with `key` (the vault's backup key). A failed backup leaves nothing half made. Old ones go by `kept`.
+/// Makes a dated backup of the mission folder: the files go into a tar.gz and their hashes into a list beside it. Both
+/// are sealed with `key` (the vault's backup key). A failed backup leaves nothing half made. Old ones go by `kept`.
 pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     let src = crate::missions::dir_of(ws, id)?;
     let dir = folder(ws, id)?;

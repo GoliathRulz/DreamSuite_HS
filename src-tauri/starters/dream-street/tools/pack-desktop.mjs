@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The project folder, the --check switch, where the pack goes, and the content policy the window needs.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const OUT = CHECK ? fs.mkdtempSync(path.join(os.tmpdir(), 'ds-pack-')) : path.join(ROOT, 'dist');
