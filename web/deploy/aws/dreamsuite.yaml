@@ -1,0 +1,262 @@
+# dreamsuite.yaml - an AWS CloudFormation template for a DreamSuite Admin of your own on Amazon ECS Express Mode:
+# one Fargate task behind the HTTPS load balancer Express Mode makes, PostgreSQL on Amazon RDS (encrypted, not
+# public, its password kept by RDS in AWS Secrets Manager), and the data folder on Amazon EFS (encrypted, reached
+# only over TLS by this task's role through one access point owned by the app's user, 10001). Exactly one task runs:
+# the Admin keeps its quiet-session and wrong-try counts in memory, so it is never scaled out.
+# Flow: the person makes the stack in their account with the image the deploy workflow pushed to Amazon ECR
+# (.github/workflows/deploy-aws.yml), reads the Endpoint output, then updates the stack with Origin set to it (or
+# their own domain); later releases only push a new image and update the service.
+# Works with: web/Dockerfile, .github/workflows/deploy-aws.yml, docs/CLOUD.md, docs/WEB-EDITION.md (Settings).
+AWSTemplateFormatVersion: '2010-09-09'
+Description: DreamSuite Admin on Amazon ECS Express Mode with Amazon RDS for PostgreSQL and Amazon EFS.
+
+Parameters:
+  Image:
+    Type: String
+    Description: The DreamSuite Admin image in your Amazon ECR repository, by digest (account.dkr.ecr.region.amazonaws.com/dreamsuite@sha256:...).
+    AllowedPattern: '^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$'
+  Origin:
+    Type: String
+    Description: The address people open (https:// and the host only). On the first run use https://pending.invalid, then the Endpoint output.
+    AllowedPattern: '^https://[a-z0-9.-]+$'
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The VPC the task, the database and the file system share (the default VPC is fine).
+  VpcCidr:
+    Type: String
+    Description: That VPC's IPv4 range, for example 172.31.0.0/16. Only addresses inside it may reach the database and the file system.
+    AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two or more subnets of that VPC in different Availability Zones.
+  DbClass:
+    Type: String
+    Default: db.t4g.micro
+    Description: The database size.
+  ServiceCpu:
+    Type: String
+    Default: '512'
+    AllowedValues: ['512', '1024']
+    Description: CPU units for the task (512 = half a vCPU).
+  ServiceMemory:
+    Type: String
+    Default: '1024'
+    AllowedValues: ['1024', '2048']
+    Description: Memory in MiB (the Admin's sign-in hashing needs 64 MiB at a time; 1024 leaves room).
+
+Resources:
+  # The database: PostgreSQL 18, encrypted, not public, the password made and kept by RDS in Secrets Manager.
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DreamSuite database, PostgreSQL from inside the VPC only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: !Ref VpcCidr
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: DreamSuite database subnets
+      SubnetIds: !Ref SubnetIds
+  Db:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '18'
+      DBInstanceClass: !Ref DbClass
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      PubliclyAccessible: false
+      DBName: dreamsuite
+      MasterUsername: dreamsuite
+      ManageMasterUserPassword: true
+      BackupRetentionPeriod: 7
+      DeletionProtection: true
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+
+  # The data folder: encrypted EFS, NFS from inside the VPC only, and a policy that refuses anything but TLS from
+  # this task's role through the app's access point.
+  FsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DreamSuite data folder, NFS from inside the VPC only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          CidrIp: !Ref VpcCidr
+  Fs:
+    Type: AWS::EFS::FileSystem
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Encrypted: true
+      BackupPolicy:
+        Status: ENABLED
+      FileSystemPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: { AWS: '*' }
+            Action: '*'
+            Condition:
+              Bool: { 'aws:SecureTransport': 'false' }
+          - Sid: TaskRoleThroughAccessPoint
+            Effect: Allow
+            Principal: { AWS: !GetAtt TaskRole.Arn }
+            Action: ['elasticfilesystem:ClientMount', 'elasticfilesystem:ClientWrite']
+  FsTarget0:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref Fs
+      SubnetId: !Select [0, !Ref SubnetIds]
+      SecurityGroups: [!Ref FsSecurityGroup]
+  FsTarget1:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref Fs
+      SubnetId: !Select [1, !Ref SubnetIds]
+      SecurityGroups: [!Ref FsSecurityGroup]
+  FsPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref Fs
+      PosixUser: { Uid: '10001', Gid: '10001' }
+      RootDirectory:
+        Path: /dreamsuite
+        CreationInfo: { OwnerUid: '10001', OwnerGid: '10001', Permissions: '0700' }
+
+  # Roles: the execution role pulls the image, writes logs and reads only the database password; the task role may
+  # only mount the data folder; the infrastructure role lets Express Mode make the load balancer and certificate.
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy']
+      Policies:
+        - PolicyName: read-database-password
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !GetAtt Db.MasterUserSecret.SecretArn
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+  TaskRoleMount:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: mount-data-folder
+      Roles: [!Ref TaskRole]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['elasticfilesystem:ClientMount', 'elasticfilesystem:ClientWrite']
+            Resource: !GetAtt Fs.Arn
+            Condition:
+              StringEquals: { 'elasticfilesystem:AccessPointArn': !GetAtt FsPoint.Arn }
+  InfrastructureRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices']
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+
+  # The task: Express Mode needs the container named Main with one named TCP port.
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: !Ref ServiceCpu
+      Memory: !Ref ServiceMemory
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      Volumes:
+        - Name: data
+          EFSVolumeConfiguration:
+            FilesystemId: !Ref Fs
+            TransitEncryption: ENABLED
+            AuthorizationConfig:
+              AccessPointId: !Ref FsPoint
+              IAM: ENABLED
+      ContainerDefinitions:
+        - Name: Main
+          Image: !Ref Image
+          Essential: true
+          PortMappings:
+            - Name: web
+              ContainerPort: 8080
+              Protocol: tcp
+          MountPoints:
+            - SourceVolume: data
+              ContainerPath: /var/lib/dreamsuite
+          Environment:
+            - { Name: DREAMSUITE_ORIGIN, Value: !Ref Origin }
+            - { Name: DREAMSUITE_TRUST_PROXY, Value: '1' }
+            - { Name: PORT, Value: '8080' }
+            - { Name: DATABASE_CA, Value: /app/rds-ca.pem }
+            - Name: DATABASE_URL
+              Value: !Sub 'postgresql://dreamsuite@${Db.Endpoint.Address}:${Db.Endpoint.Port}/dreamsuite'
+          Secrets:
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${Db.MasterUserSecret.SecretArn}:password::'
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: dreamsuite
+
+  Service:
+    Type: AWS::ECS::ExpressGatewayService
+    DependsOn: [FsTarget0, FsTarget1]
+    Properties:
+      ServiceName: dreamsuite
+      InfrastructureRoleArn: !GetAtt InfrastructureRole.Arn
+      TaskDefinitionArn: !Ref Task
+      HealthCheckPath: /healthz
+      NetworkConfiguration:
+        Subnets: !Ref SubnetIds
+      ScalingTarget:
+        MinTaskCount: 1
+        MaxTaskCount: 1
+
+Outputs:
+  Endpoint:
+    Description: The HTTPS address Express Mode made. Update the stack with Origin set to https:// and this host.
+    Value: !GetAtt Service.Endpoint
+  FileSystem:
+    Description: The data folder (back it up with AWS Backup; it is kept if the stack is deleted).
+    Value: !Ref Fs

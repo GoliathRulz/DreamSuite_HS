@@ -45,6 +45,7 @@
   <script src="carriers.js" defer></script>
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
+  <script src="data-conn.js" defer></script>
   <script src="console-kit.js" defer></script>
   <script src="console-ops.js" defer></script>
   <script src="console-board.js" defer></script>
@@ -947,6 +948,22 @@
           <div id="dt-lw-now"></div>
           <ul class="tech__reqs" id="dt-lw-list"></ul>
           <p class="hint" id="dt-lw-msg" role="status"></p>
+        </section>
+        <section class="card tech__intro" aria-labelledby="dt-dc-h" id="dt-dc">
+          <div class="launch__head"><h3 id="dt-dc-h">Data connection</h3><span class="launch__n" id="dt-dc-n"></span><button type="button" class="ghost" id="dt-dc-check">Connection check</button></div>
+          <p class="hint"><strong class="tl">In short: let this Mission's agent read your team's Databricks or Snowflake data, one read-only query at a time, with the token kept in your vault.</strong> Use a token tied to a read-only role. The agent's first query waits for you to allow it here; writes and several statements are refused before anything leaves this PC, and at most 200 rows come back. The token itself goes in the Key vault as DATABRICKS_TOKEN or SNOWFLAKE_TOKEN.</p>
+          <form class="form dt__q" id="dt-dc-form">
+            <label>Service <select id="dt-dc-kind"><option value="databricks">Databricks SQL warehouse</option><option value="snowflake">Snowflake</option></select></label>
+            <label>Host <input id="dt-dc-host" maxlength="200" autocomplete="off" spellcheck="false" placeholder="dbc-1234.cloud.databricks.com"></label>
+            <label><span id="dt-dc-wh-l">Warehouse id</span> <input id="dt-dc-wh" maxlength="255" autocomplete="off" spellcheck="false"></label>
+            <label id="dt-dc-role-l" hidden>Read-only role <input id="dt-dc-role" maxlength="255" autocomplete="off" spellcheck="false" placeholder="ANALYST_RO"></label>
+            <label><span id="dt-dc-db-l">Catalog</span> (optional) <input id="dt-dc-db" maxlength="255" autocomplete="off" spellcheck="false"></label>
+            <label>Schema (optional) <input id="dt-dc-schema" maxlength="255" autocomplete="off" spellcheck="false"></label>
+            <label>2FA Auth Code <input id="dt-dc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+            <button type="submit" id="dt-dc-save">Save</button>
+            <button type="button" class="ghost" id="dt-dc-remove">Remove</button>
+          </form>
+          <p class="hint" id="dt-dc-msg" role="status"></p>
         </section>
         <section class="card tech__intro" aria-labelledby="dt-dk-h" id="dt-dk">
           <div class="launch__head"><h3 id="dt-dk-h">Your own desktop app</h3><span class="launch__n" id="dt-dk-n"></span></div>

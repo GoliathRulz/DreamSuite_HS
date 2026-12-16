@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-conn-check"
+description = "Enables the data_conn_check command without any pre-configured scope."
+commands.allow = ["data_conn_check"]
+
+[[permission]]
+identifier = "deny-data-conn-check"
+description = "Denies the data_conn_check command without any pre-configured scope."
+commands.deny = ["data_conn_check"]

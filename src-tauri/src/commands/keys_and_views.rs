@@ -73,6 +73,9 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
     if matches!(q.op.as_str(), "review_asks" | "review_answer" | "story_suggest") {
         return key_review(app, &agent, &q.op, &q.action);
     }
+    if q.op == "data" {
+        return key_data(app, &agent, &q.action);
+    }
     if q.op == "proof" {
         return key_proof(app, &agent, &q.action);
     }

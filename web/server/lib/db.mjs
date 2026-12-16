@@ -476,9 +476,15 @@ const MIGRATIONS = [
 
 let pool = null;
 
-// Opens the pool from DATABASE_URL; TLS to the database is required when DATABASE_SSL=require.
+// Opens the pool from DATABASE_URL; TLS to the database is required when DATABASE_SSL=require or DATABASE_CA is set,
+// checked against DATABASE_CA's certificates when given, else the system's.
 export function open(config) {
-  const ssl = config.dbSsl === 'require' ? { rejectUnauthorized: true } : config.dbSsl === 'off' ? false : undefined;
+  const ssl =
+    config.dbSsl === 'require'
+      ? { rejectUnauthorized: true, ...(config.dbCa ? { ca: config.dbCa } : {}) }
+      : config.dbSsl === 'off'
+        ? false
+        : undefined;
   pool = new pg.Pool({ connectionString: config.db, ssl, max: 10, idleTimeoutMillis: 30000, statement_timeout: 15000 });
   pool.on('error', (e) => console.error('[db] idle connection error: ' + e.message));
   return pool;

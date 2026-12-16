@@ -2,10 +2,10 @@
 version: next
 date: 2026-12-16
 codename: Next Up
-base: b4add05d8f485ee661a783381b8c9b3e071e73ea
+base: a21dca2b5791417530b22d9c3ceb161645f12cd0
 ---
 ## Summary
-Work since 1.7.0, filled in as it lands.
+Work since 1.8.0, filled in as it lands.
 
 Update: filled in with the release (order, steps by hand, database changes).
 
@@ -13,7 +13,7 @@ Update: filled in with the release (order, steps by hand, database changes).
 - Nothing yet.
 
 ## Changes to earlier features
-- Samantha in VR has one more move while she talks: a raised finger with her other hand on her hip. It was left out of 1.6.2 because that hand sank into her coat; it now rests on it.
+- Nothing yet.
 
 ## How it was validated
 - Not yet: filled in with the release.
@@ -22,4 +22,4 @@ Update: filled in with the release (order, steps by hand, database changes).
 - Not yet: filled in with the release.
 
 ## Known issues
-- Carried from 1.7.0 until fixed: see v1.7.0.
+- Carried from 1.8.0 until fixed: see v1.8.0.

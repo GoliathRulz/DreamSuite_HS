@@ -267,7 +267,13 @@ fn the_line_status_reads_short_and_honest() {
 
 #[test]
 fn the_list_is_fixed_and_whole() {
-    assert_eq!(ACTIONS.len(), 5);
+    assert_eq!(ACTIONS.len(), 7);
+    assert_eq!(action("deploy_azure").unwrap().confirm, Confirm::Code);
+    assert_eq!(action("deploy_aws").unwrap().confirm, Confirm::Code);
+    assert!(release_tag_ok("v1.8.0") && release_tag_ok("v10.0.12"));
+    for bad in ["1.8.0", "v1.8", "v1.8.0-rc1", "v1..0", "v1.8.0;x", ""] {
+        assert!(!release_tag_ok(bad), "{bad}");
+    }
     for a in ACTIONS {
         assert!(crate::vault::valid_name(a.key), "{}", a.key);
         assert!(action(a.id).is_some());
@@ -343,6 +349,24 @@ fn approvals_sessions_and_pauses() {
     let (_, rx) = g.open_ask("Claude Code", pr);
     g.close_all("the app locked");
     assert!(matches!(rx.recv().unwrap(), Answer::No(_)) && !g.session_ok("Claude Code") && g.asks.is_empty());
+}
+
+#[test]
+fn allowing_data_queries_and_allowing_key_actions_are_separate() {
+    let mut g = Gate::default();
+    let pr = action("open_pull_request").unwrap();
+    let (id, _rx) = g.open_ask("Claude Code", pr);
+    g.answer(id, true, true).unwrap();
+    assert!(g.session_ok("Claude Code") && !g.data_ok("Claude Code"));
+    let (id, _rx) = g.open_ask("Codex", &crate::dataconn::ASK_SNOWFLAKE);
+    g.answer(id, true, true).unwrap();
+    assert!(g.data_ok("Codex") && !g.session_ok("Codex"));
+    // allowing once (not for the session) opens no window
+    let (id, _rx) = g.open_ask("Other", &crate::dataconn::ASK_DATABRICKS);
+    g.answer(id, true, false).unwrap();
+    assert!(!g.data_ok("Other"));
+    g.close_all("the app locked");
+    assert!(!g.data_ok("Codex"));
 }
 
 #[test]
@@ -473,7 +497,7 @@ fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
         &mut o,
     )
     .unwrap();
-    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 14);
+    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 15);
     let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
     assert_eq!(bad.pointer("/result/isError").unwrap(), true);
     assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");
@@ -580,6 +604,8 @@ fn a_relayed_ask_takes_one_try_from_its_own_agent_only() {
         RELAYABLE.iter().all(|r| action(r).is_some())
             && !RELAYABLE.contains(&"deploy_render")
             && !RELAYABLE.contains(&"send_test_email")
+            && !RELAYABLE.contains(&"deploy_azure")
+            && !RELAYABLE.contains(&"deploy_aws")
     );
 }
 

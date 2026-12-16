@@ -3,7 +3,7 @@
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-core"
-version = "1.7.0"
+version = "1.8.0"
 description = "DreamSuite Harness Studio core: vault, missions, kit engine, keys and checks, without the desktop window"
 edition = "2021"
 rust-version = "1.95"
@@ -40,3 +40,8 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+# Tests only: a runtime for the data connection tests against stand-in servers (tokio is already in the lock file
+# through the desktop app).
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }

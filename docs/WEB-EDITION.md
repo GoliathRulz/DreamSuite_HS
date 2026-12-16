@@ -299,7 +299,9 @@ key from its vault. To replace a device, unlink the old one and add the new one 
 |---|---|---|
 | `DREAMSUITE_ORIGIN` | Yes | The address people open, scheme and host only: `https://dreamsuite.example.com`. `http://` is accepted only for `localhost` |
 | `DATABASE_URL` | Yes | `postgresql://user:password@host:5432/database` |
-| `DATABASE_SSL` | No | `require` for TLS to the database with certificate checks, `off` to never use it; default follows the URL |
+| `DATABASE_SSL` | No | `require` for TLS to the database with certificate checks, `off` to never use it; default follows the URL. With `require`, leave `sslmode` out of `DATABASE_URL` (the server refuses to start on both) |
+| `DATABASE_CA` | For a database signed by its own authority | A PEM file of the certificates that sign the database's (Amazon RDS: its Region's bundle). Turns on `require` |
+| `PGPASSWORD` | No | The database password, when it is kept out of `DATABASE_URL` (a cloud secret store fills it in) |
 | `DREAMSUITE_DATA` | No | The data folder for vaults and Missions; default `/var/lib/dreamsuite`. Must not be a link |
 | `DREAMSUITE_TRUST_PROXY` | When behind a proxy | `1` when a proxy in front does HTTPS (Caddy, nginx, Render). Then the server listens on all addresses and reads the caller's address from the proxy |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | When serving HTTPS itself | The certificate chain and key files |

@@ -142,6 +142,13 @@
   width: 100%;
   text-align: left;
 }
+/* What the agent asks for; a data query's text keeps its lines and scrolls when long. */
+#ka-what {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+}
 .keyask__session {
   display: flex;
   gap: 8px;
