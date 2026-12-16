@@ -30,6 +30,8 @@ const PAGES = {
   chat: 'chat.html',
   rules: 'rules.html',
   reqs: 'reqs.html',
+  desk: 'desk.html',
+  flight: 'flight.html',
   report: 'report.html',
   brief: 'brief.html',
   help: 'help.html',

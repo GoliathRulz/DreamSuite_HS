@@ -1371,6 +1371,9 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       'story_criteria',
       'story_notes',
       'standups',
+      'tickets',
+      'ticket_notes',
+      'desk_areas',
     ])
       assert.equal((await db.query('SELECT count(*)::int AS n FROM ' + t)).rows[0].n, 0, t + ' emptied');
     assert.match(JSON.stringify(await own.val('web_audit')), /mission deleted/);

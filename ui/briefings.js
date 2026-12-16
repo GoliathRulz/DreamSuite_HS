@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "f8794cdb061a88e12e61ecf0b735a2061b8ca622",
+  "base": "a7f02d380c90bc782a3a24985e0816f0c60ccb67",
   "sections": {
-   "Summary": "Work since 1.6.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.6.1, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.6.0 until fixed: see v1.6.0."
+   "Known issues": "- Carried from 1.6.1 until fixed: see v1.6.1."
+  }
+ },
+ {
+  "file": "v1.6.1.md",
+  "version": "1.6.1",
+  "date": "2026-12-16",
+  "codename": "Flight Deck",
+  "base": "edc12b7e780ebb8aec1293edaa1fc34c7ea03c20",
+  "sections": {
+   "Summary": "The web Admin now has a Help desk for each Mission, a bell that tells each person what concerns them, and Flight Deck, a page of your own with everything that waits on you. Tickets come only from the people on the Mission's team, and a person always decides what becomes work.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. The web Admin adds its new tables by itself on first start (database change 7). The Help desk is on for every Mission; whoever runs a Mission can switch it off on the Help desk page.",
+   "What's new": "- Help desk in the top bar: file a bug, an idea or a question on a Mission you are on, with a title, a description, an area and up to 5 screenshots (picked, or pasted into the description). A thank-you comes at once.\n- Areas with owners: a ticket that names an area goes straight to its owner; any other waits in the team's box. People who triage change its status, area and assignee, with a reason the filer sees.\n- Statuses: New, Under review, Waiting on you (your answer puts it back under review), Included in sprint, Resolved, Duplicate, Cancelled and Archived.\n- Possible duplicates are listed by an offline word match on the server; a person confirms, and the first ticket notes that someone seconded it.\n- Turn into a story: someone who decides on the Mission makes an Inbox story from a ticket, with Requirements on. The ticket then follows its story by itself: Included in sprint, Resolved when it ships (with the release name), or Cancelled when ruled out of scope.\n- Screenshots are drawn again by the server as a fresh WebP, so nothing hidden in the original survives, and the original is never kept. Only people who may see the ticket can open them.\n- The bell: a notice for each ticket answered or assigned to you, work given to you, and each handoff offered or answered. No email. The Flight Deck link in the top bar shows how many are new.\n- Flight Deck: Needs you now (handoffs, tickets waiting on your answer or assigned to you, stories to test in UAT, unread chat), each with one button; your tickets; your work; and the bell's notices. It has its own space mark and Samantha's walk.\n- New role switches: File Help desk tickets (every role) and Triage Help desk tickets (Mission leads).\n- Amazing3D 1.4.0 is pinned in the built-in kit.",
+   "Changes to earlier features": "- Giving someone work, offering a handoff and answering one now rings the bell of the person it concerns.\n- Requirements: a story can now come from a Help desk ticket, and merging a duplicate story moves its tickets to the story it repeats.",
+   "How it was validated": "- A new web test against PostgreSQL (`web/test/helpdesk.test.mjs`) walks the whole flow: a person off the Mission sees and files nothing (404), a key in a ticket is refused, the thank-you, an area owner gets the ticket and the bell, who sees which ticket, search wildcards kept plain, triage refused to a Viewer, Waiting on you and the answer back to review, assignees only from the Mission, no archive while open, a screenshot drawn again as WebP (a GIF refused, other commands still capped at 64 KB, the picture refused to someone off the ticket and to no session), a duplicate confirmed and seconded, Turn into a story refused while Requirements is off and to a writer, then made, the ticket cancelled when its story is ruled out of scope, Flight Deck's counts, the bell marked read only by its own person, and the Mission switch hiding everything and keeping it.\n- The core's picture cleaner was also checked by hand: a 3000 by 1500 PNG came back as a 2000 by 1000 WebP, a 5000 pixel wide picture was refused, and a JPEG with EXIF came back with none.\n- The full `npm test`, all web tests (14, now run one file at a time since two share the test database), the desktop-to-web link test, and an accessibility scan (axe, WCAG 2 A and AA) of eleven Admin pages, the Help desk list, an open ticket and Flight Deck included, for the Owner and a Viewer on desktop and phone sizes: no violations.",
+   "Quality check": "- For the user: one place to tell the team what is wrong, and one page that shows everything waiting on you.\n- For security: three new THREAT-MODEL rows (who sees tickets and screenshots, hostile pictures, the bell); every command checks the Mission and the person on the server; no ticket text in the audit log.\n- Not yet proven: a real team filing and triaging on the live Admin, and screenshot timing on the smallest Render plan.",
+   "Known issues": "- PC pop-ups for tickets, work and handoffs, Crew Honors and the AI review come in 1.6.2.\n- The desktop app shows no Help desk; it lives on the web Admin.\n- Carried from 1.6.0 until fixed: see v1.6.0."
   }
  },
  {

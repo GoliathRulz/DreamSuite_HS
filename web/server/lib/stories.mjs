@@ -10,11 +10,13 @@
 // an offline word match (no AI, no network) and only a decider merges them. Text that looks like a key is refused.
 // Flow: routes.mjs web_reqs, web_story_*, web_uat_mark, web_reqs_release, web_reqs_export call here; every call
 // asks agile.access() and agile.live() first.
-// Works with: lib/agile.mjs, lib/db.mjs (stories, story_criteria, story_uat, story_notes, sprints), lib/audit.mjs,
-// web/public/reqs.js, docs/WEB-EDITION.md.
+// Works with: lib/agile.mjs, lib/words.mjs, lib/helpdesk.mjs (storyMoved), lib/db.mjs (stories, story_criteria,
+// story_uat, story_notes, sprints, tickets), lib/audit.mjs, web/public/reqs.js, docs/WEB-EDITION.md.
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
-import { access, live, needPower, newId, sprints, team, text, TEAM } from './agile.mjs';
+import { wordsOf, alike } from './words.mjs';
+import { storyMoved } from './helpdesk.mjs';
+import { access, live, needPower, newId, on, sprints, team, text, TEAM } from './agile.mjs';
 
 // The kinds of work, biggest first, with the words people see.
 export const KINDS = {
@@ -41,11 +43,6 @@ export const COLS = { todo: 'To do', doing: 'Doing', review: 'Review', done: 'Do
 // The most acceptance criteria one story holds.
 const MAX_CRITERIA = 20;
 // Words too common to tell two stories apart.
-const STOP = new Set(
-  'the and for with that this from into able want when then have has can will should would user users page '
-    .concat('so as a an to of in on is it be by or we our my me i')
-    .split(' '),
-);
 // How alike two stories must be (shared words over all words) to be flagged as a possible duplicate.
 const ALIKE = 0.5;
 
@@ -106,22 +103,6 @@ function fields(a) {
   return f;
 }
 
-// The words that tell a story apart, for the duplicate check.
-export function wordsOf(t) {
-  return new Set(
-    String(t || '')
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((w) => w.length > 2 && !STOP.has(w)),
-  );
-}
-// How alike two word sets are: shared words over all words (0 to 1).
-export function alike(a, b) {
-  if (!a.size || !b.size) return 0;
-  let n = 0;
-  for (const w of a) if (b.has(w)) n++;
-  return n / (a.size + b.size - n);
-}
 // Open stories on the Mission that read like this one (an offline word match), most alike first.
 async function dupes(mission, id, title, want) {
   const me = wordsOf(title + ' ' + want);
@@ -411,6 +392,7 @@ export async function move(s, { id, place, why, sprint, col }, ip) {
     await event(run, t.id, s.id, words);
   });
   await log(s.id, 'story moved', true, a.m.name + ': ' + PLACES[t.place] + ' to ' + PLACES[to], ip);
+  if (to !== t.place) await storyMoved(t.id, to);
   return { ok: true };
 }
 
@@ -488,6 +470,7 @@ export async function merge(s, { id, into }, ip) {
   await tx(async (run) => {
     const n = (await run('SELECT coalesce(max(n), 0) AS n FROM story_criteria WHERE story = $1', [k[0].id]))[0].n;
     await run('UPDATE story_criteria SET story = $2, n = n + $3 WHERE story = $1', [t.id, k[0].id, n]);
+    await run('UPDATE tickets SET story = $2 WHERE story = $1', [t.id, k[0].id]);
     await run(
       "UPDATE stories SET place = 'out', out_why = $2, sprint = NULL, col = 'todo', changed = now() WHERE id = $1",
       [t.id, ('Duplicate of: ' + k[0].title).slice(0, 300)],
@@ -564,6 +547,7 @@ export async function release(s, { mission, release: name }, ip) {
     }
   });
   await log(s.id, 'stories released', true, a.m.name + ': ' + r + ', ' + ready.length, ip);
+  for (const t of ready) await storyMoved(t.id, 'released', r);
   const group = (k) => ready.filter((t) => k.includes(t.kind)).map((t) => '- ' + t.title);
   const parts = [
     ['## New', group(['initiative', 'epic', 'feature', 'story'])],
@@ -624,4 +608,29 @@ export async function exportAll(s, { mission, format }, ip) {
   );
   const all = [head.concat(['Acceptance criteria', 'Release', 'Why out of scope']), ...rows];
   return { name: a.m.name + ' requirements.csv', body: all.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n' };
+}
+
+// Flight Deck: stories waiting in UAT for this person's test on the Missions they are on (where they may test and
+// Requirements are on), with at least one acceptance criterion they have not marked yet. Titles only, newest first.
+export async function toTest(s) {
+  if (!(await on())) return [];
+  const mine = await q(
+    `SELECT m.id FROM missions m JOIN mission_people p ON p.mission = m.id AND p.account = $1
+      WHERE m.archived IS NULL AND m.agile`,
+    [s.id],
+  );
+  const out = [];
+  for (const r of mine) {
+    const a = await access(s, r.id);
+    if (!a.uat) continue;
+    const rows = await q(
+      `SELECT t.id, t.title FROM stories t WHERE t.mission = $1 AND t.place = 'uat' AND EXISTS (
+         SELECT 1 FROM story_criteria c WHERE c.story = t.id AND NOT EXISTS (
+           SELECT 1 FROM story_uat u WHERE u.criterion = c.id AND u.account = $2))
+       ORDER BY t.changed DESC LIMIT 20`,
+      [a.m.id, s.id],
+    );
+    for (const t of rows) out.push({ mission: a.m.id, mission_name: a.m.name, id: t.id, title: t.title });
+  }
+  return out.slice(0, 20);
 }

@@ -39,6 +39,8 @@ export const PERMS = {
   story_edit: 'Write and edit stories (Requirements)',
   story_decide: 'Rank the backlog, plan sprints, park or rule out stories, release',
   uat_test: 'Test in UAT and leave feedback',
+  desk_file: 'File Help desk tickets on own Missions',
+  desk_triage: 'Triage Help desk tickets on own Missions (assign, status, turn into a story)',
 };
 // Account management: never on for these roles, whatever a switch says.
 export const LOCKED = ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all', 'chat_review'];
@@ -56,10 +58,12 @@ export const DEFAULTS = {
     'story_edit',
     'story_decide',
     'uat_test',
+    'desk_file',
+    'desk_triage',
   ],
-  power: ['devices_own', 'jobs_own', 'work_edit', 'chat_use', 'story_edit', 'uat_test'],
-  viewer: ['chat_use', 'uat_test'],
-  client: ['chat_use', 'uat_test'],
+  power: ['devices_own', 'jobs_own', 'work_edit', 'chat_use', 'story_edit', 'uat_test', 'desk_file'],
+  viewer: ['chat_use', 'uat_test', 'desk_file'],
+  client: ['chat_use', 'uat_test', 'desk_file'],
 };
 
 let changed = new Map(); // "role:perm" -> true or false, from role_switches

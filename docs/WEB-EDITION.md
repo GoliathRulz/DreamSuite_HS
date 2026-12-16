@@ -33,6 +33,7 @@ His four picks were:
 - [Memory Guard: Server health](#memory-guard-server-health)
 - [Team chat and Rules of Behavior](#team-chat-and-rules-of-behavior)
 - [Requirements (Agile)](#requirements-agile)
+- [Help desk, the bell and Flight Deck](#help-desk-the-bell-and-flight-deck)
 - [Data and backups](#data-and-backups)
 - [Updating](#updating)
 - [What works today](#what-works-today)
@@ -415,6 +416,27 @@ answers 404 and every story is kept.
 Text that looks like a key is refused in every field, and links must be plain `https://github.com/` addresses. No
 story text goes to the audit log, only what happened and on which Mission.
 
+## Help desk, the bell and Flight Deck
+
+The Help desk (`web/server/lib/helpdesk.mjs`, `/web/desk.html`) takes tickets for each Mission from the people on
+its team only: DreamSuite accounts with 2FA, never an open form. It is on for every Mission and each Mission's
+manager can switch it off (`web_desk_switch`); off, every Help desk command answers 404 for that Mission and every
+ticket is kept.
+
+| Part | How |
+|---|---|
+| Filing | Role switch `desk_file` (every role by default) on a Mission the person is on. Kind (bug, idea, question), title, description, an area. Auto thank-you; an area with an owner assigns the ticket to that owner, else the team's box |
+| Statuses | New, Under review, Waiting on you (the filer's answer puts it back under review), Included in sprint, Resolved, Duplicate, Cancelled, Archived (only after Resolved or Cancelled) |
+| Who sees | The filer and the assignee their own; people who write stories (`story_edit`, Developer, Tester) and people who triage every ticket on the Mission; the Owner and Admins every ticket |
+| Triage | `desk_triage` (Mission leads by default) on the Mission, a Product Owner or Scrum Master there, or the area's owner: status, area, assignee (someone on the Mission), duplicates, areas and owners. Audited; the filer's bell rings |
+| Duplicates | An offline word match on the server (no AI, no network) lists look-alikes; a person confirms. The original notes the second report |
+| To a story | Only someone who decides on the Mission, with Requirements on (`web_ticket_story`), makes an Inbox story (source `desk`). The ticket then follows the story: sprint, released (Resolved with the release name), out of scope (Cancelled) |
+| Screenshots | PNG, JPEG or WebP only, 3 MB each, 5 a ticket. The core (`image_clean` in src-tauri/napi) decodes it under size limits (4096 pixels a side, 64 MiB) and draws it again as a lossless WebP of at most 2,000 pixels a side; only that is kept, never the original. Served at `GET /api/ticket-image/<id>` only to someone signed in, past the Rules of Behavior, who may see the ticket; `Cache-Control: private, no-store`. Only this upload may send a body over 64 KB (4.5 MB, signed in only), and it waits while Memory Guard holds heavy work |
+| The bell | `web/server/lib/bell.mjs`: one line and a link inside the Admin per notice, for the person it concerns (ticket answered or assigned, work given, handoff offered or answered). No email, no push service. Read notices go after 30 days, any after 90, by an hourly job |
+| Flight Deck | `/web/flight.html`: Needs you now (handoffs, tickets waiting on your answer, tickets assigned to you, stories to test in UAT, unread chat), your tickets, your work and the bell; asked again every 30 seconds as a background call |
+
+No ticket text goes to the audit log, only what happened, on which Mission and the ticket number.
+
 ## Data and backups
 
 | Where | What |
@@ -424,6 +446,7 @@ story text goes to the audit log, only what happened and on which Mission.
 | `DREAMSUITE_DATA/vaults/<id>.json` | Each person's sealed vault: keys, authenticator secret, recovery codes (all sealed by their passphrase) |
 | PostgreSQL (chat) | Rules of Behavior versions and who accepted them; chats, their people, read marks and sealed messages (deleted after 7 days) |
 | PostgreSQL (requirements) | The Agile switch, each Mission's switch and definitions, team roles, stories with criteria, UAT marks, comments and timelines, sprints and stand-up notes |
+| PostgreSQL (help desk) | Each Mission's Help desk switch and areas, tickets, their conversations, screenshots (the cleaned WebP only) and the bell's notices |
 | `DREAMSUITE_DATA/chat.key` | The key that seals chat messages (owner-only file) |
 | `DREAMSUITE_DATA/workspace/` | Missions, as Git folders |
 
@@ -459,9 +482,10 @@ Migrations run by themselves at start. Each runs once, under a lock.
 | Who's on what, handoffs, reports, Mission briefs | Built and tested end to end (`web/test/web.test.mjs`, "who's on what, handoffs and Mission briefs"), including a linked PC's branch report, brief sync and an agent's suggestion |
 | Your account, lost authenticator | The Account page (`/web/account.html`): new recovery codes, new passphrase, Sign out everywhere; Lost your authenticator app? on the sign-in page; tested end to end |
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
-| The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
+| Help desk, the bell, Flight Deck | Built and tested end to end (`web/test/helpdesk.test.mjs`): filing from the team only, the area owner's bell, who sees what, triage, Waiting on you, screenshots drawn again as WebP and refused to people off the ticket, duplicates, a ticket turned into a story that it then follows, the per-Mission switch and Flight Deck's counts |
+| The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help desk, Flight Deck, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`, `web_rules`, `web_rules_accept`, `web_rules_set`, `web_rules_accepts`, `web_chats`, `web_chat_unread`, `web_chat_open`, `web_chat_send`, `web_chat_people`, `web_chat_direct`, `web_chat_group`, `web_chat_leave`, `web_chat_report`, `web_chat_reports`, `web_chat_review`, `web_agile`, `web_agile_set`, `web_mission_agile`, `web_team_role`, `web_sprint_make`, `web_sprint_set`, `web_standup`, `web_reqs`, `web_story_make`, `web_story_set`, `web_story_move`, `web_story_rank`, `web_story_get`, `web_story_note`, `web_story_merge`, `web_uat_mark`, `web_reqs_release`, `web_reqs_export`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`, `web_rules`, `web_rules_accept`, `web_rules_set`, `web_rules_accepts`, `web_chats`, `web_chat_unread`, `web_chat_open`, `web_chat_send`, `web_chat_people`, `web_chat_direct`, `web_chat_group`, `web_chat_leave`, `web_chat_report`, `web_chat_reports`, `web_chat_review`, `web_agile`, `web_agile_set`, `web_mission_agile`, `web_team_role`, `web_sprint_make`, `web_sprint_set`, `web_standup`, `web_reqs`, `web_story_make`, `web_story_set`, `web_story_move`, `web_story_rank`, `web_story_get`, `web_story_note`, `web_story_merge`, `web_uat_mark`, `web_reqs_release`, `web_reqs_export`, `web_desk`, `web_desk_switch`, `web_desk_area`, `web_tickets`, `web_ticket_file`, `web_ticket_get`, `web_ticket_comment`, `web_ticket_set`, `web_ticket_duplicate`, `web_ticket_story`, `web_ticket_image`, `web_bells`, `web_bell_unread`, `web_bells_read`, `web_flight`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |
