@@ -57,10 +57,11 @@ function commentAbove(lines, i, kind) {
   return words.join(' ').trim();
 }
 
-// Finds the functions in one file: their line and name. Rust test modules are left out (tests name what they prove).
-function functions(lines, kind) {
+// Finds the functions in one file: their line and name. Rust test modules are left out (tests name what they prove),
+// both inline ones and a module's tests kept in a file of their own (<module>_tests.rs).
+function functions(lines, kind, file) {
   const found = [];
-  let inTest = false;
+  let inTest = kind === 'rs' && /_tests\.rs$/.test(file);
   lines.forEach((l, i) => {
     if (kind === 'rs') {
       if (/#\[cfg\(test\)\]/.test(l)) inTest = true;
@@ -98,7 +99,7 @@ function checkFile(root, f) {
   const h = head.join('\n');
   if (!/Flow:/.test(h) || !/Works with:/.test(h))
     faults.push(`${f}:1 the header must say what the file is for, with "Flow:" and "Works with:" lines`);
-  for (const [i, name] of functions(lines, kind)) {
+  for (const [i, name] of functions(lines, kind, f)) {
     const c = commentAbove(lines, i, kind);
     if (c.split(/\s+/).filter(Boolean).length < MIN_WORDS)
       faults.push(`${f}:${i + 1} ${name}() needs a comment above it saying what it does (${MIN_WORDS} words or more)`);
