@@ -800,7 +800,9 @@ picture made from that pose, changed only around the eyes. Ask in your own words
   Help page.
 - **Your project.** "How is my project going?" She reads the same summary as Home: how many runs are going, where the
   change The Line follows is, the last thing that went live, this week's pass rate and what needs you. Read only.
-- **The weather.** "What is the weather?" The first time, she asks where you are: type a town, a zip or postal code,
+- **The weather.** On unless you turn it off: Settings, Samantha talks to me, **Her weather forecasts** (off, the app
+  asks Open-Meteo for nothing; ask her for the weather and she offers to turn it back on). The first time, she asks
+  where you are: type a town, a zip or postal code,
   or a town and state ("Columbus, Ohio" or "Columbus, OH"; a country works too). When more than one place matches,
   she lists up to eight with their county, state and country (and a zip code where Open-Meteo has one) and you pick
   yours. The app keeps only the place you picked, on this computer (Change town on the forecast replaces it). Nothing
@@ -1147,6 +1149,10 @@ or in src-tauri/) is a Rust Mission: its crew's Build and Test agents may also r
 
 **Check for updates** in the Menu checks at once (otherwise the app checks when it starts and then every 30 minutes),
 opens Home and has the helper robot say whether you are up to date. Only signed updates install.
+
+**Open source licenses** (Menu, About DreamSuite Harness Studio) lists every open source part the app and the web Admin
+are built from, each with its version, its license and the full license text. The web Admin shows the same list from
+the link at the bottom of its sign-in page.
 
 The app checks GitHub when it starts, every 30 minutes, and when you come back to its window after 10 minutes away, for:
 

@@ -837,10 +837,32 @@ pub(crate) fn weather_place_clear(app: tauri::AppHandle) -> Result<(), String> {
 /// argument.
 #[tauri::command]
 pub(crate) async fn weather_now(app: tauri::AppHandle) -> Result<Option<weather::Report>, String> {
-    let Some(p) = place::read(&settings_file(&app)?).weather_place else {
+    let st = place::read(&settings_file(&app)?);
+    if st.weather_on == Some(false) {
+        return Err(weather::OFF.into());
+    }
+    let Some(p) = st.weather_place else {
         return Ok(None);
     };
     weather::now(&p).await.map(Some)
+}
+
+/// Turns Samantha's weather on or off (`on`), or only reads it (no `on`); answers whether it is on (on unless
+/// turned off).
+#[tauri::command]
+pub(crate) fn weather_set(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    on: Option<bool>,
+) -> Result<bool, String> {
+    unlocked(&lk)?;
+    let f = settings_file(&app)?;
+    let mut st = place::read(&f);
+    if let Some(on) = on {
+        st.weather_on = Some(on);
+        place::write(&f, &st)?;
+    }
+    Ok(st.weather_on != Some(false))
 }
 
 /// The project's local server choice, as written (read only). No argument.

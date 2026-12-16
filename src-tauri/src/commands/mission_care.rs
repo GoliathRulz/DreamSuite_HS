@@ -1047,6 +1047,9 @@ pub(crate) fn keep_weather_place(app: &tauri::AppHandle, p: &weather::Place) -> 
 /// Open-Meteo's geocoding. One match is kept at once; several are kept here and listed, for weather_place_pick.
 #[tauri::command]
 pub(crate) async fn weather_place_find(app: tauri::AppHandle, town: String) -> Result<WeatherFind, String> {
+    if place::read(&settings_file(&app)?).weather_on == Some(false) {
+        return Err(weather::OFF.into());
+    }
     let found = weather::find(&town).await?;
     let keep = app.state::<WeatherChoices>();
     if found.len() == 1 {

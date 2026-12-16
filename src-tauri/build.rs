@@ -138,6 +138,7 @@ fn main() {
             "relay_set",
             "weather_place_clear",
             "weather_now",
+            "weather_set",
             "devices_view",
             "devices_shot",
             "s508_view",

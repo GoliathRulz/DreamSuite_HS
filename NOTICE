@@ -18,7 +18,9 @@ Third-party parts shipped in the app:
   three.quarks, quarks.core, howler.js and ZzFX (all MIT).
 - The Node.js runtime shipped beside the app (src-tauri/binaries, fetched and hash-checked by
   tools/fetch-node.mjs): Node.js (MIT and the licences in its own LICENSE file).
-- Rust crates compiled into the app: each under its own licence, listed in src-tauri/Cargo.lock.
+- Rust crates compiled into the app and the web Admin, and the Admin's npm packages: each under its own
+  licence. Every part, its licence and its full licence text are in ui/licenses.js (About, Open source
+  licenses) and web/public/licenses.txt, written by tools/licenses-pack.mjs.
 
 Downloaded only when the user turns the part on (not shipped in the installer): Samantha's
 speech engine (Kokoro 82M, Apache 2.0; ONNX Runtime, MIT; phonemizer, Apache 2.0 carrying

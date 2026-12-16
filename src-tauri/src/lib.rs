@@ -975,6 +975,7 @@ pub fn run() {
             key_resume,
             key_mail_set,
             weather_now,
+            weather_set,
             devices_view,
             devices_shot,
             s508_view,

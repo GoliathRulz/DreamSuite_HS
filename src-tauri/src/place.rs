@@ -34,6 +34,9 @@ pub struct Settings {
     /// Samantha's weather town (weather.rs): typed once by the user, kept here only.
     #[serde(default)]
     pub weather_place: Option<crate::weather::Place>,
+    /// Samantha's weather: None means on; the user can turn it off in Settings.
+    #[serde(default)]
+    pub weather_on: Option<bool>,
     /// The test email's from and to addresses (keyhand.rs, Send a test email), typed by the user.
     #[serde(default)]
     pub key_mail: Option<(String, String)>,

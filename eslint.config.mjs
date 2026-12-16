@@ -14,6 +14,7 @@ export default [
       'ui/voice/**',
       'ui/sam3d/**',
       'ui/help-pack.js',
+      'ui/licenses.js',
       'ui/briefings.js',
       'ui/demo-data.js',
       'samples/**',

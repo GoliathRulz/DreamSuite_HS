@@ -6,13 +6,28 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "3649e78a1557a61a0e8927aaa9e8668c171839ba",
+  "base": "ec260a8072246ee0bf6e45945c8e01cc364e3ac2",
   "sections": {
-   "Summary": "Work since 1.11.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.11.1, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
+   "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0."
+  }
+ },
+ {
+  "file": "v1.11.1.md",
+  "version": "1.11.1",
+  "date": "2026-12-16",
+  "codename": "Credit Due",
+  "base": "ec260a8072246ee0bf6e45945c8e01cc364e3ac2",
+  "sections": {
+   "Summary": "Samantha's weather can now be turned off in Settings, and DreamSuite now ships the full license text of every open source part it is built from: in the PC app under About, Open source licenses, and on the web Admin at /web/licenses.txt.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. No database change.",
+   "What's new": "- About, Open source licenses (PC): every bundled part, every Rust library in the Windows app and in the web Admin, and every npm package the Admin runs with, each with its version, license and full license text. The web Admin serves the same file, linked from its sign-in and invite pages.\n- tools/licenses-pack.mjs writes it from Cargo's metadata, the Admin's lock file and NOTICE; npm test fails when it is out of date or a part has no license text.",
+   "Changes to earlier features": "- Samantha's weather has a switch: Settings, Samantha talks to me, Her weather forecasts (on unless you turn it off). Off, the app asks Open-Meteo for nothing; ask her for the weather and she offers to turn it back on. Your saved town is kept.",
+   "How it was validated": "- licenses-pack: 354 Rust libraries in the Windows app, 223 in the Admin, the Admin's npm packages and the bundled parts, 266 distinct license texts; the packages that ship no license file inside their own package carry the text from their source repository (licenses/README.md).\n- The screen test checks the new licenses box like every dialog (axe-core WCAG A and AA, Tab stays inside, Esc closes), the web suite and the full `npm test`.",
+   "Quality check": "- For the user: anyone can see what DreamSuite is made of and under which licenses, in the app and on the Admin.\n- For security: the file is read from the app's own files; nothing new is fetched or sent. With the weather turned off, nothing goes to Open-Meteo.\n- Not yet: a check by hand with Narrator and NVDA (in the final test round).",
    "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0."
   }
  },
