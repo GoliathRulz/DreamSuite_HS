@@ -662,6 +662,82 @@ pub fn s508(
     serde_json::from_str(line).map_err(|e| format!("the Section 508 answer could not be read: {e}"))
 }
 
+/// The encryption level's switch in the kit (crypto/crypto-switch.mjs), for the project on board: `what` is state,
+/// level (with the level in `a`) or scan. It reads and writes the project's files only and never runs the project's
+/// code. Returns the one line of JSON it prints.
+pub fn crypto(node: &Path, kit: &Path, ws: &Workspace, what: &str, a: &str) -> Result<serde_json::Value, String> {
+    if !["state", "level", "scan"].contains(&what) {
+        return Err("not an encryption action".into());
+    }
+    if what == "level" && !["pq", "modern", "compatible"].contains(&a) {
+        return Err("not an encryption level".into());
+    }
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.project()?;
+    let script = kit.join("crypto").join("crypto-switch.mjs");
+    let (_, out, err, _) = run_out(
+        node,
+        &[script.as_os_str(), target.as_os_str(), what.as_ref(), a.as_ref()],
+        &target,
+        LIMIT,
+    )?;
+    last_json(&out, &err, "the encryption check")
+}
+
+/// Checks a live server against an encryption level with the kit's crypto/crypto-server.mjs: TLS handshakes only, to
+/// the host given, no request sent. `host` is a plain host name with an optional port.
+pub fn crypto_server(
+    node: &Path,
+    kit: &Path,
+    ws: &Workspace,
+    host: &str,
+    level: &str,
+) -> Result<serde_json::Value, String> {
+    let ok_host = !host.is_empty()
+        && host.len() <= 260
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == ':')
+        && !host.starts_with(['-', '.', ':']);
+    if !ok_host {
+        return Err("type a server name such as admin.example.com".into());
+    }
+    if !["pq", "modern", "compatible"].contains(&level) {
+        return Err("not an encryption level".into());
+    }
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let script = kit.join("crypto").join("crypto-server.mjs");
+    let (_, out, err, _) = run_out(
+        node,
+        &[
+            script.as_os_str(),
+            host.as_ref(),
+            "--level".as_ref(),
+            level.as_ref(),
+            "--json".as_ref(),
+        ],
+        ws.root(),
+        LIMIT,
+    )?;
+    last_json(&out, &err, "the server check")
+}
+
+/// The last line of a kit script's output that is a JSON object, read. A script that fails its check still prints
+/// its answer, so the exit status is not the verdict; with no answer, its error stream says why. `what` names it.
+fn last_json(out: &str, err: &str, what: &str) -> Result<serde_json::Value, String> {
+    let line = out.lines().rev().find(|l| l.starts_with('{')).ok_or_else(|| {
+        let why = err.trim().lines().last().unwrap_or("").trim();
+        if why.is_empty() {
+            format!("{what} gave no answer")
+        } else {
+            format!("{what} gave no answer: {why}")
+        }
+    })?;
+    serde_json::from_str(line).map_err(|e| format!("{what}'s answer could not be read: {e}"))
+}
+
 /// One picture of the device review, by its kind and its number in the list the view gave: base64 PNG, or None.
 pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32) -> Result<Option<String>, String> {
     if kind != "walk" && kind != "vr" {

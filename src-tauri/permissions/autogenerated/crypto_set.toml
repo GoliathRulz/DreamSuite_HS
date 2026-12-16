@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-crypto-set"
+description = "Enables the crypto_set command without any pre-configured scope."
+commands.allow = ["crypto_set"]
+
+[[permission]]
+identifier = "deny-crypto-set"
+description = "Denies the crypto_set command without any pre-configured scope."
+commands.deny = ["crypto_set"]

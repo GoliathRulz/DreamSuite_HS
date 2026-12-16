@@ -1327,3 +1327,28 @@ button.linkish {
   justify-self: start;
   margin-top: 0;
 }
+/* The Post-quantum tab's level picker and scan list. */
+.cr-levels {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.cr-levels label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.cr-steps,
+.cr-found {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.cr-found .good {
+  color: var(--good);
+}
+.cr-found .bad {
+  color: var(--bad);
+}
+.cr-found .warn {
+  color: var(--warn);
+}

@@ -707,7 +707,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 
 > **In short:** The app scans itself, its open source and your runs every 6 hours, restarts stopped services and installs only signed updates.
 
-The app looks after itself and says what it did. Six tabs:
+The app looks after itself and says what it did. Eight tabs:
 
 - **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
   run files read, keys found in runs), a chart of advisories at each scan by severity, and a chart of restarts and
@@ -733,6 +733,13 @@ The app looks after itself and says what it did. Six tabs:
 - **Agent keys:** the five things your agents may ask to do with your keys, the command that connects an agent, any
   agent paused after three refusals, the test email's addresses and the audit log of every request (section 7b).
 - **Log:** everything the app restarted, repaired or scanned, newest first, filtered by part.
+- **Post-quantum:** what in the app already uses post-quantum protection, and the **encryption level** of the Mission
+  on board: **Post-quantum** (the default, TLS 1.3 with the hybrid key exchange X25519MLKEM768), **Modern** (TLS 1.3)
+  or **Compatible** (TLS 1.2 or 1.3, strong ciphers only). Every level refuses unencrypted links, anything older than
+  TLS 1.2, broken ciphers and hashes, and turned-off certificate checks. Picking a level adds the check to the
+  Mission's runs; **Scan this Mission** lists what to fix, what is allowed and why, and the platform's limits.
+  **Check my server** says which TLS versions a server takes, whether it offers post-quantum key exchange and who
+  issued its certificate (a company network that inspects traffic shows its own name there).
 
 The app scans by itself two minutes after it starts and every 6 hours, and checks the kit and the settings again every
 30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
