@@ -262,21 +262,20 @@ mod tests {
             .expect("Help has a Security badges section")..];
         let sec = &sec[..sec.find("</section>").unwrap()];
         let mut n = 0;
+        // A string in single or double quotes, as the formatter picks: the quote, then the text, then the same quote.
         let unq = |l: &str, key: &str| {
-            l.trim().strip_prefix(key).map(|r| {
-                r.trim_end_matches("' },")
-                    .trim_end_matches("',")
-                    .trim_end_matches('\'')
-                    .replace("\\'", "'")
-            })
+            let r = l.trim().strip_prefix(key)?;
+            let q = r.chars().next().filter(|c| *c == '\'' || *c == '"')?;
+            let body = r[1..].trim_end_matches(" },").trim_end_matches(',').strip_suffix(q)?;
+            Some(body.replace(&format!("\\{q}"), &q.to_string()))
         };
         let lines: Vec<&str> = js.lines().collect();
         for (i, line) in lines.iter().enumerate() {
-            let Some(text) = unq(line, "text: '") else { continue };
+            let Some(text) = unq(line, "text: ") else { continue };
             // Each badge says what it is (text) and then what that area of security does (more), on the next line.
             let more = lines
                 .get(i + 1)
-                .and_then(|l| unq(l, "more: '"))
+                .and_then(|l| unq(l, "more: "))
                 .expect("every badge has a more line after its text");
             let html = format!("{text} {more}").replace('&', "&amp;").replace('<', "&lt;");
             assert!(
