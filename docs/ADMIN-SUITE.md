@@ -156,7 +156,8 @@ send a test email. The device checks the name against its own list again.
   the offline Avalon search, in her recorded voice (Kokoro af_heart, 0.94, recorded ahead by `tools/samantha-voice.mjs`;
   no speech runs on the server or in the browser). "Walk me through this page" plays `ui/webtours.js`: each stop rings a
   part of the page. The first time a page opens she offers its walk (Show me, Not now, Stop offering); Help's Show me
-  opens a page with its walk (`?walk=1`). Help's Play lesson reads a section's steps, three sentences a stop. On every screen she is her 2D art; her 3D VR model comes later.
+  opens a page with its walk (`?walk=1`). Help's Play lesson reads a section's steps, three sentences a stop. On every screen she is her 2D art;
+  her 3D model stands beside the PC app's Logic map in a headset only.
 - **The robot** (`ui/robot.js`): sits in Versions (thumbs up when all match, wrench when one is behind), drops in when a
   device links, comes on or goes quiet and when a job is done or fails, adds a tip on each walk stop, and explains Add
   a device the first time there is none.
@@ -187,5 +188,5 @@ send a test email. The device checks the name against its own list again.
 ## What comes next
 
 Planned for the DreamSuite HE project: owner branding (name, logo, header and navigation colours, with the footer kept),
-up to five space themes, five robots with their own personalities, five ship sets, VR headset polish, Samantha as a VR
-spokeswoman when her model is finished, and the web runner as its own sandboxed service (never on the Admin).
+up to five space themes, five robots with their own personalities, five ship sets, VR headset polish,
+and the web runner as its own sandboxed service (never on the Admin).

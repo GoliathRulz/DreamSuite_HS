@@ -12,6 +12,7 @@ made with Google's Gemini image model at the owner's request; the app itself mak
 | `poses/` | Six presenter poses (wave, present, tip, careful, book, confident), cut out, full size |
 | `portrait.webp` | Head and shoulders portrait (the chat avatar is cut from it) |
 | `triposg/` | Raw 3D shapes from her base views, made on the owner's machine (TripoSG, front and q045 runs) |
+| `3d/` | Her dressed 3D model, PC version, the one the app packs (`node tools/sam3d-pack.mjs --write`) |
 | `voice/` | Her manual lines in the standard voice (Kokoro, af_heart, speed 0.94, offline, -16 LUFS) |
 
 The 3D model is built from `base/` as the body, and every outfit piece (coat, top, trousers, boots, visor band, earring)
@@ -34,3 +35,11 @@ lessons L1109 and L1110, and RHE rule T-6):
   head is looked at in clay (no paint) beside the art. A face that looks right only head-on, because the front picture
   was painted onto it, fails. Nothing with her face is shown or shipped until this holds and the owner has looked.
 - **Rig:** a humanoid skeleton if she is to move; an unrigged model is taken in and rigged here.
+
+**The model in the app** (`3d/samantha-dressed.pc.glb`, 51,732 triangles) meets these terms with two exceptions, both
+known when the owner accepted her:
+
+- **Face first** holds by the numbers only from the front. `facelike.py` wants 0.8 in each view: front 0.869 passes; the
+  side (0.62) and the two three-quarters (0.765 and 0.733) do not. The owner looked at her from every side and accepted
+  her face on 2026-12-16. The term itself is unchanged for any later model.
+- **Frame:** the file is 1.91 m tall; `ui/sam3d.js` draws her at 1.68 m.

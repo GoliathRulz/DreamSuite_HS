@@ -12,6 +12,7 @@ export default [
       'ui/vendor/**',
       'ui/avalon/**',
       'ui/voice/**',
+      'ui/sam3d/**',
       'ui/help-pack.js',
       'ui/briefings.js',
       'ui/demo-data.js',
@@ -28,7 +29,7 @@ export default [
   },
   {
     // The app's 3D scenes load three.js as modules.
-    files: ['ui/space.js', 'ui/chart3d.js'],
+    files: ['ui/space.js', 'ui/chart3d.js', 'ui/sam3d.js'],
     languageOptions: { sourceType: 'module' },
   },
   {
