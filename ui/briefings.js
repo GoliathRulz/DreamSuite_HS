@@ -4,15 +4,30 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
-  "date": "2026-12-15",
+  "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "557078d1eacbc1608d60bc1db83adc542cf1ce92",
+  "base": "4ed11438411111567f655ec5ac4118ec41d1967f",
   "sections": {
-   "Summary": "Work since 1.4.1, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.4.2, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
+   "Known issues": "- Carried from 1.4.2 until fixed: see v1.4.2."
+  }
+ },
+ {
+  "file": "v1.4.2.md",
+  "version": "1.4.2",
+  "date": "2026-12-16",
+  "codename": "Clean Code",
+  "base": "4ed11438411111567f655ec5ac4118ec41d1967f",
+  "sections": {
+   "Summary": "The code itself gets cleaned up so anyone who opens it can read it. Clean code is now a core rule of the repository, on the PC app, the web Admin, the engine scripts, the tools and the starter Missions alike, and the tests hold every part of it. Nothing the app does changes: this release is cleanup only, kept apart from features on purpose.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. No database change.",
+   "What's new": "- The clean code standard (docs/CODE-STANDARD.md): every file says what it is for, how it flows and what it works with; every function and named constant has a comment; comments say what and why, never who asked or when; files stay at 1,500 lines or less, comment lines at 120 characters or less.\n- One author credit, in the new AUTHORS file and the README (the author, developed with Claude by Anthropic). No person's name appears anywhere else in the code.\n- One formatter for each language: Prettier for JavaScript and CSS, rustfmt for Rust.\n- Two linters with no warnings allowed: ESLint for JavaScript and clippy for Rust.\n- `npm test` now runs the formatters' checks, both linters and the extended clean code check before anything else.",
+   "Changes to earlier features": "- None in what the app does. Inside, the big files are split by area: the window's main script into eight parts, its styles into eight files, the console screens into four parts, the desktop app's command file into nine files under src-tauri/src/commands/, and the tests of three large modules into files of their own.\n- Names, dates of asks and quotes of asks are gone from the code and its comments; that history stays in the pull requests and these briefings.",
+   "How it was validated": "- The full `npm test`: versions, the formatters, ESLint, clippy, the clean code check, the web Admin check, the screen test (every screen empty and full at two sizes, 23 pop-out windows, every dialog, keyboard only, and axe-core WCAG A and AA with no violations), every walkthrough, Show me walk and Samantha lesson, the five setup wizard walks and every Rust test.\n- The web Admin's own tests against a real PostgreSQL database, the desktop-to-web link test (the Rust app against the real server) and an accessibility scan of the Admin's pages on desktop and phone sizes.\n- Each split was its own step with the full screen, lessons and wizard tests after it.",
+   "Quality check": "- For the user: the app looks and works the same; the screen, walkthrough and wizard tests passed after every step of the cleanup.\n- For anyone reading the code: every file now says what it does and how it connects, and the checks keep it that way on every change.\n- Not yet proven: a hands-on pass on a Windows PC with this build.",
    "Known issues": "- Carried from 1.4.1 until fixed: see v1.4.1."
   }
  },

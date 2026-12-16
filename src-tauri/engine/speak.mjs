@@ -160,9 +160,9 @@ const rows = voice.length / 256;
 const session = await ort.InferenceSession.create(join(dir, 'kokoro-v1.0.onnx'), { executionProviders: ['cpu'] });
 const tokensName = session.inputNames.includes('input_ids') ? 'input_ids' : 'tokens';
 
-// EAR-START (the same block is in tools/samantha-voice.mjs; a test in speech.rs keeps the two equal) Spell for the ear
-// (the voice standard): only the copy sent to the voice changes, never the words on screen. A word that starts with a
-// lone "A" is joined with hyphens (A-I, not A I): spaced, Kokoro reads that A as the word "a".
+// EAR-START (the same block is in tools/samantha-voice.mjs; a test in speech.rs keeps the two equal)
+// Spell for the ear (the voice standard): only the copy sent to the voice changes, never the words on screen. A word
+// that starts with a lone "A" is joined with hyphens (A-I, not A I): spaced, Kokoro reads that A as the word "a".
 const EAR = [
   [/\bCtrl\s?K\b/g, 'Control K'],
   [/\bAmazing3D\b/gi, 'Amazing three D'],

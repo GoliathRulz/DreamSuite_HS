@@ -25,7 +25,7 @@ against its manifest first, and shows where setup stands. The approved plan is
 
 ## Author
 
-Michael Frenchik, developed with Claude by Anthropic. See [AUTHORS](AUTHORS).
+Michael Frenchik, developed with Claude by Anthropic. Started on December 10, 2026. See [AUTHORS](AUTHORS).
 
 ## About
 
