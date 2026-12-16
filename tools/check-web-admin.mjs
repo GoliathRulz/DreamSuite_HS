@@ -42,6 +42,12 @@ for (const [id, file] of Object.entries(PAGES)) {
   const html = fs.readFileSync(path.join(ROOT, 'web', 'public', file), 'utf8');
   if (!html.includes(`data-page="${id}"`)) faults.push(file + ': body needs data-page="' + id + '"');
   if (!html.includes('id="walk"')) faults.push(file + ': no Walk me through this page button (id="walk")');
+  // The page's own scripts must start its walk when the button is pressed, or the button does nothing.
+  const own = [...html.matchAll(/<script src="\/web\/([a-z-]+\.js)"/g)].map((m) => m[1]);
+  const wired = own.some((js) =>
+    fs.readFileSync(path.join(ROOT, 'web', 'public', js), 'utf8').includes(`WebSam.walk('${id}')`),
+  );
+  if (!wired) faults.push(file + ": no script of its own calls WebSam.walk('" + id + "') from the Walk button");
   const t = tours[id];
   if (!t) {
     faults.push('ui/webtours.js: no walk for ' + id);
