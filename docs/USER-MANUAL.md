@@ -21,6 +21,8 @@ Node is not needed: the app carries its own copy.
 
 ## 2. Installing
 
+> **In short:** Download the installer from the official release page, run it, and open DreamSuite from the Start menu. Until code signing is done, Windows may warn first.
+
 1. Open the build page you were given (a GitHub release page) and download the `.exe` installer from its Assets.
 2. Run it. Preview builds are not code signed yet, so Windows SmartScreen may say it "protected your PC": choose
     **More info**, check the publisher and file name, then **Run anyway**. Only do this for a file from the official
@@ -31,6 +33,8 @@ Node is not needed: the app carries its own copy.
 4. Open **DreamSuite Harness Studio** from the Start menu.
 
 ## 3. First start
+
+![The Setup screen, where first start leads](../ui/help/img/setup.webp)
 
 Before the app makes anything on your computer it asks three questions:
 
@@ -68,6 +72,9 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 In short: the app updates itself first, then one popup with six steps; the app does the work and you do only the
 security parts. Until setup is done, only Home (its Updates card), Setup, Settings and Help show. The robot says what
 each step is and why. The list on the left shows which steps are done.
+
+![The Setup screen with each step and its state](../ui/help/img/setup.webp)
+
 
 - **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
   the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
@@ -151,6 +158,8 @@ same voice, still offline.
 ![The slim menu](../ui/help/img/slim.webp)
 
 ## 5. Search, filters and pages
+
+> **In short:** Ctrl K searches everything; Rules and Releases have their own filters; long lists come a page at a time.
 
 - **Search everything:** press **Ctrl K** anywhere and type. It finds sections, rules (id, title or wording) and kit
   releases (version or summary). Arrow keys move, Enter opens, Esc closes.
@@ -866,6 +875,9 @@ studio windows itself, with the kit Admin's own rules (the studio's code files b
 > **In short:** a few questions, three themes, one 2FA Auth Code, then the app makes Dream Street, sets it up and runs
 > its first test, with a window after every step saying what it did and what comes next.
 
+![The Setup screen, where Set it up runs every step](../ui/help/img/setup.webp)
+
+
 Dream Street is the test project: setting it up walks every part of DreamSuite once, before your own missions and the
 lessons. Press **Initiate Setup Project** on the setup screen or in the **Menu**.
 
@@ -910,6 +922,9 @@ yard, VR mode, Enter VR on the Logic map, the headset pictures in Device review 
 ## 7. The key vault
 
 > **In short:** Your keys, sealed on this computer with your passphrase; opening it and every change need a fresh 2FA Auth Code.
+
+![Keys and vault: the vault, agent connections and runner keys](../ui/help/img/keys.webp)
+
 
 Your keys (GitHub, Render, email, your Admin) are sealed in one file on your computer, `vault.json` in the app's data
 folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits your authenticator app shows now.
@@ -966,6 +981,9 @@ it at once.
 ## 7b. Letting your agents use your keys
 
 > **In short:** Agents ask for one of five fixed actions, you allow it with a code, and the app uses the key so they never see it.
+
+![Keys and vault, where each agent is connected and proven](../ui/help/img/keys.webp)
+
 
 Your agents (Claude Code, Codex, Gemini CLI, Antigravity CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
@@ -1149,6 +1167,9 @@ or in src-tauri/) is a Rust Mission: its crew's Build and Test agents may also r
 ## 9. Updates
 
 > **In short:** The app checks for updates by itself; only signed updates install, and the copy before is kept so you can roll back.
+
+![Home, with the Updates card beside What needs you](../ui/help/img/home.webp)
+
 
 **Check for updates** in the Menu checks at once (otherwise the app checks when it starts and then every 30 minutes),
 opens Home and has the helper robot say whether you are up to date. Only signed updates install.
@@ -1468,6 +1489,9 @@ on. See docs/DATA.md.
 
 > **In short:** Keys sealed, a fresh code for every sensitive step, agents that never see a key, nothing listening beyond this computer, signed updates only.
 
+![The security badges: each one way the app keeps you safe](../ui/help/img/badges.webp)
+
+
 Security is a key part of DreamSuite, not an add-on. The shields at the top of the Security section and the Key vault
 sum it up; here is what each part does. Every claim here is what the app really does today; the full list, with what
 each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
@@ -1553,6 +1577,8 @@ against, never certified: no tool can certify Section 508.
 
 ## 12. Updating and uninstalling
 
+> **In short:** Install the newer version over the old one and everything stays. Uninstall asks whether to keep your data and your settings.
+
 - **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.
 - **Uninstalling:** Menu, **Uninstall**. Two checkboxes, both ticked to start: **Keep my data** (the DreamSuite
   workspace folder with your projects, runs and backups, and the encrypted key vault) and **Keep my settings** (screen
@@ -1563,6 +1589,10 @@ against, never certified: no tool can certify Section 508.
   A silent or passive uninstall keeps both. Updates never remove anything.
 
 ## 13. Troubleshooting
+
+> **In short:** Find the message you see in the left column and do what the right column says. Most install faults are fixed by reinstalling from the release page.
+
+![What to do when something goes wrong: read the message, find it here, do what it says, try again, and reinstall if it still fails](../ui/help/img/fix-steps.webp)
 
 | What you see | What to do |
 |---|---|
