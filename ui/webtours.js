@@ -320,6 +320,53 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  portfolio: {
+    title: 'Portfolio',
+    stops: [
+      {
+        spot: null,
+        sam: 'The Portfolio rolls every Mission you can see into one page, in plain words, so you know where things stand without reading every board.',
+        bot: 'The view from orbit.',
+      },
+      {
+        spot: 'p-sum-p',
+        sam: 'At a glance counts your Missions by health: on track, at risk, off track, or not measured yet. When Clients is on, pick a client to see only their Missions. Print saves the page as a PDF.',
+        bot: 'Every chip has an icon and a word, never colour alone.',
+      },
+      {
+        spot: 'p-list',
+        sam: 'Each Mission says why it has its health, then the numbers with a line on what each means: velocity, steady pace, said and did, cycle time, UAT, bugs and the gate a linked PC reports. Every chart has Show as a table.',
+        bot: "The numbers come from the team's own boards, never guessed.",
+        last: true,
+      },
+    ],
+  },
+  clients: {
+    title: 'Clients',
+    stops: [
+      {
+        spot: 'c-sw-p',
+        sam: 'Clients is an optional package. The Owner switches it on for the whole Admin. Switching it off hides it and keeps everything.',
+        bot: 'Off by default.',
+      },
+      {
+        spot: 'c-fields-p',
+        sam: 'Fields are what every client has besides its title: up to 20, each text, a dropdown, a checkbox or a toggle, and you choose which are required.',
+        bot: 'Keep only what you need.',
+      },
+      {
+        spot: 'c-list-p',
+        sam: 'Each client has its title and its field values. The values stay sealed on the server, and only people who manage clients see them. Archive a client to hide it; nothing is deleted.',
+        bot: 'Everyone else sees just the title.',
+      },
+      {
+        spot: 'c-ms-p',
+        sam: 'Pick which client each Mission is for. The Portfolio can then show one client at a time.',
+        bot: 'One client per Mission, or none.',
+        last: true,
+      },
+    ],
+  },
   rules: {
     title: 'Rules of Behavior',
     stops: [

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- portfolio.html - the Admin suite's Portfolio Dashboard: every Mission this person may see, rolled up in plain words: health with its reason, the active sprint's burndown, velocity and say/do, cycle time, bugs found and fixed, UAT, Epic progress and the gate results linked PCs report. Filter by client when Clients is on. Each chart has a table view; the page prints.
+     Flow: portfolio.js asks web_portfolio (with the client picked) and draws one card per Mission; Print calls window.print().
+     Works with: web/public/portfolio.js, portfolio.css, shell.js, websam.js, admin.css, web/server/lib/portfolio.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/portfolio.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/portfolio.js" defer></script>
+  <title>DreamSuite Admin suite: Portfolio</title>
+</head>
+<body data-page="portfolio">
+  <main class="page pf" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Portfolio</h1>
+      <p>Every Mission you can see, in plain words: is it on track, how fast the team finishes work, what is broken and what testers say.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="p-sum-p" aria-labelledby="p-sum-t">
+      <h2 id="p-sum-t">At a glance</h2>
+      <ul class="tiles" id="p-tiles"></ul>
+      <form id="f-client" class="inline" hidden><label>Client<select id="p-client"></select></label></form>
+      <p class="hint" id="p-at"></p>
+      <p class="row"><button type="button" class="ghost" id="p-print">Print or save as PDF</button></p>
+    </section>
+    <div id="p-list"></div>
+    <p class="empty" id="p-none" hidden>No open Missions to show yet.</p>
+  </main>
+</body>
+</html>

@@ -41,9 +41,19 @@ export const PERMS = {
   uat_test: 'Test in UAT and leave feedback',
   desk_file: 'File Help desk tickets on own Missions',
   desk_triage: 'Triage Help desk tickets on own Missions (assign, status, turn into a story)',
+  portfolio_view: 'See the Portfolio Dashboard (own Missions; every Mission for the Owner and Admins)',
+  clients_manage: 'See and manage clients and their flex fields',
 };
 // Account management: never on for these roles, whatever a switch says.
-export const LOCKED = ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all', 'chat_review'];
+export const LOCKED = [
+  'people_view',
+  'people_manage',
+  'roles_manage',
+  'audit_view',
+  'devices_all',
+  'chat_review',
+  'clients_manage',
+];
 const BELOW = ['lead', 'power', 'viewer', 'client'];
 // Each role's switches before anyone changes them.
 export const DEFAULTS = {

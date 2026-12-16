@@ -116,6 +116,7 @@ input:not([type='checkbox']) {
   border: 1px solid var(--edge);
   border-radius: 10px;
   padding: 9px 12px;
+  min-height: 44px;
 }
 input:focus-visible,
 button:focus-visible {

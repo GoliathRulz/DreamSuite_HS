@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "e625c1329f7f258adbe23ef5aa65f307dc34f357",
+  "base": "b4add05d8f485ee661a783381b8c9b3e071e73ea",
   "sections": {
-   "Summary": "Work since 1.6.2, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.7.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.6.2 until fixed: see v1.6.2."
+   "Known issues": "- Carried from 1.7.0 until fixed: see v1.7.0."
+  }
+ },
+ {
+  "file": "v1.7.0.md",
+  "version": "1.7.0",
+  "date": "2026-12-16",
+  "codename": "Star Chart",
+  "base": "b4add05d8f485ee661a783381b8c9b3e071e73ea",
+  "sections": {
+   "Summary": "The web Admin gets a Portfolio Dashboard that rolls every Mission you can see into one page in plain words (health with its reason, sprint burndown, velocity, said and did, cycle time, bugs, UAT, Epic progress and the gate a linked PC reports), and Clients, an optional package that says who each Mission is for, with up to 20 fields of your own kept sealed on the server.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button (a PC sends its gate counts only once updated). The web Admin adds its new tables by itself on first start (database change 9). Clients is off until the Owner switches it on, on the Clients page.",
+   "What's new": "- Portfolio (top bar, for the Owner and Admins; the Owner can give it to other roles, who then see only their own Missions): tiles counting Missions On track, At risk, Off track and Not measured; for each Mission its health with the reason in one sentence, the numbers with a line on what each means, three charts (sprint burndown against an ideal line, velocity done and planned, bugs found and fixed for 8 weeks), each with a legend and Show as a table, and Epic progress bars. Print or save as PDF.\n- Clients (top bar, once switched on): the Owner's switch, up to 20 fields every client shares (text, dropdown, checkbox, toggle; text and dropdown may be required), each client's title and values, archive or bring back, and which Mission is for which client. Values are sealed with AES-256-GCM under a key in the data folder, never stored in clear in the database, and only people who manage clients see them; everyone else sees the title only.\n- A linked PC with a Mission open sends that Mission's gate counts (runs this week, pass rate, fixes under way; counts only) about every 10 minutes, for the Portfolio.\n- Missions cards show their client.\n- Help: new sections Portfolio Dashboard and Clients, and Samantha's walks for both pages.",
+   "Changes to earlier features": "- Stories record when they started and finished, and sprints when they started and how many points they planned, set by the database itself (used for cycle time, burndown and said and did).\n- Team chat's key now uses the same sealing code as Clients (same file and format; nothing to do).\n- Opening the Admin's address without being signed in now goes straight to the sign-in page, and a page opened without a session moves to sign-in quietly, without the \"Sign in first\" error the browser console showed before.\n- Sign-in boxes and the phone menu's links are at least 44 pixels tall, like the buttons.",
+   "How it was validated": "- New web test (`web/test/portfolio.test.mjs`): health and its reason, the lead switch, a Viewer refused, story and sprint times set by the database, burndown planned and left, Epic progress, an urgent bug turning a Mission At risk, velocity and said and did, the gate rules, the Clients switch, fields, required fields, dropdown choices, sealed values, titles only for people who do not manage clients, the client filter, archive, and the audit log holding no values.\n- New Rust test for reading gate counts from the Home summary.\n- The full `npm test`, all web tests, and an accessibility scan (axe, WCAG 2 A and AA) with the Portfolio and Clients pages for the Owner on desktop and phone sizes, every other page for the Owner and a Viewer: 0 violations.",
+   "Quality check": "- For the user: one page that says whether each Mission is on track and why, and a place to keep who each Mission is for.\n- For security: three new THREAT-MODEL rows (client details, Portfolio scope, gate counts from a PC). Client values never sit in clear in the database; the Portfolio is filtered by Mission in the query itself; gate counts are accepted only from a PC whose person is on that Mission, and clamped.\n- Not yet proven: gate counts from a real Windows PC on a live Admin.",
+   "Known issues": "- Anyone holding both the database and the data folder can open client values, as with chat.\n- The top bar wraps to two rows for the Owner; the menu is reworked in the final round.\n- Carried from 1.6.2 until fixed: see v1.6.2."
   }
  },
  {

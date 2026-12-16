@@ -1,0 +1,263 @@
+// portfolio.test.mjs - the Portfolio Dashboard and Clients end to end against a real PostgreSQL and the real core
+// add-on: who may see the dashboard and which Missions, health and its reason, the burndown, velocity, say/do and
+// cycle time from the database's own story and sprint times, bugs and UAT, gate results a linked PC reported, and
+// Clients: the Owner's switch, flex fields of each kind, required fields, values sealed in the database, titles only
+// for everyone else, the client filter and the audit log without values. Needs DREAMSUITE_TEST_DB and the add-on,
+// like web.test.mjs; without them it skips.
+// Flow: node --test test/ -> start() on a free port -> fetch like a browser would.
+// Works with: web/server/lib/portfolio.mjs, lib/clients.mjs, lib/sealbox.mjs, lib/db.mjs (migration 9).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// This folder, the throwaway test database, and the built native core.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DB = process.env.DREAMSUITE_TEST_DB;
+const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
+const skip = !DB
+  ? 'set DREAMSUITE_TEST_DB to an empty PostgreSQL database'
+  : !fs.existsSync(CORE)
+    ? 'build the core first: npm run build-core -- --debug'
+    : false;
+
+// RFC 6238 code for a base32 secret at a step offset from now (the vault accepts one step either side, once each).
+function totp(b32, offset = 0) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of b32.replace(/=+$/, '')) bits += A.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const c = Buffer.alloc(8);
+  c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
+  const h = crypto.createHmac('sha1', key).update(c).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
+
+test('the Portfolio Dashboard and Clients', { skip }, async () => {
+  const pg = (await import('pg')).default;
+  const db = new pg.Client({ connectionString: DB });
+  await db.connect();
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const origin = 'http://localhost:' + port;
+  let setupCode = '';
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
+  const { start } = await import('../server/server.mjs');
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
+  console.log = log;
+  // One browser per person, each with its own cookie.
+  const browser = () => {
+    const b = { cookie: '', csrf: '' };
+    b.call = async (p, body) => {
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin };
+      if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+      const sc = r.headers.get('set-cookie');
+      if (sc) b.cookie = sc.split(';')[0];
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    b.state = async () => {
+      const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json();
+      b.csrf = s.csrf || '';
+      return s;
+    };
+    b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
+    b.val = async (cmd, args) => {
+      const r = await b.inv(cmd, args);
+      assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json));
+      return r.json.value;
+    };
+    b.agree = async () => b.val('web_rules_accept', { version: (await b.val('web_rules')).version });
+    b.get = (p) => fetch(origin + p, { headers: { Cookie: b.cookie } });
+    return b;
+  };
+  // Joins one person from an invite link and accepts the Rules of Behavior.
+  const join = async (link, name) => {
+    const b = browser();
+    const en = (
+      await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })
+    ).json;
+    assert.equal((await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    await b.state();
+    await b.agree();
+    return b;
+  };
+  const own = browser();
+  try {
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
+      .json;
+    assert.equal(
+      (await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+    );
+    await own.state();
+    await own.agree();
+    // Mission leads get the dashboard switch (a role's open sessions end when its switches change, so first).
+    await own.val('web_switch_set', { role: 'lead', perm: 'portfolio_view', on: true, code: totp(en.secret, 0) });
+    const lee = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'lead' })).link, 'lee');
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
+    const vic = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'viewer' })).link, 'vic');
+    const apollo = (await own.val('web_mission_make', { name: 'Apollo' })).missions[0].id;
+    await own.val('web_mission_make', { name: 'Zeus' });
+    const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
+    for (const n of ['lee', 'vic']) await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
+
+    // WHO SEES IT: the Owner every Mission; nobody else until the Owner gives a role the switch, then own Missions.
+    let pf = await own.val('web_portfolio', {});
+    assert.deepEqual(
+      pf.missions.map((m) => [m.name, m.health]),
+      [
+        ['Apollo', 'none'],
+        ['Zeus', 'none'],
+      ],
+    );
+    assert.match(pf.missions[0].why, /Switch Requirements on/);
+    assert.equal((await vic.inv('web_portfolio', {})).status, 403, 'not for Viewers');
+    assert.deepEqual(
+      (await lee.val('web_portfolio', {})).missions.map((m) => m.name),
+      ['Apollo'],
+      'own Missions only',
+    );
+    assert.equal((await own.inv('web_switch_set', { role: 'lead', perm: 'clients_manage', on: true })).status, 400);
+
+    // REQUIREMENTS: a sprint with 8 points planned, 3 finished; times are set by the database on each move.
+    await own.val('web_agile_set', { on: true });
+    await lee.val('web_mission_agile', { mission: apollo, agile: true });
+    const mk = async (title, extra) =>
+      lee.val('web_story_make', {
+        mission: apollo,
+        title,
+        as_a: 'member',
+        i_want: title,
+        so_that: 'it works',
+        criteria: ['It works'],
+        points: 3,
+        place: 'backlog',
+        ...extra,
+      });
+    const epic = await mk('Sign in', { kind: 'epic', points: null });
+    const s1 = await mk('Passkeys', { parent: epic.id });
+    const s2 = await mk('Magic links', { parent: epic.id, points: 5 });
+    const sp = (await lee.val('web_sprint_make', { mission: apollo, name: 'Sprint 1', ends: '2099-01-01' })).id;
+    for (const s of [s1, s2]) await lee.val('web_story_move', { id: s.id, place: 'sprint', sprint: sp });
+    await lee.val('web_sprint_set', { id: sp, state: 'active' });
+    await lee.val('web_story_move', { id: s1.id, place: 'sprint', col: 'doing' });
+    await lee.val('web_story_move', { id: s1.id, place: 'sprint', col: 'done' });
+    const times = (await db.query('SELECT started, finished FROM stories WHERE id = $1', [s1.id])).rows[0];
+    assert.ok(times.started && times.finished, 'the database keeps when work started and finished');
+    assert.equal(
+      (await db.query('SELECT planned_points FROM sprints WHERE id = $1', [sp])).rows[0].planned_points,
+      8,
+      'planned points kept when the sprint starts',
+    );
+    pf = await own.val('web_portfolio', {});
+    let ap = pf.missions.find((m) => m.name === 'Apollo');
+    assert.equal(ap.health, 'on', ap.why);
+    assert.equal(ap.sprint.planned, 8);
+    assert.equal(ap.sprint.left, 5);
+    assert.ok(ap.sprint.days.length >= 1);
+    assert.equal(ap.cycleDays, 0);
+    assert.deepEqual(ap.epics, [{ title: 'Sign in', done: 3, total: 8, pct: 38 }]);
+    // An urgent bug puts it at risk, with the reason in words.
+    await lee.val('web_story_make', { mission: apollo, kind: 'bug', title: 'Crash on start', priority: 1 });
+    ap = (await own.val('web_portfolio', {})).missions.find((m) => m.name === 'Apollo');
+    assert.equal(ap.health, 'risk');
+    assert.match(ap.why, /1 top-priority bug is open/);
+    assert.equal(ap.openBugs, 1);
+    assert.equal(ap.bugs.length, 8);
+    assert.equal(ap.bugs[7].found, 1, 'found this week');
+    // Closing the sprint gives velocity and say/do.
+    await lee.val('web_sprint_set', { id: sp, state: 'closed' });
+    ap = (await own.val('web_portfolio', {})).missions.find((m) => m.name === 'Apollo');
+    assert.deepEqual(ap.velocity, [{ name: 'Sprint 1', done: 3, planned: 8 }]);
+    assert.equal(ap.sayDo, 38);
+    assert.match(ap.why, /finished 38% of what they planned/);
+    assert.equal(ap.sprint, null);
+
+    // GATE RESULTS: a PC on Apollo reports counts; a PC whose person is not on Zeus cannot write Zeus.
+    const { gateFromDevice } = await import('../server/lib/portfolio.mjs');
+    await gateFromDevice({ account: ids.lee }, 'apollo', { runs: 12, passRate: 75, fixing: 2, extra: '<b>' });
+    await gateFromDevice({ account: ids.lee }, 'Zeus', { runs: 9, passRate: 10 });
+    pf = await own.val('web_portfolio', {});
+    ap = pf.missions.find((m) => m.name === 'Apollo');
+    assert.deepEqual([ap.gate.runs, ap.gate.passRate, ap.gate.fixing], [12, 75, 2]);
+    assert.match(ap.why, /only 75% of this week's gate runs passed/);
+    assert.equal(pf.missions.find((m) => m.name === 'Zeus').gate, null);
+
+    // CLIENTS: off by default; only the Owner switches it; account switch, so a lead never manages it.
+    assert.equal((await own.val('web_whoami')).clients, false);
+    assert.equal((await own.inv('web_client_save', { title: 'Acme' })).status, 404);
+    assert.equal((await lee.inv('web_clients')).status, 403);
+    assert.equal((await own.inv('web_clients_switch', { on: true })).status, 200);
+    await own.val('web_client_field', { n: 1, name: 'Contact phone', kind: 'text' });
+    await own.val('web_client_field', {
+      n: 2,
+      name: 'Tier',
+      kind: 'dropdown',
+      choices: ['Gold', 'Silver'],
+      required: true,
+    });
+    await own.val('web_client_field', { n: 3, name: 'Signed', kind: 'checkbox' });
+    assert.equal((await own.inv('web_client_field', { n: 21, name: 'x', kind: 'text' })).status, 400);
+    assert.equal(
+      (await own.inv('web_client_field', { n: 4, name: 'x', kind: 'dropdown', choices: ['one'] })).status,
+      400,
+    );
+    assert.equal(
+      (await own.inv('web_client_save', { title: 'Acme', values: { 1: '555-0100' } })).status,
+      400,
+      'Tier required',
+    );
+    assert.equal(
+      (await own.inv('web_client_save', { title: 'Acme', values: { 2: 'Bronze' } })).status,
+      400,
+      'only a listed choice',
+    );
+    let cv = await own.val('web_client_save', { title: 'Acme', values: { 1: '555-0100', 2: 'Gold', 3: 'yes' } });
+    const acme = cv.clients[0];
+    assert.deepEqual(acme.values, { 1: '555-0100', 2: 'Gold', 3: true });
+    assert.equal((await own.inv('web_client_save', { title: 'acme', values: { 2: 'Gold' } })).status, 409);
+    const raw = (await db.query('SELECT fields FROM clients WHERE id = $1', [acme.id])).rows[0].fields;
+    assert.ok(!raw.toString('latin1').includes('555-0100'), 'values are sealed in the database');
+    await own.val('web_mission_client', { mission: apollo, client: acme.id });
+    const ml = await vic.val('web_missions');
+    assert.equal(ml.missions.find((m) => m.id === apollo).client, 'Acme', 'a Viewer sees the title only');
+    assert.ok(!JSON.stringify(ml).includes('555-0100'));
+    pf = await own.val('web_portfolio', { client: acme.id });
+    assert.deepEqual(
+      pf.missions.map((m) => [m.name, m.client]),
+      [['Apollo', 'Acme']],
+    );
+    assert.equal(pf.clients.length, 1);
+    cv = await own.val('web_client_archive', { id: acme.id, archived: true });
+    assert.equal(
+      (await vic.val('web_missions')).missions.find((m) => m.id === apollo).client,
+      '',
+      'archived: no title',
+    );
+    const audit = JSON.stringify(await own.val('web_audit'));
+    assert.match(audit, /client made/);
+    assert.ok(!audit.includes('555-0100'), 'no value in the audit log');
+    await own.val('web_clients_switch', { on: false });
+    assert.equal((await own.val('web_portfolio', {})).clients, null);
+  } finally {
+    await db.end();
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});

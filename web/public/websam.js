@@ -38,6 +38,8 @@
     'm-flight',
     'm-honors',
     'm-aireview',
+    'm-portfolio',
+    'm-clients',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))

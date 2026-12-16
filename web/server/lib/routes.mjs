@@ -9,7 +9,7 @@
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
 // lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, lib/agile.mjs and lib/stories.mjs (Requirements),
 // lib/helpdesk.mjs and lib/bell.mjs (Help desk, the bell, Flight Deck), lib/honors.mjs (Crew Honors), lib/review.mjs
-// (AI review), web/public/bridge.js.
+// (AI review), lib/portfolio.mjs (Portfolio Dashboard), lib/clients.mjs (Clients), web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,8 @@ import * as agile from './agile.mjs';
 import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
+import * as portfolio from './portfolio.mjs';
+import * as clients from './clients.mjs';
 import * as honors from './honors.mjs';
 import * as review from './review.mjs';
 
@@ -121,6 +123,7 @@ const COMMANDS = {
     mode: c.mode,
     version: link.adminVersion(),
     agile: await agile.on(),
+    clients: await clients.on(),
   }),
   // The Owner or an Admin makes an invite link for one role (fresh code).
   web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a, ctx.ip),
@@ -242,6 +245,15 @@ const COMMANDS = {
   web_review_ask: async (c, s, a, ctx) => review.ask(s, a, ctx.ip),
   web_review_decide: async (c, s, a, ctx) => review.decide(s, a, ctx.ip),
   web_review_switch: async (c, s, a, ctx) => review.setSwitch(s, a, ctx.ip),
+  // The Portfolio Dashboard (lib/portfolio.mjs): every Mission this person may see, rolled up in plain words.
+  web_portfolio: async (c, s, a) => portfolio.view(s, a),
+  // Clients (lib/clients.mjs): the Owner's switch, flex fields, clients and each Mission's client.
+  web_clients: async (c, s) => clients.view(s),
+  web_clients_switch: async (c, s, a, ctx) => clients.setSwitch(s, a, ctx.ip),
+  web_client_field: async (c, s, a, ctx) => clients.field(s, a, ctx.ip),
+  web_client_save: async (c, s, a, ctx) => clients.save(s, a, ctx.ip),
+  web_client_archive: async (c, s, a, ctx) => clients.archive(s, a, ctx.ip),
+  web_mission_client: async (c, s, a, ctx) => clients.missionClient(s, a, ctx.ip),
   // The bell (lib/bell.mjs) and Flight Deck: each person's own notices and the counts that need them.
   web_bells: async (c, s) => bell.list(s),
   web_bell_unread: async (c, s) => bell.unread(s),
@@ -336,6 +348,13 @@ export const ADMIN = [
   'web_review_ask',
   'web_review_decide',
   'web_review_switch',
+  'web_portfolio',
+  'web_clients',
+  'web_clients_switch',
+  'web_client_field',
+  'web_client_save',
+  'web_client_archive',
+  'web_mission_client',
   'web_bells',
   'web_bell_unread',
   'web_bells_read',
@@ -416,7 +435,10 @@ export async function handle(req, res, config) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return http.json(res, 405, { error: 'not allowed' });
     if (p === '/healthz') return http.json(res, 200, { ok: true });
     if (config.mode !== 'full' && (p === '/' || p === '/index.html')) {
-      res.writeHead(302, { Location: '/web/home.html', 'Cache-Control': 'no-store' });
+      // A visitor without a session goes straight to sign-in, so no page loads only to be sent away.
+      const signedIn = await auth.session(config, http.readCookie(req, config), false);
+      const to = signedIn ? '/web/home.html' : '/web/start.html';
+      res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' });
       res.end();
       return;
     }

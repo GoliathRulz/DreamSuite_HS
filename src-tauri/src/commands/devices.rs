@@ -28,6 +28,24 @@ pub(crate) struct LinkLive {
     pub(crate) reviews_out: Vec<serde_json::Value>,
     /// Stories agents suggested, waiting for the next sync (at most three).
     pub(crate) stories_out: Vec<serde_json::Value>,
+    /// The open Mission's gate counts and when they were read (read again at most every 10 minutes).
+    gate: Option<link::Gate>,
+    gate_at: u64,
+    /// The Mission card those counts belong to (a Mission switch reads them again at once).
+    gate_card: String,
+}
+
+/// How often the link reads the open Mission's gate counts again, in seconds (the engine call is not free).
+const GATE_EVERY: u64 = 600;
+
+/// The open Mission's gate counts from the engine's Home summary, or None when the kit, the engine or the run log
+/// cannot be read.
+fn gate_report(app: &tauri::AppHandle) -> Option<link::Gate> {
+    let kit = kit_dir(app).ok()?;
+    let root = chosen_root(app).ok()?;
+    let node = engine::node_path().ok()?;
+    let ws = workspace::Workspace::open(&root).ok()?;
+    link::gate_from_home(&engine::home_view(&node, &kit, &ws).ok()?)
 }
 pub(crate) type LinkState = std::sync::Arc<std::sync::Mutex<LinkLive>>;
 
@@ -278,9 +296,32 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
             continue;
         };
         let a2 = app.clone();
-        let (info, card) = tauri::async_runtime::spawn_blocking(move || link_info(&a2))
+        let (mut info, card) = tauri::async_runtime::spawn_blocking(move || link_info(&a2))
             .await
             .unwrap_or_default();
+        // The gate counts, read again at most every 10 minutes and sent with every sync in between.
+        let stale = app
+            .state::<LinkState>()
+            .lock()
+            .map(|l| l.gate_card != card || link::now().saturating_sub(l.gate_at) >= GATE_EVERY)
+            .unwrap_or(false);
+        if stale {
+            let a3 = app.clone();
+            let g = tauri::async_runtime::spawn_blocking(move || gate_report(&a3))
+                .await
+                .unwrap_or(None);
+            if let Ok(mut l) = app.state::<LinkState>().lock() {
+                l.gate = g;
+                l.gate_at = link::now();
+                l.gate_card = card.clone();
+            }
+        }
+        info.gate = app
+            .state::<LinkState>()
+            .lock()
+            .ok()
+            .filter(|l| l.gate_card == card && !card.is_empty())
+            .and_then(|l| l.gate.clone());
         let outbox: Vec<link::Done> = app
             .state::<LinkState>()
             .lock()

@@ -420,6 +420,58 @@ const MIGRATIONS = [
    ALTER TABLE stories DROP CONSTRAINT stories_source_check;
    ALTER TABLE stories ADD CONSTRAINT stories_source_check
      CHECK (source IN ('person', 'uat', 'retro', 'desk', 'review', 'agent'));`,
+  // 9 (1.7.0): the Portfolio Dashboard (lib/portfolio.mjs) and Clients (lib/clients.mjs). Stories keep when work on
+  // them started and finished, and sprints when they started and what they planned, set by the database itself on
+  // every move so no code path can forget them. A Mission may belong to one client. Each client has a title and up
+  // to 20 flex fields the Owner or an Admin defines once; the values are kept sealed (clients.key, never in the
+  // database). A linked PC reports its open Mission's gate results (counts only).
+  `ALTER TABLE stories ADD COLUMN started timestamptz, ADD COLUMN finished timestamptz;
+   ALTER TABLE sprints ADD COLUMN started timestamptz, ADD COLUMN planned_points integer;
+   CREATE FUNCTION story_times() RETURNS trigger LANGUAGE plpgsql AS $f$
+   BEGIN
+     IF NEW.started IS NULL AND NEW.place = 'sprint' AND NEW.col IN ('doing', 'review', 'done') THEN
+       NEW.started := now();
+     END IF;
+     IF NEW.finished IS NULL AND ((NEW.place = 'sprint' AND NEW.col = 'done') OR NEW.place IN ('uat', 'released')) THEN
+       NEW.finished := now();
+       NEW.started := coalesce(NEW.started, NEW.finished);
+     END IF;
+     IF NEW.place IN ('backlog', 'inbox', 'parking') OR (NEW.place = 'sprint' AND NEW.col <> 'done') THEN
+       NEW.finished := NULL;
+     END IF;
+     RETURN NEW;
+   END $f$;
+   CREATE TRIGGER stories_times BEFORE INSERT OR UPDATE OF place, col ON stories
+     FOR EACH ROW EXECUTE FUNCTION story_times();
+   CREATE FUNCTION sprint_start() RETURNS trigger LANGUAGE plpgsql AS $f$
+   BEGIN
+     IF NEW.state = 'active' AND OLD.state = 'planned' THEN
+       NEW.started := now();
+       NEW.planned_points := (SELECT coalesce(sum(coalesce(points, 0)), 0)::int FROM stories WHERE sprint = NEW.id);
+     END IF;
+     RETURN NEW;
+   END $f$;
+   CREATE TRIGGER sprints_start BEFORE UPDATE OF state ON sprints FOR EACH ROW EXECUTE FUNCTION sprint_start();
+   CREATE INDEX stories_finished ON stories (mission, finished) WHERE finished IS NOT NULL;
+   CREATE TABLE client_fields (
+     n integer PRIMARY KEY CHECK (n BETWEEN 1 AND 20),
+     name text NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+     kind text NOT NULL CHECK (kind IN ('text', 'dropdown', 'checkbox', 'toggle')),
+     choices text[] NOT NULL DEFAULT '{}' CHECK (cardinality(choices) <= 30),
+     required boolean NOT NULL DEFAULT false,
+     changed timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE clients (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     title text NOT NULL UNIQUE CHECK (length(title) BETWEEN 1 AND 80),
+     fields bytea,
+     archived timestamptz,
+     made_by text REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     changed timestamptz NOT NULL DEFAULT now()
+   );
+   ALTER TABLE missions ADD COLUMN client text REFERENCES clients (id) ON DELETE SET NULL,
+     ADD COLUMN gate jsonb, ADD COLUMN gate_at timestamptz;`,
 ];
 
 let pool = null;
