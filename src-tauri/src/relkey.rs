@@ -8,6 +8,10 @@
 /// The first line of every signed text, so a release signature can never be taken for any other DreamSuite signature.
 pub const SIGN_LABEL: &str = "dreamsuite-release-mldsa65/1";
 
+/// The publisher's release public key (made 2026-12-16 checked; SHA-256 of its DER begins 1e17e09ba1a62816). Shipping
+/// it comes one release before the updater requires the second signature, so every installed app already holds it.
+pub const RELEASE_PUBLIC_PEM: &str = include_str!("../keys/release-mldsa65.pub.pem");
+
 /// The DER header of an ML-DSA-65 public key (SubjectPublicKeyInfo, OID 2.16.840.1.101.3.4.3.18) before its 1,952
 /// raw bytes, as RFC 9881 and OpenSSL write it.
 const SPKI_HEAD: [u8; 22] = [
@@ -62,6 +66,11 @@ mod tests {
         let sig = v["sig"].as_str().unwrap();
         assert!(crate::link::pq_verify(&pk, &text, sig));
         assert!(!crate::link::pq_verify(&pk, &signed_text("g.exe", "abc"), sig));
+    }
+
+    #[test]
+    fn the_shipped_release_key_is_an_ml_dsa_65_key() {
+        assert!(public_from_pem(RELEASE_PUBLIC_PEM).is_ok());
     }
 
     #[test]
