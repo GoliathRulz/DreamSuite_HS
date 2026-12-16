@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 508 selftest: a clean page</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; color: #111; background: #fff; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 8px; top: 8px; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+  .spin { width: 20px; height: 20px; background: #345; animation: spin 2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  main { padding: 8px; max-width: 100%; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<main id="main">
+<h1>A clean page</h1>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10" alt="A small grey square">
+<button type="button">Save</button>
+<label>Your name <input type="text" autocomplete="name"></label>
+<p>This text has enough contrast.</p>
+<div class="spin" role="img" aria-label="Working"></div>
+<video width="10" height="10" aria-label="A short clip"><track kind="captions" src="clip.vtt" srclang="en" label="English"></video>
+</main>
+</body>
+</html>

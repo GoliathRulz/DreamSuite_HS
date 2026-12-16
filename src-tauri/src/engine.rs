@@ -625,6 +625,43 @@ pub fn devices_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_jso
     serde_json::from_str(line).map_err(|e| format!("the device review could not be read: {e}"))
 }
 
+/// The Section 508 gate's switch in the kit (section508/s508-switch.mjs), for the project on board: `what` is state,
+/// on, off, view, tick or badge, with up to two plain arguments. It reads and writes the project's files only and never
+/// loads the project's config or code. Returns the one line of JSON it prints.
+pub fn s508(
+    node: &Path,
+    kit: &Path,
+    ws: &Workspace,
+    what: &str,
+    a: &str,
+    b: &str,
+) -> Result<serde_json::Value, String> {
+    if !["state", "on", "off", "view", "tick", "badge"].contains(&what) {
+        return Err("not a Section 508 action".into());
+    }
+    let kit = dunce::simplified(kit);
+    manifest::verify(kit)?;
+    let target = ws.project()?;
+    let script = kit.join("section508").join("s508-switch.mjs");
+    let out = run(
+        node,
+        &[
+            script.as_os_str(),
+            target.as_os_str(),
+            what.as_ref(),
+            a.as_ref(),
+            b.as_ref(),
+        ],
+        &target,
+    )?;
+    let line = out
+        .lines()
+        .rev()
+        .find(|l| l.starts_with('{'))
+        .ok_or("the Section 508 gate gave no answer")?;
+    serde_json::from_str(line).map_err(|e| format!("the Section 508 answer could not be read: {e}"))
+}
+
 /// One picture of the device review, by its kind and its number in the list the view gave: base64 PNG, or None.
 pub fn devices_shot(node: &Path, kit: &Path, ws: &Workspace, kind: &str, i: u32) -> Result<Option<String>, String> {
     if kind != "walk" && kind != "vr" {

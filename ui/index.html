@@ -49,6 +49,7 @@
   <script src="data.js" defer></script>
   <script src="data-conn.js" defer></script>
   <script src="pq.js" defer></script>
+  <script src="s508.js" defer></script>
   <script src="console-kit.js" defer></script>
   <script src="console-ops.js" defer></script>
   <script src="console-board.js" defer></script>
@@ -133,6 +134,7 @@
         <button type="button" class="nav__b" data-go="reactor" data-tone="lav" title="Reactor"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 3l8 5v8l-8 5-8-5V8zM12 8v8M8 10l8 4M16 10l-8 4"/></svg></span><span class="nav__l">Reactor</span></button>
         <button type="button" class="nav__b" data-go="gate" data-tone="teal" title="Gate health"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/><path d="M4 14h4v6H4zM10 9h4v11h-4zM16 5h4v15h-4z"/></svg></span><span class="nav__l">Gate health</span></button>
         <button type="button" class="nav__b" data-go="rules" data-tone="lav" title="Rules"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 3h9l3 3v15H6z"/><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4"/></svg></span><span class="nav__l">Rules</span></button>
+        <button type="button" class="nav__b" data-go="s508" data-tone="teal" title="Section 508"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.3"/><path d="M8 10h8M12 10v4M12 14l-2.5 4M12 14l2.5 4"/></svg></span><span class="nav__l">Section 508</span></button>
       </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-work" data-grp="work"><span>Workspace</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-work">
@@ -684,6 +686,43 @@
           <h3 id="dv-vr-h" class="vr-only" hidden>Headsets (VR checks)</h3>
           <div class="dv-grid vr-only" id="dv-vr"></div>
         </div>
+      </section>
+      <section class="view s508" id="v-s508" data-view="s508" aria-labelledby="h-s508" hidden>
+        <h2 class="sr" id="h-s508">Section 508</h2>
+        <div class="card">
+          <h3>The gate for this Mission</h3>
+          <label class="s5-switch"><input type="checkbox" id="s5-on"> Check this Mission against Section 508 (WCAG 2.0 Level A and AA)</label>
+          <p class="sub" id="s5-state"></p>
+          <p class="hint">Off to start with. On adds the kit's Section 508 gate to this Mission's checks: every screen it lists, at a desktop and a phone size, scanned with axe-core, walked with the Tab key, checked for motion and captions. It says "tested against", never "certified": no tool can certify Section 508.</p>
+        </div>
+        <p class="error" id="s5-err" role="alert" hidden></p>
+        <p class="sub" id="s5-msg"></p>
+        <p class="hint" id="s5-none" hidden>No gate run yet. Turn the gate on, then run your checks (or npm run check:508 in the Mission): the latest run shows here.</p>
+        <div id="s5-run" hidden>
+          <p class="sub s5-from" id="s5-from"></p>
+          <ul class="kpis" id="s5-kpis"></ul>
+          <div id="s5-findings" hidden>
+            <h3>What to fix</h3>
+            <div class="table-wrap"><table class="s5-table">
+              <thead><tr><th scope="col">Screen</th><th scope="col">Rule</th><th scope="col">What</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead>
+              <tbody id="s5-rows"></tbody>
+            </table></div>
+            <p class="hint">Mechanical fixes go to your AI in the Mission's s508-report/fix-contract.md; anything that needs judgment (the words of alt text, colours, captions) waits for a person.</p>
+          </div>
+          <h3>The manual list for this build</h3>
+          <p class="hint">Machines cannot judge meaning. A person checks these, then ticks each one; the report keeps who and when.</p>
+          <label class="s5-by">Your name <input type="text" id="s5-by" maxlength="80" autocomplete="name"></label>
+          <ol class="s5-manual" id="s5-manual"></ol>
+          <h3>Badges</h3>
+          <p class="hint">Made only from a run that passed with all seven items ticked. The badge names its run, and a later failed run marks it out of date.</p>
+          <div class="s5-badge-row">
+            <label>Design <select id="s5-design"></select></label>
+            <button type="button" id="s5-make">Make badge</button>
+          </div>
+          <img id="s5-preview" class="s5-preview" alt="" hidden>
+          <ul class="s5-badges" id="s5-badges"></ul>
+        </div>
+        <button type="button" class="ghost" id="s5-again">Read it again</button>
       </section>
       <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
         <h2 class="sr" id="h-play">Play tester</h2>

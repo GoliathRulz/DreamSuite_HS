@@ -33,6 +33,8 @@ pub(crate) struct LinkLive {
     gate_at: u64,
     /// The Mission card those counts belong to (a Mission switch reads them again at once).
     gate_card: String,
+    /// The Section 508 run (run id and tick count) last sent for the open Mission, so each is sent once.
+    pub(crate) s508_sent: String,
 }
 
 /// How often the link reads the open Mission's gate counts again, in seconds (the engine call is not free).
@@ -345,7 +347,19 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
             })
             .unwrap_or_default();
         let have = link::brief_read(&dir, &card).map(|b| b.version).unwrap_or_default();
-        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories });
+        // The open Mission's latest Section 508 run, once per run id and tick count.
+        let (a4, c4) = (app.clone(), card.clone());
+        let s5 = tauri::async_runtime::spawn_blocking(move || s508_out(&a4, &c4))
+            .await
+            .unwrap_or(None)
+            .filter(|(key, _)| {
+                app.state::<LinkState>()
+                    .lock()
+                    .map(|l| &l.s508_sent != key)
+                    .unwrap_or(false)
+            });
+        let s5_body = s5.as_ref().map(|(_, v)| v.clone()).unwrap_or(serde_json::Value::Null);
+        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body });
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
@@ -360,6 +374,9 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     l.reviews_out.drain(..n);
                     let n = stories.len().min(l.stories_out.len());
                     l.stories_out.drain(..n);
+                    if let Some((key, _)) = s5.as_ref() {
+                        l.s508_sent = key.clone();
+                    }
                     if let Some(w) = rep.waiting.as_ref() {
                         l.waiting = link::waiting_clean(w);
                     }

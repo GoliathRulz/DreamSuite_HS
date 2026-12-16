@@ -44,6 +44,7 @@
     'm-cloud',
     'm-pq',
     'm-narrate',
+    'm-508',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))

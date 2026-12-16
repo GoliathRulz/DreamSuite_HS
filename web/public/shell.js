@@ -7,9 +7,9 @@
 // needs people_view, Requirements shows once Agile project management is on (and always to the Owner, who switches
 // it), Portfolio needs portfolio_view, Clients needs clients_manage and shows once Clients is on (and always to the
 // Owner, who switches it), Chat needs chat_use (with the number of unread messages, asked every 30 seconds); everyone
-// sees Home, Missions (a list of every Mission they see, then Archived), Help desk, Help, Flight Deck (with the number
-// of new bell notices, asked every 30 seconds) and Account. The footer links the Rules of Behavior. The server checks
-// every call again.
+// sees Home, Missions (a list of every Mission they see, then Archived), Section 508 reports, Help desk, Help,
+// Flight Deck (with the number of new bell notices, asked every 30 seconds) and Account. The footer links the Rules of
+// Behavior. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
 // Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
@@ -26,6 +26,7 @@
     { id: 'desk', href: '/web/desk.html', label: 'Help desk' },
     { id: 'chat', href: '/web/chat.html', label: 'Chat', perm: 'chat_use' },
     { id: 'report', href: '/web/report.html', label: 'Reports' },
+    { id: 's508', href: '/web/s508.html', label: 'Section 508' },
     { id: 'portfolio', href: '/web/portfolio.html', label: 'Portfolio', perm: 'portfolio_view' },
     { id: 'clients', href: '/web/clients.html', label: 'Clients', perm: 'clients_manage', clients: true },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-s508-view"
+description = "Enables the s508_view command without any pre-configured scope."
+commands.allow = ["s508_view"]
+
+[[permission]]
+identifier = "deny-s508-view"
+description = "Denies the s508_view command without any pre-configured scope."
+commands.deny = ["s508_view"]

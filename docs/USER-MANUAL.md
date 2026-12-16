@@ -1487,6 +1487,24 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 | **Self-Healing** (restarts with care) | If the Admin or Samantha's voice stops, the app starts it again, waiting a little longer each time. Your key vault is never repaired by the app, only reported. A stopped service is started again after 1 second, then 2, then 4, and so on, up to 60 seconds. After five stops in ten minutes the app stops trying and tells you on Security, so a broken service never spins. Every stop and restart goes in a short health log, which never holds a key. |
 | **Strict by Default** (never loosens itself) | The harness only ever makes a check stricter by itself. Loosening a check is always your call. When your harness finds a flaky check, or a problem that slipped past a precheck, it can only make things stricter: a check that let a problem through runs in every precheck for 14 days, and a flaky check is cleared only after 10 clean passes on 3 versions of the code. It never skips, switches off or loosens a check. A change that loosens one is named before its label and needs your go-ahead and a second reviewer. |
 
+## 11b. Section 508: checking your Mission
+
+Section 508 is the US rule that federal technology must be usable by people with disabilities; it points at WCAG 2.0
+Level A and AA. DreamSuite checks a Mission against it with the Harness Kit's Section 508 gate. It says tested
+against, never certified: no tool can certify Section 508.
+
+- **Turn it on:** board the Mission, open **Section 508** under Quality and tick the switch. The app adds the gate to
+  the Mission's checks (the device review's screens when there are some) and never writes over your files. The Mission
+  needs `npm i -D playwright axe-core` and `npx playwright install chromium` once. Off keeps every file and report.
+- **After a run:** the screen shows passed or failed, what to fix, and how many fixes went to your AI and how many wait
+  for a person (`s508-report/fix-contract.md`).
+- **The manual list:** seven checks only a person can make, such as a real screen reader pass. Type your name and press
+  Tick on each one you checked; it is kept for that build.
+- **Badges:** ten designs, made only from a run that passed with all seven items ticked. Each names its run.
+- **On the web Admin:** a linked PC sends the latest run with its sync. The **Section 508** page keeps each run exactly
+  as sent, checked by its SHA-256, shows who ticked each item, prints, and makes badges for a run that earned one.
+  docs/SECTION-508.md has the whole flow.
+
 ## 12. Updating and uninstalling
 
 - **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.

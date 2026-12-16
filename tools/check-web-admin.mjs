@@ -33,6 +33,7 @@ const PAGES = {
   desk: 'desk.html',
   flight: 'flight.html',
   report: 'report.html',
+  s508: 's508.html',
   portfolio: 'portfolio.html',
   clients: 'clients.html',
   brief: 'brief.html',
@@ -45,7 +46,7 @@ for (const [id, file] of Object.entries(PAGES)) {
   if (!html.includes(`data-page="${id}"`)) faults.push(file + ': body needs data-page="' + id + '"');
   if (!html.includes('id="walk"')) faults.push(file + ': no Walk me through this page button (id="walk")');
   // The page's own scripts must start its walk when the button is pressed, or the button does nothing.
-  const own = [...html.matchAll(/<script src="\/web\/([a-z-]+\.js)"/g)].map((m) => m[1]);
+  const own = [...html.matchAll(/<script src="\/web\/([a-z0-9-]+\.js)"/g)].map((m) => m[1]);
   const wired = own.some((js) =>
     fs.readFileSync(path.join(ROOT, 'web', 'public', js), 'utf8').includes(`WebSam.walk('${id}')`),
   );

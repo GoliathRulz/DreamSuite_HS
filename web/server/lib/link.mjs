@@ -25,6 +25,7 @@ import { forAccount } from './waiting.mjs';
 import * as review from './review.mjs';
 import { fromAgent } from './stories.mjs';
 import { gateFromDevice } from './portfolio.mjs';
+import * as s508 from './s508.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -322,9 +323,9 @@ function wake(device) {
 // DEVICE: one signed sync. Saves what the device says about itself and the results of jobs it ran, then hands over
 // the jobs approved for it, waiting up to 20 seconds for one when it asks to wait.
 export async function sync(req, ip) {
-  // 192 KiB: room for one brief suggestion of 20,000 characters, three AI review answers of 8,000 and three suggested
-  // stories, with the device's own details.
-  const { bytes, v } = await raw(req, 192 * 1024);
+  // 384 KiB: room for one brief suggestion of 20,000 characters, three AI review answers of 8,000, three suggested
+  // stories and one Section 508 report (s508.MAX_BYTES, escaped as a string), with the device's own details.
+  const { bytes, v } = await raw(req, 384 * 1024);
   const d = await signed(req, bytes);
   const info = cleanInfo(v.info);
   await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [
@@ -347,6 +348,8 @@ export async function sync(req, ip) {
   }
   // The open Mission's gate results (counts only), for the Portfolio Dashboard.
   if (v.info && typeof v.info === 'object') await gateFromDevice(d, info.mission, v.info.gate);
+  // The open Mission's latest Section 508 run, sent once per run and tick count (lib/s508.mjs keeps it as sent).
+  if (v.s508 && typeof v.s508 === 'object') await s508.fromDevice(d, info.mission, v.s508);
   const said = (await work.fromDevice(d, v.suggestions, ip)).map((x) => ({ title: 'Brief suggestion', ...x }));
   // An agent's answers to AI review asks and its suggested stories, each checked like a person's, at most 3 a sync.
   for (const a of Array.isArray(v.reviews) ? v.reviews.slice(0, 3) : [])

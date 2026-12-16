@@ -7,6 +7,43 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.22.0, 2026-12-16
+
+Files: sha256 e40e71a596c49fa9e37bd45e93efa9817a93470b83202ab0778b2e46efab8eef
+
+What changed:
+- New optional part `section508/`, the Section 508 gate: `RULES.md` (Required, Optional and Helpful tiers, each rule
+  with its WCAG success criterion, the honest limits and the manual list), `s508-run.mjs` (every listed screen at a
+  desktop and a phone size: axe-core with the WCAG 2.0 A and AA tags, a Tab walk for reach, traps and visible focus,
+  motion past 5 seconds under reduced motion, captions on video; 2.1 and 2.2 rules, reflow at 320 px and reduced
+  motion when asked for), `s508-report.mjs` (`report.html` for screen and print, `report.md` as a fix list,
+  `acr-draft.md` in VPAT 2.5 508 edition terms, every run with a run id and a SHA-256 of its findings), a selftest of
+  planted faults and a clean page, and the device walk's `browser-guard.mjs`. The fix loop (`s508-loop.mjs`):
+  `fix-contract.md` gives the AI the mechanical fixes and keeps judgment (words, colours, media, two failed fix runs)
+  for a person, `--only-failed` runs again just what failed, a fixed fault proposes a pre-check row a person approves,
+  `s508-lint.mjs` checks approved rows in changed files, and `tick` records the manual list per build with who and
+  when. `s508-badge.mjs` and the `badge` command make one of ten SVG badges only from a passing run whose build has
+  all seven manual items ticked, carrying the run id and SHA-256. `addons/` is the Helpful tier's offline drop-in
+  (text size, high contrast, pause all motion, reading ruler, narration levels), checked by the selftest on the gate
+  itself; the keyboard walk now counts a named radio group as one Tab stop, as browsers do. `s508-switch.mjs` turns the gate on or off for a project (off keeps every file), ticks and makes badges, and gives
+  a screen the latest run, fix loop, manual list and badges as JSON; each run also writes `loop.json`. Off until a project turns it on. It says "tested
+  against", never "certified".
+
+By hand:
+- Nothing unless you turn it on (`UPGRADE.md`, version 2.22.0; `harness/section508/README.md`).
+
+## 2.19.2, 2026-12-15
+
+Files: sha256 75b8dc429869aeda557cc16113f7817b2d26d4c3e3efe14f6d1a317e88477ddb
+
+What changed:
+- `vr/chrome.mjs` starts Chrome with `--disable-component-update`. Without it, each browser a check starts called
+  Google's component updater (redirector.gvt1.com), which a locked-down network refuses and logs, and which no check
+  needs.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.19.2).
+
 ## 2.19.1, 2026-12-15
 
 Files: sha256 141b5787fa704a7b3243d7ce63b11a016453de596357072f952ae594498c2f8e

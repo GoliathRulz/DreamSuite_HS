@@ -5,7 +5,8 @@
 // for everyone else, the client filter and the audit log without values. Needs DREAMSUITE_TEST_DB and the add-on,
 // like web.test.mjs; without them it skips.
 // Flow: node --test test/ -> start() on a free port -> fetch like a browser would.
-// Works with: web/server/lib/portfolio.mjs, lib/clients.mjs, lib/sealbox.mjs, lib/db.mjs (migration 9).
+// Section 508 reports from a linked PC ride along (lib/s508.mjs, migration 11).
+// Works with: web/server/lib/portfolio.mjs, lib/clients.mjs, lib/sealbox.mjs, lib/s508.mjs, lib/db.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -262,6 +263,81 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.ok(!audit.includes('555-0100'), 'no value in the audit log');
     await own.val('web_clients_switch', { on: false });
     assert.equal((await own.val('web_portfolio', {})).clients, null);
+
+    // SECTION 508 REPORTS: a run kept as sent and checked by its hash; a wrong hash, a key-shaped text and a Mission
+    // the device's person is not on are refused; the report never changes; ticks are kept as first recorded; a badge
+    // only for a passing run with all seven ticked, and none once a later run fails.
+    const s5 = await import('../server/lib/s508.mjs');
+    const pc = { id: 'dev-lee', account: ids.lee, name: 'Lee PC' };
+    const runOf = (n, verdict, findings) => {
+      const r = {
+        runId: '2026121610000' + n + '-abc12' + n,
+        verdict,
+        sha256: '',
+        name: 'Apollo',
+        build: 'b' + n,
+        started: new Date(Date.UTC(2026, 11, 16, 10, n)).toISOString(),
+        screens: ['start'],
+        sizes: ['desktop', 'phone'],
+        optional: [],
+        helpful: [],
+        findings,
+      };
+      r.sha256 = s5.hashOf(r);
+      return r;
+    };
+    const fault = {
+      screen: 'start',
+      size: 'phone',
+      rule: 'S508-SCAN',
+      tier: 'required',
+      sc: '1.4.3',
+      what: 'low contrast',
+      target: '.x',
+    };
+    const r1 = runOf(1, 'fail', [fault]);
+    await s5.fromDevice(pc, 'apollo', { text: JSON.stringify(r1), manual: {} });
+    const bad = Object.assign({}, runOf(2, 'pass', []), { sha256: 'a'.repeat(64) });
+    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(bad), manual: {} });
+    const keyed = runOf(3, 'pass', [Object.assign({}, fault, { tier: 'note', what: 'token=abcdefghijkl' })]);
+    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(keyed), manual: {} });
+    await s5.fromDevice(pc, 'Zeus', { text: JSON.stringify(runOf(4, 'pass', [])), manual: {} });
+    let rl = await vic.val('web_s508_list');
+    assert.deepEqual(
+      rl.reports.map((r) => [r.missionName, r.runId, r.verdict]),
+      [['Apollo', r1.runId, 'fail']],
+      'only the good run on a Mission the person is on',
+    );
+    const ticks = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [n, { by: 'Lee', at: '2026-12-16T10:30:00Z' }]));
+    const r5 = runOf(5, 'pass', []);
+    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(r5), manual: { 1: ticks[1] } });
+    const id5 = (await vic.val('web_s508_list')).reports[0].id;
+    let rep = await vic.val('web_s508_report', { id: id5 });
+    assert.equal(rep.verified, true);
+    assert.equal(rep.badge.ok, false);
+    assert.match(rep.badge.why, /items 2, 3, 4, 5, 6, 7 not ticked/);
+    await s5.fromDevice(pc, 'Apollo', {
+      text: JSON.stringify(r5),
+      manual: Object.assign({}, ticks, { 1: { by: 'Someone else', at: '2026-12-16T11:00:00Z' } }),
+    });
+    rep = await vic.val('web_s508_report', { id: id5 });
+    assert.equal(rep.manual[0].by, 'Lee', 'a tick is kept as first recorded');
+    assert.equal(rep.badge.ok, true);
+    const bdg = await vic.val('web_s508_badge', { id: id5, design: 3 });
+    assert.ok(bdg.svg.includes(r5.runId) && /not certified/.test(bdg.svg));
+    assert.equal((await vic.inv('web_s508_badge', { id: id5, design: 11 })).status, 400);
+    await assert.rejects(db.query("UPDATE s508_reports SET verdict = 'pass' WHERE id = $1", [id5]), /never changed/);
+    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(runOf(6, 'fail', [fault])), manual: {} });
+    assert.equal(
+      (await vic.inv('web_s508_badge', { id: id5, design: 3 })).status,
+      409,
+      'a later failed run holds badges',
+    );
+    assert.equal((await vic.inv('web_s508_report', { id: '999999' })).status, 404);
+    const a5 = JSON.stringify(await own.val('web_audit'));
+    assert.match(a5, /section 508 report kept/);
+    assert.match(a5, /section 508 report refused/);
+    assert.ok(!a5.includes('abcdefghijkl'), 'no key-shaped text in the audit log');
   } finally {
     await db.end();
     await new Promise((r) => srv.close(r));

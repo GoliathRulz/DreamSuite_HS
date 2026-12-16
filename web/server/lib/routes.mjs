@@ -29,6 +29,7 @@ import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
 import * as portfolio from './portfolio.mjs';
+import * as s508 from './s508.mjs';
 import * as clients from './clients.mjs';
 import * as honors from './honors.mjs';
 import * as review from './review.mjs';
@@ -247,6 +248,10 @@ const COMMANDS = {
   web_review_switch: async (c, s, a, ctx) => review.setSwitch(s, a, ctx.ip),
   // The Portfolio Dashboard (lib/portfolio.mjs): every Mission this person may see, rolled up in plain words.
   web_portfolio: async (c, s, a) => portfolio.view(s, a),
+  // Section 508 reports (lib/s508.mjs): the runs linked PCs sent, each kept as sent and checked by its hash.
+  web_s508_list: async (c, s) => s508.list(s),
+  web_s508_report: async (c, s, a) => s508.report(s, a),
+  web_s508_badge: async (c, s, a) => s508.badge(s, a),
   // Clients (lib/clients.mjs): the Owner's switch, flex fields, clients and each Mission's client.
   web_clients: async (c, s) => clients.view(s),
   web_clients_switch: async (c, s, a, ctx) => clients.setSwitch(s, a, ctx.ip),
@@ -349,6 +354,9 @@ export const ADMIN = [
   'web_review_decide',
   'web_review_switch',
   'web_portfolio',
+  'web_s508_list',
+  'web_s508_report',
+  'web_s508_badge',
   'web_clients',
   'web_clients_switch',
   'web_client_field',

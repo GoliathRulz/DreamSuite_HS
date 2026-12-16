@@ -463,6 +463,15 @@ No ticket text goes to the audit log, only what happened, on which Mission and t
 | Gate counts from a PC | A linked PC with a Mission open sends `info.gate` (runs this week, pass rate, fixes under way; counts only) with its sync, read again about every 10 minutes (`devices.rs gate_report`, `link.rs gate_from_home`); `portfolio.gateFromDevice` cleans the numbers and keeps them only when the device's person is on that Mission |
 | Clients | `web/server/lib/clients.mjs`, page `/web/clients.html`. Off until the Owner switches it on (`admin_settings` key `clients`); off hides it and keeps everything. Up to 20 flex fields (text, dropdown of 2 to 30 choices, checkbox, toggle; text and dropdown may be required). Needs `clients_manage`, an account switch locked off below Admin. Field values are sealed with AES-256-GCM (`lib/sealbox.mjs`, the client id as associated data) under `clients.key` in the data folder, never in the database; the audit log holds the client's title, never a value. Everyone else sees only a client's title, on the Missions they are on (Missions page, Portfolio filter). Archive hides a client and deletes nothing |
 
+## Section 508 reports (1.11)
+
+| Part | How |
+|---|---|
+| Reports from a PC | A linked PC with a Mission open sends that Mission's latest Section 508 run (`s508-report/results.json`, as written, up to 160 KiB) and its manual ticks with its sync, once per run id and tick count (`devices.rs`, `commands/s508.rs s508_out`). `s508.fromDevice` keeps it only when the device's person is on that Mission, recomputes the kit's SHA-256 and refuses a mismatch or anything shaped like a key (audited) |
+| Kept as sent | Migration 11: `s508_reports` keeps the text as sent, unique per Mission and run id; a trigger refuses every UPDATE. `s508_ticks` keeps each manual item as first recorded. Each Mission keeps its newest 100 runs (`REPORTS_KEPT`) |
+| The page | `/web/s508.html`, commands `web_s508_list`, `web_s508_report`, `web_s508_badge`. Everyone sees it for the Missions they are on; people who see every Mission (`missions_make` or `people_view`) see all. A report shows whether its hash still matches, counts by tier, findings, the manual list with who and when, and prints on its own |
+| Badges | For a run that passed with a build and all seven items ticked, and only while no later run of that Mission failed, the server makes any of the kit's ten designs from the stored run (`kit/section508/s508-badge.mjs`) as an SVG the page shows and downloads |
+
 ## Data and backups
 
 | Where | What |

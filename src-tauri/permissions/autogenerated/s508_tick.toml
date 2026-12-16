@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-s508-tick"
+description = "Enables the s508_tick command without any pre-configured scope."
+commands.allow = ["s508_tick"]
+
+[[permission]]
+identifier = "deny-s508-tick"
+description = "Denies the s508_tick command without any pre-configured scope."
+commands.deny = ["s508_tick"]

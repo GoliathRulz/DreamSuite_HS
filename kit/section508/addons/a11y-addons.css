@@ -1,0 +1,23 @@
+/*
+ * a11y-addons.css - styles for a11y-addons.js (the Helpful tier's add-ons). Produced by the Harness Kit.
+ * The panel, the live region (read by screen readers, not shown), the reading ruler, and the page-wide High contrast
+ * and Pause all motion classes it sets on <html>. Text size changes the root font size: it grows text sized in rem
+ * or em, not text fixed in px.
+ * Works with: a11y-addons.js.
+ */
+.a11y-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.a11y-panel { max-width: 22rem; margin: 0.5rem 0; padding: 0.75rem 1rem; border: 2px solid #1b4f9c; border-radius: 10px; background: #fff; color: #101828; font: 1rem/1.4 system-ui, sans-serif; }
+.a11y-panel[hidden] { display: none; }
+.a11y-title { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.a11y-set { margin: 0 0 0.5rem; padding: 0.25rem 0.5rem; border: 1px solid #667085; border-radius: 6px; }
+.a11y-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 44px; }
+.a11y-row input { width: 1.25rem; height: 1.25rem; margin: 0; }
+.a11y-hint { flex-basis: 100%; margin: -0.5rem 0 0.25rem 1.75rem; color: #475467; }
+.a11y-close { min-height: 44px; padding: 0 1rem; border: 2px solid #1b4f9c; border-radius: 8px; background: #1b4f9c; color: #fff; font: inherit; cursor: pointer; }
+.a11y-panel input:focus-visible, .a11y-close:focus-visible, [data-a11y-open]:focus-visible { outline: 3px solid #b54708; outline-offset: 2px; }
+.a11y-ruler { position: fixed; left: 0; right: 0; height: 36px; pointer-events: none; z-index: 2147483646; background: rgba(255, 214, 0, 0.18); border-top: 2px solid #b54708; border-bottom: 2px solid #b54708; }
+html.a11y-contrast, html.a11y-contrast body, html.a11y-contrast *:not(img):not(video):not(svg):not(svg *) { background-color: #000 !important; color: #fff !important; border-color: #fff !important; text-shadow: none !important; box-shadow: none !important; }
+html.a11y-contrast a, html.a11y-contrast a * { color: #ffe066 !important; text-decoration: underline !important; }
+html.a11y-contrast :focus-visible { outline: 3px solid #ffe066 !important; outline-offset: 2px !important; }
+html.a11y-contrast .a11y-ruler { background: rgba(255, 224, 102, 0.25) !important; border-color: #ffe066 !important; }
+html.a11y-still *, html.a11y-still *::before, html.a11y-still *::after { animation-play-state: paused !important; transition: none !important; scroll-behavior: auto !important; }

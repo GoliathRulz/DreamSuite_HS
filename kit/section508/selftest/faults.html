@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Section 508 selftest: planted faults</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; }
+  .faint { color: #bbb; background: #fff; }
+  #nofocus { outline: none; border: 1px solid #333; background: #eee; color: #111; }
+  #nofocus:focus { outline: none; }
+  .spin { width: 20px; height: 20px; background: #345; animation: spin 2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .wide { width: 600px; height: 10px; background: #ccc; }
+</style>
+</head>
+<body>
+<!-- Planted faults, one for each rule the selftest proves; the comments say which. -->
+<main>
+<h1>Planted faults</h1>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10"><!-- 1.1.1: no alt -->
+<button type="button"></button><!-- 4.1.2: no name -->
+<input type="text"><!-- a field with no label -->
+<p class="faint">This text has too little contrast.</p><!-- 1.4.3 -->
+<button type="button" id="nofocus">No focus ring</button><!-- 2.4.7 -->
+<input type="text" id="trap" aria-label="Trap"><!-- 2.1.2: Tab never leaves -->
+<button type="button">After the trap</button>
+<div class="spin"></div><!-- 2.2.2: endless, ignores reduced motion -->
+<video width="10" height="10"></video><!-- 1.2.2: no captions track -->
+<div class="wide"></div><!-- 1.4.10: wider than 320 px -->
+<button type="button" id="accepted"></button><!-- 4.1.2 again, accepted in the selftest's config -->
+</main>
+<script>
+  document.getElementById('trap').addEventListener('keydown', (e) => { if (e.key === 'Tab') e.preventDefault(); });
+</script>
+</body>
+</html>
