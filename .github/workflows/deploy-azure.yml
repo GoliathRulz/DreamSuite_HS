@@ -1,0 +1,71 @@
+# Deploys a DreamSuite release to your own Admin on Azure (docs/CLOUD.md). Started by hand, or by DreamSuite on your
+# PC with its 2FA Auth Code. Signs in to Azure with GitHub's OpenID Connect token only (the deploy identity
+# web/deploy/azure/base.bicep makes): no Azure key or password is stored anywhere. Builds the image of the release
+# tag, pushes it to your Azure Container Registry, then points your container app at it by digest. With "first run"
+# ticked it stops after the push, because dreamsuite.bicep makes the app.
+# Needs, in this repository's environment "azure": variables AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# AZURE_SUBSCRIPTION_ID, AZURE_REGISTRY and AZURE_RESOURCE_GROUP. Does nothing in a repository without them.
+name: deploy-azure
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to deploy, such as v1.8.0
+        type: string
+        required: true
+      first:
+        description: First run (push the image only; dreamsuite.bicep makes the app)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ vars.AZURE_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    environment: azure
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check the release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then echo "tag must look like v1.8.0"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build and push
+        id: image
+        env:
+          REGISTRY: ${{ vars.AZURE_REGISTRY }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          server="$(az acr show --name "$REGISTRY" --query loginServer --output tsv)"
+          az acr login --name "$REGISTRY"
+          docker build -f web/Dockerfile -t "${server}/dreamsuite:${TAG}" .
+          docker push "${server}/dreamsuite:${TAG}"
+          digest="$(az acr repository show --name "$REGISTRY" --image "dreamsuite:${TAG}" --query digest --output tsv)"
+          echo "ref=${server}/dreamsuite@${digest}" >> "$GITHUB_OUTPUT"
+          echo "Pushed ${server}/dreamsuite@${digest}"
+      - name: Point the app at the new image
+        if: ${{ !inputs.first }}
+        env:
+          GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          set -euo pipefail
+          az containerapp update --name dreamsuite --resource-group "$GROUP" --image "$IMAGE" --output none
+          echo "Deployed $IMAGE"

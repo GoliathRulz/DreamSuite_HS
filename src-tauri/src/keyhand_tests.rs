@@ -267,7 +267,13 @@ fn the_line_status_reads_short_and_honest() {
 
 #[test]
 fn the_list_is_fixed_and_whole() {
-    assert_eq!(ACTIONS.len(), 5);
+    assert_eq!(ACTIONS.len(), 7);
+    assert_eq!(action("deploy_azure").unwrap().confirm, Confirm::Code);
+    assert_eq!(action("deploy_aws").unwrap().confirm, Confirm::Code);
+    assert!(release_tag_ok("v1.8.0") && release_tag_ok("v10.0.12"));
+    for bad in ["1.8.0", "v1.8", "v1.8.0-rc1", "v1..0", "v1.8.0;x", ""] {
+        assert!(!release_tag_ok(bad), "{bad}");
+    }
     for a in ACTIONS {
         assert!(crate::vault::valid_name(a.key), "{}", a.key);
         assert!(action(a.id).is_some());
@@ -580,6 +586,8 @@ fn a_relayed_ask_takes_one_try_from_its_own_agent_only() {
         RELAYABLE.iter().all(|r| action(r).is_some())
             && !RELAYABLE.contains(&"deploy_render")
             && !RELAYABLE.contains(&"send_test_email")
+            && !RELAYABLE.contains(&"deploy_azure")
+            && !RELAYABLE.contains(&"deploy_aws")
     );
 }
 

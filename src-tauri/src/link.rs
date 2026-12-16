@@ -25,7 +25,14 @@ pub const KEY_NAME: &str = "DREAMSUITE_LINK_KEY";
 /// The file in the app's data folder that says where this device is linked (no secret in it).
 pub const FILE: &str = "web-link.json";
 /// The jobs the web may ask this device for: the app's own key actions that a person approves with a code.
-pub const JOBS: [&str; 4] = ["push_branch", "open_pull_request", "deploy_render", "send_test_email"];
+pub const JOBS: [&str; 6] = [
+    "push_branch",
+    "open_pull_request",
+    "deploy_render",
+    "send_test_email",
+    "deploy_azure",
+    "deploy_aws",
+];
 
 /// Where this device is linked: the web Admin's address, the id it gave this device, its name, and the last number
 /// used.

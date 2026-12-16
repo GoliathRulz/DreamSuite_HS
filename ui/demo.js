@@ -96,7 +96,7 @@
               at: Math.floor(Date.now() / 1000) - 60,
             },
           ],
-          jobs: ['push_branch', 'open_pull_request', 'deploy_render', 'send_test_email'],
+          jobs: ['push_branch', 'open_pull_request', 'deploy_render', 'send_test_email', 'deploy_azure', 'deploy_aws'],
         });
       if (cmd === 'web_site_check')
         return Promise.resolve([

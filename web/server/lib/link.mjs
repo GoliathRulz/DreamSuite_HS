@@ -33,6 +33,8 @@ export const ACTIONS = {
   open_pull_request: 'Open a pull request',
   deploy_render: 'Deploy to Render',
   send_test_email: 'Send a test email',
+  deploy_azure: 'Deploy to Azure',
+  deploy_aws: 'Deploy to AWS',
 };
 const PAIR_MS = 10 * 60 * 1000; // a pairing code lasts 10 minutes, one use
 const SKEW_S = 120; // a signed call is good for two minutes either side

@@ -50,7 +50,7 @@ pub struct Action {
 }
 
 /// The fixed list. Adding one takes a new app release, never a request.
-pub const ACTIONS: [Action; 5] = [
+pub const ACTIONS: [Action; 7] = [
     Action { id: "report_run", title: "Report a run to your Admin", key: "HARNESS_KEY", confirm: Confirm::Session,
         what: "Runs your project's precheck (harness/bin/precheck.mjs) and sends the run to the Admin running in this app, at 127.0.0.1." },
     Action { id: "push_branch", title: "Push a branch to GitHub", key: "GITHUB_TOKEN", confirm: Confirm::Code,
@@ -61,6 +61,10 @@ pub const ACTIONS: [Action; 5] = [
         what: "One HTTPS call to the Render deploy hook saved in the vault (it must start https://api.render.com/deploy/)." },
     Action { id: "send_test_email", title: "Send a test email", key: "RESEND_API_KEY", confirm: Confirm::Code,
         what: "One Resend API call: a short test email from and to the addresses saved in Security, Agent keys." },
+    Action { id: "deploy_azure", title: "Deploy to Azure", key: "GITHUB_TOKEN", confirm: Confirm::Code,
+        what: "Two GitHub API calls on the project's own repository: read its latest release, then start its .github/workflows/deploy-azure.yml for that release on the default branch. Azure is reached only by that workflow, signed in with GitHub's OpenID Connect token; no Azure key is on this PC." },
+    Action { id: "deploy_aws", title: "Deploy to AWS", key: "GITHUB_TOKEN", confirm: Confirm::Code,
+        what: "Two GitHub API calls on the project's own repository: read its latest release, then start its .github/workflows/deploy-aws.yml for that release on the default branch. AWS is reached only by that workflow, signed in with GitHub's OpenID Connect token; no AWS key is on this PC." },
 ];
 
 /// PHONE APPROVALS. The actions an approval relayed through the agent may cover: none that reach live users (deploys,
@@ -861,6 +865,43 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
                 v.get("html_url").and_then(|u| u.as_str()).unwrap_or("")
             ))
         }
+        "deploy_azure" | "deploy_aws" => {
+            let (o, r) = repo(ctx)?;
+            let file = if a.id == "deploy_azure" {
+                "deploy-azure.yml"
+            } else {
+                "deploy-aws.yml"
+            };
+            let base = default_branch(&o, &r, key).await?;
+            let rel = github_get(format!("https://api.github.com/repos/{o}/{r}/releases/latest"), key).await?;
+            let tag = rel.get("tag_name").and_then(|t| t.as_str()).unwrap_or("");
+            if !release_tag_ok(tag) {
+                return Err(format!("{o}/{r} has no release tagged like v1.8.0 to deploy"));
+            }
+            let body = serde_json::json!({ "ref": base, "inputs": { "tag": tag } });
+            let res = crate::updates::client()?
+                .post(format!(
+                    "https://api.github.com/repos/{o}/{r}/actions/workflows/{file}/dispatches"
+                ))
+                .header("Authorization", format!("Bearer {key}"))
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+                .json(&body)
+                .send()
+                .await
+                .map_err(|e| format!("cannot reach GitHub: {e}"))?;
+            let st = res.status().as_u16();
+            if st != 204 && st != 200 {
+                let v: serde_json::Value = res.json().await.unwrap_or_default();
+                return Err(format!(
+                    "GitHub answered {st} for {file}: {}",
+                    v.get("message").and_then(|m| m.as_str()).unwrap_or("")
+                ));
+            }
+            Ok(format!(
+                "started {file} for {tag} on {o}/{r}; follow it on GitHub, Actions"
+            ))
+        }
         "deploy_render" => {
             if !render_hook_ok(key) {
                 return Err(
@@ -1173,6 +1214,18 @@ async fn default_branch(o: &str, r: &str, key: &str) -> Result<String, String> {
         .and_then(|b| b.as_str())
         .map(String::from)
         .ok_or_else(|| format!("GitHub does not show {o}/{r} to this token"))
+}
+
+/// True for a release tag the deploy workflows take: v, then three numbers.
+pub fn release_tag_ok(tag: &str) -> bool {
+    let Some(rest) = tag.strip_prefix('v') else {
+        return false;
+    };
+    let parts: Vec<&str> = rest.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// main, master, the default branch and any protected branch are refused.
