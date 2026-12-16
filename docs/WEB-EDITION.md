@@ -32,6 +32,7 @@ His four picks were:
 - [Security](#security)
 - [Memory Guard: Server health](#memory-guard-server-health)
 - [Team chat and Rules of Behavior](#team-chat-and-rules-of-behavior)
+- [Requirements (Agile)](#requirements-agile)
 - [Data and backups](#data-and-backups)
 - [Updating](#updating)
 - [What works today](#what-works-today)
@@ -394,6 +395,26 @@ folder; without it the sealed messages cannot be read.
 
 The desktop app shows no chat in this release. The PC's unread count arrives with the PC notifications.
 
+## Requirements (Agile)
+
+Agile project management (`web/server/lib/agile.mjs`, `web/server/lib/stories.mjs`, `/web/reqs.html`) is a package
+the Owner switches on for the whole Admin (`web_agile_set`; off on a fresh install). Each Mission then has its own
+switch, its Definition of Ready and Definition of Done (`web_mission_agile`). Switched off, every Requirements command
+answers 404 and every story is kept.
+
+| Part | How |
+|---|---|
+| Kinds and places | Initiative > Epic > Feature > Story > Task, plus Bug and Spike. Inbox, Backlog (ranked), Parking lot, Out of scope (reason kept), Sprint (To do, Doing, Review, Done), UAT, Released |
+| Powers on a Mission | edit (role switch `story_edit`, or team role Product Owner, Scrum Master, Developer, Tester), decide (`story_decide`, or Product Owner, Scrum Master), uat (`uat_test`, or Product Owner, Tester, Stakeholder). Switches count only on Missions the person is on (Owner and Admins see all). A team role never opens account data |
+| Ready for a sprint | A Story needs "As a ... I want ...", one acceptance criterion and points; a Task, Bug or Spike needs points |
+| Sprints | Planned, one active at a time, closed. Closing sends Done work to UAT, the rest to the top of the backlog, records points finished (velocity = average of the last 3) and makes each retrospective action an Inbox task |
+| UAT and release | Testers mark each criterion pass or fail; a fail with a note becomes an Inbox bug under the story. Release moves every UAT story whose criteria all have a pass and no fail, and drafts release notes |
+| Duplicates | An offline word match on the server (no AI, no network) flags look-alikes; only a decider merges |
+| Export | CSV (cells starting with = + - @ are made plain text) or JSON |
+
+Text that looks like a key is refused in every field, and links must be plain `https://github.com/` addresses. No
+story text goes to the audit log, only what happened and on which Mission.
+
 ## Data and backups
 
 | Where | What |
@@ -402,6 +423,7 @@ The desktop app shows no chat in this release. The PC's unread count arrives wit
 | PostgreSQL (team) | Roles and switches, Missions and their people and devices, work items and their timelines, Mission briefs (every version) |
 | `DREAMSUITE_DATA/vaults/<id>.json` | Each person's sealed vault: keys, authenticator secret, recovery codes (all sealed by their passphrase) |
 | PostgreSQL (chat) | Rules of Behavior versions and who accepted them; chats, their people, read marks and sealed messages (deleted after 7 days) |
+| PostgreSQL (requirements) | The Agile switch, each Mission's switch and definitions, team roles, stories with criteria, UAT marks, comments and timelines, sprints and stand-up notes |
 | `DREAMSUITE_DATA/chat.key` | The key that seals chat messages (owner-only file) |
 | `DREAMSUITE_DATA/workspace/` | Missions, as Git folders |
 
@@ -439,7 +461,7 @@ Migrations run by themselves at start. Each runs once, under a lock.
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
 | The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`, `web_rules`, `web_rules_accept`, `web_rules_set`, `web_rules_accepts`, `web_chats`, `web_chat_unread`, `web_chat_open`, `web_chat_send`, `web_chat_people`, `web_chat_direct`, `web_chat_group`, `web_chat_leave`, `web_chat_report`, `web_chat_reports`, `web_chat_review`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`, `web_rules`, `web_rules_accept`, `web_rules_set`, `web_rules_accepts`, `web_chats`, `web_chat_unread`, `web_chat_open`, `web_chat_send`, `web_chat_people`, `web_chat_direct`, `web_chat_group`, `web_chat_leave`, `web_chat_report`, `web_chat_reports`, `web_chat_review`, `web_agile`, `web_agile_set`, `web_mission_agile`, `web_team_role`, `web_sprint_make`, `web_sprint_set`, `web_standup`, `web_reqs`, `web_story_make`, `web_story_set`, `web_story_move`, `web_story_rank`, `web_story_get`, `web_story_note`, `web_story_merge`, `web_uat_mark`, `web_reqs_release`, `web_reqs_export`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |

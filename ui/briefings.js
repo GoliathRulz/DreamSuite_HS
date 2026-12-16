@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "c4d92ab79f60234b2f676c157344c7543bb1b1ed",
+  "base": "f8794cdb061a88e12e61ecf0b735a2061b8ca622",
   "sections": {
-   "Summary": "Work since 1.5.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.6.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.5.0 until fixed: see v1.5.0."
+   "Known issues": "- Carried from 1.6.0 until fixed: see v1.6.0."
+  }
+ },
+ {
+  "file": "v1.6.0.md",
+  "version": "1.6.0",
+  "date": "2026-12-16",
+  "codename": "Mission Control",
+  "base": "f8794cdb061a88e12e61ecf0b735a2061b8ca622",
+  "sections": {
+   "Summary": "The web Admin now has Requirements: Agile project management for each Mission, from the first idea to the released feature. It is off until the Owner switches it on, so someone working alone never sees it, and each Mission can switch it off again without losing anything.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. The web Admin adds its new tables by itself on first start (database change 6). Then the Owner opens Requirements and presses Switch Agile project management on, if the team wants it.",
+   "What's new": "- Requirements in the top bar: each Mission's Inbox, ranked Backlog, sprint board (To do, Doing, Review, Done), UAT and Released, with the Parking lot and Out of scope (the reason kept).\n- Seven kinds of work: Initiative, Epic, Feature, Story, Task, Bug and Spike, each able to sit under a bigger one. A story has \"As a ... I want ... so that ...\", acceptance criteria, points, priority, an owner, GitHub links, comments and a timeline.\n- Team roles on each Mission: Product Owner, Scrum Master, Developer, Tester and Stakeholder. New role switches: Write and edit stories, Rank the backlog and plan sprints, Test in UAT. A team role never opens account data.\n- Sprints with a goal and dates, one running at a time, daily stand-up notes, and closing with a review and a retrospective whose actions become Inbox tasks. Velocity is the average of the last three sprints.\n- A story enters a sprint only when it is ready: \"As a ... I want ...\", at least one acceptance criterion and points.\n- UAT: testers mark each acceptance criterion pass or fail; a fail with a note becomes a new bug in the Inbox. Release moves what passed and drafts release notes from it.\n- Possible duplicates are flagged by an offline word match on the server; only a person who decides merges them.\n- Export CSV or JSON, so a team or client can leave with its data.\n- A Help chapter that explains Agile from the start (every term), how DreamSuite runs it and who decides, with Samantha's walk through the page.",
+   "Changes to earlier features": "- The Missions' people each have a team role field (empty until set).",
+   "How it was validated": "- A new web test against PostgreSQL walks the whole flow: off by default and 404, only the Owner switches it, team roles (a Viewer made Product Owner decides but still cannot read People), a story with a flagged duplicate merged by a decider, a key refused, ranking, the ready rule, a sprint planned, started, worked, stand-up, closed (UAT, backlog, velocity, retrospective task), UAT fail to bug, release refused until all pass then released with notes, comments, CSV with a formula-looking title kept as text, JSON, the Mission switch and the Owner switch hiding everything and keeping it. Deleting a Mission empties every new table.\n- The full `npm test`, all web tests, the desktop-to-web link test, and an accessibility scan (axe, WCAG 2 A and AA) of eight Admin pages, Requirements with every part opened included, for the Owner and a Viewer on desktop and phone sizes.",
+   "Quality check": "- For the user: one place to plan, build, test and release each Mission's work, in plain words, with Samantha explaining Agile.\n- For security: one new THREAT-MODEL row; every command checks the Mission and the person's powers on the server; no story text in the audit log.\n- Not yet proven: a real team running a sprint on the live Admin.",
+   "Known issues": "- Agents on linked PCs cannot draft stories yet; the Help desk, Flight Deck, Crew Honors, the AI review and PC notifications are the next releases.\n- The desktop app shows no Requirements; they live on the web Admin.\n- Carried from 1.5.0 until fixed: see v1.5.0."
   }
  },
  {

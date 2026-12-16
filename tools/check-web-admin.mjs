@@ -29,6 +29,7 @@ const PAGES = {
   board: 'board.html',
   chat: 'chat.html',
   rules: 'rules.html',
+  reqs: 'reqs.html',
   report: 'report.html',
   brief: 'brief.html',
   help: 'help.html',

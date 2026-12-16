@@ -7,7 +7,8 @@
 // app's screens are not served at all. FULL (DREAMSUITE_MODE=full, early access) also serves those screens.
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
-// lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, web/public/bridge.js.
+// lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, lib/agile.mjs and lib/stories.mjs (Requirements),
+// web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,8 @@ import * as work from './work.mjs';
 import * as health from './health.mjs';
 import * as rules from './rules.mjs';
 import * as chat from './chat.mjs';
+import * as agile from './agile.mjs';
+import * as stories from './stories.mjs';
 
 // The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -109,6 +112,7 @@ const COMMANDS = {
     edition: 'web',
     mode: c.mode,
     version: link.adminVersion(),
+    agile: await agile.on(),
   }),
   // The Owner or an Admin makes an invite link for one role (fresh code).
   web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a, ctx.ip),
@@ -185,6 +189,26 @@ const COMMANDS = {
   web_brief_save: async (c, s, a, ctx) => work.briefSave(s, a, ctx.ip),
   web_brief_suggest: async (c, s, a, ctx) => work.briefSuggest(s, a, ctx.ip),
   web_brief_answer: async (c, s, a, ctx) => work.briefAnswer(s, a, ctx.ip),
+  // Requirements (lib/agile.mjs, lib/stories.mjs): the Owner's system switch, each Mission's switch and team roles,
+  // stories, sprints, UAT, release and export. Every command checks the Mission and the person's powers on it.
+  web_agile: async (c, s) => agile.view(s),
+  web_agile_set: async (c, s, a, ctx) => agile.set(s, a, ctx.ip),
+  web_mission_agile: async (c, s, a, ctx) => agile.missionSet(s, a, ctx.ip),
+  web_team_role: async (c, s, a, ctx) => agile.teamRole(s, a, ctx.ip),
+  web_sprint_make: async (c, s, a, ctx) => agile.sprintMake(s, a, ctx.ip),
+  web_sprint_set: async (c, s, a, ctx) => agile.sprintSet(s, a, ctx.ip),
+  web_standup: async (c, s, a, ctx) => agile.standup(s, a, ctx.ip),
+  web_reqs: async (c, s, a) => stories.view(s, a),
+  web_story_make: async (c, s, a, ctx) => stories.make(s, a, ctx.ip),
+  web_story_set: async (c, s, a, ctx) => stories.set(s, a, ctx.ip),
+  web_story_move: async (c, s, a, ctx) => stories.move(s, a, ctx.ip),
+  web_story_rank: async (c, s, a, ctx) => stories.rank(s, a, ctx.ip),
+  web_story_get: async (c, s, a) => stories.get(s, a),
+  web_story_note: async (c, s, a, ctx) => stories.note(s, a, ctx.ip),
+  web_story_merge: async (c, s, a, ctx) => stories.merge(s, a, ctx.ip),
+  web_uat_mark: async (c, s, a, ctx) => stories.uatMark(s, a, ctx.ip),
+  web_reqs_release: async (c, s, a, ctx) => stories.release(s, a, ctx.ip),
+  web_reqs_export: async (c, s, a, ctx) => stories.exportAll(s, a, ctx.ip),
   // Each person's own account: recovery codes left, new recovery codes, a new passphrase, Sign out everywhere.
   web_account: async (c, s) => auth.account(s),
   web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
@@ -232,6 +256,24 @@ export const ADMIN = [
   'web_brief_save',
   'web_brief_suggest',
   'web_brief_answer',
+  'web_agile',
+  'web_agile_set',
+  'web_mission_agile',
+  'web_team_role',
+  'web_sprint_make',
+  'web_sprint_set',
+  'web_standup',
+  'web_reqs',
+  'web_story_make',
+  'web_story_set',
+  'web_story_move',
+  'web_story_rank',
+  'web_story_get',
+  'web_story_note',
+  'web_story_merge',
+  'web_uat_mark',
+  'web_reqs_release',
+  'web_reqs_export',
   'web_account',
   'web_recovery_new',
   'web_pass_change',

@@ -24,7 +24,17 @@
   const TOURS = window.DS_WEB_TOURS || {};
   // The help sections about the web Admin suite: shown first on Help, and her answers lean to them when two fit as
   // well.
-  const IDS = ['m-adminsuite', 'm-admflows', 'm-devices', 'm-webadmin', 'm-webput', 'm-memguard', 'm-chat', 'm-rules'];
+  const IDS = [
+    'm-adminsuite',
+    'm-admflows',
+    'm-devices',
+    'm-webadmin',
+    'm-webput',
+    'm-memguard',
+    'm-chat',
+    'm-rules',
+    'm-agile',
+  ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))
         .filter(Boolean)

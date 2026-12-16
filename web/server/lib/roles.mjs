@@ -36,6 +36,9 @@ export const PERMS = {
   brief_edit: 'Edit Mission briefs and answer suggestions',
   chat_use: 'Use team chat',
   chat_review: 'Review reported chat messages',
+  story_edit: 'Write and edit stories (Requirements)',
+  story_decide: 'Rank the backlog, plan sprints, park or rule out stories, release',
+  uat_test: 'Test in UAT and leave feedback',
 };
 // Account management: never on for these roles, whatever a switch says.
 export const LOCKED = ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all', 'chat_review'];
@@ -43,10 +46,20 @@ const BELOW = ['lead', 'power', 'viewer', 'client'];
 // Each role's switches before anyone changes them.
 export const DEFAULTS = {
   admin: Object.keys(PERMS),
-  lead: ['devices_own', 'jobs_own', 'missions_members', 'work_edit', 'brief_edit', 'chat_use'],
-  power: ['devices_own', 'jobs_own', 'work_edit', 'chat_use'],
-  viewer: ['chat_use'],
-  client: ['chat_use'],
+  lead: [
+    'devices_own',
+    'jobs_own',
+    'missions_members',
+    'work_edit',
+    'brief_edit',
+    'chat_use',
+    'story_edit',
+    'story_decide',
+    'uat_test',
+  ],
+  power: ['devices_own', 'jobs_own', 'work_edit', 'chat_use', 'story_edit', 'uat_test'],
+  viewer: ['chat_use', 'uat_test'],
+  client: ['chat_use', 'uat_test'],
 };
 
 let changed = new Map(); // "role:perm" -> true or false, from role_switches

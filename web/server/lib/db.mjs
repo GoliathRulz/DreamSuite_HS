@@ -211,6 +211,101 @@ const MIGRATIONS = [
      last_id bigint NOT NULL DEFAULT 0,
      PRIMARY KEY (chat, account)
    );`,
+  // 6 (1.6.0): Requirements (Agile), switchable. One system switch (admin_settings 'agile', off on a fresh install);
+  // each Mission's own switch, Definition of Ready and Done; a team role per person per Mission; stories of seven kinds
+  // (Initiative > Epic > Feature > Story > Task, Bug, Spike) with acceptance criteria, UAT marks and notes (comments
+  // and the timeline); sprints with stand-up notes. Everything goes with its Mission when the Mission is deleted.
+  `CREATE TABLE admin_settings (
+     key text PRIMARY KEY CHECK (key ~ '^[a-z_]{1,40}$'),
+     value jsonb NOT NULL,
+     set_by text REFERENCES accounts (id),
+     set_at timestamptz NOT NULL DEFAULT now()
+   );
+   ALTER TABLE missions
+     ADD COLUMN agile boolean NOT NULL DEFAULT true,
+     ADD COLUMN ready text NOT NULL DEFAULT '' CHECK (length(ready) <= 2000),
+     ADD COLUMN done_def text NOT NULL DEFAULT '' CHECK (length(done_def) <= 2000);
+   ALTER TABLE mission_people
+     ADD COLUMN team_role text NOT NULL DEFAULT '' CHECK (team_role IN ('', 'po', 'sm', 'dev', 'tester', 'stakeholder'));
+   CREATE TABLE sprints (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     name text NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+     goal text NOT NULL DEFAULT '' CHECK (length(goal) <= 300),
+     starts date,
+     ends date,
+     state text NOT NULL DEFAULT 'planned' CHECK (state IN ('planned', 'active', 'closed')),
+     review text NOT NULL DEFAULT '' CHECK (length(review) <= 4000),
+     retro text NOT NULL DEFAULT '' CHECK (length(retro) <= 4000),
+     done_points integer,
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     closed timestamptz
+   );
+   CREATE UNIQUE INDEX sprints_one_active ON sprints (mission) WHERE state = 'active';
+   CREATE INDEX sprints_mission ON sprints (mission, made);
+   CREATE TABLE stories (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     kind text NOT NULL DEFAULT 'story'
+       CHECK (kind IN ('initiative', 'epic', 'feature', 'story', 'task', 'bug', 'spike')),
+     parent text REFERENCES stories (id) ON DELETE SET NULL,
+     title text NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+     as_a text NOT NULL DEFAULT '' CHECK (length(as_a) <= 200),
+     i_want text NOT NULL DEFAULT '' CHECK (length(i_want) <= 500),
+     so_that text NOT NULL DEFAULT '' CHECK (length(so_that) <= 500),
+     details text NOT NULL DEFAULT '' CHECK (length(details) <= 4000),
+     points integer CHECK (points IS NULL OR points BETWEEN 0 AND 100),
+     priority integer NOT NULL DEFAULT 3 CHECK (priority BETWEEN 1 AND 4),
+     rank double precision NOT NULL DEFAULT 0,
+     owner text REFERENCES accounts (id),
+     place text NOT NULL DEFAULT 'inbox'
+       CHECK (place IN ('inbox', 'backlog', 'parking', 'out', 'sprint', 'uat', 'released')),
+     col text NOT NULL DEFAULT 'todo' CHECK (col IN ('todo', 'doing', 'review', 'done')),
+     sprint text REFERENCES sprints (id) ON DELETE SET NULL,
+     out_why text NOT NULL DEFAULT '' CHECK (length(out_why) <= 300),
+     links text[] NOT NULL DEFAULT '{}' CHECK (cardinality(links) <= 10),
+     release text NOT NULL DEFAULT '' CHECK (length(release) <= 40),
+     source text NOT NULL DEFAULT 'person' CHECK (source IN ('person', 'uat', 'retro')),
+     made_by text NOT NULL REFERENCES accounts (id),
+     made timestamptz NOT NULL DEFAULT now(),
+     changed timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX stories_mission ON stories (mission, place, rank);
+   CREATE INDEX stories_sprint ON stories (sprint) WHERE sprint IS NOT NULL;
+   CREATE INDEX stories_parent ON stories (parent) WHERE parent IS NOT NULL;
+   CREATE TABLE story_criteria (
+     id bigserial PRIMARY KEY,
+     story text NOT NULL REFERENCES stories (id) ON DELETE CASCADE,
+     n integer NOT NULL,
+     words text NOT NULL CHECK (length(words) BETWEEN 1 AND 300)
+   );
+   CREATE INDEX story_criteria_story ON story_criteria (story, n);
+   CREATE TABLE story_uat (
+     criterion bigint NOT NULL REFERENCES story_criteria (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id),
+     result text NOT NULL CHECK (result IN ('pass', 'fail')),
+     note text NOT NULL DEFAULT '' CHECK (length(note) <= 300),
+     at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (criterion, account)
+   );
+   CREATE TABLE story_notes (
+     id bigserial PRIMARY KEY,
+     story text NOT NULL REFERENCES stories (id) ON DELETE CASCADE,
+     at timestamptz NOT NULL DEFAULT now(),
+     who text REFERENCES accounts (id),
+     kind text NOT NULL CHECK (kind IN ('comment', 'event')),
+     words text NOT NULL CHECK (length(words) BETWEEN 1 AND 2000)
+   );
+   CREATE INDEX story_notes_story ON story_notes (story, id);
+   CREATE TABLE standups (
+     sprint text NOT NULL REFERENCES sprints (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id),
+     day date NOT NULL,
+     words text NOT NULL CHECK (length(words) BETWEEN 1 AND 600),
+     at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (sprint, account, day)
+   );`,
 ];
 
 let pool = null;
