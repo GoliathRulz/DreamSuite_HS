@@ -10,7 +10,7 @@
 //! Flow: the page asks lib.rs popout_open with a section id; open checks it against VIEWS, makes or focuses the window
 //! and puts it where it was last (place/fit); popout_place saves a move; screens lists monitors for the picker.
 //! Works with: lib.rs (popout_open, popout_place, screens_list, vr_spread), place.rs (settings.windows),
-//! capabilities/popout.json, ui/app.js (?pop= mode).
+//! capabilities/popout.json, ui/app-start.js (?pop= mode).
 
 use serde::Serialize;
 

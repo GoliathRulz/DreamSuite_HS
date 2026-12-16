@@ -6,7 +6,7 @@
 //! refused when a vault exists) calls `unpack` into the app data folder and moved-in/<id>/, then move_missions_in
 //! brings each Mission into projects/<id> once the vault is open (backup.rs move_in).
 //! Works with: src-tauri/src/backup.rs (Sealer, Opener, move_in), src-tauri/src/vault.rs (derive, KDF),
-//! src-tauri/src/place.rs (Settings), src-tauri/src/lib.rs, ui/app.js (Settings, Move to a new PC).
+//! src-tauri/src/place.rs (Settings), src-tauri/src/lib.rs, ui/app-machine.js (Settings, Move to a new PC).
 
 use std::fs;
 use std::io::{Read, Write};

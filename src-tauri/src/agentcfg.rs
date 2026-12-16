@@ -32,7 +32,7 @@
 //! Flow: the Connect screen asks state for each agent; Connect adds the dreamsuite-keys entry to that agent's fixed
 //!   settings file (with a backup), Disconnect removes it, Test starts the app's MCP bridge and checks the handshake.
 //!
-//! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app.js (the agent cards).
+//! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app-security.js (the agent cards).
 use std::path::{Path, PathBuf};
 
 pub const NAME: &str = "dreamsuite-keys";

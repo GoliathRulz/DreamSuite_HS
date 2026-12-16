@@ -10,7 +10,7 @@
 //! `SHA256SUMS` itself must carry a minisign signature from that key.
 //! Flow: check asks the GitHub API for each fixed source's newest plain vX.Y.Z tag, compares it with what is installed
 //! and with Later choices, and returns the items the banner shows; install.rs does the install.
-//! Works with: lib.rs (updates_check and friends), install.rs, ui/app.js (the updates banner).
+//! Works with: lib.rs (updates_check and friends), install.rs, ui/app-machine.js (the updates banner).
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};

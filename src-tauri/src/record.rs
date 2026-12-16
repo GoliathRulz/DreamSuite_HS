@@ -4,7 +4,7 @@
 //! Flow: vault.rs step_up_as writes 2fa-record.jsonl; keyhand.rs audit writes key-audit.jsonl; lib.rs
 //! code_record_export reads both, calls `csv` and saves the file through the OS save window.
 //! Works with: src-tauri/src/vault.rs (CODE_RECORD, step_up_as), src-tauri/src/keyhand.rs (audit, Row),
-//! src-tauri/src/comms.rs (iso), ui/app.js (Security, Export the 2FA record).
+//! src-tauri/src/comms.rs (iso), ui/app-security.js (Security, Export the 2FA record).
 
 /// One CSV cell: quoted, inner quotes doubled, and a leading = + - @ or tab made plain text with a ' so a spreadsheet
 /// never runs it as a formula (OWASP CSV injection).

@@ -8,7 +8,7 @@
 //! never touches. mission_parse/mission_render read and rewrite only that section, one rule a line ("- **APP-1.
 //! Title.** words"); a rule that changes a core rule says so first ("(Changes core rule W-3.)"), and saving or removing
 //! one of those takes the owner's 2FA Auth Code (lib.rs).
-//! Works with: lib.rs (kit_rules, mission_rules, mission_rule_save, mission_rule_remove), manifest.rs, ui/app.js
+//! Works with: lib.rs (kit_rules, mission_rules, mission_rule_save, mission_rule_remove), manifest.rs, ui/app-rules.js
 //! (Rules).
 
 use serde::{Deserialize, Serialize};

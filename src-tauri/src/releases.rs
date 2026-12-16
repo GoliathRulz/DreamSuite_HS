@@ -2,7 +2,7 @@
 //! been checked against its manifest, so the dashboard never shows words from a changed file.
 //! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind for
 //! the Releases tab and its charts.
-//! Works with: lib.rs (kit_releases), manifest.rs, ui/app.js (the Releases tab).
+//! Works with: lib.rs (kit_releases), manifest.rs, ui/app-line.js (the Releases tab).
 
 use serde::Serialize;
 use std::path::Path;

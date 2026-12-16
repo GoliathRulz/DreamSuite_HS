@@ -11,8 +11,8 @@
 //! them), so their pages cannot call any app command.
 //! Flow: lib.rs registers the scheme (serve) and the commands a3d_status, a3d_open, a3d_place; open builds the address
 //! and the window label; route answers one request.
-//! Works with: lib.rs (the scheme, the commands, the lock hiding studio windows), install.rs (the live kit), ui/app.js
-//! (the Amazing3D Studio panel), kit/amazing3d/studio/.
+//! Works with: lib.rs (the scheme, the commands, the lock hiding studio windows), install.rs (the live kit),
+//! ui/app-start.js (the Amazing3D Studio panel), kit/amazing3d/studio/.
 
 use std::path::{Path, PathBuf};
 

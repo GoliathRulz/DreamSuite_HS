@@ -310,6 +310,13 @@ function training() {
   const app = [
     'index.html',
     'app.js',
+    'app-rules.js',
+    'app-line.js',
+    'app-vault.js',
+    'app-machine.js',
+    'app-studio.js',
+    'app-security.js',
+    'app-start.js',
     'wizard.js',
     'missions.js',
     'data.js',

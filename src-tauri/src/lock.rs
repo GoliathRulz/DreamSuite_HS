@@ -13,7 +13,7 @@
 //! After 3 wrong tries each try waits longer, doubling up to 5 minutes.
 //! Flow: the window reports input; after 30 idle minutes (or at start) lib.rs locks; lock_open_way checks a PIN,
 //! passcode, 2FA code or vault passphrase here; every command that changes something first checks unlocked.
-//! Works with: lib.rs (lock_* commands and unlocked), vault.rs (2FA and passphrase), ui/app.js (the lock screen).
+//! Works with: lib.rs (lock_* commands and unlocked), vault.rs (2FA and passphrase), ui/app-machine.js (the lock screen).
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};

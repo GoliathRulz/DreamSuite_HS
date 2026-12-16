@@ -12,7 +12,7 @@
 //! Each scan's totals are kept (the last 60) for the tab's charts.
 //! Flow: a scan runs the self checks, asks OSV about every package version, and looks for keys in run logs; the report
 //!   is saved with totals history for the Security charts.
-//! Works with: lib.rs (security_scan, security_view), manifest.rs, install.rs, ui/app.js (the Security tab).
+//! Works with: lib.rs (security_scan, security_view), manifest.rs, install.rs, ui/app-security.js (the Security tab).
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

@@ -10,7 +10,7 @@
 //! Flow: lib.rs rust_status reads offered/bundled/installed; rust_install checks the hash, runs the installer with
 //! args, streams its lines as `rust-progress`, then reads `cargo --version` from ~/.cargo/bin.
 //! Works with: lib.rs (rust_status, rust_install), tools/fetch-rustup.mjs (the pins), tauri.conf.json (resources
-//! "rustup/"), crew.rs (cargo commands for Rust Missions), ui/app.js (the Rust card), docs/THREAT-MODEL.md.
+//! "rustup/"), crew.rs (cargo commands for Rust Missions), ui/app-machine.js (the Rust card), docs/THREAT-MODEL.md.
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};

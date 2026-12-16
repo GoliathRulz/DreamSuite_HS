@@ -9,7 +9,8 @@
 //! service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
 //! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and machine_health
 //! in lib.rs read it for the storage bar and This machine.
-//! Works with: lib.rs (drive_space, machine_health), ui/app.js (storage bar, This machine charts).
+//! Works with: lib.rs (drive_space, machine_health), ui/app-vault.js (storage bar),
+//! ui/app-machine.js (This machine charts).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};

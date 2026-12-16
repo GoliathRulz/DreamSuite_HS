@@ -3,7 +3,7 @@
 //! are settled). Agents add words by editing the file, as the Mission's AGENTS.md tells them; the owner adds, changes
 //! and removes them on the Rules screen. The rest of the file is kept word for word.
 //! Flow: lib.rs glossary_view -> parse; glossary_save / glossary_remove -> check -> render.
-//! Works with: lib.rs (glossary_view, glossary_save, glossary_remove), missions.rs (starter GLOSSARY.md), ui/app.js
+//! Works with: lib.rs (glossary_view, glossary_save, glossary_remove), missions.rs (starter GLOSSARY.md), ui/app-rules.js
 //! (This Mission's words), ui/samstage.js (Samantha answers from it).
 use serde::{Deserialize, Serialize};
 
