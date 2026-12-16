@@ -200,7 +200,15 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 }
-      volumes: [{ name: 'data', storageType: 'AzureFile', storageName: envFiles.name }]
+      // The share is mounted for the app's own user only (the image runs as uid 10001); SMB has no owner of its own.
+      volumes: [
+        {
+          name: 'data'
+          storageType: 'AzureFile'
+          storageName: envFiles.name
+          mountOptions: 'uid=10001,gid=10001,dir_mode=0700,file_mode=0600'
+        }
+      ]
     }
   }
   dependsOn: [pull, dbName]

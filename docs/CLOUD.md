@@ -17,7 +17,7 @@ it, and tell us what happened.
 | The Admin | Azure Container Apps, one replica, HTTPS by Azure | Amazon ECS Express Mode on Fargate, one task, HTTPS by its load balancer |
 | Database | Azure Database for PostgreSQL flexible server 18, private to its own network, TLS checked | Amazon RDS for PostgreSQL 18, not public, encrypted, TLS checked against Amazon's certificate bundle |
 | Database password | A parameter you choose, kept only as an app secret | Made and kept by RDS in AWS Secrets Manager, read by the task at start |
-| Data folder (sign-in vaults, chat and client keys) | Azure Files share over SMB | Amazon EFS, encrypted, TLS only, through one access point owned by the app's user |
+| Data folder (sign-in vaults, chat and client keys) | Azure Files share over SMB, mounted for the app's user only (`uid=10001`, folders 0700, files 0600; Microsoft documents `mountOptions` but not these values for Container Apps, so INFERRED until a real deploy) | Amazon EFS, encrypted, TLS only, through one access point owned by the app's user |
 | Images | Your Azure Container Registry | Your Amazon ECR repository (tags cannot be overwritten, scanned on push) |
 | GitHub sign-in | A managed identity that trusts only your repository's `azure` environment | An IAM role that trusts only your repository's `aws` environment |
 
