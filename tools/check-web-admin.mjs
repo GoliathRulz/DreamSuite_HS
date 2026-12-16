@@ -74,6 +74,23 @@ for (const q of ids) {
   if (!pack.entries.some((e) => e.id === id))
     faults.push('websam.js answers from help section ' + id + ', which is not in ui/help.html');
 }
+// The phone's home screen app: every page links the manifest and runs edge to edge, and the manifest opens full screen
+// from the whole site with both icons there, so a phone (a Galaxy S23 Ultra among them) shows no browser bar.
+const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'web', 'public', 'admin.webmanifest'), 'utf8'));
+if (man.display !== 'fullscreen' || man.scope !== '/' || man.start_url !== '/')
+  faults.push('web/public/admin.webmanifest: needs display fullscreen, scope / and start_url /');
+for (const size of ['192x192', '512x512']) {
+  const icon = (man.icons || []).find((x) => x.sizes === size);
+  if (!icon || !fs.existsSync(path.join(ROOT, 'web', 'public', icon.src.replace(/^\/web\//, ''))))
+    faults.push('web/public/admin.webmanifest: no ' + size + ' icon under /web/');
+}
+for (const file of fs.readdirSync(path.join(ROOT, 'web', 'public')).filter((f) => f.endsWith('.html'))) {
+  const html = fs.readFileSync(path.join(ROOT, 'web', 'public', file), 'utf8');
+  if (!html.includes('<link rel="manifest" href="/web/admin.webmanifest">'))
+    faults.push('web/public/' + file + ': does not link /web/admin.webmanifest');
+  if (!/name="viewport" content="[^"]*viewport-fit=cover/.test(html))
+    faults.push('web/public/' + file + ': the viewport needs viewport-fit=cover');
+}
 for (const f of faults) console.error('web admin: ' + f);
 if (faults.length) process.exit(1);
 console.log(
