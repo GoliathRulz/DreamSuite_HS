@@ -47,6 +47,8 @@ pub mod cleanup;
 pub mod glossary;
 #[path = "../../src/publish.rs"]
 pub mod publish;
+#[path = "../../src/relkey.rs"]
+pub mod relkey;
 #[path = "../../src/rollback.rs"]
 pub mod rollback;
 #[path = "../../src/runner.rs"]
