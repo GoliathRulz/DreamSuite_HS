@@ -435,7 +435,10 @@ export async function handle(req, res, config) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return http.json(res, 405, { error: 'not allowed' });
     if (p === '/healthz') return http.json(res, 200, { ok: true });
     if (config.mode !== 'full' && (p === '/' || p === '/index.html')) {
-      res.writeHead(302, { Location: '/web/home.html', 'Cache-Control': 'no-store' });
+      // A visitor without a session goes straight to sign-in, so no page loads only to be sent away.
+      const signedIn = await auth.session(config, http.readCookie(req, config), false);
+      const to = signedIn ? '/web/home.html' : '/web/start.html';
+      res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' });
       res.end();
       return;
     }

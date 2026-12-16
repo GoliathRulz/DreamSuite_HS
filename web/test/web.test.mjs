@@ -222,13 +222,17 @@ test('the web edition, end to end', { skip }, async () => {
     const audit = await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf });
     assert.ok(audit.json.value.some((r) => r.what === 'sign-in' && !r.ok));
     assert.ok(!JSON.stringify(audit.json.value).includes('correct horse'), 'no passphrase in the audit log');
+    // "/" opens Home for a signed-in person.
+    const homeIn = await fetch(origin + '/', { redirect: 'manual', headers: { Cookie: cookie } });
+    assert.equal(homeIn.headers.get('location'), '/web/home.html');
     // Sign out ends the session.
     assert.equal((await call('/api/signout', { method: 'POST', body: {}, csrf })).status, 200);
     assert.equal((await call('/api/state')).json.signedIn, false);
-    // Files, Admin only: "/" opens the Admin suite's Home; from ui/ only what its pages share with the app.
+    // Files, Admin only: "/" sends a visitor without a session to sign-in; from ui/ only what its pages share with
+    // the app.
     const home = await fetch(origin + '/', { redirect: 'manual' });
     assert.equal(home.status, 302);
-    assert.equal(home.headers.get('location'), '/web/home.html');
+    assert.equal(home.headers.get('location'), '/web/start.html');
     for (const p of [
       '/web/home.html',
       '/web/account.html',

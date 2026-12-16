@@ -14,8 +14,9 @@
     .then((r) => r.json())
     .then((st) => {
       if (!st.signedIn) {
+        // The page is leaving for sign-in: wait quietly instead of failing every caller with a console error.
         location.replace('/web/start.html');
-        throw new Error('Sign in first.');
+        return new Promise(() => {});
       }
       csrf = st.csrf;
       return st;
