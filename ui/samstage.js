@@ -1046,8 +1046,8 @@
     }
     return hi;
   }
-  // Gives her greeting and quick catch-up when the stage first opens.
-  async function intro() {
+  // Works out her greeting and catch-up: S, each sentence as its recorded pieces, and the offer that ends it.
+  async function catchUp() {
     const hi = greeting();
     let since = 0;
     try {
@@ -1089,6 +1089,19 @@
             ? 'Want the details on what is in flight?'
             : pick(['Want the weather while you are here?', 'What can I help you with?']);
     }
+    return { S, offer };
+  }
+  // In the headset there is no chat to answer in, so her greeting there leaves the offer out.
+  async function brief() {
+    const { S } = await catchUp();
+    sayPieces(
+      S,
+      S.map((x) => x.join(' ')),
+    );
+  }
+  // Gives her greeting and quick catch-up when the stage first opens.
+  async function intro() {
+    const { S, offer } = await catchUp();
     S.push([offer]);
     const lines = S.map((x) => x.join(' '));
     sayPieces(S, lines);
@@ -1162,7 +1175,16 @@
     say([lead, b.text, b.more]);
     q.focus();
   }
-  window.SamStage = { open, close, present, train };
+  window.SamStage = {
+    open,
+    close,
+    present,
+    train,
+    brief,
+    hush,
+    // One short recorded line, for when someone points at her in the headset.
+    quip: () => say([pick(P.cocky.concat(P.treats), '')]),
+  };
   $('stage-x').addEventListener('click', close);
   $('stage-tab-chat').addEventListener('click', () => mode('chat'));
   $('stage-tab-fc').addEventListener('click', () => {

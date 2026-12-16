@@ -15,6 +15,7 @@ const SKIP = [
   /^ui\/avalon\//,
   /^ui\/help-pack\.js$/,
   /^ui\/voice\//,
+  /^ui\/sam3d\//,
   /^samples\//,
   /^node_modules\//,
   /^art\/samantha\/codex-prototype\//,

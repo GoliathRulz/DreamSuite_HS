@@ -790,6 +790,11 @@
           onPick: (id) => {
             if (id !== lmPick) lmChoose(id);
           },
+          // Samantha stands beside the map in the headset and speaks with her own recorded voice (samstage.js).
+          onHer: (what) => {
+            const s = window.SamStage;
+            if (s) ({ here: s.brief, pointed: s.quip, gone: s.hush })[what]();
+          },
         });
         // Enter VR shows only when this window can reach a headset (WebXR immersive-vr); full screen always works,
         // including on a headset's virtual monitor.

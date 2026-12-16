@@ -1,6 +1,6 @@
 // space.js - THE LOGIC MAP AS OUTER SPACE. three.js 0.187 from ui/vendor/three/.
 //
-//   const map = await cosmos(canvas, { nodes, links, colors, reduced, onPick })
+//   const map = await cosmos(canvas, { nodes, links, colors, reduced, onPick, onHer })
 //   map.update(nodes, links) new states (a live run): planets keep their places
 //   map.select(id) flies to a planet (or back out with none)
 //   map.home back out to the whole system
@@ -13,14 +13,18 @@
 //   freighters. Comets, an asteroid belt, a nebula and three layers of stars fill the sky. Drag turns, the wheel zooms,
 //   a click flies to a planet, a double click or Escape flies back out. In VR the system floats in front of you: point
 //   and pull the trigger to pick a planet, squeeze and twist to turn the whole system; the keyboard and mouse on your
-//   desk work too, and Passthrough hides the sky so the room (and the desk) shows around it. Reduced motion stops every
-//   ship, comet and spin. Everything is made here from code: no picture or model is loaded from anywhere.
+//   desk work too, and Passthrough hides the sky so the room (and the desk) shows around it. Samantha stands
+//   beside it in the headset (sam3d.js): onHer says when she is there, when someone points at her and when she leaves.
+//   Reduced motion stops every ship, comet and spin. The map is made here from code; only her shape and pictures are
+//   files, the app's own.
 // Flow: app.js lmDraw calls cosmos with the run's nodes and links; it lays them out, draws the sky, and calls onPick
 //   when a planet is touched (by mouse or by a VR controller).
-// Works with: ui/app.js (lmDraw, lm-vr, lm-full), ui/vendor/three/.
+// Works with: ui/app-studio.js (lmDraw, lm-vr, lm-full), ui/sam3d.js (Samantha in the headset), ui/vendor/three/.
 import * as THREE from './vendor/three/three.module.js';
 
 const R = 14; // the system's rough radius
+const TAIL_SIZE = 0.5; // a comet tail point's size at the map's full scale
+const HER = Symbol('samantha'); // what a pointer found when it found her, never a suite's id
 
 // A small seeded random source, so the sky and every planet look the same each time.
 function rng(seed) {
@@ -363,7 +367,10 @@ export async function passthroughSupported() {
 }
 
 // Draws the logic map as a living solar system, with planets the user can fly to and pick.
-export async function cosmos(canvas, { nodes = [], links = [], colors = {}, reduced = false, onPick = () => {} } = {}) {
+export async function cosmos(
+  canvas,
+  { nodes = [], links = [], colors = {}, reduced = false, onPick = () => {}, onHer = () => {} } = {},
+) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); // throws with no WebGL: the caller shows the flat map
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -533,7 +540,7 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     const tail = new THREE.Points(
       g,
       new THREE.PointsMaterial({
-        size: 0.5,
+        size: TAIL_SIZE,
         map: dot,
         color: head.material.color,
         transparent: true,
@@ -745,11 +752,7 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     );
     beam.scale.z = 6;
     c.add(beam);
-    c.addEventListener('select', () => {
-      const id = pickFrom(c);
-      onPick(id || null);
-      if (!id) select(null);
-    });
+    c.addEventListener('select', () => choose(pickFrom(c)));
     c.addEventListener('squeezestart', () => {
       c.userData.grab = { yaw0: world.rotation.y, x0: c.position.x, z0: c.position.z };
     });
@@ -759,16 +762,58 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     scene.add(c);
     return c;
   });
-  // The planet a controller points at, if any.
+  // What a controller or the headset points at: a planet's id, HER for Samantha, or null.
   function pickFrom(c) {
     tmpM.identity().extractRotation(c.matrixWorld);
     ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
     ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
-    const hit = ray.intersectObjects(
-      [...planets.values()].map((p) => p.userData.hit),
-      false,
-    )[0];
-    return hit ? hit.object.userData.id : null;
+    const there = [...planets.values()].map((p) => p.userData.hit);
+    if (her) there.push(her.hit);
+    const hit = ray.intersectObjects(there, false)[0];
+    if (!hit) return null;
+    return her && hit.object === her.hit ? HER : hit.object.userData.id;
+  }
+  // Acts on what was pointed at: Samantha answers, a planet opens, empty space lets go.
+  function choose(id) {
+    if (id === HER) {
+      her.play(kissed ? 'wave' : 'kiss');
+      kissed = !kissed;
+      onHer('pointed');
+      return;
+    }
+    onPick(id);
+    if (!id) select(null);
+  }
+
+  // SAMANTHA, in the headset only: loaded when a session starts, beside the map and turned to face the person.
+  let her = null;
+  let visit = 0;
+  let kissed = false;
+  // Brings her in: waits for her shape and pictures, then she waves and gives her greeting.
+  async function bringHer() {
+    const mine = ++visit;
+    const m = await import('./sam3d.js');
+    const s = await m.samantha({ renderer, reduced });
+    s.group.position.set(1.3, 0, -1.3);
+    s.group.rotation.y = Math.atan2(-1.3, 1.3);
+    await renderer.compileAsync(s.group, camera, scene);
+    if (mine !== visit || !alive) {
+      s.dispose();
+      return;
+    }
+    her = s;
+    scene.add(s.group);
+    s.play('wave');
+    onHer('here');
+  }
+  // Takes her out when the session ends, and frees what she used.
+  function sendHer() {
+    visit++;
+    if (!her) return;
+    scene.remove(her.group);
+    her.dispose();
+    her = null;
+    onHer('gone');
   }
   renderer.xr.addEventListener('sessionstart', () => {
     world.scale.setScalar(0.045);
@@ -778,6 +823,7 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     world.scale.setScalar(1);
     world.position.set(0, 0, 0);
     world.rotation.set(0, 0, 0);
+    sendHer();
     sky.visible = true;
     galaxy.visible = true;
     for (const p of stars) p.visible = true;
@@ -790,22 +836,10 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
 
   // THE DESK: in the headset, the keyboard and mouse still work. Arrow keys or A and D turn the system, W and S or +
   // and - grow and shrink it, Tab picks the next planet, Enter flies to it, Escape lets go. Hold the mouse button and
-  // move to turn, the wheel grows and shrinks, a click picks the planet straight ahead of you.
+  // move to turn, the wheel grows and shrinks, a click picks what is straight ahead of you. H says hello to Samantha.
   const order = () => [...planets.keys()].sort();
   const grow = (k) => world.scale.setScalar(Math.max(0.01, Math.min(0.2, world.scale.x * k)));
   let deskDrag = null;
-  // Finds the planet the headset is looking at.
-  function gazePick() {
-    const cam = renderer.xr.getCamera();
-    tmpM.identity().extractRotation(cam.matrixWorld);
-    ray.ray.origin.setFromMatrixPosition(cam.matrixWorld);
-    ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
-    const hit = ray.intersectObjects(
-      [...planets.values()].map((p) => p.userData.hit),
-      false,
-    )[0];
-    return hit ? hit.object.userData.id : null;
-  }
   // Desk keyboard in VR: turn, grow, select, open, clear.
   function deskKey(e) {
     if (!renderer.xr.isPresenting) return;
@@ -820,6 +854,7 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
       const i = (o.indexOf(pickId) + (e.shiftKey ? o.length - 1 : 1)) % o.length;
       select(o[i < 0 ? 0 : i], true);
     } else if (k === 'Enter' && pickId) onPick(pickId);
+    else if ((k === 'h' || k === 'H') && her) choose(HER);
     else if (k === 'Escape') {
       onPick(null);
       select(null);
@@ -845,15 +880,22 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
     const d = deskDrag;
     deskDrag = null;
     if (d && d.moved < 5 && renderer.xr.isPresenting) {
-      const id = gazePick();
-      onPick(id || null);
-      if (!id) select(null);
+      choose(pickFrom(renderer.xr.getCamera()));
     }
   }
 
-  // Draws one frame: everything that orbits, flies and glows.
-  function frame() {
+  let last = 0;
+  // Draws one frame: everything that orbits, flies and glows, and Samantha when she is there.
+  function frame(ms) {
     if (!alive) return;
+    if (her) her.update((ms - last) / 1000);
+    last = ms;
+    // points do not shrink with the map as everything else does, so each tail is sized to the map's scale itself
+    // the two widest comets would fly through Samantha, so they stay away while she is there
+    comets.forEach((c, i) => {
+      c.tail.material.size = TAIL_SIZE * world.scale.x;
+      c.head.visible = c.tail.visible = !her || i < 2;
+    });
     const vr = renderer.xr.isPresenting;
     if (!vr && (!canvas.isConnected || canvas.offsetParent === null)) return;
     t += 1;
@@ -1018,10 +1060,13 @@ export async function cosmos(canvas, { nodes = [], links = [], colors = {}, redu
       window.addEventListener('mousemove', deskMove);
       window.addEventListener('mousedown', deskDown);
       window.addEventListener('mouseup', deskUp);
+      // the map works without her: a model that cannot load leaves a note in the console, not a broken session
+      bringHer().catch((e) => console.warn('Samantha could not come: ' + String((e && e.message) || e)));
       return session;
     },
     dispose() {
       alive = false;
+      sendHer();
       renderer.setAnimationLoop(null);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
