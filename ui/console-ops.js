@@ -4,6 +4,7 @@
 // Works with: ui/console-kit.js (window.DSConsole: tiles, filters, tables, charts), ui/console.js (load, draw).
 (function () {
   'use strict';
+  // What this part reads from the parts before it.
   const {
     C,
     PLACE,

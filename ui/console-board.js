@@ -4,6 +4,7 @@
 // Works with: ui/console-kit.js (window.DSConsole), ui/console.js (load, draw), ui/team.js (TeamAct).
 (function () {
   'use strict';
+  // What this part reads from the parts before it.
   const {
     C,
     PLACE,

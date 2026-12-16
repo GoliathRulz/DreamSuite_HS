@@ -6,6 +6,7 @@
 // (console_view), ui/robot.js (Bot.come).
 (function () {
   'use strict';
+  // What this part reads from the parts before it.
   const {
     SECTIONS,
     drawA3d,
