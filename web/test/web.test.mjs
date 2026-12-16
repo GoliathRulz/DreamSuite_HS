@@ -35,6 +35,14 @@ function totp(b32, offset = 0) {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
 
+// Reads the current Rules of Behavior and accepts them, as every person must before any other command.
+async function agree(inv) {
+  const r = await inv('web_rules', {});
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const ok = await inv('web_rules_accept', { version: r.json.value.version });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+}
+
 test('the web edition, end to end', { skip }, async () => {
   const pg = (await import('pg')).default;
   const admin = new pg.Client({ connectionString: DB });
@@ -141,6 +149,22 @@ test('the web edition, end to end', { skip }, async () => {
       assert.equal(r.status, 404, c);
       assert.match(r.json.error, /runs on your PC/);
     }
+    // Rules of Behavior: nothing else answers until the owner accepts the current version.
+    const gated = await call('/api/invoke/web_jobs', { method: 'POST', body: {}, csrf });
+    assert.equal(gated.status, 403);
+    assert.equal(gated.json.rules, true);
+    const rv = (await call('/api/invoke/web_rules', { method: 'POST', body: {}, csrf })).json.value;
+    assert.match(rv.body, /Rules of Behavior/);
+    assert.equal(rv.accepted, false);
+    assert.equal(rv.owner, true);
+    const stale = await call('/api/invoke/web_rules_accept', {
+      method: 'POST',
+      body: { version: rv.version + 1 },
+      csrf,
+    });
+    assert.equal(stale.status, 409, 'only the version on the page can be accepted');
+    const yes = await call('/api/invoke/web_rules_accept', { method: 'POST', body: { version: rv.version }, csrf });
+    assert.equal(yes.status, 200, JSON.stringify(yes.json));
     assert.equal((await call('/api/invoke/web_jobs', { method: 'POST', body: {}, csrf })).json.value.jobs.length, 0);
     // Invite with a fresh code; the invitee joins once.
     const inv = await call('/api/invoke/web_invite', { method: 'POST', body: { code: totp(en.secret, 0) }, csrf });
@@ -161,6 +185,7 @@ test('the web edition, end to end', { skip }, async () => {
     );
     st = await call('/api/state');
     assert.equal(st.json.role, 'power');
+    await agree((c, a) => call('/api/invoke/' + c, { method: 'POST', body: a, csrf: st.json.csrf }));
     assert.equal(
       (await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf: st.json.csrf })).status,
       403,
@@ -378,6 +403,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
     const csrf = (await (await fetch(origin + '/api/state', { headers: { Cookie: cookie } })).json()).csrf;
     const inv = (cmd, args) => call('/api/invoke/' + cmd, args, csrf);
+    await agree(inv);
     // A pairing code needs a fresh code; it works once, for the device that signs it.
     assert.equal((await inv('web_pair_make', { code: '000000' })).status, 400);
     const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
@@ -548,6 +574,7 @@ test('people, your account and a lost authenticator', { skip }, async () => {
       200,
     );
     await own.state();
+    await agree(own.inv);
     const link = (await own.inv('web_invite', { code: totp(en.secret, 0) })).json.value.link;
     const en2 = (
       await sam.call('/api/invite/start', { invite: link.split('#')[1], name: 'sam', pass: 'another long passphrase' })
@@ -557,6 +584,7 @@ test('people, your account and a lost authenticator', { skip }, async () => {
       200,
     );
     await sam.state();
+    await agree(sam.inv);
     // People: the owner sees everyone and the open invites; a member cannot list or remove anyone.
     let pp = (await own.inv('web_people')).json.value;
     assert.deepEqual(
@@ -740,6 +768,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
       name,
     );
     await b.state();
+    await agree(b.inv);
     return { b, secret: en.secret };
   };
   const own = browser();
@@ -751,6 +780,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
       200,
     );
     await own.state();
+    await agree(own.inv);
     // Invites carry a role. The Owner invites an Admin and a Mission lead; the Admin invites a Viewer and a Power user
     // but not another Admin.
     const ad = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'admin' })).link, 'ada');
@@ -947,6 +977,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       name,
     );
     await b.state();
+    await agree(b.inv);
     return b;
   };
   const own = browser();
@@ -958,6 +989,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       200,
     );
     await own.state();
+    await agree(own.inv);
     const lee = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'lead' })).link, 'lee');
     const pat = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'power' })).link, 'pat');
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
@@ -966,6 +998,82 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
     for (const n of ['lee', 'pat', 'vic'])
       await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
+    // TEAM CHAT. Apollo's own chat holds everyone on Apollo; a message passes the guardrails, is stored sealed, counts
+    // as unread for the others until they open it, and never reaches the audit log.
+    const apolloChat = (await lee.val('web_chats')).find((c) => c.kind === 'mission');
+    assert.equal(apolloChat.name, 'Apollo');
+    await lee.val('web_chat_send', { chat: apolloChat.id, text: 'Hello team, the build is green.' });
+    assert.equal(await pat.val('web_chat_unread'), 1);
+    assert.equal(await lee.val('web_chat_unread'), 0, 'your own message is never unread');
+    const seen = await pat.val('web_chat_open', { chat: apolloChat.id });
+    assert.deepEqual(
+      seen.messages.map((m) => [m.who, m.text, m.mine]),
+      [['lee', 'Hello team, the build is green.', false]],
+    );
+    assert.equal(seen.keep_days, 7);
+    assert.equal(await pat.val('web_chat_unread'), 0, 'opening marks it read');
+    const raw = (await db.query('SELECT sealed FROM chat_messages')).rows[0].sealed;
+    assert.ok(!raw.toString('latin1').includes('build is green'), 'stored sealed, never as text');
+    for (const [text, why] of [
+      ['```\nconst a = 1;\n```', /code/],
+      ['const a = 1;\nlet b = 2;\nreturn a + b;', /code/],
+      ['my key sk-ant-api03-' + 'x'.repeat(40), /key/],
+      ['ssn 123-45-6789', /Social Security/],
+      ['mail me at someone@example.com', /email/],
+      ['card 4111 1111 1111 1111', /card/],
+      ['x'.repeat(2001), /2000/],
+    ]) {
+      const r = await lee.inv('web_chat_send', { chat: apolloChat.id, text });
+      assert.equal(r.status, 400, text.slice(0, 30));
+      assert.match(r.json.error, why);
+      assert.ok(!r.json.error.includes('123-45-6789') && !r.json.error.includes('sk-ant'), 'never echoes it');
+    }
+    // A direct chat is one per pair and only its two people read it.
+    const dm = (await pat.val('web_chat_direct', { name: 'vic' })).id;
+    assert.equal((await vic.val('web_chat_direct', { name: 'pat' })).id, dm, 'one direct chat per pair');
+    await pat.val('web_chat_send', { chat: dm, text: 'Can you test the login page today?' });
+    assert.notEqual((await lee.inv('web_chat_open', { chat: dm })).status, 200, 'not in that chat');
+    assert.notEqual((await lee.inv('web_chat_send', { chat: dm, text: 'hi' })).status, 200);
+    assert.equal((await lee.inv('web_chat_direct', { name: 'nobody' })).status, 404);
+    // A group needs a name and at least two others; only a group can be left.
+    assert.equal((await lee.inv('web_chat_group', { name: 'Testers', people: ['vic'] })).status, 400);
+    const grp = (await lee.val('web_chat_group', { name: 'Testers', people: ['vic', 'pat'] })).id;
+    assert.ok((await vic.val('web_chats')).some((c) => c.id === grp && c.name === 'Testers'));
+    await vic.val('web_chat_leave', { chat: grp });
+    assert.ok(!(await vic.val('web_chats')).some((c) => c.id === grp));
+    assert.equal((await pat.inv('web_chat_leave', { chat: apolloChat.id })).status, 400);
+    // Report hides a message at once; only chat_review (Owner, Admins) sees reports, then keeps or removes.
+    const msg = seen.messages[0].id;
+    await vic.val('web_chat_report', { id: msg });
+    assert.equal((await pat.val('web_chat_open', { chat: apolloChat.id })).messages.length, 0, 'hidden for everyone');
+    assert.equal((await pat.inv('web_chat_reports')).status, 403);
+    assert.equal((await lee.inv('web_chat_review', { id: msg, keep: true })).status, 403);
+    const reps = await own.val('web_chat_reports');
+    assert.deepEqual(
+      reps.map((r) => [r.who, r.reporter, r.text]),
+      [['lee', 'vic', 'Hello team, the build is green.']],
+    );
+    await own.val('web_chat_review', { id: msg, keep: true });
+    assert.equal((await pat.val('web_chat_open', { chat: apolloChat.id })).messages.length, 1, 'kept: shown again');
+    await vic.val('web_chat_report', { id: msg });
+    await own.val('web_chat_review', { id: msg, keep: false });
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM chat_messages WHERE id = $1', [msg])).rows[0].n, 0);
+    // 7 days: an older message is never shown, and the delete job removes it for good.
+    await pat.val('web_chat_send', { chat: apolloChat.id, text: 'An old note.' });
+    await db.query("UPDATE chat_messages SET sent = now() - interval '8 days' WHERE chat = $1", [apolloChat.id]);
+    assert.equal((await lee.val('web_chat_open', { chat: apolloChat.id })).messages.length, 0);
+    await (await import('../server/lib/chat.mjs')).purge();
+    assert.equal(
+      (await db.query('SELECT count(*)::int AS n FROM chat_messages WHERE chat = $1', [apolloChat.id])).rows[0].n,
+      0,
+    );
+    const chatAudit = JSON.stringify(await own.val('web_audit'));
+    assert.match(chatAudit, /chat message sent/);
+    assert.match(chatAudit, /chat message reported/);
+    assert.ok(
+      !chatAudit.includes('build is green') && !chatAudit.includes('login page'),
+      'no message text in the audit log',
+    );
     // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else
     // lands.
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));

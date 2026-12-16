@@ -176,6 +176,58 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  chat: {
+    title: 'Chat',
+    stops: [
+      {
+        spot: null,
+        sam: 'Chat is for talking with your team: one person, a group you pick, or everyone on a Mission.',
+        bot: 'Text only. Every message is gone for good after seven days.',
+      },
+      {
+        spot: 'c-list-p',
+        sam: 'Your chats are listed here, with how many messages you have not read. Each Mission you are on has its own chat.',
+        bot: 'The Chat link at the top shows your unread count on every page.',
+      },
+      {
+        spot: 'c-new-b',
+        sam: 'Start a new chat with one person, or name a group and tick who is in it.',
+        bot: 'You can leave a group at any time.',
+      },
+      {
+        spot: 'c-room',
+        sam: 'Write in the box and press Enter to send. The server refuses code, keys, passwords and personal data, and says why.',
+        bot: 'Share code through GitHub, never in chat.',
+      },
+      {
+        spot: 'c-scroll',
+        sam: 'If a message should not be here, press Report under it. It is hidden for everyone until the Owner or an Admin keeps it or removes it.',
+        bot: 'Reports are written in the audit log.',
+        last: true,
+      },
+    ],
+  },
+  rules: {
+    title: 'Rules of Behavior',
+    stops: [
+      {
+        spot: 'r-text-p',
+        sam: 'These are the Rules of Behavior for this Admin. Everyone reads and accepts them before anything else, and again when they change.',
+        bot: 'Each change makes a new version. Old versions are kept.',
+      },
+      {
+        spot: 'r-accept',
+        sam: 'Tick the box to say you have read them, then press I accept. The rest of the Admin opens after that.',
+        bot: 'Your acceptance is recorded with the version and the time.',
+      },
+      {
+        spot: 'r-owner',
+        sam: 'The Owner sees who has accepted which version, and can change the rules with a 2FA Auth Code.',
+        bot: 'Saving a change asks everyone to accept again.',
+        last: true,
+      },
+    ],
+  },
   report: {
     title: 'Reports',
     stops: [

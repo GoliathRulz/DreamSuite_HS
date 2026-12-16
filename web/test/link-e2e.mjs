@@ -77,6 +77,8 @@ try {
     if (r.status !== 200) throw new Error(cmd + ': ' + JSON.stringify(r.json));
     return r.json.value;
   };
+  // Every person accepts the Rules of Behavior before any other command answers.
+  await inv('web_rules_accept', { version: (await inv('web_rules')).version });
   const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
   const rust = spawn(
     'cargo',

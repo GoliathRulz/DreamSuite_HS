@@ -161,6 +161,56 @@ const MIGRATIONS = [
    );
    CREATE UNIQUE INDEX mission_briefs_one_current ON mission_briefs (mission) WHERE state = 'current';
    CREATE INDEX mission_briefs_mission ON mission_briefs (mission, id);`,
+  // 5 (1.5.0): Rules of Behavior and team chat (lib/rules.mjs, lib/chat.mjs). Every version of the rules is kept with
+  // who accepted which and when. A chat is direct (two people, one per pair), a group or a Mission's own; a message
+  // is stored sealed (AES-256-GCM with a key in the data folder, never in the database) and deleted 7 days after it
+  // was sent.
+  `CREATE TABLE rules_texts (
+     version serial PRIMARY KEY,
+     body text NOT NULL CHECK (length(body) BETWEEN 50 AND 20000),
+     made_by text REFERENCES accounts (id) ON DELETE SET NULL,
+     made timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE rules_accepts (
+     account text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+     version integer NOT NULL REFERENCES rules_texts (version),
+     at timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (account, version)
+   );
+   CREATE TABLE chats (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     kind text NOT NULL CHECK (kind IN ('direct', 'group', 'mission')),
+     name text NOT NULL DEFAULT '' CHECK (length(name) <= 60),
+     mission text UNIQUE REFERENCES missions (id) ON DELETE CASCADE,
+     pair text UNIQUE CHECK (length(pair) <= 200),
+     made_by text REFERENCES accounts (id) ON DELETE SET NULL,
+     made timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE chat_members (
+     chat text NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+     PRIMARY KEY (chat, account)
+   );
+   CREATE INDEX chat_members_account ON chat_members (account);
+   CREATE TABLE chat_messages (
+     id bigserial PRIMARY KEY,
+     chat text NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+     author text REFERENCES accounts (id) ON DELETE SET NULL,
+     sealed bytea NOT NULL CHECK (octet_length(sealed) <= 12000),
+     sent timestamptz NOT NULL DEFAULT now(),
+     hidden boolean NOT NULL DEFAULT false,
+     reported_by text REFERENCES accounts (id) ON DELETE SET NULL,
+     reported timestamptz
+   );
+   CREATE INDEX chat_messages_chat ON chat_messages (chat, id);
+   CREATE INDEX chat_messages_sent ON chat_messages (sent);
+   CREATE INDEX chat_messages_reported ON chat_messages (reported) WHERE hidden;
+   CREATE TABLE chat_reads (
+     chat text NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+     account text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+     last_id bigint NOT NULL DEFAULT 0,
+     PRIMARY KEY (chat, account)
+   );`,
 ];
 
 let pool = null;

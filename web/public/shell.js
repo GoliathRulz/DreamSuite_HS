@@ -4,8 +4,9 @@
 // a group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person
 // out, a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
-// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account.
-// The server checks every call again.
+// needs people_view, Chat needs chat_use (with the number of unread messages, asked every 30 seconds); everyone sees
+// Home, Missions (a list of every Mission they see, then Archived), Help and Account. The footer links the Rules of
+// Behavior. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
 // Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
@@ -18,6 +19,7 @@
     { id: 'jobs', href: '/web/jobs.html', label: 'Jobs and deploys', perm: 'devices_own' },
     { id: 'missions', href: '/web/missions.html', label: 'Missions' },
     { id: 'board', href: '/web/board.html', label: "Who's on what" },
+    { id: 'chat', href: '/web/chat.html', label: 'Chat', perm: 'chat_use' },
     { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },
@@ -180,6 +182,30 @@
     return box;
   }
 
+  // UNREAD CHAT: the Chat link carries a badge with the number of unread messages, asked now and every 30 seconds as a
+  // background call (so it never keeps a quiet session alive). Not on the Rules page, where nothing else may be asked
+  // until the rules are accepted.
+  const UNREAD_EVERY_MS = 30 * 1000;
+  // Keeps the Chat link's unread badge and its spoken name up to date.
+  function unreadWatch(a) {
+    if (pageId() === 'rules') return;
+    const badge = el('span', 'count');
+    badge.hidden = true;
+    a.append(' ', badge);
+    const look = async () => {
+      try {
+        const n = Number(await window.DS_WEB.poll('web_chat_unread')) || 0;
+        badge.textContent = String(n);
+        badge.hidden = !n;
+        a.setAttribute('aria-label', n ? 'Chat, ' + n + ' unread' : 'Chat');
+      } catch {
+        badge.hidden = true;
+      }
+    };
+    look();
+    setInterval(look, UNREAD_EVERY_MS);
+  }
+
   // Draws the sky, the top bar and the footer, then marks the pages the person may open.
   function frame(me) {
     const sky = el('div', 'sky');
@@ -214,6 +240,7 @@
       const a = el('a', null, p.label);
       a.href = p.href;
       if (p.id === pageId()) a.setAttribute('aria-current', 'page');
+      if (p.id === 'chat') unreadWatch(a);
       (p.you ? you : nav).append(a);
     }
     const mo = el('button', 'motion', still() ? 'Motion off' : 'Motion on');
@@ -276,7 +303,11 @@
         ', the free and open source harness studio. ' + (me && me.version ? 'Version ' + me.version + '.' : ''),
       ),
     );
-    foot.append(made);
+    const rules = el('a', null, 'Rules of Behavior');
+    rules.href = '/web/rules.html';
+    const fl = el('p');
+    fl.append(rules);
+    foot.append(made, fl);
     document.body.append(foot);
   }
   // The session's CSRF token (asked again, as the bridge keeps its own copy private).

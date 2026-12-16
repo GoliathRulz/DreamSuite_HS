@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "816e1e0a2d2aab0f50f177d4c303dcfec83f5c19",
+  "base": "c4d92ab79f60234b2f676c157344c7543bb1b1ed",
   "sections": {
-   "Summary": "Work since 1.4.3, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.5.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.4.3 until fixed: see v1.4.3."
+   "Known issues": "- Carried from 1.5.0 until fixed: see v1.5.0."
+  }
+ },
+ {
+  "file": "v1.5.0.md",
+  "version": "1.5.0",
+  "date": "2026-12-16",
+  "codename": "Team Chat",
+  "base": "c4d92ab79f60234b2f676c157344c7543bb1b1ed",
+  "sections": {
+   "Summary": "The web Admin now has team chat: talk with one person, a group you pick, or everyone on a Mission. It is text only, the server refuses code, keys and personal data, and every message is deleted for good 7 days after it is sent. Everyone reads and accepts the Rules of Behavior before using the Admin suite.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. The web Admin adds its new tables by itself on first start (database change 5: Rules of Behavior, chats, members, read marks and sealed messages), and makes the chat sealing key in its data folder. After the update, everyone, the Owner included, accepts the Rules of Behavior once before anything else.",
+   "What's new": "- Chat in the web Admin's top bar, with the number of unread messages. Direct chats (two people, one per pair), groups of up to 30 people, and one chat for each Mission with everyone on it. You can chat with people who share a Mission with you, and the Owner and Admins can start a chat with anyone.\n- Guardrails on the server: a message that looks like code, a key, a token, a password, a Social Security number, a card or bank number, an email address or a phone number is refused with a plain reason that never repeats what it found. The desktop app's own key scanner checks every message too. At most 2,000 characters and 20 messages a minute.\n- Messages are stored sealed (AES-256-GCM) with a key kept in the web Admin's data folder, never in the database, and are deleted for good 7 days after they are sent. Nothing older than 7 days is ever shown. Message text never goes into a log or the audit log.\n- Report under a message hides it for everyone at once. The Owner and Admins see Reported messages on the Chat page and keep it (shown again) or remove it for good. Use team chat is a role switch the Owner can turn off; Review reported chat messages is an account switch, so only the Owner and Admins ever have it.\n- Rules of Behavior: the first page after sign-in until accepted, and again whenever the Owner changes them. The Owner sees who accepted which version and saves a new version with a 2FA Auth Code; every version is kept. A link to them sits at the bottom of every page.\n- Help (Team chat, Rules of Behavior), the manual and Show me walks for both pages, in Samantha's voice.",
+   "Changes to earlier features": "- Every command but who you are, the Rules themselves and Sign out everywhere waits until the current Rules of Behavior are accepted.\n- The People page's role switches list Use team chat and Review reported chat messages.",
+   "How it was validated": "- New web tests against a real PostgreSQL database: the Rules gate (refused before, a stale version refused, accepted after); a Mission chat end to end (sent, unread counted, opened and marked read, stored sealed); seven kinds of refused message with no echo; direct chats one per pair and closed to others; groups made and left; report, review keep and remove, with only the Owner and Admins allowed; an 8-day-old message never shown and removed by the delete job; no message text in the audit log.\n- New guard tests: everyday team talk passes; code, keys, passwords and personal data are refused.\n- The full `npm test`, the desktop-to-web link test, and an accessibility scan (axe, WCAG 2 A and AA) of seven Admin pages, Chat and Rules included, for the Owner and a Viewer on desktop and phone sizes: no issues.",
+   "Quality check": "- For the user: the team talks in one place, with unread counts, and nothing sensitive lands in chat by accident.\n- For security: three new THREAT-MODEL rows (chat disclosure, chat access, the Rules); messages sealed at rest with the key outside the database; 7 days fixed in code.\n- Not yet proven: a hands-on pass with a real team on the live Admin.",
+   "Known issues": "- The desktop app shows no chat yet. Its unread count comes with the PC notifications in 1.6.\n- No filter catches everything: the Rules of Behavior and Report cover what the guardrails miss.\n- Your database host's own backups can keep sealed copies of messages a little past 7 days (on Render, point-in-time recovery keeps 3 days on Hobby workspaces and 7 days on Pro and up; logical backups are kept 7 days).\n- Carried from 1.4.3 until fixed: see v1.4.3."
   }
  },
  {

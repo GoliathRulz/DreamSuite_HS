@@ -17,6 +17,8 @@ import * as roles from './lib/roles.mjs';
 import { handle } from './lib/routes.mjs';
 import { stopAll } from './lib/link.mjs';
 import * as health from './lib/health.mjs';
+import * as rules from './lib/rules.mjs';
+import * as chat from './lib/chat.mjs';
 
 // Starts everything and returns the listening server (tests stop it with close()).
 export async function start(env = process.env) {
@@ -25,6 +27,8 @@ export async function start(env = process.env) {
   db.open(c);
   await db.migrate();
   await roles.load();
+  await rules.load();
+  chat.start(c);
   if (await auth.needsOwner()) auth.newSetupCode();
   const onReq = (req, res) => {
     handle(req, res, c).catch((e) => {
@@ -64,6 +68,7 @@ export async function start(env = process.env) {
   srv.on('close', () => {
     clearInterval(timer);
     health.stop();
+    chat.stop();
     db.close().catch(() => {});
   });
   // Stopping lets every waiting device sync go first, so close() does not wait 20 seconds for them.

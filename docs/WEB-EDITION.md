@@ -31,6 +31,7 @@ His four picks were:
 - [Settings](#settings)
 - [Security](#security)
 - [Memory Guard: Server health](#memory-guard-server-health)
+- [Team chat and Rules of Behavior](#team-chat-and-rules-of-behavior)
 - [Data and backups](#data-and-backups)
 - [Updating](#updating)
 - [What works today](#what-works-today)
@@ -366,6 +367,33 @@ The Owner and Admins see the chart, the steps and a table of readings on Home as
 needs `audit_view`). The lines are the same as the desktop app's Memory Guard and the Harness Kit's host guard. If the
 warning stays, move the service to a plan with more memory.
 
+## Team chat and Rules of Behavior
+
+**Rules of Behavior** (`web/server/lib/rules.mjs`). Before anyone uses the Admin suite they read and accept the
+current Rules of Behavior on `/web/rules.html`, and again whenever the Owner changes them. Until they accept, every
+command but `web_whoami`, `web_rules`, `web_rules_accept` and `web_signout_all` answers 403, and the page moves them
+to the Rules. Every version is kept (`rules_texts`), with who accepted which and when (`rules_accepts`). The Owner sees
+who has accepted (`web_rules_accepts`) and saves a new version with a fresh 2FA Auth Code (`web_rules_set`).
+
+**Team chat** (`web/server/lib/chat.mjs`, `/web/chat.html`). Direct chats (two people), groups (up to 30 people) and
+one chat per Mission (everyone on it). People who share a Mission may chat, and the Owner and Admins may start a chat
+with anyone. Everyone needs the role switch `chat_use`; reviewing reports needs the account switch `chat_review`.
+
+| Rule | How |
+|---|---|
+| Text only, no code, keys or personal data | Every message passes `lib/chatguard.mjs` on the server before it is saved: code blocks and code lines, the desktop's own key scanner (`secretKinds` from the core add-on) plus more key and password shapes, Social Security, card (Luhn), bank (IBAN) and long account numbers, email addresses and phone numbers. A refused message gets a plain reason, never an echo of what was found. At most 2,000 characters and 20 messages a minute |
+| Sealed at rest | Each message is sealed with AES-256-GCM, its chat id bound in, under `DREAMSUITE_DATA/chat.key` (32 random bytes made on first start, owner-only). The key is never in the database, so a database copy or backup holds no readable message |
+| 7 days, fixed | A job deletes messages 7 days after they are sent, every hour; nothing older than 7 days is ever shown, even before the job runs. Nobody can change the 7 days |
+| Never in a log | Message text never goes into a server log or the audit log; the audit log records only that a message was sent, reported, kept or removed |
+| Report | Anyone in a chat can report a message: it is hidden at once until the Owner or an Admin keeps it or removes it for good |
+
+Backups: the host's own database backups can hold the sealed copies a little past 7 days. On Render, point-in-time
+recovery keeps 3 days on Hobby workspaces and 7 days on Pro and up, and logical backups are kept 7 days
+([Render docs: PostgreSQL backups](https://render.com/docs/postgresql-backups)). Back up `chat.key` with the data
+folder; without it the sealed messages cannot be read.
+
+The desktop app shows no chat in this release. The PC's unread count arrives with the PC notifications.
+
 ## Data and backups
 
 | Where | What |
@@ -373,6 +401,8 @@ warning stays, move the service to a plan with more memory.
 | PostgreSQL | Accounts (name, role), sessions (hashed), invites (hashed), wrong-try counts, the audit log |
 | PostgreSQL (team) | Roles and switches, Missions and their people and devices, work items and their timelines, Mission briefs (every version) |
 | `DREAMSUITE_DATA/vaults/<id>.json` | Each person's sealed vault: keys, authenticator secret, recovery codes (all sealed by their passphrase) |
+| PostgreSQL (chat) | Rules of Behavior versions and who accepted them; chats, their people, read marks and sealed messages (deleted after 7 days) |
+| `DREAMSUITE_DATA/chat.key` | The key that seals chat messages (owner-only file) |
 | `DREAMSUITE_DATA/workspace/` | Missions, as Git folders |
 
 Back up both together: a `pg_dump` of the database and a copy of the data folder. A copied vault file is useless
@@ -409,7 +439,7 @@ Migrations run by themselves at start. Each runs once, under a lock.
 | Several devices, one Admin | Built and tested end to end (pairing, signed sync, copied and changed calls refused, jobs, unlink; `web/test/web.test.mjs`, `web/test/link-vector.test.mjs` with the desktop's `link.rs` test); Your devices (`/web/devices.html`) for each person whose role links devices |
 | The Admin suite (Admin only, the default) | Home, Your devices, Jobs and deploys, Missions, Who's on what, Reports, People, Help and Account, plus each Mission's brief (each shown only when the role allows it), with Samantha (chat, recorded voice, page walks, lessons) and the robot; built and tested (`web/test/web.test.mjs`) |
 | Versions | Each device's DreamSuite version against the web Admin's (same, behind, ahead); a device older than 1.1.0 gets no jobs |
-| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`. Any other answers 404 "runs on your PC, not in the web Admin" |
+| Commands, Admin only | `web_whoami`, `web_invite`, `web_people`, `web_person_set`, `web_role_set`, `web_invites_cancel`, `web_switches`, `web_switch_set`, `web_inventory`, `web_missions`, `web_mission_make`, `web_mission_set`, `web_mission_delete`, `web_mission_person`, `web_mission_device`, `web_directory`, `web_board`, `web_work_make`, `web_work_set`, `web_handoff`, `web_handoff_answer`, `web_my_work`, `web_report`, `web_brief`, `web_brief_version`, `web_brief_save`, `web_brief_suggest`, `web_brief_answer`, `web_device_unlink_any`, `web_account`, `web_recovery_new`, `web_pass_change`, `web_signout_all`, `web_audit`, `web_pair_make`, `web_devices`, `web_device_rename`, `web_device_unlink`, `web_job_ask`, `web_job_approve`, `web_job_cancel`, `web_jobs`, `web_health`, `web_rules`, `web_rules_accept`, `web_rules_set`, `web_rules_accepts`, `web_chats`, `web_chat_unread`, `web_chat_open`, `web_chat_send`, `web_chat_people`, `web_chat_direct`, `web_chat_group`, `web_chat_leave`, `web_chat_report`, `web_chat_reports`, `web_chat_review`. Any other answers 404 "runs on your PC, not in the web Admin" |
 | Full mode (`DREAMSUITE_MODE=full`) | Also serves the app's pages with the web bridge, and `app_info`, `vault_status`, `vault_set`, `vault_remove`, `vault_close`, `missions_list`, `lock_status`; every other screen says "not in the web edition yet" |
 | Agents, runner, Mission checks on the server | Phase 4 (needs the sandbox) |
 | Update button | Phase 5 |
