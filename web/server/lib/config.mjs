@@ -1,6 +1,6 @@
 // config.mjs - the web edition's settings, read once from the environment at start, checked, and frozen. The server
 // refuses to start on a setting that would weaken it: plain HTTP to anything but this machine, a missing database, or
-// a data folder that is a link, or a mode it does not know (docs/WEB-EDITION.md, "Settings").
+// a data folder that is a link, a database certificate file that is not one, or a mode it does not know (docs/WEB-EDITION.md, "Settings").
 // Flow: server.mjs calls load() first; every other part reads the frozen object it returns.
 // Works with: server.mjs, lib/http.mjs (origin, cookies, HSTS), lib/db.mjs (DATABASE_URL), docs/WEB-EDITION.md.
 import fs from 'node:fs';
@@ -40,6 +40,24 @@ export function load(env = process.env) {
     throw new Error(
       'Set DATABASE_URL to your PostgreSQL address, for example postgresql://dreamsuite:password@db:5432/dreamsuite',
     );
+  // A cloud database signed by its own authority (Amazon RDS, for one) needs that authority's certificate to be
+  // checked: DATABASE_CA names a PEM file, and then TLS with certificate checks is always on.
+  const dbCaFile = env.DATABASE_CA || '';
+  let dbCa = '';
+  if (dbCaFile) {
+    const st = fs.existsSync(dbCaFile) ? fs.statSync(dbCaFile) : null;
+    if (!st || !st.isFile() || st.size > 1024 * 1024)
+      throw new Error('DATABASE_CA names a PEM certificate file of 1 MB or less; that file is missing or not one');
+    dbCa = fs.readFileSync(dbCaFile, 'utf8');
+    if (!dbCa.includes('-----BEGIN CERTIFICATE-----'))
+      throw new Error('DATABASE_CA must hold PEM certificates (-----BEGIN CERTIFICATE-----)');
+  }
+  const dbSsl = dbCa || env.DATABASE_SSL === 'require' ? 'require' : env.DATABASE_SSL === 'off' ? 'off' : 'auto';
+  // The database driver lets ssl words in the address win over these settings, so they may not be mixed.
+  if (dbSsl === 'require' && /[?&](ssl|sslmode|sslrootcert|sslcert|sslkey)=/i.test(db))
+    throw new Error(
+      'Take sslmode and the other ssl words out of DATABASE_URL: DATABASE_SSL=require or DATABASE_CA sets TLS',
+    );
   const data = path.resolve(env.DREAMSUITE_DATA || '/var/lib/dreamsuite');
   fs.mkdirSync(data, { recursive: true, mode: 0o700 });
   if (fs.lstatSync(data).isSymbolicLink()) throw new Error('DREAMSUITE_DATA is a link: point it at a real folder');
@@ -62,7 +80,8 @@ export function load(env = process.env) {
     tlsCert,
     tlsKey,
     db,
-    dbSsl: env.DATABASE_SSL === 'require' ? 'require' : env.DATABASE_SSL === 'off' ? 'off' : 'auto',
+    dbSsl,
+    dbCa,
     data,
     vaults: path.join(data, 'vaults'),
     workspace: path.join(data, 'workspace'),

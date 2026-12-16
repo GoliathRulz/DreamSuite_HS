@@ -315,6 +315,21 @@ test('settings that would weaken the server are refused', async () => {
     () => load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'everything' }),
     /DREAMSUITE_MODE/,
   );
+  // A cloud database's own certificate authority: checked as a PEM file, turns TLS checks on, never mixed with sslmode.
+  const lh = { ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' };
+  const pem = path.join(data, 'ca.pem');
+  fs.writeFileSync(pem, '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n');
+  const withCa = load({ ...lh, DATABASE_CA: pem });
+  assert.equal(withCa.dbSsl, 'require');
+  assert.match(withCa.dbCa, /BEGIN CERTIFICATE/);
+  assert.throws(() => load({ ...lh, DATABASE_CA: path.join(data, 'none.pem') }), /DATABASE_CA/);
+  fs.writeFileSync(path.join(data, 'bad.pem'), 'not a certificate');
+  assert.throws(() => load({ ...lh, DATABASE_CA: path.join(data, 'bad.pem') }), /PEM/);
+  assert.throws(
+    () => load({ ...lh, DATABASE_URL: 'postgresql://x@y/z?sslmode=no-verify', DATABASE_SSL: 'require' }),
+    /sslmode/,
+  );
+  assert.equal(load(lh).dbSsl, 'auto');
   fs.rmSync(data, { recursive: true, force: true });
 });
 
