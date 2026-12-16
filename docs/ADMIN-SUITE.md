@@ -129,7 +129,7 @@ sequenceDiagram
 ```
 
 The jobs are a fixed list, the desktop app's own key actions: push this branch, open a pull request, deploy to Render,
-send a test email. The device checks the name against its own list again.
+deploy to Azure or AWS (a GitHub workflow on the project's own repository), send a test email. The device checks the name against its own list again.
 
 ### When a device is off, and unlinking
 

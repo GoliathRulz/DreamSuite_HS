@@ -641,8 +641,8 @@ approve jobs with that device's own 2FA Auth Code. Signed in as the owner, the w
 Making a pairing code and unlinking from the web take the web Admin's code. Linking on a PC, and approving a job for
 that PC, take that PC's own code. The Devices page names the device in the code box.
 
-**Jobs.** On a device's card pick a job (push this branch to GitHub, open a pull request, deploy to Render, send a
-test email) and press **Ask**. It waits for you, up to 24 hours. Type that device's 2FA Auth Code and press **Approve**
+**Jobs.** On a device's card pick a job (push this branch to GitHub, open a pull request, deploy to Render, Azure or
+AWS, send a test email) and press **Ask**. It waits for you, up to 24 hours. Type that device's 2FA Auth Code and press **Approve**
 while its light is green. The device checks the code against its own vault, runs the job with its own key and sends the
 result back to the card.
 
@@ -662,6 +662,25 @@ device, **Rename or unlink**: unlink takes your web code, and the device is refu
 | This device's vault did not take that 2FA Auth Code | Use that device's DreamSuite entry in your authenticator, not the web Admin's |
 
 Help, **Several devices, one Admin**, has the same steps, and Samantha reads it as a lesson.
+
+#### Solo developer: work away from your desk
+
+In short: link your PC to your web Admin, leave the PC awake with DreamSuite and its vault open, lock it with Windows,
+and approve jobs from your phone with that PC's code. Optional; your own server may cost money.
+
+1. **Link this PC** once, as in **Several devices, one Admin** above.
+2. **Keep it awake.** In Windows Settings, under Power, set the PC never to sleep while it is plugged in. A PC that
+   sleeps shows a grey light after 45 seconds, and its jobs wait.
+3. **Leave DreamSuite and its vault open.** Each sync uses the vault, so it stays open while the link runs. Closing
+   the app or the vault pauses the link.
+4. **Lock it with Windows** (Windows key + L), and keep the room locked: your keys are open in the vault.
+   DreamSuite's own screen lock, if you set one, pauses the link 30 minutes after your last input on the PC.
+5. **From your phone:** sign in to your web Admin, open **Your devices**, pick a job, press **Ask**, then type that
+   PC's 2FA Auth Code and press **Approve** while its light is green. A job waits up to 24 hours. The result comes
+   back to the card.
+6. **Lost your phone?** Sign in to the web Admin with your passphrase and one recovery code to set up a new
+   authenticator. For the PC's own vault, do the same on the PC when you are back; until then you cannot approve its
+   jobs. Anyone holding your phone still needs your passphrase to sign in.
 
 #### The Admin suite on the web
 
