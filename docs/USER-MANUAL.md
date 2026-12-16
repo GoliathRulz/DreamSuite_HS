@@ -1026,9 +1026,12 @@ sends the code back through its `connection_check` tool, and only then does the 
 that called. Amber means set up but not proven yet: press **Prove it** on that row. If the agent asks to allow the
 dreamsuite-keys tool, allow it; nothing runs and no key is used.
 
-**Which agents can connect.** Only agents that run on this computer. A Claude chat that runs in the cloud (claude.ai,
-a Claude project thread, the phone app) cannot reach DreamSuite on your computer: give that work to Claude Code or the
-Claude desktop app here, or push the branch yourself with **Push this branch** on Missions.
+**Which agents can connect.** Only agents that run on this computer. DreamSuite keeps your projects and keys here, so
+nothing on the internet can connect in and use them; that is on purpose. A Claude chat that runs in the cloud
+(claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite on your computer by itself: what counts is
+where the work runs, not the screen you hold. Give that work to Claude Code or the Claude desktop app here, have the
+cloud chat work through a Claude Remote Control session on this computer in the Mission's folder (see Start Claude), or
+push the branch yourself with **Push this branch** on Missions.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
 your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
@@ -1243,6 +1246,38 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   nothing is copied or changed, and if one item cannot move, every item already moved goes back. Close editors,
   terminals and runs that have the project open first.
 
+- **Bring in a project you already have:** in short, DreamSuite copies your project into a new Mission, checks it,
+  and gives you the messages for your AI; your original stays exactly as it is. Press **Bring in a project you already
+  have** in the open bay.
+
+  ![Bring in a project: the old chat's message, then From, GitHub, Name and For](../ui/help/img/bring-in.webp)
+
+  1. **If an AI chat already worked on it:** press **Copy message for your old chat** and paste it there. That chat
+     writes `docs/HANDOFF.md` in the project (and pushes it, if the project is on GitHub): the goal, what is done and in
+     progress, decisions and why, known problems, how to run and test it, and next steps, with no keys. That chat then
+     stays for questions only, so two chats never change the same files.
+  2. **Bring it in:** pick **A folder on this PC** (DreamSuite copies it, git history included; folders its tools
+     rebuild, such as node_modules, Python environments and a Rust target, and links are left out) or **A GitHub
+     repository** (Git on this PC clones it; for a private one, Git asks you to sign in to GitHub the first time). The
+     name is the folder's or repository's own unless you type one. A folder inside the workspace, a drive's top, your
+     whole user folder or a system folder is refused, and so is a project over 200,000 files or 4 GiB.
+  3. **Read the report:** what came, what was left out, what it is built with (technology DreamSuite does not know is
+     listed as "not tested by DreamSuite yet"), its top folders, the starter files added, and anything that needs your
+     eye: files that usually hold a secret, possible keys (file and line only), and agent settings crew runs refuse.
+     Nothing in the project is run. Where the project already had a file such as `AGENTS.md`, it is kept as it is and
+     DreamSuite's version waits in `docs/dreamsuite-starter/` for your AI to merge.
+
+  ![The report after bringing it in, with Copy message for your AI](../ui/help/img/bring-in-report.webp)
+
+  4. **Start your AI on this PC:** press **Copy message for your AI** and **Copy folder**, open your AI in that folder
+     and paste the message. It checks it has the dreamsuite-keys tool (and says whether it runs in the cloud or is not
+     connected, with the fix), reads the handoff, then learns the project and writes its real architecture into
+     `docs/ARCHITECTURE.md` (parts, flow, code map and a diagram, each statement naming its file, guesses marked).
+     Where your project differs from DreamSuite's usual start, your project wins: its own tests, folders, branch names,
+     hosting and style stay, and the harness fits around them. It runs your tests once as the starting point, works on
+     a branch named `dreamsuite-setup`, and changes no code until you say yes. **Start Claude** on that Mission's bay
+     offers the same first message later.
+  5. **Undo:** archive and delete the Mission (Delete draft); the original was never touched.
 - **GitHub:** every bay shows its mission's repository as a link that opens it on github.com. The app finds it in the
   project's own git settings (`remote "origin"`) and offers **Save**, or you paste its address in the bay, or give it
   when you launch or dock. Only github.com is accepted, and the app builds the address itself. The **?** beside the box

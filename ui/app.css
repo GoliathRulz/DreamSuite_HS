@@ -703,6 +703,36 @@ button.ghost:hover,
 .lic {
   max-width: min(960px, 94vw);
 }
+.bi {
+  max-width: min(760px, 94vw);
+}
+.bi__pc {
+  font-size: 13px;
+  border-left: 3px solid var(--edge);
+  padding-left: 10px;
+}
+.bi__steps {
+  display: grid;
+  gap: 12px;
+  padding-left: 20px;
+}
+.bi__steps li + li {
+  margin-top: 4px;
+}
+.bi__steps li > button,
+.bi__steps li > .dock__f,
+.bi__steps li > .row {
+  margin-top: 8px;
+}
+.bi__steps .dock__f {
+  display: grid;
+}
+.bi__report {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .lic__text {
   max-height: 60vh;
   overflow: auto;

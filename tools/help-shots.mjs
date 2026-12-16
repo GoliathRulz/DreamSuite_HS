@@ -76,6 +76,33 @@ const SHOTS = [
   },
   { name: 'settings', view: 'settings' },
   { name: 'missions', view: 'missions' },
+  {
+    name: 'bring-in',
+    view: 'missions',
+    part: '#bi-dlg',
+    run: () => {
+      document.getElementById('mi-bi-open').click();
+      const f = document.getElementById('bi-from');
+      f.value = 'github';
+      f.dispatchEvent(new Event('change'));
+      document.getElementById('bi-repo').value = 'sample-org/notes-app';
+      document.getElementById('bi-form').requestSubmit();
+    },
+  },
+  {
+    name: 'bring-in-report',
+    view: 'missions',
+    part: '#bi-done',
+    run: () => {
+      document.getElementById('mi-bi-open').click();
+      const f = document.getElementById('bi-from');
+      f.value = 'github';
+      f.dispatchEvent(new Event('change'));
+      document.getElementById('bi-repo').value = 'sample-org/notes-app';
+      document.getElementById('bi-form').requestSubmit();
+      setTimeout(() => document.getElementById('bi-done').scrollIntoView(), 200);
+    },
+  },
   { name: 'runs', view: 'runs' },
   { name: 'line', view: 'line' },
   { name: 'team', view: 'team' },
@@ -162,6 +189,33 @@ function answers(now) {
         ship('notes-app', 'Notes app (sample)', 'A small notes web app.', 8),
         ship('dream-street', 'Dream Street (sample)', 'A hidden object game for every screen.', 6),
       ],
+    },
+    mission_bring_in: {
+      id: 'notes-app',
+      list: {
+        current: 'notes-app',
+        legacy: false,
+        legacy_items: [],
+        bin: [],
+        missions: [ship('notes-app', 'Notes app (sample)', 'A small notes web app.', 8)],
+      },
+      report: {
+        from: 'github',
+        source: 'sample-org/notes-app',
+        files: 0,
+        bytes: 0,
+        left_out: [],
+        links_skipped: 0,
+        uncommitted: false,
+        added: ['SECURITY.md', 'GLOSSARY.md', 'docs/STARTUP.md', 'docs/ARCHITECTURE.md', 'docs/THREAT-MODEL.md'],
+        aside: ['AGENTS.md', 'README.md', '.gitignore'],
+        secret_files: ['.env'],
+        secret_hits: [],
+        agent_files: [],
+        stack: ['Node.js 22', 'Express ^5', 'Flask 3.0 (not tested by DreamSuite yet)'],
+        parts: ['api', 'web', 'tests'],
+        had_architecture: false,
+      },
     },
     mission_push_state: null,
     mission_releases: ['notes-app-v0.2.0', 'notes-app-v0.1.0'],

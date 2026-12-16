@@ -1,9 +1,10 @@
-//! Missions: the list and the pick, archive and the Bin, making and adopting a Mission, its repository, starter files,
-//! purpose, start-up approval and stack, the tech catalogue and new-tech path, and its GitHub pages and releases.
+//! Missions: the list and the pick, archive and the Bin, making, adopting and bringing in a Mission, its repository,
+//! starter files, purpose, start-up approval and stack, the tech catalogue and new-tech path, and its GitHub pages and
+//! releases.
 //! Mission ids are names checked against the workspace's own mission folders, never paths.
 //! Flow: the window calls a command with a Mission id; it is checked against the workspace, then missions.rs, stack.rs
 //! or tech.rs does the work; a change that is the owner's call takes a fresh 2FA Auth Code.
-//! Works with: lib.rs (shared helpers), missions.rs, stack.rs, tech.rs, ui/missions.js (the pages).
+//! Works with: lib.rs (shared helpers), missions.rs, bringin.rs, stack.rs, tech.rs, ui/missions.js (the pages).
 
 use crate::*;
 
@@ -257,6 +258,96 @@ pub(crate) async fn mission_adopt(
     })
     .await
     .map_err(|e| format!("the move stopped: {e}"))?
+}
+
+/// What Bring in answers: the fresh list, the new Mission's id and what was found (bringin.rs Report).
+#[derive(serde::Serialize)]
+pub(crate) struct Brought {
+    list: missions::List,
+    id: String,
+    report: bringin::Report,
+}
+
+/// Brings in a project the owner already has as a new Mission: `from` is "folder" (the folder dialog opens here, so
+/// the page never sends a path; the folder is copied, never moved) or "github" (the repository is cloned). Answers
+/// None when the owner closes the dialog.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
+pub(crate) async fn mission_bring_in(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    a: tauri::State<'_, AdminState>,
+    from: String,
+    repo: String,
+    name: String,
+    purpose: String,
+) -> Result<Option<Brought>, String> {
+    unlocked(&lk)?;
+    admin_idle(a.inner())?;
+    let root = chosen_root(&app)?;
+    let src = match from.as_str() {
+        "folder" => {
+            use tauri_plugin_dialog::DialogExt;
+            let app2 = app.clone();
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                app2.dialog()
+                    .file()
+                    .set_title("Pick your project's folder (DreamSuite copies it; the original stays as it is)")
+                    .blocking_pick_folder()
+            })
+            .await
+            .map_err(|e| format!("the folder dialog stopped: {e}"))?;
+            let Some(p) = picked else { return Ok(None) };
+            let p = p.into_path().map_err(|e| format!("that folder cannot be used: {e}"))?;
+            Some(bringin::check_source(&p, &root)?)
+        }
+        "github" => None,
+        _ => return Err("pick a folder on this computer or a GitHub repository".into()),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = workspace::Workspace::open(&root)?;
+        let gh = if src.is_none() {
+            missions::repo_of(&repo).ok_or("give a github.com repository, such as owner/name or its address")?
+        } else {
+            String::new()
+        };
+        let source = match &src {
+            Some(p) => dunce::simplified(p).display().to_string(),
+            None => gh.clone(),
+        };
+        let name = if name.trim().is_empty() {
+            bringin::default_name(&source).chars().take(60).collect()
+        } else {
+            name
+        };
+        let rep = std::cell::RefCell::new(bringin::Report {
+            from: from.clone(),
+            source,
+            ..Default::default()
+        });
+        let fill = |stage: &std::path::Path| match &src {
+            Some(p) => bringin::copy_tree(p, stage, &mut rep.borrow_mut()),
+            None => bringin::clone(&gh, stage),
+        };
+        let card_repo = if src.is_none() { gh.clone() } else { repo.clone() };
+        let (c, added, aside) = missions::bring_in(&ws, &name, &purpose, &card_repo, &fill)?;
+        let dir = missions::dir_of(&ws, &c.id)?;
+        let mut r = rep.into_inner();
+        r.added = added;
+        r.had_architecture = aside.iter().any(|x| x == "docs/ARCHITECTURE.md");
+        r.aside = aside;
+        bringin::scan(&dir, &mut r);
+        bringin::save(&dir, &r)?;
+        mission_save(&app, &c.id)?;
+        let list = mission_sync(&app)?;
+        Ok(Some(Brought {
+            list,
+            id: c.id,
+            report: r,
+        }))
+    })
+    .await
+    .map_err(|e| format!("bringing it in stopped: {e}"))?
 }
 
 /// Saves a mission's GitHub repository (owner/name or its github.com address); an empty text clears it.

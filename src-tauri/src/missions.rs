@@ -326,6 +326,9 @@ pub struct Shown {
     /// The mission's folder on this computer, shown so the owner can open it in an agent (display only).
     #[serde(default)]
     pub dir: String,
+    /// It was brought in from a project the owner already had (bringin.rs), so Start your AI adds the first steps.
+    #[serde(default)]
+    pub brought_in: bool,
 }
 
 /// The status a new mission starts with, also used when an old card has none.
@@ -556,6 +559,7 @@ pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
                 repo_found,
                 pushed,
                 startup,
+                brought_in: crate::bringin::load(&dir).is_some(),
                 dir: dunce::simplified(&dir).display().to_string(),
             }
         })
@@ -1193,6 +1197,52 @@ pub fn adopt(ws: &Workspace, name: &str, purpose: &str, repo: &str) -> Result<Ca
     }
     write_card(&dir, &c)?;
     Ok(c)
+}
+
+/// Brings in a project the owner already has: `fill` puts it (a copy of a folder, or a clone) into a staging folder
+/// outside `projects`, which then moves into place in one rename, so a failed copy never leaves a half Mission. The
+/// card is written, every starter file the project lacks is added, and for each one it already has DreamSuite's
+/// version goes to docs/dreamsuite-starter/ for the AI to merge (the project's own file is never changed). The stack
+/// is read from its files. Returns the card, the starter files added and those set aside.
+pub fn bring_in(
+    ws: &Workspace,
+    name: &str,
+    purpose: &str,
+    repo: &str,
+    fill: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(Card, Vec<String>, Vec<String>), String> {
+    let (mut c, dir) = new_card(ws, name, purpose, repo)?;
+    let stage = ws.root().join(".dreamsuite-incoming").join(&c.id);
+    let _ = fs::remove_dir_all(&stage);
+    fs::create_dir_all(ws.root().join(".dreamsuite-incoming"))
+        .map_err(|e| format!("cannot make the staging folder: {e}"))?;
+    if let Err(e) =
+        fill(&stage).and_then(|_| fs::rename(&stage, &dir).map_err(|e| format!("cannot move the copy into place: {e}")))
+    {
+        let _ = fs::remove_dir_all(&stage);
+        return Err(e);
+    }
+    if c.repo.is_none() {
+        c.repo = repo_in_git(&dir);
+    }
+    let mut aside = Vec::new();
+    for (rel, t) in STARTER {
+        if fs::symlink_metadata(dir.join(rel)).is_ok() {
+            crate::write_no_link(
+                &dir,
+                &format!("{}/{rel}", crate::bringin::STARTER_ASIDE),
+                fill_for(t, &c).as_bytes(),
+            )?;
+            aside.push(rel.to_string());
+        }
+    }
+    let added = write_starter(&dir, &c)?;
+    if let Ok((items, _, _)) = crate::stack::pick(&dir, "found", &[]) {
+        c.stack = items;
+        c.stack_at = now();
+    }
+    write_card(&dir, &c)?;
+    Ok((c, added, aside))
 }
 
 /// The mission Set it up works on when none is picked yet. It reuses the mission named like the project, or makes a

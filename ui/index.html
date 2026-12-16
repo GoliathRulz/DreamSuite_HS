@@ -1181,6 +1181,7 @@
             <label class="dock__f"><span>For</span><input id="mi-new-purpose" maxlength="200" placeholder="A small web API"></label>
             <label class="dock__f"><span>GitHub</span><input id="mi-new-repo" maxlength="200" placeholder="owner/name"></label>
             <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
+            <button type="button" class="ghost" id="mi-bi-open">Bring in a project you already have</button>
           </form>
         </div>
         <!-- CONTRACTS (RHE W-14): work an agent cannot finish without you. Kept in the mission's .dreamsuite/contracts.json; every
@@ -1508,6 +1509,37 @@
     <p class="tl">In short: DreamSuite is free and open source (Apache 2.0) and built with the open source parts below, each under its own license, with its full license text.</p>
     <pre class="lic__text" id="lic-text" tabindex="0" aria-label="Open source licenses text">Loading...</pre>
     <div class="about__actions"><button type="button" class="ghost" id="lic-close">Close</button></div>
+  </dialog>
+  <!-- BRING IN A PROJECT (bringin.rs): a project the owner already has becomes a Mission. A folder is copied (the folder
+       dialog opens in the app, so this page never sends a path) or a GitHub repository is cloned; the original never
+       changes. Then the report and the messages for the old chat and the new AI. -->
+  <dialog class="about bi" id="bi-dlg" aria-labelledby="bi-h">
+    <div class="about__head"><h2 id="bi-h">Bring in a project you already have</h2></div>
+    <p class="tl">In short: DreamSuite copies your project into a new Mission, checks it, and gives you the messages for your AI. Your original stays exactly as it is.</p>
+    <p class="bi__pc"><strong>Your AI's work must run on this PC.</strong> DreamSuite keeps your project and keys here, so nothing on the internet can reach them. Claude Code, Codex, Antigravity CLI or the Claude desktop app on this PC work once connected (Keys and vault, Agent connections). A chat that runs in the cloud (claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite by itself: it either works through a Claude Remote Control session on this PC, or hands over with a handoff note (step 1).</p>
+    <form class="form" id="bi-form">
+      <ol class="bi__steps">
+        <li><p><strong>Before you bring it in (if an AI chat already worked on it):</strong> paste this into that chat, so it writes <code>docs/HANDOFF.md</code> in the project, and pushes it if the project is on GitHub. That chat then stays for questions only.</p>
+          <button type="button" class="ghost" id="bi-handoff">Copy message for your old chat</button></li>
+        <li><p><strong>Bring it in.</strong></p>
+          <label class="dock__f"><span>From</span><select id="bi-from">
+            <option value="folder">A folder on this PC (copied)</option>
+            <option value="github">A GitHub repository (cloned)</option>
+          </select></label>
+          <label class="dock__f" id="bi-repo-row" hidden><span>GitHub</span><input id="bi-repo" maxlength="200" placeholder="owner/name or its github.com address"></label>
+          <label class="dock__f"><span>Name</span><input id="bi-name" maxlength="60" placeholder="Empty: the folder's own name"></label>
+          <label class="dock__f"><span>For</span><input id="bi-purpose" maxlength="200" placeholder="What it is for"></label>
+          <p class="hint" id="bi-how">Press Bring it in and pick the project's folder. Folders its tools rebuild (node_modules, Python environments, a Rust target) and links are left out.</p>
+          <div class="row"><button type="submit" id="bi-go">Bring it in</button><span class="hint" id="bi-msg" role="status"></span></div></li>
+      </ol>
+    </form>
+    <section class="bi__done" id="bi-done" aria-labelledby="bi-done-h" hidden>
+      <h3 id="bi-done-h">Brought in</h3>
+      <ul class="bi__report" id="bi-report"></ul>
+      <p><strong>Next:</strong> open your AI on this PC in the Mission's folder and paste this message. It learns the project and maps its real architecture before changing anything; where your project differs from DreamSuite's usual start, your project's way wins.</p>
+      <div class="row"><button type="button" id="bi-ai">Copy message for your AI</button><button type="button" class="ghost" id="bi-dir">Copy folder</button></div>
+    </section>
+    <div class="about__actions"><button type="button" class="ghost" id="bi-close">Close</button></div>
   </dialog>
   <!-- Uninstall. The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
   <dialog class="about vault" id="un-dlg" aria-labelledby="un-h">
