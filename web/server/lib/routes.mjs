@@ -20,37 +20,93 @@ import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
 import * as work from './work.mjs';
 
+// The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const UI = path.join(ROOT, 'ui');
 const PUB = path.join(ROOT, 'web', 'public');
 const KIT = path.join(ROOT, 'kit');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.pdf': 'application/pdf', '.ico': 'image/x-icon' };
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.glb': 'model/gltf-binary',
+  '.pdf': 'application/pdf',
+  '.ico': 'image/x-icon',
+};
 const MAX_FILE = 64 * 1024 * 1024;
 
 // The commands a signed-in page may call, each with what it needs. The web edition grows this list phase by phase
 // (docs/WEB-EDITION.md, "What works today"); a command not here answers "not in the web edition yet".
 const COMMANDS = {
   // The app's version, the kit's, and where its Missions live (the server's own workspace folder).
-  app_info: async (c) => {
-    let kit = null; try { kit = core().kitSource(KIT); } catch (e) { kit = null; }
-    return { app_version: core().coreVersion(), app_commit: 'web', kit_version: kit && kit.version, kit_commit: kit && kit.commit, workspace: 'server', workspace_chosen: true, optional_asked: true, optional: [], vr_asked: true, edition: 'web' };
+  app_info: async () => {
+    let kit;
+    try {
+      kit = core().kitSource(KIT);
+    } catch {
+      kit = null;
+    }
+    return {
+      app_version: core().coreVersion(),
+      app_commit: 'web',
+      kit_version: kit && kit.version,
+      kit_commit: kit && kit.commit,
+      workspace: 'server',
+      workspace_chosen: true,
+      optional_asked: true,
+      optional: [],
+      vr_asked: true,
+      edition: 'web',
+    };
   },
   // The signed-in person's vault: open while signed in; key names only.
   vault_status: async (c, s) => s.vault.status(),
   // Closing the vault on the web is signing out.
-  vault_close: async (c, s, a, ctx) => { await auth.signOut(ctx.sid); http.cookie(ctx.res, c, ''); return null; },
+  vault_close: async (c, s, a, ctx) => {
+    await auth.signOut(ctx.sid);
+    http.cookie(ctx.res, c, '');
+    return null;
+  },
   // Saves or replaces one key in the person's own vault, with a fresh code.
-  vault_set: async (c, s, a) => { s.vault.set(String(a.name || ''), String(a.value || ''), String(a.code || '')); return s.vault.status(); },
+  vault_set: async (c, s, a) => {
+    s.vault.set(String(a.name || ''), String(a.value || ''), String(a.code || ''));
+    return s.vault.status();
+  },
   // Removes one key from the person's own vault, with a fresh code.
-  vault_remove: async (c, s, a) => { s.vault.remove(String(a.name || ''), String(a.code || '')); return s.vault.status(); },
+  vault_remove: async (c, s, a) => {
+    s.vault.remove(String(a.name || ''), String(a.code || ''));
+    return s.vault.status();
+  },
   // The Missions in the server's workspace.
-  missions_list: async (c) => { fs.mkdirSync(c.workspace, { recursive: true, mode: 0o700 }); return core().missionsList(c.workspace, null); },
+  missions_list: async (c) => {
+    fs.mkdirSync(c.workspace, { recursive: true, mode: 0o700 });
+    return core().missionsList(c.workspace, null);
+  },
   // The web screen lock is the session's own 30-minute limit, so there is no separate lock to set.
   lock_status: async () => ({ set: false, locked: false, kind: 'none' }),
   // Who is signed in, the server's edition, mode and version.
   // Who is signed in, their role and switches (the pages show only what the role allows; the server checks again).
-  web_whoami: async (c, s) => ({ name: s.name, role: s.role, role_label: roles.ROLES[s.role] || s.role, perms: Object.keys(roles.PERMS).filter((p) => roles.can(s, p)), edition: 'web', mode: c.mode, version: link.adminVersion() }),
+  web_whoami: async (c, s) => ({
+    name: s.name,
+    role: s.role,
+    role_label: roles.ROLES[s.role] || s.role,
+    perms: Object.keys(roles.PERMS).filter((p) => roles.can(s, p)),
+    edition: 'web',
+    mode: c.mode,
+    version: link.adminVersion(),
+  }),
   // The Owner or an Admin makes an invite link for one role (fresh code).
   web_invite: async (c, s, a, ctx) => auth.inviteMake(c, s, a, ctx.ip),
   // Several devices, one Admin (lib/link.mjs): each person with devices_own pairs, lists, renames and unlinks their own
@@ -72,8 +128,15 @@ const COMMANDS = {
   web_person_set: async (c, s, a, ctx) => auth.personSet(s, a, ctx.ip),
   web_role_set: async (c, s, a, ctx) => auth.roleSet(s, a, ctx.ip),
   web_invites_cancel: async (c, s, a, ctx) => auth.invitesCancel(s, a, ctx.ip),
-  web_switches: async (c, s) => { roles.need(s, 'people_view'); return roles.table(s); },
-  web_switch_set: async (c, s, a, ctx) => { const t = await roles.switchSet(s, a, ctx.ip); await auth.endRole(String(a.role), 'switches changed'); return t; },
+  web_switches: async (c, s) => {
+    roles.need(s, 'people_view');
+    return roles.table(s);
+  },
+  web_switch_set: async (c, s, a, ctx) => {
+    const t = await roles.switchSet(s, a, ctx.ip);
+    await auth.endRole(String(a.role), 'switches changed');
+    return t;
+  },
   web_inventory: async (c, s) => missions.inventory(s),
   // Missions (lib/missions.mjs): the team's record of each project, its people and its devices.
   web_missions: async (c, s) => missions.list(s),
@@ -99,27 +162,97 @@ const COMMANDS = {
   web_account: async (c, s) => auth.account(s),
   web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
   web_pass_change: async (c, s, a, ctx) => auth.passChange(s, a, ctx.ip, ctx.sid),
-  web_signout_all: async (c, s, a, ctx) => { await auth.signOutAll(s); http.cookie(ctx.res, c, ''); return null; },
+  web_signout_all: async (c, s, a, ctx) => {
+    await auth.signOutAll(s);
+    http.cookie(ctx.res, c, '');
+    return null;
+  },
   // The Owner and Admins read the newest audit rows (audit_view).
-  web_audit: async (c, s) => { roles.need(s, 'audit_view'); return recent(200); },
+  web_audit: async (c, s) => {
+    roles.need(s, 'audit_view');
+    return recent(200);
+  },
 };
 
-// The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log. Nothing here reads or
-// writes keys, files or Missions on the server.
-export const ADMIN = ['web_whoami', 'web_invite', 'web_people', 'web_person_set', 'web_role_set', 'web_invites_cancel', 'web_switches', 'web_switch_set', 'web_inventory', 'web_missions', 'web_mission_make', 'web_mission_set', 'web_mission_delete', 'web_mission_person', 'web_mission_device', 'web_directory', 'web_board', 'web_work_make', 'web_work_set', 'web_handoff', 'web_handoff_answer', 'web_my_work', 'web_report', 'web_brief', 'web_brief_version', 'web_brief_save', 'web_brief_suggest', 'web_brief_answer', 'web_account', 'web_recovery_new', 'web_pass_change', 'web_signout_all', 'web_pair_make', 'web_devices', 'web_device_rename', 'web_device_unlink', 'web_device_unlink_any', 'web_job_ask', 'web_job_approve', 'web_job_cancel', 'web_jobs', 'web_audit'];
+// The commands the Admin suite answers in Admin only mode: devices, jobs, people and roles, Missions, the audit log.
+// Nothing here reads or writes keys, files or Missions on the server.
+export const ADMIN = [
+  'web_whoami',
+  'web_invite',
+  'web_people',
+  'web_person_set',
+  'web_role_set',
+  'web_invites_cancel',
+  'web_switches',
+  'web_switch_set',
+  'web_inventory',
+  'web_missions',
+  'web_mission_make',
+  'web_mission_set',
+  'web_mission_delete',
+  'web_mission_person',
+  'web_mission_device',
+  'web_directory',
+  'web_board',
+  'web_work_make',
+  'web_work_set',
+  'web_handoff',
+  'web_handoff_answer',
+  'web_my_work',
+  'web_report',
+  'web_brief',
+  'web_brief_version',
+  'web_brief_save',
+  'web_brief_suggest',
+  'web_brief_answer',
+  'web_account',
+  'web_recovery_new',
+  'web_pass_change',
+  'web_signout_all',
+  'web_pair_make',
+  'web_devices',
+  'web_device_rename',
+  'web_device_unlink',
+  'web_device_unlink_any',
+  'web_job_ask',
+  'web_job_approve',
+  'web_job_cancel',
+  'web_jobs',
+  'web_audit',
+];
 for (const n of ADMIN) if (!Object.hasOwn(COMMANDS, n)) throw new Error('ADMIN names a missing command: ' + n);
 
 // The names of the commands the site answers in a mode, for the page and the docs.
-export function commandNames(mode) { return mode === 'full' ? Object.keys(COMMANDS) : ADMIN.slice(); }
+export function commandNames(mode) {
+  return mode === 'full' ? Object.keys(COMMANDS) : ADMIN.slice();
+}
 export const COMMAND_NAMES = Object.keys(COMMANDS);
 
 // What the Admin suite's pages share with the app from ui/ (Admin only mode serves nothing else from there): Samantha's
 // pictures, voice clips and scripts, the robot, the fonts, the art, the help pack and Help's pictures of the screens
 // (help/img/, made with sample data by tools/help-shots.mjs).
 const SHARED_DIRS = ['sam/', 'bot/', 'voice/', 'avalon/', 'fonts/', 'help/img/'];
-const SHARED_FILES = ['help-pack.js', 'avatar.js', 'robot.js', 'persona.js', 'webtours.js', 'samantha.css', 'samantha.webp', 'mark.svg', 'admin-suite.svg', 'art-night.webp', 'art-aurora.webp', 'art-dawn.webp'];
+const SHARED_FILES = [
+  'help-pack.js',
+  'avatar.js',
+  'robot.js',
+  'persona.js',
+  'webtours.js',
+  'samantha.css',
+  'samantha.webp',
+  'mark.svg',
+  'admin-suite.svg',
+  'art-night.webp',
+  'art-aurora.webp',
+  'art-dawn.webp',
+];
 // True when Admin only mode may serve this ui/ file (a path relative to ui/, forward slashes).
-export function shared(sub) { return SHARED_FILES.includes(sub) || SHARED_DIRS.some((d) => sub.startsWith(d) && sub.length > d.length && !sub.slice(d.length).includes('/')); }
+export function shared(sub) {
+  return (
+    SHARED_FILES.includes(sub) ||
+    SHARED_DIRS.some((d) => sub.startsWith(d) && sub.length > d.length && !sub.slice(d.length).includes('/'))
+  );
+}
 
 // Answers one request: the API first, then files.
 export async function handle(req, res, config) {
@@ -131,7 +264,11 @@ export async function handle(req, res, config) {
     if (p.startsWith('/api/')) return await api(req, res, config, p, ip);
     if (req.method !== 'GET' && req.method !== 'HEAD') return http.json(res, 405, { error: 'not allowed' });
     if (p === '/healthz') return http.json(res, 200, { ok: true });
-    if (config.mode !== 'full' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/web/home.html', 'Cache-Control': 'no-store' }); res.end(); return; }
+    if (config.mode !== 'full' && (p === '/' || p === '/index.html')) {
+      res.writeHead(302, { Location: '/web/home.html', 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
     return serveFile(req, res, p, config.mode);
   } catch (e) {
     const status = e.status || 500;
@@ -155,54 +292,105 @@ async function api(req, res, config, p, ip) {
   // keeps a quiet session, and its vault, open past 30 minutes.
   const s = await auth.session(config, sid, req.headers['x-ds-background'] !== '1');
   if (req.method === 'GET' && p === '/api/state') {
-    return http.json(res, 200, { owner: !(await auth.needsOwner()), signedIn: !!s, name: s && s.name, role: s && s.role, csrf: s && s.csrf, mode: config.mode, version: link.adminVersion(), commands: commandNames(config.mode) });
+    return http.json(res, 200, {
+      owner: !(await auth.needsOwner()),
+      signedIn: !!s,
+      name: s && s.name,
+      role: s && s.role,
+      csrf: s && s.csrf,
+      mode: config.mode,
+      version: link.adminVersion(),
+      commands: commandNames(config.mode),
+    });
   }
   if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
-  if (!http.sameOrigin(req, config)) return http.json(res, 403, { error: 'This request did not come from the site itself.' });
+  if (!http.sameOrigin(req, config))
+    return http.json(res, 403, { error: 'This request did not come from the site itself.' });
   const b = await http.body(req);
-  const signedIn = (r) => { http.cookie(res, config, r.sid); return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf }); };
+  const signedIn = (r) => {
+    http.cookie(res, config, r.sid);
+    return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf });
+  };
   if (p === '/api/setup/start') return http.json(res, 200, await auth.setupStart(config, b, ip));
   if (p === '/api/invite/start') return http.json(res, 200, await auth.inviteStart(config, b, ip));
   if (p === '/api/recover/start') return http.json(res, 200, await auth.recoverStart(config, b, ip));
   if (p === '/api/enrol/confirm') return signedIn(await auth.confirm(config, b, ip));
   if (p === '/api/signin') return signedIn(await auth.signIn(config, b, ip));
   if (!s) return http.json(res, 401, { error: 'Sign in first.' });
-  if (!sameToken(req.headers['x-csrf-token'], s.csrf)) return http.json(res, 403, { error: 'This page is out of date. Reload it.' });
-  if (p === '/api/signout') { await auth.signOut(sid); http.cookie(res, config, ''); return http.json(res, 200, { ok: true }); }
+  if (!sameToken(req.headers['x-csrf-token'], s.csrf))
+    return http.json(res, 403, { error: 'This page is out of date. Reload it.' });
+  if (p === '/api/signout') {
+    await auth.signOut(sid);
+    http.cookie(res, config, '');
+    return http.json(res, 200, { ok: true });
+  }
   const m = /^\/api\/invoke\/([a-z0-9_]{1,40})$/.exec(p);
   if (!m) return http.json(res, 404, { error: 'not found' });
   const fn = Object.hasOwn(COMMANDS, m[1]) ? COMMANDS[m[1]] : null;
-  if (fn && config.mode !== 'full' && !ADMIN.includes(m[1])) return http.json(res, 404, { error: m[1] + ' runs on your PC, not in the web Admin.' });
-  if (!fn) return http.json(res, config.mode === 'full' ? 501 : 404, { error: config.mode === 'full' ? m[1] + ' is not in the web edition yet.' : m[1] + ' runs on your PC, not in the web Admin.' });
-  try { return http.json(res, 200, { value: (await fn(config, s, b, { req, res, sid, ip })) ?? null }); }
-  catch (e) { if (e.status) throw e; return http.json(res, 400, { error: e.message }); }
+  if (fn && config.mode !== 'full' && !ADMIN.includes(m[1]))
+    return http.json(res, 404, { error: m[1] + ' runs on your PC, not in the web Admin.' });
+  if (!fn)
+    return http.json(res, config.mode === 'full' ? 501 : 404, {
+      error:
+        config.mode === 'full'
+          ? m[1] + ' is not in the web edition yet.'
+          : m[1] + ' runs on your PC, not in the web Admin.',
+    });
+  try {
+    return http.json(res, 200, { value: (await fn(config, s, b, { req, res, sid, ip })) ?? null });
+  } catch (e) {
+    if (e.status) throw e;
+    return http.json(res, 400, { error: e.message });
+  }
 }
 
 // Compares the CSRF header with the session's token in constant time.
 function sameToken(a, b) {
-  const x = Buffer.from(String(a || '')); const y = Buffer.from(String(b || ''));
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
   return x.length === y.length && x.length > 0 && cryptoEqual(x, y);
 }
 // Constant-time equality for two buffers of the same length.
-function cryptoEqual(x, y) { let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; }
+function cryptoEqual(x, y) {
+  let d = 0;
+  for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
+  return d === 0;
+}
 
 // Serves one file from web/public (under /web/) or ui/, refusing links, dot files and anything outside them; in Admin
 // only mode, from ui/ only what the Admin's pages share with the app.
 function serveFile(req, res, p, mode) {
-  let rel; try { rel = decodeURIComponent(p); } catch (e) { return http.json(res, 400, { error: 'bad address' }); }
-  if (rel.includes('\0') || rel.split('/').some((x) => x.startsWith('.'))) return http.json(res, 404, { error: 'not found' });
+  let rel;
+  try {
+    rel = decodeURIComponent(p);
+  } catch {
+    return http.json(res, 400, { error: 'bad address' });
+  }
+  if (rel.includes('\0') || rel.split('/').some((x) => x.startsWith('.')))
+    return http.json(res, 404, { error: 'not found' });
   const base = rel.startsWith('/web/') ? PUB : UI;
-  const sub = rel.startsWith('/web/') ? rel.slice(5) : (rel === '/' ? 'index.html' : rel.slice(1));
+  const sub = rel.startsWith('/web/') ? rel.slice(5) : rel === '/' ? 'index.html' : rel.slice(1);
   const file = path.resolve(base, sub);
   if (!file.startsWith(base + path.sep)) return http.json(res, 404, { error: 'not found' });
-  if (base === UI && mode !== 'full' && !shared(path.relative(UI, file).split(path.sep).join('/'))) return http.json(res, 404, { error: 'not found' });
-  let st; try { st = fs.lstatSync(file); } catch (e) { return http.json(res, 404, { error: 'not found' }); }
+  if (base === UI && mode !== 'full' && !shared(path.relative(UI, file).split(path.sep).join('/')))
+    return http.json(res, 404, { error: 'not found' });
+  let st;
+  try {
+    st = fs.lstatSync(file);
+  } catch {
+    return http.json(res, 404, { error: 'not found' });
+  }
   if (!st.isFile() || st.size > MAX_FILE) return http.json(res, 404, { error: 'not found' });
   const type = TYPES[path.extname(file).toLowerCase()];
   if (!type) return http.json(res, 404, { error: 'not found' });
   let bytes = fs.readFileSync(file);
   // The app's pages load the web bridge first, which stands in for the desktop window's command bridge.
-  if (base === UI && /\.html$/.test(file)) bytes = Buffer.from(bytes.toString('utf8').replace('<head>', '<head>\n  <script src="/web/bridge.js"></script>'));
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': bytes.length, 'Cache-Control': /\.html$/.test(file) ? 'no-store' : 'no-cache' });
+  if (base === UI && /\.html$/.test(file))
+    bytes = Buffer.from(bytes.toString('utf8').replace('<head>', '<head>\n  <script src="/web/bridge.js"></script>'));
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': bytes.length,
+    'Cache-Control': /\.html$/.test(file) ? 'no-store' : 'no-cache',
+  });
   res.end(req.method === 'HEAD' ? undefined : bytes);
 }

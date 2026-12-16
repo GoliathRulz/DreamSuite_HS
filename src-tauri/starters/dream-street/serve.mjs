@@ -5,16 +5,32 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The game's folder, the file types it serves, and its port.
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' };
 const PORT = Number(process.env.PORT) || 49212;
 
 // Answers one request with the file it names, refusing anything outside this folder.
 function answer(req, res) {
-  const rel = decodeURIComponent(req.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]).slice(1);
+  const rel =
+    decodeURIComponent(req.url.split('?')[0]) === '/'
+      ? 'index.html'
+      : decodeURIComponent(req.url.split('?')[0]).slice(1);
   const file = path.resolve(ROOT, rel);
-  if (!file.startsWith(ROOT + path.sep) || !TYPES[path.extname(file)]) { res.writeHead(404); res.end(); return; }
-  fs.readFile(file, (err, body) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': TYPES[path.extname(file)] }); res.end(body); });
+  if (!file.startsWith(ROOT + path.sep) || !TYPES[path.extname(file)]) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  fs.readFile(file, (err, body) => {
+    if (err) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] });
+    res.end(body);
+  });
 }
 
 http.createServer(answer).listen(PORT, '127.0.0.1', () => console.log(`Dream Street on http://127.0.0.1:${PORT}/`));

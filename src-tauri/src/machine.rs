@@ -1,15 +1,16 @@
-//! Local machine health (Goliath, 2026-12-11): "a status bar that shows the Drive Storage ... for the drive that the
-//! harness is on", and a tab with "all the stats about the machine the user is running it on: CPU % used; Memory %
-//! used; Disk Usage; etc." with "a slice of each of the charts showing the usage of the resources by the harness in
-//! comparison to the rest of the machine".
+//! Local machine health: "a status bar that shows the Drive Storage ... for the drive that the harness is on", and a
+//! tab with "all the stats about the machine the user is running it on: CPU % used; Memory % used; Disk Usage; etc."
+//! with "a slice of each of the charts showing the usage of the resources by the harness in comparison to the rest of
+//! the machine".
 //!
 //! Read only: it reads the operating system's own counters through the sysinfo crate and changes nothing. The page
-//! passes nothing in. "The harness" here is this app's process and every process it started, at any depth (the
-//! bundled Node, git, the kit's checks), found by walking parent ids; a process the harness did not start (another
-//! app, a service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
-//! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and
-//! machine_health in lib.rs read it for the storage bar and This machine.
-//! Works with: lib.rs (drive_space, machine_health), ui/app.js (storage bar, This machine charts).
+//! passes nothing in. "The harness" here is this app's process and every process it started, at any depth (the bundled
+//! Node, git, the kit's checks), found by walking parent ids; a process the harness did not start (another app, a
+//! service) counts as the rest of the machine. Network traffic has no per-process counter, so it has no slice.
+//! Flow: the Monitor samples CPU, memory, disks and the app's own processes on request; drive_space and machine_health
+//! in lib.rs read it for the storage bar and This machine.
+//! Works with: lib.rs (drive_space, machine_health), ui/app-vault.js (storage bar),
+//! ui/app-machine.js (This machine charts).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sysinfo::{Disks, Networks, Pid, ProcessesToUpdate, System};
 
-/// Free space levels (Goliath, 2026-12-11: "under 10% = yellow and under 5% red").
+/// Free space levels.
 pub const LOW_FREE: f64 = 0.10;
 pub const CRITICAL_FREE: f64 = 0.05;
 /// The workspace's size is counted at most this often, and gives up after this many entries or this long.
@@ -110,14 +111,24 @@ impl Monitor {
         sys.refresh_processes(ProcessesToUpdate::All, true);
         let disks = Disks::new_with_refreshed_list().map_err(|e| format!("cannot list the drives: {e}"))?;
         let nets = Networks::new_with_refreshed_list().map_err(|e| format!("cannot list the network adapters: {e}"))?;
-        Ok(Monitor { sys, disks, nets, last: Instant::now(), first: true, size: None })
+        Ok(Monitor {
+            sys,
+            disks,
+            nets,
+            last: Instant::now(),
+            first: true,
+            size: None,
+        })
     }
 
     /// The drive the workspace is on, fresh.
     pub fn drive_space(&mut self, workspace: &Path) -> DriveSpace {
         self.disks.refresh(true);
         let drives = drives(&self.disks, workspace);
-        DriveSpace { workspace: shown(workspace), drive: drives.into_iter().find(|d| d.harness) }
+        DriveSpace {
+            workspace: shown(workspace),
+            drive: drives.into_iter().find(|d| d.harness),
+        }
     }
 
     /// Samples the machine now and splits use between the harness and the rest.
@@ -130,7 +141,13 @@ impl Monitor {
         let span = self.last.elapsed().as_secs_f64();
         self.last = Instant::now();
         let first = std::mem::replace(&mut self.first, false);
-        let per_s = |bytes: u64| if first || span <= 0.0 { 0 } else { (bytes as f64 / span).round() as u64 };
+        let per_s = |bytes: u64| {
+            if first || span <= 0.0 {
+                0
+            } else {
+                (bytes as f64 / span).round() as u64
+            }
+        };
 
         let cores = self.sys.cpus().len().max(1);
         let mine = sysinfo::get_current_pid().ok();
@@ -145,21 +162,44 @@ impl Monitor {
             let du = p.disk_usage();
             rd += du.read_bytes;
             wr += du.written_bytes;
-            if is_h { cpu_h += cpu; mem_h += p.memory(); rd_h += du.read_bytes; wr_h += du.written_bytes; }
-            procs.push(Proc { name: p.name().to_string_lossy().into_owned(), cpu, memory: p.memory(), harness: is_h });
+            if is_h {
+                cpu_h += cpu;
+                mem_h += p.memory();
+                rd_h += du.read_bytes;
+                wr_h += du.written_bytes;
+            }
+            procs.push(Proc {
+                name: p.name().to_string_lossy().into_owned(),
+                cpu,
+                memory: p.memory(),
+                harness: is_h,
+            });
         }
-        procs.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal).then(b.memory.cmp(&a.memory)));
+        procs.sort_by(|a, b| {
+            b.cpu
+                .partial_cmp(&a.cpu)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.memory.cmp(&a.memory))
+        });
         procs.truncate(TOP);
 
         let (mut rx, mut tx) = (0u64, 0u64);
-        for (_, n) in &self.nets { rx += n.received(); tx += n.transmitted(); }
+        for (_, n) in &self.nets {
+            rx += n.received();
+            tx += n.transmitted();
+        }
 
         let (ws_bytes, ws_partial) = self.workspace_size(workspace);
         Health {
             os: System::long_os_version().unwrap_or_default(),
             host: System::host_name().unwrap_or_default(),
             uptime_s: System::uptime().unwrap_or(0),
-            cpu_brand: self.sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
+            cpu_brand: self
+                .sys
+                .cpus()
+                .first()
+                .map(|c| c.brand().trim().to_string())
+                .unwrap_or_default(),
             cores_logical: self.sys.cpus().len(),
             cores_physical: System::physical_core_count().ok(),
             span_s: if first { 0.0 } else { (span * 10.0).round() / 10.0 },
@@ -194,7 +234,10 @@ impl Monitor {
             let (bytes, partial) = size_of(workspace, SIZE_MAX_ENTRIES, SIZE_MAX_TIME);
             self.size = Some((workspace.to_path_buf(), Instant::now(), bytes, partial));
         }
-        match &self.size { Some((_, _, b, p)) => (Some(*b), *p), None => (None, false) }
+        match &self.size {
+            Some((_, _, b, p)) => (Some(*b), *p),
+            None => (None, false),
+        }
     }
 }
 
@@ -204,22 +247,38 @@ fn family(root: Option<Pid>, parents: &HashMap<Pid, Option<Pid>>) -> HashSet<Pid
     let Some(root) = root else { return out };
     out.insert(root);
     let mut kids: HashMap<Pid, Vec<Pid>> = HashMap::new();
-    for (p, parent) in parents { if let Some(pp) = parent { if pp != p { kids.entry(*pp).or_default().push(*p); } } }
+    for (p, parent) in parents {
+        if let Some(pp) = parent {
+            if pp != p {
+                kids.entry(*pp).or_default().push(*p);
+            }
+        }
+    }
     let mut todo = vec![root];
     while let Some(p) = todo.pop() {
-        for k in kids.get(&p).map(|v| v.as_slice()).unwrap_or(&[]) { if out.insert(*k) { todo.push(*k); } }
+        for k in kids.get(&p).map(|v| v.as_slice()).unwrap_or(&[]) {
+            if out.insert(*k) {
+                todo.push(*k);
+            }
+        }
     }
     out
 }
 
 /// A path as Windows shows it, without the long path prefix.
-fn shown(p: &Path) -> String { dunce::simplified(p).display().to_string() }
+fn shown(p: &Path) -> String {
+    dunce::simplified(p).display().to_string()
+}
 
 /// Every drive with its free and total space, marking the workspace's drive.
 fn drives(disks: &Disks, workspace: &Path) -> Vec<Drive> {
     let ws = dunce::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
     // The workspace's drive is the one with the longest mount point the workspace sits under.
-    let best = disks.iter().filter(|d| ws.starts_with(d.mount_point())).map(|d| d.mount_point().as_os_str().len()).max();
+    let best = disks
+        .iter()
+        .filter(|d| ws.starts_with(d.mount_point()))
+        .map(|d| d.mount_point().as_os_str().len())
+        .max();
     let mut seen = HashSet::new();
     let mut out: Vec<Drive> = disks
         .iter()
@@ -230,7 +289,12 @@ fn drives(disks: &Disks, workspace: &Path) -> Vec<Drive> {
                 mount: shown(d.mount_point()),
                 name: d.name().to_string_lossy().into_owned(),
                 file_system: d.file_system().to_string_lossy().into_owned(),
-                kind: match d.kind() { sysinfo::DiskKind::SSD => "SSD", sysinfo::DiskKind::HDD => "HDD", _ => "" }.to_string(),
+                kind: match d.kind() {
+                    sysinfo::DiskKind::SSD => "SSD",
+                    sysinfo::DiskKind::HDD => "HDD",
+                    _ => "",
+                }
+                .to_string(),
                 removable: d.is_removable(),
                 total,
                 free,
@@ -245,9 +309,17 @@ fn drives(disks: &Disks, workspace: &Path) -> Vec<Drive> {
 
 /// The storage level word: low under 10 percent free, critical under 5.
 pub fn level(free: u64, total: u64) -> &'static str {
-    if total == 0 { return "ok"; }
+    if total == 0 {
+        return "ok";
+    }
     let share = free as f64 / total as f64;
-    if share < CRITICAL_FREE { "critical" } else if share < LOW_FREE { "low" } else { "ok" }
+    if share < CRITICAL_FREE {
+        "critical"
+    } else if share < LOW_FREE {
+        "low"
+    } else {
+        "ok"
+    }
 }
 
 /// Bytes under `root`, never following a link, stopping at `max_entries` or `max_time`. Returns (bytes, stopped early).
@@ -259,9 +331,17 @@ pub fn size_of(root: &Path, max_entries: u64, max_time: Duration) -> (u64, bool)
         let Ok(list) = std::fs::read_dir(&dir) else { continue };
         for e in list.flatten() {
             seen += 1;
-            if seen > max_entries || start.elapsed() > max_time { return (bytes, true); }
-            let Ok(m) = std::fs::symlink_metadata(e.path()) else { continue };
-            if m.is_dir() { todo.push(e.path()); } else if m.is_file() { bytes += m.len(); }
+            if seen > max_entries || start.elapsed() > max_time {
+                return (bytes, true);
+            }
+            let Ok(m) = std::fs::symlink_metadata(e.path()) else {
+                continue;
+            };
+            if m.is_dir() {
+                todo.push(e.path());
+            } else if m.is_file() {
+                bytes += m.len();
+            }
         }
     }
     (bytes, false)
@@ -274,8 +354,16 @@ mod tests {
     #[test]
     fn family_takes_children_at_any_depth_and_nothing_else() {
         let p = |n: usize| Pid::from(n);
-        let parents: HashMap<Pid, Option<Pid>> =
-            [(p(1), None), (p(10), Some(p(1))), (p(11), Some(p(10))), (p(12), Some(p(11))), (p(20), Some(p(1))), (p(30), Some(p(30)))].into_iter().collect();
+        let parents: HashMap<Pid, Option<Pid>> = [
+            (p(1), None),
+            (p(10), Some(p(1))),
+            (p(11), Some(p(10))),
+            (p(12), Some(p(11))),
+            (p(20), Some(p(1))),
+            (p(30), Some(p(30))),
+        ]
+        .into_iter()
+        .collect();
         let f = family(Some(p(10)), &parents);
         assert_eq!(f, [p(10), p(11), p(12)].into_iter().collect());
         assert!(family(None, &parents).is_empty());
@@ -308,7 +396,10 @@ mod tests {
         let h = m.health(&std::env::temp_dir());
         assert!(h.mem_total > 0 && h.mem_used <= h.mem_total);
         assert!(h.cores_logical > 0 && h.cpu_cores.len() == h.cores_logical);
-        assert!(h.processes_harness >= 1 && h.mem_harness > 0, "this test process counts as the harness");
+        assert!(
+            h.processes_harness >= 1 && h.mem_harness > 0,
+            "this test process counts as the harness"
+        );
         assert!(h.cpu_harness <= h.cpu + 100.0);
         assert!(h.top.len() <= TOP);
         assert!(h.drives.iter().filter(|d| d.harness).count() <= 1);

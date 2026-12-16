@@ -1,0 +1,21 @@
+# Generated files: their own tools write them, and their checks compare bytes.
+ui/help-pack.js
+ui/briefings.js
+ui/demo-data.js
+ui/voice/
+# Third-party code kept as it ships.
+kit/
+ui/vendor/
+ui/avalon/
+samples/
+art/samantha/codex-prototype/
+node_modules/
+web/node_modules/
+src-tauri/target/
+target/
+# Content, not code: Help, docs and data.
+*.md
+*.html
+*.json
+*.yml
+*.yaml

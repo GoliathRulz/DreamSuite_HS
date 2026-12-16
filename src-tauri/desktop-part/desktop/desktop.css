@@ -1,10 +1,45 @@
 /* {{NAME}}'s desktop line (added by DreamSuite): a small bar at the bottom left with the version, which grows into
    an Update bar when a signed update is ready. Works with: desktop/desktop.js. */
-.ds-desk { position: fixed; left: 12px; bottom: 12px; z-index: 2147483000; display: flex; gap: 8px; align-items: center;
-  max-width: calc(100vw - 24px); padding: 6px 10px; border-radius: 10px; background: rgba(20, 22, 40, 0.88); color: #f4f4fb;
-  font: 13px/1.4 system-ui, sans-serif; }
-.ds-desk--update { padding: 10px 12px; border: 1px solid #8fd3e8; }
-.ds-desk button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #8fd3e8; background: #23284a; color: #f4f4fb; cursor: pointer; }
-.ds-desk .ds-desk__go { background: #2fa8c8; color: #0b0d1a; border-color: #2fa8c8; }
-.ds-desk button:disabled { opacity: 0.6; cursor: default; }
-.ds-desk button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ds-desk {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2147483000;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(20, 22, 40, 0.88);
+  color: #f4f4fb;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.ds-desk--update {
+  padding: 10px 12px;
+  border: 1px solid #8fd3e8;
+}
+.ds-desk button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #8fd3e8;
+  background: #23284a;
+  color: #f4f4fb;
+  cursor: pointer;
+}
+.ds-desk .ds-desk__go {
+  background: #2fa8c8;
+  color: #0b0d1a;
+  border-color: #2fa8c8;
+}
+.ds-desk button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ds-desk button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

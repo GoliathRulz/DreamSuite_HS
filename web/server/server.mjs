@@ -1,8 +1,9 @@
 // server.mjs - starts the DreamSuite web edition: reads and checks the settings, loads the shared Rust core, opens
 // PostgreSQL and applies its migrations, prints the one-time owner setup code when there is no owner yet, then serves
-// HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS (DREAMSUITE_TRUST_PROXY=1),
-// or plain HTTP on localhost only. Every quiet session is closed each minute.
-// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen -> routes.handle.
+// HTTPS itself (TLS_CERT_FILE/TLS_KEY_FILE) or plain HTTP to a trusted proxy that does HTTPS
+// (DREAMSUITE_TRUST_PROXY=1), or plain HTTP on localhost only. Every quiet session is closed each minute.
+// Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen ->
+// routes.handle.
 // Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -23,23 +24,57 @@ export async function start(env = process.env) {
   await db.migrate();
   await roles.load();
   if (await auth.needsOwner()) auth.newSetupCode();
-  const onReq = (req, res) => { handle(req, res, c).catch((e) => { console.error('[web] ' + e.message); try { res.statusCode = 500; res.end(); } catch (x) { /* closed */ } }); };
+  const onReq = (req, res) => {
+    handle(req, res, c).catch((e) => {
+      console.error('[web] ' + e.message);
+      try {
+        res.statusCode = 500;
+        res.end();
+      } catch {
+        /* closed */
+      }
+    });
+  };
   const srv = c.tlsCert
-    ? https.createServer({ cert: fs.readFileSync(c.tlsCert), key: fs.readFileSync(c.tlsKey), minVersion: 'TLSv1.2' }, onReq)
+    ? https.createServer(
+        { cert: fs.readFileSync(c.tlsCert), key: fs.readFileSync(c.tlsKey), minVersion: 'TLSv1.2' },
+        onReq,
+      )
     : http.createServer(onReq);
-  srv.headersTimeout = 20000; srv.requestTimeout = 30000; srv.keepAliveTimeout = 5000;
+  srv.headersTimeout = 20000;
+  srv.requestTimeout = 30000;
+  srv.keepAliveTimeout = 5000;
   const timer = setInterval(() => auth.sweep(c).catch((e) => console.error('[web] sweep: ' + e.message)), 60000);
   timer.unref();
   await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
-  console.log('[web] DreamSuite web edition ' + core.get().coreVersion() + ' on ' + c.origin + ' (listening on ' + c.listen + ':' + srv.address().port + ')');
-  srv.on('close', () => { clearInterval(timer); db.close().catch(() => {}); });
+  console.log(
+    '[web] DreamSuite web edition ' +
+      core.get().coreVersion() +
+      ' on ' +
+      c.origin +
+      ' (listening on ' +
+      c.listen +
+      ':' +
+      srv.address().port +
+      ')',
+  );
+  srv.on('close', () => {
+    clearInterval(timer);
+    db.close().catch(() => {});
+  });
   // Stopping lets every waiting device sync go first, so close() does not wait 20 seconds for them.
   const close = srv.close.bind(srv);
-  srv.close = (cb) => { stopAll(); return close(cb); };
+  srv.close = (cb) => {
+    stopAll();
+    return close(cb);
+  };
   return srv;
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {
-  start().catch((e) => { console.error('DreamSuite web edition did not start: ' + e.message); process.exit(1); });
+  start().catch((e) => {
+    console.error('DreamSuite web edition did not start: ' + e.message);
+    process.exit(1);
+  });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
 }

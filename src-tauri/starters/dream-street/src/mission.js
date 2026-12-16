@@ -5,4 +5,12 @@
 // Flow: src/game.js reads it for the title screen's first choices and the last level; src/vr.js only offers Enter VR
 // when vr is 'on'.
 // Works with: src/game.js, src/logic.js, src/vr.js, DreamSuite's missions.rs (writes it).
-export const MISSION = { theme: 'space', mood: 'upbeat', difficulty: 'pilot', levels: 5, jokes: true, clutter: 'busy', vr: 'off' };
+export const MISSION = {
+  theme: 'space',
+  mood: 'upbeat',
+  difficulty: 'pilot',
+  levels: 5,
+  jokes: true,
+  clutter: 'busy',
+  vr: 'off',
+};

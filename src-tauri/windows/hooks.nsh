@@ -1,7 +1,7 @@
 ; DreamSuite Harness Studio: before installing (a fresh install or an update), stop anything still running from the
 ; install folder: the Admin's or the speech engine's node.exe left by an older version (its updater ended the app
-; without stopping them, so this installer could not replace node.exe and the update never applied: Goliath,
-; 0.1.56, 2026-12-13), and copies of the app that agents started with --mcp. Only processes whose program file lies
+; without stopping them, so this installer could not replace node.exe and the update never applied in 0.1.56),
+; and copies of the app that agents started with --mcp. Only processes whose program file lies
 ; in this install folder; the folder is passed in an environment variable, never pasted into the command.
 !macro NSIS_HOOK_PREINSTALL
   System::Call 'Kernel32::SetEnvironmentVariable(t "DS_INSTDIR", t "$INSTDIR\")'
@@ -10,8 +10,8 @@
   Sleep 800
 !macroend
 
-; DreamSuite Harness Studio: uninstall clean-up (Goliath, 2026-12-12: "a proper uninstall procedure ... put the
-; person's machine back to proper working order ... keep data, keep settings"). See src/uninstall.rs.
+; DreamSuite Harness Studio: uninstall clean-up: puts the machine back as it was, keeping data and settings
+; when asked. See src/uninstall.rs.
 ; Updates (/UPDATE) never clean anything. Started from the app's Menu, Uninstall, the choices come as /DSKEEP=<data><settings>
 ; (1 keep, 0 remove). Started from Windows, the uninstaller asks; a passive or silent uninstall keeps both.
 !macro NSIS_HOOK_PREUNINSTALL

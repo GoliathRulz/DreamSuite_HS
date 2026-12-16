@@ -1,9 +1,8 @@
-//! The kit's release log for the dashboard (2026-12-11, Goliath: "Give me something for that spot ... Maybe the log of
-//! releases? The charts of things going on"). Read from the bundled kit's own CHANGELOG.md, only after the whole kit
-//! has been checked against its manifest, so the dashboard never shows words from a changed file.
-//! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind
-//! for the Releases tab and its charts.
-//! Works with: lib.rs (kit_releases), manifest.rs, ui/app.js (the Releases tab).
+//! The kit's release log for the dashboard. Read from the bundled kit's own CHANGELOG.md, only after the whole kit has
+//! been checked against its manifest, so the dashboard never shows words from a changed file.
+//! Flow: kit_releases in lib.rs reads the checked kit's CHANGELOG.md here and returns each release with its kind for
+//! the Releases tab and its charts.
+//! Works with: lib.rs (kit_releases), manifest.rs, ui/app-line.js (the Releases tab).
 
 use serde::Serialize;
 use std::path::Path;
@@ -17,8 +16,7 @@ pub struct Release {
     pub summary: String,
     /// "major", "minor" or "patch" against the release before it; "first" for the oldest.
     pub kind: String,
-    /// Every "What changed" line, whole, code marks dropped (Goliath, 2026-12-11: releases "searchable; filterable;
-    /// and have some added fields on the status and outcome").
+    /// Every "What changed" line, whole, code marks dropped.
     pub changes: Vec<String>,
     /// Every "By hand" line: what an upgrade needs a person to do.
     pub by_hand: Vec<String>,
@@ -32,10 +30,15 @@ pub struct Release {
     pub current: bool,
 }
 
+/// The longest summary line a release row shows, in characters.
 const SUMMARY_MAX: usize = 120;
 
 #[derive(PartialEq)]
-enum Part { Other, Changes, Hand }
+enum Part {
+    Other,
+    Changes,
+    Hand,
+}
 
 /// Every `## X.Y.Z, YYYY-MM-DD` heading, newest first, with its change and by-hand lines.
 pub fn parse(text: &str) -> Vec<Release> {
@@ -46,36 +49,70 @@ pub fn parse(text: &str) -> Vec<Release> {
         if let Some(rest) = line.strip_prefix("## ") {
             let mut parts = rest.splitn(2, ", ");
             let (v, d) = (parts.next().unwrap_or("").trim(), parts.next().unwrap_or("").trim());
-            let date_ok = d.len() == 10 && d.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() });
+            let date_ok = d.len() == 10
+                && d.chars()
+                    .enumerate()
+                    .all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() });
             let ver_ok = !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.');
             part = Part::Other;
             taking = date_ok && ver_ok;
             if taking {
-                out.push(Release { version: v.to_string(), date: d.to_string(), summary: String::new(), kind: String::new(),
-                    changes: Vec::new(), by_hand: Vec::new(), nothing_by_hand: false, rollback: false, rules: Vec::new(), current: false });
+                out.push(Release {
+                    version: v.to_string(),
+                    date: d.to_string(),
+                    summary: String::new(),
+                    kind: String::new(),
+                    changes: Vec::new(),
+                    by_hand: Vec::new(),
+                    nothing_by_hand: false,
+                    rollback: false,
+                    rules: Vec::new(),
+                    current: false,
+                });
             }
             continue;
         }
-        if !taking { continue; }
+        if !taking {
+            continue;
+        }
         let Some(r) = out.last_mut() else { continue };
         match line.trim() {
-            "What changed:" => { part = Part::Changes; continue; }
-            "By hand:" => { part = Part::Hand; continue; }
+            "What changed:" => {
+                part = Part::Changes;
+                continue;
+            }
+            "By hand:" => {
+                part = Part::Hand;
+                continue;
+            }
             _ => {}
         }
-        if part == Part::Other { continue; }
-        let list = if part == Part::Changes { &mut r.changes } else { &mut r.by_hand };
+        if part == Part::Other {
+            continue;
+        }
+        let list = if part == Part::Changes {
+            &mut r.changes
+        } else {
+            &mut r.by_hand
+        };
         if let Some(item) = line.strip_prefix("- ") {
             list.push(plain(item));
         } else if line.starts_with("  ") && !line.trim().is_empty() {
-            if let Some(last) = list.last_mut() { last.push(' '); last.push_str(&plain(line)); }
+            if let Some(last) = list.last_mut() {
+                last.push(' ');
+                last.push_str(&plain(line));
+            }
         } else if !line.trim().is_empty() {
             part = Part::Other;
         }
     }
     let n = out.len();
     for i in 0..n {
-        let kind = if i + 1 == n { "first".to_string() } else { kind_of(&out[i].version, &out[i + 1].version) };
+        let kind = if i + 1 == n {
+            "first".to_string()
+        } else {
+            kind_of(&out[i].version, &out[i + 1].version)
+        };
         let r = &mut out[i];
         r.kind = kind;
         r.current = i == 0;
@@ -90,16 +127,27 @@ pub fn parse(text: &str) -> Vec<Release> {
 }
 
 /// Trims a heading's text and drops code backticks.
-fn plain(s: &str) -> String { s.trim().chars().filter(|&c| c != '`').collect() }
+fn plain(s: &str) -> String {
+    s.trim().chars().filter(|&c| c != '`').collect()
+}
 
 /// Splits a version into its numbers.
-fn nums(v: &str) -> Vec<u64> { v.split('.').map(|p| p.parse().unwrap_or(0)).collect() }
+fn nums(v: &str) -> Vec<u64> {
+    v.split('.').map(|p| p.parse().unwrap_or(0)).collect()
+}
 
 /// Whether a release is major, minor or patch compared with the one before.
 fn kind_of(v: &str, before: &str) -> String {
     let (a, b) = (nums(v), nums(before));
     let at = |x: &Vec<u64>, i: usize| x.get(i).copied().unwrap_or(0);
-    if at(&a, 0) != at(&b, 0) { "major" } else if at(&a, 1) != at(&b, 1) { "minor" } else { "patch" }.to_string()
+    if at(&a, 0) != at(&b, 0) {
+        "major"
+    } else if at(&a, 1) != at(&b, 1) {
+        "minor"
+    } else {
+        "patch"
+    }
+    .to_string()
 }
 
 /// Ids like W-3 or P-35: one capital from the kit's areas (W, P, T, S, D, R), a dash, digits, standing alone.
@@ -112,13 +160,19 @@ fn rule_ids(text: &str) -> Vec<String> {
         let before_ok = i == 0 || !chars[i - 1].is_alphanumeric();
         if before_ok && "WPTSDR".contains(c) && chars[i + 1] == '-' && chars[i + 2].is_ascii_digit() {
             let mut j = i + 2;
-            while j < chars.len() && chars[j].is_ascii_digit() { j += 1; }
+            while j < chars.len() && chars[j].is_ascii_digit() {
+                j += 1;
+            }
             if j == chars.len() || !chars[j].is_alphanumeric() {
                 let id: String = chars[i..j].iter().collect();
-                if !out.contains(&id) { out.push(id); }
+                if !out.contains(&id) {
+                    out.push(id);
+                }
             }
             i = j;
-        } else { i += 1; }
+        } else {
+            i += 1;
+        }
     }
     out
 }
@@ -126,8 +180,13 @@ fn rule_ids(text: &str) -> Vec<String> {
 /// The first sentence, no longer than SUMMARY_MAX characters, with code marks dropped.
 fn cut(s: &str) -> String {
     let plain: String = s.chars().filter(|&c| c != '`').collect();
-    let first = match plain.find(". ") { Some(i) => &plain[..=i], None => plain.as_str() };
-    if first.chars().count() <= SUMMARY_MAX { return first.trim().to_string(); }
+    let first = match plain.find(". ") {
+        Some(i) => &plain[..=i],
+        None => plain.as_str(),
+    };
+    if first.chars().count() <= SUMMARY_MAX {
+        return first.trim().to_string();
+    }
     let short: String = first.chars().take(SUMMARY_MAX - 3).collect();
     let at = short.rfind(' ').unwrap_or(short.len());
     format!("{}...", short[..at].trim_end_matches([',', ';', ':']))
@@ -136,7 +195,8 @@ fn cut(s: &str) -> String {
 /// The releases of a kit that has passed its manifest check.
 pub fn read(kit: &Path) -> Result<Vec<Release>, String> {
     crate::manifest::verify(kit)?;
-    let text = std::fs::read_to_string(kit.join("CHANGELOG.md")).map_err(|e| format!("cannot read the kit's CHANGELOG.md: {e}"))?;
+    let text = std::fs::read_to_string(kit.join("CHANGELOG.md"))
+        .map_err(|e| format!("cannot read the kit's CHANGELOG.md: {e}"))?;
     Ok(parse(&text))
 }
 
@@ -153,7 +213,13 @@ mod tests {
         assert_eq!(r[0].version, "2.0.0");
         assert_eq!(r[0].date, "2026-12-10");
         assert_eq!(r[0].summary, "The studio now opens.");
-        assert_eq!(r[0].changes, vec!["The studio now opens. It works offline too. More words.".to_string(), "Second line.".to_string()]);
+        assert_eq!(
+            r[0].changes,
+            vec![
+                "The studio now opens. It works offline too. More words.".to_string(),
+                "Second line.".to_string()
+            ]
+        );
         assert_eq!(r[0].by_hand, vec!["Nothing.".to_string()]);
         assert!(r[0].nothing_by_hand && r[0].current && !r[0].rollback);
         assert_eq!(r[0].kind, "major");
@@ -173,7 +239,10 @@ mod tests {
     fn kinds_rules_and_rollback() {
         let t = "## 1.2.1, 2026-01-03\n\nWhat changed:\n- Fix for P-35 and W-3, not XP-1 or P-35 again.\n\nBy hand:\n- Copy a file. To roll back, restore it.\n\n## 1.2.0, 2026-01-02\n\nWhat changed:\n- New.\n\nBy hand:\n- Copy two files.\n\n## 1.1.0, 2026-01-01\n\nWhat changed:\n- Old.\n";
         let r = parse(t);
-        assert_eq!((r[0].kind.as_str(), r[1].kind.as_str(), r[2].kind.as_str()), ("patch", "minor", "first"));
+        assert_eq!(
+            (r[0].kind.as_str(), r[1].kind.as_str(), r[2].kind.as_str()),
+            ("patch", "minor", "first")
+        );
         assert_eq!(r[0].rules, vec!["P-35".to_string(), "W-3".to_string()]);
         assert!(r[0].rollback && !r[0].nothing_by_hand);
         assert!(!r[1].rollback && !r[1].nothing_by_hand);

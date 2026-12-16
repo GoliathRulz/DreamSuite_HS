@@ -1,6 +1,6 @@
 # The plan
 
-The approved design plan (Goliath, 2026-12-10, Tauri 2, free and open source) is a Claude Doc:
+The approved design plan is a Claude Doc:
 https://claude.ai/artifact/9X8r7gEja1q2RNLDsa7WUR. A PDF copy of the version approved on 2026-12-10 is kept in the
 project's shared files (`harness-studio/harness-studio-plan-2026-12-10.pdf`).
 
@@ -18,4 +18,4 @@ a full animated dashboard of the delivery line, agents, vault, workspace, learni
 | 3 | GitHub, Render, Resend, other hosts, kit add-ons | Empty folder to deployed on Render with a passing smoke test |
 | 4 | Amazing3D desktop | Picture set to audited Original, PC and Phone versions in the app |
 | 5 | Hardening, outside test, macOS and Linux, public release | Zero open high or critical findings |
-| 6 | Goliath's own harness moves onto the app, then D: and E: become one drive | Watch 7 days, side by side, switch, retire after 14 days |
+| 6 | The owner's own harness moves onto the app, then D: and E: become one drive | Watch 7 days, side by side, switch, retire after 14 days |

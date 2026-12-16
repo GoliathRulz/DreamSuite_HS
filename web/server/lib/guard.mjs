@@ -32,5 +32,15 @@ export function secretsIn(text) {
 // Throws a 400 with a plain sentence when the text holds something that looks like a secret.
 export function refuseSecrets(text, where) {
   const w = secretsIn(text);
-  if (w) throw Object.assign(new Error('This ' + where + ' looks like it holds ' + w + '. Take it out: keys stay in each PC\'s vault, never in the Admin.'), { status: 400 });
+  if (w)
+    throw Object.assign(
+      new Error(
+        'This ' +
+          where +
+          ' looks like it holds ' +
+          w +
+          ". Take it out: keys stay in each PC's vault, never in the Admin.",
+      ),
+      { status: 400 },
+    );
 }

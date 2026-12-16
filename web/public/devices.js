@@ -13,54 +13,162 @@
   const invoke = window.__TAURI__.core.invoke;
   let actions = [];
   let pairUntil = 0;
-  const STATE = { waiting: 'Waiting for your approval', approved: 'Approved, on its way', sent: 'Running on the device', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', expired: 'Ran out (24 hours)' };
+  const STATE = {
+    waiting: 'Waiting for your approval',
+    approved: 'Approved, on its way',
+    sent: 'Running on the device',
+    done: 'Done',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+    expired: 'Ran out (24 hours)',
+  };
   // Shows one sentence as the error, or hides it.
-  const err = (t) => { $('err').textContent = t || ''; $('err').hidden = !t; };
+  const err = (t) => {
+    $('err').textContent = t || '';
+    $('err').hidden = !t;
+  };
   // Makes an element with optional class and text.
-  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
   // A short "how long ago" for a time.
-  function ago(t) { if (!t) return 'never'; const s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000)); return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString(); }
+  function ago(t) {
+    if (!t) return 'never';
+    const s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
+    return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleString();
+  }
   // A 6-digit code box with a label.
-  function codeBox(label) { const l = el('label', null, label); const i = el('input'); i.inputMode = 'numeric'; i.autocomplete = 'one-time-code'; i.maxLength = 6; i.placeholder = '123456'; i.required = true; l.append(i); return { l, i }; }
+  function codeBox(label) {
+    const l = el('label', null, label);
+    const i = el('input');
+    i.inputMode = 'numeric';
+    i.autocomplete = 'one-time-code';
+    i.maxLength = 6;
+    i.placeholder = '123456';
+    i.required = true;
+    l.append(i);
+    return { l, i };
+  }
   // Runs a command that answers with the device list and redraws it, or shows its sentence.
-  async function act(cmd, args) { err(''); try { draw(await invoke(cmd, args)); } catch (x) { err(String(x)); } }
+  async function act(cmd, args) {
+    err('');
+    try {
+      draw(await invoke(cmd, args));
+    } catch (x) {
+      err(String(x));
+    }
+  }
   // One job row: its title, state and result; a waiting one gets the approve box and Cancel.
   function jobRow(d, j) {
     const li = el('li', 'job job--' + j.state);
     li.append(el('b', null, j.title), el('span', 'state', ' ' + (STATE[j.state] || j.state)));
     if (j.result) li.append(el('pre', 'result', j.result));
     if (j.state === 'waiting') {
-      const f = el('form', 'inline'); const c = codeBox('2FA Auth Code for ' + d.name); c.i.dataset.key = 'ap-' + j.id;
-      const go = el('button', null, 'Approve'); go.type = 'submit';
-      const no = el('button', 'ghost', 'Cancel'); no.type = 'button';
+      const f = el('form', 'inline');
+      const c = codeBox('2FA Auth Code for ' + d.name);
+      c.i.dataset.key = 'ap-' + j.id;
+      const go = el('button', null, 'Approve');
+      go.type = 'submit';
+      const no = el('button', 'ghost', 'Cancel');
+      no.type = 'button';
       no.addEventListener('click', () => act('web_job_cancel', { job: j.id }));
-      f.addEventListener('submit', (e) => { e.preventDefault(); const code = c.i.value.trim(); c.i.value = ''; act('web_job_approve', { job: j.id, code }); });
-      f.append(c.l, go, no); li.append(f);
-      if (!d.online) li.append(el('p', 'hint', d.name + ' is off. Approve once it shows a green light: the code is checked by that device.'));
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = c.i.value.trim();
+        c.i.value = '';
+        act('web_job_approve', { job: j.id, code });
+      });
+      f.append(c.l, go, no);
+      li.append(f);
+      if (!d.online)
+        li.append(
+          el('p', 'hint', d.name + ' is off. Approve once it shows a green light: the code is checked by that device.'),
+        );
     }
     return li;
   }
   // One device card: light, name, what it says it is doing, job asker, jobs, rename and unlink.
   function card(d) {
     const c = el('article', 'card dev');
-    const h = el('h3'); h.append(el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'), document.createTextNode(' ' + d.name)); c.append(h);
+    const h = el('h3');
+    h.append(
+      el('span', 'light ' + (d.online ? 'on' : 'off'), d.online ? 'On' : 'Off'),
+      document.createTextNode(' ' + d.name),
+    );
+    c.append(h);
     const i = d.info || {};
     h.append(window.Suite.vtag(d.version, d.vstate));
-    const bits = [i.mission ? 'Mission: ' + i.mission : 'No Mission open', i.os || '', i.vault ? 'vault open' : 'vault closed', i.locked ? 'screen locked' : '', i.busy || ''].filter(Boolean);
+    const bits = [
+      i.mission ? 'Mission: ' + i.mission : 'No Mission open',
+      i.os || '',
+      i.vault ? 'vault open' : 'vault closed',
+      i.locked ? 'screen locked' : '',
+      i.busy || '',
+    ].filter(Boolean);
     c.append(el('p', 'hint', bits.join(', ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
-    const f = el('form', 'inline'); const sel = el('select'); sel.setAttribute('aria-label', 'Job for ' + d.name); sel.dataset.key = 'ask-' + d.id;
-    for (const a of actions) { const o = el('option', null, a.title); o.value = a.id; sel.append(o); }
-    const ask = el('button', null, 'Ask ' + d.name); ask.type = 'submit';
-    f.addEventListener('submit', (e) => { e.preventDefault(); act('web_job_ask', { id: d.id, action: sel.value }); });
-    f.append(sel, ask); c.append(f);
-    if (d.jobs.length) { const ul = el('ul', 'jobs'); for (const j of d.jobs) ul.append(jobRow(d, j)); c.append(ul); }
-    const more = el('details'); more.dataset.key = 'more-' + d.id; more.append(el('summary', null, 'Rename or unlink'));
-    const rf = el('form', 'inline'); const rl = el('label', null, 'New name'); const ri = el('input'); ri.maxLength = 40; ri.value = d.name; ri.dataset.key = 'rn-' + d.id; rl.append(ri);
-    const rb = el('button', 'ghost', 'Rename'); rb.type = 'submit';
-    rf.addEventListener('submit', (e) => { e.preventDefault(); act('web_device_rename', { id: d.id, name: ri.value }); }); rf.append(rl, rb);
-    const uf = el('form', 'inline'); const uc = codeBox('2FA Auth Code to unlink ' + d.name); uc.i.dataset.key = 'ul-' + d.id; const ub = el('button', 'danger', 'Unlink ' + d.name); ub.type = 'submit';
-    uf.addEventListener('submit', (e) => { e.preventDefault(); const code = uc.i.value.trim(); uc.i.value = ''; act('web_device_unlink', { id: d.id, code }); }); uf.append(uc.l, ub);
-    more.append(rf, el('p', 'hint', 'Unlinking stops this device from reaching the Admin at once. Pair it again any time with a new code.'), uf);
+    const f = el('form', 'inline');
+    const sel = el('select');
+    sel.setAttribute('aria-label', 'Job for ' + d.name);
+    sel.dataset.key = 'ask-' + d.id;
+    for (const a of actions) {
+      const o = el('option', null, a.title);
+      o.value = a.id;
+      sel.append(o);
+    }
+    const ask = el('button', null, 'Ask ' + d.name);
+    ask.type = 'submit';
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      act('web_job_ask', { id: d.id, action: sel.value });
+    });
+    f.append(sel, ask);
+    c.append(f);
+    if (d.jobs.length) {
+      const ul = el('ul', 'jobs');
+      for (const j of d.jobs) ul.append(jobRow(d, j));
+      c.append(ul);
+    }
+    const more = el('details');
+    more.dataset.key = 'more-' + d.id;
+    more.append(el('summary', null, 'Rename or unlink'));
+    const rf = el('form', 'inline');
+    const rl = el('label', null, 'New name');
+    const ri = el('input');
+    ri.maxLength = 40;
+    ri.value = d.name;
+    ri.dataset.key = 'rn-' + d.id;
+    rl.append(ri);
+    const rb = el('button', 'ghost', 'Rename');
+    rb.type = 'submit';
+    rf.addEventListener('submit', (e) => {
+      e.preventDefault();
+      act('web_device_rename', { id: d.id, name: ri.value });
+    });
+    rf.append(rl, rb);
+    const uf = el('form', 'inline');
+    const uc = codeBox('2FA Auth Code to unlink ' + d.name);
+    uc.i.dataset.key = 'ul-' + d.id;
+    const ub = el('button', 'danger', 'Unlink ' + d.name);
+    ub.type = 'submit';
+    uf.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = uc.i.value.trim();
+      uc.i.value = '';
+      act('web_device_unlink', { id: d.id, code });
+    });
+    uf.append(uc.l, ub);
+    more.append(
+      rf,
+      el(
+        'p',
+        'hint',
+        'Unlinking stops this device from reaching the Admin at once. Pair it again any time with a new code.',
+      ),
+      uf,
+    );
     c.append(more);
     return c;
   }
@@ -69,17 +177,28 @@
   // The robot drops in about what changed since the last look: a device on, off or new, a job done or failed.
   function notice(v) {
     const now = { on: {}, jobs: {} };
-    for (const d of v.devices) { now.on[d.id] = d.online; for (const j of d.jobs) now.jobs[j.id] = [j.state, d.name, j.title]; }
+    for (const d of v.devices) {
+      now.on[d.id] = d.online;
+      for (const j of d.jobs) now.jobs[j.id] = [j.state, d.name, j.title];
+    }
     if (seen && window.Bot) {
       for (const d of v.devices) {
-        if (!(d.id in seen.on)) window.Bot.come('cheer', d.name + ' is linked. Welcome aboard.', { kind: 'link-' + d.id, always: true });
-        else if (d.online && !seen.on[d.id]) window.Bot.come('wave', d.name + ' is on and dialing in.', { kind: 'on-' + d.id });
-        else if (!d.online && seen.on[d.id]) window.Bot.come('idle', d.name + ' went quiet. Jobs for it wait.', { kind: 'off-' + d.id });
+        if (!(d.id in seen.on))
+          window.Bot.come('cheer', d.name + ' is linked. Welcome aboard.', { kind: 'link-' + d.id, always: true });
+        else if (d.online && !seen.on[d.id])
+          window.Bot.come('wave', d.name + ' is on and dialing in.', { kind: 'on-' + d.id });
+        else if (!d.online && seen.on[d.id])
+          window.Bot.come('idle', d.name + ' went quiet. Jobs for it wait.', { kind: 'off-' + d.id });
       }
       for (const [id, [st, dn, title]] of Object.entries(now.jobs)) {
         const was = seen.jobs[id] && seen.jobs[id][0];
-        if (was && was !== st && st === 'done') window.Bot.come('cheer', 'Done on ' + dn + ': ' + title + '.', { kind: 'job-' + id, always: true });
-        if (was && was !== st && st === 'failed') window.Bot.come('wrench', 'That did not work on ' + dn + ': ' + title + '. The card says why.', { kind: 'job-' + id, always: true });
+        if (was && was !== st && st === 'done')
+          window.Bot.come('cheer', 'Done on ' + dn + ': ' + title + '.', { kind: 'job-' + id, always: true });
+        if (was && was !== st && st === 'failed')
+          window.Bot.come('wrench', 'That did not work on ' + dn + ': ' + title + '. The card says why.', {
+            kind: 'job-' + id,
+            always: true,
+          });
       }
     }
     seen = now;
@@ -91,8 +210,14 @@
     actions = v.actions || actions;
     // Keeps what the person opened or typed across the 5-second redraw: open "Rename or unlink" panels, typed codes,
     // a picked job and the element that had the focus.
-    const keep = {}; const open = new Set(); const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
-    for (const x of $('list').querySelectorAll('[data-key]')) { if (x.tagName === 'DETAILS') { if (x.open) open.add(x.dataset.key); } else keep[x.dataset.key] = x.value; }
+    const keep = {};
+    const open = new Set();
+    const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
+    for (const x of $('list').querySelectorAll('[data-key]')) {
+      if (x.tagName === 'DETAILS') {
+        if (x.open) open.add(x.dataset.key);
+      } else keep[x.dataset.key] = x.value;
+    }
     $('list').replaceChildren(...v.devices.map(card));
     for (const x of $('list').querySelectorAll('[data-key]')) {
       if (x.tagName === 'DETAILS') x.open = open.has(x.dataset.key);
@@ -105,38 +230,70 @@
   async function refresh() {
     const a = document.activeElement;
     if (a && /^(INPUT|SELECT)$/.test(a.tagName) && $('list').contains(a)) return;
-    try { draw(await window.DS_WEB.poll('web_devices')); } catch (x) { err(String(x)); }
+    try {
+      draw(await window.DS_WEB.poll('web_devices'));
+    } catch (x) {
+      err(String(x));
+    }
   }
   $('f-pair').addEventListener('submit', async (e) => {
-    e.preventDefault(); err('');
-    const code = $('pair-code').value.trim(); $('pair-code').value = '';
+    e.preventDefault();
+    err('');
+    const code = $('pair-code').value.trim();
+    $('pair-code').value = '';
     try {
       const r = await invoke('web_pair_make', { code });
-      $('pair-show').textContent = r.code; $('pair-addr').textContent = r.address; $('pair-out').hidden = false;
+      $('pair-show').textContent = r.code;
+      $('pair-addr').textContent = r.address;
+      $('pair-out').hidden = false;
       pairUntil = Date.now() + r.minutes * 60000;
-    } catch (x) { err(String(x)); }
+    } catch (x) {
+      err(String(x));
+    }
   });
   // Counts the pairing code down and hides it when it runs out.
   setInterval(() => {
     if (!pairUntil) return;
     const s = Math.round((pairUntil - Date.now()) / 1000);
-    if (s <= 0) { pairUntil = 0; $('pair-out').hidden = true; return; }
+    if (s <= 0) {
+      pairUntil = 0;
+      $('pair-out').hidden = true;
+      return;
+    }
     $('pair-left').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
   }, 1000);
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('devices'));
   // The first time there is no device yet, the robot explains how to add one (once; the "?" is the Walk button).
   function firstGuide(v) {
     if (v.devices.length || !window.Bot || window.Bot.seen('web-add-device')) return;
-    window.Bot.guide('web-add-device', { title: 'Add your first device', pose: 'wave',
+    window.Bot.guide('web-add-device', {
+      title: 'Add your first device',
+      pose: 'wave',
       what: 'A device is a PC, laptop or Tower running DreamSuite. Linking it lets you see it here and ask it for jobs.',
-      why: 'Your PCs keep their keys and do the work. This Admin only asks; you approve each job with that device\'s own 2FA Auth Code.',
-      steps: ['Type your web 2FA Auth Code below and press Make a pairing code.', 'On the PC, open DreamSuite, then Admin, then Several devices, one Admin.', 'Type this address, a name, the pairing code and that PC\'s own 2FA Auth Code. Press Link this device.'],
-      done: 'Got it' });
+      why: "Your PCs keep their keys and do the work. This Admin only asks; you approve each job with that device's own 2FA Auth Code.",
+      steps: [
+        'Type your web 2FA Auth Code below and press Make a pairing code.',
+        'On the PC, open DreamSuite, then Admin, then Several devices, one Admin.',
+        "Type this address, a name, the pairing code and that PC's own 2FA Auth Code. Press Link this device.",
+      ],
+      done: 'Got it',
+    });
   }
-  window.Suite.who.then(async (w) => {
-    if (!window.Suite.can(w, 'devices_own')) { $('member').hidden = false; return; }
-    $('owner').hidden = false;
-    try { const v = await invoke('web_devices'); draw(v); firstGuide(v); } catch (x) { err(String(x)); }
-    setInterval(refresh, 5000);
-  }).catch((x) => err(String(x)));
+  window.Suite.who
+    .then(async (w) => {
+      if (!window.Suite.can(w, 'devices_own')) {
+        $('member').hidden = false;
+        return;
+      }
+      $('owner').hidden = false;
+      try {
+        const v = await invoke('web_devices');
+        draw(v);
+        firstGuide(v);
+      } catch (x) {
+        err(String(x));
+      }
+      setInterval(refresh, 5000);
+    })
+    .catch((x) => err(String(x)));
 })();

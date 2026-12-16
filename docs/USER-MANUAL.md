@@ -266,7 +266,7 @@ Every release of the app comes with a briefing (docs/briefings/ in the repositor
 release's GitHub page. Each has a codename and six parts: **Mission summary**, **New systems online**, **Systems
 changed** (what works differently from earlier releases), **Flight checks** (how it was validated), **Quality control
 sign-off** (in plain business terms, including what is still unproven) and **Known hazards**. The release build refuses
-to publish without a briefing that follows the newest release (docs/CODE-STANDARD.md section 4).
+to publish without a briefing that follows the newest release (docs/CODE-STANDARD.md section 10).
 
 ### Gate health
 

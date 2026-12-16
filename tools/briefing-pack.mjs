@@ -1,25 +1,40 @@
-// Release briefings (docs/CODE-STANDARD.md section 4; Goliath, 2026-12-13: every release fully documented, with what
-// changed from earlier releases, how it was validated and how it was quality checked, shown in "Mission Briefing").
+// Release briefings (docs/CODE-STANDARD.md section 10).
 // Flow: read every docs/briefings/*.md, check its header and its six sections, then either write ui/briefings.js (the
 // page's copy, --write), compare it with the written copy (--check, run by npm test), or, before a release, refuse
 // unless next.md follows the newest release's commit (--release <sha>).
-// Works with: docs/briefings/ (the source), ui/briefings.js (what the Mission Briefing screen reads), package.json
-// (npm test), .github/workflows/build.yml (the release gate), ui/brief.js (draws them).
+// Works with: docs/briefings/ (the source), ui/briefings.js (what the Mission Briefing screen reads), package.json (npm
+// test), .github/workflows/build.yml (the release gate), ui/brief.js (draws them).
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Where the briefings are read from and the file they are packed into.
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const DIR = path.join(ROOT, 'docs', 'briefings');
 const OUT = path.join(ROOT, 'ui', 'briefings.js');
-export const SECTIONS = ['Summary', "What's new", 'Changes to earlier features', 'How it was validated', 'Quality check', 'Known issues'];
+export const SECTIONS = [
+  'Summary',
+  "What's new",
+  'Changes to earlier features',
+  'How it was validated',
+  'Quality check',
+  'Known issues',
+];
 
 // Reads one briefing file into { file, version, date, codename, base, sections }, or throws with what is wrong.
 export function parse(file, text) {
   const m = text.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!m) throw new Error(`${file}: must start with a --- header --- block`);
-  const head = Object.fromEntries(m[1].split('\n').map((l) => l.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map((x) => [x[1], x[2].trim()]));
-  for (const k of ['version', 'date', 'codename', 'base']) if (!head[k]) throw new Error(`${file}: header needs "${k}:"`);
-  if (!/^[0-9a-f]{40}$/.test(head.base)) throw new Error(`${file}: base must be the full 40-character commit of the release it follows`);
+  const head = Object.fromEntries(
+    m[1]
+      .split('\n')
+      .map((l) => l.match(/^(\w+):\s*(.*)$/))
+      .filter(Boolean)
+      .map((x) => [x[1], x[2].trim()]),
+  );
+  for (const k of ['version', 'date', 'codename', 'base'])
+    if (!head[k]) throw new Error(`${file}: header needs "${k}:"`);
+  if (!/^[0-9a-f]{40}$/.test(head.base))
+    throw new Error(`${file}: base must be the full 40-character commit of the release it follows`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(head.date)) throw new Error(`${file}: date must be YYYY-MM-DD`);
   const want = file === 'next.md' ? 'next' : file.replace(/^v|\.md$/g, '');
   if (head.version !== want) throw new Error(`${file}: version must be "${want}"`);
@@ -27,14 +42,22 @@ export function parse(file, text) {
   let cur = null;
   for (const line of m[2].split('\n')) {
     const h = line.match(/^## (.+)$/);
-    if (h) { cur = h[1].trim(); sections[cur] = []; continue; }
+    if (h) {
+      cur = h[1].trim();
+      sections[cur] = [];
+      continue;
+    }
     if (cur) sections[cur].push(line);
   }
   const names = Object.keys(sections);
-  if (names.join('|') !== SECTIONS.join('|')) throw new Error(`${file}: sections must be, in order: ${SECTIONS.join(', ')} (found: ${names.join(', ') || 'none'})`);
+  if (names.join('|') !== SECTIONS.join('|'))
+    throw new Error(
+      `${file}: sections must be, in order: ${SECTIONS.join(', ')} (found: ${names.join(', ') || 'none'})`,
+    );
   for (const s of SECTIONS) {
     const body = sections[s].join('\n').trim();
-    if (body.split(/\s+/).filter(Boolean).length < 2) throw new Error(`${file}: "${s}" is empty (write "None" or "None known" when there is nothing)`);
+    if (body.split(/\s+/).filter(Boolean).length < 2)
+      throw new Error(`${file}: "${s}" is empty (write "None" or "None known" when there is nothing)`);
     sections[s] = body;
   }
   if (/[–—]/.test(text)) throw new Error(`${file}: no em dash or en dash`);
@@ -45,15 +68,24 @@ export function parse(file, text) {
 export function all() {
   const files = fs.readdirSync(DIR).filter((f) => f === 'next.md' || /^v\d+\.\d+\.\d+\.md$/.test(f));
   const num = (f) => (f === 'next.md' ? [Infinity] : f.slice(1, -3).split('.').map(Number));
-  files.sort((a, b) => { const x = num(a); const y = num(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0); return 0; });
+  files.sort((a, b) => {
+    const x = num(a);
+    const y = num(b);
+    for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+    return 0;
+  });
   return files.map((f) => parse(f, fs.readFileSync(path.join(DIR, f), 'utf8')));
 }
 
 // The page's copy, as a plain data script (no code runs from it beyond the assignment).
 function pack(list) {
-  return '// Generated by tools/briefing-pack.mjs --write from docs/briefings/. Do not edit by hand.\n'
-    + '// Flow: loaded by index.html before brief.js. Works with: ui/brief.js (the Mission Briefing screen).\n'
-    + 'window.DS_BRIEFINGS = ' + JSON.stringify(list, null, 1) + ';\n';
+  return (
+    '// Generated by tools/briefing-pack.mjs --write from docs/briefings/. Do not edit by hand.\n' +
+    '// Flow: loaded by index.html before brief.js. Works with: ui/brief.js (the Mission Briefing screen).\n' +
+    'window.DS_BRIEFINGS = ' +
+    JSON.stringify(list, null, 1) +
+    ';\n'
+  );
 }
 
 // Runs the mode the command line asks for and exits 1 with the reason on any fault.
@@ -61,17 +93,26 @@ function main() {
   const args = process.argv.slice(2);
   try {
     const list = all();
-    if (args[0] === '--write') { fs.writeFileSync(OUT, pack(list)); console.log(`${list.length} briefings in ui/briefings.js`); return; }
+    if (args[0] === '--write') {
+      fs.writeFileSync(OUT, pack(list));
+      console.log(`${list.length} briefings in ui/briefings.js`);
+      return;
+    }
     if (args[0] === '--release') {
       const base = (args[1] || '').trim();
       const next = list.find((b) => b.version === 'next');
-      if (!next) throw new Error('no docs/briefings/next.md: a release needs its briefing (docs/CODE-STANDARD.md section 4)');
-      if (next.base !== base) throw new Error(`next.md follows ${next.base.slice(0, 7)}, but the newest release is ${base.slice(0, 7)}: write this release's briefing`);
+      if (!next)
+        throw new Error('no docs/briefings/next.md: a release needs its briefing (docs/CODE-STANDARD.md section 10)');
+      if (next.base !== base)
+        throw new Error(
+          `next.md follows ${next.base.slice(0, 7)}, but the newest release is ${base.slice(0, 7)}: write this release's briefing`,
+        );
       console.log(`briefing "${next.codename}" is ready for this release`);
       return;
     }
     const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-    if (have !== pack(list)) throw new Error('ui/briefings.js is out of date: run node tools/briefing-pack.mjs --write');
+    if (have !== pack(list))
+      throw new Error('ui/briefings.js is out of date: run node tools/briefing-pack.mjs --write');
     console.log(`${list.length} briefings checked`);
   } catch (e) {
     console.error(String(e.message || e));

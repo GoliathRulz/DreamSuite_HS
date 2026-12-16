@@ -1,7 +1,36 @@
 /* The page around the game: a dark sky, the canvas centred and scaled to fit any screen. */
-body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 20%, #2a1a6a, #0c0828 70%); color: #f3efff; font: 15px/1.5 system-ui, sans-serif; }
-main { max-width: 520px; margin: 0 auto; padding: 16px; text-align: center; }
-h1 { margin: 8px 0 4px; letter-spacing: .08em; text-transform: uppercase; }
-.how { margin: 0 0 12px; color: #c9c2ea; }
-canvas { width: 100%; max-width: 480px; height: auto; border-radius: 14px; border: 1px solid #8ff0e4; touch-action: none; }
-#score { font-variant-numeric: tabular-nums; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 20%, #2a1a6a, #0c0828 70%);
+  color: #f3efff;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 16px;
+  text-align: center;
+}
+h1 {
+  margin: 8px 0 4px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.how {
+  margin: 0 0 12px;
+  color: #c9c2ea;
+}
+canvas {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid #8ff0e4;
+  touch-action: none;
+}
+#score {
+  font-variant-numeric: tabular-nums;
+}

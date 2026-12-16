@@ -12,23 +12,34 @@ use napi_derive::napi;
 use std::path::PathBuf;
 
 /// Turns a core error (a plain sentence) into a JavaScript error with the same words.
-fn js(e: String) -> Error { Error::new(Status::GenericFailure, e) }
+fn js(e: String) -> Error {
+    Error::new(Status::GenericFailure, e)
+}
 
 /// Turns anything the core can serialize into a plain JavaScript value.
-fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> { serde_json::to_value(v).map_err(|e| js(e.to_string())) }
+fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> {
+    serde_json::to_value(v).map_err(|e| js(e.to_string()))
+}
 
 /// The core's version, the same as the desktop app's.
 #[napi]
-pub fn core_version() -> String { env!("CARGO_PKG_VERSION").to_string() }
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
 
 /// Checks a new passphrase by the desktop rules (12 to 256 keyboard characters); the error says what is wrong.
 #[napi]
-pub fn pass_ok(pass: String) -> Result<()> { vault::pass_ok(&pass).map_err(js) }
+pub fn pass_ok(pass: String) -> Result<()> {
+    vault::pass_ok(&pass).map_err(js)
+}
 
 /// The platform's stack catalogue, id and name, as on desktop.
 #[napi]
 pub fn catalogue() -> Result<serde_json::Value> {
-    val(&stack::CATALOGUE.iter().map(|(id, name)| serde_json::json!({ "id": id, "name": name })).collect::<Vec<_>>())
+    val(&stack::CATALOGUE
+        .iter()
+        .map(|(id, name)| serde_json::json!({ "id": id, "name": name }))
+        .collect::<Vec<_>>())
 }
 
 /// The Harness Kit the server ships (its kit folder, chosen by the server): version and source commit, after the
@@ -52,56 +63,86 @@ pub fn missions_list(root: String, current: Option<String>) -> Result<serde_json
 /// It opens only with the passphrase and a 2FA Auth Code, holds keys only in memory while open, and waits after
 /// wrong tries (the wait is kept beside the vault, so a restart does not reset it).
 #[napi]
-pub struct Vault { inner: vault::Vault }
+pub struct Vault {
+    inner: vault::Vault,
+}
 
 #[napi]
 impl Vault {
     /// A vault handle for one file; nothing is read or made until a method asks.
     #[napi(constructor)]
-    pub fn new(path: String) -> Self { Self { inner: vault::Vault::new(PathBuf::from(path)) } }
+    pub fn new(path: String) -> Self {
+        Self {
+            inner: vault::Vault::new(PathBuf::from(path)),
+        }
+    }
 
-    /// Whether the vault exists and is open, its key names (never values), the wait after wrong tries and recovery codes left.
+    /// Whether the vault exists and is open, its key names (never values), the wait after wrong tries and recovery
+    /// codes left.
     #[napi]
-    pub fn status(&mut self) -> Result<serde_json::Value> { val(&self.inner.status()) }
+    pub fn status(&mut self) -> Result<serde_json::Value> {
+        val(&self.inner.status())
+    }
 
     /// Makes a new vault: returns the authenticator secret, its QR modules and the recovery codes, shown once.
     #[napi]
-    pub fn create(&mut self, pass: String, account: String) -> Result<serde_json::Value> { val(&self.inner.create(&pass, &account).map_err(js)?) }
+    pub fn create(&mut self, pass: String, account: String) -> Result<serde_json::Value> {
+        val(&self.inner.create(&pass, &account).map_err(js)?)
+    }
 
     /// Confirms a new vault with the first code from the authenticator.
     #[napi]
-    pub fn confirm(&mut self, code: String) -> Result<()> { self.inner.confirm(&code).map_err(js) }
+    pub fn confirm(&mut self, code: String) -> Result<()> {
+        self.inner.confirm(&code).map_err(js)
+    }
 
     /// Opens the vault with the passphrase and a fresh 2FA Auth Code.
     #[napi]
-    pub fn unlock(&mut self, pass: String, code: String) -> Result<()> { self.inner.unlock(&pass, &code).map_err(js) }
+    pub fn unlock(&mut self, pass: String, code: String) -> Result<()> {
+        self.inner.unlock(&pass, &code).map_err(js)
+    }
 
     /// Closes the vault: every key leaves memory.
     #[napi]
-    pub fn lock(&mut self) { self.inner.lock(); }
+    pub fn lock(&mut self) {
+        self.inner.lock();
+    }
 
     /// Checks a fresh 2FA Auth Code for one named step (logged by name, never the code).
     #[napi]
-    pub fn step_up(&mut self, code: String, what: String) -> Result<()> { self.inner.step_up_as(&code, &what).map_err(js) }
+    pub fn step_up(&mut self, code: String, what: String) -> Result<()> {
+        self.inner.step_up_as(&code, &what).map_err(js)
+    }
 
     /// Saves or replaces one key with a fresh code; the value never comes back out through this add-on.
     #[napi]
-    pub fn set(&mut self, name: String, value: String, code: String) -> Result<()> { self.inner.set(&name, &value, &code).map_err(js) }
+    pub fn set(&mut self, name: String, value: String, code: String) -> Result<()> {
+        self.inner.set(&name, &value, &code).map_err(js)
+    }
 
     /// Removes one key with a fresh code.
     #[napi]
-    pub fn remove(&mut self, name: String, code: String) -> Result<()> { self.inner.remove(&name, &code).map_err(js) }
+    pub fn remove(&mut self, name: String, code: String) -> Result<()> {
+        self.inner.remove(&name, &code).map_err(js)
+    }
 
     /// A lost authenticator: the passphrase and one unused recovery code start a new authenticator set-up (new secret,
-    /// new recovery codes, shown once); `confirm` with a code from the new app writes it. The old secret stops working then.
+    /// new recovery codes, shown once); `confirm` with a code from the new app writes it. The old secret stops working
+    /// then.
     #[napi]
-    pub fn reenrol(&mut self, pass: String, recovery: String, account: String) -> Result<serde_json::Value> { val(&self.inner.reenrol(&pass, &recovery, &account).map_err(js)?) }
+    pub fn reenrol(&mut self, pass: String, recovery: String, account: String) -> Result<serde_json::Value> {
+        val(&self.inner.reenrol(&pass, &recovery, &account).map_err(js)?)
+    }
 
     /// New recovery codes for the open vault, with a fresh code; the old ones stop working. Shown once.
     #[napi]
-    pub fn new_recovery(&mut self, code: String) -> Result<Vec<String>> { self.inner.new_recovery(&code).map_err(js) }
+    pub fn new_recovery(&mut self, code: String) -> Result<Vec<String>> {
+        self.inner.new_recovery(&code).map_err(js)
+    }
 
     /// Changes the passphrase of the open vault, with the old passphrase and a fresh code.
     #[napi]
-    pub fn change_pass(&mut self, old: String, new: String, code: String) -> Result<()> { self.inner.change_pass(&old, &new, &code).map_err(js) }
+    pub fn change_pass(&mut self, old: String, new: String, code: String) -> Result<()> {
+        self.inner.change_pass(&old, &new, &code).map_err(js)
+    }
 }

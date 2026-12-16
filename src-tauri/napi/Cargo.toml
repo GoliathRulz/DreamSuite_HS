@@ -1,9 +1,9 @@
 # The DreamSuite core as a Node.js add-on (NAPI-RS 3) for the web edition's server (web/server): the same Rust core
-# the desktop app runs, so every check is written and audited once (web edition plan, Goliath's pick 2026-12-14).
+# the desktop app runs, so every check is written and audited once (web edition plan, the owner's pick 2026-12-14).
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-napi"
-version = "1.4.1"
+version = "1.4.2"
 description = "DreamSuite Harness Studio core for the web edition: a Node.js add-on over dreamsuite-core"
 edition = "2021"
 rust-version = "1.95"

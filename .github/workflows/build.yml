@@ -37,8 +37,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
         with:
           node-version: 22
-      # A release needs its briefing first (docs/CODE-STANDARD.md section 4; Goliath, 2026-12-13): docs/briefings/next.md
-      # must follow the newest release's commit, so no release goes out undocumented and no briefing is used twice.
+      # A release needs its briefing first (docs/CODE-STANDARD.md section 4): docs/briefings/next.md must follow the
+      # newest release's commit, so no release goes out undocumented and no briefing is used twice.
       - name: Release briefing
         if: ${{ inputs.release }}
         shell: bash
@@ -73,10 +73,9 @@ jobs:
       # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
       # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
       - run: cargo test --workspace --manifest-path src-tauri/Cargo.toml
-      # Every build gets its own version, major.minor.<run number>, so the installer replaces an older install instead of
-      # stopping at "already installed" (Goliath, 2026-12-11: a same-version reinstall left the old app in place). A
-      # named release (the version input, such as 1.0.0 for "Go live with v1", Goliath 2026-12-15) uses that version; it
-      # must keep the file's major.minor, so every numbered build after it (run numbers are above 0) sorts newer.
+      # Every build gets its own version, major.minor.<run number>, so the installer replaces an older install instead
+      # of stopping at "already installed". A named release uses that version; it must keep the file's major.minor, so
+      # every numbered build after it (run numbers are above 0) sorts newer.
       - name: Number this build
         shell: bash
         env:
@@ -96,10 +95,9 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe.sig
           retention-days: 3
 
-  # Publishes the installer as the Latest release so the link stays put (Goliath, 2026-12-11: releases approved; "remove the
-  # old links after it has been replaced by 2 releases"). Only this job can write, and only releases: it keeps the
-  # newest two of its own (releases tagged v<major>.<minor>.<run>) and deletes older ones with their tags. Nothing else is
-  # touched.
+  # Publishes the installer as the Latest release so the link stays put. Only this job can write, and only releases: it
+  # keeps the newest two of its own (releases tagged v<major>.<minor>.<run>) and deletes older ones with their tags.
+  # Nothing else is touched.
   release:
     needs: windows
     if: ${{ inputs.release }}
@@ -155,8 +153,8 @@ jobs:
             echo
             echo "Named releases are kept; only the newest two numbered test builds are kept."
           } > notes.md
-          # Marked Latest (Goliath, 2026-12-14: the README always links the newest install), so the fixed address
-          # /releases/latest opens it; the updater feed below stays a prerelease and is never Latest.
+          # Marked Latest, so the fixed address /releases/latest opens it; the updater feed below stays a prerelease and
+          # is never Latest.
           gh release create "$tag" "$asset" "${asset}.sig" --latest --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (${kind})" --notes-file notes.md
           # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
@@ -169,10 +167,10 @@ jobs:
           fi
           gh release upload updater out/latest.json --clobber
 
-  # Keeps the releases page short (Goliath, 2026-12-15: "We should only be keeping the latest (beta) and the prior stable
-  # one"): after a release, or when started with prune alone, it keeps the newest two vX.Y.Z releases and deletes every
-  # older one. The updater feed release is never touched. A numbered test build loses its tag too; a named release
-  # keeps its tag, so its source stays reachable for a roll back (docs/SELF-HOSTING.md). Only this job deletes.
+  # Keeps the releases page short: after a release, or when started with prune alone, it keeps the newest two vX.Y.Z
+  # releases and deletes every older one. The updater feed release is never touched. A numbered test build loses its tag
+  # too; a named release keeps its tag, so its source stays reachable for a roll back (docs/SELF-HOSTING.md). Only this
+  # job deletes.
   prune:
     needs: release
     if: ${{ !cancelled() && (inputs.prune || needs.release.result == 'success') }}

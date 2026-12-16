@@ -1,0 +1,979 @@
+/* The window's styles, part 5 of 8 (after app-guides.css): how a Mission runs locally, agent key handoff and Agent
+   keys, the flow log, Mission Control, the security badges and the Settings columns. */
+/* "How will you run it locally?" on Setup */
+.local {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(8, 5, 30, 0.35);
+  border: 1px solid var(--edge);
+}
+.local h3 {
+  margin: 0 0 4px;
+}
+.local__picks {
+  border: 0;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.local__pick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(18, 12, 56, 0.6);
+  cursor: pointer;
+}
+.local__pick:has(input:checked) {
+  border-color: var(--teal);
+  box-shadow:
+    0 0 0 1px var(--teal),
+    0 0 18px rgba(143, 240, 228, 0.2);
+}
+.local__pick input {
+  margin-top: 3px;
+  accent-color: #8ff0e4;
+}
+.local__pick small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.local__rec {
+  font-style: normal;
+  font-size: 13px;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(123, 232, 180, 0.15);
+  color: var(--good);
+}
+.local__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.local__go label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.local__go input {
+  width: 120px;
+  font: inherit;
+  color: var(--ink);
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.local__now {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.local__now small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.sec-rb__h {
+  margin: 16px 0 4px;
+}
+.sec-rb {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sec-rb li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(8, 5, 30, 0.35);
+}
+.sec-rb button {
+  margin: 0 0 0 auto;
+}
+
+/* Agent key handoff: the confirm card and Security, Agent keys */
+.keyask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 5, 30, 0.72);
+  backdrop-filter: blur(6px);
+}
+.keyask[hidden] {
+  display: none;
+}
+.keyask__card {
+  width: min(460px, calc(100vw - 40px));
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  padding: 26px 26px 20px;
+  border-radius: 22px;
+  background: rgba(22, 14, 70, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 20px 60px rgba(5, 3, 25, 0.6);
+}
+.keyask__card p {
+  margin: 0;
+}
+.keyask__card label {
+  width: 100%;
+  text-align: left;
+}
+.keyask__session {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.keyask__go {
+  display: flex;
+  gap: 10px;
+}
+.keys-cmd {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.connect {
+  width: min(760px, 94vw);
+}
+.connect__steps {
+  margin: 12px 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 12px;
+  line-height: 1.5;
+}
+.connect__code {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 0;
+}
+.connect__code pre {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-size: 13px;
+}
+.vault__how {
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 5, 30, 0.45);
+  border: 1px solid var(--edge);
+}
+.vault__how ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  line-height: 1.45;
+}
+.vault__codes {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 6px 18px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 14px;
+  margin: 8px 0;
+  user-select: all;
+}
+.vault__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.vault__or {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.keys-mail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.keys-mail label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.keys-mail input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-width: 200px;
+}
+/* Security, Agent keys: each setting is its own
+   block under a ruled heading, its words full width, its switch on one line, then the code box and Save. */
+#sec-p-keys > .sec-rb__h {
+  margin: 24px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+}
+#sec-p-keys .keys-mail {
+  row-gap: 12px;
+}
+#sec-p-keys .keys-mail > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+#sec-p-keys .keys-mail > label.switch {
+  display: inline-flex;
+  margin: 0;
+  align-self: end;
+}
+#sec-p-keys .keys-mail label.switch input {
+  min-width: 0;
+  padding: 0;
+}
+#sec-p-keys .keys-mail > .sub {
+  flex: 1 1 100%;
+}
+#sec-p-keys .keys-mail > .sub:empty {
+  display: none;
+}
+#sec-p-keys > .procs {
+  margin: 6px 0 10px;
+}
+.keyask__go button {
+  min-width: 130px;
+  border-radius: 999px;
+}
+button.bad {
+  color: #fff;
+  background: #b3324a;
+  border: 1px solid #e86a7e;
+  border-radius: 999px;
+  padding: 8px 18px;
+  cursor: pointer;
+}
+button.bad:hover {
+  background: #c93c56;
+}
+label.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+details.vault__set {
+  margin-top: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+details.vault__set summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#v-add select {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(8, 5, 30, 0.6);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  font: inherit;
+}
+#connect-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#connect-tabs [role='tab'] {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+#connect-tabs [role='tab'][aria-selected='true'] {
+  background: var(--teal);
+  color: #10082c;
+  font-weight: 600;
+}
+.agents {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.agent {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(8, 5, 30, 0.45);
+  border: 1px solid var(--edge);
+}
+.agent__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #8a86a0;
+  box-shadow: 0 0 0 3px rgba(138, 134, 160, 0.2);
+}
+.agent__dot[data-s='on'] {
+  background: #3fd08a;
+  box-shadow: 0 0 10px #3fd08a;
+}
+.agent__dot[data-s='bad'] {
+  background: #e8586e;
+  box-shadow: 0 0 10px #e8586e;
+}
+.agent__dot[data-s='wait'] {
+  background: #f2b544;
+  box-shadow: 0 0 10px #f2b544;
+}
+.ag-proof__line {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  user-select: all;
+}
+.agent__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.agent__btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.agent__btns button {
+  margin: 0;
+}
+.agent__said {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.agent__said[data-ok='1'] {
+  color: #3fd08a;
+}
+.agent__said[data-ok='0'] {
+  color: #ff8a9a;
+}
+.agents__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+@media (max-width: 640px) {
+  .agent {
+    grid-template-columns: auto 1fr;
+  }
+  .agent__btns {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+.agents__go label {
+  display: grid;
+  gap: 4px;
+}
+.agents__go input {
+  width: 160px;
+}
+.agflow {
+  width: min(640px, 94vw);
+}
+.agflow__row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 8px 0;
+}
+.agflow__bot {
+  flex: 0 0 auto;
+}
+.agflow__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  flex: 1;
+}
+.agflow__steps li {
+  position: relative;
+  padding-left: 28px;
+  line-height: 1.4;
+}
+.agflow__steps li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--edge);
+}
+.agflow__steps li[data-s='work']::before {
+  border-color: var(--teal);
+  border-right-color: transparent;
+  animation: agspin 0.8s linear infinite;
+}
+.agflow__steps li[data-s='ok']::before {
+  background: #3fd08a;
+  border-color: #3fd08a;
+}
+.agflow__steps li[data-s='bad']::before {
+  background: #e8586e;
+  border-color: #e8586e;
+}
+.agflow__steps li[data-s='bad'] {
+  color: #ff8a9a;
+}
+.agflow__steps li[data-s='skip'] {
+  opacity: 0.5;
+}
+@keyframes agspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agflow__steps li[data-s='work']::before {
+    animation: none;
+    border-right-color: var(--teal);
+  }
+}
+.shields {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding: 0;
+}
+.shield {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #bff3e0;
+  background: linear-gradient(135deg, rgba(47, 168, 200, 0.22), rgba(63, 208, 138, 0.18));
+  border: 1px solid rgba(63, 208, 138, 0.45);
+  cursor: default;
+}
+.shield svg {
+  width: 18px;
+  height: 18px;
+  color: #3fd08a;
+}
+.shield svg .fill {
+  fill: rgba(63, 208, 138, 0.25);
+}
+.shields--vault {
+  margin: 4px 0 10px;
+}
+.shields--vault .shield {
+  font-size: 12px;
+  padding: 4px 10px 4px 6px;
+}
+
+/* The Flow log on Gate health (kit P-42) */
+.flow-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.flow-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid #9a86f5;
+}
+.flow-row--fixed {
+  border-left-color: #2fa8c8;
+}
+.flow-row--reopened,
+.flow-row--open {
+  border-left-color: #e86a7e;
+}
+.flow-state {
+  font-weight: 600;
+  grid-row: span 2;
+}
+.flow-note {
+  grid-column: 2;
+  opacity: 0.8;
+  font-size: 0.92em;
+}
+.flow-none {
+  opacity: 0.8;
+}
+/* MISSION CONTROL (Home): a lane and ship per change in flight, converging on the main build. */
+.mc__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mc__head h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mc__more {
+  margin-left: auto;
+}
+/* A space scene behind it, dimmed in the middle so the ships and words read. */
+.mc__scene {
+  position: relative;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(143, 200, 255, 0.18);
+  background:
+    linear-gradient(180deg, rgba(8, 6, 28, 0.25), rgba(8, 6, 28, 0.45) 50%, rgba(8, 6, 28, 0.25)),
+    url('mc/space.webp') center / cover no-repeat,
+    #0a0820;
+}
+.mc__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mc__sep {
+  stroke: rgba(170, 215, 255, 0.32);
+  stroke-width: 1;
+}
+.mc__gate image {
+  filter: drop-shadow(0 0 6px rgba(143, 240, 228, 0.45));
+}
+.mc__gate--before {
+  opacity: 0.6;
+}
+.mc__stage {
+  fill: #dfe6ff;
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: rgba(8, 6, 28, 0.85);
+  stroke-width: 3px;
+}
+.mc__lane {
+  fill: none;
+  stroke: rgba(143, 240, 228, 0.55);
+  stroke-width: 2;
+  stroke-dasharray: 6 8;
+  animation: mc-flow 1.6s linear infinite;
+}
+.mc__lane--red {
+  stroke: rgba(232, 106, 126, 0.8);
+}
+@keyframes mc-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.mc__lane--deep {
+  stroke: rgba(154, 134, 245, 0.55);
+}
+.mc__planet {
+  fill: #2a1f5c;
+  stroke: rgba(154, 134, 245, 0.7);
+  stroke-width: 1.5;
+}
+.mc__ring {
+  fill: none;
+  stroke: rgba(201, 143, 53, 0.65);
+  stroke-width: 2;
+}
+.mc__deep--live .mc__planet {
+  fill: #4a3a9a;
+  filter: drop-shadow(0 0 12px rgba(154, 134, 245, 0.7));
+}
+.mc__station {
+  filter: drop-shadow(0 0 14px rgba(143, 240, 228, 0.45));
+  animation: mc-spin 8s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@keyframes mc-spin {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.mc__name {
+  fill: var(--ink);
+  font-family: 'Orbitron', ui-sans-serif, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: rgba(8, 6, 28, 0.9);
+  stroke-width: 4px;
+}
+.mc__build {
+  fill: #8ff0e4;
+  font-size: 11px;
+  font-family: 'Orbitron', ui-monospace, Consolas, monospace;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  paint-order: stroke;
+  stroke: rgba(8, 6, 28, 0.9);
+  stroke-width: 4px;
+}
+.mc__ship {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transition: transform 1.8s cubic-bezier(0.25, 0.8, 0.3, 1);
+  pointer-events: auto;
+}
+.mc__ship img {
+  width: 54px;
+  height: auto;
+  filter: drop-shadow(0 0 6px rgba(143, 240, 228, 0.55));
+  animation: idle-hover 2.6s ease-in-out infinite;
+  animation-delay: inherit;
+}
+.mc__ship--red img {
+  filter: drop-shadow(0 0 9px rgba(232, 106, 126, 0.95));
+}
+.mc__label {
+  margin-top: 2px;
+  max-width: 180px;
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(20, 14, 50, 0.72);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc__lane,
+  .mc__station,
+  .mc__ship img {
+    animation: none;
+  }
+  .mc__ship {
+    transition: none;
+  }
+}
+.home .mc {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.needs__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.needs__head h3 {
+  margin: 0;
+}
+.needs__bot {
+  width: 56px;
+  height: auto;
+  filter: drop-shadow(0 0 8px rgba(232, 104, 159, 0.45));
+  animation: idle-hover 3s ease-in-out infinite;
+}
+.upd__h {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+.upd__have {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.upd__have li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(36, 27, 92, 0.55);
+  font-size: 13px;
+}
+.upd__have li .sub {
+  text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .needs__bot {
+    animation: none;
+  }
+}
+/* SECURITY BADGES: a wall of medallions at the bottom of Security. */
+.badges-wrap {
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(185, 163, 255, 0.16), transparent 60%), rgba(20, 14, 50, 0.55);
+  border: 1px solid var(--edge);
+}
+.badges__h {
+  margin: 0 0 4px;
+}
+.badges {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 11), minmax(0, 1fr));
+  gap: 14px 10px;
+  margin-top: 14px;
+}
+.medal {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  border-radius: 14px;
+  cursor: pointer;
+  color: inherit;
+  animation: badge-in 0.6s ease-out both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.medal:hover,
+.medal:focus-visible,
+.medal[aria-pressed='true'] {
+  background: rgba(185, 163, 255, 0.12);
+}
+.medal:hover .medal__art,
+.medal[aria-pressed='true'] .medal__art {
+  transform: translateY(-3px) rotate(-2deg) scale(1.04);
+  filter: drop-shadow(0 0 14px rgba(255, 214, 138, 0.55));
+}
+.medal__art {
+  width: 100%;
+  max-width: 112px;
+  height: auto;
+  transition:
+    transform 0.3s,
+    filter 0.3s;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+.medal__name {
+  fill: #1a1040;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.medal__shine {
+  animation: shine 5s ease-in-out infinite;
+}
+.medal__tag {
+  font-size: 12px;
+  color: var(--quiet);
+  text-align: center;
+}
+.badge-say {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(36, 27, 92, 0.75);
+  border-left: 3px solid #ffd68a;
+}
+.badge-say p {
+  margin: 4px 0 0;
+}
+.sam__badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto 6px;
+}
+.sam__badge .medal__art {
+  width: 120px;
+  max-width: 120px;
+  filter: drop-shadow(0 0 14px rgba(255, 214, 138, 0.45));
+}
+.sam__badge-tag {
+  font-size: 12px;
+  color: var(--quiet);
+}
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shine {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medal,
+  .medal__shine {
+    animation: none;
+  }
+  .medal__art {
+    transition: none;
+  }
+}
+/* The vault's state is a status, not a button. */
+.vstate {
+  font-size: 13px;
+  color: var(--quiet);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+.vstate::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.vstate[data-state='ok'] {
+  color: var(--good);
+}
+.vstate[data-state='bad'] {
+  color: var(--bad);
+}
+.vstate[data-state='busy'] {
+  color: var(--accent);
+}
+/* A red number on Security is a way in to the issue. */
+.kpi__go {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.kpi__go:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.kpi__more {
+  font-size: 12px;
+  color: #ffd68a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fail__why {
+  margin: 0 0 4px;
+}
+.fail__fix {
+  margin: 0 0 8px;
+  color: #ffd68a;
+}
+/* SETTINGS: two columns that stack on their own, and Samantha and the robot on their cards. */
+.set-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.set-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.set-col > .card {
+  position: relative;
+}
+.set-wide {
+  margin-top: 14px;
+}
+.set-pic {
+  float: right;
+  margin: -4px 0 6px 14px;
+  border-radius: 50%;
+}
+.set-pic--sam {
+  border: 2px solid rgba(255, 158, 196, 0.55);
+  box-shadow: 0 0 18px rgba(232, 104, 159, 0.35);
+  background: #2a1f6a;
+}
+.set-pic--bot {
+  border-radius: 0;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+@media (max-width: 900px) {
+  .set-cols {
+    grid-template-columns: 1fr;
+  }
+}

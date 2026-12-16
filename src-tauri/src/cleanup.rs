@@ -1,14 +1,15 @@
-//! CLEANUP (Goliath, 2026-12-14: "properly cleaning up after everything's been committed", plan step 2, approved by
-//! card "Approve, build in this order"). The app tidies the Mission on board by itself, every 6 hours with the security
-//! scan, and on the Data screen's Clean up now button:
+//! CLEANUP. The app tidies the Mission on board by itself, every 6 hours with the security scan, and on the Data
+//!   screen's Clean up now button:
 //! - temp folders a killed check run left in the computer's temp folder (the kit's harness-run-* and harness-index-*,
 //!   kit bin/precheck.mjs), once nothing in them changed for a day;
-//! - local branches already merged into the Mission's main branch (crew/ branches included): `git branch -d`, which
-//!   git refuses for anything not merged, so no work is lost; the default branch and the branch checked out stay;
-//! - Rust build output (target/ beside a Cargo.toml) over 10 GB, which Cargo builds again when needed.
-//! Unmerged branches untouched for 30 days are listed, never deleted. The kit tidies its own logs (14 days) at every
-//! run. The disk floor: under 5% free on the workspace drive, new runs and crew jobs are held (`floor`).
-//! Flow: lib.rs cleanup_run / the watcher calls run(); run() calls sweep_temp, merged + delete, and targets.
+//! - local branches already merged into the Mission's main branch (crew/ branches included): `git branch -d`, which git
+//!   refuses for anything not merged, so no work is lost; the default branch and the branch checked out stay;
+//! - Rust build output (target/ beside a Cargo.toml) over 10 GB, which Cargo builds again when needed. Unmerged
+//!   branches untouched for 30 days are listed, never deleted. The kit tidies its own logs (14 days) at every run. The
+//!   disk floor: under 5% free on the workspace drive, new runs and crew jobs are held (`floor`).
+//!
+//! Flow: lib.rs cleanup_run / the watcher calls run; run calls sweep_temp, merged + delete, and targets.
+//!
 //! Works with: lib.rs (cleanup_run, cleanup_view, disk_floor), crew.rs (git, base_branch), machine.rs (Drive levels).
 use serde::Serialize;
 use std::fs;
@@ -45,9 +46,23 @@ pub fn age_and_size(p: &Path) -> Option<(SystemTime, u64)> {
     while let Some(q) = stack.pop() {
         let Ok(m) = fs::symlink_metadata(&q) else { continue };
         seen += 1;
-        if seen > WALK_LIMIT { return None; }
-        if let Ok(t) = m.modified() { if t > newest { newest = t; } }
-        if m.is_dir() { if let Ok(rd) = fs::read_dir(&q) { for e in rd.flatten() { stack.push(e.path()); } } } else { bytes += m.len(); }
+        if seen > WALK_LIMIT {
+            return None;
+        }
+        if let Ok(t) = m.modified() {
+            if t > newest {
+                newest = t;
+            }
+        }
+        if m.is_dir() {
+            if let Ok(rd) = fs::read_dir(&q) {
+                for e in rd.flatten() {
+                    stack.push(e.path());
+                }
+            }
+        } else {
+            bytes += m.len();
+        }
     }
     Some((newest, bytes))
 }
@@ -58,13 +73,30 @@ pub fn sweep_temp(tmp: &Path, now: SystemTime) -> (usize, u64) {
     let Ok(rd) = fs::read_dir(tmp) else { return (0, 0) };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if !TEMP_PREFIXES.iter().any(|p| name.starts_with(p)) { continue; }
-        let Ok(m) = fs::symlink_metadata(e.path()) else { continue };
-        if m.file_type().is_symlink() { continue; }
-        let Some((newest, bytes)) = age_and_size(&e.path()) else { continue };
-        if now.duration_since(newest).unwrap_or_default() < TEMP_AGE { continue; }
-        let gone = if m.is_dir() { fs::remove_dir_all(e.path()) } else { fs::remove_file(e.path()) };
-        if gone.is_ok() { n += 1; freed += bytes; }
+        if !TEMP_PREFIXES.iter().any(|p| name.starts_with(p)) {
+            continue;
+        }
+        let Ok(m) = fs::symlink_metadata(e.path()) else {
+            continue;
+        };
+        if m.file_type().is_symlink() {
+            continue;
+        }
+        let Some((newest, bytes)) = age_and_size(&e.path()) else {
+            continue;
+        };
+        if now.duration_since(newest).unwrap_or_default() < TEMP_AGE {
+            continue;
+        }
+        let gone = if m.is_dir() {
+            fs::remove_dir_all(e.path())
+        } else {
+            fs::remove_file(e.path())
+        };
+        if gone.is_ok() {
+            n += 1;
+            freed += bytes;
+        }
     }
     (n, freed)
 }
@@ -72,8 +104,18 @@ pub fn sweep_temp(tmp: &Path, now: SystemTime) -> (usize, u64) {
 /// The branches safe to delete from `merged` (git's list of branches merged into the base): never the base, the
 /// branch checked out, main or master, and never a name git could read as an option.
 pub fn deletable(merged: &str, base: &str, current: &str) -> Vec<String> {
-    merged.lines().map(|l| l.trim().trim_start_matches("* ").trim().to_string())
-        .filter(|b| !b.is_empty() && b != base && b != current && b != "main" && b != "master" && !b.starts_with('-') && !b.starts_with('('))
+    merged
+        .lines()
+        .map(|l| l.trim().trim_start_matches("* ").trim().to_string())
+        .filter(|b| {
+            !b.is_empty()
+                && b != base
+                && b != current
+                && b != "main"
+                && b != "master"
+                && !b.starts_with('-')
+                && !b.starts_with('(')
+        })
         .collect()
 }
 
@@ -84,25 +126,42 @@ pub fn merged(dir: &Path) -> Result<Vec<String>, String> {
     let list = crate::crew::git(dir, &["branch", "--merged", &base, "--format=%(refname:short)"])?;
     let mut done = vec![];
     for b in deletable(&list, &base, &current) {
-        if crate::crew::git(dir, &["branch", "-d", &b]).is_ok() { done.push(b); }
+        if crate::crew::git(dir, &["branch", "-d", &b]).is_ok() {
+            done.push(b);
+        }
     }
     Ok(done)
 }
 
 /// Unmerged local branches whose last commit is older than STALE_DAYS, with their age in days. Listed only.
 pub fn stale(dir: &Path, now: u64) -> Vec<(String, u64)> {
-    let Ok(base) = crate::crew::base_branch(dir) else { return vec![] };
-    let Ok(list) = crate::crew::git(dir, &["branch", "--no-merged", &base, "--format=%(refname:short) %(committerdate:unix)"]) else { return vec![] };
-    list.lines().filter_map(|l| {
-        let (name, t) = l.trim().rsplit_once(' ')?;
-        let days = now.saturating_sub(t.parse::<u64>().ok()?) / 86_400;
-        (days >= STALE_DAYS).then(|| (name.to_string(), days))
-    }).collect()
+    let Ok(base) = crate::crew::base_branch(dir) else {
+        return vec![];
+    };
+    let Ok(list) = crate::crew::git(
+        dir,
+        &[
+            "branch",
+            "--no-merged",
+            &base,
+            "--format=%(refname:short) %(committerdate:unix)",
+        ],
+    ) else {
+        return vec![];
+    };
+    list.lines()
+        .filter_map(|l| {
+            let (name, t) = l.trim().rsplit_once(' ')?;
+            let days = now.saturating_sub(t.parse::<u64>().ok()?) / 86_400;
+            (days >= STALE_DAYS).then(|| (name.to_string(), days))
+        })
+        .collect()
 }
 
 /// The Rust build output folders in the Mission (target/ beside a Cargo.toml, at the top or in src-tauri/).
 pub fn target_dirs(dir: &Path) -> Vec<PathBuf> {
-    [dir.to_path_buf(), dir.join("src-tauri")].into_iter()
+    [dir.to_path_buf(), dir.join("src-tauri")]
+        .into_iter()
         .filter(|d| d.join("Cargo.toml").is_file())
         .map(|d| d.join("target"))
         .filter(|t| fs::symlink_metadata(t).map(|m| m.is_dir()).unwrap_or(false))
@@ -112,20 +171,39 @@ pub fn target_dirs(dir: &Path) -> Vec<PathBuf> {
 /// One clean up of the Mission in `dir` and the computer's temp folder.
 pub fn run(dir: Option<&Path>, tmp: &Path) -> Report {
     let now = SystemTime::now();
-    let mut r = Report { at: now.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), ..Default::default() };
+    let mut r = Report {
+        at: now
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+        ..Default::default()
+    };
     let (n, b) = sweep_temp(tmp, now);
-    r.temp_removed = n; r.bytes_freed += b;
-    let Some(dir) = dir else { r.notes.push("No Mission on board: only the temp folder was tidied.".into()); return r };
+    r.temp_removed = n;
+    r.bytes_freed += b;
+    let Some(dir) = dir else {
+        r.notes
+            .push("No Mission on board: only the temp folder was tidied.".into());
+        return r;
+    };
     if dir.join(".git").exists() {
-        match merged(dir) { Ok(v) => r.branches_removed = v, Err(e) => r.notes.push(format!("branches: {e}")) }
+        match merged(dir) {
+            Ok(v) => r.branches_removed = v,
+            Err(e) => r.notes.push(format!("branches: {e}")),
+        }
         r.stale = stale(dir, r.at);
     }
     for t in target_dirs(dir) {
         match age_and_size(&t) {
-            Some((_, size)) if size > TARGET_CAP => {
-                if fs::remove_dir_all(&t).is_ok() { r.bytes_freed += size; r.targets_cleared.push(t.strip_prefix(dir).unwrap_or(&t).display().to_string()); }
+            Some((_, size)) if size > TARGET_CAP && fs::remove_dir_all(&t).is_ok() => {
+                r.bytes_freed += size;
+                r.targets_cleared
+                    .push(t.strip_prefix(dir).unwrap_or(&t).display().to_string());
             }
-            None => r.notes.push(format!("{} is too big to measure; run cargo clean there", t.strip_prefix(dir).unwrap_or(&t).display())),
+            None => r.notes.push(format!(
+                "{} is too big to measure; run cargo clean there",
+                t.strip_prefix(dir).unwrap_or(&t).display()
+            )),
             _ => {}
         }
     }
@@ -134,7 +212,12 @@ pub fn run(dir: Option<&Path>, tmp: &Path) -> Report {
 
 /// The disk floor: Err (held) when the workspace drive is under 5% free (machine.rs level "critical").
 pub fn floor(level: Option<&str>) -> Result<(), String> {
-    if level == Some("critical") { return Err("held: the workspace drive has under 5% free. Free some space (Data, Clean up now) before new runs start.".into()); }
+    if level == Some("critical") {
+        return Err(
+            "held: the workspace drive has under 5% free. Free some space (Data, Clean up now) before new runs start."
+                .into(),
+        );
+    }
     Ok(())
 }
 
@@ -166,7 +249,11 @@ mod tests {
 
     #[test]
     fn the_main_and_current_branches_are_never_deleted() {
-        let got = deletable("  crew/item-1\n* work\n  main\n  feature/x\n  -evil\n  (HEAD detached at 1234)\n", "main", "work");
+        let got = deletable(
+            "  crew/item-1\n* work\n  main\n  feature/x\n  -evil\n  (HEAD detached at 1234)\n",
+            "main",
+            "work",
+        );
         assert_eq!(got, vec!["crew/item-1".to_string(), "feature/x".to_string()]);
     }
 
@@ -175,14 +262,23 @@ mod tests {
         let d = temp("git");
         let g = |a: &[&str]| crate::crew::git(&d, a).unwrap();
         g(&["init", "-q", "-b", "main"]);
-        g(&["config", "user.email", "t@example.invalid"]); g(&["config", "user.name", "t"]);
-        fs::write(d.join("a.txt"), "a").unwrap(); g(&["add", "."]); g(&["commit", "-qm", "a"]);
+        g(&["config", "user.email", "t@example.invalid"]);
+        g(&["config", "user.name", "t"]);
+        fs::write(d.join("a.txt"), "a").unwrap();
+        g(&["add", "."]);
+        g(&["commit", "-qm", "a"]);
         g(&["branch", "crew/done"]);
-        g(&["checkout", "-qb", "wip"]); fs::write(d.join("b.txt"), "b").unwrap(); g(&["add", "."]); g(&["commit", "-qm", "b"]);
+        g(&["checkout", "-qb", "wip"]);
+        fs::write(d.join("b.txt"), "b").unwrap();
+        g(&["add", "."]);
+        g(&["commit", "-qm", "b"]);
         g(&["checkout", "-q", "main"]);
         let r = run(Some(&d), &temp("none"));
         assert_eq!(r.branches_removed, vec!["crew/done".to_string()]);
-        assert!(g(&["branch", "--format=%(refname:short)"]).lines().any(|b| b == "wip"), "unmerged work stays");
+        assert!(
+            g(&["branch", "--format=%(refname:short)"]).lines().any(|b| b == "wip"),
+            "unmerged work stays"
+        );
         assert!(r.stale.is_empty(), "a fresh branch is not stale");
         assert_eq!(stale(&d, r.at + 40 * 86_400), vec![("wip".to_string(), 40)]);
         let _ = fs::remove_dir_all(&d);

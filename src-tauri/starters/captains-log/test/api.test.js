@@ -13,7 +13,12 @@ test('add, list, search and delete through the API', async () => {
   const srv = createServer(openLog(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'clog-')), 'log.json')));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const post = (body) => fetch(base + '/api/entries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const post = (body) =>
+    fetch(base + '/api/entries', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   assert.equal((await post({ text: 'Hello stars #first', mood: 'curious' })).status, 201);
   assert.equal((await post({ text: '' })).status, 400);
   const list = await (await fetch(base + '/api/entries?tag=first')).json();

@@ -1,36 +1,53 @@
-// local-serve.mjs - "How will you run it locally?" (Goliath, 2026-12-12: "run the system / application locally on a
-// node.js localhost server (or apache web server) ... ask the person what service they will be running ... By default
-// I want to encourage use of node.js"; approved: Node.js default, the framework's own dev server, Apache, nginx).
-// The app compiles this file into itself and runs it with its bundled Node. It writes only inside the project folder:
-//  - node:   serve.mjs (a small static server on 127.0.0.1 only) and an npm script to start it;
-//  - dev:    an npm script that starts the project's own framework dev server on 127.0.0.1 (when one is found);
-//  - apache: .harness-local/apache-localhost.conf, bound to 127.0.0.1, for the user to include themselves;
-//  - nginx:  .harness-local/nginx-localhost.conf, bound to 127.0.0.1, for the user to include themselves.
+// local-serve.mjs - "How will you run it locally?" (approved: Node.js default, the framework's own dev server, Apache,
+//   nginx). The app compiles this file into itself and runs it with its bundled Node. It writes only inside the project
+//   folder:
+//  - node: serve.mjs (a small static server on 127.0.0.1 only) and an npm script to start it;
+//  - dev: an npm script that starts the project's own framework dev server on 127.0.0.1 (when one is found);
+//  - apache.harness-local/apache-localhost.conf, bound to 127.0.0.1, for the user to include themselves;
+//  - nginx.harness-local/nginx-localhost.conf, bound to 127.0.0.1, for the user to include themselves.
 // It never changes an installed Apache or nginx, never starts anything and listens on nothing.
 //
 //   node --input-type=module -e <this file> <project folder> <job as JSON: { act: "view"|"set", how, port }>
 //
 // Prints one line of JSON.
 // Flow: lib.rs runs it with the bundled Node and a job (view or set); view reads the project, set writes the serve
-// script or web server config and prints what it did as JSON.
+//   script or web server config and prints what it did as JSON.
 // Works with: engine.rs (local_job_ok), lib.rs (local_server_*), ui/app.js (Run it locally).
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The project and the job from the app, the ways a project may run locally, the mark every made file starts with, and
+// where the choice is kept.
 const [target, jobText] = process.argv.slice(1);
 const job = JSON.parse(jobText || '{}');
 const HOWS = ['node', 'dev', 'apache', 'nginx'];
 const MARK = '// Made by DreamSuite Harness Studio (local server).';
 const STATE = path.join(target, '.harness-local', 'local.json');
 
-const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
-const readJson = (f) => { const t = read(f); if (t == null) return null; try { return JSON.parse(t); } catch (e) { return undefined; } };
+const read = (f) => {
+  try {
+    return fs.readFileSync(f, 'utf8');
+  } catch {
+    return null;
+  }
+};
+const readJson = (f) => {
+  const t = read(f);
+  if (t == null) return null;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return undefined;
+  }
+};
 
 // The folder that holds the built site: the first of these that has an index.html, else the first that exists.
 const ROOTS = ['dist', 'build', 'public', 'out', 'www', '.'];
 // Finds the folder the project's website is served from.
 function siteRoot() {
-  const has = ROOTS.filter((r) => fs.existsSync(path.join(target, r)) && fs.statSync(path.join(target, r)).isDirectory());
+  const has = ROOTS.filter(
+    (r) => fs.existsSync(path.join(target, r)) && fs.statSync(path.join(target, r)).isDirectory(),
+  );
   return has.find((r) => fs.existsSync(path.join(target, r, 'index.html'))) || has[0] || '.';
 }
 
@@ -54,9 +71,16 @@ function view() {
   const pkg = readJson(path.join(target, 'package.json'));
   const fw = framework(pkg || {});
   const st = readJson(STATE) || null;
-  return { project: fs.existsSync(target), chosen: st && st.how ? st : null, root: siteRoot(), framework: fw ? { id: fw.id, name: fw.name } : null, hasPackage: !!pkg };
+  return {
+    project: fs.existsSync(target),
+    chosen: st && st.how ? st : null,
+    root: siteRoot(),
+    framework: fw ? { id: fw.id, name: fw.name } : null,
+    hasPackage: !!pkg,
+  };
 }
 
+// The small Node.js server written into the project: serves only its folder, on 127.0.0.1, GET and HEAD only.
 const SERVER = (root, port) => `${MARK}
 // Serves this project's ${root === '.' ? 'folder' : '"' + root + '" folder'} at http://127.0.0.1:${port}/ on this computer only. Start it with: npm run serve
 // Only GET and HEAD; no folder listings; hidden files and folders (.git, .env and the like) and node_modules are never
@@ -95,8 +119,13 @@ http.createServer((req, res) => {
 }).listen(PORT, '127.0.0.1', () => console.log('Serving ' + ROOT + ' at http://127.0.0.1:' + PORT + '/ (this computer only). Ctrl+C stops it.'));
 `;
 
+// The Apache and nginx files written for the user to include themselves; DreamSuite never edits a server's own files.
 const slash = (p) => p.split(path.sep).join('/');
-const APACHE = (root, port, name) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
+const APACHE = (
+  root,
+  port,
+  name,
+) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
 # DreamSuite never changes Apache's own files. To use it, add this line to the end of your httpd.conf yourself:
 #   Include "${slash(path.join(target, '.harness-local', 'apache-localhost.conf'))}"
 # then restart Apache and open http://127.0.0.1:${port}/
@@ -114,7 +143,11 @@ Listen 127.0.0.1:${port}
     </LocationMatch>
 </VirtualHost>
 `;
-const NGINX = (root, port, name) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
+const NGINX = (
+  root,
+  port,
+  name,
+) => `# Made by DreamSuite Harness Studio for "${name}": a local site on this computer only.
 # DreamSuite never changes nginx's own files. To use it, add this line inside the http { } block of your nginx.conf yourself:
 #   include "${slash(path.join(target, '.harness-local', 'nginx-localhost.conf'))}";
 # then reload nginx (nginx -s reload) and open http://127.0.0.1:${port}/
@@ -131,15 +164,34 @@ server {
 
 // Adds the serve script to package.json without changing the user's own scripts.
 function writeScript(pkgFile, pkg, cmd, did) {
-  const p = pkg || { name: path.basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-app', private: true };
+  const p = pkg || {
+    name:
+      path
+        .basename(target)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'my-app',
+    private: true,
+  };
   p.scripts = p.scripts || {};
   // "serve" when it is free or already one of ours; otherwise "serve:local", so the user's own script is never changed
-  const ours = (v) => v === 'node serve.mjs' || DEV.some(([, , f]) => String(v || '').split(' ')[0] === f(1).split(' ')[0] && /(--host|-H) 127\.0\.0\.1/.test(v));
-  const name = !p.scripts.serve || ours(p.scripts.serve) ? 'serve' : (!p.scripts['serve:local'] || ours(p.scripts['serve:local']) ? 'serve:local' : null);
-  if (!name) return { ok: false, why: 'package.json already has its own "serve" and "serve:local" scripts; DreamSuite does not change them.' };
+  const ours = (v) =>
+    v === 'node serve.mjs' ||
+    DEV.some(([, , f]) => String(v || '').split(' ')[0] === f(1).split(' ')[0] && /(--host|-H) 127\.0\.0\.1/.test(v));
+  const name =
+    !p.scripts.serve || ours(p.scripts.serve)
+      ? 'serve'
+      : !p.scripts['serve:local'] || ours(p.scripts['serve:local'])
+        ? 'serve:local'
+        : null;
+  if (!name)
+    return {
+      ok: false,
+      why: 'package.json already has its own "serve" and "serve:local" scripts; DreamSuite does not change them.',
+    };
   p.scripts[name] = cmd;
   const text = read(pkgFile);
-  const second = text ? (text.split('\n')[1] || '') : '';
+  const second = text ? text.split('\n')[1] || '' : '';
   const indent = (second.match(/^(\s+)"/) || [null, '  '])[1];
   fs.writeFileSync(pkgFile, JSON.stringify(p, null, indent) + '\n');
   did.push((pkg ? 'added the "' : 'made package.json with the "') + name + '" script');
@@ -151,7 +203,8 @@ function set() {
   const how = String(job.how);
   const port = Number(job.port);
   if (!HOWS.includes(how)) return { ok: false, why: 'Pick how it runs locally.' };
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) return { ok: false, why: 'Pick a port from 1024 to 65535.' };
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    return { ok: false, why: 'Pick a port from 1024 to 65535.' };
   if (!fs.existsSync(target)) return { ok: false, why: 'Set up the project first: there is no project folder yet.' };
   const pkgFile = path.join(target, 'package.json');
   const pkg = readJson(pkgFile);
@@ -159,19 +212,26 @@ function set() {
   const root = siteRoot();
   const name = (pkg && pkg.name) || path.basename(target);
   const did = [];
-  let start = '';
+  let start;
   if (how === 'node') {
     const f = path.join(target, 'serve.mjs');
     const old = read(f);
-    if (old != null && !old.startsWith(MARK)) return { ok: false, why: 'The project already has its own serve.mjs; DreamSuite does not change it.' };
+    if (old != null && !old.startsWith(MARK))
+      return { ok: false, why: 'The project already has its own serve.mjs; DreamSuite does not change it.' };
     fs.writeFileSync(f, SERVER(root, port));
-    did.push('wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')');
+    did.push(
+      'wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')',
+    );
     const s = writeScript(pkgFile, pkg, 'node serve.mjs', did);
     if (!s.ok) return s;
     start = 'npm run ' + s.script;
   } else if (how === 'dev') {
     const fw = framework(pkg || {});
-    if (!fw) return { ok: false, why: 'No framework dev server was found in package.json (Vite, Next.js, Astro or Angular). Pick Node.js, or keep your own command.' };
+    if (!fw)
+      return {
+        ok: false,
+        why: 'No framework dev server was found in package.json (Vite, Next.js, Astro or Angular). Pick Node.js, or keep your own command.',
+      };
     const s = writeScript(pkgFile, pkg, fw.cmd(port), did);
     if (!s.ok) return s;
     start = 'npm run ' + s.script;
@@ -179,8 +239,19 @@ function set() {
     fs.mkdirSync(path.join(target, '.harness-local'), { recursive: true });
     const file = path.join(target, '.harness-local', how + '-localhost.conf');
     fs.writeFileSync(file, (how === 'apache' ? APACHE : NGINX)(root, port, name));
-    did.push('wrote .harness-local/' + how + '-localhost.conf (127.0.0.1:' + port + '); your ' + (how === 'apache' ? 'Apache' : 'nginx') + ' is not changed');
-    start = how === 'apache' ? 'Include the file from httpd.conf, then restart Apache' : 'Include the file inside http { } in nginx.conf, then nginx -s reload';
+    did.push(
+      'wrote .harness-local/' +
+        how +
+        '-localhost.conf (127.0.0.1:' +
+        port +
+        '); your ' +
+        (how === 'apache' ? 'Apache' : 'nginx') +
+        ' is not changed',
+    );
+    start =
+      how === 'apache'
+        ? 'Include the file from httpd.conf, then restart Apache'
+        : 'Include the file inside http { } in nginx.conf, then nginx -s reload';
   }
   fs.mkdirSync(path.join(target, '.harness-local'), { recursive: true });
   const st = { how, port, root, start, url: 'http://127.0.0.1:' + port + '/', at: new Date().toISOString() };

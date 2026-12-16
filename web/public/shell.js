@@ -1,10 +1,11 @@
 // shell.js - the Admin suite's frame on every signed-in page: the dreamy sky, the top bar (brand, version, the pages,
 // Sign out), the footer that always says this is built with DreamSuite HE, and Suite, the small helper the pages use
-// (invoke, el, err, who, ago, versions), and a Skip to main content link first. Account (everyone) and Sign out sit in a
-// group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person out,
-// a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
+// (invoke, el, err, who, ago, versions), and a Skip to main content link first. Account (everyone) and Sign out sit in
+// a group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person
+// out, a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
-// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account. The server checks every call again.
+// needs people_view; everyone sees Home, Missions (a list of every Mission they see, then Archived), Help and Account.
+// The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
 // Works with: web/public/bridge.js, admin.css, websam.js, home.js, devices.js, jobs.js, missions.js, team.js, help.js.
@@ -23,131 +24,290 @@
     { id: 'account', href: '/web/account.html', label: 'Account', you: true },
   ];
   // Makes an element with an optional class and text.
-  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
   // Shows one sentence in the page's error line, or hides it.
-  function err(t) { const e = document.getElementById('err'); if (!e) return; e.textContent = t || ''; e.hidden = !t; }
+  function err(t) {
+    const e = document.getElementById('err');
+    if (!e) return;
+    e.textContent = t || '';
+    e.hidden = !t;
+  }
   // A short "how long ago" for a time.
   function ago(t) {
     if (!t) return 'never';
     const s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
-    return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : new Date(t).toLocaleDateString();
+    return s < 60
+      ? s + ' s ago'
+      : s < 3600
+        ? Math.round(s / 60) + ' min ago'
+        : s < 86400
+          ? Math.round(s / 3600) + ' h ago'
+          : new Date(t).toLocaleDateString();
   }
   // The words for how a device's version stands against this Admin's.
-  const VWORDS = { same: 'up to date', behind: 'behind: update it', ahead: 'ahead: update the web Admin', old: 'too old: update it first', unknown: 'version not known yet' };
+  const VWORDS = {
+    same: 'up to date',
+    behind: 'behind: update it',
+    ahead: 'ahead: update the web Admin',
+    old: 'too old: update it first',
+    unknown: 'version not known yet',
+  };
   // A small tag that shows a device's version and how it stands.
-  function vtag(version, state) { return el('span', 'vtag ' + (state || 'unknown'), (version ? 'DreamSuite ' + version + ', ' : '') + (VWORDS[state] || VWORDS.unknown)); }
+  function vtag(version, state) {
+    return el(
+      'span',
+      'vtag ' + (state || 'unknown'),
+      (version ? 'DreamSuite ' + version + ', ' : '') + (VWORDS[state] || VWORDS.unknown),
+    );
+  }
 
   const who = invoke('web_whoami');
   // Motion: the sky, the robot and the other moving parts can be stilled from the top bar, and stay still on every page
   // (Section 508, WCAG 2.2.2 Pause, Stop, Hide). The computer's own reduce-motion setting stills them too (admin.css).
   const MOTION = 'ds.web.still';
-  const still = () => { try { return localStorage.getItem(MOTION) === '1'; } catch (e) { return false; } };
+  const still = () => {
+    try {
+      return localStorage.getItem(MOTION) === '1';
+    } catch {
+      return false;
+    }
+  };
   document.documentElement.classList.toggle('still', still());
   // The session's quiet limit and how early the warning comes (WCAG 2.2.1 Timing Adjustable).
-  const IDLE_MS = 30 * 60 * 1000; const WARN_MS = 2 * 60 * 1000;
+  const IDLE_MS = 30 * 60 * 1000;
+  const WARN_MS = 2 * 60 * 1000;
   // Warns two minutes before 30 quiet minutes sign the person out, with a button to stay signed in.
   function idleWatch() {
-    const d = el('dialog', 'idle'); d.setAttribute('aria-labelledby', 'idle-h'); d.setAttribute('aria-describedby', 'idle-p');
-    const h = el('h2', null, 'Still there?'); h.id = 'idle-h';
-    const p = el('p', null, ''); p.id = 'idle-p';
-    const stay = el('button', null, 'Stay signed in'); stay.type = 'button';
-    const out = el('button', 'ghost', 'Sign out now'); out.type = 'button';
-    const row = el('p', 'row'); row.append(stay, out); d.append(h, p, row); document.body.append(d);
-    stay.addEventListener('click', () => { invoke('web_whoami').then(() => d.close(), () => location.replace('/web/start.html')); });
+    const d = el('dialog', 'idle');
+    d.setAttribute('aria-labelledby', 'idle-h');
+    d.setAttribute('aria-describedby', 'idle-p');
+    const h = el('h2', null, 'Still there?');
+    h.id = 'idle-h';
+    const p = el('p', null, '');
+    p.id = 'idle-p';
+    const stay = el('button', null, 'Stay signed in');
+    stay.type = 'button';
+    const out = el('button', 'ghost', 'Sign out now');
+    out.type = 'button';
+    const row = el('p', 'row');
+    row.append(stay, out);
+    d.append(h, p, row);
+    document.body.append(d);
+    stay.addEventListener('click', () => {
+      invoke('web_whoami').then(
+        () => d.close(),
+        () => location.replace('/web/start.html'),
+      );
+    });
     out.addEventListener('click', () => document.querySelector('.nav .out').click());
     setInterval(() => {
       const left = IDLE_MS - (Date.now() - window.DS_WEB.touched());
-      if (left <= 0) { location.replace('/web/start.html'); return; }
+      if (left <= 0) {
+        location.replace('/web/start.html');
+        return;
+      }
       if (left <= WARN_MS) {
-        p.textContent = 'For your safety you will be signed out in ' + Math.max(1, Math.ceil(left / 1000)) + ' seconds because nothing has happened for a while.';
-        if (!d.open) { d.showModal(); stay.focus(); }
+        p.textContent =
+          'For your safety you will be signed out in ' +
+          Math.max(1, Math.ceil(left / 1000)) +
+          ' seconds because nothing has happened for a while.';
+        if (!d.open) {
+          d.showModal();
+          stay.focus();
+        }
       } else if (d.open) d.close();
     }, 1000);
   }
   // The page's id (data-page on <body>), read once the body exists: this script runs in <head>.
   const pageId = () => (document.body && document.body.dataset.page) || '';
 
-  // MISSIONS IN THE MENU (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project ... where they are all
-  // listed"; "We need a way to get to the archives though"): Missions opens a list of every Mission the person sees, then
-  // Archived. The list is asked for on first open only (web_missions, the same answer the Missions page uses).
+  // MISSIONS IN THE MENU: Missions opens a list of every Mission the person sees, then Archived. The list is asked for
+  // on first open only (web_missions, the same answer the Missions page uses).
   function missionMenu(p) {
     const box = el('span', 'mmenu');
-    const btn = el('button', 'mmenu__b', p.label); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'ds-mmenu');
+    const btn = el('button', 'mmenu__b', p.label);
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'ds-mmenu');
     if (p.id === pageId()) btn.setAttribute('aria-current', 'page');
-    const list = el('ul', 'mmenu__l'); list.id = 'ds-mmenu'; list.hidden = true;
-    const item = (text, href, cls) => { const li = el('li'); const a = el('a', cls || null, text); a.href = href; li.append(a); list.append(li); return a; };
+    const list = el('ul', 'mmenu__l');
+    list.id = 'ds-mmenu';
+    list.hidden = true;
+    const item = (text, href, cls) => {
+      const li = el('li');
+      const a = el('a', cls || null, text);
+      a.href = href;
+      li.append(a);
+      list.append(li);
+      return a;
+    };
     let filled = false;
     // Fills the list the first time it opens: All Missions, each active Mission, then Archived.
     const fill = async () => {
-      if (filled) return; filled = true;
+      if (filled) return;
+      filled = true;
       item('All Missions', p.href);
       try {
         const ms = ((await invoke('web_missions')) || {}).missions || [];
         ms.filter((m) => !m.archived).forEach((m) => item(m.name, p.href + '#m-' + encodeURIComponent(m.id)));
         const gone = ms.filter((m) => m.archived).length;
         if (gone) item('Archived (' + gone + ')', p.href + '#m-arch-p', 'mmenu__sub');
-      } catch (e) { item('Missions could not be read', p.href, 'mmenu__sub'); }
+      } catch {
+        item('Missions could not be read', p.href, 'mmenu__sub');
+      }
     };
-    const set = (open) => { btn.setAttribute('aria-expanded', String(open)); list.hidden = !open; if (open) fill(); };
+    const set = (open) => {
+      btn.setAttribute('aria-expanded', String(open));
+      list.hidden = !open;
+      if (open) fill();
+    };
     btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
-    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { set(false); btn.focus(); } });
-    document.addEventListener('click', (e) => { if (!box.contains(e.target)) set(false); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !list.hidden) {
+        set(false);
+        btn.focus();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!box.contains(e.target)) set(false);
+    });
     box.append(btn, list);
     return box;
   }
 
   // Draws the sky, the top bar and the footer, then marks the pages the person may open.
   function frame(me) {
-    const sky = el('div', 'sky'); sky.setAttribute('aria-hidden', 'true');
-    // The first stop for keyboard and screen reader users: straight past the top bar to the page (Section 508, WCAG 2.4.1).
-    const skip = el('a', 'skip', 'Skip to main content'); skip.href = '#main';
+    const sky = el('div', 'sky');
+    sky.setAttribute('aria-hidden', 'true');
+    // The first stop for keyboard and screen reader users: straight past the top bar to the page (Section 508, WCAG
+    // 2.4.1).
+    const skip = el('a', 'skip', 'Skip to main content');
+    skip.href = '#main';
     const top = el('header', 'top');
-    const brand = el('a', 'brand'); brand.href = '/web/home.html';
-    const mark = el('img'); mark.src = '/mark.svg'; mark.alt = ''; mark.width = 40; mark.height = 40;
-    const words = el('span'); words.append(el('b', null, 'DreamSuite'), el('small', null, 'Admin suite'));
+    const brand = el('a', 'brand');
+    brand.href = '/web/home.html';
+    const mark = el('img');
+    mark.src = '/mark.svg';
+    mark.alt = '';
+    mark.width = 40;
+    mark.height = 40;
+    const words = el('span');
+    words.append(el('b', null, 'DreamSuite'), el('small', null, 'Admin suite'));
     brand.append(mark, words);
-    const ver = el('span', 'ver', me && me.version ? 'v' + me.version : 'web'); ver.title = 'This web Admin runs DreamSuite ' + ((me && me.version) || '');
-    const nav = el('nav', 'nav'); nav.setAttribute('aria-label', 'Admin suite');
+    const ver = el('span', 'ver', me && me.version ? 'v' + me.version : 'web');
+    ver.title = 'This web Admin runs DreamSuite ' + ((me && me.version) || '');
+    const nav = el('nav', 'nav');
+    nav.setAttribute('aria-label', 'Admin suite');
     // The pages, then a small group for the person: Account and Sign out.
     const you = el('span', 'nav__you');
     for (const p of PAGES) {
       if (p.perm && !(me && me.perms && me.perms.includes(p.perm))) continue;
-      if (p.id === 'missions') { nav.append(missionMenu(p)); continue; }
-      const a = el('a', null, p.label); a.href = p.href; if (p.id === pageId()) a.setAttribute('aria-current', 'page');
+      if (p.id === 'missions') {
+        nav.append(missionMenu(p));
+        continue;
+      }
+      const a = el('a', null, p.label);
+      a.href = p.href;
+      if (p.id === pageId()) a.setAttribute('aria-current', 'page');
       (p.you ? you : nav).append(a);
     }
-    const mo = el('button', 'motion', still() ? 'Motion off' : 'Motion on'); mo.type = 'button'; mo.setAttribute('aria-pressed', String(!still()));
+    const mo = el('button', 'motion', still() ? 'Motion off' : 'Motion on');
+    mo.type = 'button';
+    mo.setAttribute('aria-pressed', String(!still()));
     mo.title = 'Turn the moving sky and robot on or off';
     mo.addEventListener('click', () => {
-      const now = !still(); try { localStorage.setItem(MOTION, now ? '1' : '0'); } catch (e) { /* kept for this page only */ }
-      document.documentElement.classList.toggle('still', now); mo.textContent = now ? 'Motion off' : 'Motion on'; mo.setAttribute('aria-pressed', String(!now));
+      const now = !still();
+      try {
+        localStorage.setItem(MOTION, now ? '1' : '0');
+      } catch {
+        /* kept for this page only */
+      }
+      document.documentElement.classList.toggle('still', now);
+      mo.textContent = now ? 'Motion off' : 'Motion on';
+      mo.setAttribute('aria-pressed', String(!now));
     });
-    const out = el('button', 'out', 'Sign out'); out.type = 'button';
+    const out = el('button', 'out', 'Sign out');
+    out.type = 'button';
     out.addEventListener('click', async () => {
-      try { await fetch('/api/signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await csrf() }, body: '{}' }); } catch (e) { /* signed out anyway below */ }
+      try {
+        await fetch('/api/signout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await csrf() },
+          body: '{}',
+        });
+      } catch {
+        /* signed out anyway below */
+      }
       location.replace('/web/start.html');
     });
-    you.append(mo, out); nav.append(you);
+    you.append(mo, out);
+    nav.append(you);
     // On a phone the pages fold behind one Menu button, so the page starts near the top of the screen.
     nav.id = 'ds-nav';
-    const menu = el('button', 'menu', 'Menu'); menu.type = 'button'; menu.setAttribute('aria-expanded', 'false'); menu.setAttribute('aria-controls', 'ds-nav');
-    menu.addEventListener('click', () => { const open = menu.getAttribute('aria-expanded') !== 'true'; menu.setAttribute('aria-expanded', String(open)); top.classList.toggle('top--open', open); });
+    const menu = el('button', 'menu', 'Menu');
+    menu.type = 'button';
+    menu.setAttribute('aria-expanded', 'false');
+    menu.setAttribute('aria-controls', 'ds-nav');
+    menu.addEventListener('click', () => {
+      const open = menu.getAttribute('aria-expanded') !== 'true';
+      menu.setAttribute('aria-expanded', String(open));
+      top.classList.toggle('top--open', open);
+    });
     top.append(brand, ver, menu, nav);
     document.body.prepend(top);
     document.body.prepend(sky);
     document.body.prepend(skip);
     const foot = el('footer', 'foot');
-    const made = el('p'); made.append(document.createTextNode('Built with '));
-    const link = el('a', null, 'DreamSuite HE'); link.href = 'https://dreamsuitehe.com'; link.rel = 'noopener'; link.target = '_blank';
-    made.append(link, document.createTextNode(', the free and open source harness studio. ' + (me && me.version ? 'Version ' + me.version + '.' : '')));
+    const made = el('p');
+    made.append(document.createTextNode('Built with '));
+    const link = el('a', null, 'DreamSuite HE');
+    link.href = 'https://dreamsuitehe.com';
+    link.rel = 'noopener';
+    link.target = '_blank';
+    made.append(
+      link,
+      document.createTextNode(
+        ', the free and open source harness studio. ' + (me && me.version ? 'Version ' + me.version + '.' : ''),
+      ),
+    );
     foot.append(made);
     document.body.append(foot);
   }
   // The session's CSRF token (asked again, as the bridge keeps its own copy private).
-  function csrf() { return fetch('/api/state', { credentials: 'same-origin' }).then((r) => r.json()).then((s) => s.csrf || ''); }
+  function csrf() {
+    return fetch('/api/state', { credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((s) => s.csrf || '');
+  }
 
   // True when the signed-in person's role has that switch (the pages decide what to show; the server decides again).
   const can = (me, perm) => !!(me && me.perms && me.perms.includes(perm));
-  window.Suite = Object.freeze({ invoke, el, err, ago, vtag, VWORDS, who, can, get page() { return pageId(); } });
-  document.addEventListener('DOMContentLoaded', () => { who.then((me) => { frame(me); idleWatch(); }, () => frame(null)); });
+  window.Suite = Object.freeze({
+    invoke,
+    el,
+    err,
+    ago,
+    vtag,
+    VWORDS,
+    who,
+    can,
+    get page() {
+      return pageId();
+    },
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    who.then(
+      (me) => {
+        frame(me);
+        idleWatch();
+      },
+      () => frame(null),
+    );
+  });
 })();

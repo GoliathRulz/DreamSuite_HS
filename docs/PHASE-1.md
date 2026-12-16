@@ -29,21 +29,21 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
   first-try pass rate 30 days, median gate run, reds caught before the gate, flaky checks), passed and failed per day
   and median gate minutes per day (14 days, one measure per chart), and the five slowest checks, all counted by the
   kit's own `book.mjs` from the project's run book. Pass and fail colours checked with a palette validator.
-- **Tabs under the Line** (2026-12-11): Gate health first, Kit releases second. `kit_releases` now gives each release
+- **Tabs under the Line**: Gate health first, Kit releases second. `kit_releases` now gives each release
   its kind (major, minor, patch against the one before), every change line, its by-hand steps, whether those need
   nothing extra, whether they say how to roll back, the rule ids it names, and which release is the kit in this app;
   the tab has KPI tiles, the weekly chart, a search over every word and Kind / Upgrade / When filters with counts.
-- **Help diagrams** (2026-12-11): drawn no wider than 780 px, so full screen keeps their words at reading size. Every
+- **Help diagrams**: drawn no wider than 780 px, so full screen keeps their words at reading size. Every
   box (27) opens a card with what the step does and "Read the full explanation", which goes to its own section under
   "Every step, explained" (searchable by Avalon and Samantha). Keyboard: Tab, Enter, Esc.
 - **Backdrop** reaches the whole window: two more glows drift in the lower half and the base gradient stays coloured.
 - **Drive storage** in the header (`drive_space`, every 30 s): the share of the workspace's drive that is free, teal,
-  yellow under 10% free, red under 5% (Goliath, 2026-12-11).
+  yellow under 10% free, red under 5%.
 - **Local machine tab** (`machine_health`, `src-tauri/src/machine.rs`, sysinfo 0.40, every 2 s while open): CPU,
   memory, disk activity, network, programs and the workspace drive, each with the harness's slice (this app and every
   process it started) against the rest of the machine; 2-minute charts for CPU, memory and disk; every core; every
   drive with its level; the busiest programs. Harness and rest-of-machine colours passed the palette checks.
-- **Owed with the optional installs** (Goliath, 2026-12-11): ticking a part today only saves the choice; when each
+- **Owed with the optional installs**: ticking a part today only saves the choice; when each
   part's installer is built, its install shows a progress bar and a live status line.
 - **Windows fixes from the first test**: plain paths instead of `\\?\` (the kit printed no steps, "0 of 0"), and the
   release chart drawn in real pixels (full screen no longer enlarges its text).
@@ -60,12 +60,12 @@ new command has its rows in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 - Amazing3D now comes from the public repository GoliathRulz/Amazing3D (Apache 2.0), pinned to tag v1.0.0 (ffdb8ae) in `tools/amazing3d.lock.json`. `npm run kit:sync` needs `--amazing3d <checkout>` and checks every file against the repository's `SHA256SUMS`; its LICENSE and NOTICE ship as `kit/AMAZING3D-LICENSE.txt` and `kit/AMAZING3D-NOTICE.txt`. `npm run check:amazing3d` fails when a newer tag is published.
 
-- Updates banner (Goliath, 2026-12-11): at start and every 6 hours the app checks GitHub for a newer DreamSuite build, Amazing3D tag and rules package (Reactive_Harness_Engineering, confirmed by Goliath 2026-12-11) tag; each newer one shows a row with What's new (Get it for the app) and Later, which hides that version until a newer one is out. Install now (Amazing3D and the rules package; Goliath picked signed lists on 2026-12-11): a progress bar and status per row; installs only when `SHA256SUMS` carries the owner's signature and every file matches; the copy before is kept. Amazing3D then runs from a checked live kit in the app's data folder. The rules package is stored in the app's data folder; offering its improvements one by one in the workspace (its UPDATES.md) is still to build. The rules repository publishes `vX.Y.Z` releases with `SHA256SUMS` since its PR 7; until the owner's key is set, releases are unsigned and the app installs nothing.
+- Updates banner: at start and every 6 hours the app checks GitHub for a newer DreamSuite build, Amazing3D tag and rules package tag; each newer one shows a row with What's new (Get it for the app) and Later, which hides that version until a newer one is out. Install now (Amazing3D and the rules package): a progress bar and status per row; installs only when `SHA256SUMS` carries the owner's signature and every file matches; the copy before is kept. Amazing3D then runs from a checked live kit in the app's data folder. The rules package is stored in the app's data folder; offering its improvements one by one in the workspace (its UPDATES.md) is still to build. The rules repository publishes `vX.Y.Z` releases with `SHA256SUMS` since its PR 7; until the owner's key is set, releases are unsigned and the app installs nothing.
 
-- Studio shell (Goliath, 2026-12-11: "way more structured", "Don't scroll forever", toolbar, filters, pagination, a dreamland look, collapsible menus with icons; his card "Build it as shown"): a toolbar (search with Ctrl K over sections, rules and releases; drive storage; updates with a count; vault; help; engine state; menu), a left menu in five groups that fold and a slim icon mode (both kept on this computer), one view at a time with a landscape banner, a status bar, and Samantha's tip for each view (can be hidden). Rules and releases show one page at a time (10, 20 or 50) and a new search or filter goes back to page 1. Sections marked "soon" are the ActionHub parts still to bring in. No new command: the shell only calls the ones listed above.
-- The five landscape pictures (`ui/art-*.webp`) were made for this app with Google's Gemini image model at the owner's request (2026-12-11). The app makes no pictures itself and has no image model. Their licence position must be checked before the free signing application (every bundled part needs an OSI-approved licence).
+- Studio shell (his card "Build it as shown"): a toolbar (search with Ctrl K over sections, rules and releases; drive storage; updates with a count; vault; help; engine state; menu), a left menu in five groups that fold and a slim icon mode (both kept on this computer), one view at a time with a landscape banner, a status bar, and Samantha's tip for each view (can be hidden). Rules and releases show one page at a time (10, 20 or 50) and a new search or filter goes back to page 1. Sections marked "soon" are the ActionHub parts still to bring in. No new command: the shell only calls the ones listed above.
+- The five landscape pictures (`ui/art-*.webp`) were made for this app with Google's Gemini image model at the owner's request. The app makes no pictures itself and has no image model. Their licence position must be checked before the free signing application (every bundled part needs an OSI-approved licence).
 
-- Screen lock (Goliath, 2026-12-11: optional, dreamy, PIN, 2FA or passcode; "30 min lock with no user input. It keeps running in the background though"): Settings, Screen lock. Locks after 30 minutes with no input, from Lock now, and at start once set up; nothing that changes something can run until it is opened, and work keeps running. Opens with the PIN or passcode, the vault's authenticator code while the vault is open, or the vault's passphrase and a code. Details and limits: THREAT-MODEL.md.
+- Screen lock: Settings, Screen lock. Locks after 30 minutes with no input, from Lock now, and at start once set up; nothing that changes something can run until it is opened, and work keeps running. Opens with the PIN or passcode, the vault's authenticator code while the vault is open, or the vault's passphrase and a code. Details and limits: THREAT-MODEL.md.
 
 ## Owed in Phase 1
 

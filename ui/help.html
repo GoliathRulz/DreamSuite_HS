@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Help: DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app-line.css">
+  <link rel="stylesheet" href="app-shell.css">
+  <link rel="stylesheet" href="app-guides.css">
+  <link rel="stylesheet" href="app-home.css">
+  <link rel="stylesheet" href="app-missions.css">
+  <link rel="stylesheet" href="app-comms.css">
+  <link rel="stylesheet" href="app-tours.css">
   <link rel="stylesheet" href="avalon/avalon.css">
   <link rel="stylesheet" href="help.css">
   <link rel="stylesheet" href="samantha.css">
@@ -17,16 +24,10 @@
   <script src="help.js" defer></script>
   <script src="walks.js" defer></script>
   <script src="helpshow.js" defer></script>
-  <!--
-    THE HELP PAGE (2026-12-11). Goliath: "a full user's manual needs to in this and a help guide. That should be off this
-    screen with an Avalon search capability. Additionally, I would like included a full writeup about what Harness
-    Engineering is and what RHE is and how it is included in this package and credit the sources at the end to include
-    my work, Michael Frenchik", and "Include flow charts and graphics like we do with other pieces."
-
-    Every section below is one Avalon entry (help.js reads them from this page: its id, its heading, its words and its
-    data-words), so a new section is searchable the moment it is written. What is not built yet says Proposed. Every
-    diagram shows where a person decides (an RHE rule). Text is 13 px or more inside the drawings.
-  -->
+  <!-- THE HELP PAGE: the full user's guide, searched with Avalon, with flow charts and graphics. Every section below is one Avalon
+       entry (help.js reads them from this page: its id, its heading, its words and its data-words), so a new section is
+       searchable the moment it is written. What is not built yet says Proposed. Every diagram shows where a person
+       decides (an RHE rule). Text is 13 px or more inside the drawings. -->
 </head>
 <body class="help-body">
   <div class="sky" aria-hidden="true"><span class="sky__stars"></span><span class="sky__a"></span><span class="sky__b"></span><span class="sky__c"></span><span class="sky__d"></span><span class="sky__e"></span></div>
@@ -42,7 +43,7 @@
   </header>
 
   <div class="help">
-    <!-- The search stays in view beside the manual at any scroll (Goliath, 2026-12-11: "User's manual has no search"). -->
+    <!-- The search stays in view beside the manual at any scroll. -->
     <aside class="side">
       <div id="ask"></div>
     <nav class="toc" aria-label="Help contents">
@@ -878,7 +879,7 @@
 <p>Opened from <strong>What needs you</strong> on Home (<strong>Inspect the failed run</strong>): the newest failed run in the run log, with its change, branch, commit, pull request and machine; each failed check with the last lines it printed (the run log keeps them 30 days); and the rules those lines name, each a button that opens it in <strong>Rules</strong>. Anything shaped like a key (GitHub, AWS, Google, Slack, OpenAI-style and Resend keys, private key blocks) is hidden by the engine before the window sees it. <strong>Back</strong> returns to the screen and scroll place you came from. The whole run is in the Admin Console.</p>
 <h4>Mission Briefing</h4>
 <figure class="shot"><img src="help/img/briefing.webp" alt="Mission Briefing: every release as a crew briefing" loading="lazy"><figcaption>Mission Briefing: every release as a crew briefing</figcaption></figure>
-<p>Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the release's GitHub page. Each has a codename and six parts: <strong>Mission summary</strong>, <strong>New systems online</strong>, <strong>Systems changed</strong> (what works differently from earlier releases), <strong>Flight checks</strong> (how it was validated), <strong>Quality control sign-off</strong> (in plain business terms, including what is still unproven) and <strong>Known hazards</strong>. The release build refuses to publish without a briefing that follows the newest release (docs/CODE-STANDARD.md section 4).</p>
+<p>Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the release's GitHub page. Each has a codename and six parts: <strong>Mission summary</strong>, <strong>New systems online</strong>, <strong>Systems changed</strong> (what works differently from earlier releases), <strong>Flight checks</strong> (how it was validated), <strong>Quality control sign-off</strong> (in plain business terms, including what is still unproven) and <strong>Known hazards</strong>. The release build refuses to publish without a briefing that follows the newest release (docs/CODE-STANDARD.md section 10).</p>
 <h4>Gate health</h4>
 <p>How your checks are doing, from your project's own run book: runs passed in the last 7 days, the gate's pass rate and first-try pass rate over 30 days, the median gate time, reds your prechecks caught before the gate, and flaky checks (passed and failed on the same code). Charts of runs passed and failed per day and gate time per day (14 days), and the slowest checks. Below them is the <strong>Flow log</strong> (kit rule P-42): every flaky check, every check your precheck let through, a red main branch, a run that went quiet and a machine fault, each with what the harness did about it and whether it held (the failure share before and since). The harness corrects its own flow only by making checks stricter: a check your precheck let through runs in every precheck for 14 days, and a flaky check is cleared only after 10 clean passes on 3 different versions of the code, then reopened if it flips again. It never skips, switches off or loosens a check by itself: that is always your call. Until your harness has reported a run, it says so and shows no made-up numbers.</p>
 <figure class="shot"><img src="help/img/gate.webp" alt="Gate health (sample data)" loading="lazy"><figcaption>Gate health (sample data)</figcaption></figure>
@@ -1664,9 +1665,7 @@ node D:\DreamSuite-training\kit\install.mjs --target .</code></pre>
       </section>
     </main>
   </div>
-  <!-- Samantha, the help guide (Goliath, 2026-12-11: "a chatbot as a part of the help area ... Call the chatbot Samantha
-       and have her have a cool look"). She answers from this manual with the offline Avalon engine: no network, no key,
-       nothing kept. -->
+  <!-- Samantha, the help guide. She answers from this manual with the offline Avalon engine: no network, no key, nothing kept. -->
   <button type="button" class="sam-launch" id="sam-launch" aria-controls="sam" aria-expanded="false">
     <img data-sam src="sam/smirk-rest.webp" alt="" width="44" height="44"><span>Ask Samantha</span>
   </button>

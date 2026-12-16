@@ -1,7 +1,6 @@
-// playtest.mjs - DreamSuite's Play tester screen (Studio 2 step 4; Goliath, 2026-12-11: a live output screen of the
-// play tester's balancing and play test numbers, with 3D charts). Read only: the kit's own reader (admin/playtest.mjs)
-// reads the project's playtest-report/ (the runs, one run's numbers over time and findings, its pictures by number).
-// Compiled into the app; run with the bundled Node after the kit passes its manifest check:
+// playtest.mjs - DreamSuite's Play tester screen (Studio 2 step 4). Read only: the kit's own reader
+//   (admin/playtest.mjs) reads the project's playtest-report/ (the runs, one run's numbers over time and findings, its
+//   pictures by number). Compiled into the app; run with the bundled Node after the kit passes its manifest check:
 //
 //   node --input-type=module -e <this file> <kit folder> <project folder> view
 //   node --input-type=module -e <this file> <kit folder> <project folder> run <game> <run id>
@@ -13,6 +12,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// The kit, project and run asked for, the kit's play tester, and the only game and run names it accepts.
 const [kit, target, what, game, run, n] = process.argv.slice(1);
 const P = await import(pathToFileURL(path.join(kit, 'admin', 'playtest.mjs')).href);
 const GAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -23,4 +23,7 @@ else if (what === 'run' && ok) process.stdout.write(JSON.stringify({ run: P.play
 else if (what === 'shot' && ok && /^\d{1,2}$/.test(String(n))) {
   const b = P.playtestShot(target, game, run, Number(n));
   process.stdout.write(JSON.stringify({ jpg: b ? b.toString('base64') : null }) + '\n');
-} else { process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n'); process.exitCode = 2; }
+} else {
+  process.stdout.write(JSON.stringify({ error: 'usage' }) + '\n');
+  process.exitCode = 2;
+}

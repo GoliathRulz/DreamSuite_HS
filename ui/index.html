@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DreamSuite Harness Studio</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app-line.css">
+  <link rel="stylesheet" href="app-shell.css">
+  <link rel="stylesheet" href="app-guides.css">
+  <link rel="stylesheet" href="app-home.css">
+  <link rel="stylesheet" href="app-missions.css">
+  <link rel="stylesheet" href="app-comms.css">
+  <link rel="stylesheet" href="app-tours.css">
   <link rel="stylesheet" href="samantha.css">
   <script src="demo-data.js" defer></script>
   <script src="tours.js" defer></script>
@@ -23,6 +30,13 @@
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="app-rules.js" defer></script>
+  <script src="app-line.js" defer></script>
+  <script src="app-vault.js" defer></script>
+  <script src="app-machine.js" defer></script>
+  <script src="app-studio.js" defer></script>
+  <script src="app-security.js" defer></script>
+  <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
@@ -30,6 +44,9 @@
   <script src="carriers.js" defer></script>
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
+  <script src="console-kit.js" defer></script>
+  <script src="console-ops.js" defer></script>
+  <script src="console-board.js" defer></script>
   <script src="console.js" defer></script>
   <script src="team.js" defer></script>
   <script src="crew.js" defer></script>
@@ -85,14 +102,12 @@
   <div class="frame">
     <nav class="sidenav" id="sidenav" aria-label="Sections">
       <div class="nav__top"><button type="button" class="nav__fold" id="nav-fold" aria-label="Narrow the menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-      <!-- Home, Runs, Quality, Workspace, System (usability review, 2026-12-12; Goliath's card "regroup later", built
-           2026-12-13 on his word "implement the rest"), with Settings and Help at the bottom. -->
+      <!-- Home, Runs, Quality, Workspace, System, with Settings and Help at the bottom. -->
       <div class="nav__items nav__solo">
         <button type="button" class="nav__b" data-go="home" data-tone="teal" title="Home"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg></span><span class="nav__l">Home</span></button>
       </div>
-      <!-- MISSIONS IN THE LEFT BAR (Goliath, 2026-12-15: "a collapsable way of getting to a mission/project from the left
-           bar where they are all listed"; "a way to get to the archives"): missions.js fills it with every active Mission,
-           then Archived and Bin rows. Hidden in the slim menu, where Workspace > Missions stays. -->
+      <!-- MISSIONS IN THE LEFT BAR: missions.js fills it with every active Mission, then Archived and Bin rows. Hidden in the slim
+           menu, where Workspace > Missions stays. -->
       <button type="button" class="nav__grp nav__msn" aria-expanded="true" aria-controls="grp-msn" data-grp="msn" hidden><span>Missions</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items nav__msn" id="grp-msn" hidden></div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -153,7 +168,7 @@
         <span class="hint" id="pop-msg" role="status"></span>
       </div>
       <p class="error" id="pop-err" role="alert" hidden></p>
-      <!-- Required security update (Goliath, 2026-12-14): shown on every screen until it is installed. -->
+      <!-- Required security update: shown on every screen until it is installed. -->
       <div class="req-bar" id="req-bar" role="alert" hidden><p id="req-bar-t"></p><button type="button" class="go" id="req-bar-go">Show me</button></div>
       <div class="views">
       <section class="view home" data-view="home" aria-labelledby="home-h" hidden>
@@ -248,13 +263,13 @@
           </div>
         </div>
         <div class="progress" aria-hidden="true"><span id="setup-bar"></span></div>
-        <!-- Initiate Setup Project (Goliath, 2026-12-13): the guided way, every step done by the app and confirmed. -->
+        <!-- Initiate Setup Project: the guided way, every step done by the app and confirmed. -->
         <div class="next-act ini-cta"><p class="next-act__t"><strong>New here?</strong> Initiate Setup Project asks four quick questions and sets up Dream Street, your test project, by itself: each step shows what it did.</p><button type="button" class="go" id="ini-open">Initiate Setup Project</button></div>
-        <!-- The demo any time (Goliath, 2026-12-14: "do the demo at any point if the user skips it ... in the setup area"). -->
+        <!-- The demo any time. -->
         <div class="next-act"><p class="next-act__t"><strong>See it first?</strong> Samantha's demo walks every screen with pretend data, so nothing here changes. Setup is still waiting when it ends.</p><button type="button" class="ghost" id="setup-demo">Play the demo</button></div>
-        <!-- Rust and Cargo, one tap (Goliath, 2026-12-14). -->
+        <!-- Rust and Cargo, one tap. -->
         <div class="next-act"><p class="next-act__t"><strong>Building in Rust?</strong> One tap installs Rust and Cargo with the official installer the app carries, with a progress bar. Optional.</p><button type="button" class="ghost" id="setup-rust">Install Rust and Cargo</button></div>
-        <!-- One next action, picked from where setup stands (usability review, 2026-12-12; built 2026-12-13). -->
+        <!-- One next action, picked from where setup stands (built 2026-12-13). -->
         <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
         <dl class="facts">
           <dt>Kit</dt><dd id="kit">...</dd>
@@ -269,8 +284,8 @@
           <button type="button" class="go" id="enter" disabled>Open the studio</button>
           <button type="button" class="ghost" id="enter-preview" hidden>Open the studio anyway (preview)</button>
         </div>
-        <!-- "Set it up" (Phase 1; Goliath, 2026-12-11: the to-dos are done for the user). Four answers, then the app does
-             every step it can. It writes into the project, so it needs the key vault open and a fresh code. -->
+        <!-- "Set it up" (Phase 1). Four answers, then the app does every step it can. It writes into the project, so it needs the
+             key vault open and a fresh code. -->
         <form class="auto" id="auto" hidden>
           <h3>Let the app do it</h3>
           <p class="auto__lead">The app has filled in the answers for you. Type your 2FA Auth Code and press Set it up: it does six of the nine steps below by itself and then tells you the few that need you.</p>
@@ -298,7 +313,7 @@
         <h3 class="steps-h">The steps</h3>
         <ul class="steps" id="steps"></ul>
         <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
-        <!-- How it runs on this computer (Goliath, 2026-12-12; Node.js encouraged). Everything binds 127.0.0.1. -->
+        <!-- How it runs on this computer (Node.js encouraged). Everything binds 127.0.0.1. -->
         <form class="local" id="local" aria-labelledby="local-h">
           <h3 id="local-h">How will you run it locally?</h3>
           <p class="hint">Pick the web server for trying your project on this computer. It is only reachable from this computer (127.0.0.1). The app writes the setup into your project folder; it never changes a web server you already have.</p>
@@ -323,8 +338,8 @@
         <span class="sub" id="gate-sub"></span>
       </div>
       <ul class="kpis" id="kpis"></ul>
-      <!-- THE FIVE MEASURES (Goliath, 2026-12-13; kit P-44, RHE P-18): balanced together, each against its target, with an
-           early warning while there is still time to act. -->
+      <!-- THE FIVE MEASURES (kit P-44, RHE P-18): balanced together, each against its target, with an early warning while there is
+           still time to act. -->
       <section class="card five" id="five" aria-labelledby="five-h" hidden>
         <div class="launch__head"><h3 id="five-h">The five measures, last 7 days</h3><span class="launch__n" id="five-n"></span></div>
         <p class="hint">Efficiency, speed to release, accuracy, quality and security are weighed together: a gain bought with another measure is not a gain. Each shows this week against the week before and its target. Watch means it is falling toward its target; Act means it is under.</p>
@@ -956,8 +971,8 @@
       </section>
       <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
         <h2 class="sr" id="missions-h">Missions</h2>
-        <!-- MISSIONS (Goliath, 2026-12-13): each project is a ship docked in its own bay; the robot guides. The tabs add the
-             mission's contracts and its communication board ("a subtab of the missions"), each with a needs-you count. -->
+        <!-- MISSIONS: each project is a ship docked in its own bay; the robot guides. The tabs add the mission's contracts and its
+             communication board ("a subtab of the missions"), each with a needs-you count. -->
         <div class="tablist mi-tabs" role="tablist" aria-label="Missions">
           <button type="button" role="tab" id="mi-t-hangar" aria-controls="mi-p-hangar" aria-selected="true" data-tab="hangar">Hangar</button>
           <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
@@ -984,9 +999,8 @@
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
           <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
-          <!-- ARCHIVE AND THE BIN (Goliath, 2026-12-15; "30-day Bin works"): archived Missions leave the bays but stay whole;
-               only an archived one can be deleted, with its name typed and a 2FA Auth Code, into the Bin for 30 days
-               (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->
+          <!-- ARCHIVE AND THE BIN: archived Missions leave the bays but stay whole; only an archived one can be deleted, with its name
+               typed and a 2FA Auth Code, into the Bin for 30 days (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->
           <details class="card mi-shelf" id="mi-arch" hidden>
             <summary><h3>Archived Missions (<span id="mi-arch-n">0</span>)</h3></summary>
             <p class="hint">Archived Missions keep their folder, their rules and their GitHub home. Bring one back to dock it in a bay again. A draft you no longer need can be deleted: it waits in the Bin for 30 days first.</p>
@@ -997,8 +1011,8 @@
             <p class="hint">Deleted Missions wait here for 30 days, then DreamSuite removes them for good. Restore puts one back as an archived Mission.</p>
             <ul class="shelf" id="mi-bin-l"></ul>
           </details>
-          <!-- WORK ONLY ON THIS PC (Goliath, 2026-12-15): a branch with commits no remote holds, and the owner's own push
-               (lib.rs mission_push_branch, the agents' push_branch with the same holds) after a 2FA Auth Code. -->
+          <!-- WORK ONLY ON THIS PC: a branch with commits no remote holds, and the owner's own push (lib.rs mission_push_branch, the
+               agents' push_branch with the same holds) after a 2FA Auth Code. -->
           <section class="card launch" id="mi-push" aria-labelledby="mi-push-h" role="region" hidden>
             <div class="launch__head"><h3 id="mi-push-h">Work waiting on this PC</h3></div>
             <p id="mi-push-t"></p>
@@ -1066,8 +1080,8 @@
             <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
           </form>
         </div>
-        <!-- CONTRACTS (Goliath, 2026-12-13; RHE W-14): work an agent cannot finish without you. Kept in the mission's
-             .dreamsuite/contracts.json; every answer needs a 2FA Auth Code and stays in its history. -->
+        <!-- CONTRACTS (RHE W-14): work an agent cannot finish without you. Kept in the mission's .dreamsuite/contracts.json; every
+             answer needs a 2FA Auth Code and stays in its history. -->
         <div class="card comms" role="tabpanel" id="mi-p-contracts" aria-labelledby="mi-t-contracts" tabindex="0" hidden>
           <div class="launch__head"><h3>Contracts for <span id="ct-mission">this mission</span></h3><span class="launch__n" id="ct-n"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
           <p class="tl">In short: work that needs you, a choice, key, approval or account, with what done means.</p>
@@ -1095,8 +1109,7 @@
           <ul class="ct-asks" id="ct-asks"></ul>
           <p class="hint" role="status" id="ct-msg"></p>
         </div>
-        <!-- THE COMMUNICATION BOARD (Goliath, 2026-12-13: "Same as ActionHub but better with more details and also summary
-             bullets"): the kit Admin's Team board, read only here; answers go in the Admin behind its own sign-in. -->
+        <!-- THE COMMUNICATION BOARD: the kit Admin's Team board, read only here; answers go in the Admin behind its own sign-in. -->
         <div class="card comms" role="tabpanel" id="mi-p-comms" aria-labelledby="mi-t-comms" tabindex="0" hidden>
           <div class="launch__head"><h3>Communication board</h3><span class="launch__n" id="cb-n"></span><button type="button" class="ghost" id="cb-admin">Answer in the Admin</button></div>
           <div class="cb-top">
@@ -1114,11 +1127,10 @@
           <nav class="pager" id="cb-pager" aria-label="Board pages"></nav>
           <p class="hint" id="cb-none" hidden>No Team board yet. It starts when the Admin runs for this mission and an agent or you post the first item. Agents post with the keys you make in the Admin.</p>
         </div>
-        <!-- CARRIERS (Goliath, 2026-12-13: "proper grouping of PRs and conflict management/resolution ... as a standard";
-             kit P-43, RHE P-17): the mission's own kit plans carriers A, B ... from its pull requests, reading git only. -->
-        <!-- THE CREW (Goliath's card pick 2026-12-14, "Approve, build step 1"; 4:52 AM: "works as much as possible with
-             buttons ... a switch ... to code mode"): who does each role on this Mission, the job running now, the last
-             jobs. Buttons only; Code mode shows the exact commands and the agents' raw output. Drawn by ui/crew.js. -->
+        <!-- CARRIERS (kit P-43, RHE P-17): the mission's own kit plans carriers A, B ... from its pull requests, reading git only. -->
+        <!-- THE CREW (4:52 AM: "works as much as possible with buttons ... a switch ... to code mode"): who does each role on this
+             Mission, the job running now, the last jobs. Buttons only; Code mode shows the exact commands and the agents' raw
+             output. Drawn by ui/crew.js. -->
         <div class="card comms crew" role="tabpanel" id="mi-p-crew" aria-labelledby="mi-t-crew" tabindex="0" hidden>
           <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
           <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
@@ -1157,8 +1169,8 @@
           <p class="hint" role="status" id="cr-msg"></p>
         </div>
       </section>
-      <!-- THE FAILED RUN (usability review, 2026-12-12): Home's red item opens the newest failed run here, at its failed
-           checks and their last lines; a rule a line names opens in Rules; Back returns to where you came from. -->
+      <!-- THE FAILED RUN: Home's red item opens the newest failed run here, at its failed checks and their last lines; a rule a
+           line names opens in Rules; Back returns to where you came from. -->
       <section class="view runx" data-view="run" aria-labelledby="runx-h" hidden>
         <div class="card runx__card">
           <div class="runx__top"><h3 id="runx-h">The newest failed run</h3><button type="button" class="ghost" id="runx-back">Back</button></div>
@@ -1178,8 +1190,7 @@
       </section>
       <section class="view settings" data-view="settings" aria-labelledby="settings-h" hidden>
         <h2 class="sr" id="settings-h">Settings</h2>
-        <!-- Two columns that stack on their own, so a short card never leaves a hole beside a tall one (Goliath,
-             2026-12-12: "Please watch the empty spaces in layouts"). -->
+        <!-- Two columns that stack on their own, so a short card never leaves a hole beside a tall one. -->
         <div class="set-cols">
           <div class="set-col">
           <div class="card form">
@@ -1371,8 +1382,7 @@
     </div>
     <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
   </dialog>
-  <!-- Uninstall (Goliath, 2026-12-12: "put the person's machine back to proper working order", "keep data, keep
-       settings checkbox"). The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
+  <!-- Uninstall. The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
   <dialog class="about vault" id="un-dlg" aria-labelledby="un-h">
     <div class="about__head"><h2 id="un-h">Uninstall DreamSuite</h2></div>
     <p class="hint">This removes the app and puts your computer back as it was. The dreamsuite-keys entries the app added to your agents' settings (Claude, Codex, Gemini CLI, LM Studio) are always removed. Then choose what to keep:</p>
@@ -1388,9 +1398,7 @@
     </form>
     <p class="hint">You can also uninstall from Windows Settings, Apps: it asks the same two questions. Updates never remove anything.</p>
   </dialog>
-  <!-- The runner's setup key, before and after (Goliath, 2026-12-15: "inform the user once it is setup they should remove
-       the settings that are not needed so we don't have a security hole ... require them to acknowledge"; "If it is
-       needed in the future then have another reminder popup as a TO DO"). -->
+  <!-- The runner's setup key, before and after. -->
   <dialog class="about vault" id="rn-prep" aria-labelledby="rn-prep-h">
     <div class="about__head"><h2 id="rn-prep-h">First: a short-lived setup key</h2></div>
     <p class="hint">Setting up the runner asks GitHub for a one-hour registration token (that needs Administration) and saves one Actions variable (that needs Variables). Your everyday key should not carry those, so use a key just for this, then take it away.</p>
@@ -1418,8 +1426,8 @@
     </form>
     <p class="hint">Until you confirm, the runner card keeps this as a to do and the app reminds you each time it starts.</p>
   </dialog>
-  <!-- Connect, Disconnect or Reconnect, step by step with the helper robot (Goliath, 2026-12-12): the steps, then
-       "restart it", then Confirm, which runs Test connection. -->
+  <!-- Connect, Disconnect or Reconnect, step by step with the helper robot: the steps, then "restart it", then Confirm, which
+       runs Test connection. -->
   <dialog class="about vault agflow" id="ag-restart" aria-labelledby="ag-restart-h">
     <div class="about__head"><h2 id="ag-restart-h">Connecting</h2></div>
     <div class="agflow__row"><div class="agflow__bot" id="ag-bot"></div><ol class="agflow__steps" id="ag-flow" aria-live="polite"></ol></div>
@@ -1430,8 +1438,8 @@
     <p class="agent__said" id="ag-flow-end" hidden></p>
     <div class="about__actions"><button type="button" class="go" id="ag-restart-ok" hidden>I restarted it: confirm</button><button type="button" class="ghost" id="ag-restart-later">Close</button></div>
   </dialog>
-  <!-- How to connect an agent (Goliath, 2026-12-12: "very clear instructions in a popup"). Every command is built from
-       the app's own path, which the app reports; nothing here is sent anywhere. -->
+  <!-- How to connect an agent. Every command is built from the app's own path, which the app reports; nothing here is sent
+       anywhere. -->
   <dialog class="about vault connect" id="connect-dlg" aria-labelledby="connect-h">
     <div class="about__head">
       <h2 id="connect-h">Connect an agent</h2>
@@ -1636,8 +1644,8 @@
       <button type="button" class="ghost" id="vault-close">Close</button>
     </div>
   </dialog>
-  <!-- Where the workspace lives (Goliath, 2026-12-11). The folder comes from the system's own folder dialog, which the
-       app opens; this page never sends a path. -->
+  <!-- Where the workspace lives. The folder comes from the system's own folder dialog, which the app opens; this page never
+       sends a path. -->
   <dialog class="about vault" id="place-dlg" aria-labelledby="place-h">
     <div class="about__head">
       <svg class="vault__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -1664,8 +1672,8 @@
     </form>
     <p class="error" id="p-error" role="alert" hidden></p>
   </dialog>
-  <!-- Optional parts (Goliath, 2026-12-11: "on install it should ask you what optional packages you want installed").
-       Asked on the first run; changed later from Optional installs. Choosing records the wish; nothing installs here. -->
+  <!-- Optional parts. Asked on the first run; changed later from Optional installs. Choosing records the wish; nothing
+       installs here. -->
   <dialog class="about vault ini" id="ini-dlg" aria-labelledby="ini-h">
     <div class="about__head">
       <img src="mark.svg" alt="" width="36" height="36">

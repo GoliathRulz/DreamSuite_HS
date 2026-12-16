@@ -12,38 +12,62 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// This folder, the throwaway test database, and the built native core.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB = process.env.DREAMSUITE_TEST_DB;
 const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
-const skip = !DB ? 'set DREAMSUITE_TEST_DB to an empty PostgreSQL database' : (!fs.existsSync(CORE) ? 'build the core first: npm run build-core -- --debug' : false);
+const skip = !DB
+  ? 'set DREAMSUITE_TEST_DB to an empty PostgreSQL database'
+  : !fs.existsSync(CORE)
+    ? 'build the core first: npm run build-core -- --debug'
+    : false;
 
 // RFC 6238 code for a base32 secret at a step offset from now (the vault accepts one step either side, once each).
 function totp(b32, offset = 0) {
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
   for (const ch of b32.replace(/=+$/, '')) bits += A.indexOf(ch).toString(2).padStart(5, '0');
   const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
-  const h = crypto.createHmac('sha1', key).update(c).digest(); const o = h[h.length - 1] & 15;
-  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1000000)).padStart(6, '0');
+  const c = Buffer.alloc(8);
+  c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
+  const h = crypto.createHmac('sha1', key).update(c).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
 
 test('the web edition, end to end', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB }); await admin.connect();
-  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await admin.end();
+  const admin = new pg.Client({ connectionString: DB });
+  await admin.connect();
+  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await admin.end();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const origin = 'http://localhost:' + port;
   let setupCode = '';
-  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
   const { start } = await import('../server/server.mjs');
-  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
   console.log = log;
   let cookie = '';
   const call = async (p, { method = 'GET', body, csrf, from = origin } = {}) => {
-    const h = { Cookie: cookie }; if (body) h['Content-Type'] = 'application/json'; if (csrf) h['X-CSRF-Token'] = csrf; if (from) h.Origin = from;
+    const h = { Cookie: cookie };
+    if (body) h['Content-Type'] = 'application/json';
+    if (csrf) h['X-CSRF-Token'] = csrf;
+    if (from) h.Origin = from;
     const r = await fetch(origin + p, { method, headers: h, body: body && JSON.stringify(body) });
-    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const sc = r.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
     return { status: r.status, headers: r.headers, json: await r.json().catch(() => null) };
   };
   try {
@@ -52,47 +76,123 @@ test('the web edition, end to end', { skip }, async () => {
     assert.equal(st.json.owner, false);
     assert.match(st.headers.get('content-security-policy'), /default-src 'self'/);
     // Owner setup: a wrong setup code is refused; the right one gives an authenticator, written only on confirm.
-    assert.equal((await call('/api/setup/start', { method: 'POST', body: { setupCode: 'NOPE', name: 'owner', pass: 'correct horse battery staple' } })).status, 401);
-    assert.equal((await call('/api/setup/start', { method: 'POST', body: { setupCode, name: 'owner', pass: 'correct horse battery staple' }, from: 'https://evil.example' })).status, 403, 'another site is refused');
-    const en = (await call('/api/setup/start', { method: 'POST', body: { setupCode, name: 'owner', pass: 'correct horse battery staple' } })).json;
+    assert.equal(
+      (
+        await call('/api/setup/start', {
+          method: 'POST',
+          body: { setupCode: 'NOPE', name: 'owner', pass: 'correct horse battery staple' },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await call('/api/setup/start', {
+          method: 'POST',
+          body: { setupCode, name: 'owner', pass: 'correct horse battery staple' },
+          from: 'https://evil.example',
+        })
+      ).status,
+      403,
+      'another site is refused',
+    );
+    const en = (
+      await call('/api/setup/start', {
+        method: 'POST',
+        body: { setupCode, name: 'owner', pass: 'correct horse battery staple' },
+      })
+    ).json;
     assert.equal(en.recovery.length > 0, true);
     assert.equal(fs.readdirSync(path.join(data, 'vaults')).length, 0, 'nothing written before the code');
-    const done = await call('/api/enrol/confirm', { method: 'POST', body: { pending: en.pending, code: totp(en.secret, -1) } });
+    const done = await call('/api/enrol/confirm', {
+      method: 'POST',
+      body: { pending: en.pending, code: totp(en.secret, -1) },
+    });
     assert.equal(done.status, 200, JSON.stringify(done.json));
     assert.match(cookie, /^ds=/);
     st = await call('/api/state');
-    assert.equal(st.json.signedIn, true); assert.equal(st.json.role, 'owner');
+    assert.equal(st.json.signedIn, true);
+    assert.equal(st.json.role, 'owner');
     const csrf = st.json.csrf;
     // A second owner cannot be made.
-    assert.equal((await call('/api/setup/start', { method: 'POST', body: { setupCode, name: 'x2', pass: 'correct horse battery staple' } })).status, 409);
+    assert.equal(
+      (
+        await call('/api/setup/start', {
+          method: 'POST',
+          body: { setupCode, name: 'x2', pass: 'correct horse battery staple' },
+        })
+      ).status,
+      409,
+    );
     // Commands need the CSRF token and come from the fixed list.
     assert.equal((await call('/api/invoke/web_whoami', { method: 'POST', body: {} })).status, 403);
     const me = await call('/api/invoke/web_whoami', { method: 'POST', body: {}, csrf });
     assert.equal(me.json.value.mode, 'admin', 'Admin only is the default');
-    assert.equal(me.json.value.version, JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'package.json'), 'utf8')).version, 'the web Admin reports the app\'s own version');
+    assert.equal(
+      me.json.value.version,
+      JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'package.json'), 'utf8')).version,
+      "the web Admin reports the app's own version",
+    );
     assert.equal(st.json.mode, 'admin');
     assert.ok(!st.json.commands.includes('vault_set'), 'Admin only lists no key command');
     // Admin only: the desktop app's commands are not served at all (keys, files and Missions stay on the PCs).
     for (const c of ['vault_status', 'vault_set', 'missions_list', 'app_info', 'setup_fix_git']) {
       const r = await call('/api/invoke/' + c, { method: 'POST', body: {}, csrf });
-      assert.equal(r.status, 404, c); assert.match(r.json.error, /runs on your PC/);
+      assert.equal(r.status, 404, c);
+      assert.match(r.json.error, /runs on your PC/);
     }
     assert.equal((await call('/api/invoke/web_jobs', { method: 'POST', body: {}, csrf })).json.value.jobs.length, 0);
     // Invite with a fresh code; the invitee joins once.
     const inv = await call('/api/invoke/web_invite', { method: 'POST', body: { code: totp(en.secret, 0) }, csrf });
     assert.equal(inv.status, 200, JSON.stringify(inv.json));
     const token = inv.json.value.link.split('#')[1];
-    const ownerCookie = cookie; cookie = '';
-    const en2 = (await call('/api/invite/start', { method: 'POST', body: { invite: token, name: 'sam', pass: 'another long passphrase' } })).json;
-    assert.equal((await call('/api/enrol/confirm', { method: 'POST', body: { pending: en2.pending, code: totp(en2.secret, -1) } })).status, 200);
-    st = await call('/api/state'); assert.equal(st.json.role, 'power');
-    assert.equal((await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf: st.json.csrf })).status, 403, 'members cannot read the audit log');
+    const ownerCookie = cookie;
     cookie = '';
-    assert.equal((await call('/api/invite/start', { method: 'POST', body: { invite: token, name: 'sam2', pass: 'another long passphrase' } })).status, 410, 'an invite works once');
+    const en2 = (
+      await call('/api/invite/start', {
+        method: 'POST',
+        body: { invite: token, name: 'sam', pass: 'another long passphrase' },
+      })
+    ).json;
+    assert.equal(
+      (await call('/api/enrol/confirm', { method: 'POST', body: { pending: en2.pending, code: totp(en2.secret, -1) } }))
+        .status,
+      200,
+    );
+    st = await call('/api/state');
+    assert.equal(st.json.role, 'power');
+    assert.equal(
+      (await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf: st.json.csrf })).status,
+      403,
+      'members cannot read the audit log',
+    );
+    cookie = '';
+    assert.equal(
+      (
+        await call('/api/invite/start', {
+          method: 'POST',
+          body: { invite: token, name: 'sam2', pass: 'another long passphrase' },
+        })
+      ).status,
+      410,
+      'an invite works once',
+    );
     // Sign-in: wrong code refused with the same words; the right one works.
-    const bad = await call('/api/signin', { method: 'POST', body: { name: 'owner', pass: 'correct horse battery staple', code: '000000' } });
-    assert.equal(bad.status, 401); assert.equal(bad.json.error, 'That did not match.');
-    assert.equal((await call('/api/signin', { method: 'POST', body: { name: 'nobody', pass: 'correct horse battery staple', code: '123456' } })).json.error, 'That did not match.');
+    const bad = await call('/api/signin', {
+      method: 'POST',
+      body: { name: 'owner', pass: 'correct horse battery staple', code: '000000' },
+    });
+    assert.equal(bad.status, 401);
+    assert.equal(bad.json.error, 'That did not match.');
+    assert.equal(
+      (
+        await call('/api/signin', {
+          method: 'POST',
+          body: { name: 'nobody', pass: 'correct horse battery staple', code: '123456' },
+        })
+      ).json.error,
+      'That did not match.',
+    );
     cookie = ownerCookie;
     const audit = await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf });
     assert.ok(audit.json.value.some((r) => r.what === 'sign-in' && !r.ok));
@@ -102,10 +202,53 @@ test('the web edition, end to end', { skip }, async () => {
     assert.equal((await call('/api/state')).json.signedIn, false);
     // Files, Admin only: "/" opens the Admin suite's Home; from ui/ only what its pages share with the app.
     const home = await fetch(origin + '/', { redirect: 'manual' });
-    assert.equal(home.status, 302); assert.equal(home.headers.get('location'), '/web/home.html');
-    for (const p of ['/web/home.html', '/web/account.html', '/web/account.js', '/web/devices.html', '/web/jobs.html', '/web/team.html', '/web/missions.html', '/web/missions.js', '/web/board.html', '/web/board.js', '/web/report.html', '/web/report.js', '/web/brief.html', '/web/brief.js', '/web/help.html', '/web/shell.js', '/web/websam.js', '/samantha.css', '/sam/smirk-rest.webp', '/bot/wave.webp', '/voice/lines.js', '/help-pack.js', '/webtours.js', '/avalon/avalon.js', '/fonts/Orbitron.ttf', '/admin-suite.svg', '/mark.svg']) assert.equal((await fetch(origin + p)).status, 200, p);
-    for (const p of ['/index.html', '/help.html', '/app.js', '/missions.js', '/vendor/', '/sam/../app.js', '/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p, { redirect: 'manual' })).status === 200, false, p);
-    for (const p of ['/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs']) assert.equal((await fetch(origin + p)).status, 404, p);
+    assert.equal(home.status, 302);
+    assert.equal(home.headers.get('location'), '/web/home.html');
+    for (const p of [
+      '/web/home.html',
+      '/web/account.html',
+      '/web/account.js',
+      '/web/devices.html',
+      '/web/jobs.html',
+      '/web/team.html',
+      '/web/missions.html',
+      '/web/missions.js',
+      '/web/board.html',
+      '/web/board.js',
+      '/web/report.html',
+      '/web/report.js',
+      '/web/brief.html',
+      '/web/brief.js',
+      '/web/help.html',
+      '/web/shell.js',
+      '/web/websam.js',
+      '/samantha.css',
+      '/sam/smirk-rest.webp',
+      '/bot/wave.webp',
+      '/voice/lines.js',
+      '/help-pack.js',
+      '/webtours.js',
+      '/avalon/avalon.js',
+      '/fonts/Orbitron.ttf',
+      '/admin-suite.svg',
+      '/mark.svg',
+    ])
+      assert.equal((await fetch(origin + p)).status, 200, p);
+    for (const p of [
+      '/index.html',
+      '/help.html',
+      '/app.js',
+      '/missions.js',
+      '/vendor/',
+      '/sam/../app.js',
+      '/../package.json',
+      '/%2e%2e/web/package.json',
+      '/.git/config',
+      '/web/../server/server.mjs',
+    ])
+      assert.equal((await fetch(origin + p, { redirect: 'manual' })).status === 200, false, p);
+    for (const p of ['/../package.json', '/%2e%2e/web/package.json', '/.git/config', '/web/../server/server.mjs'])
+      assert.equal((await fetch(origin + p)).status, 404, p);
   } finally {
     await new Promise((r) => srv.close(r));
     fs.rmSync(data, { recursive: true, force: true });
@@ -114,12 +257,15 @@ test('the web edition, end to end', { skip }, async () => {
 
 test('versions: same, behind, ahead, too old or unknown', async () => {
   const { versionState, vcmp, LINK_MIN } = await import('../server/lib/link.mjs');
-  assert.equal(vcmp('1.10.0', '1.9.9'), 1); assert.equal(vcmp('1.2.0', '1.2.0'), 0); assert.equal(vcmp('1.2', '1.2.0'), null);
+  assert.equal(vcmp('1.10.0', '1.9.9'), 1);
+  assert.equal(vcmp('1.2.0', '1.2.0'), 0);
+  assert.equal(vcmp('1.2', '1.2.0'), null);
   assert.equal(versionState('1.2.0', '1.2.0'), 'same');
   assert.equal(versionState('1.1.0', '1.2.0'), 'behind');
   assert.equal(versionState('1.3.0', '1.2.0'), 'ahead');
   assert.equal(versionState('1.0.3', '1.2.0'), 'old', 'older than ' + LINK_MIN + ' gets no jobs');
-  assert.equal(versionState('', '1.2.0'), 'unknown'); assert.equal(versionState('1.2.0-x; drop', '1.2.0'), 'unknown');
+  assert.equal(versionState('', '1.2.0'), 'unknown');
+  assert.equal(versionState('1.2.0-x; drop', '1.2.0'), 'unknown');
 });
 
 test('settings that would weaken the server are refused', async () => {
@@ -131,11 +277,15 @@ test('settings that would weaken the server are refused', async () => {
   assert.throws(() => load({ ...base, DREAMSUITE_ORIGIN: 'https://d.example.com/app' }), /scheme and host only/);
   assert.throws(() => load({ DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_DATA: data }), /DATABASE_URL/);
   const ok = load({ ...base, DREAMSUITE_ORIGIN: 'https://d.example.com', DREAMSUITE_TRUST_PROXY: '1' });
-  assert.equal(ok.https, true); assert.equal(ok.listen, '0.0.0.0');
+  assert.equal(ok.https, true);
+  assert.equal(ok.listen, '0.0.0.0');
   assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' }).listen, '127.0.0.1');
   assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080' }).mode, 'admin', 'Admin only by default');
   assert.equal(load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'Full' }).mode, 'full');
-  assert.throws(() => load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'everything' }), /DREAMSUITE_MODE/);
+  assert.throws(
+    () => load({ ...base, DREAMSUITE_ORIGIN: 'http://localhost:8080', DREAMSUITE_MODE: 'everything' }),
+    /DREAMSUITE_MODE/,
+  );
   fs.rmSync(data, { recursive: true, force: true });
 });
 
@@ -149,16 +299,41 @@ function device(origin, signedFor = origin) {
   d.pair = async (code, name) => {
     const text = ['dreamsuite-pair/1', code.toUpperCase().replace(/[^A-Z0-9]/g, ''), name, signedFor].join('\n');
     const sig = crypto.sign(null, Buffer.from(text), privateKey).toString('base64url');
-    const r = await fetch(origin + '/api/link/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name, pubkey: pub, sig }) });
-    const j = await r.json(); if (r.ok) d.id = j.device; return { status: r.status, json: j };
+    const r = await fetch(origin + '/api/link/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, name, pubkey: pub, sig }),
+    });
+    const j = await r.json();
+    if (r.ok) d.id = j.device;
+    return { status: r.status, json: j };
   };
   // One signed call; `again` sends the exact same headers a second time (a copied call).
   d.call = async (p, body, { again = false, tamper = false } = {}) => {
     const bytes = Buffer.from(JSON.stringify(body));
-    const s = String(again ? seq : ++seq); const at = String(Math.floor(Date.now() / 1000));
-    const text = ['dreamsuite-link/1', 'POST', p, d.id, s, at, crypto.createHash('sha256').update(bytes).digest('hex')].join('\n');
+    const s = String(again ? seq : ++seq);
+    const at = String(Math.floor(Date.now() / 1000));
+    const text = [
+      'dreamsuite-link/1',
+      'POST',
+      p,
+      d.id,
+      s,
+      at,
+      crypto.createHash('sha256').update(bytes).digest('hex'),
+    ].join('\n');
     const sig = crypto.sign(null, Buffer.from(text), privateKey).toString('base64url');
-    const r = await fetch(origin + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DS-Device': d.id, 'X-DS-Seq': s, 'X-DS-At': at, 'X-DS-Sig': sig }, body: tamper ? JSON.stringify({ ...body, info: { app: 'evil' } }) : bytes });
+    const r = await fetch(origin + p, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-DS-Device': d.id,
+        'X-DS-Seq': s,
+        'X-DS-At': at,
+        'X-DS-Sig': sig,
+      },
+      body: tamper ? JSON.stringify({ ...body, info: { app: 'evil' } }) : bytes,
+    });
     return { status: r.status, json: await r.json().catch(() => null) };
   };
   return d;
@@ -166,26 +341,40 @@ function device(origin, signedFor = origin) {
 
 test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB }); await admin.connect();
+  const admin = new pg.Client({ connectionString: DB });
+  await admin.connect();
   await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const origin = 'http://localhost:' + port;
   let setupCode = '';
-  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
   const { start } = await import('../server/server.mjs');
-  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
   console.log = log;
   let cookie = '';
   const call = async (p, body, csrf) => {
-    const h = { Cookie: cookie, 'Content-Type': 'application/json', Origin: origin }; if (csrf) h['X-CSRF-Token'] = csrf;
+    const h = { Cookie: cookie, 'Content-Type': 'application/json', Origin: origin };
+    if (csrf) h['X-CSRF-Token'] = csrf;
     const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
-    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const sc = r.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
     return { status: r.status, json: await r.json().catch(() => null) };
   };
   // A fresh 2FA Auth Code each time (each one works once): steps -1, 0, 1 in turn, then wait for the next window.
   try {
-    const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
+    const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
+      .json;
     assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
     const csrf = (await (await fetch(origin + '/api/state', { headers: { Cookie: cookie } })).json()).csrf;
     const inv = (cmd, args) => call('/api/invoke/' + cmd, args, csrf);
@@ -194,7 +383,8 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
     assert.equal(pc.status, 200, JSON.stringify(pc.json));
     assert.match(pc.json.value.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    const tower = device(origin); const laptop = device(origin);
+    const tower = device(origin);
+    const laptop = device(origin);
     const forged = device(origin);
     // a pairing signed for another Admin's address is refused, and does not use up the code
     assert.equal((await device(origin, 'https://other.example').pair(pc.json.value.code, 'Tower')).status, 401);
@@ -204,30 +394,68 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     const pc2 = await inv('web_pair_make', { code: totp(en.secret, 1) });
     assert.equal((await laptop.pair(pc2.json.value.code, 'Laptop')).status, 200);
     // Signed sync: saves what the device says; a copied, tampered or unsigned call is refused.
-    const s1 = await tower.call('/api/link/sync', { info: { app: '1.1.0', mission: 'dream-street', missions: ['dream-street'], vault: true } });
-    assert.equal(s1.status, 200, JSON.stringify(s1.json)); assert.equal(s1.json.linked, true);
-    assert.equal((await tower.call('/api/link/sync', { info: {} }, { again: true })).status, 401, 'a copied call is refused');
-    assert.equal((await tower.call('/api/link/sync', { info: { app: 'x' } }, { tamper: true })).status, 401, 'a changed body is refused');
-    assert.equal((await fetch(origin + '/api/link/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
+    const s1 = await tower.call('/api/link/sync', {
+      info: { app: '1.1.0', mission: 'dream-street', missions: ['dream-street'], vault: true },
+    });
+    assert.equal(s1.status, 200, JSON.stringify(s1.json));
+    assert.equal(s1.json.linked, true);
+    assert.equal(
+      (await tower.call('/api/link/sync', { info: {} }, { again: true })).status,
+      401,
+      'a copied call is refused',
+    );
+    assert.equal(
+      (await tower.call('/api/link/sync', { info: { app: 'x' } }, { tamper: true })).status,
+      401,
+      'a changed body is refused',
+    );
+    assert.equal(
+      (
+        await fetch(origin + '/api/link/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      401,
+    );
     await laptop.call('/api/link/sync', { info: { app: '1.1.0', mission: 'notes' } });
     let list = (await inv('web_devices')).json.value;
-    assert.deepEqual(list.devices.map((d) => [d.name, d.online, d.info.mission]), [['Tower', true, 'dream-street'], ['Laptop', true, 'notes']]);
+    assert.deepEqual(
+      list.devices.map((d) => [d.name, d.online, d.info.mission]),
+      [
+        ['Tower', true, 'dream-street'],
+        ['Laptop', true, 'notes'],
+      ],
+    );
     assert.equal(list.devices[0].info.app, '1.1.0', 'the tampered body did not land');
     // Versions: each device's against this Admin's, and the sync tells the device the Admin's version.
-    assert.equal(s1.json.admin, list.admin); assert.equal(s1.json.minimum, '1.1.0');
-    assert.equal(list.devices[0].version, '1.1.0'); assert.equal(list.devices[0].vstate, list.admin === '1.1.0' ? 'same' : 'behind');
+    assert.equal(s1.json.admin, list.admin);
+    assert.equal(s1.json.minimum, '1.1.0');
+    assert.equal(list.devices[0].version, '1.1.0');
+    assert.equal(list.devices[0].vstate, list.admin === '1.1.0' ? 'same' : 'behind');
     // A job: asked, approved with the device's code, collected by its waiting sync, then reported.
     assert.equal((await inv('web_job_ask', { id: tower.id, action: 'rm_rf' })).status, 400, 'only jobs on the list');
     list = (await inv('web_job_ask', { id: tower.id, action: 'push_branch' })).json.value;
-    const job = list.devices[0].jobs[0]; assert.equal(job.state, 'waiting');
+    const job = list.devices[0].jobs[0];
+    assert.equal(job.state, 'waiting');
     const waiting = tower.call('/api/link/sync', { info: { app: '1.1.0' }, wait: true });
     await new Promise((r) => setTimeout(r, 300));
     assert.equal((await inv('web_job_approve', { job: job.id, code: '12345' })).status, 400);
     assert.equal((await inv('web_job_approve', { job: job.id, code: '654321' })).status, 200);
     const got = await waiting;
-    assert.deepEqual(got.json.jobs.map((j) => [j.action, j.code]), [['push_branch', '654321']], 'the waiting sync got the job at once');
-    const rows = await admin.query("SELECT * FROM jobs"); assert.ok(!JSON.stringify(rows.rows).includes('654321'), 'no code in the database');
-    assert.equal((await laptop.call('/api/link/sync', { info: {} })).json.jobs.length, 0, 'jobs go only to their device');
+    assert.deepEqual(
+      got.json.jobs.map((j) => [j.action, j.code]),
+      [['push_branch', '654321']],
+      'the waiting sync got the job at once',
+    );
+    const rows = await admin.query('SELECT * FROM jobs');
+    assert.ok(!JSON.stringify(rows.rows).includes('654321'), 'no code in the database');
+    assert.equal(
+      (await laptop.call('/api/link/sync', { info: {} })).json.jobs.length,
+      0,
+      'jobs go only to their device',
+    );
     await tower.call('/api/link/sync', { info: {}, results: [{ job: job.id, ok: true, text: 'Pushed claude/x.' }] });
     list = (await inv('web_devices')).json.value;
     assert.deepEqual([list.devices[0].jobs[0].state, list.devices[0].jobs[0].result], ['done', 'Pushed claude/x.']);
@@ -235,24 +463,29 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     await laptop.call('/api/link/sync', { info: { app: '1.0.3' } });
     const j0 = (await inv('web_job_ask', { id: laptop.id, action: 'send_test_email' })).json.value.devices[1].jobs[0];
     const old = await inv('web_job_approve', { job: j0.id, code: '222222' });
-    assert.equal(old.status, 426); assert.match(old.json.error, /Update it/);
+    assert.equal(old.status, 426);
+    assert.match(old.json.error, /Update it/);
     assert.equal((await inv('web_job_cancel', { job: j0.id })).status, 200);
     await laptop.call('/api/link/sync', { info: { app: '1.1.0' } });
-        // A device that is off cannot be approved; the job waits.
+    // A device that is off cannot be approved; the job waits.
     await admin.query("UPDATE devices SET seen = now() - interval '5 minutes' WHERE id = $1", [laptop.id]);
     const j2 = (await inv('web_job_ask', { id: laptop.id, action: 'deploy_render' })).json.value.devices[1].jobs[0];
     assert.equal((await inv('web_job_approve', { job: j2.id, code: '111111' })).status, 409);
     assert.equal((await inv('web_job_cancel', { job: j2.id })).status, 200);
     // Rename and unlink: an unlinked device is refused from its next call.
     assert.equal((await inv('web_device_rename', { id: laptop.id, name: '<b>x</b>' })).status, 400);
-    assert.equal((await inv('web_device_rename', { id: laptop.id, name: 'Work laptop' })).json.value.devices[1].name, 'Work laptop');
-    await new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+    assert.equal(
+      (await inv('web_device_rename', { id: laptop.id, name: 'Work laptop' })).json.value.devices[1].name,
+      'Work laptop',
+    );
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     assert.equal((await inv('web_device_unlink', { id: laptop.id, code: totp(en.secret, 1) })).status, 200);
     assert.equal((await laptop.call('/api/link/sync', { info: {} })).status, 401);
     assert.equal((await tower.call('/api/link/unlink', {})).status, 200);
     assert.equal((await inv('web_devices')).json.value.devices.length, 0);
     const audit = JSON.stringify((await inv('web_audit')).json.value);
-    assert.match(audit, /device linked/); assert.ok(!audit.includes('654321'), 'no code in the audit log');
+    assert.match(audit, /device linked/);
+    assert.ok(!audit.includes('654321'), 'no code in the audit log');
   } finally {
     await admin.end();
     await new Promise((r) => srv.close(r));
@@ -262,79 +495,183 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
 
 test('people, your account and a lost authenticator', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB }); await admin.connect();
-  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await admin.end();
+  const admin = new pg.Client({ connectionString: DB });
+  await admin.connect();
+  await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await admin.end();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const origin = 'http://localhost:' + port;
   let setupCode = '';
-  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
   const { start } = await import('../server/server.mjs');
-  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
   console.log = log;
   // Two browsers: the owner's and the member's, each with its own cookie.
   const browser = () => {
     const b = { cookie: '', csrf: '' };
     b.call = async (p, body) => {
-      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin }; if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin };
+      if (b.csrf) h['X-CSRF-Token'] = b.csrf;
       const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
-      const sc = r.headers.get('set-cookie'); if (sc) b.cookie = sc.split(';')[0];
+      const sc = r.headers.get('set-cookie');
+      if (sc) b.cookie = sc.split(';')[0];
       return { status: r.status, json: await r.json().catch(() => null) };
     };
-    b.state = async () => { const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json(); b.csrf = s.csrf || ''; return s; };
+    b.state = async () => {
+      const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json();
+      b.csrf = s.csrf || '';
+      return s;
+    };
     b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
     return b;
   };
   // Waits for the start of the next 30-second code window, so each step gets codes it has not used yet.
-  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
-  const own = browser(); const sam = browser();
+  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
+  const own = browser();
+  const sam = browser();
   try {
-    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
-    assert.equal((await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
+      .json;
+    assert.equal(
+      (await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+    );
     await own.state();
     const link = (await own.inv('web_invite', { code: totp(en.secret, 0) })).json.value.link;
-    const en2 = (await sam.call('/api/invite/start', { invite: link.split('#')[1], name: 'sam', pass: 'another long passphrase' })).json;
-    assert.equal((await sam.call('/api/enrol/confirm', { pending: en2.pending, code: totp(en2.secret, -1) })).status, 200);
+    const en2 = (
+      await sam.call('/api/invite/start', { invite: link.split('#')[1], name: 'sam', pass: 'another long passphrase' })
+    ).json;
+    assert.equal(
+      (await sam.call('/api/enrol/confirm', { pending: en2.pending, code: totp(en2.secret, -1) })).status,
+      200,
+    );
     await sam.state();
     // People: the owner sees everyone and the open invites; a member cannot list or remove anyone.
     let pp = (await own.inv('web_people')).json.value;
-    assert.deepEqual(pp.people.map((p) => [p.name, p.role, p.on]), [['owner', 'owner', true], ['sam', 'power', true]]);
+    assert.deepEqual(
+      pp.people.map((p) => [p.name, p.role, p.on]),
+      [
+        ['owner', 'owner', true],
+        ['sam', 'power', true],
+      ],
+    );
     assert.equal(pp.invites, 0);
     assert.equal((await sam.inv('web_people')).status, 403);
-    const samId = pp.people[1].id; const ownerId = pp.people[0].id;
-    assert.equal((await own.inv('web_person_set', { id: ownerId, removed: true, code: totp(en.secret, 1) })).status, 400, 'the owner cannot be removed');
-    assert.equal((await own.inv('web_person_set', { id: samId, removed: true, code: '000000' })).status, 400, 'a fresh code is needed');
+    const samId = pp.people[1].id;
+    const ownerId = pp.people[0].id;
+    assert.equal(
+      (await own.inv('web_person_set', { id: ownerId, removed: true, code: totp(en.secret, 1) })).status,
+      400,
+      'the owner cannot be removed',
+    );
+    assert.equal(
+      (await own.inv('web_person_set', { id: samId, removed: true, code: '000000' })).status,
+      400,
+      'a fresh code is needed',
+    );
     pp = (await own.inv('web_person_set', { id: samId, removed: true, code: totp(en.secret, 1) })).json.value;
     assert.equal(pp.people[1].removed, true);
     assert.equal((await sam.state()).signedIn, false, 'a removed member is signed out at once');
     await nextWindow();
-    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(en2.secret, 0) })).status, 401, 'and cannot sign in');
+    assert.equal(
+      (await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(en2.secret, 0) }))
+        .status,
+      401,
+      'and cannot sign in',
+    );
     pp = (await own.inv('web_person_set', { id: samId, removed: false, code: totp(en.secret, 1) })).json.value;
     assert.equal(pp.people[1].removed, false);
     const audit = (await own.inv('web_audit')).json.value;
-    assert.ok(audit.some((r) => r.what === 'person removed' && r.name === 'owner'), 'the audit log names who did it');
-    // A lost authenticator: passphrase plus one recovery code sets up a new one; the old one and that code stop working.
-    assert.equal((await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: 'AAAA-BBBB-CCCC' })).status, 401);
-    const re = (await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: en2.recovery[0] })).json;
+    assert.ok(
+      audit.some((r) => r.what === 'person removed' && r.name === 'owner'),
+      'the audit log names who did it',
+    );
+    // A lost authenticator: passphrase plus one recovery code sets up a new one; the old one and that code stop
+    // working.
+    assert.equal(
+      (
+        await sam.call('/api/recover/start', {
+          name: 'sam',
+          pass: 'another long passphrase',
+          recovery: 'AAAA-BBBB-CCCC',
+        })
+      ).status,
+      401,
+    );
+    const re = (
+      await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: en2.recovery[0] })
+    ).json;
     assert.ok(re.pending && re.secret !== en2.secret && re.recovery.length === 10, JSON.stringify(re));
-    assert.equal((await sam.call('/api/enrol/confirm', { pending: re.pending, code: totp(re.secret, -1) })).status, 200);
+    assert.equal(
+      (await sam.call('/api/enrol/confirm', { pending: re.pending, code: totp(re.secret, -1) })).status,
+      200,
+    );
     assert.equal((await sam.state()).signedIn, true);
-    assert.equal((await sam.call('/api/recover/start', { name: 'sam', pass: 'another long passphrase', recovery: en2.recovery[1] })).status, 401, 'the old recovery codes stop working');
+    assert.equal(
+      (
+        await sam.call('/api/recover/start', {
+          name: 'sam',
+          pass: 'another long passphrase',
+          recovery: en2.recovery[1],
+        })
+      ).status,
+      401,
+      'the old recovery codes stop working',
+    );
     // Your account: codes left, a new passphrase (other sign-ins close), Sign out everywhere.
     assert.equal((await sam.inv('web_account')).json.value.recovery_left, 10);
-    assert.equal((await sam.inv('web_pass_change', { old: 'wrong passphrase here', pass: 'a brand new passphrase', code: totp(re.secret, 0) })).status, 400);
-    const pc = await sam.inv('web_pass_change', { old: 'another long passphrase', pass: 'a brand new passphrase', code: totp(re.secret, 0) });
+    assert.equal(
+      (
+        await sam.inv('web_pass_change', {
+          old: 'wrong passphrase here',
+          pass: 'a brand new passphrase',
+          code: totp(re.secret, 0),
+        })
+      ).status,
+      400,
+    );
+    const pc = await sam.inv('web_pass_change', {
+      old: 'another long passphrase',
+      pass: 'a brand new passphrase',
+      code: totp(re.secret, 0),
+    });
     assert.equal(pc.status, 200, JSON.stringify(pc.json));
     const nr = await sam.inv('web_recovery_new', { code: totp(re.secret, 1) });
     assert.equal(nr.json.value.recovery.length, 10);
     assert.equal((await sam.inv('web_signout_all')).status, 200);
     assert.equal((await sam.state()).signedIn, false);
     await nextWindow();
-    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(re.secret, 0) })).status, 401, 'the old passphrase is gone');
-    assert.equal((await sam.call('/api/signin', { name: 'sam', pass: 'a brand new passphrase', code: totp(re.secret, 1) })).status, 200);
+    assert.equal(
+      (await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(re.secret, 0) }))
+        .status,
+      401,
+      'the old passphrase is gone',
+    );
+    assert.equal(
+      (await sam.call('/api/signin', { name: 'sam', pass: 'a brand new passphrase', code: totp(re.secret, 1) })).status,
+      200,
+    );
     // A set-up ends after five wrong codes, so nobody can keep guessing.
-    const re2 = (await sam.call('/api/recover/start', { name: 'sam', pass: 'a brand new passphrase', recovery: nr.json.value.recovery[0] })).json;
-    for (let i = 0; i < 4; i++) assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 401);
+    const re2 = (
+      await sam.call('/api/recover/start', {
+        name: 'sam',
+        pass: 'a brand new passphrase',
+        recovery: nr.json.value.recovery[0],
+      })
+    ).json;
+    for (let i = 0; i < 4; i++)
+      assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 401);
     assert.equal((await sam.call('/api/enrol/confirm', { pending: re2.pending, code: '000000' })).status, 410);
   } finally {
     await new Promise((r) => srv.close(r));
@@ -344,89 +681,174 @@ test('people, your account and a lost authenticator', { skip }, async () => {
 
 test('roles, switches, Missions and the inventory', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const db = new pg.Client({ connectionString: DB }); await db.connect();
-  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;'); await db.end();
+  const db = new pg.Client({ connectionString: DB });
+  await db.connect();
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await db.end();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const origin = 'http://localhost:' + port;
   let setupCode = '';
-  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
   const { start } = await import('../server/server.mjs');
-  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
   console.log = log;
   // One browser per person, each with its own cookie.
   const browser = () => {
     const b = { cookie: '', csrf: '' };
     b.call = async (p, body) => {
-      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin }; if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin };
+      if (b.csrf) h['X-CSRF-Token'] = b.csrf;
       const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
-      const sc = r.headers.get('set-cookie'); if (sc) b.cookie = sc.split(';')[0];
+      const sc = r.headers.get('set-cookie');
+      if (sc) b.cookie = sc.split(';')[0];
       return { status: r.status, json: await r.json().catch(() => null) };
     };
-    b.state = async () => { const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json(); b.csrf = s.csrf || ''; return s; };
+    b.state = async () => {
+      const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json();
+      b.csrf = s.csrf || '';
+      return s;
+    };
     b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
-    b.val = async (cmd, args) => { const r = await b.inv(cmd, args); assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json)); return r.json.value; };
+    b.val = async (cmd, args) => {
+      const r = await b.inv(cmd, args);
+      assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json));
+      return r.json.value;
+    };
     return b;
   };
-  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
   // Joins one person from an invite link; returns their browser and authenticator secret.
   const join = async (link, name) => {
     const b = browser();
-    const en = (await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })).json;
-    assert.equal((await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200, name);
+    const en = (
+      await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })
+    ).json;
+    assert.equal(
+      (await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+      name,
+    );
     await b.state();
     return { b, secret: en.secret };
   };
   const own = browser();
   try {
-    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
-    assert.equal((await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
+      .json;
+    assert.equal(
+      (await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+    );
     await own.state();
     // Invites carry a role. The Owner invites an Admin and a Mission lead; the Admin invites a Viewer and a Power user
     // but not another Admin.
     const ad = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'admin' })).link, 'ada');
     const ld = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'lead' })).link, 'lee');
-    assert.equal((await ad.b.inv('web_invite', { code: totp(ad.secret, 0), role: 'admin' })).status, 403, 'only the Owner invites Admins');
+    assert.equal(
+      (await ad.b.inv('web_invite', { code: totp(ad.secret, 0), role: 'admin' })).status,
+      403,
+      'only the Owner invites Admins',
+    );
     const vw = await join((await ad.b.val('web_invite', { code: totp(ad.secret, 0), role: 'viewer' })).link, 'vic');
     const pw = await join((await ad.b.val('web_invite', { code: totp(ad.secret, 1), role: 'power' })).link, 'pat');
-    assert.equal((await own.state()).role, 'owner'); assert.equal((await vw.b.state()).role, 'viewer');
+    assert.equal((await own.state()).role, 'owner');
+    assert.equal((await vw.b.state()).role, 'viewer');
     // Account management data stays out of reach of the roles below Admin.
-    for (const [who, b] of [['lead', ld.b], ['power', pw.b], ['viewer', vw.b]]) {
-      for (const cmd of ['web_people', 'web_inventory', 'web_audit', 'web_switches', 'web_device_unlink_any']) assert.equal((await b.inv(cmd, {})).status, 403, who + ' ' + cmd);
+    for (const [who, b] of [
+      ['lead', ld.b],
+      ['power', pw.b],
+      ['viewer', vw.b],
+    ]) {
+      for (const cmd of ['web_people', 'web_inventory', 'web_audit', 'web_switches', 'web_device_unlink_any'])
+        assert.equal((await b.inv(cmd, {})).status, 403, who + ' ' + cmd);
       const me = await b.val('web_whoami');
-      assert.ok(!me.perms.some((p) => ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all'].includes(p)), who + ' has no account switch');
+      assert.ok(
+        !me.perms.some((p) =>
+          ['people_view', 'people_manage', 'roles_manage', 'audit_view', 'devices_all'].includes(p),
+        ),
+        who + ' has no account switch',
+      );
     }
     assert.equal((await vw.b.inv('web_devices')).status, 403, 'a Viewer links no devices');
     assert.equal((await pw.b.inv('web_devices')).status, 200, 'a Power user has their own devices');
     assert.equal((await vw.b.inv('web_directory')).status, 403);
     // The inventory: every account with role, Missions and devices.
     const iv = await ad.b.val('web_inventory');
-    assert.deepEqual(iv.people.map((p) => [p.name, p.role]), [['owner', 'owner'], ['ada', 'admin'], ['lee', 'lead'], ['pat', 'power'], ['vic', 'viewer']]);
+    assert.deepEqual(
+      iv.people.map((p) => [p.name, p.role]),
+      [
+        ['owner', 'owner'],
+        ['ada', 'admin'],
+        ['lee', 'lead'],
+        ['pat', 'power'],
+        ['vic', 'viewer'],
+      ],
+    );
     // Missions: an Admin makes one; a lead on it adds and removes people; others see only the Missions they are on.
     assert.equal((await ld.b.inv('web_mission_make', { name: 'Apollo' })).status, 403);
-    assert.equal((await ad.b.inv('web_mission_make', { name: 'Bad', repo: 'http://example.com' })).status, 400, 'https only');
+    assert.equal(
+      (await ad.b.inv('web_mission_make', { name: 'Bad', repo: 'http://example.com' })).status,
+      400,
+      'https only',
+    );
     let ms = await ad.b.val('web_mission_make', { name: 'Apollo', repo: 'https://github.com/example/apollo' });
     const apollo = ms.missions[0].id;
     const ids = Object.fromEntries((await ad.b.val('web_directory')).map((p) => [p.name, p.id]));
-    assert.equal((await ld.b.inv('web_mission_person', { mission: apollo, account: ids.vic, on: true })).status, 403, 'a lead not on the Mission cannot change it');
+    assert.equal(
+      (await ld.b.inv('web_mission_person', { mission: apollo, account: ids.vic, on: true })).status,
+      403,
+      'a lead not on the Mission cannot change it',
+    );
     await ad.b.val('web_mission_person', { mission: apollo, account: ids.lee, on: true });
     ms = await ld.b.val('web_mission_person', { mission: apollo, account: ids.vic, on: true });
     assert.equal(ms.missions[0].manage, true);
-    assert.deepEqual((await vw.b.val('web_missions')).missions.map((m) => [m.name, m.manage]), [['Apollo', false]]);
-    assert.equal((await vw.b.inv('web_mission_person', { mission: apollo, account: ids.pat, on: true })).status, 403, 'a Viewer cannot change a Mission');
+    assert.deepEqual(
+      (await vw.b.val('web_missions')).missions.map((m) => [m.name, m.manage]),
+      [['Apollo', false]],
+    );
+    assert.equal(
+      (await vw.b.inv('web_mission_person', { mission: apollo, account: ids.pat, on: true })).status,
+      403,
+      'a Viewer cannot change a Mission',
+    );
     assert.deepEqual((await pw.b.val('web_missions')).missions, [], 'not on it, not shown');
     await ld.b.val('web_mission_person', { mission: apollo, account: ids.vic, on: false });
     assert.deepEqual((await vw.b.val('web_missions')).missions, []);
-    assert.deepEqual((await ad.b.val('web_inventory')).people.find((p) => p.name === 'lee').missions.map((m) => m.name), ['Apollo']);
+    assert.deepEqual(
+      (await ad.b.val('web_inventory')).people.find((p) => p.name === 'lee').missions.map((m) => m.name),
+      ['Apollo'],
+    );
     // Switches: locked account switches never turn on below Admin; only the Owner changes Admin switches.
-    assert.equal((await ad.b.inv('web_switch_set', { role: 'lead', perm: 'people_view', on: true, code: '123456' })).status, 400);
-    assert.equal((await ad.b.inv('web_switch_set', { role: 'admin', perm: 'audit_view', on: false, code: '123456' })).status, 403);
+    assert.equal(
+      (await ad.b.inv('web_switch_set', { role: 'lead', perm: 'people_view', on: true, code: '123456' })).status,
+      400,
+    );
+    assert.equal(
+      (await ad.b.inv('web_switch_set', { role: 'admin', perm: 'audit_view', on: false, code: '123456' })).status,
+      403,
+    );
     // Roles: never the Owner, and an Admin never makes Admins.
     assert.equal((await ad.b.inv('web_role_set', { id: ids.owner, role: 'viewer', code: '123456' })).status, 400);
     assert.equal((await ad.b.inv('web_role_set', { id: ids.lee, role: 'admin', code: '123456' })).status, 403);
     await nextWindow();
     // The Owner lets Viewers link devices: everyone with that role is signed out so the new switch holds.
-    const sw = await own.val('web_switch_set', { role: 'viewer', perm: 'devices_own', on: true, code: totp(en.secret, 1) });
+    const sw = await own.val('web_switch_set', {
+      role: 'viewer',
+      perm: 'devices_own',
+      on: true,
+      code: totp(en.secret, 1),
+    });
     assert.equal(sw.grid.find((g) => g.role === 'viewer').perms.find((p) => p.perm === 'devices_own').on, true);
     assert.equal((await vw.b.state()).signedIn, false, 'a switch change signs that role out');
     assert.equal((await ld.b.state()).signedIn, true, 'other roles stay signed in');
@@ -435,7 +857,10 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
     assert.equal((await pw.b.state()).signedIn, false);
     assert.equal((await ad.b.val('web_inventory')).people.find((p) => p.name === 'pat').role, 'viewer');
     const audit = await own.val('web_audit');
-    assert.ok(audit.some((r) => r.what === 'role changed' && r.name === 'ada'), 'the audit log names who changed the role');
+    assert.ok(
+      audit.some((r) => r.what === 'role changed' && r.name === 'ada'),
+      'the audit log names who changed the role',
+    );
     assert.ok(audit.some((r) => r.what === 'switch on' && r.name === 'owner'));
   } finally {
     await new Promise((r) => srv.close(r));
@@ -445,73 +870,140 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
 
 test("who's on what, handoffs and Mission briefs", { skip }, async () => {
   const pg = (await import('pg')).default;
-  const db = new pg.Client({ connectionString: DB }); await db.connect();
+  const db = new pg.Client({ connectionString: DB });
+  await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const origin = 'http://localhost:' + port;
   let setupCode = '';
-  const log = console.log; console.log = (...a) => { const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' ')); if (m) setupCode = m[1]; };
+  const log = console.log;
+  console.log = (...a) => {
+    const m = /setup code \(one time, 1 hour\): (\S+)/.exec(a.join(' '));
+    if (m) setupCode = m[1];
+  };
   const { start } = await import('../server/server.mjs');
-  const srv = await start({ DREAMSUITE_ORIGIN: origin, DATABASE_URL: DB, DREAMSUITE_DATA: data, PORT: String(port), DREAMSUITE_CORE: CORE });
+  const srv = await start({
+    DREAMSUITE_ORIGIN: origin,
+    DATABASE_URL: DB,
+    DREAMSUITE_DATA: data,
+    PORT: String(port),
+    DREAMSUITE_CORE: CORE,
+  });
   console.log = log;
   // One browser per person, each with its own cookie.
   const browser = () => {
     const b = { cookie: '', csrf: '' };
     b.call = async (p, body) => {
-      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin }; if (b.csrf) h['X-CSRF-Token'] = b.csrf;
+      const h = { Cookie: b.cookie, 'Content-Type': 'application/json', Origin: origin };
+      if (b.csrf) h['X-CSRF-Token'] = b.csrf;
       const r = await fetch(origin + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
-      const sc = r.headers.get('set-cookie'); if (sc) b.cookie = sc.split(';')[0];
+      const sc = r.headers.get('set-cookie');
+      if (sc) b.cookie = sc.split(';')[0];
       return { status: r.status, json: await r.json().catch(() => null) };
     };
-    b.state = async () => { const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json(); b.csrf = s.csrf || ''; return s; };
+    b.state = async () => {
+      const s = await (await fetch(origin + '/api/state', { headers: { Cookie: b.cookie } })).json();
+      b.csrf = s.csrf || '';
+      return s;
+    };
     b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
-    b.val = async (cmd, args) => { const r = await b.inv(cmd, args); assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json)); return r.json.value; };
+    b.val = async (cmd, args) => {
+      const r = await b.inv(cmd, args);
+      assert.equal(r.status, 200, cmd + ': ' + JSON.stringify(r.json));
+      return r.json.value;
+    };
     return b;
   };
   // Joins one person from an invite link.
   const join = async (link, name) => {
     const b = browser();
-    const en = (await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })).json;
-    assert.equal((await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200, name);
+    const en = (
+      await b.call('/api/invite/start', { invite: link.split('#')[1], name, pass: 'a long passphrase for ' + name })
+    ).json;
+    assert.equal(
+      (await b.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+      name,
+    );
     await b.state();
     return b;
   };
   const own = browser();
   try {
-    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
-    assert.equal((await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
+    const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
+      .json;
+    assert.equal(
+      (await own.call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status,
+      200,
+    );
     await own.state();
     const lee = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'lead' })).link, 'lee');
     const pat = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'power' })).link, 'pat');
-    await new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const vic = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'viewer' })).link, 'vic');
     const apollo = (await own.val('web_mission_make', { name: 'Apollo' })).missions[0].id;
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
-    for (const n of ['lee', 'pat', 'vic']) await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
-    // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else lands.
-    await new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+    for (const n of ['lee', 'pat', 'vic'])
+      await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
+    // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else
+    // lands.
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const tower = device(origin);
-    assert.equal((await tower.pair((await own.val('web_pair_make', { code: totp(en.secret, 1) })).code, 'Tower')).status, 200);
+    assert.equal(
+      (await tower.pair((await own.val('web_pair_make', { code: totp(en.secret, 1) })).code, 'Tower')).status,
+      200,
+    );
     await own.val('web_mission_device', { mission: apollo, device: tower.id, on: true });
-    let s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'apollo', work: { branch: 'feature/sign-in', ahead: 2, pushed: true, code: 'secret()' } } });
+    let s = await tower.call('/api/link/sync', {
+      info: {
+        app: '1.4.0',
+        mission: 'apollo',
+        work: { branch: 'feature/sign-in', ahead: 2, pushed: true, code: 'secret()' },
+      },
+    });
     assert.equal(s.status, 200, JSON.stringify(s.json));
-    assert.deepEqual((await db.query('SELECT info FROM devices')).rows[0].info.work, { branch: 'feature/sign-in', ahead: 2, pushed: true }, 'only the three facts are kept');
+    assert.deepEqual(
+      (await db.query('SELECT info FROM devices')).rows[0].info.work,
+      { branch: 'feature/sign-in', ahead: 2, pushed: true },
+      'only the three facts are kept',
+    );
     assert.deepEqual(s.json.brief, { mission: 'Apollo', version: '', body: '', at: null }, 'no brief yet');
     // Work: a Viewer reads only; a Power user adds; bad branch names and secrets are refused.
     assert.equal((await vic.inv('web_work_make', { mission: apollo, title: 'Nope' })).status, 403);
     assert.equal((await pat.inv('web_work_make', { mission: apollo, title: 'Sign-in', branch: '../etc' })).status, 400);
-    assert.equal((await pat.inv('web_work_make', { mission: apollo, title: 'token ghp_' + 'a'.repeat(36) })).status, 400, 'a token in a title is refused');
-    let b = await pat.val('web_work_make', { mission: apollo, title: 'Sign-in page', owner: ids.pat, device: tower.id, branch: 'feature/sign-in' });
+    assert.equal(
+      (await pat.inv('web_work_make', { mission: apollo, title: 'token ghp_' + 'a'.repeat(36) })).status,
+      400,
+      'a token in a title is refused',
+    );
+    let b = await pat.val('web_work_make', {
+      mission: apollo,
+      title: 'Sign-in page',
+      owner: ids.pat,
+      device: tower.id,
+      branch: 'feature/sign-in',
+    });
     const w = b.items[0];
     assert.deepEqual([w.stage, w.owner.name, w.device.name, w.evidence.level], ['dev', 'pat', 'Tower', 'warn']);
     assert.match(w.evidence.words, /2 commits on Tower not pushed yet/);
-    await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'apollo', work: { branch: 'feature/sign-in', ahead: 0, pushed: true } } });
-    assert.equal((await vic.val('web_board', { mission: apollo })).items[0].evidence.level, 'ok', 'a Viewer reads the board');
+    await tower.call('/api/link/sync', {
+      info: { app: '1.4.0', mission: 'apollo', work: { branch: 'feature/sign-in', ahead: 0, pushed: true } },
+    });
+    assert.equal(
+      (await vic.val('web_board', { mission: apollo })).items[0].evidence.level,
+      'ok',
+      'a Viewer reads the board',
+    );
     assert.equal((await vic.val('web_board', { mission: apollo })).edit, false);
     // Handoff: offered with why and what is owed, accepted only by the person it waits on.
     assert.equal((await pat.inv('web_handoff', { id: w.id, to: ids.lee, why: '' })).status, 400, 'a reason is needed');
-    b = await pat.val('web_handoff', { id: w.id, to: ids.lee, why: 'Pat is out Friday', owed: 'Tests for the sign-in form' });
+    b = await pat.val('web_handoff', {
+      id: w.id,
+      to: ids.lee,
+      why: 'Pat is out Friday',
+      owed: 'Tests for the sign-in form',
+    });
     assert.equal(b.items[0].handoff.to.name, 'lee');
     assert.equal((await vic.inv('web_handoff_answer', { id: w.id, accept: true })).status, 403);
     assert.equal((await lee.val('web_my_work')).waiting.length, 1);
@@ -519,48 +1011,104 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     assert.deepEqual([mine.mine.length, mine.waiting.length], [1, 0]);
     b = await lee.val('web_work_set', { id: w.id, stage: 'preprod' });
     assert.equal(b.items[0].stage, 'preprod');
-    assert.deepEqual(b.items[0].events.map((e) => e.words).slice(0, 2), ['Moved to Pre-production', 'Accepted: lee owns it now']);
+    assert.deepEqual(b.items[0].events.map((e) => e.words).slice(0, 2), [
+      'Moved to Pre-production',
+      'Accepted: lee owns it now',
+    ]);
     const rep = await vic.val('web_report');
-    assert.deepEqual([rep.missions[0].name, rep.missions[0].counts.preprod, rep.missions[0].items[0].owner.name], ['Apollo', 1, 'lee']);
+    assert.deepEqual(
+      [rep.missions[0].name, rep.missions[0].counts.preprod, rep.missions[0].items[0].owner.name],
+      ['Apollo', 1, 'lee'],
+    );
     // Brief: a lead saves versions; a Power user suggests; a Viewer only reads; keys are refused.
     assert.equal((await vic.inv('web_brief_save', { mission: apollo, body: 'x' })).status, 403);
-    assert.equal((await lee.inv('web_brief_save', { mission: apollo, body: '-----BEGIN OPENSSH PRIVATE KEY-----\nabc' })).status, 400);
-    let br = await lee.val('web_brief_save', { mission: apollo, body: 'Apollo is a sign-in service.\nFor small teams.', note: 'first' });
+    assert.equal(
+      (await lee.inv('web_brief_save', { mission: apollo, body: '-----BEGIN OPENSSH PRIVATE KEY-----\nabc' })).status,
+      400,
+    );
+    let br = await lee.val('web_brief_save', {
+      mission: apollo,
+      body: 'Apollo is a sign-in service.\nFor small teams.',
+      note: 'first',
+    });
     assert.equal(br.current.body, 'Apollo is a sign-in service.\nFor small teams.');
-    br = await pat.val('web_brief_suggest', { mission: apollo, body: 'Apollo is a sign-in service with passkeys.', note: 'passkeys' });
-    assert.equal(br.suggestions.length, 1); assert.equal(br.edit, false);
+    br = await pat.val('web_brief_suggest', {
+      mission: apollo,
+      body: 'Apollo is a sign-in service with passkeys.',
+      note: 'passkeys',
+    });
+    assert.equal(br.suggestions.length, 1);
+    assert.equal(br.edit, false);
     br = await lee.val('web_brief_answer', { id: br.suggestions[0].id, accept: true });
-    assert.equal(br.current.body, 'Apollo is a sign-in service with passkeys.'); assert.equal(br.versions.length, 2, 'the old version is kept');
-    assert.equal((await vic.val('web_brief_version', { id: br.versions[1].id })).body, 'Apollo is a sign-in service.\nFor small teams.');
+    assert.equal(br.current.body, 'Apollo is a sign-in service with passkeys.');
+    assert.equal(br.versions.length, 2, 'the old version is kept');
+    assert.equal(
+      (await vic.val('web_brief_version', { id: br.versions[1].id })).body,
+      'Apollo is a sign-in service.\nFor small teams.',
+    );
     // A linked PC gets the brief for its open Mission, then only the version once it has it.
     s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'Apollo' } });
     assert.equal(s.json.brief.body, 'Apollo is a sign-in service with passkeys.');
-    s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'Apollo' }, brief_have: s.json.brief.version });
+    s = await tower.call('/api/link/sync', {
+      info: { app: '1.4.0', mission: 'Apollo' },
+      brief_have: s.json.brief.version,
+    });
     assert.equal(s.json.brief.body, null, 'no text when the PC holds that version');
     // An agent on the PC suggests through DreamSuite: it waits for a person's yes; a key in it is refused.
-    s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'Apollo' }, suggestions: [{ mission: 'Apollo', body: 'Add: AKIA' + 'ABCDEFGHIJKLMNOP', note: 'x' }] });
+    s = await tower.call('/api/link/sync', {
+      info: { app: '1.4.0', mission: 'Apollo' },
+      suggestions: [{ mission: 'Apollo', body: 'Add: AKIA' + 'ABCDEFGHIJKLMNOP', note: 'x' }],
+    });
     assert.equal(s.json.said[0].ok, false);
-    s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'Apollo' }, suggestions: [{ mission: 'Apollo', body: 'Apollo is a sign-in service with passkeys and magic links.', note: 'from the agent' }] });
+    s = await tower.call('/api/link/sync', {
+      info: { app: '1.4.0', mission: 'Apollo' },
+      suggestions: [
+        {
+          mission: 'Apollo',
+          body: 'Apollo is a sign-in service with passkeys and magic links.',
+          note: 'from the agent',
+        },
+      ],
+    });
     assert.equal(s.json.said[0].ok, true, JSON.stringify(s.json.said));
     br = await lee.val('web_brief', { mission: apollo });
-    assert.equal(br.suggestions[0].agent, true); assert.match(br.suggestions[0].by, /Tower/);
+    assert.equal(br.suggestions[0].agent, true);
+    assert.match(br.suggestions[0].by, /Tower/);
     assert.equal(br.current.body, 'Apollo is a sign-in service with passkeys.', 'nothing changes before a yes');
     br = await lee.val('web_brief_answer', { id: br.suggestions[0].id, accept: false });
     assert.equal(br.suggestions.length, 0);
     // A person not on the Mission sees none of it.
     const audit = JSON.stringify(await own.val('web_audit'));
-    assert.match(audit, /brief suggestion declined/); assert.ok(!audit.includes('passkeys'), 'no brief text in the audit log');
-    // Deleting a Mission (Goliath, 2026-12-15): only an archived one, by an Owner or Admin, with its name typed exactly and a
-    // fresh 2FA Auth Code; its work, timeline, briefs, people and devices go with it, and the audit log says so.
-    assert.equal((await lee.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status, 403, 'a lead cannot delete');
-    assert.equal((await own.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status, 400, 'not archived yet');
+    assert.match(audit, /brief suggestion declined/);
+    assert.ok(!audit.includes('passkeys'), 'no brief text in the audit log');
+    // Deleting a Mission: only an archived one, by an Owner or Admin, with its name typed exactly and a fresh 2FA Auth
+    // Code; its work, timeline, briefs, people and devices go with it, and the audit log says so.
+    assert.equal(
+      (await lee.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status,
+      403,
+      'a lead cannot delete',
+    );
+    assert.equal(
+      (await own.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '123456' })).status,
+      400,
+      'not archived yet',
+    );
     await own.val('web_mission_set', { id: apollo, archived: true });
-    assert.equal((await own.inv('web_mission_delete', { id: apollo, name: 'apollo', code: '123456' })).status, 400, 'the name must match exactly');
-    assert.equal((await own.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '000000' })).status, 400, 'a wrong code');
-    await new Promise((r) => setTimeout(r, (30 - (Date.now() / 1000) % 30) * 1000 + 200));
+    assert.equal(
+      (await own.inv('web_mission_delete', { id: apollo, name: 'apollo', code: '123456' })).status,
+      400,
+      'the name must match exactly',
+    );
+    assert.equal(
+      (await own.inv('web_mission_delete', { id: apollo, name: 'Apollo', code: '000000' })).status,
+      400,
+      'a wrong code',
+    );
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const left = await own.val('web_mission_delete', { id: apollo, name: 'Apollo', code: totp(en.secret, 1) });
     assert.equal(left.missions.length, 0);
-    for (const t of ['work', 'work_events', 'mission_briefs', 'mission_people', 'mission_devices']) assert.equal((await db.query('SELECT count(*)::int AS n FROM ' + t)).rows[0].n, 0, t + ' emptied');
+    for (const t of ['work', 'work_events', 'mission_briefs', 'mission_people', 'mission_devices'])
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM ' + t)).rows[0].n, 0, t + ' emptied');
     assert.match(JSON.stringify(await own.val('web_audit')), /mission deleted/);
   } finally {
     await db.end();

@@ -1,0 +1,1041 @@
+/* The window's styles, part 4 of 8 (after app-shell.css): Security's scans, Samantha's avatar, the helper robot, the
+   header, Samantha's stage and her forecast wall. */
+/* SECURITY (self-healing and scans). Severity colours checked with the palette validator on the dark surface; the
+   legend and the 2px gaps carry them too. */
+.sec .engine-head button {
+  margin-left: auto;
+}
+.sec__tabs {
+  margin-top: 8px;
+}
+.sev-ch {
+  background: #e86a7e;
+  fill: #e86a7e;
+}
+.sev-m {
+  background: #c08a30;
+  fill: #c08a30;
+}
+.sev-l {
+  background: #9a86f5;
+  fill: #9a86f5;
+}
+.sev-o {
+  background: #2fa8c8;
+  fill: #2fa8c8;
+}
+.svc {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.svc li {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(14, 10, 46, 0.7);
+  border: 1px solid var(--edge);
+}
+.svc strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.svc .sub {
+  display: block;
+  margin-top: 6px;
+}
+.sevtag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #120c33;
+  font-weight: 700;
+}
+.sec .areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.sec .areas .area {
+  display: inline-flex;
+  padding: 6px 12px;
+}
+.sec .kpis li[data-state='bad'] .kpi__v {
+  color: var(--bad);
+}
+.sec .kpis li[data-state='ok'] .kpi__v {
+  color: var(--good);
+}
+.sec .procs td:nth-child(4) {
+  white-space: normal;
+}
+.sec .chart .bar.sev-ch {
+  fill: #e86a7e;
+}
+.sec .chart .bar.sev-m {
+  fill: #c08a30;
+}
+.sec .chart .bar.sev-l {
+  fill: #9a86f5;
+}
+.sec .chart .bar.sev-o {
+  fill: #2fa8c8;
+}
+.sec .chart .bar:hover {
+  fill: var(--teal);
+}
+.sec .engine-head {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  justify-content: flex-start;
+}
+
+/* Samantha's avatar takes turns between her four looks (avatar.js): a short fade between them */
+img[data-sam] {
+  transition: opacity 0.25s ease;
+}
+img[data-sam].sam-fade {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  img[data-sam] {
+    transition: none;
+  }
+}
+.sec .patch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+
+/* The helper robot (robot.js): floats, blinks, pops into each pose; visits slide in at the bottom right. */
+.bot {
+  position: relative;
+  display: inline-block;
+  width: var(--bot);
+  height: var(--bot);
+  flex: none;
+  animation: bot-float 3.4s ease-in-out infinite;
+}
+.bot__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: relative;
+}
+.bot__glow {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 0;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(143, 240, 228, 0.55), transparent);
+  animation: bot-glow 3.4s ease-in-out infinite;
+}
+.bot__img--pop {
+  animation: bot-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6%);
+  }
+}
+@keyframes bot-glow {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scaleX(0.8);
+  }
+}
+@keyframes bot-pop {
+  0% {
+    transform: scale(0.86) rotate(-4deg);
+  }
+  60% {
+    transform: scale(1.07) rotate(2deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.upd-ok {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.upd-ok[hidden] {
+  display: none;
+}
+.upd-ok .hint {
+  margin: 0;
+}
+.botvisit {
+  position: fixed;
+  right: 24px;
+  bottom: 132px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  padding: 8px 34px 8px 8px;
+  border-radius: 18px;
+  background: #1c1452;
+  border: 1px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: bot-in 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.botvisit--out {
+  animation: bot-out 0.45s ease-in forwards;
+}
+.botvisit__say {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.botvisit__x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 18px;
+  line-height: 1;
+}
+@keyframes bot-in {
+  from {
+    transform: translateX(120%) rotate(6deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes bot-out {
+  to {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.botguide {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 70;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  width: min(620px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: #1c1452;
+  border: 1px solid var(--accent);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  animation: bot-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.botguide__body {
+  flex: 1;
+  min-width: 0;
+}
+.botguide__h {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+.botguide__what {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.botguide__why,
+.botguide__after {
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.botguide__steps {
+  margin: 8px 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.botguide__steps li > span {
+  display: block;
+}
+.botguide__steps li > button,
+.botguide__steps li > form {
+  margin-top: 6px;
+}
+.botguide__steps form {
+  display: flex;
+  gap: 8px;
+}
+.botguide__steps form input {
+  flex: 1;
+  min-width: 0;
+}
+.botguide__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.botask {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  flex: none;
+}
+@media (max-width: 700px) {
+  .botguide {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot,
+  .bot__glow,
+  .bot__img--pop,
+  .botvisit,
+  .botvisit--out,
+  .botguide {
+    animation: none;
+  }
+}
+
+/* ===== THE HEADER. The name in a slow aurora gradient, the moon orb with a glow that orbits it, and an aurora line
+   along the
+   bottom edge. Still under reduced motion. */
+.toolbar {
+  background: linear-gradient(100deg, rgba(26, 14, 70, 0.94), rgba(18, 12, 56, 0.9) 40%, rgba(30, 16, 72, 0.92));
+  border-bottom: 0;
+}
+.toolbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--rose),
+    var(--lav),
+    var(--teal),
+    var(--lav),
+    var(--rose),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: aurora-run 14s linear infinite;
+  opacity: 0.85;
+}
+.mark__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(185, 163, 255, 0.35), rgba(14, 10, 46, 0.2) 70%);
+  box-shadow:
+    0 0 18px rgba(185, 163, 255, 0.45),
+    inset 0 0 0 1px rgba(217, 204, 255, 0.25);
+}
+.mark__orb::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 70%, rgba(143, 240, 228, 0.9) 85%, transparent 100%);
+  -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%);
+  mask: radial-gradient(circle, transparent 60%, #000 62%);
+  animation: orb-spin 6s linear infinite;
+}
+.toolbar h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  margin: 0;
+}
+.brand__name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: linear-gradient(90deg, #ffd9f1, #ff9ed8 20%, #b9a3ff 45%, #8ff0e4 70%, #ffd9f1);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aurora-run 10s linear infinite;
+  filter: drop-shadow(0 0 10px rgba(185, 163, 255, 0.45));
+}
+.brand__sub {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #d9ccff;
+}
+.toolbar .oss {
+  vertical-align: 0;
+  margin-left: 0;
+  background: rgba(143, 240, 228, 0.08);
+}
+@keyframes aurora-run {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 220% 50%;
+  }
+}
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toolbar::after,
+  .brand__name,
+  .mark__orb::before {
+    animation: none;
+  }
+}
+@media (max-width: 900px) {
+  .brand__sub {
+    display: none;
+  }
+}
+
+/* Samantha's tips hidden: her face stays (it opens her stage). */
+.guide.quiet .guide__say,
+.guide.quiet .guide__x {
+  display: none;
+}
+.guide img[role='button'] {
+  cursor: pointer;
+}
+/* Samantha can be grabbed and moved (app.js dragGuide); a moved guide floats where it was dropped. */
+.guide {
+  touch-action: none;
+  cursor: grab;
+}
+.guide img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.guide--moved {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  z-index: 40;
+}
+.guide--drag,
+.guide--drag img[role='button'] {
+  cursor: grabbing;
+  user-select: none;
+}
+.guide img[role='button']:hover,
+.guide img[role='button']:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--rose),
+    0 0 26px rgba(255, 158, 216, 0.6);
+  outline: none;
+}
+button.card {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ===== SAMANTHA'S STAGE (samstage.js): her full figure on a dream stage, the chat beside her; in Forecast she
+   stands in front of the forecast wall like a weather presenter. Words sit on solid colour; 13px or more. */
+.ss {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: minmax(200px, 26%) 1fr minmax(340px, 400px);
+  grid-template-rows: 1fr;
+  gap: 18px;
+  padding: 24px;
+  animation: sam-rise 0.3s ease both;
+}
+.ss[hidden] {
+  display: none;
+}
+.ss__sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(80% 60% at 30% 20%, rgba(185, 163, 255, 0.35), transparent 70%),
+    radial-gradient(60% 50% at 80% 80%, rgba(143, 240, 228, 0.18), transparent 70%),
+    linear-gradient(#0b0726fa, #140c44fc);
+  backdrop-filter: blur(10px);
+}
+.ss__stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 32% 8%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 58% 22%, #d9ccff, transparent),
+    radial-gradient(1px 1px at 72% 12%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 88% 30%, #c2fff6, transparent),
+    radial-gradient(1px 1px at 22% 40%, #fff, transparent), radial-gradient(1px 1px at 46% 46%, #ffd9f1, transparent);
+  animation: twinkle 6s ease-in-out infinite alternate;
+}
+.ss__floor {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40%;
+  height: 26%;
+  background: radial-gradient(60% 50% at 50% 70%, rgba(255, 158, 216, 0.3), transparent 70%);
+}
+.ss > *:not(.ss__sky) {
+  position: relative;
+  z-index: 1;
+}
+.ss__sam {
+  grid-column: 1;
+  align-self: end;
+  justify-self: center;
+  max-height: calc(100vh - 60px);
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 16px 30px rgba(8, 5, 30, 0.7)) drop-shadow(0 0 30px rgba(185, 163, 255, 0.35));
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+  animation: sam-sway 6s ease-in-out infinite alternate;
+}
+.ss__sam.swap {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.ss__chat {
+  grid-column: 2 / 4;
+  justify-self: center;
+  width: min(720px, 100%);
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#170f45, #170f45) padding-box,
+    linear-gradient(135deg, #ff9ed8, #b9a3ff 45%, #8ff0e4) border-box;
+  box-shadow: 0 24px 80px rgba(8, 5, 30, 0.7);
+}
+.ss[data-mode='forecast'] .ss__chat {
+  grid-column: 3;
+  width: 100%;
+}
+.ss[data-mode='forecast'] .ss__sam {
+  grid-column: 1;
+  margin-right: -60px;
+  z-index: 2;
+}
+.ss__wall {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(20, 40, 90, 0.95), rgba(16, 12, 56, 0.96));
+  border: 1px solid rgba(143, 240, 228, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(8, 5, 30, 0.6),
+    0 24px 80px rgba(8, 5, 30, 0.7),
+    inset 0 0 80px rgba(143, 240, 228, 0.08);
+}
+.ss__wall[hidden] {
+  display: none;
+}
+.ss__tabs {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 5, 30, 0.5);
+  border: 1px solid var(--edge);
+}
+.ss__tabs button {
+  margin: 0;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--quiet);
+  background: none;
+}
+.ss__tabs button[aria-pressed='true'] {
+  background: var(--teal);
+  color: #1c1450;
+  font-weight: 700;
+}
+.ss .sam__voice {
+  margin-left: 0;
+}
+.ss__items {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.ss__items li[data-level='red'] {
+  color: var(--bad);
+}
+.ss__town {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ss__town input {
+  flex: 1 1 180px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: rgba(8, 5, 30, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 7px 12px;
+}
+.ss__town .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+}
+.ss__picks {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ss__picks:empty {
+  display: none;
+}
+.ss__pick {
+  text-align: left;
+}
+.sam__cocky {
+  color: #ffd68a;
+  font-style: italic;
+}
+@keyframes sam-sway {
+  from {
+    transform: translateY(0) rotate(-0.4deg);
+  }
+  to {
+    transform: translateY(-6px) rotate(0.4deg);
+  }
+}
+/* breathing: a slow rise of the chest, from her feet, under the sway */
+.ss__sam {
+  transform-origin: 50% 100%;
+  animation:
+    sam-sway 6s ease-in-out infinite alternate,
+    sam-breath 4.2s ease-in-out infinite;
+}
+@keyframes sam-breath {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  45% {
+    scale: 1.004 1.009;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* the forecast wall */
+.fc__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.fc__kicker {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.fc__town {
+  margin: 2px 0 0;
+  font-size: 26px;
+  color: #fff;
+  text-transform: none;
+  letter-spacing: 0.3px;
+}
+.fc__now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fc__now p {
+  margin: 0;
+}
+.fc__temp {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 20px rgba(143, 240, 228, 0.45);
+}
+.fc__words {
+  font-size: 14px;
+  color: var(--ink);
+  text-transform: capitalize;
+}
+.fc__wind {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.fc__map {
+  position: relative;
+  flex: none;
+  width: min(100%, 52vh, 460px);
+  min-width: 260px;
+  aspect-ratio: 1;
+  align-self: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle, rgba(30, 60, 120, 0.6), rgba(10, 8, 40, 0.9) 72%);
+  box-shadow:
+    inset 0 0 0 1px rgba(143, 240, 228, 0.35),
+    0 0 40px rgba(143, 240, 228, 0.15);
+}
+.fc__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: blur(6px);
+  opacity: 0.95;
+}
+.fc__rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fc__rings circle,
+.fc__rings line {
+  fill: none;
+  stroke: rgba(217, 204, 255, 0.22);
+  stroke-width: 0.3;
+}
+.fc__sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 82%, rgba(143, 240, 228, 0.28) 100%);
+  animation: orb-spin 7s linear infinite;
+}
+.fc__spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(10, 8, 40, 0.62);
+  border: 1px solid rgba(217, 204, 255, 0.25);
+  animation: fc-pop 0.45s ease both;
+}
+.fc__spot--home {
+  background: rgba(28, 20, 80, 0.85);
+  border-color: var(--teal);
+  box-shadow: 0 0 20px rgba(143, 240, 228, 0.4);
+}
+.fc__t {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+}
+.fc__d {
+  font-size: 13px;
+  color: var(--quiet);
+  max-width: 110px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc__scale {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.fc__nomap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+.fc__days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.fc__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px;
+  border-radius: 12px;
+  background: rgba(8, 5, 30, 0.5);
+  border: 1px solid rgba(217, 204, 255, 0.18);
+  animation: fc-pop 0.4s ease both;
+}
+.fc__day:first-child {
+  border-color: var(--teal);
+}
+.fc__dn {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fc__hi {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffd68a;
+}
+.fc__lo {
+  font-size: 13px;
+  color: #9fd3ff;
+}
+.fc__rain {
+  font-size: 13px;
+  color: var(--teal);
+  min-height: 17px;
+}
+.fc__moon {
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+.fc__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.fc__tonight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.fc__credit {
+  margin: 0 0 0 auto;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.fc__forget {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 13px;
+  border-radius: 999px;
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.moon__dark {
+  fill: #2a2560;
+  stroke: rgba(217, 204, 255, 0.35);
+  stroke-width: 0.8;
+}
+.moon__lit {
+  fill: #fff6d6;
+  filter: drop-shadow(0 0 2px rgba(255, 246, 214, 0.7));
+}
+.wx {
+  flex: none;
+  overflow: visible;
+}
+.wx__sun circle {
+  fill: #ffd68a;
+}
+.wx__sun line {
+  stroke: #ffd68a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.wx__sun {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: orb-spin 24s linear infinite;
+}
+.wx__cloud {
+  fill: #e9e4ff;
+  stroke: rgba(28, 20, 80, 0.35);
+  stroke-width: 1;
+}
+.wx--rain .wx__cloud,
+.wx--storm .wx__cloud {
+  fill: #a9a3d6;
+}
+.wx__drop {
+  stroke: #8fd0ff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  animation: fc-fall 1.2s linear infinite;
+}
+.wx__flake {
+  fill: #fff;
+  animation: fc-fall 2.2s linear infinite;
+}
+.wx__bolt {
+  fill: #ffd68a;
+  animation: fc-flash 2.4s steps(1) infinite;
+}
+.wx__fog {
+  stroke: #c9c2ea;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+@keyframes fc-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+.fc__day {
+  animation-name: fc-rise;
+}
+@keyframes fc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fc-fall {
+  from {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(4px);
+    opacity: 0.2;
+  }
+}
+@keyframes fc-flash {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.2;
+  }
+  80%,
+  100% {
+    opacity: 1;
+  }
+}
+@media (max-width: 1100px) {
+  .ss {
+    grid-template-columns: minmax(160px, 24%) 1fr;
+  }
+  .ss[data-mode='forecast'] .ss__chat {
+    display: none;
+  }
+  .ss__chat {
+    grid-column: 2;
+  }
+  .fc__days {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss,
+  .ss__sam,
+  .ss__stars,
+  .fc__sweep,
+  .fc__spot,
+  .fc__day,
+  .wx__sun,
+  .wx__drop,
+  .wx__flake,
+  .wx__bolt {
+    animation: none;
+  }
+}

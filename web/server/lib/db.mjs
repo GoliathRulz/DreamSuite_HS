@@ -6,7 +6,8 @@
 // Works with: lib/auth.mjs (accounts, sessions, invites), lib/audit.mjs, docs/WEB-EDITION.md ("Data").
 import pg from 'pg';
 
-// Each migration runs once, in order, inside one transaction; a new one is added at the end, never edited after release.
+// Each migration runs once, in order, inside one transaction; a new one is added at the end, never edited after
+// release.
 const MIGRATIONS = [
   `CREATE TABLE accounts (
      id text PRIMARY KEY,
@@ -166,28 +167,40 @@ let pool = null;
 
 // Opens the pool from DATABASE_URL; TLS to the database is required when DATABASE_SSL=require.
 export function open(config) {
-  const ssl = config.dbSsl === 'require' ? { rejectUnauthorized: true } : (config.dbSsl === 'off' ? false : undefined);
+  const ssl = config.dbSsl === 'require' ? { rejectUnauthorized: true } : config.dbSsl === 'off' ? false : undefined;
   pool = new pg.Pool({ connectionString: config.db, ssl, max: 10, idleTimeoutMillis: 30000, statement_timeout: 15000 });
   pool.on('error', (e) => console.error('[db] idle connection error: ' + e.message));
   return pool;
 }
 
 // Runs one parameterised statement and returns its rows.
-export async function q(text, params = []) { return (await pool.query(text, params)).rows; }
+export async function q(text, params = []) {
+  return (await pool.query(text, params)).rows;
+}
 
 // Runs a function inside one transaction on one connection, rolling back on any error.
 export async function tx(fn) {
   const c = await pool.connect();
-  try { await c.query('BEGIN'); const r = await fn((t, p = []) => c.query(t, p).then((x) => x.rows)); await c.query('COMMIT'); return r; }
-  catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
-  finally { c.release(); }
+  try {
+    await c.query('BEGIN');
+    const r = await fn((t, p = []) => c.query(t, p).then((x) => x.rows));
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
 }
 
 // Applies every migration not yet applied, each once, under an advisory lock so two servers never race.
 export async function migrate() {
   await tx(async (run) => {
     await run('SELECT pg_advisory_xact_lock(784512)');
-    await run('CREATE TABLE IF NOT EXISTS schema_version (n integer PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())');
+    await run(
+      'CREATE TABLE IF NOT EXISTS schema_version (n integer PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())',
+    );
     const done = new Set((await run('SELECT n FROM schema_version')).map((r) => r.n));
     for (let i = 0; i < MIGRATIONS.length; i++) {
       if (done.has(i + 1)) continue;
@@ -198,4 +211,7 @@ export async function migrate() {
 }
 
 // Closes the pool (shutdown and tests).
-export async function close() { if (pool) await pool.end(); pool = null; }
+export async function close() {
+  if (pool) await pool.end();
+  pool = null;
+}

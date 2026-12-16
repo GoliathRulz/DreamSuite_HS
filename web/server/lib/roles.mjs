@@ -1,17 +1,24 @@
 // roles.mjs - who may do what in the Admin suite. Six roles (Owner, Admin, Mission lead, Power user, Viewer, Client),
-// each with a default set of switches (PERMS); the Owner, and an Admin for the four roles below Admin, can turn a switch
-// on or off for a role. The account switches (LOCKED: people, invites and removals, roles, the audit log, everyone's
-// devices) can never be turned on for a Mission lead, Power user, Viewer or Client (Goliath 2026-12-15: "the one thing
-// that we need on the viewer and Power User is to not have the ability for them to see account management data").
-// The Owner always has every switch. Every check runs here, on the server, for every request.
-// Flow: server start -> load() reads role_switches once; routes and libs call need(s, perm) or can(s, perm);
-// switchSet() writes one row and reloads.
-// Works with: lib/db.mjs (role_switches), lib/auth.mjs, lib/link.mjs, lib/missions.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
+// each with a default set of switches (PERMS); the Owner, and an Admin for the four roles below Admin, can turn a
+// switch on or off for a role. The account switches (LOCKED: people, invites and removals, roles, the audit log,
+// everyone's devices) can never be turned on for a Mission lead, Power user, Viewer or Client. The Owner always has
+// every switch. Every check runs here, on the server, for every request.
+// Flow: server start -> load reads role_switches once; routes and libs call need(s, perm) or can(s, perm); switchSet
+// writes one row and reloads.
+// Works with: lib/db.mjs (role_switches), lib/auth.mjs, lib/link.mjs, lib/missions.mjs, lib/routes.mjs,
+// docs/WEB-EDITION.md.
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 
 // The roles, highest first, with the words people see.
-export const ROLES = { owner: 'Owner', admin: 'Admin', lead: 'Mission lead', power: 'Power user', viewer: 'Viewer', client: 'Client' };
+export const ROLES = {
+  owner: 'Owner',
+  admin: 'Admin',
+  lead: 'Mission lead',
+  power: 'Power user',
+  viewer: 'Viewer',
+  client: 'Client',
+};
 // The roles an account can be given (there is exactly one Owner, made once at setup).
 export const GIVEN = ['admin', 'lead', 'power', 'viewer', 'client'];
 // Every switch, with the words people see. Switches for parts not built yet join as those parts ship.
@@ -63,10 +70,14 @@ export function roleCan(role, perm) {
 }
 
 // True when the signed-in person may do it.
-export function can(s, perm) { return !!s && roleCan(s.role, perm); }
+export function can(s, perm) {
+  return !!s && roleCan(s.role, perm);
+}
 
 // Throws a 403 with a plain sentence unless the signed-in person may do it.
-export function need(s, perm) { if (!can(s, perm)) throw fail(403, 'Your role does not allow this: ' + PERMS[perm] + '.'); }
+export function need(s, perm) {
+  if (!can(s, perm)) throw fail(403, 'Your role does not allow this: ' + PERMS[perm] + '.');
+}
 
 // Every role's switches, for the People page: on or off, locked or not, changeable by this person or not.
 export function table(s) {
@@ -75,7 +86,12 @@ export function table(s) {
     perms: Object.entries(PERMS).map(([id, label]) => ({ id, label, account: LOCKED.includes(id) })),
     grid: Object.keys(ROLES).map((role) => ({
       role,
-      perms: Object.keys(PERMS).map((perm) => ({ perm, on: roleCan(role, perm), locked: role === 'owner' || (BELOW.includes(role) && LOCKED.includes(perm)), mine: mayEdit(s, role) })),
+      perms: Object.keys(PERMS).map((perm) => ({
+        perm,
+        on: roleCan(role, perm),
+        locked: role === 'owner' || (BELOW.includes(role) && LOCKED.includes(perm)),
+        mine: mayEdit(s, role),
+      })),
     })),
   };
 }
@@ -89,16 +105,27 @@ function mayEdit(s, role) {
 
 // True when this person may give that role, or change or remove someone who has it: the Owner for every role but
 // Owner, an Admin for the four below Admin.
-export function mayHandle(s, role) { return mayEdit(s, role); }
+export function mayHandle(s, role) {
+  return mayEdit(s, role);
+}
 
 // Turns one switch on or off for one role, with a fresh 2FA Auth Code; the role's people are signed out by the caller.
 export async function switchSet(s, { role, perm, on, code }, ip) {
   need(s, 'roles_manage');
-  if (!Object.hasOwn(ROLES, String(role)) || !Object.hasOwn(PERMS, String(perm))) throw fail(400, 'No such role or switch.');
-  if (!mayEdit(s, role)) throw fail(403, role === 'owner' ? 'The Owner always has every switch.' : 'Only the Owner changes switches for Admins.');
-  if (on && BELOW.includes(role) && LOCKED.includes(perm)) throw fail(400, 'Account management stays off for ' + ROLES[role] + 's.');
+  if (!Object.hasOwn(ROLES, String(role)) || !Object.hasOwn(PERMS, String(perm)))
+    throw fail(400, 'No such role or switch.');
+  if (!mayEdit(s, role))
+    throw fail(
+      403,
+      role === 'owner' ? 'The Owner always has every switch.' : 'Only the Owner changes switches for Admins.',
+    );
+  if (on && BELOW.includes(role) && LOCKED.includes(perm))
+    throw fail(400, 'Account management stays off for ' + ROLES[role] + 's.');
   s.vault.stepUp(String(code || ''), 'web_switch_set');
-  await q('INSERT INTO role_switches (role, perm, on_, set_by) VALUES ($1, $2, $3, $4) ON CONFLICT (role, perm) DO UPDATE SET on_ = $3, set_by = $4, set_at = now()', [role, perm, !!on, s.id]);
+  await q(
+    'INSERT INTO role_switches (role, perm, on_, set_by) VALUES ($1, $2, $3, $4) ON CONFLICT (role, perm) DO UPDATE SET on_ = $3, set_by = $4, set_at = now()',
+    [role, perm, !!on, s.id],
+  );
   await load();
   await log(s.id, 'switch ' + (on ? 'on' : 'off'), true, ROLES[role] + ': ' + PERMS[perm], ip);
   return table(s);

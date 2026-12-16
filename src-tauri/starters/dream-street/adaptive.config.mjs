@@ -10,9 +10,9 @@ const play = (scene) => async (page) => {
   await page.waitForSelector('#title', { state: 'hidden' });
 };
 export default {
-  name: "{{NAME}}",
+  name: '{{NAME}}',
   build: process.env.GIT_COMMIT || '',
-  serve: ".",
+  serve: '.',
   allowHosts: [],
   screens: [
     { name: 'title', path: '/index.html' },

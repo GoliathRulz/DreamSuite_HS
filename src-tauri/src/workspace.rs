@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+/// The folders every workspace has.
 pub const SUBFOLDERS: [&str; 6] = ["projects", "kit", "amazing3d", "runs", "backups", "quarantine"];
 
 /// The mission every screen and engine call works on (missions.rs), set from settings at start and on a pick. None =
@@ -15,7 +16,9 @@ static MISSION: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None)
 
 /// Sets which mission every screen works on, or none for the old single project.
 pub fn set_mission(id: Option<String>) {
-    if let Ok(mut g) = MISSION.write() { *g = id.filter(|i| crate::missions::valid_id(i)); }
+    if let Ok(mut g) = MISSION.write() {
+        *g = id.filter(|i| crate::missions::valid_id(i));
+    }
 }
 
 /// The mission every screen works on now, if one is picked.
