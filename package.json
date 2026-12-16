@@ -10,7 +10,7 @@
     "node:fetch": "node tools/fetch-node.mjs",
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "node tools/check-versions.mjs && npm run lint && node tools/check-web-admin.mjs && node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/sam3d-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/wizard-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
+    "test": "node tools/check-versions.mjs && npm run lint && node tools/check-web-admin.mjs && node tools/phone-fit-test.mjs && node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/sam3d-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/wizard-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
     "briefings": "node tools/briefing-pack.mjs --write",
     "check:code-docs": "node tools/check-code-docs.mjs",
     "icons": "tauri icon icon-source.svg",
@@ -21,6 +21,7 @@
     "test:sam3d": "node tools/sam3d-test.mjs",
     "test:lessons": "node tools/lessons-test.mjs",
     "test:wizard": "node tools/wizard-test.mjs",
+    "test:phone-fit": "node tools/phone-fit-test.mjs",
     "format": "prettier --write \"**/*.{js,mjs,css}\" && cargo fmt --all --manifest-path src-tauri/Cargo.toml",
     "lint": "prettier --check \"**/*.{js,mjs,css}\" && eslint . && cargo fmt --all --check --manifest-path src-tauri/Cargo.toml && cargo clippy --workspace --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings"
   },

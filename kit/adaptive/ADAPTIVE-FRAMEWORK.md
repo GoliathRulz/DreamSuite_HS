@@ -276,7 +276,7 @@ block, or an accepted finding with a reason and a date (section 6). Never by edi
 its safe-area insets as iOS reports them, and for an iPhone held sideways the turn (90 for the camera on the left, 270
 for the right). The **core** tier runs on every change; the **full** tier runs before a release.
 
-**Core (14 devices):**
+**Core (16 devices):**
 
 | Device | Size | Insets (top, right, bottom, left) | Why it is here |
 | --- | --- | --- | --- |
@@ -284,11 +284,13 @@ for the right). The **core** tier runs on every change; the **full** tier runs b
 | iPhone 14, upright | 390 x 844 | 47, 0, 34, 0 | The most common notched size |
 | iPhone 16 Pro Max, upright | 440 x 956 | 62, 0, 34, 0 | The widest iPhone and the deepest camera band |
 | Android, narrow, upright | 360 x 800 | none | A narrow Android |
+| Galaxy S23 Ultra, upright, Samsung Internet | 384 x 824 | none | A Samsung flagship, narrower than an iPhone 14; its browser hides the model, so fit by size |
 | iPhone SE, sideways | 667 x 375 | none | A small sideways phone with no camera inset |
 | iPhone 14, sideways, camera left | 844 x 390 | 0, 47, 21, 47 (turn 90) | The camera on the left |
 | iPhone 14, sideways, camera right | 844 x 390 | 0, 47, 21, 47 (turn 270) | The camera on the right |
 | iPhone 16 Pro Max, sideways | 956 x 440 | 0, 62, 21, 62 (turn 270) | The widest sideways iPhone |
 | Android, sideways | 740 x 360 | none | A short Android |
+| Galaxy S23 Ultra, sideways, Samsung Internet | 824 x 384 | none | The long sideways Samsung (2.15:1): the stage fills to the edges |
 | iPad, upright | 820 x 1180 | 24, 0, 20, 0 | A tablet upright |
 | iPad Pro, sideways | 1366 x 1024 | 24, 0, 20, 0 | A tablet as wide as a laptop |
 | PC window | 1280 x 720 | none | A small 16:9 window |

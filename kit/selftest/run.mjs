@@ -788,6 +788,32 @@ try {
     const doc = FW.findWaits(FW.parseDiff(hunk('docs/HOW.md', ['+' + RS, '+' + SL])));
     ok(addedAfter.length === 1 && navAdded.length === 1 && !old.length && !far.length && !doc.length && /rule T-1/.test(FW.words(addedAfter)) && /No fixed sleep/.test(FW.words([])),
       'a fixed sleep added after a resize, or a navigation added before one, is named; one already there, one past three lines and a doc are not');
+    const AN = 'scene.tweens.ad' + 'd({ targets: egg });', CM = '// let the reveal anim' + 'ation finish';
+    const animCall = FW.findWaits(FW.parseDiff(hunk('tools/check-e.mjs', [' ' + AN, '+' + SL])));
+    const animWord = FW.findWaits(FW.parseDiff(hunk('tools/check-f.mjs', ['+' + CM, '+' + SL])));
+    const animOld = FW.findWaits(FW.parseDiff(hunk('tools/check-g.mjs', ['+' + AN, ' ' + SL])));
+    ok(animCall.length === 1 && animCall[0].anim && animWord.length === 1 && !animOld.length && /game's own time/.test(FW.words(animCall)),
+      'a fixed sleep added next to an animation (a call or the word) is named; an old sleep is left to its own fix');
+    // T-1: a wait in a game's own time ends on its state, its budget, its wall cap or a clock that stood still
+    const GT = await import('../bin/game-time-wait.mjs');
+    const fake = (steps) => { let t = 0, i = 0; return { now: () => t, sleep: async (ms) => { t += ms; }, read: async () => { const s = steps(i++, t); if (s instanceof Error) throw s; return s; } }; };
+    const quick = fake((i) => ({ gameMs: i * 250, frame: i, waves: Math.floor(i / 8) }));
+    const done = await GT.waitGameTime(quick.read, { budgetMs: 60000, until: (s) => s.waves >= 3, now: quick.now, sleep: quick.sleep });
+    const slow = fake((i) => ({ gameMs: i * 25, frame: i }));       // a loaded machine: a tenth of the wall's speed
+    const slowR = await GT.waitGameTime(slow.read, { budgetMs: 2000, wallCapMs: 60000, now: slow.now, sleep: slow.sleep });
+    const capped = fake((i) => ({ gameMs: i * 25 }));
+    const capR = await GT.waitGameTime(capped.read, { budgetMs: 60000, wallCapMs: 10000, now: capped.now, sleep: capped.sleep });
+    const stuck = fake((i) => (i < 4 ? { gameMs: i * 250 } : new Error('Target closed')));
+    const stuckR = await GT.waitGameTime(stuck.read, { budgetMs: 60000, stallMs: 5000, now: stuck.now, sleep: stuck.sleep });
+    const back = fake((i) => ({ gameMs: i < 4 ? 1000 + i * 250 : (i - 4) * 250 }));
+    const backR = await GT.waitGameTime(back.read, { budgetMs: 2000, now: back.now, sleep: back.sleep });
+    ok(done.ended === 'done' && done.last.waves === 3 && slowR.ended === 'budget' && slowR.wallMs >= 19000 && capR.ended === 'wall' &&
+      stuckR.ended === 'stall' && /Target closed/.test(stuckR.words) && backR.ended === 'budget' && backR.wallMs < 3000 && /stood still/.test(stuckR.words),
+      'a game-time wait ends on its state; a slow game gets its whole game budget; the wall cap and a still clock end it; a restarted clock carries on');
+    ok(/requestAnimationFrame/.test(GT.PAGE_CLOCK) && /Math\.min\(200,/.test(GT.PAGE_CLOCK) && /Math\.min\(50,/.test(GT.pageClock(50)),
+      'the page clock caps each frame\'s step like an engine');
+    let threw = false; try { await GT.waitGameTime(async () => 0, {}); } catch { threw = true; }
+    ok(threw, 'a game-time wait with no budget is refused');
     const D = await import('../bin/decision-log.mjs');
     const tf = path.join(temp, 'decisions', 'run.tsv');
     D.add(tf, ['merge', 'label #12', 'its precheck passed', 'run 41', '=green'], new Date('2026-11-18T10:00:00Z'));

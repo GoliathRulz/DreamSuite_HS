@@ -355,7 +355,9 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   suite or the changed-files set against today's merge base, with nothing failed, skipped or stopped. An environment
   red counts only from a listed entry with the owner's go-ahead, proof that the gate passes it and an expiry; a suite
   flaky on the gate needs a pass under load on that tree; a load run that kept the suite (a pass under the same load,
-  every file it read unchanged, as a plain pass is kept) counts, a kept row in a plain run does not. Any new commit, fold or merge changes the tree, so the
+  every file it read unchanged, as a plain pass is kept) counts, a kept row in a plain run does not. Its red line names the
+  project's stress command for the flaky suites (`--stress-how`), the one that keeps: a run of named suites keeps
+  nothing, so the line that said only "--stress" cost a carrier a 42 minute load run twice for three changed files. Any new commit, fold or merge changes the tree, so the
   receipt goes stale by itself. The verdict is one block that starts and ends with GREEN or RED. Call it from the step
   that applies the label and from the batch check. *Measures:* gate runs per merged pull request, and labels refused.
 - **P-37. A feature's slow suites run only when the change touches what launches that feature.** Suites that test one
@@ -488,7 +490,10 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   thing the check reads next (the layout as drawn, not a flag set before it is drawn), and check the wait's result: a
   wait that runs out and carries on reads the stale state and fails only under load (three checks of one project, one
   release, three fixes and four reruns in a night). `bin/fixed-wait-scan.mjs` names a sleep a branch adds within three
-  lines after a resize or a navigation. Public rule: RHE T-2.
+  lines after a resize or a navigation, and one added next to an animation. A check that waits for a live game waits
+  in the game's own time: the game steps by the time between drawn frames, capped a step by its engine, so a loaded
+  machine runs it slower than the wall. The budget is game time, the wall clock only caps it, and a game clock that
+  stands still is a failure that says so (`bin/game-time-wait.mjs`). Public rule: RHE T-2.
 - **T-2. Capture passing feedback when the action happens.** Read a toast or a flash right after the real press; poll
   the lasting state (balances, rows) separately. Never remove a state check to make a timing failure green.
 - **T-3. "Flake" is not a root cause.** Compare with the default branch, rerun once at most; a second failure is real.
@@ -832,7 +837,12 @@ console's "Where the work ran" meter counts the machine minutes, and the weekly 
   the commit limit it refuses, naming the biggest committers; `hostFloors`: the host drives that hold the guests'
   disk files, seen from inside), work that is not a check runs under a memory cap (`bin/mem-cap.mjs`), the drives
   that hold a guest disk or its swap each have a floor (`guestDiskDrives`, `uncoveredDrives`), and a compaction
-  that stops the guest waits while any run, not only a gate job, is going. *Measures:* space freed a week, the
+  that stops the guest waits while any run, not only a gate job, is going. A refusal at the start is not enough: the
+  host's watcher also acts while jobs run, in steps, each written down (`bin/mem-act.mjs`): at the alert line it drops
+  the guests' clean page cache, at the pause line it pauses the lowest-priority job that registered itself
+  (`mem-cap --pause-ok`), at the stop line it ends one (a stress run last, gracefully), and under the resume line a
+  paused job goes on; a run starts no new suite at or over the pause line. Only a registered job is ever touched,
+  never a gate job and never a program the owner runs on the host. *Measures:* space freed a week, the
   lowest free space seen, runs refused for space or host memory, and guests lost mid-run.
 
 ---

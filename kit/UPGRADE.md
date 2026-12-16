@@ -4,6 +4,20 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.24.0: the Galaxy S23 Ultra joins the core devices
+
+Replace `harness/` as usual. The device review's core tier now runs two more devices (16, was 14): a Galaxy S23 Ultra
+in Samsung Internet upright (384 x 824) and sideways (824 x 384). A suite that names its devices with `--devices
+id,id` keeps its own list: add `galaxy-s23ultra-up` and `galaxy-s23ultra-side` to it by hand. Expect two more
+screenshots per screen; to leave them out for now, name your devices with `--devices`.
+
+## Version 2.22.0: the Section 508 gate (optional)
+
+Replace `harness/` as usual. Nothing changes until you turn it on: `harness/section508/` is new and nothing else reads
+it. To use it, `npm i -D playwright axe-core`, run its selftest, copy `section508.config.example.mjs` to
+`section508.config.mjs` (or add a `section508` block to `adaptive.config.mjs`) and add the `check:508` suite
+(`harness/section508/README.md`). Roll back by removing the suite.
+
 ## Version 2.19.0: the Reactor's hard stops
 
 Replace `harness/` as usual. Nothing changes until you name a row: `reactor.mjs shadow --enforce <row id>` makes that
