@@ -12,7 +12,7 @@ made with Google's Gemini image model at the owner's request; the app itself mak
 | `poses/` | Six presenter poses (wave, present, tip, careful, book, confident), cut out, full size |
 | `portrait.webp` | Head and shoulders portrait (the chat avatar is cut from it) |
 | `triposg/` | Raw 3D shapes from her base views, made on the owner's machine (TripoSG, front and q045 runs) |
-| `3d/` | Her dressed 3D model, PC version, the one the app packs (`node tools/sam3d-pack.mjs --write`) |
+| `3d/` | Her dressed 3D model in two versions: PC, the one the app packs (`node tools/sam3d-pack.mjs --write`), and Phone (19,999 triangles), for small pictures of her on a phone; no screen loads the Phone version yet |
 | `voice/` | Her manual lines in the standard voice (Kokoro, af_heart, speed 0.94, offline, -16 LUFS) |
 
 The 3D model is built from `base/` as the body, and every outfit piece (coat, top, trousers, boots, visor band, earring)

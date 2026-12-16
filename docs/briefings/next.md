@@ -13,7 +13,7 @@ Update: filled in with the release (order, steps by hand, database changes).
 - Nothing yet.
 
 ## Changes to earlier features
-- Nothing yet.
+- Samantha in VR has one more move while she talks: a raised finger with her other hand on her hip. It was left out of 1.6.2 because that hand sank into her coat; it now rests on it.
 
 ## How it was validated
 - Not yet: filled in with the release.
