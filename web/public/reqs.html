@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- reqs.html - the Admin suite's Requirements page (Agile project management, switchable): one Mission's stories from the Inbox through the ranked Backlog, the sprint board (To do, Doing, Review, Done), UAT and Released, with the Parking lot and Out of scope kept. People who decide rank, sort, plan sprints and release; writers add and move work; testers mark acceptance criteria pass or fail; everyone on the Mission reads, comments and writes a stand-up note.
+     Flow: reqs.js asks web_agile and web_missions, then web_reqs for the picked Mission; the forms call web_story_*, web_sprint_*, web_standup, web_uat_mark, web_reqs_release, web_reqs_export, web_mission_agile, web_team_role and (the Owner) web_agile_set. Works with: web/public/reqs.js, shell.js, websam.js, admin.css, web/server/lib/agile.mjs, web/server/lib/stories.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/reqs.js" defer></script>
+  <title>DreamSuite Admin suite: Requirements</title>
+</head>
+<body data-page="reqs">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Requirements</h1>
+      <p>Plan and track a Mission's work the Agile way: gather ideas, rank the backlog, run sprints, test in UAT and release. The AI and anyone on the team can suggest; the people who decide, decide.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel gap" id="q-off" hidden>
+      <h2>Agile project management is off</h2>
+      <p id="q-off-say">Requirements are switched off for this Admin. The Owner can switch them on; nothing is lost while they are off.</p>
+      <button type="button" id="q-on" hidden>Switch Agile project management on</button>
+    </section>
+    <div id="q-body" hidden>
+      <section class="panel" id="q-pick-p"><h2>Mission</h2>
+        <form id="f-pick" class="inline"><label>Show Requirements for<select id="q-pick"></select></label></form>
+        <p class="empty" id="q-none" hidden>You are not on any Mission yet. An Admin or a Mission lead adds you.</p>
+        <p class="hint" id="q-sum" aria-live="polite"></p>
+        <p class="row"><button type="button" class="ghost" id="q-csv">Export CSV</button><button type="button" class="ghost" id="q-json">Export JSON</button></p>
+        <details id="q-set"><summary>Team roles, Definition of Ready and Done, this Mission's switch</summary>
+          <div id="q-team"></div>
+          <form id="f-defs" class="stack wide">
+            <label>Definition of Ready<textarea id="q-dor" rows="3" maxlength="2000"></textarea></label>
+            <label>Definition of Done<textarea id="q-dod" rows="3" maxlength="2000"></textarea></label>
+            <label class="inline"><input type="checkbox" id="q-agile"> Requirements on for this Mission</label>
+            <button type="submit">Save</button>
+          </form>
+          <p class="hint" id="q-sysp" hidden><button type="button" class="ghost" id="q-sysoff">Switch Agile project management off for the whole Admin</button></p>
+        </details>
+      </section>
+      <section class="panel gap" id="q-add-p" hidden><details id="q-add-d"><summary>Add work</summary>
+        <form id="q-add" class="stack wide">
+          <label>Kind<select id="n-kind"></select></label>
+          <label>Title<input id="n-title" maxlength="120" required></label>
+          <label>As a<input id="n-as" maxlength="200" placeholder="returning member"></label>
+          <label>I want<input id="n-want" maxlength="500" placeholder="to sign in with a passkey"></label>
+          <label>So that<input id="n-so" maxlength="500" placeholder="I never type a password"></label>
+          <label>Acceptance criteria, one per line<textarea id="n-crit" rows="3"></textarea></label>
+          <label>Details<textarea id="n-det" rows="3" maxlength="4000"></textarea></label>
+          <div class="row"><label>Points<input id="n-pts" type="number" min="0" max="100" inputmode="numeric"></label><label>Priority<select id="n-pri"></select></label></div>
+          <label>Part of<select id="n-parent"></select></label>
+          <label class="inline" id="n-bl-l" hidden><input type="checkbox" id="n-bl"> Put it straight in the backlog</label>
+          <button type="submit">Add it</button>
+          <div id="n-dupes" role="status"></div>
+        </form>
+      </details></section>
+      <div class="grid two">
+        <section class="panel" id="q-inbox-p"><h2>Inbox <span class="count" id="q-inbox-n">0</span></h2><p class="hint">Ideas from the team, UAT and retrospectives, waiting to be sorted.</p><ul class="stories" id="q-inbox"></ul></section>
+        <section class="panel" id="q-backlog-p"><h2>Backlog <span class="count" id="q-backlog-n">0</span></h2><p class="hint">Ranked: the top is next.</p><ol class="stories" id="q-backlog"></ol></section>
+      </div>
+      <section class="panel gap" id="q-sprint-p"><h2 id="q-sprint-t">Sprint</h2>
+        <p class="hint" id="q-sprint-sum"></p>
+        <div class="grid stages" id="q-cols"></div>
+        <div class="grid two">
+          <form id="q-stand" class="stack wide" hidden><label>Stand-up note: what I did, what I will do, what blocks me<textarea id="q-stand-t" rows="2" maxlength="600"></textarea></label><button type="submit">Save today's note</button></form>
+          <ul class="mini" id="q-stands"></ul>
+        </div>
+        <details id="q-close-d" hidden><summary>Close this sprint</summary>
+          <form id="q-close" class="stack wide">
+            <label>Sprint review: what we showed<textarea id="q-review" rows="2" maxlength="4000"></textarea></label>
+            <label>Retrospective: what to keep, what to change<textarea id="q-retro" rows="2" maxlength="4000"></textarea></label>
+            <label>Actions, one per line (each becomes an Inbox task)<textarea id="q-acts" rows="2"></textarea></label>
+            <p class="hint">Done work goes to UAT. Everything else goes back to the top of the backlog.</p>
+            <button type="submit">Close the sprint</button>
+          </form>
+        </details>
+        <details id="q-plan-d" hidden><summary>Plan a sprint</summary>
+          <form id="q-plan" class="stack">
+            <label>Name<input id="p-name" maxlength="60" required placeholder="Sprint 1"></label>
+            <label>Goal<input id="p-goal" maxlength="300"></label>
+            <div class="row"><label>Starts<input id="p-start" type="date"></label><label>Ends<input id="p-end" type="date"></label></div>
+            <button type="submit">Plan it</button>
+          </form>
+          <ul class="mini" id="q-planned"></ul>
+        </details>
+      </section>
+      <section class="panel gap" id="q-uat-p"><h2>UAT <span class="count" id="q-uat-n">0</span></h2>
+        <p class="hint">Testers mark each acceptance criterion pass or fail. A fail with a note becomes a new bug in the Inbox.</p>
+        <ul class="stories" id="q-uat"></ul>
+        <form id="q-rel" class="inline" hidden><label>Release name<input id="q-rel-name" maxlength="40" placeholder="1.2.0"></label><button type="submit">Release what passed</button></form>
+        <pre class="notes" id="q-notes" hidden tabindex="0"></pre>
+      </section>
+      <section class="panel gap" id="q-more-p">
+        <details><summary id="q-park-t">Parking lot (0)</summary><ul class="stories" id="q-park"></ul></details>
+        <details><summary id="q-out-t">Out of scope (0)</summary><ul class="stories" id="q-out"></ul></details>
+        <details><summary id="q-done-t">Released (0)</summary><ul class="stories" id="q-done"></ul></details>
+        <details><summary>Sprint history and velocity</summary><ul class="mini" id="q-hist"></ul></details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

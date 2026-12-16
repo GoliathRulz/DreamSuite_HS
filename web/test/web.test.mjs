@@ -998,6 +998,131 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
     for (const n of ['lee', 'pat', 'vic'])
       await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
+    // REQUIREMENTS. Off on a fresh install: nothing answers until the Owner switches it on.
+    assert.equal((await own.val('web_agile')).on, false);
+    assert.equal((await own.val('web_whoami')).agile, false);
+    assert.equal((await lee.inv('web_reqs', { mission: apollo })).status, 404);
+    assert.equal((await lee.inv('web_agile_set', { on: true })).status, 403, 'only the Owner switches it');
+    assert.equal((await own.val('web_agile_set', { on: true })).on, true);
+    // Team roles: the lead makes vic (a Viewer) Product Owner and pat Tester. A Viewer has no story switches, but as
+    // Product Owner vic decides on Apollo; pat (Power user) writes and tests.
+    await lee.val('web_team_role', { mission: apollo, account: ids.vic, role: 'po' });
+    await lee.val('web_team_role', { mission: apollo, account: ids.pat, role: 'tester' });
+    assert.equal((await pat.inv('web_team_role', { mission: apollo, account: ids.pat, role: 'po' })).status, 403);
+    let rq = await vic.val('web_reqs', { mission: apollo });
+    assert.deepEqual(rq.may, { edit: true, decide: true, uat: true, manage: false });
+    assert.equal(rq.my_team_role, 'Product Owner');
+    assert.equal((await vic.inv('web_people')).status, 403, 'a team role never opens account data');
+    // A story lands in the Inbox; a near copy is flagged, never merged by itself.
+    const s1 = await pat.val('web_story_make', {
+      mission: apollo,
+      title: 'Sign in with a passkey',
+      as_a: 'returning member',
+      i_want: 'to sign in with a passkey',
+      so_that: 'I never type a password',
+      criteria: ['A passkey prompt shows on the sign-in page', 'Sign-in takes under 10 seconds'],
+    });
+    assert.deepEqual(s1.dupes, []);
+    const s2 = await pat.val('web_story_make', {
+      mission: apollo,
+      title: 'Passkey sign in',
+      i_want: 'sign in with passkey',
+    });
+    assert.deepEqual(
+      s2.dupes.map((d) => d.id),
+      [s1.id],
+    );
+    assert.equal((await pat.inv('web_story_move', { id: s1.id, place: 'backlog' })).status, 403, 'writers do not sort');
+    assert.equal(
+      (await vic.inv('web_story_make', { mission: apollo, title: 'k', details: 'sk-' + 'a'.repeat(40) })).status,
+      400,
+    );
+    await vic.val('web_story_merge', { id: s2.id, into: s1.id });
+    await vic.val('web_story_move', { id: s1.id, place: 'backlog' });
+    const s3 = (
+      await vic.val('web_story_make', {
+        mission: apollo,
+        kind: 'task',
+        title: 'Write the sign-in tests',
+        place: 'backlog',
+      })
+    ).id;
+    await vic.val('web_story_rank', { id: s3, dir: 'top' });
+    rq = await vic.val('web_reqs', { mission: apollo });
+    const order = rq.stories.filter((t) => t.place === 'backlog').map((t) => t.id);
+    assert.deepEqual(order, [s3, s1.id], 'ranked to the top');
+    assert.equal(rq.stories.find((t) => t.id === s2.id).out_why, 'Duplicate of: Sign in with a passkey');
+    assert.equal((await vic.inv('web_story_move', { id: s1.id, place: 'out' })).status, 400, 'out needs a reason');
+    // Sprint: not ready without points; then planned, started, worked, closed.
+    const sp = (
+      await vic.val('web_sprint_make', {
+        mission: apollo,
+        name: 'Sprint 1',
+        goal: 'Passkeys',
+        starts: '2026-12-16',
+        ends: '2026-12-30',
+      })
+    ).id;
+    const nr = await vic.inv('web_story_move', { id: s1.id, place: 'sprint', sprint: sp });
+    assert.equal(nr.status, 400);
+    assert.match(nr.json.error, /story points/);
+    await pat.val('web_story_set', { id: s1.id, points: 5 });
+    await pat.val('web_story_set', { id: s3, points: 2 });
+    await vic.val('web_story_move', { id: s1.id, place: 'sprint', sprint: sp });
+    await vic.val('web_story_move', { id: s3, place: 'sprint', sprint: sp });
+    await vic.val('web_sprint_set', { id: sp, state: 'active' });
+    await vic.val('web_standup', { sprint: sp, words: 'Did the prompt. Next the tests. No blockers.' });
+    await pat.val('web_story_move', { id: s1.id, place: 'sprint', col: 'done' });
+    await vic.val('web_sprint_set', {
+      id: sp,
+      state: 'closed',
+      review: 'Passkeys work.',
+      retro: 'Tests came late.',
+      actions: ['Write tests first'],
+    });
+    rq = await vic.val('web_reqs', { mission: apollo });
+    const byId = Object.fromEntries(rq.stories.map((t) => [t.id, t]));
+    assert.equal(byId[s1.id].place, 'uat', 'finished work goes to UAT');
+    assert.equal(byId[s3].place, 'backlog', 'unfinished work goes back to the backlog');
+    assert.equal(rq.sprints.velocity, 5);
+    assert.ok(rq.stories.some((t) => t.source === 'retro' && t.title === 'Write tests first' && t.place === 'inbox'));
+    // UAT: a fail with a note becomes an Inbox bug; release waits until every criterion passes.
+    const [c1, c2] = byId[s1.id].criteria;
+    await pat.val('web_uat_mark', { criterion: c1.id, result: 'pass' });
+    await pat.val('web_uat_mark', { criterion: c2.id, result: 'fail', note: 'Took 14 seconds on the phone' });
+    rq = await vic.val('web_reqs', { mission: apollo });
+    const bug = rq.stories.find((t) => t.source === 'uat');
+    assert.equal(bug.kind, 'bug');
+    assert.equal(bug.parent, s1.id);
+    assert.equal((await vic.inv('web_reqs_release', { mission: apollo, release: '1.0.0' })).status, 400);
+    await pat.val('web_uat_mark', { criterion: c2.id, result: 'pass' });
+    const rel = await vic.val('web_reqs_release', { mission: apollo, release: '1.0.0' });
+    assert.equal(rel.released, 1);
+    assert.match(rel.notes, /## New\n- Sign in with a passkey/);
+    // Comments, timeline, export (spreadsheet cells never run as formulas).
+    await pat.val('web_story_note', { id: s3, words: '=HYPERLINK("x") looks odd' });
+    await pat.val('web_story_set', { id: s3, title: '=cmd|calc' });
+    const one = await pat.val('web_story_get', { id: s3 });
+    assert.ok(one.notes.some((n) => n.kind === 'comment'));
+    const csv = (await pat.val('web_reqs_export', { mission: apollo, format: 'csv' })).body;
+    assert.match(csv, /"'=cmd\|calc"/);
+    assert.equal(
+      JSON.parse((await pat.val('web_reqs_export', { mission: apollo, format: 'json' })).body).stories.length,
+      rq.stories.length,
+    );
+    // A Mission's own switch hides it; the Owner's switch hides it everywhere and keeps every story.
+    await lee.val('web_mission_agile', {
+      mission: apollo,
+      agile: false,
+      ready: 'Points and criteria',
+      done_def: 'Tested',
+    });
+    assert.equal((await pat.inv('web_reqs', { mission: apollo })).status, 404);
+    await lee.val('web_mission_agile', { mission: apollo, agile: true });
+    await own.val('web_agile_set', { on: false });
+    assert.equal((await pat.inv('web_story_get', { id: s3 })).status, 404);
+    await own.val('web_agile_set', { on: true });
+    assert.equal((await pat.val('web_reqs', { mission: apollo })).mission.done_def, 'Tested');
     // TEAM CHAT. Apollo's own chat holds everyone on Apollo; a message passes the guardrails, is stored sealed, counts
     // as unread for the others until they open it, and never reaches the audit log.
     const apolloChat = (await lee.val('web_chats')).find((c) => c.kind === 'mission');
@@ -1235,7 +1360,18 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const left = await own.val('web_mission_delete', { id: apollo, name: 'Apollo', code: totp(en.secret, 1) });
     assert.equal(left.missions.length, 0);
-    for (const t of ['work', 'work_events', 'mission_briefs', 'mission_people', 'mission_devices'])
+    for (const t of [
+      'work',
+      'work_events',
+      'mission_briefs',
+      'mission_people',
+      'mission_devices',
+      'stories',
+      'sprints',
+      'story_criteria',
+      'story_notes',
+      'standups',
+    ])
       assert.equal((await db.query('SELECT count(*)::int AS n FROM ' + t)).rows[0].n, 0, t + ' emptied');
     assert.match(JSON.stringify(await own.val('web_audit')), /mission deleted/);
   } finally {

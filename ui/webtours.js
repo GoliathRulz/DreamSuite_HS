@@ -207,6 +207,47 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  reqs: {
+    title: 'Requirements',
+    stops: [
+      {
+        spot: null,
+        sam: 'Requirements is where a Mission plans and tracks its work the Agile way: gather ideas, rank them, build them in short sprints, test them, and release.',
+        bot: 'The Owner switches it on. Each Mission can switch it off.',
+      },
+      {
+        spot: 'q-pick-p',
+        sam: 'Pick the Mission. Under it you see what your role lets you do here, the export buttons, and the team roles, like Product Owner and Scrum Master.',
+        bot: 'A team role only counts on its own Mission.',
+      },
+      {
+        spot: 'q-add-p',
+        sam: 'Add work here: a story says who wants it, what they want and why, with the checks that prove it is done. If it reads like one you already have, I say so.',
+        bot: 'Only a person who decides merges duplicates.',
+      },
+      {
+        spot: 'q-inbox-p',
+        sam: 'New ideas land in the Inbox. The people who decide sort them into the backlog, the parking lot, or out of scope with a reason.',
+        bot: 'Nothing is thrown away. Out of scope keeps why.',
+      },
+      {
+        spot: 'q-backlog-p',
+        sam: 'The backlog is ranked. The top is what the team does next. Open a story to move it up, down, or plan it into a sprint once it has points and acceptance criteria.',
+        bot: 'Velocity tells you how much fits in a sprint.',
+      },
+      {
+        spot: 'q-sprint-p',
+        sam: 'The sprint board has four columns: To do, Doing, Review and Done. Write a short stand-up note each day. When the sprint ends, close it with a review and a retrospective.',
+        bot: 'Unfinished work goes back to the top of the backlog.',
+      },
+      {
+        spot: 'q-uat-p',
+        sam: 'In UAT, testers mark each acceptance criterion pass or fail. A fail with a note becomes a new bug in the Inbox. When everything passes, release it, and I draft the release notes from what shipped.',
+        bot: 'Testers can be Viewers or Clients.',
+        last: true,
+      },
+    ],
+  },
   rules: {
     title: 'Rules of Behavior',
     stops: [

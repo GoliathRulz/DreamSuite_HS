@@ -4,7 +4,8 @@
 // a group of their own at the end of the bar, with Motion on/off; two minutes before 30 quiet minutes sign the person
 // out, a dialog offers Stay signed in. Built with DOM calls and textContent only, never markup strings. Each page shows
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
-// needs people_view, Chat needs chat_use (with the number of unread messages, asked every 30 seconds); everyone sees
+// needs people_view, Requirements shows once Agile project management is on (and always to the Owner, who switches
+// it), Chat needs chat_use (with the number of unread messages, asked every 30 seconds); everyone sees
 // Home, Missions (a list of every Mission they see, then Archived), Help and Account. The footer links the Rules of
 // Behavior. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
@@ -19,6 +20,7 @@
     { id: 'jobs', href: '/web/jobs.html', label: 'Jobs and deploys', perm: 'devices_own' },
     { id: 'missions', href: '/web/missions.html', label: 'Missions' },
     { id: 'board', href: '/web/board.html', label: "Who's on what" },
+    { id: 'reqs', href: '/web/reqs.html', label: 'Requirements', agile: true },
     { id: 'chat', href: '/web/chat.html', label: 'Chat', perm: 'chat_use' },
     { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
@@ -233,6 +235,7 @@
     const you = el('span', 'nav__you');
     for (const p of PAGES) {
       if (p.perm && !(me && me.perms && me.perms.includes(p.perm))) continue;
+      if (p.agile && !(me && (me.agile || me.role === 'owner'))) continue;
       if (p.id === 'missions') {
         nav.append(missionMenu(p));
         continue;
