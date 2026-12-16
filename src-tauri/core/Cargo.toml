@@ -34,6 +34,10 @@ minisign = "=0.10.0"
 dryoc = { version = "2.1", default-features = false, features = ["std"] }
 # ML-DSA-65 (FIPS 204), the post-quantum half of the link's hybrid signatures (link.rs); already built for TLS.
 aws-lc-rs = "1.19"
+# The app's HTTPS: pinned to AWS-LC, whose first key exchange is the hybrid X25519MLKEM768 (pqtls.rs); both already
+# built for reqwest.
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
+rustls-platform-verifier = "0.7"
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
 dirs = "7"

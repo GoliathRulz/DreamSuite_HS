@@ -98,6 +98,8 @@ pub mod missions;
 pub mod movepc;
 #[path = "../../src/place.rs"]
 pub mod place;
+#[path = "../../src/pqtls.rs"]
+pub mod pqtls;
 #[path = "../../src/preflight.rs"]
 pub mod preflight;
 #[path = "../../src/quick.rs"]

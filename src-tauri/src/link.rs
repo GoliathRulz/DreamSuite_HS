@@ -5,8 +5,9 @@
 //! (kept in the vault, as DREAMSUITE_LINK_KEY): Ed25519 and, beside it, ML-DSA-65 (FIPS 204, post-quantum). It sends
 //! only the public halves, signed, and saves the address and device id in web-link.json (no secret in it). From then on
 //! every call carries both signatures (a hybrid: a forger must break both), numbered and time-stamped
-//! (web/server/lib/link.mjs checks all of it), and a job the web asks for runs only after this vault takes the 2FA Auth Code the owner
-//! typed on the web for this device; the job itself is one of the app's own fixed key actions (keyhand.rs).
+//! (web/server/lib/link.mjs checks all of it), and a job the web asks for runs only after this vault takes the 2FA
+//! Auth Code the owner typed on the web for this device; the job itself is one of the app's own fixed key actions
+//! (keyhand.rs).
 //! Flow: lib.rs link_pair / link_forget / link_status, and link_loop (started at launch) calls sync every time the web
 //! answers (it holds a call up to 20 s), runs approved jobs through key_execute and reports the results. Who's on what
 //! and briefs (1.4.0): each sync also says which branch is open and whether it is pushed (Work), takes the open
@@ -602,7 +603,12 @@ mod tests {
         assert_eq!(pk, pq_public(&seed).unwrap(), "the same seed makes the same key");
         assert_ne!(pk, pq_public(&[8u8; 32]).unwrap());
         use base64::Engine;
-        let raw = |x: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(x).unwrap().len();
+        let raw = |x: &str| {
+            base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .decode(x)
+                .unwrap()
+                .len()
+        };
         assert_eq!(raw(&pk), 1952);
         let sig = pq_sign(&seed, "a call").unwrap();
         assert_eq!(raw(&sig), 3309);
@@ -623,8 +629,13 @@ mod tests {
     fn write_pq_vector() {
         let seed = [7u8; 32];
         let text = "dreamsuite-link/1\nPOST\n/api/link/sync\n0123456789abcdef01234567\n42\n1800000000\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
-        let v = serde_json::json!({ "text": text, "key": pq_public(&seed).unwrap(), "sig": pq_sign(&seed, text).unwrap() });
-        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/test/link-vector.pq.json"), v.to_string() + "\n").unwrap();
+        let v =
+            serde_json::json!({ "text": text, "key": pq_public(&seed).unwrap(), "sig": pq_sign(&seed, text).unwrap() });
+        std::fs::write(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/test/link-vector.pq.json"),
+            v.to_string() + "\n",
+        )
+        .unwrap();
     }
 
     #[test]

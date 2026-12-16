@@ -46,6 +46,7 @@
   <script src="tech.js" defer></script>
   <script src="data.js" defer></script>
   <script src="data-conn.js" defer></script>
+  <script src="pq.js" defer></script>
   <script src="console-kit.js" defer></script>
   <script src="console-ops.js" defer></script>
   <script src="console-board.js" defer></script>
@@ -464,6 +465,7 @@
           <button type="button" role="tab" id="sec-t-runs" aria-controls="sec-p-runs" aria-selected="false" tabindex="-1" data-tab="runs">Runs</button>
           <button type="button" role="tab" id="sec-t-keys" aria-controls="sec-p-keys" aria-selected="false" tabindex="-1" data-tab="keys">Agent keys</button>
           <button type="button" role="tab" id="sec-t-log" aria-controls="sec-p-log" aria-selected="false" tabindex="-1" data-tab="log">Log</button>
+          <button type="button" role="tab" id="sec-t-pq" aria-controls="sec-p-pq" aria-selected="false" tabindex="-1" data-tab="pq">Post-quantum</button>
         </div>
         <div class="card" role="tabpanel" id="sec-p-over" aria-labelledby="sec-t-over" tabindex="0">
           <ul class="kpis" id="sec-kpis"></ul>
@@ -554,6 +556,24 @@
           <h3 class="sec-rb__h">Audit log</h3>
           <table class="procs"><thead><tr><th scope="col">When</th><th scope="col">Agent</th><th scope="col">Action</th><th scope="col">Outcome</th><th scope="col">Detail</th></tr></thead><tbody id="sec-keys-log"></tbody></table>
           <nav class="pager" id="sec-keys-pg" aria-label="Pages of the audit log"></nav>
+        </div>
+        <div class="card" role="tabpanel" id="sec-p-pq" aria-labelledby="sec-t-pq" tabindex="0" hidden>
+          <p class="tl">In short: DreamSuite's connections and the link to your web Admin use post-quantum protection beside today's, so a recording made now stays safe later.</p>
+          <ul class="tech__reqs">
+            <li class="tech__req"><div class="tech__head"><strong>Secure connections (HTTPS)</strong><span class="tech__area" id="pq-tls"></span></div>
+              <p class="hint">Every connection the app makes offers X25519MLKEM768 first: today's X25519 and ML-KEM-768 (FIPS 203) together, so a recording stays safe unless both are broken. A server that does not offer it gets X25519 alone.</p></li>
+            <li class="tech__req"><div class="tech__head"><strong>The link to your web Admin</strong><span class="tech__area" id="pq-link"></span></div>
+              <p class="hint">Every call this PC sends carries two signatures, Ed25519 and ML-DSA-65 (FIPS 204), and the Admin checks both. Once it has this PC's ML-DSA key it refuses a call without it.</p></li>
+            <li class="tech__req"><div class="tech__head"><strong>Your vault, chat and client details</strong><span class="tech__area">AES-256</span></div>
+              <p class="hint">Sealed with AES-256-GCM and keys from Argon2id: 256-bit keys keep a wide margin against quantum computers.</p></li>
+            <li class="tech__req"><div class="tech__head"><strong>Signed updates</strong><span class="tech__area">Ed25519</span></div>
+              <p class="hint">Updates are still signed with Ed25519 only. It is safe today: a signature can only be forged by a working quantum computer at the time, not from a recording.</p></li>
+          </ul>
+          <form class="form dt__q" id="pq-form">
+            <label>Server <input id="pq-host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="admin.example.com"></label>
+            <button type="submit" class="ghost" id="pq-go">Check it</button>
+          </form>
+          <p class="hint" id="pq-msg" role="status"></p>
         </div>
         <div class="card" role="tabpanel" id="sec-p-log" aria-labelledby="sec-t-log" tabindex="0" hidden>
           <div role="group" class="areas" id="sec-log-f" aria-label="Show"></div>

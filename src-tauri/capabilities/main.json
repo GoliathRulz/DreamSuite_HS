@@ -159,6 +159,8 @@
     "allow-machine-health",
     "allow-memory-guard-view",
     "allow-memory-guard-set",
+    "allow-pq-status",
+    "allow-post-quantum-check",
     "allow-data-conn-view",
     "allow-data-conn-set",
     "allow-data-conn-check",

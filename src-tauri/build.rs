@@ -171,6 +171,8 @@ fn main() {
             "machine_health",
             "memory_guard_view",
             "memory_guard_set",
+            "pq_status",
+            "post_quantum_check",
             "data_conn_view",
             "data_conn_set",
             "data_conn_check",

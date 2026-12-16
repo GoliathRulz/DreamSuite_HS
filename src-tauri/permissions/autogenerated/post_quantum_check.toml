@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-post-quantum-check"
+description = "Enables the post_quantum_check command without any pre-configured scope."
+commands.allow = ["post_quantum_check"]
+
+[[permission]]
+identifier = "deny-post-quantum-check"
+description = "Denies the post_quantum_check command without any pre-configured scope."
+commands.deny = ["post_quantum_check"]
