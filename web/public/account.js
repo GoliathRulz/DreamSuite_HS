@@ -75,7 +75,7 @@
   $('out-all').addEventListener('click', async () => {
     try {
       await S.invoke('web_signout_all', {});
-    } catch (x) {
+    } catch {
       /* signed out below either way */
     }
     location.replace('/web/start.html');

@@ -84,7 +84,7 @@ export function body(req, cap = 64 * 1024) {
         const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
         if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('x');
         resolve(v);
-      } catch (e) {
+      } catch {
         reject(Object.assign(new Error('not JSON'), { status: 400 }));
       }
     });

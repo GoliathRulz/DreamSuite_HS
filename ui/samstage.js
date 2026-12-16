@@ -97,7 +97,7 @@
       src.onended = null;
       try {
         src.stop();
-      } catch (e) {
+      } catch {
         /* already stopped */
       }
       src = null;
@@ -130,7 +130,7 @@
       player = new Audio('voice/' + item.clip);
       try {
         ctx.createMediaElementSource(player).connect(out());
-      } catch (e) {
+      } catch {
         /* plays without the meter */
       }
       player.onended = next;
@@ -203,7 +203,7 @@
           it.a = a;
           try {
             ctx.createMediaElementSource(a).connect(out());
-          } catch (e) {
+          } catch {
             /* plays without the meter */
           }
           a.addEventListener('canplaythrough', ok, { once: true });
@@ -1014,7 +1014,7 @@
     let away = 0;
     try {
       away = Date.now() - Number(localStorage.getItem('ds.sam.seen') || 0);
-    } catch (e) {
+    } catch {
       /* private */
     }
     const set =
@@ -1032,14 +1032,14 @@
     let last = '';
     try {
       last = localStorage.getItem('ds.sam.hi') || '';
-    } catch (e) {
+    } catch {
       /* private */
     }
     const list = (set && set.length ? set : P.hello).filter((x) => x !== last);
     const hi = pick(list, 'Hi, I am Samantha. Ask me anything about DreamSuite Harness Studio.');
     try {
       localStorage.setItem('ds.sam.hi', hi);
-    } catch (e) {
+    } catch {
       /* private */
     }
     return hi;
@@ -1051,13 +1051,13 @@
     try {
       since = Number(localStorage.getItem('ds.sam.seen') || 0);
       localStorage.setItem('ds.sam.seen', String(Date.now()));
-    } catch (e) {
+    } catch {
       /* private */
     }
     let v = null;
     try {
       v = await invoke('home_view');
-    } catch (e) {
+    } catch {
       /* said below */
     }
     const S = [[hi]];

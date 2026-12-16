@@ -17,7 +17,7 @@ export function load(env = process.env) {
   let u;
   try {
     u = new URL(origin);
-  } catch (e) {
+  } catch {
     throw new Error('Set DREAMSUITE_ORIGIN to the address people open, for example https://dreamsuite.example.com');
   }
   if (u.pathname !== '/' || u.search || u.hash || u.username || u.password)

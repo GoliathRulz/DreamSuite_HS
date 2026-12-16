@@ -91,7 +91,9 @@ pub const STARTERS: &[(&str, &[(&str, &str)])] = &[
 ];
 
 /// The pictures of every starter that has any, by kind, as (path inside the mission, bytes).
-pub const STARTER_ART: &[(&str, &[(&str, &[u8])])] = &[
+/// One starter's pictures: each file's name and its bytes.
+pub type ArtFiles = &'static [(&'static str, &'static [u8])];
+pub const STARTER_ART: &[(&str, ArtFiles)] = &[
     ("dream-street", &[
         ("art/robot.webp", include_bytes!("../starters/dream-street/art/robot.webp")),
         ("art/samantha.webp", include_bytes!("../starters/dream-street/art/samantha.webp")),

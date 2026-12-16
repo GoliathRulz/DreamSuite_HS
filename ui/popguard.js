@@ -54,13 +54,13 @@
   const core = Object.assign({}, T.core, { invoke });
   try {
     T.core = core;
-  } catch (e) {
+  } catch {
     /* a read-only bridge: the capability's own refusal shows instead */
   }
   if (T.core !== core) {
     try {
       Object.defineProperty(T, 'core', { value: core });
-    } catch (e) {
+    } catch {
       /* as above */
     }
   }

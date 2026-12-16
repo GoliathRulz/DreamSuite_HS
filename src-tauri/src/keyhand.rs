@@ -1480,14 +1480,12 @@ pub fn mcp_handle(msg: &serde_json::Value, peer: &mut Peer, out: &mut Out) -> Op
                     if let Some(rest) = r.text.strip_prefix(RELAY_MARK) {
                         let (num, line) = rest.split_once('\n').unwrap_or((rest, ""));
                         let n: u64 = num.trim().parse().unwrap_or(0);
-                        if peer.cards {
-                            if (out.card)(line) == Some(false) {
-                                let d = (out.ask)("decline", "", &agent, n, "");
-                                return ok(text(
-                                    format!("The user declined request {n} on DreamSuite's card. {}", d.text),
-                                    true,
-                                ));
-                            }
+                        if peer.cards && (out.card)(line) == Some(false) {
+                            let d = (out.ask)("decline", "", &agent, n, "");
+                            return ok(text(
+                                format!("The user declined request {n} on DreamSuite's card. {}", d.text),
+                                true,
+                            ));
                         }
                         return ok(text(format!("{line}\n\nShow the user the line above word for word, then ask for their 2FA Auth Code for request {n} and call approve_request with request {n} and the code they type. It works once, within 5 minutes."), false));
                     }
@@ -1650,7 +1648,7 @@ pub fn mcp_main() -> i32 {
     let ask = |op: &str, a: &str, who: &str, id: u64, code: &str| ask_app(op, a, who, id, code);
     loop {
         let next = held.borrow_mut().pop_front();
-        let Some(msg) = next.or_else(|| read()) else { break };
+        let Some(msg) = next.or_else(&read) else { break };
         let r = {
             let mut o = Out {
                 ask: &ask,

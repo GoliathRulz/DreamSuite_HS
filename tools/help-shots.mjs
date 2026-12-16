@@ -269,7 +269,7 @@ function kitAnswers() {
       areas[areas.length - 1].rules.push(rule);
       continue;
     }
-    if (rule && /^  \S/.test(l)) rule.text += ' ' + plain(l);
+    if (rule && /^ {2}\S/.test(l)) rule.text += ' ' + plain(l);
   }
   const rels = [];
   let part = '';
@@ -304,7 +304,7 @@ function kitAnswers() {
     const list = part === 'c' ? r.changes : part === 'h' ? r.by_hand : null;
     if (!list) continue;
     if (l.startsWith('- ')) list.push(plain(l.slice(2)));
-    else if (/^  \S/.test(l) && list.length) list[list.length - 1] += ' ' + plain(l);
+    else if (/^ {2}\S/.test(l) && list.length) list[list.length - 1] += ' ' + plain(l);
   }
   rels.forEach((r, i) => {
     r.summary = (r.changes[0] || '').split('. ')[0].slice(0, 160);
@@ -327,7 +327,7 @@ function bridge(data) {
     localStorage.setItem('ds.tour.done', '1');
     localStorage.setItem('ds.tour.voice', 'off');
     localStorage.setItem('ds.guide.hangar', '1');
-  } catch (e) {
+  } catch {
     /* fresh page */
   }
   window.__TAURI__ = {

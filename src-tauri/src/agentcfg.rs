@@ -20,6 +20,7 @@
 //!    (antigravity.google/docs/cli/gcli-migration), JSON `mcpServers` with command and args. Antigravity counts as
 //!    installed when that folder or its ~/.gemini/antigravity-cli or antigravity-ide folder exists; Connect then makes
 //!    only the `config` folder inside ~/.gemini when it is missing.
+//!
 //! CHOOSE FOLDER: the user may point an agent at another settings folder in the OS folder window (never a path from the
 //!   page). check_dir accepts it only when it is a real folder (no link), outside the system folders, and it already
 //!   holds that agent's settings file or carries the agent's usual folder name; it is kept in settings.json
@@ -27,8 +28,10 @@
 //!   already exist (the agent is installed); the file, if there, must parse, must not be a link and must be under 1
 //!   MiB, or nothing is written; only the one entry is set, everything else is kept; a copy of the old file is kept
 //!   beside it (`<name>.dreamsuite-backup`); the new file is written to a temporary file, then renamed.
+//!
 //! Flow: the Connect screen asks state for each agent; Connect adds the dreamsuite-keys entry to that agent's fixed
 //!   settings file (with a backup), Disconnect removes it, Test starts the app's MCP bridge and checks the handshake.
+//!
 //! Works with: lib.rs (agent_connect_* commands), keyhand.rs (the MCP bridge), ui/app.js (the agent cards).
 use std::path::{Path, PathBuf};
 
@@ -822,7 +825,7 @@ mod tests {
         std::fs::create_dir_all(&named).unwrap();
         assert!(check_dir(Agent::Gemini, &named, &[]).is_ok(), "usual name");
         assert!(
-            check_dir(Agent::Gemini, &named, &[t.clone()]).is_err(),
+            check_dir(Agent::Gemini, &named, std::slice::from_ref(&t)).is_err(),
             "inside a system folder"
         );
         assert!(

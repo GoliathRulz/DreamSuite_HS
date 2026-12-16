@@ -249,11 +249,13 @@ mod tests {
         );
         assert_eq!(crate::backup::list(&ws2, "lab").unwrap().len(), 1);
 
-        let mut s = crate::place::Settings::default();
-        s.relay_ok = true;
-        s.line_locked = true;
-        s.runner_auto = true;
-        s.backup_mirror = Some(d.clone());
+        let s = crate::place::Settings {
+            relay_ok: true,
+            line_locked: true,
+            runner_auto: true,
+            backup_mirror: Some(d.clone()),
+            ..Default::default()
+        };
         let p = portable(s);
         assert!(!p.relay_ok && !p.line_locked && !p.runner_auto && p.backup_mirror.is_none());
         assert!(

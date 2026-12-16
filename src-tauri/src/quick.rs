@@ -11,8 +11,10 @@
 //!  - The vault PIN that used to be here is gone: its 5-try limit was kept by this app, not by hardware, so a program
 //!    running as the user could guess a short PIN offline. Windows Hello's own PIN is the quick way, with the security
 //!    chip enforcing its lockout. A PIN copy left by an older version is deleted (drop_old_pin).
+//!
 //! Flow: after a vault unlock, hello_wrap seals the vault key under a Windows Hello signature; at the next unlock,
 //!   hello_unwrap asks Windows Hello to sign again and unseals it; nothing opens without the vault's 2FA rules.
+//!
 //! Works with: vault.rs (the key it wraps), lib.rs (vault_quick_* commands).
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};

@@ -40,7 +40,7 @@ pub fn pass_ok(a: &str, b: &str) -> Result<(), String> {
         return Err("The two passwords are not the same.".into());
     }
     let n = a.chars().count();
-    if n < PASS_MIN || n > 256 {
+    if !(PASS_MIN..=256).contains(&n) {
         return Err(format!("Pick a password of {PASS_MIN} to 256 characters."));
     }
     Ok(())

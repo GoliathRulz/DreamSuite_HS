@@ -24,7 +24,7 @@
       if (u.protocol !== 'https:' || u.pathname.replace(/\/+$/, '') || u.search || u.hash || u.port || u.username)
         return '';
       return 'https://' + u.hostname.toLowerCase();
-    } catch (e) {
+    } catch {
       return '';
     }
   }
@@ -49,7 +49,7 @@
     }
     try {
       if (origin) localStorage.setItem(KEY, origin);
-    } catch (e) {
+    } catch {
       /* kept for this visit */
     }
   }
@@ -80,7 +80,7 @@
       $('webh-open').disabled = !all;
       try {
         if (all) localStorage.setItem('ds.web.up', '1');
-      } catch (e) {
+      } catch {
         /* the Home to do stays */
       }
       say(
@@ -105,7 +105,7 @@
       setTimeout(() => {
         b.textContent = 'Copy';
       }, 1500);
-    } catch (e) {
+    } catch {
       say('Could not copy: select it and copy by hand.', true);
     }
   }
@@ -115,7 +115,7 @@
     if (!$('webh') || !invoke) return;
     try {
       $('webh-addr').value = localStorage.getItem(KEY) || '';
-    } catch (e) {
+    } catch {
       /* nothing kept */
     }
     draw();

@@ -430,7 +430,7 @@
         try {
           await navigator.clipboard.writeText(text);
           b.textContent = 'Copied';
-        } catch (e) {
+        } catch {
           say('scan', 'Copy did not work here: select the text on the bay instead.');
         }
       });
@@ -687,10 +687,10 @@
   async function loadReleases(m) {
     const box = $('mi-rel');
     if (!invoke) return;
-    let tags = [];
+    let tags;
     try {
       tags = await invoke('mission_releases', { id: m.id });
-    } catch (e) {
+    } catch {
       box.hidden = true;
       return;
     }
@@ -751,7 +751,7 @@
 
   // Shows the Mission's branch that has commits only on this PC, with the owner's own push (lib.rs mission_push_state).
   async function pushState() {
-    let w = null;
+    let w;
     try {
       w = await invoke('mission_push_state');
     } catch {

@@ -6,8 +6,7 @@
 // Flow: start(song) builds the mixer (music, effects and scene buses into a gentle compressor, with a made-up room
 // echo) and starts the music scheduler; sfx(name, opts) plays one effect; scene(sources, listener) is called a few
 // times a second by game.js with what is near the camera and plays their little sounds.
-// Works with: src/game.js (calls everything here), src/logic.js (song, noteIn).
-import { noteIn } from './logic.js';
+// Works with: src/game.js (calls everything here), src/logic.js (song).
 
 let ac = null;
 let master;

@@ -13,8 +13,11 @@
 //!      "RESTART NEEDED" answer is followed by `wsl --terminate` and a second run, as the script asks;
 //!   4. sets the repository variable HARNESS_RUNNER to own, so the kit's gate asks for this runner;
 //!   5. keeps the distro awake with one `sleep infinity` while the runner should take jobs (WSL stops an idle distro).
+//!
 //! Flow: lib.rs runner_status / runner_setup / runner_start / runner_stop call the functions here.
+//!
 //! Works with: lib.rs (runner_* commands), keyhand.rs (github_repo), kit runner/wsl-runner-setup.sh, updates.rs
+//!
 //! (client).
 use serde::Serialize;
 use std::io::{Read, Write};

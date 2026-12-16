@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
-import { can, need } from './roles.mjs';
+import { can } from './roles.mjs';
 import { refuseSecrets } from './guard.mjs';
 
 // The stages with the words people see.
@@ -29,6 +29,7 @@ function title(t) {
   const v = String(t || '')
     .trim()
     .replace(/\s+/g, ' ');
+  // eslint-disable-next-line no-control-regex -- strips control characters from text people type, on purpose
   if (!v || v.length > 120 || /[\u0000-\u001f\u007f<>]/.test(v))
     throw fail(400, 'A work title is 1 to 120 characters, without < or >.');
   refuseSecrets(v, 'title');
@@ -39,6 +40,7 @@ function words(t, n, what) {
   const v = String(t || '')
     .trim()
     .replace(/\s+/g, ' ');
+  // eslint-disable-next-line no-control-regex -- strips control characters from text people type, on purpose
   if (v.length > n || /[\u0000-\u001f\u007f<>]/.test(v))
     throw fail(400, 'The ' + what + ' is up to ' + n + ' characters, without < or >.');
   refuseSecrets(v, what);
@@ -63,6 +65,7 @@ export function branchName(b) {
 function body(t) {
   const v = String(t || '')
     .replace(/\r\n/g, '\n')
+    // eslint-disable-next-line no-control-regex -- strips control characters from text people type, on purpose
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
     .trim();
   if (v.length > 20000) throw fail(400, 'A Mission brief is up to 20,000 characters.');

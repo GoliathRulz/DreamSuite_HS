@@ -29,7 +29,7 @@ function readJson(rel, max) {
     const st = fs.lstatSync(f);
     if (!st.isFile() || st.size > (max || 32 * 1024 * 1024)) return null;
     return JSON.parse(fs.readFileSync(f, 'utf8'));
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -64,7 +64,7 @@ async function book() {
         let r = null;
         try {
           r = JSON.parse(line);
-        } catch (err) {
+        } catch {
           dropped += 1;
           continue;
         }
@@ -76,7 +76,7 @@ async function book() {
         } else dropped += 1;
       }
     }
-  } catch (err) {
+  } catch {
     /* no local log yet */
   }
   return {
@@ -226,7 +226,7 @@ async function teamSection() {
     .map((x) => {
       try {
         return T.itemView(x);
-      } catch (err) {
+      } catch {
         return null;
       }
     })
@@ -249,12 +249,12 @@ async function chanSection() {
       if (v) {
         try {
           rows.push(C.channelView(v));
-        } catch (err) {
+        } catch {
           /* a channel of the wrong shape is left out */
         }
       }
     }
-  } catch (err) {
+  } catch {
     /* no channels yet */
   }
   rows.sort((a, b) => String(b.updatedAt || b.openedAt || '').localeCompare(String(a.updatedAt || a.openedAt || '')));
@@ -300,10 +300,10 @@ async function reactorSection() {
 async function a3dSection() {
   const D = await kitMod('amazing3d/desk.mjs');
   const r = D.load();
-  let src = null;
+  let src;
   try {
     src = D.source();
-  } catch (err) {
+  } catch {
     src = null;
   }
   return {

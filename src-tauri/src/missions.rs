@@ -78,7 +78,7 @@ fn free_block(taken: &[u16]) -> Result<u16, String> {
 
 /// True when `start` is a block this app would give: in range and on a block boundary.
 fn block_ok(start: u16) -> bool {
-    (PORT_FIRST..=PORT_LAST_START).contains(&start) && (start - PORT_FIRST) % PORT_BLOCK == 0
+    (PORT_FIRST..=PORT_LAST_START).contains(&start) && (start - PORT_FIRST).is_multiple_of(PORT_BLOCK)
 }
 
 /// The mission's port block as (first, last), giving it one when it has none, or a new one when its card's block is
@@ -430,7 +430,7 @@ pub fn cards(ws: &Workspace) -> Result<Vec<Card>, String> {
         .flatten()
         .filter_map(|e| card_in(&e.path()))
         .collect();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     Ok(out)
 }
 
@@ -818,7 +818,7 @@ pub fn bin_list(ws: &Workspace) -> Result<Vec<Binned>, String> {
             until: at + BIN_DAYS * 86400,
         });
     }
-    out.sort_by(|a, b| b.binned.cmp(&a.binned));
+    out.sort_by_key(|b| std::cmp::Reverse(b.binned));
     Ok(out)
 }
 

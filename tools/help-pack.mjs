@@ -28,7 +28,7 @@ const text = (s) =>
     .trim();
 const entries = [];
 for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/section>/g)) {
-  const words = (/data-words="([^"]*)"/.exec(m[2]) || [, ''])[1];
+  const words = (/data-words="([^"]*)"/.exec(m[2]) || ['', ''])[1];
   const h = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(m[3]);
   // Pictures, drawings and code are not words to say: commands in <pre> stay on the page, never in her answers.
   const body = m[3].replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<(svg|figure|pre)[\s\S]*?<\/\1>/g, ' ');

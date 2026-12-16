@@ -92,7 +92,7 @@ function options(argv) {
 function playwright() {
   try {
     return createRequire(path.join(ROOT, 'package.json'))('playwright');
-  } catch (e) {
+  } catch {
     console.error('screen test: Playwright is not installed. Run npm ci first.');
     process.exit(1);
   }
@@ -287,7 +287,7 @@ async function dialogs(browser) {
         const d = document.getElementById(id);
         try {
           d.showModal();
-        } catch (e) {
+        } catch {
           d.setAttribute('open', '');
         }
         const r = await window.axe.run('#' + id, {
@@ -453,7 +453,7 @@ async function keyboard(browser, data) {
       const d = document.getElementById(id);
       try {
         d.showModal();
-      } catch (e) {
+      } catch {
         return 'cannot open';
       }
       return '';

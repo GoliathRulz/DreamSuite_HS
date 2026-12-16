@@ -119,7 +119,7 @@ async function end(h, why) {
   if (s) {
     try {
       s.vault.lock();
-    } catch (e) {
+    } catch {
       /* already closed */
     }
     await log(s.id, 'sign-out', true, why);

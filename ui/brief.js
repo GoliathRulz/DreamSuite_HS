@@ -151,7 +151,7 @@
       try {
         const a = await invoke('app_info');
         thisVersion = a && a.app_version ? a.app_version : '';
-      } catch (e) {
+      } catch {
         thisVersion = '';
       }
     }

@@ -219,6 +219,7 @@ fn plain_token(s: &str, what: &str) -> Result<String, String> {
 }
 
 /// Saves a new request after checking every field. Tech already in the catalogue or already asked for is refused.
+#[allow(clippy::too_many_arguments)] // each argument is one plain input, kept apart on purpose
 pub fn ask(
     file: &Path,
     name: &str,

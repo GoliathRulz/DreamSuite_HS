@@ -55,6 +55,7 @@ function inline(s, anchors) {
     }
     return words;
   });
+  // eslint-disable-next-line no-control-regex -- marks a placeholder with NUL characters that no real text holds
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>' + esc(codes[+i]) + '</code>');
 }
 

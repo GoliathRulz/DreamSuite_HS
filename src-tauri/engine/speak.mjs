@@ -199,7 +199,7 @@ const ear = (t) => EAR.reduce((s, [re, to]) => s.replace(re, to), t).trim();
 // EAR-END
 
 // --- words to phonemes: phonemizer 3.x with preserve_punctuation (marks kept, quotes and brackets read in context)
-const MARKS = /(\s*(?:[;:!?¡¿\u2014…"«»“”(){}\[\]]|(?<![0-9])[,.]|[,.](?![0-9]))+\s*)+/g;
+const MARKS = /(\s*(?:[;:!?¡¿\u2014…"«»“”(){}[\]]|(?<![0-9])[,.]|[,.](?![0-9]))+\s*)+/g;
 const INLINE = '"«»“”‘’„‹›()[]{}';
 const isInline = (m) => {
   m = m.replace(/\s+/g, '');

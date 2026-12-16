@@ -11,7 +11,6 @@
 // style.css, art/ (the two guests' pictures), src/desktop.js (the desktop app's saved game and updates).
 import {
   WORLD,
-  SKY,
   STORY,
   ROOMS,
   newGame,
@@ -52,14 +51,14 @@ const store = {
   get: (k) => {
     try {
       return localStorage.getItem('dreamstreet.' + k);
-    } catch (e) {
+    } catch {
       return null;
     }
   },
   set: (k, v) => {
     try {
       localStorage.setItem('dreamstreet.' + k, String(v));
-    } catch (e) {
+    } catch {
       /* private mode */
     }
   },

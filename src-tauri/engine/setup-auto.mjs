@@ -44,10 +44,10 @@ function call(method, url, body) {
       },
       end(b) {
         text = b ? String(b) : '';
-        let v = null;
+        let v;
         try {
           v = JSON.parse(text);
-        } catch (err) {
+        } catch {
           v = null;
         }
         resolve({ status, headers, body: v });
@@ -83,7 +83,7 @@ const PLAN = ['machine', 'install', 'project', 'tiles', 'runner', 'devices'].con
 const say = (kind, v) => {
   try {
     process.stderr.write('@@' + kind + ' ' + JSON.stringify(v) + '\n');
-  } catch (err) {
+  } catch {
     /* the window only misses a line */
   }
 };
@@ -144,10 +144,10 @@ note('runner', r.status === 200, r.status === 200 ? 'checks run: ' + job.runner 
 // every precheck and gate shows it at phone, tablet, laptop and desktop sizes. A kit without the step, or a project
 // with no pages, has nothing to do here.
 {
-  let list = [];
+  let list;
   try {
     list = steps(target);
-  } catch (err) {
+  } catch {
     list = [];
   }
   const dv = list.find((s) => s.id === 'devices');
@@ -247,10 +247,10 @@ function proofWhy(tail) {
 
 // Prints what was done and every step's state as JSON, then exits.
 function finish() {
-  let list = [];
+  let list;
   try {
     list = steps(target);
-  } catch (err) {
+  } catch {
     list = [];
   }
   process.stdout.write(

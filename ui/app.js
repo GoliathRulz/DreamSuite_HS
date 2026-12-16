@@ -147,7 +147,7 @@
       const i = await invoke('app_info');
       have.push(li('DreamSuite ' + i.app_version, 'build ' + i.app_commit));
       have.push(li('Harness Kit ' + i.kit_version, 'checked file for file at start'));
-    } catch (e) {
+    } catch {
       /* the header says it */
     }
     try {
@@ -159,7 +159,7 @@
           ),
         ),
       );
-    } catch (e) {
+    } catch {
       /* none yet */
     }
     $('upd-have').replaceChildren(...have);
@@ -476,7 +476,7 @@
     let s;
     try {
       s = await invoke('publish_status');
-    } catch (x) {
+    } catch {
       $('pub-card').hidden = true;
       return;
     }
@@ -512,7 +512,7 @@
     let k;
     try {
       k = await invoke('signing_key_status');
-    } catch (x) {
+    } catch {
       return;
     }
     if (!$('sk-kn').value) $('sk-kn').value = k.key_name;
@@ -536,7 +536,7 @@
       try {
         await navigator.clipboard.writeText($('sk-pub').textContent);
         say('The public key is copied.');
-      } catch (x) {
+      } catch {
         say('Select the key above and copy it.');
       }
     };
@@ -766,7 +766,7 @@
         const l = await invoke('missions_list');
         const m = l && l.missions.find((x) => x.id === l.current);
         if (m) name = m.name;
-      } catch (e) {
+      } catch {
         /* no missions yet */
       }
       if (!name)
@@ -810,7 +810,7 @@
       let v = { exists: false, open: false };
       try {
         v = await invoke('vault_status');
-      } catch (e) {
+      } catch {
         /* treated as no vault */
       }
       if (!v.open) {
@@ -850,7 +850,6 @@
 
   // SETUP FIRST. The setup screen shows until every kit step says done; then the studio opens by itself. While
   // the app cannot yet finish the steps itself (Phase 0), the studio can still be opened as a preview.
-  let inStudio = false;
   let lastSteps = [];
   // THE STUDIO SHELL: one section at a time, picked in the side menu, each with its dreamscape banner, a line under the
   // title and a tip from Samantha. Setup is a section like the others and gets a tick once every step is done; the app
@@ -1029,14 +1028,14 @@
     get: (k) => {
       try {
         return localStorage.getItem('ds.' + k);
-      } catch (e) {
+      } catch {
         return null;
       }
     },
     set: (k, v) => {
       try {
         localStorage.setItem('ds.' + k, v);
-      } catch (e) {
+      } catch {
         /* private mode */
       }
     },
@@ -1155,7 +1154,6 @@
     $('pop-out').hidden = !!POP || !POPS.includes(view);
     $('show-me').hidden = !!POP || !(window.DS_SCREEN_WALKS || {})[view];
     $('stage').scrollTop = 0;
-    inStudio = view !== 'setup';
     if (view === 'home') lightLine(true);
     document.dispatchEvent(new CustomEvent('linetab', { detail: view }));
     if (focus) $('view-title').focus();
@@ -1581,7 +1579,7 @@
           level: 'amber',
           go: 'sec',
         });
-    } catch (e) {
+    } catch {
       /* not scanned yet */
     }
     try {
@@ -1593,7 +1591,7 @@
           go: 'sec',
         }),
       );
-    } catch (e) {
+    } catch {
       /* no vault yet */
     }
     try {
@@ -1615,7 +1613,7 @@
           level: c.reopened ? 'red' : 'amber',
           go: 'gate',
         });
-    } catch (e) {
+    } catch {
       /* no run book */
     }
     try {
@@ -1627,7 +1625,7 @@
           level: d.drive.level === 'critical' ? 'red' : 'amber',
           go: 'pc',
         });
-    } catch (e) {
+    } catch {
       /* no drive */
     }
     moreList = out;
@@ -1637,7 +1635,7 @@
   function webTodo() {
     try {
       return localStorage.getItem('ds.web.todo') !== 'off' && localStorage.getItem('ds.web.up') !== '1';
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -1653,7 +1651,7 @@
     try {
       const v = await invoke('vault_status');
       if (!v.exists) items.push({ t: 'Make your key vault', go: 'keys' });
-    } catch (e) {
+    } catch {
       /* the vault shows its own error */
     }
     // From the run log (home_view, the kit's own insights): a failed default-branch gate, a change not live, quiet runs.
@@ -1693,7 +1691,7 @@
             go: 'contracts',
           });
       });
-    } catch (e) {
+    } catch {
       /* locked or no workspace */
     }
     (await needsMore()).forEach((x) => items.push(x));
@@ -1746,7 +1744,7 @@
           n.addEventListener('click', () => {
             try {
               localStorage.setItem(x.hide, 'off');
-            } catch (e) {
+            } catch {
               /* shown again */
             }
             drawNeeds();
@@ -1868,14 +1866,14 @@
       const later = (() => {
         try {
           return localStorage.getItem('ds.proofLater') === '1';
-        } catch (e) {
+        } catch {
           return false;
         }
       })();
       if (later && s.steps.some((x) => x.id === 'proof' && x.state === 'done')) {
         try {
           localStorage.removeItem('ds.proofLater');
-        } catch (e) {
+        } catch {
           /* nothing kept */
         }
       }
@@ -2150,8 +2148,7 @@
   // MISSION RULES: the picked Mission's own rules in its PROJECT-LESSONS.md, written through the app (mission_rule_save
   // / mission_rule_remove). The page sends only the rule's words; the app checks them, finds the file itself and asks
   // for a 2FA Auth Code when a rule changes a core rule.
-  let mrCore = null,
-    mrList = [],
+  let mrList = [],
     mrWas = null;
   // The one-line form a Mission rule takes in PROJECT-LESSONS.md, for the before-and-after view.
   function missionLine(x) {
@@ -2231,7 +2228,6 @@
   }
   // Draws the Mission panel: its count, the core rule picker, and the form's buttons.
   function drawMissionPanel(core, m) {
-    mrCore = core;
     mrList = (m && m.rules) || [];
     const name = m && m.mission;
     $('mr-n').textContent = name
@@ -3350,7 +3346,7 @@
   async function vQuick() {
     try {
       vq = await invoke('vault_quick_status');
-    } catch (err) {
+    } catch {
       vq = null;
     }
     const q = vq || {};
@@ -3719,7 +3715,7 @@
   async function vaultOpen() {
     try {
       return (await invoke('vault_status')).open;
-    } catch (err) {
+    } catch {
       return false;
     }
   }
@@ -3769,7 +3765,7 @@
         $('local-port').value = v.chosen.port;
       }
       localSay(v);
-    } catch (err) {
+    } catch {
       $('local-now').textContent = 'Set up the project first; then pick how it runs here.';
     }
   }
@@ -3916,7 +3912,7 @@
       say('');
       try {
         needsCode = (await invoke('vault_status')).exists;
-      } catch (e) {
+      } catch {
         needsCode = true;
       }
       $('p-onedrive').hidden = !/onedrive/i.test($('p-now').textContent);
@@ -4115,7 +4111,6 @@
   }
 
   // MACHINE. Both commands take nothing and only read the operating system's counters.
-  const GB = 1024 ** 3;
   // Writes a byte count in B, KB, MB, GB or TB.
   function bytes(n) {
     if (n == null) return '-';
@@ -4153,7 +4148,7 @@
       );
       $('drive-n').textContent = free.toFixed(0) + '% free · ' + bytes(d.drive.free) + ' of ' + bytes(d.drive.total);
       box.title = 'The drive your workspace is on (' + d.workspace + '). Yellow under 10% free, red under 5%.';
-    } catch (err) {
+    } catch {
       box.hidden = true;
     }
   }
@@ -4269,7 +4264,7 @@
           await invoke('updates_later', { id: i.id });
           li.remove();
           updCount();
-        } catch (err) {
+        } catch {
           /* keep it showing */
         }
       });
@@ -4441,7 +4436,7 @@
       let v;
       try {
         v = await invoke('health_view');
-      } catch (e) {
+      } catch {
         return;
       }
       const fresh = (v.events || []).filter((e) => e.at > seen).sort((a, b) => a.at - b.at);
@@ -4860,7 +4855,7 @@
     try {
       const v = await invoke('vault_status');
       $('lk-code-row').hidden = !v.exists;
-    } catch (e) {
+    } catch {
       $('lk-code-row').hidden = false;
     }
   }
@@ -4880,7 +4875,7 @@
       if (Date.now() - lastInput >= lockMin * 60000) {
         try {
           lkDraw(await invoke('lock_now'));
-        } catch (e) {
+        } catch {
           /* the next check tries again */
         }
       }
@@ -5031,7 +5026,7 @@
   async function rsLoad() {
     try {
       rsDraw(await invoke('rust_status'));
-    } catch (x) {
+    } catch {
       $('rs-state').textContent = 'Could not be read';
     }
   }
@@ -5108,7 +5103,7 @@
       $('rn-setup').textContent = i.distro ? 'Set it up again' : 'Set up the runner';
       $('rn-start').hidden = !i.distro || i.running;
       $('rn-stop').hidden = !i.running;
-    } catch (x) {
+    } catch {
       $('rn-state').textContent = 'Could not be read';
     }
   }
@@ -5148,7 +5143,7 @@
       const ids = await invoke('move_staged');
       $('mv-missions').hidden = !ids.length;
       if (ids.length) $('mv-missions').textContent = 'Bring the Missions in (' + ids.length + ')';
-    } catch (x) {
+    } catch {
       /* nothing waiting */
     }
   }
@@ -5235,7 +5230,7 @@
     const cleanDue = () => {
       try {
         return JSON.parse(localStorage.getItem(CLEAN) || 'null');
-      } catch (e) {
+      } catch {
         return null;
       }
     };
@@ -5263,7 +5258,7 @@
       if (!$('rn-clean-ok').checked) return;
       try {
         localStorage.removeItem(CLEAN);
-      } catch (x) {
+      } catch {
         /* nothing kept */
       }
       $('rn-clean').close();
@@ -5323,7 +5318,7 @@
             CLEAN,
             JSON.stringify({ repo: ($('rn-repo').textContent.match(/For ([^ ]+?)\./) || [])[1] || '', at: Date.now() }),
           );
-        } catch (x) {
+        } catch {
           /* shown this time only */
         }
         cleanTodo();
@@ -5374,7 +5369,7 @@
   async function spLoad() {
     try {
       spDraw(await invoke('speech_status'));
-    } catch (x) {
+    } catch {
       $('sp-state').textContent = 'Could not be read';
     }
   }
@@ -5533,7 +5528,7 @@
       img.src = 'data:image/png;base64,' + b;
       img.addEventListener('click', () => img.classList.toggle('big'));
       into.prepend(img);
-    } catch (err) {
+    } catch {
       /* the card keeps its words */
     }
   }
@@ -5937,7 +5932,7 @@
         img.src = 'data:image/jpeg;base64,' + b;
         img.addEventListener('click', () => img.classList.toggle('big'));
         card.appendChild(img);
-      } catch (err) {
+      } catch {
         /* the card stays empty */
       }
     }
@@ -5945,7 +5940,7 @@
   // Shows one game run in the detail panel.
   async function ptShow(game, runId, quiet) {
     clearTimeout(ptTimer);
-    let r = null;
+    let r;
     try {
       r = await invoke('playtest_run', { game, run: runId });
     } catch (err) {
@@ -6804,10 +6799,10 @@
     }
     // ROLL BACK: the installed Amazing3D and rules copies, with the kept one and a button to go back to it.
     async function rollbacks() {
-      let list = [];
+      let list;
       try {
         list = await invoke('updates_installed');
-      } catch (err) {
+      } catch {
         list = [];
       }
       const ul = $('sec-rb');
@@ -7009,7 +7004,7 @@
       let open = false;
       try {
         open = (await invoke('vault_status')).open;
-      } catch (e) {
+      } catch {
         /* the vault said why */
       }
       agentSaid[a.id] = open
@@ -7026,7 +7021,7 @@
       let open = false;
       try {
         open = (await invoke('vault_status')).open;
-      } catch (e) {
+      } catch {
         /* shown below */
       }
       if (!open) {
@@ -7472,7 +7467,7 @@
           try {
             await navigator.clipboard.writeText(pre.textContent);
             $('connect-say').textContent = 'Copied. Paste it with Ctrl V.';
-          } catch (err) {
+          } catch {
             const r = document.createRange();
             r.selectNodeContents(pre);
             const sel = getSelection();
@@ -7783,7 +7778,7 @@
       }
       try {
         screens = await invoke('screens_list');
-      } catch (e) {
+      } catch {
         screens = [];
       }
       $('a3dc-sum').textContent =
@@ -7920,7 +7915,7 @@
     const curtain = async () => {
       try {
         $('pop-curtain').hidden = !(await invoke('lock_status')).locked;
-      } catch (e) {
+      } catch {
         /* tried again soon */
       }
     };
@@ -7962,7 +7957,7 @@
       try {
         const i = await invoke('app_info');
         chosen = i.optional || [];
-      } catch (e) {
+      } catch {
         /* keeps the last answer */
       }
       vrHide();
@@ -8030,10 +8025,10 @@
     let kaNow = null;
     // Shows the next waiting agent key ask, if any.
     async function kaShow() {
-      let asks = [];
+      let asks;
       try {
         asks = await invoke('key_asks');
-      } catch (err) {
+      } catch {
         asks = [];
       }
       kaNow = asks[0] || null;

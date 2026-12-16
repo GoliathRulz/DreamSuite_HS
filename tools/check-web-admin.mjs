@@ -51,7 +51,7 @@ for (const [id, file] of Object.entries(PAGES)) {
 }
 const ids =
   (/const IDS = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'web', 'public', 'websam.js'), 'utf8')) || [
-    ,
+    '',
     '',
   ])[1].match(/'[^']+'/g) || [];
 for (const q of ids) {

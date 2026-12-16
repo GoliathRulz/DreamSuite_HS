@@ -72,7 +72,7 @@
   const still = () => {
     try {
       return localStorage.getItem(MOTION) === '1';
-    } catch (e) {
+    } catch {
       return false;
     }
   };
@@ -156,7 +156,7 @@
         ms.filter((m) => !m.archived).forEach((m) => item(m.name, p.href + '#m-' + encodeURIComponent(m.id)));
         const gone = ms.filter((m) => m.archived).length;
         if (gone) item('Archived (' + gone + ')', p.href + '#m-arch-p', 'mmenu__sub');
-      } catch (e) {
+      } catch {
         item('Missions could not be read', p.href, 'mmenu__sub');
       }
     };
@@ -222,7 +222,7 @@
       const now = !still();
       try {
         localStorage.setItem(MOTION, now ? '1' : '0');
-      } catch (e) {
+      } catch {
         /* kept for this page only */
       }
       document.documentElement.classList.toggle('still', now);
@@ -239,7 +239,7 @@
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await csrf() },
           body: '{}',
         });
-      } catch (e) {
+      } catch {
         /* signed out anyway below */
       }
       location.replace('/web/start.html');

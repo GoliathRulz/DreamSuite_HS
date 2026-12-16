@@ -22,6 +22,7 @@ export function missionName(n) {
   const t = String(n || '')
     .trim()
     .replace(/\s+/g, ' ');
+  // eslint-disable-next-line no-control-regex -- strips control characters from text people type, on purpose
   if (!t || t.length > 60 || /[\u0000-\u001f\u007f<>]/.test(t))
     throw fail(400, 'A Mission name is 1 to 60 characters, without < or >.');
   return t;
@@ -33,7 +34,7 @@ export function repoUrl(r) {
   let u;
   try {
     u = new URL(t);
-  } catch (e) {
+  } catch {
     throw fail(400, 'The repository address must start with https://');
   }
   if (u.protocol !== 'https:' || u.username || u.password || t.length > 200)

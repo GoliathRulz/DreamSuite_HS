@@ -213,7 +213,10 @@ mod tests {
         assert_eq!(workspace_for(&t, &[]).unwrap(), real.join(NAME));
         assert_eq!(workspace_for(&t.join(NAME), &[]).unwrap(), real.join(NAME));
         assert!(workspace_for(Path::new("relative"), &[]).is_err());
-        assert!(workspace_for(&t, &[t.clone()]).is_err(), "inside a refused folder");
+        assert!(
+            workspace_for(&t, std::slice::from_ref(&t)).is_err(),
+            "inside a refused folder"
+        );
         let f = t.join("file.txt");
         std::fs::write(&f, "x").unwrap();
         assert!(workspace_for(&f, &[]).is_err(), "a file is not a folder");

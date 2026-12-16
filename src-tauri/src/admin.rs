@@ -10,8 +10,10 @@
 //! - Its window is a plain web page: no app command can be called from it (the capability names the main window only).
 //! - The Admin keeps its own owner sign-in (password and authenticator); the app does not sign in for the person.
 //! - One Admin at a time; it is stopped with the app.
+//!
 //! Flow: admin_open checks the mission's harness against the app's kit, starts the kit Admin on 127.0.0.1 with a
 //!   per-start token, and opens it in its own window; health.rs restarts it if it stops unasked.
+//!
 //! Works with: lib.rs (admin_* commands), manifest.rs, health.rs, kit/ (the Admin).
 
 use crate::manifest;

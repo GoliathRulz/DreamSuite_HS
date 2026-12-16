@@ -793,10 +793,8 @@ pub fn finish(dir: &Path, p: &Prepared, r: &Role, node: &Path, stop: &AtomicBool
     } else {
         None
     };
-    if left == 0 && p.was != p.branch && !p.was.is_empty() && p.was != "HEAD" {
-        if git(dir, &["switch", &p.was]).is_ok() {
-            notes.push(format!("The folder is back on {}.", p.was));
-        }
+    if left == 0 && p.was != p.branch && !p.was.is_empty() && p.was != "HEAD" && git(dir, &["switch", &p.was]).is_ok() {
+        notes.push(format!("The folder is back on {}.", p.was));
     }
     (commits, check, notes.join("\n"))
 }

@@ -41,7 +41,6 @@
       'Dream Street is set up and tested. The other lessons open from the Missions screen and the training manual.',
   };
   let answers = null;
-  let at = 0;
   let vrHas = false;
   // Where a stopped setup picks up again: the mission's id and the next step (no keys, no codes, no answers kept).
   const SAVE = 'ds-initiate';
@@ -49,7 +48,7 @@
     try {
       const v = JSON.parse(localStorage.getItem(SAVE) || 'null');
       return v && /^[a-z0-9-]{2,32}$/.test(v.id) && v.at >= 1 && v.at < STEPS.length ? v : null;
-    } catch (e) {
+    } catch {
       return null;
     }
   };
@@ -82,7 +81,7 @@
   // The steps strip on top: done, now, still to come.
   function strip(now, done) {
     const ol = el('ol', 'ini__steps');
-    STEPS.forEach(([id, t], i) => {
+    STEPS.forEach(([, t], i) => {
       const li = el('li', 'ini__s' + (i < done ? ' ini__s--done' : i === now ? ' ini__s--now' : ''), t);
       ol.append(li);
     });
@@ -114,7 +113,7 @@
     try {
       const info = await invoke('app_info');
       vrHas = (info.optional || []).includes('vr');
-    } catch (e) {
+    } catch {
       vrHas = false;
     }
     answers = {
@@ -128,7 +127,6 @@
       clutter: 'busy',
       vr: vrHas,
     };
-    at = 0;
     welcome();
     $('ini-dlg').showModal();
   }
@@ -708,7 +706,7 @@
     const answer = async (on) => {
       try {
         await invoke('vr_choose', { on });
-      } catch (e) {
+      } catch {
         /* asked again next start */
       }
       $('vrq-dlg').close();
@@ -797,7 +795,7 @@
       off.addEventListener('click', async () => {
         try {
           await invoke('vr_choose', { on: false });
-        } catch (e) {
+        } catch {
           /* stays as it was */
         }
         document.dispatchEvent(new Event('ds-vr'));

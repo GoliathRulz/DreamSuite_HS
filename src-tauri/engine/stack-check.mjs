@@ -25,7 +25,7 @@ function small(rel) {
     const st = fs.lstatSync(f);
     if (!st.isFile() || st.size > 256 * 1024) return null;
     return fs.readFileSync(f, 'utf8');
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -34,7 +34,7 @@ function small(rel) {
 function realDir(rel) {
   try {
     return fs.lstatSync(path.join(dir, rel)).isDirectory();
-  } catch (err) {
+  } catch {
     return false;
   }
 }
@@ -47,10 +47,10 @@ function detect() {
   };
   const pj = small('package.json');
   if (pj !== null) {
-    let j = {};
+    let j;
     try {
       j = JSON.parse(pj);
-    } catch (err) {
+    } catch {
       j = {};
     }
     add('node', j.engines && typeof j.engines.node === 'string' ? j.engines.node : '', 'package.json');
@@ -142,7 +142,7 @@ function readCard(name) {
   }
   try {
     return JSON.parse(t);
-  } catch (err) {
+  } catch {
     console.log('[check:stack] FAIL: .dreamsuite/' + name + ' does not read as JSON.');
     process.exit(1);
   }
@@ -175,7 +175,7 @@ function install() {
     let j;
     try {
       j = JSON.parse(t);
-    } catch (err) {
+    } catch {
       continue;
     }
     if (!edit(j)) continue;

@@ -15,22 +15,22 @@ import { pathToFileURL } from 'node:url';
 const [kit, target] = process.argv.slice(1);
 const { cleanRun, stats } = await import(pathToFileURL(path.join(kit, 'console', 'book.mjs')).href);
 // The Flow log (kit 2.10.0, rule P-42): what the harness found in its own flow and corrected, only ever stricter.
-let flowLog = null;
+let flowLog;
 try {
   ({ flowLog } = await import(pathToFileURL(path.join(kit, 'console', 'flow.mjs')).href));
-} catch (err) {
+} catch {
   flowLog = null;
 }
 // The five measures (kit 2.11.0, rule P-44): efficiency, speed, accuracy, quality and security against their targets,
 // with watch and act warnings before a measure slips.
-let valueOf = null;
+let valueOf;
 try {
   ({ value: valueOf } = await import(pathToFileURL(path.join(kit, 'console', 'value.mjs')).href));
-} catch (err) {
+} catch {
   valueOf = null;
 }
 const file = path.join(target, '.harness-console', 'console.json');
-let raw = [];
+let raw;
 let deploys = [];
 let found = false;
 try {
@@ -38,17 +38,17 @@ try {
   found = true;
   raw = Array.isArray(book.runs) ? book.runs : [];
   deploys = Array.isArray(book.deploys) ? book.deploys : [];
-} catch (err) {
+} catch {
   raw = [];
 }
 // The project's own speed allowance and measure targets, if it set any.
-let cfg = {};
+let cfg;
 let branch = 'main';
 try {
   const c = JSON.parse(fs.readFileSync(path.join(target, 'harness.config.json'), 'utf8'));
   cfg = { speed: c.speed || null, value: c.value || null };
   branch = c.defaultBranch || 'main';
-} catch (err) {
+} catch {
   cfg = {};
 }
 const runs = [];

@@ -254,7 +254,7 @@
       src.onended = null;
       try {
         src.stop();
-      } catch (e) {
+      } catch {
         /* already stopped */
       }
       src = null;
@@ -287,7 +287,7 @@
       player = new Audio('voice/' + item.clip);
       try {
         ctx.createMediaElementSource(player).connect(out());
-      } catch (e) {
+      } catch {
         /* plays without the meter */
       }
       player.onended = next;
@@ -399,7 +399,7 @@
     let last = 0;
     try {
       last = Number(localStorage.getItem('samantha.jokeAt')) || 0;
-    } catch (e) {
+    } catch {
       /* storage off: one a chat */
     }
     return Date.now() - last > JOKE_GAP_MS;
@@ -408,7 +408,7 @@
     jokedHere = true;
     try {
       localStorage.setItem('samantha.jokeAt', String(Date.now()));
-    } catch (e) {
+    } catch {
       /* storage off */
     }
   };

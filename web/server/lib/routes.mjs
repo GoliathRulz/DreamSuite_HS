@@ -50,11 +50,11 @@ const MAX_FILE = 64 * 1024 * 1024;
 // (docs/WEB-EDITION.md, "What works today"); a command not here answers "not in the web edition yet".
 const COMMANDS = {
   // The app's version, the kit's, and where its Missions live (the server's own workspace folder).
-  app_info: async (c) => {
-    let kit = null;
+  app_info: async () => {
+    let kit;
     try {
       kit = core().kitSource(KIT);
-    } catch (e) {
+    } catch {
       kit = null;
     }
     return {
@@ -362,7 +362,7 @@ function serveFile(req, res, p, mode) {
   let rel;
   try {
     rel = decodeURIComponent(p);
-  } catch (e) {
+  } catch {
     return http.json(res, 400, { error: 'bad address' });
   }
   if (rel.includes('\0') || rel.split('/').some((x) => x.startsWith('.')))
@@ -376,7 +376,7 @@ function serveFile(req, res, p, mode) {
   let st;
   try {
     st = fs.lstatSync(file);
-  } catch (e) {
+  } catch {
     return http.json(res, 404, { error: 'not found' });
   }
   if (!st.isFile() || st.size > MAX_FILE) return http.json(res, 404, { error: 'not found' });

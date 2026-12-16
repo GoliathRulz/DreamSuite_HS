@@ -54,7 +54,9 @@ function build() {
   lines.push('];', '');
   // Pictures (.webp, .png, .ico) are carried as bytes and written as they are: no {{NAME}} filling.
   lines.push('/// The pictures of every starter that has any, by kind, as (path inside the mission, bytes).');
-  lines.push('pub const STARTER_ART: &[(&str, &[(&str, &[u8])])] = &[');
+  lines.push("/// One starter's pictures: each file's name and its bytes.");
+  lines.push("pub type ArtFiles = &'static [(&'static str, &'static [u8])];");
+  lines.push('pub const STARTER_ART: &[(&str, ArtFiles)] = &[');
   for (const k of kinds) {
     const art = files(path.join(DIR, k)).filter((f) => ART.test(f));
     if (!art.length) continue;

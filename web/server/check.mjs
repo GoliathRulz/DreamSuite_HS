@@ -22,10 +22,10 @@ say(
   'Node.js ' + process.versions.node + ' (needs 26.15 or later, the LTS line)',
   'Install Node.js 26 LTS from https://nodejs.org/',
 );
-let git = '';
+let git;
 try {
   git = execFileSync('git', ['--version']).toString().trim();
-} catch (e) {
+} catch {
   git = '';
 }
 say(!!git, git || 'Git', 'Install Git (Missions are Git folders): https://git-scm.com/downloads');

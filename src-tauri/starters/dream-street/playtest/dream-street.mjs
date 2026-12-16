@@ -15,10 +15,10 @@ class DreamStreet extends Explorer {
   async observe(game) {
     const obs = await super.observe(game);
     const n = await game.eval('window.dreamStreet ? JSON.stringify(window.dreamStreet) : "{}"');
-    let v = {};
+    let v;
     try {
       v = JSON.parse(String(n || '{}'));
-    } catch (err) {
+    } catch {
       v = {};
     }
     for (const k of NUMBERS) obs[k] = Number.isFinite(Number(v[k])) ? Number(v[k]) : 0;

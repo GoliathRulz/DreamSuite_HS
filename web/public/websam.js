@@ -103,14 +103,14 @@
     }
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
+    } catch {
       ctx = null;
     }
     player = new Audio('/voice/' + clip);
     if (ctx && SA) {
       try {
         ctx.createMediaElementSource(player).connect(SA.input(ctx));
-      } catch (e) {
+      } catch {
         /* plays without the meter */
       }
     }
@@ -434,7 +434,7 @@
     try {
       if (localStorage.getItem(key) || localStorage.getItem('ds.web.walkoffer.off') === '1') return;
       localStorage.setItem(key, '1');
-    } catch (e) {
+    } catch {
       return;
     }
     const card = el('div', 'walkoffer');
@@ -454,7 +454,7 @@
     never.addEventListener('click', () => {
       try {
         localStorage.setItem('ds.web.walkoffer.off', '1');
-      } catch (e) {
+      } catch {
         /* this page only */
       }
       card.remove();

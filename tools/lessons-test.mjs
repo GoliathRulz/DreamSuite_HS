@@ -57,7 +57,7 @@ function bridge(data) {
   try {
     localStorage.setItem('ds.tour.done', '1');
     localStorage.setItem('ds.tour.voice', 'off');
-  } catch (e) {
+  } catch {
     /* fresh page */
   }
   window.__TAURI__ = {
@@ -89,7 +89,7 @@ async function fresh(browser, data) {
 async function tours(browser, data) {
   const faults = [];
   const voiceDir = path.join(UI, 'voice');
-  const { page, errors } = await fresh(browser, data);
+  const { page } = await fresh(browser, data);
   const ids = await page.evaluate(() => Object.keys(window.DS_TOURS || {}));
   if (!ids.length) faults.push('tours: no walkthroughs found');
   await page.close();

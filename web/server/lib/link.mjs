@@ -64,7 +64,7 @@ export function vcmp(a, b) {
 export function adminVersion() {
   try {
     return String(core().coreVersion());
-  } catch (e) {
+  } catch {
     return '';
   }
 }
@@ -116,7 +116,7 @@ function verify(key, text, sig) {
   if (s.length !== 64) return false;
   try {
     return crypto.verify(null, Buffer.from(text, 'utf8'), key, s);
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -142,7 +142,7 @@ function raw(req, cap = 64 * 1024) {
         const v = JSON.parse(bytes.toString('utf8') || '{}');
         if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('x');
         resolve({ bytes, v });
-      } catch (e) {
+      } catch {
         reject(fail(400, 'not JSON'));
       }
     });

@@ -183,6 +183,7 @@ fn write_atomic(file: &Path, text: &str) -> Result<(), String> {
 
 /// Checks a downloaded release and moves it into place as `content/<id>/<version>/`, with `SHA256SUMS` and its
 /// signature saved beside the files in `<version>.sums/`. Keeps the copy before it; removes older ones.
+#[allow(clippy::too_many_arguments)] // each argument is one plain input, kept apart on purpose
 pub fn place(
     store: &Path,
     id: &str,

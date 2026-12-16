@@ -266,9 +266,12 @@ pub struct Item {
     pub source: String,
 }
 
+/// A pick's answer: the new stack, the shape it came from (if any) and the found items left off.
+pub type Picked = (Vec<Item>, Option<String>, Vec<String>);
+
 /// What the owner chose to save: the catalogue items found in the files ("found"), or a shape's items (its id).
 /// Returns the new stack and the found items left off because they are outside the catalogue.
-pub fn pick(dir: &Path, from: &str, approved: &[String]) -> Result<(Vec<Item>, Option<String>, Vec<String>), String> {
+pub fn pick(dir: &Path, from: &str, approved: &[String]) -> Result<Picked, String> {
     if from == "found" {
         let found = detect(dir, approved);
         if found.is_empty() {

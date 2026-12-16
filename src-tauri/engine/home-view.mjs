@@ -25,7 +25,7 @@ try {
     deploys: Array.isArray(b.deploys) ? b.deploys : [],
     keys: Array.isArray(b.keys) ? b.keys : [],
   };
-} catch (err) {
+} catch {
   /* no book yet */
 }
 const runs = [];
@@ -71,7 +71,7 @@ let name = path.basename(path.resolve(target));
 try {
   const pj = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
   if (typeof pj.name === 'string' && pj.name.trim()) name = pj.name.trim();
-} catch (err) {
+} catch {
   /* the folder's name */
 }
 const lastDeploy = book.deploys.length ? book.deploys[book.deploys.length - 1] : null;

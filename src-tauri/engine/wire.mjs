@@ -47,7 +47,7 @@ function readText(f, max) {
     if (!st.isFile() || st.size > (max || 2 * 1024 * 1024)) return '';
     if (path.relative(target, f).startsWith('..')) return '';
     return fs.readFileSync(f, 'utf8');
-  } catch (err) {
+  } catch {
     return '';
   }
 }
@@ -63,10 +63,10 @@ function pages() {
   const found = [];
   const walk = (dir, depth) => {
     if (depth > 4 || found.length >= 400) return;
-    let names = [];
+    let names;
     try {
       names = fs.readdirSync(dir, { withFileTypes: true });
-    } catch (err) {
+    } catch {
       return;
     }
     for (const d of names) {
@@ -158,37 +158,35 @@ function vr() {
     const cfg = {
       note: "Written by DreamSuite from the WebXR pages it found (harness/vr/README.md explains each setting). The moves are the kit's usual grab and move; change them if your page moves things another way.",
       root,
-      pages: xr
-        .slice(0, 20)
-        .map((p) => ({
-          name: path.basename(p.rel).replace(/\.html?$/i, '') || 'page',
-          path: '/' + p.rel.slice(cut.length),
-          enter: p.enter,
-          enterAr: p.ar,
-          before: [],
-          probe: null,
-          expect: {
-            drawsControllers: true,
-            drawsHands: true,
-            snapTurn: null,
-            sound: false,
-            hiddenSound: 'silent',
-            exitSound: 'any',
-            minClear: 0.2,
-          },
-          moves: {
-            scene: [{ hold: 'squeeze' }, { reach: [0, 0.15, 0] }, { release: 'squeeze' }],
-            menus: [
-              { reach: [0.25, -0.05, -0.25] },
-              { hold: 'squeeze' },
-              { reach: [0.45, -0.05, -0.25] },
-              { release: 'squeeze' },
-            ],
-            table: [],
-          },
-          budget: { frameMs: null, drawCalls: null, triangles: null, leaks: 0 },
-          skip: {},
-        })),
+      pages: xr.slice(0, 20).map((p) => ({
+        name: path.basename(p.rel).replace(/\.html?$/i, '') || 'page',
+        path: '/' + p.rel.slice(cut.length),
+        enter: p.enter,
+        enterAr: p.ar,
+        before: [],
+        probe: null,
+        expect: {
+          drawsControllers: true,
+          drawsHands: true,
+          snapTurn: null,
+          sound: false,
+          hiddenSound: 'silent',
+          exitSound: 'any',
+          minClear: 0.2,
+        },
+        moves: {
+          scene: [{ hold: 'squeeze' }, { reach: [0, 0.15, 0] }, { release: 'squeeze' }],
+          menus: [
+            { reach: [0.25, -0.05, -0.25] },
+            { hold: 'squeeze' },
+            { reach: [0.45, -0.05, -0.25] },
+            { release: 'squeeze' },
+          ],
+          table: [],
+        },
+        budget: { frameMs: null, drawCalls: null, triangles: null, leaks: 0 },
+        skip: {},
+      })),
     };
     writeJson(cfgFile, cfg);
     did.push('wrote harness.vr.json for ' + cfg.pages.length + (cfg.pages.length === 1 ? ' VR page' : ' VR pages'));
@@ -205,7 +203,7 @@ function vr() {
           writeJson(pf, p, pt);
           did.push('added check:vr to package.json');
         }
-      } catch (err) {
+      } catch {
         /* a package.json that is not JSON is left alone */
       }
     }
@@ -220,7 +218,7 @@ function vr() {
           writeJson(hf, h, ht);
           did.push('added check:vr to the suites');
         }
-      } catch (err) {
+      } catch {
         /* left alone */
       }
     }
@@ -232,8 +230,7 @@ function vr() {
   };
 }
 
-let r = { state: 'error' },
-  v = { state: 'error', pages: [], missing: [] };
+let r, v;
 try {
   r = reactor();
 } catch (err) {

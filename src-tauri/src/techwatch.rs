@@ -8,6 +8,7 @@
 //! - Rust and Cargo, once installed with the bundled rustup. Source: the Rust project's stable channel manifest
 //!   (https://static.rust-lang.org/dist/channel-rust-stable.toml, the file rustup itself reads), its `[pkg.rust]`
 //!   version. Offered with an Update button (`rustup update stable`).
+//!
 //! Security advisories for the app's own packages come from OSV.dev (security.rs).
 //!
 //! Flow: lib.rs updates_check and the 6-hourly self-patch call items and add them to the Updates list.

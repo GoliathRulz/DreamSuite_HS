@@ -217,7 +217,7 @@ pub fn words(code: i64) -> &'static str {
         73 => "snow",
         75 => "heavy snow",
         77 => "snow grains",
-        80 | 81 | 82 => "rain showers",
+        80..=82 => "rain showers",
         85 | 86 => "snow showers",
         95 => "thunderstorms",
         96 | 99 => "thunderstorms with hail",

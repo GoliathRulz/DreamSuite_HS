@@ -25,7 +25,7 @@ const STATE = path.join(target, '.harness-local', 'local.json');
 const read = (f) => {
   try {
     return fs.readFileSync(f, 'utf8');
-  } catch (e) {
+  } catch {
     return null;
   }
 };
@@ -34,7 +34,7 @@ const readJson = (f) => {
   if (t == null) return null;
   try {
     return JSON.parse(t);
-  } catch (e) {
+  } catch {
     return undefined;
   }
 };
@@ -208,7 +208,7 @@ function set() {
   const root = siteRoot();
   const name = (pkg && pkg.name) || path.basename(target);
   const did = [];
-  let start = '';
+  let start;
   if (how === 'node') {
     const f = path.join(target, 'serve.mjs');
     const old = read(f);

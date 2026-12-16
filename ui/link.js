@@ -59,7 +59,7 @@
   async function refresh() {
     try {
       draw(await invoke('link_status'));
-    } catch (e) {
+    } catch {
       /* the app is locked: the lock screen says so */
     }
   }

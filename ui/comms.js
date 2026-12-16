@@ -61,7 +61,7 @@
   async function flags() {
     try {
       needs = await invoke('needs_view');
-    } catch (e) {
+    } catch {
       return;
     }
     const id = current();
@@ -108,7 +108,7 @@
     drawContracts();
     try {
       board = await invoke('comms_view', { id: mission });
-    } catch (e) {
+    } catch {
       board = null;
     }
     drawAsks();

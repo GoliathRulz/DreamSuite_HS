@@ -66,7 +66,7 @@ const call = async (p, body, csrf) => {
   if (sc) cookie = sc.split(';')[0];
   return { status: r.status, json: await r.json().catch(() => null) };
 };
-let code = 0;
+let code;
 try {
   const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
   assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);

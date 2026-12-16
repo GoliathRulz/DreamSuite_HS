@@ -403,7 +403,7 @@ pub fn board(dir: &Path, now_ms: i64) -> Result<Board, String> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|a| a.get("revokedAt").map_or(true, Value::is_null))
+        .filter(|a| a.get("revokedAt").is_none_or(Value::is_null))
         .map(|a| text(&s(a, "party"), 24))
         .filter(|n| !n.is_empty())
         .collect();

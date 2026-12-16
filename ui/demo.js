@@ -123,13 +123,13 @@
     const core = Object.assign({}, T.core, { invoke });
     try {
       T.core = core;
-    } catch (e) {
+    } catch {
       /* a read-only bridge: the tour then shows real (empty) screens */
     }
     if (T.core !== core) {
       try {
         Object.defineProperty(T, 'core', { value: core });
-      } catch (e) {
+      } catch {
         /* as above */
       }
     }
@@ -157,7 +157,7 @@
     if (new URLSearchParams(location.search).get('pop')) return false;
     try {
       return !localStorage.getItem('ds.tour.done');
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -166,7 +166,7 @@
   const voiceOn = () => {
     try {
       return localStorage.getItem('ds.tour.voice') !== 'off';
-    } catch (e) {
+    } catch {
       return true;
     }
   };
@@ -208,7 +208,7 @@
     vb.addEventListener('click', () => {
       try {
         localStorage.setItem('ds.tour.voice', voiceOn() ? 'off' : 'on');
-      } catch (e) {
+      } catch {
         /* stays as it is */
       }
       if (voiceOn()) speak(s.sam);
@@ -314,7 +314,7 @@
     try {
       localStorage.setItem('ds.tour.done', '1');
       localStorage.setItem('ds.tour.' + tourId, '1');
-    } catch (e) {
+    } catch {
       /* the tour may show again next start */
     }
     on = false;
@@ -338,7 +338,7 @@
         let seen = false;
         try {
           seen = !!localStorage.getItem('ds.tour.' + id);
-        } catch (e) {
+        } catch {
           /* not known */
         }
         b.append(

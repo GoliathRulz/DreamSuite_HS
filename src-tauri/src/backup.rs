@@ -303,7 +303,7 @@ pub fn list(ws: &Workspace, id: &str) -> Result<Vec<Entry>, String> {
         vec![]
     };
     v.retain(|e| folder(ws, id).map(|d| d.join(&e.name).is_file()).unwrap_or(false));
-    v.sort_by(|a, b| b.at.cmp(&a.at));
+    v.sort_by_key(|b| std::cmp::Reverse(b.at));
     Ok(v)
 }
 
@@ -450,7 +450,7 @@ pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     let mut v = list(ws, id)?;
     v.retain(|e| e.name != name);
     v.insert(0, entry.clone());
-    v.sort_by(|a, b| b.at.cmp(&a.at));
+    v.sort_by_key(|b| std::cmp::Reverse(b.at));
     let keep = kept(&v.iter().map(|e| e.at).collect::<Vec<_>>(), t);
     let (stay, gone): (Vec<_>, Vec<_>) = v.into_iter().zip(keep).partition(|(_, k)| *k);
     let v: Vec<Entry> = stay.into_iter().map(|(e, _)| e).collect();
@@ -716,7 +716,7 @@ pub fn move_in(ws: &Workspace, id: &str, staged: &Path, key: &[u8; 32]) -> Resul
     let mut v = list(ws, id)?;
     if !v.iter().any(|x| x.name == e.name) {
         v.push(e);
-        v.sort_by(|a, b| b.at.cmp(&a.at));
+        v.sort_by_key(|b| std::cmp::Reverse(b.at));
         save(&dir, &v)?;
     }
     Ok(n)

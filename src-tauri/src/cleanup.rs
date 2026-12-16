@@ -7,7 +7,9 @@
 //! - Rust build output (target/ beside a Cargo.toml) over 10 GB, which Cargo builds again when needed. Unmerged
 //!   branches untouched for 30 days are listed, never deleted. The kit tidies its own logs (14 days) at every run. The
 //!   disk floor: under 5% free on the workspace drive, new runs and crew jobs are held (`floor`).
+//!
 //! Flow: lib.rs cleanup_run / the watcher calls run; run calls sweep_temp, merged + delete, and targets.
+//!
 //! Works with: lib.rs (cleanup_run, cleanup_view, disk_floor), crew.rs (git, base_branch), machine.rs (Drive levels).
 use serde::Serialize;
 use std::fs;
@@ -193,12 +195,10 @@ pub fn run(dir: Option<&Path>, tmp: &Path) -> Report {
     }
     for t in target_dirs(dir) {
         match age_and_size(&t) {
-            Some((_, size)) if size > TARGET_CAP => {
-                if fs::remove_dir_all(&t).is_ok() {
-                    r.bytes_freed += size;
-                    r.targets_cleared
-                        .push(t.strip_prefix(dir).unwrap_or(&t).display().to_string());
-                }
+            Some((_, size)) if size > TARGET_CAP && fs::remove_dir_all(&t).is_ok() => {
+                r.bytes_freed += size;
+                r.targets_cleared
+                    .push(t.strip_prefix(dir).unwrap_or(&t).display().to_string());
             }
             None => r.notes.push(format!(
                 "{} is too big to measure; run cargo clean there",

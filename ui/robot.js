@@ -157,7 +157,7 @@
   const soundOn = () => {
     try {
       return localStorage.getItem('ds.set.botsound') !== '0';
-    } catch (e) {
+    } catch {
       return true;
     }
   };
@@ -165,7 +165,7 @@
     try {
       const v = Number(localStorage.getItem('ds.set.botvol'));
       return Number.isFinite(v) && localStorage.getItem('ds.set.botvol') !== null ? v / 100 : 0.35;
-    } catch (e) {
+    } catch {
       return 0.35;
     }
   };
@@ -212,7 +212,7 @@
         o.stop(t + len + 0.01);
         t += len + 0.015 + Math.random() * 0.05;
       }
-    } catch (e) {
+    } catch {
       /* no sound here: he stays quiet */
     }
   }
@@ -226,7 +226,7 @@
   function seen(topic) {
     try {
       return localStorage.getItem('ds.guide.' + topic) === '1';
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -294,7 +294,7 @@
       open = null;
       try {
         localStorage.setItem('ds.guide.' + topic, '1');
-      } catch (e) {
+      } catch {
         /* not kept */
       }
     };

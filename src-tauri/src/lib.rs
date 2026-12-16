@@ -1269,6 +1269,7 @@ async fn mission_pick(
 /// Makes a new mission from a name, a purpose and a kind (blank or one of the starter missions, checked against the
 /// fixed list compiled into the app, never used as a path), and switches to it.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn mission_create(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -1597,6 +1598,7 @@ async fn tech_view(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Re
 
 /// Asks for new tech: step 1 of the new-tech path. Nothing is installed or allowed by asking.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn tech_request(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -3595,6 +3597,7 @@ async fn uninstall_view(v: tauri::State<'_, VaultState>) -> Result<UninstallView
 /// vault, starts Windows' uninstaller for this install with the two choices (passive: it asks nothing more) and closes
 /// the app; the uninstaller's hook does the clean-up once the app is closed (windows/hooks.nsh, uninstall.rs).
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn uninstall_run(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -4097,6 +4100,17 @@ struct PublishCheck {
     new_repo: String,
 }
 
+/// The local half of Publish to public's checks: HEAD, whether main is clean, the branch, the licence check, the green
+/// receipt and the secrets scan (how many lines and what it found).
+type LocalChecks = (
+    String,
+    bool,
+    String,
+    Result<String, String>,
+    Result<String, String>,
+    Result<(u64, Vec<publish::Hit>), String>,
+);
+
 /// Runs every check of Publish to public without changing anything: private repository, public twin, clean main
 /// matching GitHub, green receipt, licence, secrets scan of the whole snapshot, and the next major version.
 async fn publish_checks(
@@ -4148,20 +4162,31 @@ async fn publish_checks(
     let d2 = dir.clone();
     let node = engine::node_path()?;
     let secrets = vault_values(app);
-    let local = tauri::async_runtime::spawn_blocking(move || -> Result<(String, bool, String, Result<String, String>, Result<String, String>, Result<(u64, Vec<publish::Hit>), String>), String> {
+    let local = tauri::async_runtime::spawn_blocking(move || -> Result<LocalChecks, String> {
         let head = crew::git(&d2, &["rev-parse", "HEAD"])?;
         let on = crew::git(&d2, &["symbolic-ref", "--short", "HEAD"]).unwrap_or_default();
-        let clean = crew::git(&d2, &["status", "--porcelain"]).map(|s| s.trim().is_empty()).unwrap_or(false);
+        let clean = crew::git(&d2, &["status", "--porcelain"])
+            .map(|s| s.trim().is_empty())
+            .unwrap_or(false);
         let _ = crew::git(&d2, &["fetch", "--quiet", "origin", &on]);
         let remote = crew::git(&d2, &["rev-parse", &format!("origin/{on}")]).unwrap_or_default();
         let proven = clean && (on == "main" || on == "master") && remote.trim() == head.trim();
-        let why = if !clean { "the Mission folder has changes not committed".to_string() } else if on != "main" && on != "master" { format!("the Mission is on {on}: switch to main") }
-            else if remote.trim() != head.trim() { "main here is not the same as main on GitHub: push it, prove it in private, then publish".to_string() } else { format!("main {} is on GitHub", &head.trim()[..7.min(head.trim().len())]) };
+        let why = if !clean {
+            "the Mission folder has changes not committed".to_string()
+        } else if on != "main" && on != "master" {
+            format!("the Mission is on {on}: switch to main")
+        } else if remote.trim() != head.trim() {
+            "main here is not the same as main on GitHub: push it, prove it in private, then publish".to_string()
+        } else {
+            format!("main {} is on GitHub", &head.trim()[..7.min(head.trim().len())])
+        };
         let receipt = keyhand::receipt(&d2, &node);
         let lic = publish::licence(&d2, head.trim());
         let scan = publish::scan_tree(&d2, head.trim(), &secrets);
         Ok((head.trim().to_string(), proven, why, receipt, lic, scan))
-    }).await.map_err(|e| e.to_string())??;
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let (head, proven, why, receipt, lic, scan) = local;
     step("Proven in private", proven, why);
     step(
@@ -4290,7 +4315,7 @@ async fn publish_public(
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| keyhand::scrub(&e, &[key.to_string()]))?;
+    .map_err(|e| keyhand::scrub(&e, std::slice::from_ref(&*key)))?;
     drop(key);
     let body = serde_json::json!({ "tag_name": c.version, "target_commitish": public_sha, "name": format!("{p} {}", c.version), "make_latest": "true",
         "body": format!("Major release {} of {p}, published from DreamSuite Harness Studio after a green full local check, an open source licence check and a secrets scan.", c.version) });
@@ -4388,6 +4413,7 @@ fn signing_key_status(app: tauri::AppHandle) -> Result<SigningStatus, String> {
 /// the repository's own key, after a fresh 2FA Auth Code. Refuses to replace a secret that already exists. Keeps a copy
 /// in the vault and the public key in the Mission's .harness/signing-key.pub.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn signing_key_make(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -4642,7 +4668,7 @@ async fn runner_setup_steps(app: &tauri::AppHandle) -> Result<String, String> {
         let (c, out) = tauri::async_runtime::spawn_blocking(move || runner::wsl(&a, Some(&input)))
             .await
             .map_err(|e| e.to_string())??;
-        last = keyhand::scrub(&out, &[token.to_string()]);
+        last = keyhand::scrub(&out, std::slice::from_ref(&*token));
         if c == 0 && last.contains("RUNNER READY") {
             break;
         }
@@ -8201,6 +8227,7 @@ async fn contract_add(
 
 /// The operator's answer on a contract (agreed, done, dropped or needs-you again), behind a 2FA Auth Code.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn contract_act(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -8285,6 +8312,7 @@ async fn rule_note_add(
 
 /// The operator's answer on a rule note (approved, applied, dropped or open again), behind a 2FA Auth Code.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 async fn rule_note_act(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,

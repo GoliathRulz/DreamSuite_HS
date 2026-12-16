@@ -396,6 +396,7 @@ export function settingsFor(input) {
   const i = input || {};
   const name =
     String(i.name || '')
+      // eslint-disable-next-line no-control-regex -- strips control characters from text people type, on purpose
       .replace(/[\u0000-\u001f\u007f]/g, '')
       .trim()
       .slice(0, 32) || 'Dream Street';

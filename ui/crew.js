@@ -27,7 +27,7 @@
   function codeMode() {
     try {
       return localStorage.getItem('ds.codemode') === 'on';
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -35,7 +35,7 @@
   function setCode(on) {
     try {
       localStorage.setItem('ds.codemode', on ? 'on' : 'off');
-    } catch (e) {
+    } catch {
       /* stays as it was */
     }
     draw();
@@ -365,7 +365,7 @@
               { kind: 'crew-done', from: 'wave' },
             );
           }
-        } catch (e) {
+        } catch {
           /* the next open reads it */
         }
       });

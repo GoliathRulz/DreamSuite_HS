@@ -70,7 +70,7 @@
   function proofLater() {
     try {
       return localStorage.getItem('ds.proofLater') === '1';
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -80,7 +80,7 @@
       try {
         const v = await invoke('vault_status');
         return !(v.exists && v.open);
-      } catch (e) {
+      } catch {
         return true;
       }
     }
@@ -220,7 +220,7 @@
     let v = { exists: false, open: false };
     try {
       v = await invoke('vault_status');
-    } catch (e) {
+    } catch {
       /* treated as no vault */
     }
     page(
@@ -295,13 +295,13 @@
       const l = await invoke('missions_list');
       const m = l && l.missions.find((x) => x.id === l.current);
       if (m) return m.name.slice(0, 80);
-    } catch (e) {
+    } catch {
       /* no missions yet */
     }
     try {
       const s = await invoke('engine_status');
       return (String(s.workspace).split(/[\\/]/).filter(Boolean).pop() || 'My project').slice(0, 80);
-    } catch (e) {
+    } catch {
       return 'My project';
     }
   }
@@ -430,7 +430,7 @@
         } else {
           try {
             localStorage.removeItem('ds.proofLater');
-          } catch (e) {
+          } catch {
             /* nothing kept */
           }
           pose('thumb');
@@ -450,10 +450,10 @@
     pre.setAttribute('aria-label', 'Before setup');
     // Asks the app for the checks again and draws each one with its fix.
     async function preflight() {
-      let list = [];
+      let list;
       try {
         list = await invoke('setup_preflight');
-      } catch (e) {
+      } catch {
         list = [];
       }
       pre.replaceChildren();
@@ -508,7 +508,7 @@
         try {
           await navigator.clipboard.writeText(text);
           b.textContent = 'Copied';
-        } catch (e) {
+        } catch {
           b.textContent = 'Could not copy';
         }
       });
@@ -518,7 +518,7 @@
           btn('Use DreamSuite now, run the proof later', 'go', async () => {
             try {
               localStorage.setItem('ds.proofLater', '1');
-            } catch (e) {
+            } catch {
               /* asked again next start */
             }
             await refresh();
@@ -549,7 +549,7 @@
       btn('I already have a web server', 'ghost', () => {
         try {
           localStorage.setItem('ds.web.want', '1');
-        } catch (e) {
+        } catch {
           /* asked again on Home */
         }
         said.textContent =
@@ -672,7 +672,7 @@
       agentsSeen = true;
       try {
         localStorage.setItem('ds.wiz.agents', '1');
-      } catch (e) {
+      } catch {
         /* kept for this run */
       }
       show();
@@ -730,7 +730,7 @@
     try {
       const v = await invoke('vault_status');
       keys = v.names || [];
-    } catch (e) {
+    } catch {
       /* none */
     }
     return {
@@ -962,7 +962,7 @@
         localStorage.removeItem('ds.wiz.sets');
       }
       return Math.min(SETTINGS.length, Number(localStorage.getItem('ds.wiz.sets3') || 0));
-    } catch (e) {
+    } catch {
       return 0;
     }
   }
@@ -970,7 +970,7 @@
   function setSets(n) {
     try {
       localStorage.setItem('ds.wiz.sets3', String(n));
-    } catch (e) {
+    } catch {
       /* kept for this run */
     }
   }
@@ -1032,7 +1032,7 @@
           try {
             await navigator.clipboard.writeText(shownKey.value);
             status('Copied. Paste it in GitHub now; it is not shown again.');
-          } catch (e) {
+          } catch {
             shownKey.select();
           }
         });
@@ -1052,7 +1052,7 @@
               status(
                 'Made and copied. Press Open Secrets, then New repository secret, name it HARNESS_KEY, paste and press Add secret. The key is cleared from here in two minutes.',
               );
-            } catch (e) {
+            } catch {
               status('Made. Press Copy, then Open Secrets. The key is cleared from here in two minutes.');
             }
             // Shown once, then cleared from the page.

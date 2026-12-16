@@ -347,7 +347,7 @@ function disposeTree(o) {
 export async function xrSupported() {
   try {
     return !!(navigator.xr && (await navigator.xr.isSessionSupported('immersive-vr')));
-  } catch (err) {
+  } catch {
     return false;
   }
 }
@@ -357,7 +357,7 @@ export async function xrSupported() {
 export async function passthroughSupported() {
   try {
     return !!(navigator.xr && (await navigator.xr.isSessionSupported('immersive-ar')));
-  } catch (err) {
+  } catch {
     return false;
   }
 }

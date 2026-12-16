@@ -432,7 +432,7 @@
       try {
         const v = localStorage.getItem(key);
         return v ? v === '3d' : localStorage.getItem('ds.set.3d') !== '0';
-      } catch (e) {
+      } catch {
         return false;
       }
     };
@@ -463,7 +463,7 @@
     b3.addEventListener('click', () => {
       try {
         localStorage.setItem(key, '3d');
-      } catch (e) {
+      } catch {
         /* private mode */
       }
       show();
@@ -471,7 +471,7 @@
     bf.addEventListener('click', () => {
       try {
         localStorage.setItem(key, 'flat');
-      } catch (e) {
+      } catch {
         /* private mode */
       }
       show();

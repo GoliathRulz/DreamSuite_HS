@@ -29,7 +29,7 @@ export async function start(env = process.env) {
       try {
         res.statusCode = 500;
         res.end();
-      } catch (x) {
+      } catch {
         /* closed */
       }
     });

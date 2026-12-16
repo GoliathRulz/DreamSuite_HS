@@ -30,7 +30,7 @@ try {
     deploys: Array.isArray(b.deploys) ? b.deploys : [],
     keys: Array.isArray(b.keys) ? b.keys : [],
   };
-} catch (err) {
+} catch {
   /* no book yet */
 }
 const runs = [];
@@ -51,7 +51,7 @@ try {
       let r = null;
       try {
         r = JSON.parse(line);
-      } catch (err) {
+      } catch {
         dropped += 1;
         continue;
       }
@@ -64,7 +64,7 @@ try {
       } else dropped += 1;
     }
   }
-} catch (err) {
+} catch {
   /* no local log yet */
 }
 runs.sort((a, b) => String(b.started).localeCompare(String(a.started)));
