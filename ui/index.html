@@ -1415,6 +1415,8 @@
             <div class="row"><button type="button" class="ghost" id="narr-hear">Hear her</button></div>
             <p class="hint" id="narr-say" role="status"></p>
             <p class="hint">Her recorded voice, offline; lines with your own data need the optional speech engine, or she stays quiet. A screen reader hears every alert at any level. Her voice button in her chat mutes her everywhere.</p>
+            <label class="switch"><input type="checkbox" role="switch" id="set-weather" checked> Her weather forecasts</label>
+            <p class="hint">Weather data by Open-Meteo.com (CC BY 4.0). Off: she does not ask Open-Meteo for anything.</p>
           </div>
           </div>
         </div>
@@ -1495,9 +1497,17 @@
     <p><strong>Where it comes from.</strong> It was built using <strong>Shadows of the Corn</strong> as the foundation that validated the harness and its process. Every rule, check and lesson in it was earned shipping that game. See the results and try it for yourself.</p>
     <div class="about__actions">
       <button type="button" class="play" id="play-game">Play Shadows of the Corn</button>
+      <button type="button" class="ghost" id="about-lic" aria-haspopup="dialog">Open source licenses</button>
       <button type="button" class="ghost" id="about-close">Close</button>
     </div>
     <p class="fine">Opens shadowsofthecorn.com in your browser. Free and open source. Rules from Reactive Harness Engineering, founded by Michael Frenchik.</p>
+  </dialog>
+  <!-- Open source licenses: the file tools/licenses-pack.mjs writes, loaded only when opened. -->
+  <dialog class="about lic" id="lic-dlg" aria-labelledby="lic-h">
+    <div class="about__head"><h2 id="lic-h">Open source licenses</h2></div>
+    <p class="tl">In short: DreamSuite is free and open source (Apache 2.0) and built with the open source parts below, each under its own license, with its full license text.</p>
+    <pre class="lic__text" id="lic-text" tabindex="0" aria-label="Open source licenses text">Loading...</pre>
+    <div class="about__actions"><button type="button" class="ghost" id="lic-close">Close</button></div>
   </dialog>
   <!-- Uninstall. The page sends two ticks, the typed word and a code; the app does the rest (uninstall.rs). -->
   <dialog class="about vault" id="un-dlg" aria-labelledby="un-h">

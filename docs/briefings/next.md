@@ -2,10 +2,10 @@
 version: next
 date: 2026-12-16
 codename: Next Up
-base: 3649e78a1557a61a0e8927aaa9e8668c171839ba
+base: ec260a8072246ee0bf6e45945c8e01cc364e3ac2
 ---
 ## Summary
-Work since 1.11.0, filled in as it lands.
+Work since 1.11.1, filled in as it lands.
 
 Update: filled in with the release (order, steps by hand, database changes).
 

@@ -15,6 +15,8 @@ const GEO: &str = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST: &str = "https://api.open-meteo.com/v1/forecast";
 const MAX_BODY: usize = 256 * 1024;
 pub const CREDIT: &str = "Weather data by Open-Meteo.com (CC BY 4.0)";
+/// What the weather commands answer while the user has turned the weather off (the page offers to turn it back on).
+pub const OFF: &str = "weather-off";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Place {

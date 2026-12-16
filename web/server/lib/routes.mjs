@@ -59,6 +59,7 @@ const TYPES = {
   '.wav': 'audio/wav',
   '.glb': 'model/gltf-binary',
   '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
   '.ico': 'image/x-icon',
 };
 const MAX_FILE = 64 * 1024 * 1024;

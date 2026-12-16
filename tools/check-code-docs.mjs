@@ -14,6 +14,7 @@ const SKIP = [
   /^ui\/vendor\//,
   /^ui\/avalon\//,
   /^ui\/help-pack\.js$/,
+  /^ui\/licenses\.js$/,
   /^ui\/voice\//,
   /^ui\/sam3d\//,
   /^samples\//,

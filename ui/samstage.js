@@ -818,6 +818,34 @@
     setTimeout(() => inp.focus(), 50);
   }
 
+  // The user turned the weather off in Settings: she says so and offers to turn it back on.
+  function weatherOff() {
+    const lead = 'My weather is turned off in Settings. Want it back on?';
+    say([lead]);
+    const on = el('button', 'btn', 'Turn it on');
+    on.type = 'button';
+    const no = el('button', 'sam__chip', 'Not now');
+    no.type = 'button';
+    const note = el('p', 'hint', 'Settings, Samantha talks to me, Her weather forecasts turns it on or off.');
+    on.addEventListener('click', async () => {
+      on.disabled = true;
+      no.disabled = true;
+      try {
+        await invoke('weather_set', { on: true });
+        weather();
+      } catch (err) {
+        note.textContent = String(err);
+        on.disabled = false;
+        no.disabled = false;
+      }
+    });
+    no.addEventListener('click', () => {
+      on.disabled = true;
+      no.disabled = true;
+    });
+    bubble('her', [para(lead), on, no, note]);
+  }
+
   // Reads the weather and gives her forecast, or asks the town first.
   async function weather() {
     let r;
@@ -826,6 +854,10 @@
       r = await invoke('weather_now');
     } catch (err) {
       typing.remove();
+      if (String(err) === 'weather-off') {
+        weatherOff();
+        return;
+      }
       const t = 'I could not get the weather just now: ' + String(err);
       say([t]);
       bubble('her', [para(t)]);
@@ -1221,4 +1253,22 @@
   }
   // the tests reach these through the page
   window.SamStage.moon = moon;
+
+  // Settings, Samantha talks to me: the weather switch shows whether her weather is on and turns it on or off.
+  function wireWeatherSwitch() {
+    const sw = document.getElementById('set-weather');
+    if (!sw || !invoke) return;
+    invoke('weather_set', { on: null })
+      .then((on) => (sw.checked = !!on))
+      .catch(() => {});
+    sw.addEventListener('change', async () => {
+      try {
+        sw.checked = !!(await invoke('weather_set', { on: sw.checked }));
+      } catch {
+        sw.checked = !sw.checked;
+      }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireWeatherSwitch);
+  else wireWeatherSwitch();
 })();

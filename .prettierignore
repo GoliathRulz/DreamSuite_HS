@@ -2,6 +2,7 @@
 ui/help-pack.js
 ui/briefings.js
 ui/demo-data.js
+ui/licenses.js
 ui/voice/
 ui/sam3d/
 # Third-party code kept as it ships.

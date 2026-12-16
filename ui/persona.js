@@ -111,6 +111,7 @@ window.SAMANTHA_PERSONA = {
     'Tell me your town or zip code once and I will keep it here for next time. Where are you?',
     'Sure. Which town should I forecast?',
     'I found a few places by that name. Which one is yours?',
+    'My weather is turned off in Settings. Want it back on?',
     'There are no runs in your project yet. Once your agents start working through the harness, I can tell you how it is going.',
     'Nothing is running right now.',
     'Nothing needs you. Nice work.',

@@ -129,6 +129,7 @@
     "allow-relay-set",
     "allow-weather-place-clear",
     "allow-weather-now",
+    "allow-weather-set",
     "allow-devices-view",
     "allow-devices-shot",
     "allow-s508-view",

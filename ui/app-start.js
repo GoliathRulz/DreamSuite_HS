@@ -467,6 +467,18 @@
       menu.open = false;
       dlg.showModal();
     });
+    // Open source licenses (About): the big text loads as the app's own script the first time it is opened.
+    $('about-lic').addEventListener('click', () => {
+      const lic = $('lic-dlg');
+      lic.showModal();
+      if (window.DS_LICENSES) return;
+      const sc = document.createElement('script');
+      sc.src = 'licenses.js';
+      sc.onload = () => ($('lic-text').textContent = window.DS_LICENSES || 'The licenses file is missing.');
+      sc.onerror = () => ($('lic-text').textContent = 'The licenses file is missing.');
+      document.head.append(sc);
+    });
+    $('lic-close').addEventListener('click', () => $('lic-dlg').close());
     $('menu-setup').addEventListener('click', () => {
       menu.open = false;
       showSetup();
