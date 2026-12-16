@@ -32,6 +32,7 @@ use dreamsuite_core::security;
 mod popout;
 use dreamsuite_core::agentcfg;
 use dreamsuite_core::backup;
+use dreamsuite_core::bringin;
 use dreamsuite_core::comms;
 use dreamsuite_core::crew;
 use dreamsuite_core::desktop_part;
@@ -915,6 +916,7 @@ pub fn run() {
             mission_bin_restore,
             mission_create,
             mission_adopt,
+            mission_bring_in,
             mission_repo_set,
             mission_repo_open,
             mission_repo_new,

@@ -453,3 +453,36 @@ fn each_starter_mission_arrives_working_and_documented() {
     }
     let _ = fs::remove_dir_all(&d);
 }
+
+#[test]
+/// A brought-in project keeps its own files; DreamSuite's version of each waits aside; a failed copy leaves nothing.
+fn bring_in_keeps_the_projects_files_and_a_failed_copy_leaves_nothing() {
+    let (d, ws) = temp("bring-in");
+    let fill = |stage: &Path| -> Result<(), String> {
+        fs::create_dir_all(stage.join("src")).map_err(|e| e.to_string())?;
+        fs::write(stage.join("AGENTS.md"), "our own rules\n").map_err(|e| e.to_string())?;
+        fs::write(
+            stage.join("package.json"),
+            r#"{"name":"n","dependencies":{"express":"^5"}}"#,
+        )
+        .map_err(|e| e.to_string())
+    };
+    let (c, added, aside) = bring_in(&ws, "Notes API", "An API", "", &fill).unwrap();
+    let dir = dir_of(&ws, &c.id).unwrap();
+    assert_eq!(fs::read_to_string(dir.join("AGENTS.md")).unwrap(), "our own rules\n");
+    assert_eq!(aside, vec!["AGENTS.md".to_string()]);
+    assert!(dir.join("docs/dreamsuite-starter/AGENTS.md").is_file());
+    assert!(added.contains(&"docs/ARCHITECTURE.md".to_string()));
+    assert!(!c.stack.is_empty(), "the stack is read from its files");
+    assert!(card_at(&dir).is_some());
+    let bad = |stage: &Path| -> Result<(), String> {
+        fs::create_dir_all(stage).map_err(|e| e.to_string())?;
+        fs::write(stage.join("half.txt"), "x").map_err(|e| e.to_string())?;
+        Err("copy failed".into())
+    };
+    assert!(bring_in(&ws, "Half", "", "", &bad).is_err());
+    assert!(!ws.root().join("projects/half").exists());
+    assert!(!ws.root().join(".dreamsuite-incoming/half").exists());
+    assert!(bring_in(&ws, "Notes API", "", "", &fill).is_err(), "the name is taken");
+    let _ = fs::remove_dir_all(&d);
+}

@@ -70,6 +70,7 @@
     "allow-mission-bin-restore",
     "allow-mission-create",
     "allow-mission-adopt",
+    "allow-mission-bring-in",
     "allow-mission-repo-set",
     "allow-mission-repo-open",
     "allow-mission-repo-new",

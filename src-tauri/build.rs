@@ -78,6 +78,7 @@ fn main() {
             "mission_bin_restore",
             "mission_create",
             "mission_adopt",
+            "mission_bring_in",
             "mission_repo_set",
             "mission_repo_open",
             "mission_repo_new",

@@ -22,7 +22,7 @@ pub const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 pub const HITS_MAX: usize = 50;
 
 /// One possible secret: where it is and what kind, never the text itself.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct Hit {
     pub file: String,
     pub line: u64,

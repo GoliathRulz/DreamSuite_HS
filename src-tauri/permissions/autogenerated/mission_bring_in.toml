@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-bring-in"
+description = "Enables the mission_bring_in command without any pre-configured scope."
+commands.allow = ["mission_bring_in"]
+
+[[permission]]
+identifier = "deny-mission-bring-in"
+description = "Denies the mission_bring_in command without any pre-configured scope."
+commands.deny = ["mission_bring_in"]

@@ -63,6 +63,8 @@ pub mod starters_gen;
 pub mod agentcfg;
 #[path = "../../src/backup.rs"]
 pub mod backup;
+#[path = "../../src/bringin.rs"]
+pub mod bringin;
 #[path = "../../src/browser.rs"]
 pub mod browser;
 #[path = "../../src/comms.rs"]
