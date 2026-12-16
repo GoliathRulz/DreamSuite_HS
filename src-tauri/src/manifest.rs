@@ -235,7 +235,20 @@ mod tests {
     /// Every command that makes a window is async: Tauri documents that a synchronous one deadlocks WebView2 on
     /// Windows, leaving a blank white window.
     fn every_command_that_makes_a_window_is_async() {
-        let lib = include_str!("lib.rs");
+        // The commands live in lib.rs and src/commands/, read as one text with the visibility words taken off.
+        let mut all = include_str!("lib.rs").to_string();
+        let dir = std::path::Path::new(crate::SRC_TAURI).join("src/commands");
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .expect("src/commands")
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        files.sort();
+        for f in files {
+            all.push('\n');
+            all.push_str(&std::fs::read_to_string(&f).expect("a command file"));
+        }
+        let lib = all.replace("\npub(crate) ", "\n");
         let mut n = 0;
         for (at, _) in lib.match_indices("WebviewWindowBuilder::new(") {
             let before = &lib[..at];

@@ -1,0 +1,334 @@
+//! Several devices, one Admin: this DreamSuite dials out to the owner's web Admin and keeps asking it for jobs; nothing
+//! on the internet can call in. A job runs only after this vault takes the 2FA Auth Code the owner typed on the web for
+//! this device, and only from the fixed list in link::JOBS.
+//! Flow: link_pair joins with a pairing code; the link loop signs each request with this device's key and runs the jobs
+//! it is given; link_forget ends the link.
+//! Works with: lib.rs (shared helpers), link.rs, ui/link.js and ui/app-vault.js (the pages), web/server/lib/link.mjs.
+
+use crate::*;
+
+// SEVERAL DEVICES, ONE ADMIN (link.rs). This DreamSuite dials out to the owner's web Admin and keeps asking it for
+// jobs; nothing on the internet can call in. A job runs only after this vault takes the 2FA Auth Code the owner typed
+// on the web for this device, and only from the fixed list in link::JOBS (the app's own key actions).
+
+/// What the link is doing now, for the Admin card: on or off, when it last got through, the last problem, results
+/// waiting to be sent, and the last jobs it ran.
+#[derive(Default)]
+pub(crate) struct LinkLive {
+    online: bool,
+    last_ok: u64,
+    error: String,
+    outbox: Vec<link::Done>,
+    recent: Vec<serde_json::Value>,
+    pub(crate) briefs_out: Vec<serde_json::Value>,
+}
+pub(crate) type LinkState = std::sync::Arc<std::sync::Mutex<LinkLive>>;
+
+/// The app's data folder (where web-link.json lives).
+pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map_err(|e| format!("cannot find the app's data folder: {e}"))
+}
+
+/// The link as the Admin card shows it. No argument.
+#[tauri::command]
+pub(crate) fn link_status(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let cfg = link::read(&data_dir(&app)?);
+    let live = app.state::<LinkState>();
+    let l = live.lock().map_err(|_| "the link is busy".to_string())?;
+    Ok(serde_json::json!({
+        "linked": cfg.is_some(),
+        "origin": cfg.as_ref().map(|c| c.origin.clone()),
+        "name": cfg.as_ref().map(|c| c.name.clone()),
+        "online": cfg.is_some() && l.online,
+        "last_ok": l.last_ok,
+        "error": l.error,
+        "recent": l.recent,
+        "jobs": link::JOBS,
+    }))
+}
+
+/// Links this DreamSuite to a web Admin: its address, a name for this device, the pairing code from the web's Devices
+/// page and this vault's fresh 2FA Auth Code. Makes this device's signing key, keeps it in the vault, and sends only
+/// the public half, signed. Nothing else leaves the PC.
+#[tauri::command]
+pub(crate) async fn link_pair(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    address: String,
+    pair_code: String,
+    name: String,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let origin = watch::web_origin(&address)?;
+    let name = link::device_name(&name)?;
+    let pair = link::pair_key(&pair_code)?;
+    let dir = data_dir(&app)?;
+    if let Some(c) = link::read(&dir) {
+        return Err(format!(
+            "This DreamSuite is already linked to {} as {}. Unlink it first.",
+            c.origin, c.name
+        ));
+    }
+    app.state::<VaultState>()
+        .lock()
+        .map_err(|_| "the vault is busy".to_string())?
+        .step_up_as(&code, "link_pair")?;
+    let seed = zeroize::Zeroizing::new(link::new_seed()?);
+    let p = link::pair(&link::client()?, &origin, &pair, &name, &seed).await?;
+    app.state::<VaultState>()
+        .lock()
+        .map_err(|_| "the vault is busy".to_string())?
+        .put_made(link::KEY_NAME, &hex::encode(seed.as_ref()))?;
+    link::write(
+        &dir,
+        &link::Cfg {
+            origin,
+            device: p.device,
+            name: p.name,
+            seq: 0,
+        },
+    )?;
+    if let Ok(mut l) = app.state::<LinkState>().lock() {
+        *l = LinkLive::default();
+    }
+    link_status(app)
+}
+
+/// Unlinks this DreamSuite from its web Admin with a fresh 2FA Auth Code: tells the web (if it can be reached), then
+/// removes the signing key from the vault and the link file. Pairing again needs a new code.
+#[tauri::command]
+pub(crate) async fn link_forget(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let dir = data_dir(&app)?;
+    let Some(mut cfg) = link::read(&dir) else {
+        return link_status(app);
+    };
+    app.state::<VaultState>()
+        .lock()
+        .map_err(|_| "the vault is busy".to_string())?
+        .step_up_as(&code, "link_forget")?;
+    let seed = app
+        .state::<VaultState>()
+        .lock()
+        .ok()
+        .and_then(|mut v| v.with_key(link::KEY_NAME, |h| link::seed_from_hex(h).ok()).flatten());
+    if let (Some(seed), Ok(c)) = (seed, link::client()) {
+        let _ = link::call::<serde_json::Value>(&c, &mut cfg, &seed, "/api/link/unlink", &serde_json::json!({})).await;
+    }
+    app.state::<VaultState>()
+        .lock()
+        .map_err(|_| "the vault is busy".to_string())?
+        .drop_made(link::KEY_NAME)?;
+    link::remove(&dir);
+    if let Ok(mut l) = app.state::<LinkState>().lock() {
+        *l = LinkLive::default();
+    }
+    link_status(app)
+}
+
+/// What this device tells its web Admin: version, system, the Mission on board, the Missions' names, vault and lock.
+pub(crate) fn link_info(app: &tauri::AppHandle) -> (link::Info, String) {
+    let mut i = link::Info {
+        app: app.package_info().version.to_string(),
+        os: std::env::consts::OS.into(),
+        vault: true,
+        ..Default::default()
+    };
+    let mut card = String::new();
+    if let (Ok(file), Ok(root)) = (settings_file(app), chosen_root(app)) {
+        let st = place::read(&file);
+        if let Ok(ws) = workspace::Workspace::open(&root) {
+            if let Ok(l) = missions::list(&ws, st.mission.as_deref()) {
+                i.missions = l.missions.iter().take(50).map(|m| m.card.name.clone()).collect();
+                if let Some(m) = l
+                    .current
+                    .as_ref()
+                    .and_then(|id| l.missions.iter().find(|m| &m.card.id == id))
+                {
+                    i.mission = m.card.name.clone();
+                    card = m.card.id.clone();
+                    // Who's on what: the open branch, commits on no remote, on GitHub or not. Names and counts only.
+                    if let Ok(dir) = ws.resolve(&format!("projects/{}", m.card.id)) {
+                        i.work = keyhand::branch_report(&dir).map(|(branch, ahead, pushed)| link::Work {
+                            branch,
+                            ahead,
+                            pushed,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    (i, card)
+}
+
+/// Runs one job the web handed over: on the list, this vault takes the code, then the app's own key action runs.
+pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
+    let no = |t: String| link::Done {
+        job: j.id.clone(),
+        ok: false,
+        text: t,
+    };
+    if !link::JOBS.contains(&j.action.as_str()) {
+        return no("This DreamSuite does not take that job from the web.".into());
+    }
+    let Some(a) = keyhand::action(&j.action) else {
+        return no("This DreamSuite does not know that job.".into());
+    };
+    if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) {
+        return no("The app on this device is locked. Open it, then ask again.".into());
+    }
+    let what = format!("web_job_{}", j.action);
+    if let Err(e) = app
+        .state::<VaultState>()
+        .lock()
+        .map_err(|_| "the vault is busy".to_string())
+        .and_then(|mut v| v.step_up_as(&j.code, &what))
+    {
+        return no(format!("This device's vault did not take that 2FA Auth Code: {e}"));
+    }
+    let ctx = match key_ctx(app) {
+        Ok(c) => c,
+        Err(e) => return no(e),
+    };
+    let r = key_execute(app, "web", a, &ctx);
+    link::Done {
+        job: j.id.clone(),
+        ok: r.ok,
+        text: r.text.chars().take(2000).collect(),
+    }
+}
+
+/// The link's loop, from launch to exit: while linked, unlocked and with the vault open it syncs with the web Admin
+/// (the web holds each sync up to 20 seconds), runs the jobs it hands over and sends their results on the next sync.
+/// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
+pub(crate) async fn link_loop(app: tauri::AppHandle) {
+    let mut pause = 5u64;
+    let client = match link::client() {
+        Ok(c) => c,
+        Err(e) => {
+            health_note(&app, "link", &e);
+            return;
+        }
+    };
+    loop {
+        let say = |online: bool, err: &str| {
+            if let Ok(mut l) = app.state::<LinkState>().lock() {
+                l.online = online;
+                l.error = err.to_string();
+                if online {
+                    l.last_ok = link::now();
+                }
+            }
+        };
+        let Ok(dir) = data_dir(&app) else {
+            tokio_sleep(30).await;
+            continue;
+        };
+        let Some(mut cfg) = link::read(&dir) else {
+            say(false, "");
+            tokio_sleep(5).await;
+            continue;
+        };
+        let locked = app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true);
+        let seed = if locked {
+            None
+        } else {
+            app.state::<VaultState>()
+                .lock()
+                .ok()
+                .and_then(|mut v| v.with_key(link::KEY_NAME, |h| link::seed_from_hex(h).ok()).flatten())
+        };
+        let Some(seed) = seed.map(zeroize::Zeroizing::new) else {
+            say(
+                false,
+                "Paused: open the app and the key vault on this device to keep it linked.",
+            );
+            tokio_sleep(10).await;
+            continue;
+        };
+        let a2 = app.clone();
+        let (info, card) = tauri::async_runtime::spawn_blocking(move || link_info(&a2))
+            .await
+            .unwrap_or_default();
+        let outbox: Vec<link::Done> = app
+            .state::<LinkState>()
+            .lock()
+            .map(|l| l.outbox.clone())
+            .unwrap_or_default();
+        // One brief suggestion a sync, for the Mission it was made in; the brief version this device already holds.
+        let sending: Vec<serde_json::Value> = app
+            .state::<LinkState>()
+            .lock()
+            .map(|l| l.briefs_out.iter().take(1).cloned().collect())
+            .unwrap_or_default();
+        let have = link::brief_read(&dir, &card).map(|b| b.version).unwrap_or_default();
+        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending });
+        let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
+        let _ = link::write(&dir, &cfg);
+        match r {
+            Ok(rep) => {
+                pause = 5;
+                if let Ok(mut l) = app.state::<LinkState>().lock() {
+                    let n = outbox.len().min(l.outbox.len());
+                    l.outbox.drain(..n);
+                    let n = sending.len().min(l.briefs_out.len());
+                    l.briefs_out.drain(..n);
+                    for x in &rep.said {
+                        l.recent.insert(0, serde_json::json!({ "title": "Brief suggestion", "ok": x.ok, "text": x.text.chars().take(300).collect::<String>(), "at": link::now() }));
+                        l.recent.truncate(10);
+                    }
+                }
+                // The open Mission's brief: kept when the web sent its text (a new version, or none any more).
+                if let Some(b) = rep.brief.as_ref() {
+                    if !card.is_empty()
+                        && b.mission.eq_ignore_ascii_case(&info.mission)
+                        && (b.body.is_some() || b.version.is_empty())
+                    {
+                        let _ = link::brief_write(&dir, &card, b);
+                    }
+                }
+                say(true, "");
+                if !rep.linked {
+                    if let Ok(mut v) = app.state::<VaultState>().lock() {
+                        let _ = v.drop_made(link::KEY_NAME);
+                    }
+                    link::remove(&dir);
+                    say(
+                        false,
+                        "The web Admin unlinked this device. Pair it again with a new code to link it back.",
+                    );
+                    continue;
+                }
+                for j in rep.jobs {
+                    let a2 = app.clone();
+                    let j2 = j.clone();
+                    let done = tauri::async_runtime::spawn_blocking(move || link_job(&a2, &j2))
+                        .await
+                        .unwrap_or_else(|e| link::Done {
+                            job: j.id.clone(),
+                            ok: false,
+                            text: format!("the job stopped: {e}"),
+                        });
+                    if let Ok(mut l) = app.state::<LinkState>().lock() {
+                        l.recent.insert(0, serde_json::json!({ "title": if j.title.is_empty() { j.action.clone() } else { j.title.clone() }, "ok": done.ok, "text": done.text.lines().next().unwrap_or(""), "at": link::now() }));
+                        l.recent.truncate(10);
+                        l.outbox.push(done);
+                    }
+                }
+            }
+            Err(e) => {
+                say(false, &e);
+                tokio_sleep(pause).await;
+                pause = (pause * 2).min(60);
+            }
+        }
+    }
+}
