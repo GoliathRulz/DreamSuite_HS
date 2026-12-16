@@ -83,5 +83,9 @@
     location.replace('/web/start.html');
   });
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('account'));
+  $('walks-again').addEventListener('click', () => {
+    if (window.WebSam) window.WebSam.walksAgain();
+    $('walks-again-say').textContent = 'Done: every page shows its big tour button again.';
+  });
   S.who.then(load).catch((x) => S.err(String(x)));
 })();

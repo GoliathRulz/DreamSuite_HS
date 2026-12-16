@@ -4,6 +4,11 @@
 // every spot is on its page and every line has its clip.
 // Flow: web/public/websam.js reads window.DS_WEB_TOURS[page] when the person presses "Walk me through this page".
 // Works with: web/public/websam.js (the player), web/public/*.html (the spots), tools/samantha-voice.mjs.
+// The last stop of every walk: the big button has just become the small play button, and she shows where it is.
+window.DS_WEB_TOUR_END = {
+  sam: 'If you want to see this page tour again, just press the play button, here.',
+  bot: 'Small button, same tour.',
+};
 window.DS_WEB_TOURS = {
   home: {
     title: 'Home',

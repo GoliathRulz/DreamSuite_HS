@@ -66,7 +66,9 @@ const TOUR_LINES = Object.values(toursBox.window.DS_TOURS || {}).flatMap((t) => 
 // way.
 const webBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'webtours.js'), 'utf8'), webBox);
-const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {}).flatMap((t) => t.stops.map((s) => s.sam));
+const WEB_TOUR_LINES = Object.values(webBox.window.DS_WEB_TOURS || {})
+  .flatMap((t) => t.stops.map((s) => s.sam))
+  .concat(webBox.window.DS_WEB_TOUR_END ? [webBox.window.DS_WEB_TOUR_END.sam] : []);
 // Her Show me walk on every screen of the app (ui/walks.js, played by ui/demo.js): recorded the same way.
 const walksBox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ui', 'walks.js'), 'utf8'), walksBox);

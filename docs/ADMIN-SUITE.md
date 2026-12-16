@@ -155,7 +155,9 @@ send a test email. The device checks the name against its own list again.
   `ui/help.html`, the Admin suite's own sections first, the full manual and training course included, from 1.4.1) with
   the offline Avalon search, in her recorded voice (Kokoro af_heart, 0.94, recorded ahead by `tools/samantha-voice.mjs`;
   no speech runs on the server or in the browser). "Walk me through this page" plays `ui/webtours.js`: each stop rings a
-  part of the page. The first time a page opens she offers its walk (Show me, Not now, Stop offering); Help's Show me
+  part of the page. Once a page's walk has been taken (or stopped), its big button becomes a small play button at the
+  top right of the page's header, and her last stop points to it; Account, Show the big tour buttons again, brings them
+  back (kept in that browser). The first time a page opens she offers its walk (Show me, Not now, Stop offering); Help's Show me
   opens a page with its walk (`?walk=1`). Help's Play lesson reads a section's steps, three sentences a stop. On every screen she is her 2D art;
   her 3D model stands beside the PC app's Logic map in a headset only.
 - **The robot** (`ui/robot.js`): sits in Versions (thumbs up when all match, wrench when one is behind), drops in when a
