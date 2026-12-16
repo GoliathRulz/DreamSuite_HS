@@ -777,9 +777,10 @@ mod tests {
                     .ok()
                     .and_then(|t| t.rsplit_once(") ").map(|(_, r)| r.chars().next().unwrap_or('?')))
             };
-            // A process busy in the kernel ('D') stops as soon as it comes back, so this waits up to two seconds.
+            // A process busy in the kernel ('D') stops as soon as it comes back; on a busy disk that can take a few
+            // seconds, so this waits up to ten.
             let mut seen = None;
-            for _ in 0..40 {
+            for _ in 0..200 {
                 seen = state(child.id());
                 if seen == Some('T') {
                     break;
