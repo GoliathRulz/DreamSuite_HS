@@ -872,3 +872,44 @@ fn home_view_with_no_runs_has_no_focus() {
     assert_eq!(d["pages"], serde_json::json!(1));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The Section 508 switch goes through the kit: on writes the config, script and suite once, view reads a run, off
+/// keeps the files, and an unknown action or a badge without a passing run is refused.
+#[test]
+fn section_508_switch_runs_through_the_kit() {
+    let node = match std::process::Command::new("node").arg("--version").output() {
+        Ok(o) if o.status.success() => PathBuf::from("node"),
+        _ => return,
+    };
+    let kit = Path::new(crate::SRC_TAURI).join("..").join("kit");
+    let root = std::env::temp_dir().join(format!("ds-s508-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let ws = Workspace::open(&root).unwrap();
+    let target = ws.project().unwrap();
+    std::fs::create_dir_all(target.join("harness").join("section508")).unwrap();
+    std::fs::create_dir_all(target.join("public")).unwrap();
+    std::fs::write(target.join("harness").join("section508").join("s508-run.mjs"), "").unwrap();
+    std::fs::write(
+        target.join("public").join("index.html"),
+        "<!doctype html><title>x</title>",
+    )
+    .unwrap();
+    std::fs::write(target.join("harness.config.json"), r#"{"project":"T","suites":[]}"#).unwrap();
+    std::fs::write(target.join("package.json"), r#"{"name":"t"}"#).unwrap();
+    assert!(s508(&node, &kit, &ws, "rm", "", "").is_err());
+    let first = s508(&node, &kit, &ws, "on", "", "").unwrap();
+    assert_eq!(first["ok"], true, "{first}");
+    assert_eq!(first["done"].as_array().map(|a| a.len()), Some(4), "{first}");
+    let again = s508(&node, &kit, &ws, "on", "", "").unwrap();
+    assert_eq!(again["done"].as_array().map(|a| a.len()), Some(0), "{again}");
+    let v = s508(&node, &kit, &ws, "view", "", "").unwrap();
+    assert_eq!(v["on"], true);
+    assert!(v["run"].is_null());
+    let b = s508(&node, &kit, &ws, "badge", "1", "").unwrap();
+    assert_eq!(b["ok"], false);
+    let off = s508(&node, &kit, &ws, "off", "", "").unwrap();
+    assert_eq!(off["ok"], true);
+    assert!(target.join("section508.config.mjs").exists());
+    assert_eq!(s508(&node, &kit, &ws, "state", "", "").unwrap()["on"], false);
+    let _ = std::fs::remove_dir_all(&root);
+}

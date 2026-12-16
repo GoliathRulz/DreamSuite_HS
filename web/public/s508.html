@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- s508.html - the Admin suite's Section 508 reports: every gate run linked PCs sent for the Missions this person sees, each kept exactly as sent and checked by its own SHA-256; one report open at a time with its findings, the manual list (who ticked each item and when) and, for a run that passed with every item ticked, the badge gallery. The open report prints on its own.
+     Flow: s508.js asks web_s508_list, then web_s508_report for the one opened and web_s508_badge for a badge; Print calls window.print().
+     Works with: web/public/s508.js, s508.css, shell.js, websam.js, admin.css, web/server/lib/s508.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/s508.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/narrate.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/s508.js" defer></script>
+  <title>DreamSuite Admin suite: Section 508</title>
+</head>
+<body data-page="s508">
+  <main class="page s5" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Section 508</h1>
+      <p>Every Section 508 gate run your linked PCs sent: what passed, what to fix, who checked the manual list, and badges for a run that earned one. Tested against WCAG 2.0 Level A and AA, never certified.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="s5-runs-p" aria-labelledby="s5-runs-t">
+      <h2 id="s5-runs-t">Runs</h2>
+      <form class="inline" id="s5-filter"><label>Mission<select id="s5-mission"><option value="">Every Mission</option></select></label></form>
+      <div class="table-wrap"><table class="s5-runs">
+        <caption class="sr">Section 508 runs, newest first</caption>
+        <thead><tr><th scope="col">Mission</th><th scope="col">Build</th><th scope="col">Result</th><th scope="col">Run</th><th scope="col">Manual list</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
+        <tbody id="s5-rows"></tbody>
+      </table></div>
+      <p class="empty" id="s5-none" hidden>No Section 508 runs yet. On a linked PC, turn on Section 508 for a Mission and run its checks: the run arrives with the next sync.</p>
+    </section>
+    <section class="panel s5-report" id="s5-report" aria-labelledby="s5-r-t" hidden>
+      <h2 id="s5-r-t">Report</h2>
+      <p class="s5-head" id="s5-head"></p>
+      <p class="hint" id="s5-trust"></p>
+      <ul class="tiles" id="s5-tiles"></ul>
+      <p class="row"><button type="button" class="ghost" id="s5-print">Print or save as PDF</button></p>
+      <h3>Findings</h3>
+      <div class="table-wrap" id="s5-find-wrap"><table class="s5-find">
+        <caption class="sr">Findings of this run</caption>
+        <thead><tr><th scope="col">Tier</th><th scope="col">Screen</th><th scope="col">Rule</th><th scope="col">What</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead>
+        <tbody id="s5-find"></tbody>
+      </table></div>
+      <p class="empty" id="s5-clean" hidden>No findings on the screens this run checked.</p>
+      <h3>The manual list</h3>
+      <ol class="s5-manual" id="s5-manual"></ol>
+      <h3>What a pass means</h3>
+      <p class="hint">A pass means no automated finding on the screens listed, at a desktop and a phone size. Only a person can finish the manual list. Screens not listed were not tested.</p>
+      <h3>Badges</h3>
+      <p class="hint" id="s5-badge-why"></p>
+      <div class="s5-gallery" id="s5-gallery"></div>
+    </section>
+  </main>
+</body>
+</html>

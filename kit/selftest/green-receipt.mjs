@@ -39,7 +39,9 @@ export function greenReceiptSelftest(check) {
   check('receipt: an expired acceptance accepts nothing', !expired.green);
   check('receipt: acceptedFor lists what does not count and why', acceptedFor(accepted, 'cloud', '2026-12-07').not.length === 1);
   const flaky = judgeReceipt({ ...base, flaky: ['check:a'], runs: [run()] });
-  check('receipt: a flaky suite with no pass under load is RED', !flaky.green && /--stress/.test(flaky.reds[0]));
+  check('receipt: a flaky suite with no pass under load is RED', !flaky.green && /stress pass of the flaky suites/.test(flaky.reds[0]) && /named suites keeps nothing/.test(flaky.reds[0]));
+  const how = judgeReceipt({ ...base, flaky: ['check:a'], runs: [run()], stressHow: 'npm run harness:check -- --flaky' });
+  check('receipt: the red line names the project\'s own stress command, the one that keeps unchanged passes', /run npm run harness:check -- --flaky \(it keeps/.test(how.reds[0]));
   check('receipt: a flaky suite that passed under --stress on this tree is GREEN', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ ref: 's', stress: 3, suites: [{ s: 'check:a', r: 'pass' }] }), run()] }).green);
   check('receipt: a later --stress run of named suites adds evidence and does not replace the preflight', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run(), run({ ref: 's', stress: 3, why: 'the named suites', scope: { mode: 'named' }, suites: [{ s: 'check:a', r: 'pass' }] })] }).green);
   check('receipt: a --stress run that kept the suite (a pass under the same load, every read file unchanged) is GREEN (P-36)', judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ ref: 's', stress: 3, suites: [{ s: 'check:a', r: 'kept' }] }), run()] }).green);

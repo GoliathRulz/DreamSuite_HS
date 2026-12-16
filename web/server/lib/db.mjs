@@ -475,6 +475,34 @@ const MIGRATIONS = [
   // 10 (1.9.0): post-quantum device keys. Each linked device's ML-DSA-65 (FIPS 204) public key, beside its Ed25519
   // key; once a device has one, every call it makes must carry both signatures (lib/link.mjs).
   `ALTER TABLE devices ADD COLUMN pqkey text;`,
+  // 11 (1.11.0): Section 508 reports. Each gate run a linked PC sends, kept exactly as sent (its text, so its hash can
+  // be checked again at any time) and never changed: the trigger refuses UPDATE. Ticks of the manual list are kept as
+  // first recorded. Each Mission keeps its newest runs (lib/s508.mjs REPORTS_KEPT).
+  `CREATE TABLE s508_reports (
+     id bigserial PRIMARY KEY,
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     run_id text NOT NULL CHECK (run_id ~ '^[0-9]{14}-[0-9a-f]{6}$'),
+     sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+     verdict text NOT NULL CHECK (verdict IN ('pass', 'fail')),
+     build text NOT NULL CHECK (length(build) <= 80),
+     started timestamptz NOT NULL,
+     body text NOT NULL CHECK (octet_length(body) <= 163840),
+     device_name text NOT NULL CHECK (length(device_name) <= 80),
+     received timestamptz NOT NULL DEFAULT now(),
+     UNIQUE (mission, run_id)
+   );
+   CREATE INDEX s508_reports_newest ON s508_reports (mission, started DESC);
+   CREATE FUNCTION s508_reports_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
+     BEGIN RAISE EXCEPTION 'a Section 508 report is never changed'; END $$;
+   CREATE TRIGGER s508_reports_frozen BEFORE UPDATE ON s508_reports
+     FOR EACH ROW EXECUTE FUNCTION s508_reports_frozen();
+   CREATE TABLE s508_ticks (
+     report bigint NOT NULL REFERENCES s508_reports (id) ON DELETE CASCADE,
+     item integer NOT NULL CHECK (item BETWEEN 1 AND 7),
+     by_name text NOT NULL CHECK (length(by_name) BETWEEN 1 AND 80),
+     at timestamptz NOT NULL,
+     PRIMARY KEY (report, item)
+   );`,
 ];
 
 let pool = null;

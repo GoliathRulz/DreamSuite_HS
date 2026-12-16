@@ -1,0 +1,75 @@
+/* s508.css - the Section 508 reports page (s508.html): the runs table, the open report, its manual list, the badge
+   gallery, and a print layout that keeps only the open report with no menus and no split table rows.
+   Works with: web/public/s508.html, s508.js, admin.css. */
+.s5 .s5-runs td,
+.s5 .s5-find td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.s5 [data-verdict='pass'] {
+  color: var(--good);
+}
+.s5 [data-verdict='fail'] {
+  color: var(--bad);
+}
+.s5 .s5-manual li {
+  margin: 0.4rem 0;
+}
+.s5 .s5-manual .who {
+  display: block;
+  opacity: 0.85;
+  font-size: 0.92em;
+}
+.s5 .s5-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.s5 .s5-gallery figure {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.s5 .s5-gallery img {
+  max-width: 100%;
+  height: auto;
+}
+@media print {
+  .s5 .banner,
+  .s5 #s5-runs-p,
+  .s5 #s5-print,
+  .s5 .s5-gallery button {
+    display: none !important;
+  }
+  .s5 .s5-report {
+    display: block !important;
+  }
+  .s5 tr {
+    break-inside: avoid;
+  }
+  .s5 [data-verdict='pass'] {
+    color: #0b6b3a;
+  }
+  .s5 [data-verdict='fail'] {
+    color: #a3112e;
+  }
+}
+.s5 .tiles {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.s5 .tiles li {
+  border: 1px solid rgba(159, 140, 255, 0.35);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.s5 .tiles b {
+  display: block;
+  font-size: 26px;
+}

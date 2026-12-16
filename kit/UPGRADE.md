@@ -4,6 +4,19 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.23.0: the Section 508 fix loop, badges, add-ons and switch
+
+Replace `harness/` as usual. Nothing changes unless the Section 508 gate is on. With it on, a run also writes
+`loop.json`; `s508-loop.mjs`, `s508-lint.mjs`, `s508-badge.mjs`, `s508-switch.mjs` and `addons/` are new and only run
+when called (`harness/section508/README.md`). Roll back by replacing `harness/section508/` with the 2.22.0 copy.
+
+## Version 2.22.0: the Section 508 gate (optional)
+
+Replace `harness/` as usual. Nothing changes until you turn it on: `harness/section508/` is new and nothing else reads
+it. To use it, `npm i -D playwright axe-core`, run its selftest, copy `section508.config.example.mjs` to
+`section508.config.mjs` (or add a `section508` block to `adaptive.config.mjs`) and add the `check:508` suite
+(`harness/section508/README.md`). Roll back by removing the suite.
+
 ## Version 2.19.0: the Reactor's hard stops
 
 Replace `harness/` as usual. Nothing changes until you name a row: `reactor.mjs shadow --enforce <row id>` makes that

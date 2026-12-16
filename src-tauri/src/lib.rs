@@ -66,6 +66,7 @@ mod commands {
     pub mod mission_care;
     pub mod pq;
     pub mod releases_runner;
+    pub mod s508;
     pub mod safety;
     pub mod vault_setup;
     pub mod voice_comms;
@@ -78,6 +79,7 @@ use commands::mission_bay::*;
 use commands::mission_care::*;
 use commands::pq::*;
 use commands::releases_runner::*;
+use commands::s508::*;
 use commands::safety::*;
 use commands::vault_setup::*;
 use commands::voice_comms::*;
@@ -975,6 +977,10 @@ pub fn run() {
             weather_now,
             devices_view,
             devices_shot,
+            s508_view,
+            s508_switch,
+            s508_tick,
+            s508_badge,
             playtest_view,
             playtest_run,
             playtest_shot,
@@ -992,6 +998,7 @@ pub fn run() {
             security_view,
             app_update_install,
             update_before_setup,
+            update_before_setup_skip,
             rust_status,
             rust_install,
             rust_update,

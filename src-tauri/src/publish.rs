@@ -311,7 +311,7 @@ pub fn licence(repo: &Path, sha: &str) -> Result<String, String> {
         })
         .collect();
     if top.is_empty() {
-        return Err("held: the Mission has no LICENSE file at the top. A public release needs an open source licence (SignPath Foundation needs an OSI approved one): add one, for example Apache 2.0 or MIT, prove it in private, then publish.".into());
+        return Err("held: the Mission has no LICENSE file at the top. A public release needs an OSI approved open source licence: add one, for example Apache 2.0 or MIT, prove it in private, then publish.".into());
     }
     for (p, t) in read_blobs(repo, &top)? {
         if let Some(l) = licence_of(&t) {

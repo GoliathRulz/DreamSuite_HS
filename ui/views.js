@@ -132,6 +132,12 @@ window.DS_VIEWS = {
     'dawn',
     'Red means something blocks people on that device. Press a picture to see it full size.',
   ],
+  s508: [
+    'Section 508',
+    'Your Mission checked against Section 508 (WCAG 2.0 A and AA): the latest run, what to fix, the manual list and badges.',
+    'sea',
+    'Turn it on for this Mission, run your checks, then tick the manual list after a person has checked each item.',
+  ],
   vr: [
     'VR test yard',
     'Every VR check the kit plays on its stand-in Meta Quest 3 and Apple Vision Pro, and your VR runs.',

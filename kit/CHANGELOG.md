@@ -7,6 +7,179 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.24.0, 2026-12-16
+
+Files: sha256 ceeaef0e611c47624b5c92d834bd0f5d693c1810ce5b891f2be513f51c89dc06
+
+What changed:
+- New rule T-41 and `bin/sim-fingerprint.mjs`: a game's rules replay from a seed and a tape, and a change meant to keep
+  play keeps its fingerprint.
+  - `PAGE_DETERMINISM` is a page script to put before any game file. It seeds Math.random from `?seed=N` and makes
+    Date.now and performance.now a clock that moves only by `window.__harnessSim.advance(ms)`. An engine that times
+    tweens by Date.now then runs on the step clock too.
+  - `tape(seed)` records moves with their step and keeps the newest under a size cap.
+  - `replay(tape, rules)` plays a tape on the rules alone and gives the step and stack where they broke, or says they
+    ran clean (look at the drawing). A tape that dropped its first moves says it cannot be replayed.
+  - `fingerprint()` folds the deciding state into an FNV-1a digest.
+  - `judgeGoldens(runs, goldens)` passes only when each seed ran twice to the saved digest.
+  - `mulberry32` and `fnv1a` are the parts underneath.
+
+By hand:
+- Nothing to wire. For a game whose rules are welded to its engine, write a headless page with `PAGE_DETERMINISM`,
+  step the engine yourself on a fixed delta, fold the state each second of play, run each seed twice and judge against
+  saved goldens. For a game with pure rules, have its page error report carry `tape(seed).data` and replay it with
+  `replay`.
+
+## 2.23.0, 2026-12-16
+
+Files: sha256 3067e9188e1f29bddf52523b1c54c301cb1bf1341728b3d933a07e545a755324
+
+What changed:
+- The Section 508 gate's later phases. The fix loop (`s508-loop.mjs`): `fix-contract.md` gives the AI the mechanical
+  fixes and keeps judgment (words, colours, media, two failed fix runs) for a person, `--only-failed` runs again just
+  what failed, a fixed fault proposes a pre-check row a person approves, `s508-lint.mjs` checks approved rows in
+  changed files, and `tick` records the manual list per build with who and when. `s508-badge.mjs` and the `badge`
+  command make one of ten SVG badges only from a passing run whose build has all seven manual items ticked, carrying
+  the run id and SHA-256. `addons/` is the Helpful tier's offline drop-in (text size, high contrast, pause all motion,
+  reading ruler, narration levels), checked by the selftest on the gate itself; the keyboard walk counts a named radio
+  group as one Tab stop, as browsers do. `s508-switch.mjs` turns the gate on or off for a project (off keeps every
+  file), ticks and makes badges, and gives a screen the latest run, fix loop, manual list and badges as JSON, never
+  running the project's code; each run also writes `loop.json`. Still off until a project turns it on.
+
+By hand:
+- Nothing (`UPGRADE.md`, version 2.23.0).
+
+## 2.22.0, 2026-12-16
+
+Files: sha256 b4fac42964c459da03aa6e616f459b69359be14e63a9046111e2dc1bf8390eb0
+
+What changed:
+- New optional part `section508/`, the Section 508 gate: `RULES.md` (Required, Optional and Helpful tiers, each rule
+  with its WCAG success criterion, the honest limits and the manual list), `s508-run.mjs` (every listed screen at a
+  desktop and a phone size: axe-core with the WCAG 2.0 A and AA tags, a Tab walk for reach, traps and visible focus,
+  motion past 5 seconds under reduced motion, captions on video; 2.1 and 2.2 rules, reflow at 320 px and reduced
+  motion when asked for), `s508-report.mjs` (`report.html` for screen and print, `report.md` as a fix list,
+  `acr-draft.md` in VPAT 2.5 508 edition terms, every run with a run id and a SHA-256 of its findings), a selftest of
+  planted faults and a clean page, and the device walk's `browser-guard.mjs`. Off until a project turns it on. It
+  says "tested against", never "certified".
+
+By hand:
+- Nothing unless you turn it on (`UPGRADE.md`, version 2.22.0; `harness/section508/README.md`).
+
+## 2.21.2, 2026-12-16
+
+Files: sha256 f4091329d283a426e2eb51352dace86f1fefcdc5c6ef94e0ea2fde9654840f1d
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit 3eee044 (2.18.0 took them at ba8bc3b): 1035 rules kept, 61
+  left out because they name this project's own characters or places. New among them: the core rule that base bodies
+  wear swimwear, a bikini for females and swim trunks for males (L1172); a base body fitted to the art before its
+  clothes (L1180); worn pieces and the skin under them (L1166 to L1168, L1181, L1183, L1184); a fitted limb's direction
+  (L1182); a hole a pose shows (L1171); thinned faces and Phone cuts (L1169, L1170); slider values (L1165).
+  `amazing3d/rules.json`, `amazing3d/source.json`, `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js`
+  are rebuilt; the moves stay where they were.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.21.2).
+
+## 2.21.1, 2026-12-16
+
+Files: sha256 3fecc8bd23942fa24324b22c6d3fefef2b31c44a699bb24638bdeafb1878d98a
+
+What changed:
+- `bin/green-receipt.mjs` (P-36): the red line for a flaky suite with no pass under load names the project's stress
+  command, given as `--stress-how "<command>"` (or `stressHow` to `judgeReceipt`), and says that it keeps a pass under
+  the same load when nothing the suite read changed, while a run of named suites keeps nothing. It said only "run the
+  preflight for it with --stress", and a carrier ran a named stress run of nine suites twice, 42 minutes each, when the
+  keeping stress pass would have kept six of them in seconds after a three-file commit.
+
+By hand:
+- Pass `--stress-how` with your project's command for the flaky stress pass where you call the receipt.
+
+## 2.21.0, 2026-12-16
+
+Files: sha256 c74a29a06e3e01a5219238565d42c020e49e106585a526d6d5bfe8705c46033f
+
+What changed:
+- T-1 grows: `bin/game-time-wait.mjs` is new. `waitGameTime(read, { budgetMs, wallCapMs, stallMs, until })` waits in
+  a live game's own time and returns `{ ended, gameMs, frames, wallMs, fps, words }`. It ends `done` when `until`
+  sees the state, `budget` when the game's time ran out, `wall` when the wall cap ran out (4x the budget unless set)
+  and `stall` when the game's clock stood still (30 s unless set). A reading that throws counts as no progress and is
+  named. A clock that steps back (a scene restart) carries on. `PAGE_CLOCK` (or `pageClock(stepCapMs)`) is a page
+  script that keeps such a clock from drawn frames, each step capped like an engine's, for a game with no clock of its
+  own to read. Three checks of one project failed only under load for the want of it, in four fixes: a wave budget in wall seconds,
+  a battle report read before the battle ended, and a fixed wait for an animation.
+- `bin/fixed-wait-scan.mjs` also names a fixed sleep a branch adds next to an animation: a call that starts one
+  (`.animate(`, `tweens.add(`, `clipAction(`, `playAnim`) or the word in the lines or the comment around the sleep.
+  Still the branch's diff only; old sleeps are left to their own fixes.
+
+By hand:
+- Nothing to wire: `fixed-wait-scan` is already in your pre-label chain (2.13.0). A check that waits for a game moves
+  onto `waitGameTime` when it is next fixed; give it the engine's own scene time when the game has one.
+
+## 2.20.1, 2026-12-16
+
+Files: sha256 28bd068a5027bc8c3b955ad61568efb10fa7885d6092e409e61e1645900b9e6a
+
+What changed:
+- Core rule for art requests (the owner, 2026-12-15): the Amazing3D clothes-off (base body) prompts now ask for swimwear, a plain, modest sporty
+  bikini for a female character and plain swim trunks for a male one, in `amazing3d/studio/viewset.js`,
+  `amazing3d/STUDIO-GUIDE.md` and the help pack. A clothed side view the image model refused every time came back
+  first try as a swimwear base body (Rig Kit L1172).
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.20.1).
+
+## 2.20.0, 2026-12-16
+
+Files: sha256 9b494128963ab48bdc900398004d6dfe6f3615d0a96e8575c96631fd20a6e89c
+
+What changed:
+- R-16 grows: the host's memory is acted on while jobs run, not only checked when a run starts. `bin/mem-act.mjs` is
+  new:
+  - `memoryLevel` and `planActions` decide each reading's steps. At `alert` (85%) the guests' clean page cache is
+    dropped, at most once every 5 minutes. At `pause` (90%) the lowest-priority registered job is paused with its whole
+    group. At `stop` (95%) a paused job is ended first, then the lowest running one, then a stress run, last and
+    gracefully. Under `resume` (80%) one paused job goes on per reading.
+  - `GUEST_JOBS` is the guest's side, run as root: `list`, `drop`, `pause`, `stop`, `resume`. It acts only on a pid
+    whose registration still holds: the same start time, a file owned by the process's own user, never root.
+  - `registerJob` writes the registration.
+- `bin/mem-cap.mjs --pause-ok [--prio 0-8] [--name]` registers the job, runs it in a process group of its own, and
+  passes Ctrl+C and SIGTERM on to that group.
+
+By hand:
+- Have the host's watcher call `planActions` on each reading and run the verbs it returns in each running guest,
+  as root, with the script on stdin. Then start long non-check jobs with `mem-cap --pause-ok`. A gate job never
+  registers. `HARNESS_HOST_ACT=0` is the rollback, if your watcher honours it.
+
+## 2.19.3, 2026-12-16
+
+Files: sha256 288cb0431ca6d330adf10a4bdce2075ce80737103ac4442e5ed1786446346ef1
+
+What changed:
+- The launcher watchdog (`bin/browser-guard.mjs`, `adaptive/browser-guard.mjs`, T-32) waits 2 s after its launcher is
+  gone, then stops only what still lives. Before, it judged its last one-second snapshot at once. A helper that ends
+  as its browser closes was then stopped and written down as an orphan, and the suite went red although every check
+  in it passed. Seen once: the two `cat` lines of Chrome's own `google-chrome` wrapper script, 20 ms after the
+  launcher exited. A browser left running is still stopped and still fails the suite. `guardLauncher({ grace })` sets
+  the wait.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.19.3). A project that keeps its own copy of the guard
+  copies the new file over it, byte for byte.
+
+## 2.19.2, 2026-12-15
+
+Files: sha256 75b8dc429869aeda557cc16113f7817b2d26d4c3e3efe14f6d1a317e88477ddb
+
+What changed:
+- `vr/chrome.mjs` starts Chrome with `--disable-component-update`. Without it, each browser a check starts called
+  Google's component updater (redirector.gvt1.com), which a locked-down network refuses and logs, and which no check
+  needs.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.19.2).
+
 ## 2.19.1, 2026-12-15
 
 Files: sha256 141b5787fa704a7b3243d7ce63b11a016453de596357072f952ae594498c2f8e

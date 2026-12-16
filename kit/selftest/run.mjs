@@ -788,6 +788,75 @@ try {
     const doc = FW.findWaits(FW.parseDiff(hunk('docs/HOW.md', ['+' + RS, '+' + SL])));
     ok(addedAfter.length === 1 && navAdded.length === 1 && !old.length && !far.length && !doc.length && /rule T-1/.test(FW.words(addedAfter)) && /No fixed sleep/.test(FW.words([])),
       'a fixed sleep added after a resize, or a navigation added before one, is named; one already there, one past three lines and a doc are not');
+    const AN = 'scene.tweens.ad' + 'd({ targets: egg });', CM = '// let the reveal anim' + 'ation finish';
+    const animCall = FW.findWaits(FW.parseDiff(hunk('tools/check-e.mjs', [' ' + AN, '+' + SL])));
+    const animWord = FW.findWaits(FW.parseDiff(hunk('tools/check-f.mjs', ['+' + CM, '+' + SL])));
+    const animOld = FW.findWaits(FW.parseDiff(hunk('tools/check-g.mjs', ['+' + AN, ' ' + SL])));
+    ok(animCall.length === 1 && animCall[0].anim && animWord.length === 1 && !animOld.length && /game's own time/.test(FW.words(animCall)),
+      'a fixed sleep added next to an animation (a call or the word) is named; an old sleep is left to its own fix');
+    // T-1: a wait in a game's own time ends on its state, its budget, its wall cap or a clock that stood still
+    const GT = await import('../bin/game-time-wait.mjs');
+    const fake = (steps) => { let t = 0, i = 0; return { now: () => t, sleep: async (ms) => { t += ms; }, read: async () => { const s = steps(i++, t); if (s instanceof Error) throw s; return s; } }; };
+    const quick = fake((i) => ({ gameMs: i * 250, frame: i, waves: Math.floor(i / 8) }));
+    const done = await GT.waitGameTime(quick.read, { budgetMs: 60000, until: (s) => s.waves >= 3, now: quick.now, sleep: quick.sleep });
+    const slow = fake((i) => ({ gameMs: i * 25, frame: i }));       // a loaded machine: a tenth of the wall's speed
+    const slowR = await GT.waitGameTime(slow.read, { budgetMs: 2000, wallCapMs: 60000, now: slow.now, sleep: slow.sleep });
+    const capped = fake((i) => ({ gameMs: i * 25 }));
+    const capR = await GT.waitGameTime(capped.read, { budgetMs: 60000, wallCapMs: 10000, now: capped.now, sleep: capped.sleep });
+    const stuck = fake((i) => (i < 4 ? { gameMs: i * 250 } : new Error('Target closed')));
+    const stuckR = await GT.waitGameTime(stuck.read, { budgetMs: 60000, stallMs: 5000, now: stuck.now, sleep: stuck.sleep });
+    const back = fake((i) => ({ gameMs: i < 4 ? 1000 + i * 250 : (i - 4) * 250 }));
+    const backR = await GT.waitGameTime(back.read, { budgetMs: 2000, now: back.now, sleep: back.sleep });
+    ok(done.ended === 'done' && done.last.waves === 3 && slowR.ended === 'budget' && slowR.wallMs >= 19000 && capR.ended === 'wall' &&
+      stuckR.ended === 'stall' && /Target closed/.test(stuckR.words) && backR.ended === 'budget' && backR.wallMs < 3000 && /stood still/.test(stuckR.words),
+      'a game-time wait ends on its state; a slow game gets its whole game budget; the wall cap and a still clock end it; a restarted clock carries on');
+    ok(/requestAnimationFrame/.test(GT.PAGE_CLOCK) && /Math\.min\(200,/.test(GT.PAGE_CLOCK) && /Math\.min\(50,/.test(GT.pageClock(50)),
+      'the page clock caps each frame\'s step like an engine');
+    let threw = false; try { await GT.waitGameTime(async () => 0, {}); } catch { threw = true; }
+    ok(threw, 'a game-time wait with no budget is refused');
+    // T-41: a game's rules replay from a seed and a tape; a change meant to keep play keeps its fingerprint
+    const SF = await import('../bin/sim-fingerprint.mjs');
+    const r1 = SF.mulberry32(7), r2 = SF.mulberry32(7), r3 = SF.mulberry32(8);
+    const seq = (r) => [r(), r(), r()].join(',');
+    ok(seq(r1) === seq(r2) && seq(SF.mulberry32(7)) !== seq(r3) && SF.fnv1a('a') === 0xe40c292c,
+      'the seeded draw repeats for one seed and differs for another; FNV-1a is the standard one');
+    // a tiny game: a counter that moves by the player's adds, and breaks when it reaches 13
+    const rules = (breakAt) => ({
+      start: (seed) => ({ seed, step: 0, n: 0, rnd: SF.mulberry32(seed) }),
+      move: (s, m) => { s.n += m; },
+      step: (s) => { s.step++; s.n += s.rnd() < 0.5 ? 0 : 1; if (breakAt > 0 && s.n >= breakAt) throw new Error('n hit ' + breakAt); return s.step >= 50; },
+      at: (s) => s.step,
+    });
+    const tp = SF.tape(3);
+    tp.add(2, 4); tp.add(9, 5);
+    const clean = SF.replay(tp, rules(-1));
+    const broke = SF.replay(tp, rules(9));
+    const upTo = SF.replay(tp, rules(-1), { until: 5 });
+    const small = SF.tape(1, { maxChars: 60 });
+    for (let i = 0; i < 20; i++) small.add(i, i);
+    const cut = SF.replay(small, rules(-1));
+    ok(clean.ran && clean.ended && clean.played === 2 && /look at the drawing/.test(clean.line) && broke.ran && /rules broke at step/.test(broke.line) && /n hit 9/.test(broke.error) &&
+      !upTo.ended && upTo.at === 5 && upTo.played === 1 && !cut.ran && small.data.dropped > 0 && /cannot be replayed from the seed/.test(cut.line),
+      'a tape replays on the rules alone: clean says look at the drawing, a break gives its step and stack, it stops where the page was, and a cut tape says it cannot replay');
+    const play = (seed) => { const f = SF.fingerprint(), s = rules(-1).start(seed); for (let i = 0; i < 30; i++) { rules(-1).step(s); if (i % 10 === 9) f.line('t' + s.step + ' n' + s.n); } return f.digest(); };
+    const g7 = play(7);
+    const ok7 = SF.judgeGoldens([{ seed: 7, digests: [play(7), play(7)] }], { 7: g7 });
+    const flaky = SF.judgeGoldens([{ seed: 7, digests: [g7, 'deadbeef:3'] }], { 7: g7 });
+    const moved = SF.judgeGoldens([{ seed: 8, digests: [play(8), play(8)] }], { 8: g7 });
+    const none = SF.judgeGoldens([{ seed: 9, digests: [play(9), play(9)] }], {});
+    ok(/^[0-9a-f]{8}:3$/.test(g7) && ok7.pass && !flaky.pass && /not deterministic/.test(flaky.lines[0]) && !moved.pass && /changed play/.test(moved.lines[0]) &&
+      !none.pass && /only with the reason/.test(none.lines[0]) && !SF.judgeGoldens([], {}).pass,
+      'goldens pass only when each seed runs twice to the saved digest; a split run, a moved digest and a missing golden are red');
+    // the page script: a seeded random and a clock that moves only by advance(), the same in any page
+    const page = new Function('window', 'location', 'Math', 'Date', 'performance', SF.PAGE_DETERMINISM + '; return window.__harnessSim;');
+    const fakePage = () => { const M = Object.create(Math), D = { now: () => 123 }, P = { now: () => 456 }, w = { performance: P }; return { w, M, D, P, sim: page(w, { search: '?seed=7' }, M, D, P) }; };
+    const pa = fakePage(), pb = fakePage();
+    const draws = (x) => [x.M.random(), x.M.random()].join(',');
+    const sameDraws = draws(pa) === draws(pb) && draws(fakePage()) === [SF.mulberry32(7)(), (() => { const r = SF.mulberry32(7); r(); return r(); })()].join(',');
+    pa.sim.advance(1000 / 60); pa.sim.advance(1000 / 60);
+    pa.sim.line('a'); pb.sim.line('a');
+    ok(sameDraws && Math.abs(pa.P.now() - 2000 / 60) < 1e-9 && pa.D.now() === 1700000000033 && pb.P.now() === 0 && pa.sim.digest() === pb.sim.digest() && /:1$/.test(pa.sim.digest()),
+      'the page script seeds Math.random from ?seed and moves Date.now and performance.now only by the step');
     const D = await import('../bin/decision-log.mjs');
     const tf = path.join(temp, 'decisions', 'run.tsv');
     D.add(tf, ['merge', 'label #12', 'its precheck passed', 'run 41', '=green'], new Date('2026-11-18T10:00:00Z'));

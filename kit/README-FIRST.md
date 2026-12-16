@@ -44,7 +44,7 @@ Then follow the six steps the installer prints. The full guide, with every scree
 
 | Path | What | On an upgrade |
 |---|---|---|
-| `harness/` | The kit's own files: `adaptive/`, `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `playtest/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `speech/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
+| `harness/` | The kit's own files: `adaptive/`, `section508/`, `admin/`, `ai/`, `amazing3d/`, `bin/`, `char-rig/`, `console/`, `manual/`, `packs/`, `playtest/`, `runner/`, `selftest/`, `setup/`, `start.mjs`, `templates/`, `vr/`, `speech/`, `HARNESS.md`, `AGENT-ROLES.md`, `LESSONS.md`, `REACTOR.md`, `CHANNELS.md`, `INSTALL.md` | Replaced whole: keep your changes elsewhere (your `harness/reactor.json` is kept) |
 | `harness.config.json` | Your settings: the checks in order, the always-run ones, the folders to empty, the production marker | Never overwritten |
 | `.github/workflows/harness.yml` | The gate | Never overwritten: compare with `harness/templates/harness.yml` |
 | `.github/pull_request_template.md` | The task contract, when the repository has none | Never overwritten |
@@ -70,10 +70,11 @@ Nothing else in the repository is touched, and nothing is deleted outside `harne
 | `harness/AGENT-ROLES.md` | The agents in the process: the AI roles (code, QC, art), the advisory model, the duties an agent takes on, the automated workers and the people, with what each may do |
 | `harness/admin/README.md` | The Admin: its tiles (Security, Server health, Page errors, Kit, Accounts, Invite codes, the four inboxes, AI roles), your live site's settings, roles and capabilities, adding your own tile, the Team board and agent keys, where its data is kept, putting it online, the audit log |
 | `harness/runner/RUNNER.md` | A self-hosted runner on a spare machine running Ubuntu Server 24.04: one script, its settings, two runners for one gate |
-| `harness/LESSONS.md` | The 159 rules every agent reads before it builds, in six areas, and the done list |
+| `harness/LESSONS.md` | The 160 rules every agent reads before it builds, in six areas, and the done list |
 | `harness/manual/install.html` | The install and use guide |
 | `harness/manual/design.html` | The design manual: how each part works and why |
 | `harness/adaptive/README.md` | The device size walk: every page as each phone (upright and sideways), tablet, laptop and desktop, measured, photographed and ranked in a report, and how to add it as a suite |
+| `harness/section508/README.md` | The Section 508 gate (optional, off until turned on): every screen tested against WCAG 2.0 A and AA with axe-core and a keyboard walk, a report for screen and print with an ACR draft and the manual list |
 | `harness/vr/README.md` | The VR checks, for a WebXR page: a stand-in Meta Quest 3 and Apple Vision Pro in a headless browser, 36 checks and how to add them as a suite |
 | `harness/speech/README.md` | Speech: offline text to speech for apps and walkthroughs, its licences, where it lives and how it stays safe |
 

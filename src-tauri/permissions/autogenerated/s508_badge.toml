@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-s508-badge"
+description = "Enables the s508_badge command without any pre-configured scope."
+commands.allow = ["s508_badge"]
+
+[[permission]]
+identifier = "deny-s508-badge"
+description = "Denies the s508_badge command without any pre-configured scope."
+commands.deny = ["s508_badge"]

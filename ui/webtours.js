@@ -320,6 +320,27 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  s508: {
+    title: 'Section 508',
+    stops: [
+      {
+        spot: null,
+        sam: 'Section 508 keeps every gate run your linked PCs sent, exactly as sent, so anyone on the Mission can see how its pages did against WCAG 2.0 A and AA.',
+        bot: 'Tested against, never certified.',
+      },
+      {
+        spot: 's5-runs-p',
+        sam: 'Runs lists each run, newest first, with its build, its result and how much of the manual list was ticked. Pick a Mission to see only its runs, then Open one.',
+        bot: '',
+      },
+      {
+        spot: null,
+        sam: 'A report shows whether its hash still matches, what to fix, who ticked each manual item, and badges when the run passed with every item ticked. Print saves it as a PDF.',
+        bot: 'A later failed run puts badges on hold.',
+        last: true,
+      },
+    ],
+  },
   portfolio: {
     title: 'Portfolio',
     stops: [

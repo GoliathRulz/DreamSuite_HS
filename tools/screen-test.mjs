@@ -128,6 +128,50 @@ async function serve(route) {
   });
 }
 
+// A Section 508 view as the kit's switch gives it: a failed run with one finding, half the manual list ticked, one
+// badge out of date, so every part of the screen draws.
+function s508Sample(now) {
+  const at = new Date(now - 3600000).toISOString();
+  return {
+    installed: true,
+    on: true,
+    config: 'adaptive.config.mjs',
+    script: true,
+    pages: 'public',
+    run: {
+      runId: '20261216100000-abc123',
+      sha256: 'f'.repeat(64),
+      verdict: 'fail',
+      build: 'a1b2c3d',
+      started: at,
+      screens: ['start', 'menu-open'],
+      sizes: ['desktop', 'phone'],
+    },
+    counts: { required: 1, optional: 0, helpful: 0, accepted: 1 },
+    findings: [
+      {
+        screen: 'start',
+        size: 'phone',
+        rule: 'S508-SCAN',
+        sc: '1.4.3',
+        tier: 'required',
+        what: 'text with too little contrast',
+        target: '.hint',
+        fix: 'darken the text or lighten its ground to 4.5:1',
+      },
+    ],
+    loop: { forAi: 0, forPerson: 1, fixed: 2, proposed: 1 },
+    manual: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      n,
+      text: 'Manual check ' + n + '.',
+      by: n < 4 ? 'Pat' : '',
+      at: n < 4 ? at : '',
+    })),
+    designs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ n, name: 'Design ' + n, shape: 'wide' })),
+    badges: [{ file: 's508-badge-1.svg', design: 1, run: '20261215100000-def456', stale: true }],
+  };
+}
+
 // The mock Tauri bridge put in the page before its scripts run: console_view answers from the sample data in the
 // full state; every other command is refused, as the app would see with no vault, mission or network.
 function bridge(data) {
@@ -136,7 +180,9 @@ function bridge(data) {
       invoke: (cmd, args) =>
         cmd === 'console_view' && data && data[args && args.section]
           ? Promise.resolve(data[args.section])
-          : Promise.reject('screen test: ' + cmd + ' is not mocked'),
+          : cmd === 's508_view' && data && data.s508
+            ? Promise.resolve(data.s508)
+            : Promise.reject('screen test: ' + cmd + ' is not mocked'),
     },
     event: { listen: () => Promise.resolve(() => {}) },
     window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
@@ -537,7 +583,11 @@ async function main() {
   const o = options(process.argv.slice(2));
   if (o.shots) fs.mkdirSync(o.shots, { recursive: true });
   const { chromium } = playwright();
-  const full = Object.assign(fixtures(Date.now()), { a3d: kitSection('a3d'), vr: kitSection('vr') });
+  const full = Object.assign(fixtures(Date.now()), {
+    a3d: kitSection('a3d'),
+    vr: kitSection('vr'),
+    s508: s508Sample(Date.now()),
+  });
   const browser = await chromium.launch(o.browser ? { channel: o.browser } : {});
   const started = Date.now();
   let faults = [];

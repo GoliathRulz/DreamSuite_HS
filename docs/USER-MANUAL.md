@@ -71,8 +71,13 @@ each step is and why. The list on the left shows which steps are done.
 
 - **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
   the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
-  which restarts on the newest build. A box says what it did. Nothing unsigned installs; with self-patching turned off
-  in Security, this step is skipped. If there is no connection, setup still goes ahead.
+  which restarts on the newest build. The box shows each step as it happens (checking, found, downloading with
+  megabytes and a progress bar, checking the signature, installing) and says at the end what it did, or "You have the
+  newest version". **Skip for now** stops a check or a download, never an install; Updates on Home installs it later.
+  If nothing comes in for 30 seconds the box says so and offers Try again, Skip for now, and the downloads page to
+  install by hand; a download that receives nothing for 60 seconds stops by itself, while a slow one that keeps moving
+  carries on. Nothing unsigned installs; with self-patching turned off in Security, this step is skipped. If there is
+  no connection, setup still goes ahead.
 - **Close for now.** The button at the top right of the popup (or Esc) puts it away. The other screens stay hidden
   until setup is done; **Finish setup** in the top bar brings the popup back, and it opens again at the next start.
 - **Play the demo.** The button beside it, and the one on the Setup screen, start Samantha's demo of every screen on
@@ -180,7 +185,7 @@ version. The **Publish to public** card under Mission Control walks you through 
 repository on GitHub, empty and public (the card's link opens GitHub's form filled in), and let your GitHub token write
 to it. Each time, **Run the checks** shows Passed or Held for: private repository, public repository, proven in private
 (clean main, the same as main on GitHub), full local check (green receipt), open source licence (Apache 2.0, MIT, BSD,
-GPL, LGPL, AGPL, MPL 2.0, ISC or Unlicense, as SignPath Foundation signing needs) and a secrets scan of every file.
+GPL, LGPL, AGPL, MPL 2.0, ISC or Unlicense, so the public release is truly open source) and a secrets scan of every file.
 When all pass, a 2FA Auth Code publishes: the app checks again, backs up, pushes one commit holding that release (the
 private history never leaves) and makes the next major release, v1.0.0, then v2.0.0 and so on. Every push through the
 app also scans the lines it would send for anything key shaped, and holds the push if it finds one.
@@ -1486,6 +1491,24 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 | **Always Watching** (scanned every 6 hours) | Every package the app is built from is checked against OSV, the public vulnerability database, every 6 hours. Only names and versions are sent. There are three scans. The app checks its own files against their fingerprints, asks OSV, the open source vulnerability database run by Google, about every package version it is built from, and searches what your harness writes for anything that looks like a key. A finding names the file, the line and the kind of key, never the key itself. |
 | **Self-Healing** (restarts with care) | If the Admin or Samantha's voice stops, the app starts it again, waiting a little longer each time. Your key vault is never repaired by the app, only reported. A stopped service is started again after 1 second, then 2, then 4, and so on, up to 60 seconds. After five stops in ten minutes the app stops trying and tells you on Security, so a broken service never spins. Every stop and restart goes in a short health log, which never holds a key. |
 | **Strict by Default** (never loosens itself) | The harness only ever makes a check stricter by itself. Loosening a check is always your call. When your harness finds a flaky check, or a problem that slipped past a precheck, it can only make things stricter: a check that let a problem through runs in every precheck for 14 days, and a flaky check is cleared only after 10 clean passes on 3 versions of the code. It never skips, switches off or loosens a check. A change that loosens one is named before its label and needs your go-ahead and a second reviewer. |
+
+## 11b. Section 508: checking your Mission
+
+Section 508 is the US rule that federal technology must be usable by people with disabilities; it points at WCAG 2.0
+Level A and AA. DreamSuite checks a Mission against it with the Harness Kit's Section 508 gate. It says tested
+against, never certified: no tool can certify Section 508.
+
+- **Turn it on:** board the Mission, open **Section 508** under Quality and tick the switch. The app adds the gate to
+  the Mission's checks (the device review's screens when there are some) and never writes over your files. The Mission
+  needs `npm i -D playwright axe-core` and `npx playwright install chromium` once. Off keeps every file and report.
+- **After a run:** the screen shows passed or failed, what to fix, and how many fixes went to your AI and how many wait
+  for a person (`s508-report/fix-contract.md`).
+- **The manual list:** seven checks only a person can make, such as a real screen reader pass. Type your name and press
+  Tick on each one you checked; it is kept for that build.
+- **Badges:** ten designs, made only from a run that passed with all seven items ticked. Each names its run.
+- **On the web Admin:** a linked PC sends the latest run with its sync. The **Section 508** page keeps each run exactly
+  as sent, checked by its SHA-256, shows who ticked each item, prints, and makes badges for a run that earned one.
+  docs/SECTION-508.md has the whole flow.
 
 ## 12. Updating and uninstalling
 

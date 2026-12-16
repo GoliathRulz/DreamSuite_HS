@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "16954a18d3084b3c8d24c5024fd150400d8e11c6",
+  "base": "3649e78a1557a61a0e8927aaa9e8668c171839ba",
   "sections": {
-   "Summary": "Work since 1.10.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.11.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.10.0 until fixed: see v1.10.0."
+   "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0."
+  }
+ },
+ {
+  "file": "v1.11.0.md",
+  "version": "1.11.0",
+  "date": "2026-12-16",
+  "codename": "Open Doors",
+  "base": "3649e78a1557a61a0e8927aaa9e8668c171839ba",
+  "sections": {
+   "Summary": "DreamSuite now checks a Mission against Section 508 (WCAG 2.0 Level A and AA) with the Harness Kit's new gate, shows what to fix on the PC, keeps every run on the web Admin exactly as sent, and makes a badge only for a run that passed with its manual list ticked. It says tested against, never certified.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. Database change: migration 11 adds the Section 508 report tables; it runs by itself at start. The gate is off for every Mission until you turn it on.",
+   "What's new": "- PC: a Section 508 screen under Quality. A switch per Mission puts the kit's gate in its checks (off keeps every file), then the latest run: passed or failed, what to fix, fixes for the AI and for a person, the seven-item manual list with Tick buttons and your name, and the badge picker with ten designs.\n- Web Admin: a Section 508 page. A linked PC sends its open Mission's latest run with its sync; the Admin checks the run's SHA-256, keeps it exactly as sent and never changes it, shows who ticked each manual item, prints, and makes badges for a run that earned one while no later run failed.\n- Harness Kit 2.24.0 (the Section 508 parts arrived in 2.22.0 and 2.23.0): the Section 508 gate (rules in Required, Optional and Helpful tiers, report for screen and print, draft ACR in VPAT 2.5 terms, fix loop, pre-checks a person approves), the badges, and an add-ons drop-in for any site (text size, high contrast, pause all motion, reading ruler, narration levels).\n- Help: new section Section 508: checking your Mission (both Helps), a Show me walk on the PC screen and a walk on the web page; docs/SECTION-508.md.",
+   "Changes to earlier features": "- Updating before setup shows each step as it happens: checking, found, downloading with megabytes and a real progress bar, checking the signature, installing, then \"You have the newest version\" or why not. Skip for now stops a check or a download, never an install; after 30 seconds with nothing coming in it says so and offers Try again; a download that receives nothing for 60 seconds stops, a slow one that keeps moving carries on. The Updates card shows the app's download the same way.\n- The link's sync may now carry up to 384 KiB, room for one Section 508 report.",
+   "How it was validated": "- The kit's Section 508 selftest, 27 checks: every planted fault found (image, button and field names, contrast, language, focus, keyboard trap, motion, captions, reflow), the clean page and the add-ons page with every add-on on pass, the fix loop, badges refused for a failing or unticked run, the switch on and off.\n- Desktop: a test of the switch through the kit (on once, view, a badge refused without a run, off keeps the files); the screen test with a full Section 508 view, axe-core WCAG A and AA and keyboard.\n- Web: the end-to-end test keeps a good run, refuses a wrong hash, a key-shaped text and a Mission the person is not on, refuses an UPDATE at the database, keeps a tick as first recorded, makes a badge only with all seven ticked and holds it after a later failed run. axe-core WCAG 2.0 A and AA on the new page as Owner and Viewer, desktop and phone, with the page's CSP on: no violations and no console errors or warnings.\n- The download words and percent (unit tests); the skip only acts while the update before setup runs.\n- The full `npm test` and the web suite.",
+   "Quality check": "- For the user: one place to see whether a Mission's pages work for people with disabilities, what to fix, and a record a reviewer can trust.\n- For security: the report holds screen names, rule ids and short descriptions, never code; one with anything shaped like a key is refused. The PC switch never runs the project's code.\n- Not yet: a check by hand with Narrator and NVDA (in the final test round).",
+   "Known issues": "- The hash proves a report is unchanged since the PC wrote it, not that the gate ran honestly; the manual ticks are what a person recorded.\n- Carried from 1.10.0 until fixed: see v1.10.0."
   }
  },
  {

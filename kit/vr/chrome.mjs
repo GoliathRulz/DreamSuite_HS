@@ -43,8 +43,9 @@ export const NO_CHROME = 'No Chrome found: set CHROME_PATH, or install Chrome (h
 // The switches: no window; WebGL drawn in software, so a machine with no graphics card draws the same frames; sound held
 // until a press by Chrome's own default rule, named here because headless Chrome plays Web Audio with no press otherwise
 // (and "user-gesture-required", the older name, still let it play: tried 2026-11-05); timers never slowed for a page
-// nobody is looking at.
-export const SWITCHES = ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio',
+// nobody is looking at. No component updates either (kit 2.19.2): Chrome otherwise calls Google's update servers from
+// every test page's browser, which a locked-down network refuses and logs, and a check never needs.
+export const SWITCHES = ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-update', '--mute-audio',
   '--autoplay-policy=document-user-activation-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800'];
 

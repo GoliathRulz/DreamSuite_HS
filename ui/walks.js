@@ -139,6 +139,32 @@ window.DS_SCREEN_WALKS = {
       },
     ],
   },
+  s508: {
+    title: 'Section 508',
+    stops: [
+      {
+        spot: 's5-on',
+        sam: "Section 508: this switch puts the kit's Section 508 gate in this Mission's checks. It starts off, and off keeps every file.",
+        bot: '',
+      },
+      {
+        spot: null,
+        sam: 'After a run: its verdict, what to fix, and the counts for your AI and for a person. Mechanical fixes go to the AI; anything that needs judgment waits for you.',
+        bot: '',
+      },
+      {
+        spot: null,
+        sam: 'Machines cannot judge meaning. A person checks each item of the manual list, then ticks it with their name.',
+        bot: '',
+      },
+      {
+        spot: null,
+        sam: 'A badge is made only from a run that passed with all seven items ticked. It says tested against, never certified.',
+        bot: 'Press Show me on any screen to walk it again.',
+        last: true,
+      },
+    ],
+  },
   play: {
     title: 'Play tester',
     stops: [

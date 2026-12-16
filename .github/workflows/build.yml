@@ -149,7 +149,7 @@ jobs:
             echo
             echo "SHA-256 of the installer: ${sum}"
             echo
-            echo "Test builds are not signed yet, so Windows Smart App Control blocks them and SmartScreen may warn (choose More info, check the name, then Run anyway). Signing is coming through SignPath Foundation: see the code signing policy, ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/CODE-SIGNING-POLICY.md"
+            echo "Windows code signing: in progress. Until it is done, Windows may show a warning when you install (choose More info, check the name, then Run anyway). Every update is checked with DreamSuite's own signature. See the code signing policy, ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/CODE-SIGNING-POLICY.md"
             echo
             echo "Named releases are kept; only the newest two numbered test builds are kept."
           } > notes.md

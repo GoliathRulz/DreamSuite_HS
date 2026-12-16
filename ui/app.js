@@ -13,6 +13,7 @@
 'use strict';
 (() => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+  const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
   const $ = (id) => document.getElementById(id);
   // State that more than one part of the window's script sets: each part reads and changes it here.
   const shared = {};
@@ -926,7 +927,11 @@
   const OPEN_IN_SETUP = ['setup', 'settings', 'help', 'home'];
   shared.setupLeft = false;
   shared.preUpdated = false;
-  // Shows "Updating before setup" while the app brings in the newest signed versions, then says what it did.
+  // The names the update window puts before a content update's steps, and how long it waits before offering help.
+  const PREUP_NAMES = { amazing3d: 'Amazing3D', rules: 'Rules package' };
+  const PREUP_STALL_MS = 30000;
+  // Shows "Updating before setup" while the app brings in the newest signed versions: each step as it happens, a real
+  // download bar, Skip for now while checking or downloading (never while installing), and help when nothing moves.
   async function updateBeforeSetup() {
     const d = document.createElement('dialog');
     d.className = 'about preup';
@@ -940,29 +945,120 @@
     t.textContent = 'In short: the app gets its newest signed versions first, so setup runs on the newest build.';
     const bar = document.createElement('div');
     bar.className = 'progress progress--busy';
-    bar.setAttribute('aria-hidden', 'true');
-    bar.append(document.createElement('span'));
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', 'Update progress');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    const fill = document.createElement('span');
+    bar.append(fill);
+    // The step goes to screen readers once per step; the megabytes and percent are shown but not read out each time.
     const say = document.createElement('p');
     say.setAttribute('role', 'status');
     say.textContent = 'Looking for updates...';
-    d.append(h, t, bar, say);
+    const det = document.createElement('p');
+    det.className = 'preup__det';
+    const acts = document.createElement('div');
+    acts.className = 'preup__acts';
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'ghost';
+    skip.textContent = 'Skip for now';
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = 'Try again';
+    again.hidden = true;
+    acts.append(again, skip);
+    d.append(h, t, bar, say, det, acts);
     document.body.append(d);
     d.showModal();
+    let last = Date.now();
+    let phase = '';
+    let canSkip = true;
+    let retry = false;
+    let skipped = false;
+    const stallTimer = setInterval(() => {
+      if (!canSkip || skipped || Date.now() - last < PREUP_STALL_MS) return;
+      det.textContent =
+        'Nothing has come in for 30 seconds. Your connection may be slow or blocked (a work network can block it). ' +
+        'You can wait, try again, skip for now, or install the newest version by hand from dreamsuitehe.com/downloads.html.';
+      again.hidden = false;
+    }, 1000);
+    const off = listen
+      ? await listen('update-progress', (e) => {
+          const p = e.payload || {};
+          last = Date.now();
+          again.hidden = true;
+          const who = PREUP_NAMES[p.id] ? PREUP_NAMES[p.id] + ': ' : '';
+          const step = String(p.step || '');
+          const cut = step.indexOf(': ');
+          const head = who + (p.id === 'app' && cut > 0 ? step.slice(0, cut) : step);
+          const rest = p.id === 'app' && cut > 0 ? step.slice(cut + 2) : '';
+          if (head !== phase) {
+            phase = head;
+            say.textContent = p.error ? head + ': ' + p.error : head + (p.done ? '' : '...');
+          }
+          det.textContent = rest + (p.pct != null && !p.done ? (rest ? ' ' : '') + '(' + p.pct + '%)' : '');
+          if (p.pct != null) {
+            bar.classList.remove('progress--busy');
+            fill.style.width = p.pct + '%';
+            bar.setAttribute('aria-valuenow', String(p.pct));
+          } else {
+            bar.classList.add('progress--busy');
+            fill.style.width = '';
+            bar.removeAttribute('aria-valuenow');
+          }
+          // Skip stops a check or a download, never an install.
+          canSkip = /^(Checking for|Found|Downloading)/.test(step);
+          skip.hidden = !canSkip || skipped;
+        })
+      : null;
+    const stop = (andRetry) => {
+      if (skipped) return;
+      skipped = true;
+      retry = andRetry;
+      skip.hidden = true;
+      again.hidden = true;
+      say.textContent = andRetry ? 'Stopping, then trying again...' : 'Skipping after this step...';
+      invoke('update_before_setup_skip').catch(() => {});
+    };
+    skip.addEventListener('click', () => stop(false));
+    again.addEventListener('click', () => stop(true));
+    const run = invoke('update_before_setup');
+    // A check that hangs cannot be cut short from here: after Skip, close anyway; the app stops any download by itself.
+    const gaveUp = new Promise((res) => {
+      const w = setInterval(() => {
+        if (skipped) {
+          clearInterval(w);
+          setTimeout(() => res({ gaveUp: true }), 5000);
+        }
+      }, 250);
+      const done = () => clearInterval(w);
+      run.then(done, done);
+    });
     try {
-      const r = await invoke('update_before_setup');
-      if (r.skipped) say.textContent = 'Skipped: ' + r.skipped + '.';
+      const r = await Promise.race([run, gaveUp]);
+      bar.classList.remove('progress--busy');
+      skip.hidden = true;
+      again.hidden = true;
+      det.textContent = '';
+      if (r.gaveUp) say.textContent = 'Skipped for now. Updates on Home can install it later.';
+      else if (r.skipped) say.textContent = 'Skipped: ' + r.skipped + '.';
       else if (r.installed.length) say.textContent = 'Installed ' + r.installed.join(', ') + '.';
       else
         say.textContent = r.failed.length
           ? 'Could not update: ' + r.failed.join('; ') + '. Setup can still go ahead.'
-          : 'Everything is up to date.';
-      await new Promise((res) => setTimeout(res, r.failed.length ? 3500 : 900));
+          : 'You have the newest version.';
+      if (!r.gaveUp && !r.skipped && !r.failed.length) fill.style.width = '100%';
+      await new Promise((res) => setTimeout(res, r.failed && r.failed.length ? 3500 : 1200));
     } catch (err) {
       say.textContent = 'Could not update: ' + String(err) + '. Setup can still go ahead.';
       await new Promise((res) => setTimeout(res, 3500));
     }
+    clearInterval(stallTimer);
+    if (off) off();
     d.close();
     d.remove();
+    if (retry) return updateBeforeSetup();
   }
   // Shows one view, hides the rest and remembers where the user was.
   function go(view, focus) {
