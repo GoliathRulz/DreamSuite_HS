@@ -27,6 +27,7 @@ use dreamsuite_core::machine;
 pub use dreamsuite_core::manifest;
 use dreamsuite_core::memguard;
 use dreamsuite_core::place;
+use dreamsuite_core::pqtls;
 use dreamsuite_core::security;
 mod popout;
 use dreamsuite_core::agentcfg;
@@ -63,6 +64,7 @@ mod commands {
     pub mod keys_and_views;
     pub mod mission_bay;
     pub mod mission_care;
+    pub mod pq;
     pub mod releases_runner;
     pub mod safety;
     pub mod vault_setup;
@@ -74,6 +76,7 @@ use commands::devices::*;
 use commands::keys_and_views::*;
 use commands::mission_bay::*;
 use commands::mission_care::*;
+use commands::pq::*;
 use commands::releases_runner::*;
 use commands::safety::*;
 use commands::vault_setup::*;
@@ -709,6 +712,8 @@ pub fn run() {
     if let Some(code) = uninstall::from_args() {
         std::process::exit(code);
     }
+    // Every HTTPS call from here on offers the hybrid post-quantum key exchange first (pqtls.rs).
+    pqtls::setup();
     tauri::Builder::default()
         // The Amazing3D Studio's pages and the boarded mission's models, read only, for the studio windows (a3d.rs).
         .register_uri_scheme_protocol("a3d", |ctx, req| a3d_serve(ctx.app_handle(), &req))
@@ -1001,6 +1006,8 @@ pub fn run() {
             machine_health,
             memory_guard_view,
             memory_guard_set,
+            pq_status,
+            post_quantum_check,
             data_conn_view,
             data_conn_set,
             data_conn_check,

@@ -340,12 +340,26 @@ test('settings that would weaken the server are refused', async () => {
   fs.rmSync(data, { recursive: true, force: true });
 });
 
-// A linked device as the desktop app signs (src-tauri/src/link.rs): Ed25519 over the fixed lines in lib/link.mjs.
-function device(origin, signedFor = origin) {
+// True when this Node.js can make ML-DSA keys (24 and later), for the post-quantum checks.
+const PQ_OK = (() => {
+  try {
+    crypto.generateKeyPairSync('ml-dsa-65');
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+// A linked device as the desktop app signs (src-tauri/src/link.rs): Ed25519 over the fixed lines in lib/link.mjs and,
+// with pq, ML-DSA-65 beside it (1.9 and later); without, a device from before 1.9, which can turn pq on later.
+function device(origin, signedFor = origin, { pq = false } = {}) {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   const pub = publicKey.export({ format: 'jwk' }).x;
+  const pqPair = PQ_OK ? crypto.generateKeyPairSync('ml-dsa-65') : null;
+  const pqSign = (text) => crypto.sign(null, Buffer.from(text), pqPair.privateKey).toString('base64url');
   let seq = Date.now();
-  const d = { pub, id: '' };
+  const own = pqPair ? pqPair.publicKey.export({ format: 'jwk' }).pub : null;
+  const d = { pub, id: '', own, pq: pq ? own : null };
   // Pairs with a code, signed by the device's key.
   d.pair = async (code, name) => {
     const text = ['dreamsuite-pair/1', code.toUpperCase().replace(/[^A-Z0-9]/g, ''), name, signedFor].join('\n');
@@ -353,14 +367,15 @@ function device(origin, signedFor = origin) {
     const r = await fetch(origin + '/api/link/pair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, name, pubkey: pub, sig }),
+      body: JSON.stringify({ code, name, pubkey: pub, sig, ...(d.pq ? { pqkey: d.pq, pqsig: pqSign(text) } : {}) }),
     });
     const j = await r.json();
     if (r.ok) d.id = j.device;
     return { status: r.status, json: j };
   };
   // One signed call; `again` sends the exact same headers a second time (a copied call).
-  d.call = async (p, body, { again = false, tamper = false } = {}) => {
+  // pqOff leaves the post-quantum signature out; pqWrong sends one made over other text.
+  d.call = async (p, body, { again = false, tamper = false, pqOff = false, pqWrong = false } = {}) => {
     const bytes = Buffer.from(JSON.stringify(body));
     const s = String(again ? seq : ++seq);
     const at = String(Math.floor(Date.now() / 1000));
@@ -382,6 +397,7 @@ function device(origin, signedFor = origin) {
         'X-DS-Seq': s,
         'X-DS-At': at,
         'X-DS-Sig': sig,
+        ...(d.pq && !pqOff ? { 'X-DS-PQ-Key': d.pq, 'X-DS-Sig-PQ': pqSign(pqWrong ? text + 'x' : text) } : {}),
       },
       body: tamper ? JSON.stringify({ ...body, info: { app: 'evil' } }) : bytes,
     });
@@ -526,6 +542,56 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     const j2 = (await inv('web_job_ask', { id: laptop.id, action: 'deploy_render' })).json.value.devices[1].jobs[0];
     assert.equal((await inv('web_job_approve', { job: j2.id, code: '111111' })).status, 409);
     assert.equal((await inv('web_job_cancel', { job: j2.id })).status, 200);
+    // POST-QUANTUM (1.9): a device that pairs with an ML-DSA-65 key must sign every call with it as well; one from
+    // before 1.9 adds its key in a call its Ed25519 key signs, and from then on it can never leave it out.
+    if (PQ_OK) {
+      await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
+      const pc3 = await inv('web_pair_make', { code: totp(en.secret, 1) });
+      assert.equal(pc3.status, 200, JSON.stringify(pc3.json));
+      const bad = device(origin, origin, { pq: true });
+      const badPair = await fetch(origin + '/api/link/pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: pc3.json.value.code, name: 'Bad', pubkey: bad.pub, pqkey: bad.pq, pqsig: 'AAAA' }),
+      });
+      assert.equal(badPair.status, 401, 'a pairing whose post-quantum half does not hold is refused');
+      const phone = device(origin, origin, { pq: true });
+      assert.equal((await phone.pair(pc3.json.value.code, 'Phone')).status, 200);
+      assert.equal((await phone.call('/api/link/sync', { info: { app: '1.9.0' } })).status, 200);
+      assert.equal((await phone.call('/api/link/sync', { info: {} }, { pqOff: true })).status, 401, 'no way back');
+      assert.equal((await phone.call('/api/link/sync', { info: {} }, { pqWrong: true })).status, 401);
+      assert.equal((await phone.call('/api/link/sync', { info: {} })).status, 200);
+      // The Tower paired without one (as before 1.9): it adds its key once, then must keep using it.
+      assert.equal((await tower.call('/api/link/sync', { info: {} })).status, 200, 'Ed25519 alone, before 1.9');
+      const towerPq = device(origin, origin, { pq: true }).pq;
+      tower.pq = towerPq;
+      assert.equal(
+        (await tower.call('/api/link/sync', { info: {} })).status,
+        401,
+        'a key it cannot sign with is not taken',
+      );
+      tower.pq = tower.own;
+      assert.equal((await tower.call('/api/link/sync', { info: {} })).status, 200, 'its own key is added');
+      assert.equal((await tower.call('/api/link/sync', { info: {} }, { pqOff: true })).status, 401, 'and kept');
+      tower.pq = towerPq;
+      assert.equal((await tower.call('/api/link/sync', { info: {} })).status, 401, 'never swapped for another');
+      tower.pq = tower.own;
+      const keyed = (await admin.query('SELECT name, pqkey IS NOT NULL AS pq FROM devices ORDER BY name')).rows;
+      assert.deepEqual(
+        keyed.map((r) => [r.name, r.pq]),
+        [
+          ['Laptop', false],
+          ['Phone', true],
+          ['Tower', true],
+        ],
+      );
+      list = (await inv('web_devices')).json.value;
+      assert.deepEqual(
+        list.devices.map((d) => d.pq),
+        [true, false, true],
+      );
+      assert.equal((await phone.call('/api/link/unlink', {})).status, 200);
+    }
     // Rename and unlink: an unlinked device is refused from its next call.
     assert.equal((await inv('web_device_rename', { id: laptop.id, name: '<b>x</b>' })).status, 400);
     assert.equal(

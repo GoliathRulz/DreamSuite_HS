@@ -472,6 +472,9 @@ const MIGRATIONS = [
    );
    ALTER TABLE missions ADD COLUMN client text REFERENCES clients (id) ON DELETE SET NULL,
      ADD COLUMN gate jsonb, ADD COLUMN gate_at timestamptz;`,
+  // 10 (1.9.0): post-quantum device keys. Each linked device's ML-DSA-65 (FIPS 204) public key, beside its Ed25519
+  // key; once a device has one, every call it makes must carry both signatures (lib/link.mjs).
+  `ALTER TABLE devices ADD COLUMN pqkey text;`,
 ];
 
 let pool = null;

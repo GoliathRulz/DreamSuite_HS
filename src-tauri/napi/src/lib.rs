@@ -6,7 +6,7 @@
 //! wrong tries) exactly as on desktop.
 //! Works with: src-tauri/core (dreamsuite-core), web/server (the Node.js server), docs/WEB-EDITION.md.
 
-use dreamsuite_core::{manifest, missions, security, stack, vault, workspace};
+use dreamsuite_core::{link, manifest, missions, security, stack, vault, workspace};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use std::path::PathBuf;
@@ -25,6 +25,13 @@ fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> {
 #[napi]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// True when sig is the device key pk's ML-DSA-65 (FIPS 204) signature of text, all base64url: the post-quantum half
+/// of a linked device's hybrid signature (web/server/lib/link.mjs checks the Ed25519 half with Node's own crypto).
+#[napi]
+pub fn pq_verify(pk: String, text: String, sig: String) -> bool {
+    link::pq_verify(&pk, &text, &sig)
 }
 
 /// The kinds of key found in a text, line by line, never the text itself: the same scanner as Security's scan and

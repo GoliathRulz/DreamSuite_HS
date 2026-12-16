@@ -86,6 +86,7 @@
         <li><a href="#m-clients">Clients</a></li>
         <li><a href="#m-dataopts">Data management options</a></li>
         <li><a href="#m-cloud">Running the Admin on Azure or AWS</a></li>
+        <li><a href="#m-pq">Post-quantum protection</a></li>
         <li><a href="#m-chat">Team chat</a></li>
         <li><a href="#m-rules">Rules of Behavior</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -815,6 +816,26 @@
         <p>Make your own copy of DreamSuite_HS on GitHub and an environment named azure or aws with yourself as a required reviewer. Deploy the first template (base.bicep, or github-role.yaml), copy its outputs into the environment's variables, run the deploy workflow with a release tag, then deploy the app template with the image it printed. Open the address and make the owner with the setup code from the cloud's log. Never share it. docs/CLOUD.md has every step.</p>
         <h3>How do I update it?</h3>
         <p>Read the release notes and back up first. Then run the workflow with the new tag, or on Your devices ask a PC for Deploy to Azure or Deploy to AWS and approve it with that PC's 2FA Auth Code. The PC starts the workflow for your repository's latest release; it never holds a cloud key. Then press Update on each PC.</p>
+      </section>
+      <section id="m-pq" data-words="post-quantum post quantum quantum computer pqc ml-kem ml-dsa kyber dilithium fips 203 fips 204 hybrid x25519mlkem768 record now decrypt later harvest encryption signature tls https link key exchange gold badge ready">
+        <h2>Post-quantum protection</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>A large quantum computer, if one is ever built, could break the public-key locks most software uses today. DreamSuite already adds the new post-quantum methods NIST standardized in 2024 where it matters most.</li><li>Traffic from your PC offers a hybrid key exchange, and every call from a PC to your web Admin carries a hybrid signature: an attacker has to break both the old and the new method.</li><li>Your vault, backups and chat use AES-256, which stays strong. App updates are still signed the old way only; that change is planned.</li></ul></div>
+        <h3>What is a quantum computer, and why does it matter?</h3>
+        <p>A quantum computer works with quantum bits, which lets it solve a few kinds of maths problem much faster than any normal computer. One of those problems is exactly what keeps RSA and elliptic curve cryptography safe: the locks behind HTTPS key exchange and most digital signatures. No such machine exists today that can break them, and no one knows when one will. But someone can record encrypted traffic now and open it later, once a machine exists. That is called record now, decrypt later, and it is why key exchange comes first.</p>
+        <h3>What is post-quantum cryptography?</h3>
+        <p>New maths that a quantum computer is not known to break, running on the computers we have now. In August 2024 NIST published the first standards: ML-KEM (FIPS 203) for agreeing on a secret key, and ML-DSA (FIPS 204) for signatures. DreamSuite uses both, always together with the classic method in a hybrid, so if a flaw were ever found in either one, the other still holds.</p>
+        <h3>What does DreamSuite protect with it?</h3>
+        <p>Every HTTPS connection your PC makes, to GitHub, your web Admin, Databricks, Snowflake and the rest, offers X25519MLKEM768 first: ML-KEM-768 and X25519 together. A server that knows it uses it; one that does not falls back to X25519, as before. Every call between a PC and your web Admin is signed twice, with Ed25519 and with ML-DSA-65. Once a PC has given its post-quantum key, the Admin refuses any call from it without that signature, with a wrong one, or with a different key. The Devices page shows which PCs sign both ways; a PC on 1.8 or older signs with Ed25519 only until you press Update on it.</p>
+        <h3>What does not need to change?</h3>
+        <p>Your key vault, backups, Move to a new PC, team chat and client fields are sealed with AES-256 under keys stretched with Argon2id. A quantum computer would at most halve their strength, and half of 256 bits is still far beyond reach. Sign-in tokens use SHA-256 and the 2FA Auth Codes last 30 seconds, so they stay safe too.</p>
+        <h3>What is not post-quantum yet?</h3>
+        <p>App updates are signed with one Ed25519 signature, because that is what the updater checks. Adding a second, post-quantum signature needs a new owner key and is planned. Mission release keys stay as they are because GitHub and the updater require those methods.</p>
+        <h3>What does it mean for my data and my work?</h3>
+        <p>Code, keys, tickets, chat and Mission data travelling from your PC are much harder to open later, even for someone who records them today. A forged command to one of your PCs would need both signatures broken. Nothing changes in how you work: no new codes and no new steps. Each call between a PC and the Admin carries a few more kilobytes for the second signature.</p>
+        <h3>How do I check it myself?</h3>
+        <p>On the PC, open Security, then the Post-quantum tab. It says whether this PC offers the hybrid key exchange, and Check a host connects to any address you type, such as your web Admin, and shows the key exchange that server actually picked. Hybrid means post-quantum protected.</p>
+        <h3>What does the gold Post-quantum ready badge mean?</h3>
+        <p>It is DreamSuite's own badge, not a certification. It means the parts listed here as hybrid were built and tested: the link signatures in both directions between the PC and the Admin, and the PC's key exchange offer. No one can honestly call software quantum-proof, and DreamSuite never does. The full list of every lock DreamSuite uses is in docs/POST-QUANTUM.md.</p>
       </section>
       <section id="m-chat" data-words="chat team chat message messages direct group mission talk send report reported unread 7 days seven days deleted code keys personal data refused leave">
         <h2>Team chat</h2>

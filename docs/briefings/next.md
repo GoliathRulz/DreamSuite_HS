@@ -2,10 +2,10 @@
 version: next
 date: 2026-12-16
 codename: Next Up
-base: a21dca2b5791417530b22d9c3ceb161645f12cd0
+base: ff12e9b4da4128609fb800060d2e230a5e3c1302
 ---
 ## Summary
-Work since 1.8.0, filled in as it lands.
+Work since 1.9.0, filled in as it lands.
 
 Update: filled in with the release (order, steps by hand, database changes).
 
@@ -22,4 +22,4 @@ Update: filled in with the release (order, steps by hand, database changes).
 - Not yet: filled in with the release.
 
 ## Known issues
-- Carried from 1.8.0 until fixed: see v1.8.0.
+- Carried from 1.9.0 until fixed: see v1.9.0.

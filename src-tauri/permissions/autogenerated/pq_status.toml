@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pq-status"
+description = "Enables the pq_status command without any pre-configured scope."
+commands.allow = ["pq_status"]
+
+[[permission]]
+identifier = "deny-pq-status"
+description = "Denies the pq_status command without any pre-configured scope."
+commands.deny = ["pq_status"]

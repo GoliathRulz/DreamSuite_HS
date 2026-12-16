@@ -281,6 +281,11 @@ key from its vault. To replace a device, unlink the old one and add the new one 
   public half goes to the web, signed together with the pairing code, its name and the web Admin's own address.
 - **Signed calls.** Every call is signed over the method, path, device id, a number that only goes up, the time and
   the body's SHA-256. The web refuses a reused number, a time more than two minutes off, and any change.
+- **Post-quantum half (1.9).** From 1.9 the same key also makes an ML-DSA-65 key (FIPS 204), and every call carries
+  both signatures. Once a device's ML-DSA key is on file, the web refuses a call without it, with a bad one or with a
+  different key. A device on 1.8 or older keeps Ed25519 only until it updates; the Devices page says which is which.
+  ML-DSA in the web add-on needs no change on the server; the tests check it against Node's own ML-DSA (Node 24 and
+  later). See docs/POST-QUANTUM.md.
 - **No keys or codes on the web.** The web holds no keys. A job's 2FA Auth Code is kept only in the server's memory
   for 90 seconds until the device collects it. It is never written to the database or the audit log.
 - **When the device is off.** The job waits, and approval waits for a green light, because a 2FA Auth Code lasts only

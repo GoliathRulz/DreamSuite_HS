@@ -107,6 +107,7 @@
       i.vault ? 'vault open' : 'vault closed',
       i.locked ? 'screen locked' : '',
       i.busy || '',
+      d.pq ? 'signs with Ed25519 and ML-DSA (post-quantum)' : 'signs with Ed25519 only: update it to 1.9 or later',
     ].filter(Boolean);
     c.append(el('p', 'hint', bits.join(', ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
     const f = el('form', 'inline');

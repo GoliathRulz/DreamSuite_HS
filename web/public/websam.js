@@ -42,6 +42,7 @@
     'm-clients',
     'm-dataopts',
     'm-cloud',
+    'm-pq',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))
