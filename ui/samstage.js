@@ -1182,6 +1182,8 @@
     train,
     brief,
     hush,
+    // Says lines she was given (narrate.js): recorded clips, the speech engine, or nothing; her mute holds.
+    speak: (texts) => say(texts),
     // One short recorded line, for when someone points at her in the headset.
     quip: () => say([pick(P.cocky.concat(P.treats), '')]),
   };

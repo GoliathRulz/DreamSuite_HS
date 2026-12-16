@@ -357,6 +357,7 @@
       $('ka-code').required = !relay;
       ka.querySelector('.keyask__go .go').hidden = relay;
       if (relay) $('ka-session-row').hidden = true;
+      if (ka.hidden && window.Narrate) window.Narrate.alert(window.Narrate.LINES.keyAsk, { shown: true });
       ka.hidden = false;
       if (!relay) $('ka-code').focus();
     }

@@ -60,7 +60,10 @@
       }),
     );
     remember(w.lines);
-    if (!$('wait-dlg').open) $('wait-dlg').showModal();
+    if (!$('wait-dlg').open) {
+      if (window.Narrate) window.Narrate.alert(window.Narrate.LINES.waiting, { shown: true });
+      $('wait-dlg').showModal();
+    }
     $('wait-open').focus();
   }
   // Decides whether this answer is due a pop-up: at the first look after a start when something needs an answer or

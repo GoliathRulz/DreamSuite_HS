@@ -489,6 +489,49 @@ async function keyboard(browser, data) {
   return faults;
 }
 
+// SAMANTHA TALKS TO ME (ui/narrate.js): Off says nothing by itself; Guide me says a screen's name and tip when the
+// user opens it; a robot line reaches the screen reader's live region; every screen's name and tip has its clip.
+async function narration(browser, data) {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  await page.route(ORIGIN + '/**', serve);
+  await page.addInitScript(bridge, data);
+  await page.goto(ORIGIN + '/index.html');
+  await page.waitForTimeout(1200);
+  const faults = [];
+  const said = () => page.evaluate(() => window.__said.splice(0));
+  await page.evaluate(() => {
+    window.__said = [];
+    window.SamStage.speak = (t) => window.__said.push(t);
+    document.querySelectorAll('.nav__grp[aria-expanded="false"]').forEach((g) => g.click());
+  });
+  const open = async (v) => {
+    await page.click('.nav__b[data-go="' + v + '"]');
+    await page.waitForTimeout(150);
+  };
+  await open('rules');
+  if ((await said()).length) faults.push('narration: Off still spoke when a screen opened');
+  await open('settings');
+  await page.check('#narr input[value="guide"]');
+  if ((await page.evaluate(() => localStorage.getItem('ds.narrate'))) !== 'guide')
+    faults.push('narration: picking Guide me did not save it');
+  await open('rules');
+  const got = await said();
+  const want = await page.evaluate(() => [window.DS_VIEWS.rules[0], window.DS_VIEWS.rules[3]]);
+  if (JSON.stringify(got) !== JSON.stringify([want])) faults.push('narration: Guide me said ' + JSON.stringify(got));
+  await page.evaluate(() => window.Bot.come('wave', 'A test line.', { always: true }));
+  await page.waitForTimeout(200);
+  if ((await page.textContent('#sr-live')) !== 'A test line.')
+    faults.push('narration: a robot line did not reach the live region');
+  const missing = await page.evaluate(() => {
+    const V = (window.SAMANTHA_VOICE && window.SAMANTHA_VOICE.lines) || {};
+    const lines = Object.values(window.DS_VIEWS).flatMap((v) => [v[0], v[3]]);
+    return lines.concat(Object.values(window.Narrate.LINES)).filter((t) => !V[t]);
+  });
+  if (missing.length) faults.push('narration: no recorded clip for ' + JSON.stringify(missing.slice(0, 3)));
+  await page.close();
+  return faults;
+}
+
 // Runs the whole sweep and reports.
 async function main() {
   const o = options(process.argv.slice(2));
@@ -506,6 +549,7 @@ async function main() {
     faults = faults.concat(await pops(browser, full));
     faults = faults.concat(await dialogs(browser));
     faults = faults.concat(await keyboard(browser, full));
+    faults = faults.concat(await narration(browser, full));
   } finally {
     await browser.close();
   }
@@ -520,7 +564,7 @@ async function main() {
       SIZES.map((s) => s.width + 'x' + s.height).join(' and ') +
       ', plus ' +
       POPS.length +
-      ' pop-out windows and every dialog, with no accessibility violations (WCAG A and AA, axe-core) and every screen and dialog worked by keyboard (' +
+      ' pop-out windows and every dialog, with no accessibility violations (WCAG A and AA, axe-core), every screen and dialog worked by keyboard and Samantha talks to me checked (' +
       secs +
       ' s)',
   );

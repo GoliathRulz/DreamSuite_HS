@@ -19,6 +19,7 @@
   <script src="/webtours.js" defer></script>
   <script src="/avatar.js" defer></script>
   <script src="/robot.js" defer></script>
+  <script src="/narrate.js" defer></script>
   <script src="/web/websam.js" defer></script>
   <script src="/web/account.js" defer></script>
   <title>DreamSuite Admin suite: Account</title>
@@ -53,6 +54,18 @@
         <p id="a-sessions">Checking...</p>
         <button type="button" class="danger" id="out-all">Sign out everywhere</button>
         <p class="hint">Closes every sign-in of yours, this one too. Use it if you signed in on a computer that is not yours.</p>
+      </section>
+      <section class="panel" id="narr" aria-labelledby="narr-t"><h2 id="narr-t">Samantha talks to me</h2>
+        <fieldset class="narr">
+          <legend>How much she says by herself</legend>
+          <label><input type="radio" name="narr" value="off" checked> Off: only when I ask (Help, lessons, walks)</label>
+          <label><input type="radio" name="narr" value="alerts"> Alerts only: new notices and chat</label>
+          <label><input type="radio" name="narr" value="where"> Alerts and where I am: also each page's name</label>
+          <label><input type="radio" name="narr" value="guide"> Guide me: also each page's first tip</label>
+        </fieldset>
+        <button type="button" class="ghost" id="narr-hear">Hear her</button>
+        <p class="hint" id="narr-say" role="status"></p>
+        <p class="hint">Kept in this browser. Her recorded voice; a browser may hold sound until you have clicked on the page. A screen reader hears every alert at any level.</p>
       </section>
     </div>
   </main>

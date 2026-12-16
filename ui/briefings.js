@@ -6,14 +6,29 @@ window.DS_BRIEFINGS = [
   "version": "next",
   "date": "2026-12-16",
   "codename": "Next Up",
-  "base": "ff12e9b4da4128609fb800060d2e230a5e3c1302",
+  "base": "16954a18d3084b3c8d24c5024fd150400d8e11c6",
   "sections": {
-   "Summary": "Work since 1.9.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
+   "Summary": "Work since 1.10.0, filled in as it lands.\n\nUpdate: filled in with the release (order, steps by hand, database changes).",
    "What's new": "- Nothing yet.",
    "Changes to earlier features": "- Nothing yet.",
    "How it was validated": "- Not yet: filled in with the release.",
    "Quality check": "- Not yet: filled in with the release.",
-   "Known issues": "- Carried from 1.9.0 until fixed: see v1.9.0."
+   "Known issues": "- Carried from 1.10.0 until fixed: see v1.10.0."
+  }
+ },
+ {
+  "file": "v1.10.0.md",
+  "version": "1.10.0",
+  "date": "2026-12-16",
+  "codename": "Clear Voice",
+  "base": "16954a18d3084b3c8d24c5024fd150400d8e11c6",
+  "sections": {
+   "Summary": "You now choose how much Samantha says by herself, on the PC and on the web Admin: Off, Alerts only, Alerts and where I am, or Guide me. Screen readers hear every alert at any level, through one status area that is always in the page.\n\nUpdate: the web Admin first (Render: Manual Deploy, Deploy latest commit), then each PC with its Update button. No database change. The setting starts at Off, so nothing new is spoken until you pick a level.",
+   "What's new": "- Samantha talks to me: a card in Settings on the PC and on Your account on the web. Alerts only: an agent asking to use a key, something waiting on your Admin, a new chat message, and the helper robot's lines. Alerts and where I am: also each screen's or page's name as you open it. Guide me: also its tip. Hear her plays a sample.\n- Every screen's name and tip, her alert lines, the robot's fixed lines and the web pages' names are recorded in her voice; a line holding your own data needs the optional speech engine on the PC, or it is shown and not spoken.\n- Help: new section Samantha talks to me, and screen readers (both Helps).",
+   "Changes to earlier features": "- Robot lines, Show me offers and new web notices now reach a screen reader through one live region that is in the page from the start (a status box made and filled at the same moment is often not read out).\n- The screens' names, lines and tips moved from ui/app.js into ui/views.js, plain data the voice tool reads.",
+   "How it was validated": "- The screen test now also checks the setting: Off says nothing by itself, Guide me says the opened screen's name and tip, the pick is saved, a robot line reaches the live region, and every screen's name and tip and every alert line has its recorded clip.\n- The whole screen test (every screen empty and full at two sizes, every pop-out and dialog, axe-core WCAG A and AA, keyboard), the web suite and the full `npm test`.",
+   "Quality check": "- For the user: people who cannot or would rather not read the screen get the news spoken, as much or as little as they like.\n- For security: nothing new leaves the computer; her voice is clips recorded ahead and the optional offline engine.\n- Not yet: a check by hand with Narrator and NVDA (in the final test round).",
+   "Known issues": "- A browser may hold her voice until you have clicked on the page once.\n- Carried from 1.9.0 until fixed: see v1.9.0."
   }
  },
  {

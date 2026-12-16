@@ -87,6 +87,7 @@
         <li><a href="#m-dataopts">Data management options</a></li>
         <li><a href="#m-cloud">Running the Admin on Azure or AWS</a></li>
         <li><a href="#m-pq">Post-quantum protection</a></li>
+        <li><a href="#m-narrate">Samantha talks to me, and screen readers</a></li>
         <li><a href="#m-chat">Team chat</a></li>
         <li><a href="#m-rules">Rules of Behavior</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -836,6 +837,18 @@
         <p>On the PC, open Security, then the Post-quantum tab. It says whether this PC offers the hybrid key exchange, and Check a host connects to any address you type, such as your web Admin, and shows the key exchange that server actually picked. Hybrid means post-quantum protected.</p>
         <h3>What does the gold Post-quantum ready badge mean?</h3>
         <p>It is DreamSuite's own badge, not a certification. It means the parts listed here as hybrid were built and tested: the link signatures in both directions between the PC and the Admin, and the PC's key exchange offer. No one can honestly call software quantum-proof, and DreamSuite never does. The full list of every lock DreamSuite uses is in docs/POST-QUANTUM.md.</p>
+      </section>
+      <section id="m-narrate" data-words="samantha talks to me narration narrate voice aloud read out alerts where am i guide me screen reader narrator nvda voiceover jaws blind low vision accessibility spoken announce">
+        <h2>Samantha talks to me, and screen readers</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>You choose how much Samantha says by herself: Off, Alerts only, Alerts and where I am, or Guide me.</li><li>On the PC it is in Settings; on the web Admin it is on Your account. Off is where it starts.</li><li>A screen reader hears every alert at any level, and every screen and dialog works by keyboard.</li></ul></div>
+        <h3>What does each level do?</h3>
+        <p>Off: she speaks only when you ask, in Help, her lessons, her chat and the walks. Alerts only: she also says when something needs you, such as an agent asking to use a key, something waiting on your Admin, a new chat message, or a line from the helper robot. Alerts and where I am: she also says the name of each screen you open. Guide me: she also reads that screen's tip.</p>
+        <h3>Where do I set it?</h3>
+        <p>On the PC, open Settings and find the card Samantha talks to me. On the web Admin, open Your account. Pick a level and it is saved at once, on this computer or in this browser. Hear her plays a short line so you can check the sound.</p>
+        <h3>Why is she sometimes quiet?</h3>
+        <p>She speaks with lines recorded ahead in her own voice, so nothing is sent anywhere. A line that holds your own data, such as a count or a name, needs the optional speech engine on the PC; without it the line still shows on screen and reaches your screen reader. Her voice button in her chat mutes her everywhere. A browser may hold sound until you have clicked on the page once.</p>
+        <h3>How does it work with a screen reader?</h3>
+        <p>DreamSuite is tested with automated checks against WCAG 2.0, 2.1 and 2.2 Level A and AA on every screen and dialog, and every screen and dialog is worked with the keyboard alone in each build. Alerts go into one status area that is always in the page (an ARIA live region), the standard way a screen reader is told about news; a check by hand with Narrator and NVDA comes with the final test round. Opening a screen from the menu moves to its heading, so you hear where you are. Charts carry a description, and their flat view gives the exact numbers as text.</p>
       </section>
       <section id="m-chat" data-words="chat team chat message messages direct group mission talk send report reported unread 7 days seven days deleted code keys personal data refused leave">
         <h2>Team chat</h2>

@@ -43,6 +43,7 @@
     'm-dataopts',
     'm-cloud',
     'm-pq',
+    'm-narrate',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))
@@ -457,7 +458,9 @@
       return;
     }
     const card = el('div', 'walkoffer');
-    card.setAttribute('role', 'status');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', 'Show me');
+    if (window.Narrate) window.Narrate.announce('New here? I can walk you through ' + TOURS[pg].title + '.');
     const yes = el('button', null, 'Show me');
     yes.type = 'button';
     const no = el('button', 'ghost', 'Not now');
@@ -480,9 +483,17 @@
     });
     document.body.append(card);
   }
+  // Samantha talks to me (ui/narrate.js): on Alerts and where I am she names the page, on Guide me she adds its first
+  // walk line.
+  function where() {
+    const pg = S && S.page;
+    const t = pg && TOURS[pg];
+    if (t && window.Narrate) window.Narrate.where(t.title, t.stops[0] && t.stops[0].sam);
+  }
   document.addEventListener('DOMContentLoaded', () => {
     document.body.append(launch, panel);
     offer();
+    where();
   });
   window.WebSam = Object.freeze({ say, hush, walk, lesson, show, ask: askOpen, entries, IDS });
 })();

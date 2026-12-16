@@ -406,6 +406,7 @@ const SHARED_FILES = [
   'help-pack.js',
   'avatar.js',
   'robot.js',
+  'narrate.js',
   'persona.js',
   'webtours.js',
   'samantha.css',
