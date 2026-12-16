@@ -24,6 +24,7 @@ import * as work from './work.mjs';
 import { forAccount } from './waiting.mjs';
 import * as review from './review.mjs';
 import { fromAgent } from './stories.mjs';
+import { gateFromDevice } from './portfolio.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
 // only agents use. The device checks the name against its own list again.
@@ -309,6 +310,8 @@ export async function sync(req, ip) {
     if (done.length)
       await log(d.account, 'device job ' + (r.ok ? 'done' : 'failed'), !!r.ok, d.name + ': ' + done[0].action, ip);
   }
+  // The open Mission's gate results (counts only), for the Portfolio Dashboard.
+  if (v.info && typeof v.info === 'object') await gateFromDevice(d, info.mission, v.info.gate);
   const said = (await work.fromDevice(d, v.suggestions, ip)).map((x) => ({ title: 'Brief suggestion', ...x }));
   // An agent's answers to AI review asks and its suggested stories, each checked like a person's, at most 3 a sync.
   for (const a of Array.isArray(v.reviews) ? v.reviews.slice(0, 3) : [])

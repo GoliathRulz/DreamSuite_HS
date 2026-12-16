@@ -1,0 +1,168 @@
+/* portfolio.css - the Portfolio Dashboard's look, after admin.css (its colours and panels): the health tiles and
+   chips (each with an icon and a word, never colour alone), the plain-number grid with its "what this means" lines,
+   and the charts. Chart colours are the dark steps of a palette checked for colour-blind separation and contrast on
+   the Admin's panel; each chart has a legend and a table view. Every size is 13px or more; phone first.
+   Flow: loaded by portfolio.html after admin.css. Works with: web/public/portfolio.js. */
+.pf {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --grid: rgba(255, 255, 255, 0.14);
+}
+.tiles {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.tiles li {
+  border: 1px solid rgba(159, 140, 255, 0.35);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.tiles b {
+  display: block;
+  font-size: 26px;
+}
+.chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 600;
+  font-size: 14px;
+  border: 2px solid currentColor;
+}
+.chip--on {
+  color: var(--good);
+}
+.chip--risk {
+  color: var(--warning);
+}
+.chip--off {
+  color: var(--critical);
+}
+.chip--none {
+  color: #b9b2e6;
+}
+.nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.nums div {
+  border-left: 3px solid rgba(159, 140, 255, 0.5);
+  padding-left: 10px;
+}
+.nums b {
+  display: block;
+  font-size: 22px;
+}
+.nums p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #c9c3ee;
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart text {
+  fill: #c9c3ee;
+  font-size: 13px;
+}
+.chart .grid {
+  stroke: var(--grid);
+}
+.chart .s1 {
+  fill: var(--series-1);
+  stroke: var(--series-1);
+}
+.chart .s2 {
+  fill: var(--series-2);
+  stroke: var(--series-2);
+}
+.chart .line {
+  fill: none;
+  stroke-width: 2;
+}
+.chart .ideal {
+  fill: none;
+  stroke: #9c97c4;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0;
+  padding: 0;
+  font-size: 13px;
+}
+.legend li::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  background: var(--k, #9c97c4);
+}
+.legend .k1 {
+  --k: var(--series-1);
+}
+.legend .k2 {
+  --k: var(--series-2);
+}
+.legend .kd::before {
+  height: 0;
+  border-top: 2px dashed #9c97c4;
+  background: none;
+  vertical-align: 3px;
+}
+.bar {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+}
+.epics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.epics li {
+  margin: 8px 0;
+}
+.chart table {
+  font-size: 13px;
+}
+@media print {
+  #p-print,
+  #f-client {
+    display: none !important;
+  }
+  .chart text {
+    fill: #000;
+  }
+}

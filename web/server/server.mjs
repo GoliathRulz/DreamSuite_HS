@@ -19,6 +19,7 @@ import { stopAll } from './lib/link.mjs';
 import * as health from './lib/health.mjs';
 import * as rules from './lib/rules.mjs';
 import * as chat from './lib/chat.mjs';
+import * as clients from './lib/clients.mjs';
 import * as bell from './lib/bell.mjs';
 
 // Starts everything and returns the listening server (tests stop it with close()).
@@ -30,6 +31,7 @@ export async function start(env = process.env) {
   await roles.load();
   await rules.load();
   chat.start(c);
+  clients.start(c);
   bell.start();
   if (await auth.needsOwner()) auth.newSetupCode();
   const onReq = (req, res) => {

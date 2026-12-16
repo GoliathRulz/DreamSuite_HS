@@ -660,6 +660,8 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Missions | The projects you are on, with their people and devices; Owner and Admins make and archive them, a Mission lead manages who is on theirs |
 | Who's on what | Every piece of work on a Mission by stage: Development (on a PC, in a branch), Pre-production (on the private GitHub main), Production (live); who owns it, what its PC reports, handoffs waiting |
 | Reports | Who's on what for every Mission you see, ready to print or save as PDF |
+| Portfolio | Every Mission you see in plain words: health with its reason, sprint burndown, velocity, say/do, cycle time, bugs, UAT, Epic progress and the gate; each chart has a table view; filter by client; print or save as PDF |
+| Clients | Once the Owner switches it on: who each Mission is for, a title and up to 20 fields you define, values sealed on the server and seen only by people who manage clients |
 | Requirements | Once the Owner switches Agile project management on: each Mission's Inbox, ranked Backlog, sprint board with stand-ups, UAT with pass and fail marks, release with drafted notes, Parking lot and Out of scope; team roles (Product Owner, Scrum Master, Developer, Tester, Stakeholder); export CSV or JSON |
 | Help desk | File a bug, an idea or a question on a Mission you are on, with screenshots; the team triages, answers in the ticket's conversation, confirms duplicates and turns a ticket into a story; switchable per Mission |
 | Flight Deck | Your own page: Needs you now (handoffs, tickets waiting on your answer or assigned to you, stories to test, unread chat), your tickets, your work, the bell's notices and your Crew Honors |

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- clients.html - the Admin suite's Clients page, an optional package: the Owner's switch for the whole Admin, the flex fields every client shares (up to 20: text, dropdown, checkbox or toggle, each optionally required), each client with its title and field values (kept sealed on the server), which Missions belong to which client, and archive or bring back. Only people with the Manage clients switch open it.
+     Flow: clients.js asks web_clients; the switch calls web_clients_switch; a field calls web_client_field; a client form calls web_client_save; Archive calls web_client_archive; a Mission's picker calls web_mission_client.
+     Works with: web/public/clients.js, shell.js, websam.js, admin.css, portfolio.css, web/server/lib/clients.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/portfolio.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/clients.js" defer></script>
+  <title>DreamSuite Admin suite: Clients</title>
+</head>
+<body data-page="clients">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>Clients</h1>
+      <p>Who each Mission is for: a title and the details you choose to keep. Details stay sealed on the server and only people who manage clients see them.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="c-sw-p" aria-labelledby="c-sw-t">
+      <h2 id="c-sw-t">Clients package</h2>
+      <p id="c-state"></p>
+      <p class="row" id="c-sw-row" hidden><button type="button" id="c-sw"></button></p>
+      <p class="hint">Switching it off hides Clients everywhere and keeps every client and field.</p>
+    </section>
+    <section class="panel" id="c-fields-p" aria-labelledby="c-fields-t" hidden>
+      <h2 id="c-fields-t">Fields every client has</h2>
+      <ul class="mini" id="c-fields"></ul>
+      <form id="f-field" class="stack">
+        <label>Field number (1 to 20)<input id="cf-n" type="number" min="1" max="20" required></label>
+        <label>Name<input id="cf-name" maxlength="40" required></label>
+        <label>Kind<select id="cf-kind"></select></label>
+        <label id="cf-ch-l" hidden>Choices, one per line<textarea id="cf-ch" rows="3"></textarea></label>
+        <label class="inline"><input id="cf-req" type="checkbox"> Required</label>
+        <p class="row"><button type="submit">Save field</button></p>
+      </form>
+    </section>
+    <section class="panel" id="c-list-p" aria-labelledby="c-list-t" hidden>
+      <h2 id="c-list-t">Clients</h2>
+      <div id="c-list"></div>
+      <h3 id="c-new-t">Add a client</h3>
+      <form id="f-new" class="stack" aria-labelledby="c-new-t"></form>
+    </section>
+    <section class="panel" id="c-ms-p" aria-labelledby="c-ms-t" hidden>
+      <h2 id="c-ms-t">Which Missions are for which client</h2>
+      <ul class="mini" id="c-ms"></ul>
+    </section>
+  </main>
+</body>
+</html>

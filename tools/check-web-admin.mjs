@@ -33,6 +33,8 @@ const PAGES = {
   desk: 'desk.html',
   flight: 'flight.html',
   report: 'report.html',
+  portfolio: 'portfolio.html',
+  clients: 'clients.html',
   brief: 'brief.html',
   help: 'help.html',
   account: 'account.html',

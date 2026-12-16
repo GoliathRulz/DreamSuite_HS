@@ -6,13 +6,14 @@
 // Flow: routes.mjs COMMANDS web_missions, web_mission_make, web_mission_set, web_mission_delete, web_mission_person,
 // web_mission_device, web_directory and web_inventory call here; lib/roles.mjs decides who may.
 // Works with: lib/db.mjs (missions, mission_people, mission_devices), lib/roles.mjs, lib/link.mjs (allDevices),
-// lib/auth.mjs (onlineIds), lib/audit.mjs, web/public/missions.js, web/public/team.js.
+// lib/clients.mjs (titleOf), lib/auth.mjs (onlineIds), lib/audit.mjs, web/public/missions.js, web/public/team.js.
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
 import { can, need, ROLES } from './roles.mjs';
 import { allDevices } from './link.mjs';
 import { onlineIds } from './auth.mjs';
+import { titleOf } from './clients.mjs';
 
 // An error with an HTTP status and a sentence for the person.
 const fail = (status, msg) => Object.assign(new Error(msg), { status });
@@ -81,12 +82,15 @@ export async function list(s) {
   const myDevices = can(s, 'devices_own')
     ? await q('SELECT id, name FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY name', [s.id])
     : [];
+  // The client of each Mission, as a title only, when Clients is on.
+  const titles = await titleOf(ids);
   return {
     make: can(s, 'missions_make'),
     my_devices: myDevices,
     missions: ms.map((m) => ({
       id: m.id,
       name: m.name,
+      client: titles[m.id] || '',
       repo: m.repo,
       made: m.made,
       archived: !!m.archived,
