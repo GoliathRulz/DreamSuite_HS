@@ -1,0 +1,939 @@
+/* The window's styles, part 8 of 8 (after app-comms.css): the required setup wizard (wizard.js), the first-load demo
+   tour (demo.js) and Show me. */
+/* THE REQUIRED SETUP WIZARD (wizard.js): a wide popup with the step rail on the left and one page on the right. */
+.wiz {
+  width: min(920px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+.wiz__head {
+  align-items: center;
+}
+.wiz__head .tl {
+  margin: 4px 0 0;
+}
+.wiz__bot {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+.wiz__main {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 20px;
+}
+.wiz__rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wiz__step {
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--muted, #b9b2e6);
+  border: 1px solid transparent;
+  font-size: 14px;
+}
+.wiz__step.is-now {
+  color: var(--ink);
+  border-color: var(--edge);
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 700;
+}
+.wiz__step.is-done {
+  color: #8fe3c0;
+}
+.wiz__body {
+  min-width: 0;
+}
+.wiz__h {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.wiz__say {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 3px solid #f4c95d;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+.wiz__list,
+.wiz__how {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.wiz__list li,
+.wiz__how li {
+  margin: 4px 0;
+}
+.wiz__code {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.wiz__code input {
+  width: 9ch;
+  letter-spacing: 2px;
+}
+.wiz__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin: 8px 0;
+}
+.wiz__row input:not([type]),
+.wiz__row input[type='password'] {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.wiz__part {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+}
+.wiz__part.is-done {
+  border-color: rgba(143, 227, 192, 0.5);
+  padding-block: 8px;
+}
+.wiz__part.is-done h4 {
+  margin: 0;
+  color: var(--teal);
+}
+.wiz__part.is-now {
+  border-color: var(--lav);
+  box-shadow: 0 0 0 1px var(--lav);
+}
+.wiz__part.is-later {
+  opacity: 0.55;
+  padding-block: 8px;
+}
+.wiz__part.is-later h4 {
+  margin: 0;
+}
+.wiz__part h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.wiz__sets {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wiz__set {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.wiz__set > .wiz__row {
+  grid-column: 1 / -1;
+}
+.wiz__secret {
+  font-family: ui-monospace, monospace;
+  flex: 1 1 260px;
+}
+.wiz__agents {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wiz__agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.wiz__agent .wiz__code {
+  margin-left: auto;
+}
+.wiz__agent .wiz__code input {
+  width: 7.5em;
+}
+.wiz__tests {
+  margin-top: 8px;
+}
+.wiz__test {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.wiz__test.ok {
+  color: var(--teal);
+}
+.wiz__test.bad {
+  color: var(--rose);
+}
+.wiz__aname {
+  flex: 1;
+}
+.wiz__light {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6c6890;
+}
+.wiz__light.is-on {
+  background: #3fd69a;
+}
+.wiz__light.is-bad {
+  background: #e86a7e;
+}
+.wiz__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin: 10px 0;
+}
+.wiz__bar span {
+  display: block;
+  height: 100%;
+  width: 30%;
+  background: linear-gradient(90deg, #2fa8c8, #9a86f5);
+  animation: wizbar 1.4s ease-in-out infinite;
+}
+@keyframes wizbar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.wiz__bar--steps span {
+  width: 4%;
+  animation: none;
+  transition: width 0.4s ease;
+}
+.wiz__now {
+  margin: 4px 0 0;
+}
+.wiz__pre {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wiz__pre li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.wiz__pre-stop {
+  color: #ff9aa9;
+}
+.wiz__pre-warn {
+  color: #f4c56a;
+}
+.wiz__did {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.wiz__did .bad {
+  color: #ff9aa9;
+}
+.wiz__status {
+  margin-top: 10px;
+}
+.wiz__status.is-bad {
+  color: #ff9aa9;
+}
+@media (max-width: 720px) {
+  .wiz__main {
+    grid-template-columns: 1fr;
+  }
+  .wiz__rail {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wiz__bar span {
+    animation: none;
+    width: 100%;
+  }
+}
+
+/* THE FIRST-LOAD DEMO TOUR (demo.js): a ribbon on top and Samantha's card bottom right, over the real screens. */
+.demo-ribbon {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #c98f35;
+  color: #1a1040;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.tour {
+  position: fixed;
+  right: 20px;
+  bottom: 44px;
+  z-index: 60;
+  width: min(460px, calc(100vw - 40px));
+  padding: 16px;
+  border-radius: 16px;
+  background: #1b1450;
+  border: 1px solid var(--edge);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+}
+.tour__who {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.tour__who--bot {
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.tour__face {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: rgba(255, 255, 255, 0.06);
+}
+.tour__who--bot .tour__face {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.tour__say {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.tour__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.tour__foot button {
+  margin-top: 0;
+}
+.tour__n {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--muted, #b9b3e6);
+}
+body.demo .stage {
+  outline: 3px solid rgba(201, 143, 53, 0.55);
+  outline-offset: -3px;
+}
+/* During the tour Samantha and the robot speak from the tour card only. */
+body.demo .guide,
+body.demo .botvisit,
+body.demo .botguide {
+  display: none !important;
+}
+
+/* Ask an agent (toolbar) and the Team board's answer box. */
+.tb__ask {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lav);
+  background: rgba(185, 163, 255, 0.14);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tb__ask svg {
+  width: 18px;
+  height: 18px;
+}
+.tb__ask:hover {
+  background: rgba(185, 163, 255, 0.28);
+}
+@media (max-width: 1100px) {
+  .tb__ask span {
+    display: none;
+  }
+}
+.ask textarea,
+.ta__box textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.ask__chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ask__chips button {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+.ask__chips button::after {
+  content: ' x';
+  color: var(--quiet);
+}
+.ta__box {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.ta__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ta__opt {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  background: transparent;
+  color: var(--ink);
+}
+.ta__opt[aria-pressed='true'] {
+  border-color: var(--good);
+  background: rgba(47, 168, 200, 0.14);
+}
+.ta__opt small {
+  color: var(--quiet);
+}
+.ta__code {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--quiet);
+  max-width: 220px;
+}
+
+/* Walkthroughs: the picker, the card's title row and the ring round the thing a stop points at. */
+.tours__list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.tours__b {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+}
+.tours__b:hover,
+.tours__b:focus-visible {
+  border-color: var(--lav);
+  background: rgba(185, 163, 255, 0.14);
+}
+.tours__b span {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.tour__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tour-spot {
+  outline: 3px solid #ffd27a;
+  outline-offset: 3px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 8px rgba(255, 210, 122, 0.25);
+  animation: spot 1.6s ease-in-out infinite;
+}
+@keyframes spot {
+  50% {
+    box-shadow: 0 0 0 14px rgba(255, 210, 122, 0.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    animation: none;
+  }
+}
+
+/* The crew: a card per role with an agent button each, the running job, the last jobs, Code mode's commands. */
+.crew__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--quiet);
+  margin-left: auto;
+}
+.crew__roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.crew__role h4 {
+  margin: 0 0 4px;
+}
+.crew__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.crew__agent {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  background: transparent;
+  color: var(--ink);
+}
+.crew__agent small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.crew__agent[aria-pressed='true'] {
+  border-color: var(--good);
+  background: rgba(47, 168, 200, 0.16);
+}
+.crew__agent:disabled {
+  opacity: 0.55;
+}
+.crew__live {
+  display: grid;
+  gap: 4px;
+  border-color: var(--lav);
+  margin: 10px 0;
+}
+.crew__live button {
+  justify-self: start;
+}
+.crew__jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.crew__job {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.crew__job[data-r='done'] {
+  border-left: 4px solid var(--good);
+}
+.crew__job[data-r='failed'],
+.crew__job[data-r='timed out'] {
+  border-left: 4px solid var(--bad);
+}
+.crew__job p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.crew__cmd {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(8, 5, 30, 0.7);
+  border: 1px solid var(--edge);
+  font:
+    12px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #cfe9ff;
+}
+
+/* Setup left: only Home (its Updates card), Setup, Settings and Help show until it is done. */
+body.setup-pending:not(.demo) .nav__grp,
+body.setup-pending:not(.demo) .nav__items:not(.nav__solo),
+body.setup-pending:not(.demo) .home__grid > :not(.upd-card),
+body.setup-pending:not(.demo) #tb-ask,
+body.setup-pending:not(.demo) #tb-mission {
+  display: none !important;
+}
+body.setup-pending:not(.demo) .home__grid > .upd-card {
+  grid-column: 1 / -1;
+}
+.tb__finish {
+  white-space: nowrap;
+}
+.wiz__acts {
+  margin-left: auto;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.preup {
+  max-width: 520px;
+}
+.progress--busy span {
+  width: 35% !important;
+  animation: preup-slide 1.4s ease-in-out infinite;
+}
+@keyframes preup-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress--busy span {
+    animation: none;
+    width: 100% !important;
+    opacity: 0.5;
+  }
+}
+.req-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--bad);
+  background: rgba(232, 106, 126, 0.14);
+}
+.req-bar p {
+  margin: 0;
+  flex: 1;
+  font-weight: 600;
+}
+.upd--req {
+  border-color: var(--bad) !important;
+}
+.upd__req {
+  display: inline-block;
+  white-space: nowrap;
+  margin: 0 8px 4px 0;
+}
+
+/* Mission rules: Core (RHE) and This Mission tags, the before-and-after view. */
+.rtag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--ink);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.rtag--mission {
+  border-color: var(--teal);
+  opacity: 1;
+}
+.rtag--check {
+  background: rgba(201, 143, 53, 0.18);
+  color: #f0c98a;
+}
+.rtag--over {
+  border-color: #e8a33a;
+  opacity: 1;
+}
+.area--mission {
+  border-color: var(--teal);
+}
+.mr-prev {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.mr-prev pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 4px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .mr-prev {
+    grid-template-columns: 1fr;
+  }
+}
+/* Roll back a release: the check's last lines. */
+.dt__out {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 8px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+/* Publish to public card under Mission Control. */
+.pub__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pub__head h3 {
+  margin: 0;
+}
+.pub__sum {
+  margin: 8px 0;
+}
+.pub__how {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+.pub__steps {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.pub__steps li {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid #2fa8c8;
+}
+.pub__steps li[data-state='bad'] {
+  border-left-color: #e86a7e;
+}
+/* This Mission's words (Rules): the glossary panel. */
+.gl #gl-q {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: rgba(14, 10, 46, 0.7);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  outline: none;
+}
+.gl #gl-q:focus {
+  border-color: var(--teal);
+}
+.gl #gl-q:focus-visible {
+  box-shadow: 0 0 0 2px var(--teal);
+}
+.gl__list {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+}
+.gl__list dt {
+  margin: 0;
+}
+.gl__list dt .linkish {
+  font-weight: 600;
+}
+.gl__list dd {
+  margin: 0;
+  color: var(--quiet);
+}
+@media (max-width: 640px) {
+  .gl__list {
+    grid-template-columns: 1fr;
+  }
+  .gl__list dd {
+    margin-bottom: 6px;
+  }
+}
+/* Signing key for public releases (Publish card). */
+.pub__key {
+  margin-top: 12px;
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+.pub__key summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sk__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+  margin-top: 8px;
+}
+.sk__pub {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(8, 5, 30, 0.55);
+  border: 1px solid var(--edge);
+}
+/* Backup safety: the shown backup key, large and grouped for copying by hand; printing shows only the key. */
+.dt__key {
+  font:
+    600 16px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  margin: 8px 0 0;
+}
+.dt__typed {
+  margin-top: 10px;
+}
+.dt__typed summary {
+  cursor: pointer;
+}
+@media print {
+  body.print-key * {
+    visibility: hidden;
+  }
+  body.print-key #dt-sf-key,
+  body.print-key #dt-sf-key * {
+    visibility: visible;
+  }
+  body.print-key #dt-sf-key {
+    position: fixed;
+    left: 24px;
+    top: 24px;
+    color: #000;
+    background: #fff;
+    border-color: #000;
+  }
+}
+
+/* Your Admin on the web (webhelp.js): numbered steps, the made values with Copy, and one light per check. */
+.web-help__steps {
+  margin: 0.5rem 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.web-help__steps .lk-acts {
+  margin-top: 0.4rem;
+}
+.web-help__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+.web-help__row input {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.web-help__vals {
+  margin: 0.5rem 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 0.8rem;
+  align-items: center;
+}
+.web-help__vals dt {
+  font-weight: 600;
+}
+.web-help__vals dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.web-help__lights {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.web-help__lights li[data-ok='1'] strong {
+  color: var(--good);
+}
+.web-help__lights li[data-ok='0'] strong {
+  color: var(--bad);
+}
+@media (max-width: 640px) {
+  .web-help__vals {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* SHOW ME: the banner's walk button sits at its bottom right, under Pop out; the first-visit
+   offer is a small card by Samantha; a live walk's card has no demo ribbon above it. */
+.banner__show {
+  top: auto;
+  bottom: 12px;
+}
+.walkoffer {
+  position: fixed;
+  right: 96px;
+  bottom: 64px;
+  z-index: 60;
+  max-width: 330px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(22, 16, 62, 0.97);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.walkoffer p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink);
+}
