@@ -8,7 +8,7 @@
   'use strict';
   const POSE = 'standing upright in a neutral pose facing the viewer, arms held out about 45 degrees from the body, legs clearly apart, hands open and empty, nothing held or carried';
   const KEYS = Object.freeze({ green: 'green (#00FF00)', magenta: 'magenta (#FF00FF)' });
-  const BARE_FILL = '[what it wears with the clothes off: fur, feathers, skin, or plain underwear]';
+  const BARE_FILL = '[a female character: a plain, modest sporty bikini; a male character: plain swim trunks]';
   const tail = (key) => ' Even studio lighting, no shadows on the ground, a perfectly flat, uniform, solid pure chroma-key ' + KEYS[key] +
     ' background edge to edge, orthographic-looking camera at chest height, every figure the same height and the whole body head to feet. Suitable for all ages. No words, letters or logos anywhere.';
   const bareLine = 'BASE BODY for the 3D modeller: the same character with ALL clothing, glasses, jewellery, bags and props taken off; it wears only ' + BARE_FILL + '. Keep the body, colours, markings and face exactly.';
