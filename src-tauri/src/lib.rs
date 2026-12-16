@@ -20,6 +20,7 @@ use dreamsuite_core::runner;
 use dreamsuite_core::signkey;
 use dreamsuite_core::{under_no_link, write_no_link};
 mod a3d;
+use dreamsuite_core::dataconn;
 pub use dreamsuite_core::engine;
 use dreamsuite_core::health;
 use dreamsuite_core::machine;
@@ -57,6 +58,7 @@ use dreamsuite_core::vault;
 /// The window commands, one file per area; each uses this file's shared helpers and states through `use crate::*`.
 mod commands {
     pub mod admin_team;
+    pub mod data;
     pub mod devices;
     pub mod keys_and_views;
     pub mod mission_bay;
@@ -67,6 +69,7 @@ mod commands {
     pub mod voice_comms;
 }
 use commands::admin_team::*;
+use commands::data::*;
 use commands::devices::*;
 use commands::keys_and_views::*;
 use commands::mission_bay::*;
@@ -998,6 +1001,9 @@ pub fn run() {
             machine_health,
             memory_guard_view,
             memory_guard_set,
+            data_conn_view,
+            data_conn_set,
+            data_conn_check,
             updates_check,
             updates_later,
             updates_open,

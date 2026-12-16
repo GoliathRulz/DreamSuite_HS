@@ -352,6 +352,24 @@ fn approvals_sessions_and_pauses() {
 }
 
 #[test]
+fn allowing_data_queries_and_allowing_key_actions_are_separate() {
+    let mut g = Gate::default();
+    let pr = action("open_pull_request").unwrap();
+    let (id, _rx) = g.open_ask("Claude Code", pr);
+    g.answer(id, true, true).unwrap();
+    assert!(g.session_ok("Claude Code") && !g.data_ok("Claude Code"));
+    let (id, _rx) = g.open_ask("Codex", &crate::dataconn::ASK_SNOWFLAKE);
+    g.answer(id, true, true).unwrap();
+    assert!(g.data_ok("Codex") && !g.session_ok("Codex"));
+    // allowing once (not for the session) opens no window
+    let (id, _rx) = g.open_ask("Other", &crate::dataconn::ASK_DATABRICKS);
+    g.answer(id, true, false).unwrap();
+    assert!(!g.data_ok("Other"));
+    g.close_all("the app locked");
+    assert!(!g.data_ok("Codex"));
+}
+
+#[test]
 /// Team board requests from agents are checked before they cross the bridge, and a party is only a label.
 fn board_requests_are_checked_and_parties_are_labels() {
     assert_eq!(board_party("claude-code"), "claude-code");
@@ -479,7 +497,7 @@ fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
         &mut o,
     )
     .unwrap();
-    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 14);
+    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 15);
     let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
     assert_eq!(bad.pointer("/result/isError").unwrap(), true);
     assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");

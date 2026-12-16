@@ -67,6 +67,8 @@ pub mod browser;
 pub mod comms;
 #[path = "../../src/crew.rs"]
 pub mod crew;
+#[path = "../../src/dataconn.rs"]
+pub mod dataconn;
 #[path = "../../src/desktop_part.rs"]
 pub mod desktop_part;
 #[path = "../../src/engine.rs"]
@@ -90,8 +92,6 @@ pub mod machine;
 pub mod manifest;
 #[path = "../../src/memguard.rs"]
 pub mod memguard;
-#[path = "../../src/dataconn.rs"]
-pub mod dataconn;
 #[path = "../../src/missions.rs"]
 pub mod missions;
 #[path = "../../src/movepc.rs"]

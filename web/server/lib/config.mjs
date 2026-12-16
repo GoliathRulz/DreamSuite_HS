@@ -1,6 +1,7 @@
 // config.mjs - the web edition's settings, read once from the environment at start, checked, and frozen. The server
 // refuses to start on a setting that would weaken it: plain HTTP to anything but this machine, a missing database, or
-// a data folder that is a link, a database certificate file that is not one, or a mode it does not know (docs/WEB-EDITION.md, "Settings").
+// a data folder that is a link, a database certificate file that is not one, or a mode it does not know
+// (docs/WEB-EDITION.md, "Settings").
 // Flow: server.mjs calls load() first; every other part reads the frozen object it returns.
 // Works with: server.mjs, lib/http.mjs (origin, cookies, HSTS), lib/db.mjs (DATABASE_URL), docs/WEB-EDITION.md.
 import fs from 'node:fs';

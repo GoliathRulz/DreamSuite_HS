@@ -290,6 +290,9 @@ pub struct Gate {
     pub asks: Vec<Ask>,
     waiting: HashMap<u64, mpsc::Sender<Answer>>,
     sessions: HashMap<String, Instant>,
+    /// Agents allowed data queries for this session; kept apart from `sessions`, so allowing a key action never
+    /// allows reading data, nor the other way round.
+    data_sessions: HashMap<String, Instant>,
     refusals: HashMap<String, u32>,
     pub paused: Vec<String>,
 }
@@ -298,6 +301,10 @@ impl Gate {
     /// True while an agent's allow-for-this-session window is still open.
     pub fn session_ok(&self, agent: &str) -> bool {
         self.sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION)
+    }
+    /// True while an agent's allow-data-for-this-session window is still open.
+    pub fn data_ok(&self, agent: &str) -> bool {
+        self.data_sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION)
     }
     /// Records a new ask from an agent and returns its id and the channel its answer comes on.
     pub fn open_ask(&mut self, agent: &str, a: &Action) -> (u64, mpsc::Receiver<Answer>) {
@@ -368,6 +375,7 @@ impl Gate {
         if *n >= PAUSE_AFTER && !self.paused.contains(&agent.to_string()) {
             self.paused.push(agent.to_string());
             self.sessions.remove(agent);
+            self.data_sessions.remove(agent);
         }
     }
     /// A relayed approval that passed clears the agent's refusals.
@@ -397,7 +405,12 @@ impl Gate {
         if yes {
             self.refusals.remove(&ask.agent);
             if session && ask.confirm == Confirm::Session {
-                self.sessions.insert(ask.agent.clone(), Instant::now());
+                let window = if ask.action == "data_query" {
+                    &mut self.data_sessions
+                } else {
+                    &mut self.sessions
+                };
+                window.insert(ask.agent.clone(), Instant::now());
             }
             if let Some(tx) = tx {
                 let _ = tx.send(Answer::Yes);
@@ -408,6 +421,7 @@ impl Gate {
             if *n >= PAUSE_AFTER && !self.paused.contains(&ask.agent) {
                 self.paused.push(ask.agent.clone());
                 self.sessions.remove(&ask.agent);
+                self.data_sessions.remove(&ask.agent);
             }
             if let Some(tx) = tx {
                 let _ = tx.send(Answer::No("you refused it".into()));
@@ -427,6 +441,7 @@ impl Gate {
         }
         self.asks.clear();
         self.sessions.clear();
+        self.data_sessions.clear();
     }
 }
 
