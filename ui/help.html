@@ -82,6 +82,8 @@
         <li><a href="#m-flight">Flight Deck</a></li>
         <li><a href="#m-honors">Crew Honors</a></li>
         <li><a href="#m-aireview">AI review of tickets</a></li>
+        <li><a href="#m-portfolio">Portfolio Dashboard</a></li>
+        <li><a href="#m-clients">Clients</a></li>
         <li><a href="#m-chat">Team chat</a></li>
         <li><a href="#m-rules">Rules of Behavior</a></li>
         <li><a href="#m-safety">How the app keeps you safe</a></li>
@@ -767,6 +769,30 @@
         <p>A Mission lead or Product Owner. Plan it makes a story in the Requirements Inbox with the draft (Requirements must be on); Explore deeper sends a new ask with your question; Park it puts it away. An ask no agent answers within 7 days is parked by itself. Every step is in the audit log and rings the asker's bell.</p>
         <h3>What leaves the web Admin?</h3>
         <p>Only to a linked PC of someone who triages the Mission: each ticket's number, kind, title and description, with email addresses, phone numbers, card and Social Security numbers and anything shaped like a key removed. If the server cannot check for keys, nothing leaves. No names of filers, no comments, no screenshots.</p>
+      </section>
+      <section id="m-portfolio" data-words="portfolio dashboard health on track at risk off track not measured velocity burndown burn down say do said and did cycle time escaped bugs uat pass rate epic progress gate metrics report print pdf">
+        <h2>Portfolio Dashboard</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Portfolio rolls every Mission you can see into one page, in plain words.</li><li>Each Mission gets a health (On track, At risk, Off track or Not measured) and the reason in one sentence.</li><li>Every number is counted from the Mission's own records, with no AI and nothing guessed.</li></ul></div>
+        <p>Open Portfolio in the top bar. It needs the See the Portfolio Dashboard switch, which the Owner and Admins have from the start; they see every open Mission. The Owner can give the switch to another role on People; that person then sees only the Missions they are on. Print or save as PDF prints the page.</p>
+        <h3>How is health decided?</h3>
+        <p><strong>Off track:</strong> the active sprint passed its end date with work not done, it is more than half behind its plan, or 3 or more top-priority bugs are open. <strong>At risk:</strong> the sprint is more than a quarter behind its plan, UAT passes under 80% of its checks, recent sprints finished under 70% of what they planned, any top-priority bug is open, or under 80% of the gate runs a linked PC reported passed (with 5 runs or more). <strong>On track:</strong> none of those. <strong>Not measured:</strong> the Mission has neither Requirements nor a linked PC reporting its gate yet.</p>
+        <h3>What do the numbers mean?</h3>
+        <p><strong>Velocity:</strong> the points a sprint finishes, on average over the last 6 closed sprints. <strong>Steady pace:</strong> yes when those sprint totals stay close together (it needs 3 sprints). <strong>Said and did:</strong> how much of what those sprints planned they finished. <strong>Cycle time:</strong> the middle time from starting a story to finishing it, over the last 90 days. <strong>UAT pass rate:</strong> the share of acceptance checks testers passed over 90 days, shown once there are 5 results. <strong>Open bugs</strong> and <strong>escaped bugs</strong> (found by testers or the Help desk, not by the team first). <strong>Open feedback:</strong> Help desk tickets still waiting. <strong>Gate:</strong> this week's gate runs and pass rate, as a linked PC on that Mission last reported them.</p>
+        <h3>What do the charts show?</h3>
+        <p>The sprint burndown shows the points left each day against a dashed ideal line down to zero on the end date. Velocity shows points done beside points planned for each sprint. Bugs shows bugs found beside bugs fixed for each of the last 8 weeks. Each chart has a legend and Show as a table, which lists the same numbers. Epic progress shows how many points of each Epic's stories are finished.</p>
+        <h3>Where does the gate number come from?</h3>
+        <p>A PC linked to the web Admin, with that Mission open, sends three counts with its sync about every 10 minutes: this week's runs, the share that passed, and how many fixes are under way. No code, logs or file names go with them, and only a PC whose person is on the Mission can set them.</p>
+      </section>
+      <section id="m-clients" data-words="clients client customer flex fields custom fields dropdown checkbox toggle required archive sealed encrypted who is this mission for portfolio filter">
+        <h2>Clients</h2>
+        <div class="in-short"><strong>In short</strong><ul><li>Clients is an optional package that says who each Mission is for.</li><li>Each client has a title and up to 20 fields you define: text, a dropdown, a checkbox or a toggle.</li><li>Field values are sealed on the server, and only people who manage clients see them.</li></ul></div>
+        <p>Clients is off until the Owner switches it on, on the Clients page. Switching it off hides Clients everywhere and keeps every client and field. The Clients page needs the Manage clients switch, which the Owner and Admins have; it is an account switch, so a Mission lead, Power user, Viewer or Client never gets it.</p>
+        <h3>How do I set it up?</h3>
+        <p>First add the fields every client shares under Fields every client has: give each a number from 1 to 20, a name and a kind. A dropdown needs 2 to 30 choices, one per line. Text and dropdown fields can be required. Then add each client with its title and values, and under Which Missions are for which client pick a client for each Mission, or No client.</p>
+        <h3>Who sees what?</h3>
+        <p>People who manage clients see every field. Everyone else sees only the client's title, on the Missions they are on: on the Missions page and on the Portfolio, where a client picker shows one client's Missions at a time. Field values are sealed with AES-256-GCM under a key kept in the server's data folder, never in the database, and the audit log records what changed and the client's title, never a value.</p>
+        <h3>Can I remove a client?</h3>
+        <p>Archive it. Its title then shows on no Mission, and nothing is deleted; Bring back restores it. Removing a field hides its values; they come back if a field with the same number is defined again.</p>
       </section>
       <section id="m-chat" data-words="chat team chat message messages direct group mission talk send report reported unread 7 days seven days deleted code keys personal data refused leave">
         <h2>Team chat</h2>

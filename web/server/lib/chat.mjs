@@ -12,15 +12,15 @@
 // web_chat_direct, web_chat_group, web_chat_leave, web_chat_people, web_chat_report, web_chat_reports,
 // web_chat_review call here.
 // Works with: lib/chatguard.mjs, lib/db.mjs (chats, chat_members, chat_messages, chat_reads), lib/roles.mjs,
-// lib/core.mjs (secretKinds), lib/audit.mjs, web/public/chat.js, docs/WEB-EDITION.md, docs/THREAT-MODEL.md.
+// lib/core.mjs (secretKinds), lib/sealbox.mjs, lib/audit.mjs, web/public/chat.js, docs/WEB-EDITION.md,
+// docs/THREAT-MODEL.md.
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 import { can, need, roleCan } from './roles.mjs';
 import { get as core } from './core.mjs';
 import { check } from './chatguard.mjs';
+import { box } from './sealbox.mjs';
 
 // How long a message lives: 7 days, fixed in code on purpose.
 export const KEEP_DAYS = 7;
@@ -33,7 +33,7 @@ const PER_MINUTE = 20;
 // The most people in a group chat, the person who makes it included.
 const GROUP_MAX = 30;
 
-let key = null;
+let sealer = null; // seal and open under chat.key (lib/sealbox.mjs)
 let timer = null;
 const sends = new Map(); // account id -> times of their sends in the last minute
 
@@ -42,36 +42,15 @@ const fail = (status, msg) => Object.assign(new Error(msg), { status });
 // A fresh chat id: 24 hex characters.
 const newId = () => crypto.randomBytes(12).toString('hex');
 
-// Reads the sealing key from the data folder, making it (32 random bytes, owner-only) on the first start.
+// Reads the sealing key (chat.key) from the data folder, making it on the first start.
 export function loadKey(dataDir) {
-  const f = path.join(dataDir, 'chat.key');
-  if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
-  if (fs.lstatSync(f).isSymbolicLink()) throw new Error('chat.key in the data folder is a link: remove it');
-  const k = fs.readFileSync(f);
-  if (k.length !== 32) throw new Error('chat.key in the data folder is damaged: it must be 32 bytes');
-  key = k;
+  sealer = box(dataDir, 'chat.key');
 }
 
-// Seals one message: 12-byte nonce, 16-byte tag, then the text, with the chat id bound in as extra data.
-export function seal(chat, text) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-  c.setAAD(Buffer.from(chat));
-  const body = Buffer.concat([c.update(text, 'utf8'), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), body]);
-}
-
+// Seals one message, with the chat id bound in.
+export const seal = (chat, text) => sealer.seal(chat, text);
 // Opens one sealed message, or null when it does not open (damaged, or moved to another chat).
-export function open(chat, sealed) {
-  try {
-    const d = crypto.createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12));
-    d.setAAD(Buffer.from(chat));
-    d.setAuthTag(sealed.subarray(12, 28));
-    return Buffer.concat([d.update(sealed.subarray(28)), d.final()]).toString('utf8');
-  } catch {
-    return null;
-  }
-}
+export const open = (chat, sealed) => sealer.open(chat, sealed);
 
 // Deletes every message older than 7 days and returns how many went (never what they said).
 export async function purge() {

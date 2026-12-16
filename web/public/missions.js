@@ -69,6 +69,7 @@
       wl.setAttribute('aria-label', "Who's on what for " + m.name);
       links.append(bl, document.createTextNode(' · '), wl);
       card.append(links);
+      if (m.client) card.append(el('p', 'hint', 'Client: ' + m.client));
       if (m.repo) {
         const p = el('p', 'hint');
         const a = el('a', null, m.repo);

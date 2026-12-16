@@ -49,6 +49,31 @@ pub struct Info {
     pub locked: bool,
     pub busy: String,
     pub work: Option<Work>,
+    pub gate: Option<Gate>,
+}
+
+/// PORTFOLIO (1.7.0): the open Mission's gate results this week, from the app's own run summary: how many runs, the
+/// share that passed (none before the first run) and how many changes are failing and being fixed. Counts only.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+pub struct Gate {
+    pub runs: u64,
+    #[serde(rename = "passRate")]
+    pub pass_rate: Option<u8>,
+    pub fixing: u64,
+}
+
+/// Reads the gate counts from the app's Home summary (engine home-view.mjs), or None before the line has a run.
+pub fn gate_from_home(v: &serde_json::Value) -> Option<Gate> {
+    if !v["found"].as_bool().unwrap_or(false) || v["runs"].as_u64().unwrap_or(0) == 0 {
+        return None;
+    }
+    Some(Gate {
+        runs: v["week"]["runs"].as_u64().unwrap_or(0),
+        pass_rate: v["week"]["passRate"]
+            .as_f64()
+            .map(|r| (r.clamp(0.0, 1.0) * 100.0).round() as u8),
+        fixing: v["fixing"].as_u64().unwrap_or(0),
+    })
 }
 
 /// WHO'S ON WHAT (1.4.0): the branch open in the current Mission, how many commits are on no remote yet, and whether
@@ -595,6 +620,26 @@ mod tests {
         remove(&d);
         assert!(read(&d).is_none());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn gate_counts_come_from_the_home_summary() {
+        assert_eq!(gate_from_home(&serde_json::json!({ "found": false })), None);
+        assert_eq!(gate_from_home(&serde_json::json!({ "found": true, "runs": 0 })), None);
+        let g = gate_from_home(
+            &serde_json::json!({ "found": true, "runs": 40, "fixing": 2, "week": { "runs": 12, "passRate": 0.754 } }),
+        )
+        .unwrap();
+        assert_eq!(
+            g,
+            Gate {
+                runs: 12,
+                pass_rate: Some(75),
+                fixing: 2
+            }
+        );
+        let j = serde_json::to_value(&g).unwrap();
+        assert_eq!(j["passRate"], 75);
     }
 
     #[test]

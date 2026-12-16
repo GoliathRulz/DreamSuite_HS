@@ -470,6 +470,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('desk'));
     try {
       me = await S.who;
     } catch {
