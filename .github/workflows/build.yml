@@ -23,6 +23,10 @@ on:
         description: Check Samantha's optional speech engine end to end on Windows (downloads about 470 MB)
         type: boolean
         default: false
+      pqtest:
+        description: Only test the post-quantum release key (sign a test file and check it against the app's public key)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -103,6 +107,8 @@ jobs:
     if: ${{ inputs.release }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The post-quantum release key's two secrets live in this environment only (main only, set by the owner).
+    environment: release-signing
     permissions:
       contents: write
     env:
@@ -114,8 +120,14 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             src-tauri/tauri.conf.json
+            src-tauri/keys/release-mldsa65.pub.pem
             docs/briefings/next.md
+            tools/pq-sign.mjs
           sparse-checkout-cone-mode: false
+      # ML-DSA needs Node.js 24 or newer (OpenSSL 3.5).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
+        with:
+          node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (node24)
         with:
           name: dreamsuite-windows-unsigned
@@ -123,6 +135,8 @@ jobs:
       - name: Publish the release
         env:
           NAMED: ${{ inputs.version }}
+          PQ_KEY: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY }}
+          PQ_PASS: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           base=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')")
@@ -133,6 +147,10 @@ jobs:
           asset="out/DreamSuite-Harness-Studio_${version}_x64-setup.exe"
           mv "$exe" "$asset"
           mv "${exe}.sig" "${asset}.sig"
+          # The second, post-quantum signature (ML-DSA-65) beside the updater's Ed25519 one, checked against the
+          # public key the app carries before anything is published.
+          DREAMSUITE_PQ_SIGNING_KEY="$PQ_KEY" DREAMSUITE_PQ_SIGNING_KEY_PASSWORD="$PQ_PASS" node tools/pq-sign.mjs "$asset"
+          node tools/pq-sign.mjs --verify src-tauri/keys/release-mldsa65.pub.pem "$asset"
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           {
@@ -155,7 +173,7 @@ jobs:
           } > notes.md
           # Marked Latest, so the fixed address /releases/latest opens it; the updater feed below stays a prerelease and
           # is never Latest.
-          gh release create "$tag" "$asset" "${asset}.sig" --latest --target "$GITHUB_SHA" \
+          gh release create "$tag" "$asset" "${asset}.sig" "${asset}.mldsa" --latest --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (${kind})" --notes-file notes.md
           # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
           # its address and its signature (the app refuses it unless the signature matches the owner's key).
@@ -166,6 +184,36 @@ jobs:
               --notes "The app's self-update feed: latest.json names the newest build and carries its signature. Not an installer."
           fi
           gh release upload updater out/latest.json --clobber
+
+  # Tests the post-quantum release key alone: signs a small file made here with the two secrets and checks the
+  # signature against the public key the app carries. Nothing is published; the file and signature are not kept.
+  pqtest:
+    if: ${{ inputs.pqtest }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src-tauri/keys/release-mldsa65.pub.pem
+            tools/pq-sign.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
+        with:
+          node-version: 24
+      - name: Sign and check a test file
+        env:
+          DREAMSUITE_PQ_SIGNING_KEY: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY }}
+          DREAMSUITE_PQ_SIGNING_KEY_PASSWORD: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pq"
+          printf 'DreamSuite post-quantum key test, run %s\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/pq/test.txt"
+          node tools/pq-sign.mjs "$RUNNER_TEMP/pq/test.txt"
+          node tools/pq-sign.mjs --verify src-tauri/keys/release-mldsa65.pub.pem "$RUNNER_TEMP/pq/test.txt"
+          rm -rf "$RUNNER_TEMP/pq"
 
   # Keeps the releases page short: after a release, or when started with prune alone, it keeps the newest two vX.Y.Z
   # releases and deletes every older one. The updater feed release is never touched. A numbered test build loses its tag
