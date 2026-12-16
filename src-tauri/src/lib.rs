@@ -998,6 +998,7 @@ pub fn run() {
             security_view,
             app_update_install,
             update_before_setup,
+            update_before_setup_skip,
             rust_status,
             rust_install,
             rust_update,

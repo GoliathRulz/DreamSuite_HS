@@ -765,6 +765,115 @@ pub(crate) async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
     let _ = app_update(app, at_start, false).await;
 }
 
+/// Set by Skip for now on the update before setup; a download in progress stops and nothing is installed.
+pub(crate) static PREUP_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// True only while the update before setup runs, so a stray Skip can never stop an install started elsewhere.
+static PREUP_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A download that receives nothing for this long stops; a slow one that keeps moving never does.
+pub(crate) const APP_STALL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// One step of the app's own update, sent to the window as `update-progress` with id `app`.
+fn app_step(app: &tauri::AppHandle, step: &str, pct: Option<u8>) {
+    use tauri::Emitter;
+    let _ = app.emit(
+        "update-progress",
+        crate::install::Progress {
+            id: "app".into(),
+            step: step.into(),
+            pct,
+            done: false,
+            error: None,
+        },
+    );
+}
+
+/// What the window says while the app update downloads: megabytes so far, and of how many when the size is known.
+pub(crate) fn download_words(v: &str, got: u64, total: Option<u64>) -> (String, Option<u8>) {
+    const MB: u64 = 1 << 20;
+    match total.filter(|t| *t > 0) {
+        Some(t) => (
+            format!("Downloading DreamSuite {v}: {} of {} MB", got / MB, t.div_ceil(MB)),
+            Some((got.saturating_mul(100) / t).min(100) as u8),
+        ),
+        None => (format!("Downloading DreamSuite {v}: {} MB so far", got / MB), None),
+    }
+}
+
+/// Downloads the signed app update with progress, stopping on Skip for now or when nothing arrives for APP_STALL.
+/// The updater checks the owner's signature on the bytes before they come back (and again at install).
+async fn download_app(
+    app: &tauri::AppHandle,
+    update: &tauri_plugin_updater::Update,
+    v: &str,
+) -> Result<Vec<u8>, String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+    let last = Arc::new(Mutex::new(Instant::now()));
+    let ended = Arc::new(AtomicBool::new(false));
+    app_step(app, &format!("Found DreamSuite {v}: starting the download"), Some(0));
+    let (up, a2, v2, last2, ended2) = (update.clone(), app.clone(), v.to_string(), last.clone(), ended.clone());
+    let job = tauri::async_runtime::spawn(async move {
+        let (mut got, mut shown) = (0u64, (u64::MAX, None::<u8>));
+        let a3 = a2.clone();
+        let r = up
+            .download(
+                |n, total| {
+                    got += n as u64;
+                    if let Ok(mut l) = last2.lock() {
+                        *l = Instant::now();
+                    }
+                    let (words, pct) = download_words(&v2, got, total);
+                    // One message a whole megabyte or percent, not one a chunk.
+                    let mb = got >> 20;
+                    if pct != shown.1 || (pct.is_none() && mb != shown.0) {
+                        shown = (mb, pct);
+                        app_step(&a2, &words, pct);
+                    }
+                },
+                || app_step(&a3, "Checking the owner's signature on the download", Some(100)),
+            )
+            .await;
+        ended2.store(true, Ordering::SeqCst);
+        r
+    });
+    let stop = job.inner().abort_handle();
+    let why: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let why2 = why.clone();
+    let watch = tauri::async_runtime::spawn_blocking(move || {
+        while !ended.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let stalled = last.lock().map(|l| l.elapsed() >= APP_STALL).unwrap_or(false);
+            let skip = PREUP_SKIP.load(Ordering::SeqCst);
+            if skip || stalled {
+                if let Ok(mut w) = why2.lock() {
+                    *w = Some(if skip {
+                        "skipped for now".to_string()
+                    } else {
+                        format!(
+                            "the download stopped: nothing arrived for {} seconds",
+                            APP_STALL.as_secs()
+                        )
+                    });
+                }
+                stop.abort();
+                break;
+            }
+        }
+    });
+    let out = job.await;
+    let _ = watch.await;
+    match out {
+        Ok(Ok(bytes)) => Ok(bytes),
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(_) => Err(why
+            .lock()
+            .ok()
+            .and_then(|w| w.clone())
+            .unwrap_or_else(|| "the download stopped".into())),
+    }
+}
+
 /// Checks for a signed app update; installs it now when `now`, or when the app is locked, or at start when one was
 /// waiting; otherwise marks it waiting. Returns the version found.
 pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result<Option<String>, String> {
@@ -802,7 +911,16 @@ pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool
         );
         st.app_update_waiting = None;
         let _ = place::write(&file, &st);
-        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| {
+        let bytes = download_app(app, &update, &v).await.map_err(|e| {
+            health_note(app, "updates", &format!("app {v} not installed: {e}"));
+            e
+        })?;
+        app_step(
+            app,
+            &format!("Installing DreamSuite {v}; the app restarts by itself"),
+            Some(100),
+        );
+        update.install(&bytes).map_err(|e| {
             health_note(app, "updates", &format!("app {v} not installed: {e}"));
             e.to_string()
         })?;
@@ -872,7 +990,10 @@ pub(crate) async fn update_before_setup(
         out.skipped = Some("self-patching is off in Security".into());
         return Ok(out);
     }
+    PREUP_SKIP.store(false, std::sync::atomic::Ordering::SeqCst);
+    PREUP_RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
     let have = installed_versions(&app);
+    app_step(&app, "Checking for signed updates", None);
     match updates::check(&have, &std::collections::BTreeMap::new()).await {
         Ok(items) => {
             let items = with_tools(items).await;
@@ -883,6 +1004,9 @@ pub(crate) async fn update_before_setup(
                 .iter()
                 .filter(|i| i.newer && i.error.is_none() && i.action == "install")
             {
+                if PREUP_SKIP.load(std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
                 match install_content(&app, &i.id).await {
                     Ok(v) => {
                         health_note(
@@ -916,11 +1040,29 @@ pub(crate) async fn update_before_setup(
         }
     }
     // Last, because a found app update installs and restarts the app here.
-    match app_update(&app, false, true).await {
-        Ok(v) => out.app = v,
-        Err(e) => out.failed.push(format!("the app update: {e}")),
+    if !PREUP_SKIP.load(std::sync::atomic::Ordering::SeqCst) {
+        app_step(&app, "Checking for a signed DreamSuite update", None);
+        match app_update(&app, false, true).await {
+            Ok(v) => out.app = v,
+            Err(_) if PREUP_SKIP.load(std::sync::atomic::Ordering::SeqCst) => {}
+            Err(e) => out.failed.push(format!("the app update: {e}")),
+        }
+    }
+    PREUP_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+    if PREUP_SKIP.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        out.skipped = Some("you chose Skip for now. Updates on Home installs it later".into());
     }
     Ok(out)
+}
+
+/// Skip for now, on the update before setup: stops a check or download in progress, never an install. No argument.
+#[tauri::command]
+pub(crate) fn update_before_setup_skip(lk: tauri::State<'_, LockState>) -> Result<(), String> {
+    unlocked(&lk)?;
+    if PREUP_RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
+        PREUP_SKIP.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    Ok(())
 }
 
 /// Install now, for the app itself (Security tab): the signed update, then a restart.
@@ -1010,4 +1152,25 @@ pub(crate) fn health_view(
         }),
         events: g.events(),
     })
+}
+
+#[cfg(test)]
+mod download_words_tests {
+    use super::download_words;
+
+    #[test]
+    fn says_megabytes_and_percent_when_the_size_is_known() {
+        let (w, p) = download_words("1.11.0", 48 << 20, Some(126 << 20));
+        assert_eq!(w, "Downloading DreamSuite 1.11.0: 48 of 126 MB");
+        assert_eq!(p, Some(38));
+        assert_eq!(download_words("1.11.0", 200 << 20, Some(126 << 20)).1, Some(100));
+    }
+
+    #[test]
+    fn says_megabytes_so_far_when_the_size_is_not_known() {
+        let (w, p) = download_words("1.11.0", 5 << 20, None);
+        assert_eq!(w, "Downloading DreamSuite 1.11.0: 5 MB so far");
+        assert_eq!(p, None);
+        assert_eq!(download_words("1.11.0", 5 << 20, Some(0)).1, None);
+    }
 }

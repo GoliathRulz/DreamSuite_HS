@@ -71,8 +71,13 @@ each step is and why. The list on the left shows which steps are done.
 
 - **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
   the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
-  which restarts on the newest build. A box says what it did. Nothing unsigned installs; with self-patching turned off
-  in Security, this step is skipped. If there is no connection, setup still goes ahead.
+  which restarts on the newest build. The box shows each step as it happens (checking, found, downloading with
+  megabytes and a progress bar, checking the signature, installing) and says at the end what it did, or "You have the
+  newest version". **Skip for now** stops a check or a download, never an install; Updates on Home installs it later.
+  If nothing comes in for 30 seconds the box says so and offers Try again, Skip for now, and the downloads page to
+  install by hand; a download that receives nothing for 60 seconds stops by itself, while a slow one that keeps moving
+  carries on. Nothing unsigned installs; with self-patching turned off in Security, this step is skipped. If there is
+  no connection, setup still goes ahead.
 - **Close for now.** The button at the top right of the popup (or Esc) puts it away. The other screens stay hidden
   until setup is done; **Finish setup** in the top bar brings the popup back, and it opens again at the next start.
 - **Play the demo.** The button beside it, and the one on the Setup screen, start Samantha's demo of every screen on

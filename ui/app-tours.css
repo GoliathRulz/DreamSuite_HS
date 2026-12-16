@@ -610,6 +610,16 @@ body.setup-pending:not(.demo) .home__grid > .upd-card {
 .preup {
   max-width: 520px;
 }
+.preup__det {
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.preup__acts {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
 .progress--busy span {
   width: 35% !important;
   animation: preup-slide 1.4s ease-in-out infinite;

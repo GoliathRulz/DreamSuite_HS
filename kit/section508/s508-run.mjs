@@ -182,7 +182,8 @@ async function checkScreen(browser, base, cfg, screen, size, axe, opts) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.reload({ waitUntil: 'load' });
       if (screen.setup) await screen.setup(page, { base });
-      await sleep(300);
+      // the reloaded page has painted twice under reduced motion before motion is read (T-1: a state, not a sleep)
+      await page.waitForFunction(() => document.readyState === 'complete' && new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))), null, { timeout: 10000 });
       const still = await page.evaluate(longMotion, MOTION_MS);
       if (still.length && !hasPause) add({ rule: 'S508-MOTION', tier: 'required', sc: '2.2.2', what: 'moves for more than 5 seconds, keeps moving under reduced motion, and has no pause control', target: still.slice(0, 5).join(', '), fix: 'stop it under @media (prefers-reduced-motion: reduce), or add a pause control and name it in section508.motion.pause' });
       if (opts.optional.includes('S508-REDUCED')) for (const t of still.slice(0, 5)) add({ rule: 'S508-REDUCED', tier: 'optional', sc: '2.3.3', what: 'still animating with reduced motion asked for', target: t });
@@ -190,7 +191,8 @@ async function checkScreen(browser, base, cfg, screen, size, axe, opts) {
     // Reflow at 320 CSS pixels (Optional): a desktop window that narrow is what 400% zoom of 1280 pixels shows.
     if (opts.optional.includes('S508-REFLOW') && size.name === 'desktop') {
       await page.setViewportSize({ width: 320, height: 256 });
-      await sleep(200);
+      // the layout has taken the new width and painted before its scroll width is read (T-1)
+      await page.waitForFunction(() => window.innerWidth === 320 && new Promise((r) => requestAnimationFrame(() => r(true))), null, { timeout: 10000 });
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (wide > 1) add({ rule: 'S508-REFLOW', tier: 'optional', sc: '1.4.10', what: 'at 320 CSS pixels wide the screen scrolls sideways by ' + wide + ' px' });
     }

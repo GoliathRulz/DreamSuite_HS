@@ -29,6 +29,9 @@ is done when all four are green.
 | The tracer | `harness/bin/trace-reads.cjs` | Records every file each suite reads |
 | The green receipt | `harness/bin/green-receipt.mjs` | Says GREEN or RED for a label from the precheck log: a finished, all-green run on this exact head (P-36) |
 | Housekeeping | `harness/bin/housekeep.mjs` | Sweeps a runner machine's plainly temporary leftovers on a schedule and after each run, and names a drive under its free-space floor (R-16) |
+| Memory steps | `harness/bin/mem-act.mjs` | Acts on the host's memory while jobs run: drops the guests' cache, pauses then ends a registered job, a stress run last; resumes it under the resume line (R-16) |
+| Game-time waits | `harness/bin/game-time-wait.mjs` | A check of a live game waits in the game's own time: a game-time budget, a wall cap, a still clock is a failure, ending on the state it waits for (T-1) |
+| Replay and fingerprint | `harness/bin/sim-fingerprint.mjs` | A game's rules replay from a seed and a tape; a seeded random and a step clock for the page; a fingerprint each seed must keep, twice (T-41) |
 | Scoped suites | `harness/bin/scope-skip.mjs` | Leaves a feature's slow suites out when the change touches nothing that launches the feature; never a red one (P-37) |
 | The chooser | `harness/bin/proven-suites.mjs` | Keeps a pass only when nothing it read changed |
 | The gate's steps | `harness/bin/proven-gate.mjs` | Fetches and trusts the records, estimates, forecasts and writes the record, outside the chooser's key (P-4) |

@@ -148,6 +148,7 @@
     "allow-security-view",
     "allow-app-update-install",
     "allow-update-before-setup",
+    "allow-update-before-setup-skip",
     "allow-rust-status",
     "allow-rust-install",
     "allow-rust-update",
