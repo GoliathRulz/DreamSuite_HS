@@ -3,7 +3,7 @@
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-core"
-version = "1.8.0"
+version = "1.9.0"
 description = "DreamSuite Harness Studio core: vault, missions, kit engine, keys and checks, without the desktop window"
 edition = "2021"
 rust-version = "1.95"

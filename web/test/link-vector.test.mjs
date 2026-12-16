@@ -45,21 +45,25 @@ test('the desktop signature for the fixed vector checks out on the web', () => {
 // The add-on the server checks with (built by npm run build-core), when it is there.
 const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
 
-test('the post-quantum half: the desktop ML-DSA-65 vector checks out on the web', { skip: !fs.existsSync(CORE) }, () => {
-  const v = JSON.parse(fs.readFileSync(path.join(HERE, 'link-vector.pq.json'), 'utf8'));
-  const core = createRequire(import.meta.url)(CORE);
-  assert.ok(core.pqVerify(v.key, v.text, v.sig), 'the add-on (AWS-LC) checks the desktop signature');
-  assert.ok(!core.pqVerify(v.key, v.text + 'x', v.sig), 'other text does not check out');
-  assert.ok(!core.pqVerify(v.key, v.text, v.sig.slice(0, -4)), 'a cut signature does not check out');
-  // Node.js 24 and later has ML-DSA of its own: a second, independent implementation must agree both ways.
-  let k;
-  try {
-    k = crypto.createPublicKey({ key: { kty: 'AKP', alg: 'ML-DSA-65', pub: v.key }, format: 'jwk' });
-  } catch {
-    return;
-  }
-  assert.ok(crypto.verify(null, Buffer.from(v.text), k, Buffer.from(v.sig, 'base64url')), 'Node agrees');
-  const mine = crypto.generateKeyPairSync('ml-dsa-65');
-  const sig = crypto.sign(null, Buffer.from('from node'), mine.privateKey).toString('base64url');
-  assert.ok(core.pqVerify(mine.publicKey.export({ format: 'jwk' }).pub, 'from node', sig), 'the add-on agrees');
-});
+test(
+  'the post-quantum half: the desktop ML-DSA-65 vector checks out on the web',
+  { skip: !fs.existsSync(CORE) },
+  () => {
+    const v = JSON.parse(fs.readFileSync(path.join(HERE, 'link-vector.pq.json'), 'utf8'));
+    const core = createRequire(import.meta.url)(CORE);
+    assert.ok(core.pqVerify(v.key, v.text, v.sig), 'the add-on (AWS-LC) checks the desktop signature');
+    assert.ok(!core.pqVerify(v.key, v.text + 'x', v.sig), 'other text does not check out');
+    assert.ok(!core.pqVerify(v.key, v.text, v.sig.slice(0, -4)), 'a cut signature does not check out');
+    // Node.js 24 and later has ML-DSA of its own: a second, independent implementation must agree both ways.
+    let k;
+    try {
+      k = crypto.createPublicKey({ key: { kty: 'AKP', alg: 'ML-DSA-65', pub: v.key }, format: 'jwk' });
+    } catch {
+      return;
+    }
+    assert.ok(crypto.verify(null, Buffer.from(v.text), k, Buffer.from(v.sig, 'base64url')), 'Node agrees');
+    const mine = crypto.generateKeyPairSync('ml-dsa-65');
+    const sig = crypto.sign(null, Buffer.from('from node'), mine.privateKey).toString('base64url');
+    assert.ok(core.pqVerify(mine.publicKey.export({ format: 'jwk' }).pub, 'from node', sig), 'the add-on agrees');
+  },
+);
