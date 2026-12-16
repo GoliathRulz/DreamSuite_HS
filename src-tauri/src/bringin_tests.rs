@@ -5,9 +5,12 @@
 
 use super::*;
 
-/// A throwaway folder for one case.
+/// A throwaway folder for one case, under the build's own target folder: on Windows the system temp folder sits inside
+/// AppData, which check_source refuses on purpose.
 fn temp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("hs-bi-{name}-{}", std::process::id()));
+    let d = Path::new(crate::SRC_TAURI)
+        .join("target")
+        .join(format!("hs-bi-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
