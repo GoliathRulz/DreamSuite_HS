@@ -8,7 +8,8 @@
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
 // lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, lib/agile.mjs and lib/stories.mjs (Requirements),
-// lib/helpdesk.mjs and lib/bell.mjs (Help desk, the bell, Flight Deck), web/public/bridge.js.
+// lib/helpdesk.mjs and lib/bell.mjs (Help desk, the bell, Flight Deck), lib/honors.mjs (Crew Honors), lib/review.mjs
+// (AI review), web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,8 @@ import * as agile from './agile.mjs';
 import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
+import * as honors from './honors.mjs';
+import * as review from './review.mjs';
 
 // The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -230,6 +233,15 @@ const COMMANDS = {
     health.heavy();
     return helpdesk.image(s, a, ctx.ip);
   },
+  // Crew Honors (lib/honors.mjs): each Mission's board, your own honors, the per-Mission switch.
+  web_honors: async (c, s, a) => honors.board(s, a),
+  web_honors_mine: async (c, s) => honors.mine(s),
+  web_honors_switch: async (c, s, a, ctx) => honors.setSwitch(s, a, ctx.ip),
+  // The AI review (lib/review.mjs): roll-up, asks for the team's agent on a linked PC, decisions, the switch.
+  web_review: async (c, s, a) => review.view(s, a),
+  web_review_ask: async (c, s, a, ctx) => review.ask(s, a, ctx.ip),
+  web_review_decide: async (c, s, a, ctx) => review.decide(s, a, ctx.ip),
+  web_review_switch: async (c, s, a, ctx) => review.setSwitch(s, a, ctx.ip),
   // The bell (lib/bell.mjs) and Flight Deck: each person's own notices and the counts that need them.
   web_bells: async (c, s) => bell.list(s),
   web_bell_unread: async (c, s) => bell.unread(s),
@@ -317,6 +329,13 @@ export const ADMIN = [
   'web_ticket_duplicate',
   'web_ticket_story',
   'web_ticket_image',
+  'web_honors',
+  'web_honors_mine',
+  'web_honors_switch',
+  'web_review',
+  'web_review_ask',
+  'web_review_decide',
+  'web_review_switch',
   'web_bells',
   'web_bell_unread',
   'web_bells_read',

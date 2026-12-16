@@ -1,12 +1,14 @@
 // flight.js - runs Flight Deck (flight.html), each person's own page. Needs you now: one plain line per thing that
 // waits on them (a handoff, a ticket waiting on their answer, a ticket assigned to them, a story to test in UAT,
-// unread chat), each with one button. Then their open tickets, their work, and the bell's notices with Mark all read.
+// unread chat), each with one button. Then their open tickets, their work, their Crew Honors (points and badges; the
+// robot cheers a new badge) and the bell's notices with Mark all read.
 // Asked again every 30 seconds as a background call, so an open tab never keeps a quiet session alive. Built with DOM
 // calls and textContent only; the server checks every call again.
-// Flow: Suite.who -> web_flight + web_tickets (mine, open) + web_bells -> draw(); Accept or Turn down ->
-// web_handoff_answer; a notice opened -> web_bells_read (its id), then its page; Mark all read -> web_bells_read.
-// Works with: web/public/flight.html, shell.js, websam.js, admin.css, web/server/lib/bell.mjs, lib/helpdesk.mjs,
-// lib/work.mjs, lib/stories.mjs (toTest), lib/chat.mjs (unread).
+// Flow: Suite.who -> web_flight + web_tickets (mine, open) + web_bells + web_honors_mine -> draw(); Accept or Turn
+// down -> web_handoff_answer; a notice opened -> web_bells_read (its id), then its page; Mark all read ->
+// web_bells_read.
+// Works with: web/public/flight.html, shell.js, websam.js, admin.css, badges/*.svg, web/server/lib/bell.mjs,
+// lib/honors.mjs, lib/helpdesk.mjs, lib/work.mjs, lib/stories.mjs (toTest), lib/chat.mjs (unread).
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -15,6 +17,8 @@
   // How often the page asks again while it is open.
   const EVERY_MS = 30 * 1000;
   let me = null;
+  // Where this browser remembers the badges it has already cheered.
+  const SEEN = 'ds.honors.seen';
 
   // A small button with words that runs fn.
   function btn(cls, words, fn) {
@@ -164,20 +168,79 @@
     );
   }
 
+  // Your Crew Honors on each Mission: points, badges with what each was for, and the latest honors. A badge not seen
+  // before on this browser brings the robot to cheer (remembered in localStorage ds.honors.seen, badge names only).
+  function drawHonors(list) {
+    $('f-hon-p').hidden = !list.length;
+    $('f-hon').replaceChildren(
+      ...list.map((m) => {
+        const li = el('li');
+        li.append(el('strong', null, m.mission), el('span', 'count', m.points + ' points'));
+        if (m.badges.length) {
+          const ul = el('ul', 'badges');
+          ul.setAttribute('aria-label', 'Your badges on ' + m.mission);
+          ul.append(
+            ...m.badges.map((b) => {
+              const bi = el('li', 'badge');
+              const img = el('img');
+              img.src = '/web/badges/' + encodeURIComponent(b.id) + '.svg';
+              img.alt = '';
+              img.width = 48;
+              img.height = 48;
+              bi.append(img, el('span', null, b.name + ': ' + b.why));
+              return bi;
+            }),
+          );
+          li.append(ul);
+        }
+        if (m.latest.length) {
+          const ol = el('ul', 'mini');
+          ol.append(...m.latest.map((h) => el('li', null, '+' + h.points + ' ' + h.words)));
+          li.append(ol);
+        }
+        return li;
+      }),
+    );
+    let seen = [];
+    try {
+      seen = JSON.parse(localStorage.getItem(SEEN) || '[]');
+    } catch {
+      seen = [];
+    }
+    const now = list.flatMap((m) => m.badges.map((b) => m.mission + ':' + b.id + ':' + (b.why || '')));
+    const fresh = now.filter((k) => !seen.includes(k));
+    if (fresh.length && seen.length && window.Bot) {
+      const b = list
+        .flatMap((m) => m.badges.map((x) => ({ m: m.mission, ...x })))
+        .find((x) => fresh.includes(x.m + ':' + x.id + ':' + (x.why || '')));
+      window.Bot.come('cheer', 'New badge: ' + b.name + ' on ' + b.m + '. Well flown!', {
+        kind: 'badge',
+        always: true,
+      });
+    }
+    try {
+      localStorage.setItem(SEEN, JSON.stringify(now.slice(-200)));
+    } catch {
+      // A browser that keeps nothing simply cheers no more.
+    }
+  }
+
   // Asks for everything on the page (as a background call) and draws it.
   async function refresh() {
     try {
       const poll = window.DS_WEB.poll;
-      const [f, tix, b] = await Promise.all([
+      const [f, tix, b, hon] = await Promise.all([
         poll('web_flight'),
         poll('web_tickets', { mine: true, status: 'open' }),
         poll('web_bells'),
+        poll('web_honors_mine'),
       ]);
       S.err('');
       drawNow(f, tix);
       drawTickets(tix);
       drawWork(f.work);
       drawBells(b);
+      drawHonors(hon);
     } catch (x) {
       S.err(String(x));
     }

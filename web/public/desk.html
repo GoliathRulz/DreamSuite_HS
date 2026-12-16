@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<!-- desk.html - the Admin suite's Help desk: tickets for each Mission, filed by the people on that Mission's team. File a ticket (a bug, an idea or a question, an area, a description and up to 5 screenshots), find tickets with filters and words, and open one for its comments, screenshots and, for people who triage, its status, area, assignee, duplicates and Turn into a story. Each Mission's areas and their owners, and the Mission's own Help desk switch.
-     Flow: desk.js asks web_missions, then web_desk and web_tickets for the Mission picked (or every ticket you filed or hold); File calls web_ticket_file, then web_ticket_image for each screenshot; a ticket opens with web_ticket_get; its buttons call web_ticket_comment, web_ticket_set, web_ticket_duplicate, web_ticket_story and web_ticket_image; areas call web_desk_area; the switch calls web_desk_switch.
-     Works with: web/public/desk.js, shell.js, websam.js, admin.css, desk.css, web/server/lib/helpdesk.mjs, web/server/lib/bell.mjs. -->
+<!-- desk.html - the Admin suite's Help desk: tickets for each Mission, filed by the people on that Mission's team. File a ticket (a bug, an idea or a question, an area, a description and up to 5 screenshots), find tickets with filters and words, and open one for its comments, screenshots and, for people who triage, its status, area, assignee, duplicates and Turn into a story. Each Mission's areas and their owners, the Mission's own Help desk switch, its Crew Honors board and its AI review (desk-crew.js).
+     Flow: desk.js asks web_missions, then web_desk and web_tickets for the Mission picked (or every ticket you filed or hold); File calls web_ticket_file, then web_ticket_image for each screenshot; a ticket opens with web_ticket_get; its buttons call web_ticket_comment, web_ticket_set, web_ticket_duplicate, web_ticket_story and web_ticket_image; areas call web_desk_area; the switch calls web_desk_switch; desk-crew.js calls web_honors, web_honors_switch and web_review*.
+     Works with: web/public/desk.js, shell.js, websam.js, admin.css, desk.css, web/server/lib/helpdesk.mjs, web/server/lib/bell.mjs, web/public/desk-crew.js. -->
 <html lang="en" data-assets="/">
 <head>
   <meta charset="utf-8">
@@ -22,6 +22,7 @@
   <script src="/robot.js" defer></script>
   <script src="/web/websam.js" defer></script>
   <script src="/web/desk.js" defer></script>
+  <script src="/web/desk-crew.js" defer></script>
   <title>DreamSuite Admin suite: Help desk</title>
 </head>
 <body data-page="desk">
@@ -107,6 +108,39 @@
         <label>Owner<select id="d-aowner"></select></label>
         <button type="submit" class="ghost">Add the area</button>
       </form>
+    </section>
+    <section class="panel gap" id="d-crew-p" aria-labelledby="d-crew-t" hidden>
+      <h2 id="d-crew-t">Crew Honors</h2>
+      <p class="hint" id="d-crew-h">Points come only from what happened to a ticket after the team looked at it: accepted as a story, a confirmed bug, planned into a sprint, shipped in a release, or seconding a real ticket. Filing alone earns nothing.</p>
+      <p class="empty" id="d-crew-off" hidden>Crew Honors is switched off for this Mission. Every honor is kept for when it is switched on again.</p>
+      <ol class="crew" id="d-crew"></ol>
+      <form id="f-crew" class="inline" hidden>
+        <label class="inline"><input type="checkbox" id="d-crew-on"> Crew Honors on for this Mission</label>
+      </form>
+    </section>
+    <section class="panel gap" id="d-ai-p" aria-labelledby="d-ai-t" hidden>
+      <h2 id="d-ai-t">AI review</h2>
+      <p class="hint">Your team's own agent, on a linked PC, reads tickets that look alike and writes a brief that names every ticket it comes from, or a draft idea. Names, emails, phone numbers and keys are taken out before the tickets leave. The web Admin holds no AI key, and the agent never changes code for it. A person decides every step.</p>
+      <p class="empty" id="d-ai-off" hidden>The AI review is off for this Mission.</p>
+      <form id="f-ai-switch" class="inline" hidden>
+        <label class="inline"><input type="checkbox" id="d-ai-on"> AI review on for this Mission</label>
+      </form>
+      <div id="d-ai-body" hidden>
+        <h3>Tickets that read alike</h3>
+        <ul class="groups" id="d-ai-groups"></ul>
+        <form id="f-ai-ask" class="stack">
+          <fieldset>
+            <legend>Ask the agent about these open tickets (up to 20)</legend>
+            <ul class="picks" id="d-ai-picks"></ul>
+          </fieldset>
+          <label>What to ask<select id="d-ai-kind"></select></label>
+          <label>Short title<input id="d-ai-title" maxlength="120" required></label>
+          <label>Your question (optional)<textarea id="d-ai-note" rows="2" maxlength="600"></textarea></label>
+          <div class="row"><button type="submit">Send to the agent</button></div>
+        </form>
+        <h3>Asks and answers <span class="count" id="d-ai-n">0</span></h3>
+        <ul class="asks" id="d-ai-asks" tabindex="-1"></ul>
+      </div>
     </section>
   </main>
 </body>

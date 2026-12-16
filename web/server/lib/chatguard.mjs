@@ -76,3 +76,25 @@ export function check(text, secretKinds) {
     if (test(t)) return 'That looks like ' + name + '. Chat does not take personal data (Rules of Behavior, rule 2).';
   return null;
 }
+
+// The personal data shapes as replaceable patterns, for redact().
+const REDACT = [
+  /\b\d{3}-\d{2}-\d{4}\b/g,
+  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g,
+  /(\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g,
+  /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g,
+  /\b\d(?:[ -]?\d){8,18}\b/g,
+];
+
+// A copy of a text with personal data shapes (Social Security, email, phone, IBAN, card and long numbers) and any
+// key the scanner finds replaced by [removed], for text that leaves the server for an AI agent.
+export function redact(text, secretKinds) {
+  let t = String(text ?? '');
+  for (const re of REDACT) t = t.replace(re, '[removed]');
+  if (typeof secretKinds === 'function')
+    t = t
+      .split('\n')
+      .map((l) => (secretKinds(l).length ? '[removed]' : l))
+      .join('\n');
+  return t;
+}

@@ -1,7 +1,8 @@
 /* desk.css - the Help desk and Flight Deck look, after admin.css (its colours and panels): ticket lists, the filters
    row, screenshot thumbnails, the ticket's conversation, Flight Deck's mark, its "needs you now" lines and the bell's
-   notices. Every size is 13px or more; phone first. Flow: loaded by desk.html and flight.html after admin.css.
-   Works with: web/public/desk.js, flight.js. */
+   notices, the Crew Honors board and badges, and the AI review's groups and asks. Every size is 13px or more;
+   phone first. Flow: loaded by desk.html and flight.html after admin.css.
+   Works with: web/public/desk.js, desk-crew.js, flight.js. */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -145,6 +146,74 @@ a.button {
 }
 .bells li.read a {
   color: var(--quiet);
+}
+/* Crew Honors: the crew board and Flight Deck's own honors, each person a row with points and badges. */
+.crew,
+.badges,
+.groups,
+.picks,
+.asks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.crew > li,
+.asks > li,
+.groups > li {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(159, 140, 255, 0.25);
+}
+.crew > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.crew > li.me strong {
+  color: #ffd37a;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  flex-basis: 100%;
+}
+.badge {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.badge img {
+  flex: none;
+}
+/* The AI review: groups of alike tickets, the ticket picks and each ask with its answer. */
+.groups > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.picks {
+  max-height: 260px;
+  overflow: auto;
+}
+.picks li {
+  padding: 4px 0;
+}
+.ask > strong {
+  display: block;
+  margin-bottom: 4px;
+}
+#d-ai-body h3 {
+  margin-top: 18px;
+}
+.ask .notes {
+  white-space: pre-wrap;
+}
+.asks .row input {
+  flex: 1 1 200px;
 }
 @media (max-width: 560px) {
   .banner.flight {

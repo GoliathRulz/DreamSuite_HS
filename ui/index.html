@@ -27,6 +27,7 @@
   <script src="glossary.js" defer></script>
   <script src="webhelp.js" defer></script>
   <script src="link.js" defer></script>
+  <script src="waiting.js" defer></script>
   <script src="samstage.js" defer></script>
   <script src="badges.js" defer></script>
   <script src="app.js" defer></script>
@@ -74,6 +75,7 @@
     <div class="tb__right">
       <button type="button" class="tb__ask" id="tb-ask" aria-haspopup="dialog" title="Send a message to one of your AI agents, with what you are looking at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ask an agent</span></button>
       <button type="button" class="go tb__finish" id="tb-finish" hidden>Finish setup</button>
+      <button type="button" class="tb__icon" id="tb-waiting" aria-label="Waiting on you in the web Admin" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="badge" id="wait-badge"></span></button>
       <button type="button" class="tb__icon" id="tb-updates" aria-label="Updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="upd-badge" hidden></span></button>
       <button type="button" class="tb__icon" id="tb-vault" aria-label="Key vault" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <a class="tb__icon" href="help.html" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
@@ -1422,6 +1424,12 @@
     <p class="hint">You can also uninstall from Windows Settings, Apps: it asks the same two questions. Updates never remove anything.</p>
   </dialog>
   <!-- The runner's setup key, before and after. -->
+  <dialog class="about vault" id="wait-dlg" aria-labelledby="wait-h">
+    <div class="about__head"><h2 id="wait-h">Waiting on you in the web Admin</h2></div>
+    <p class="hint" id="wait-sum">Things on your team's web Admin are waiting on you. Answer them there: open Flight Deck.</p>
+    <ul class="wait__list" id="wait-list"></ul>
+    <div class="about__actions"><button type="button" class="go" id="wait-open">Open in Admin</button><button type="button" class="ghost" id="wait-later">Later</button></div>
+  </dialog>
   <dialog class="about vault" id="rn-prep" aria-labelledby="rn-prep-h">
     <div class="about__head"><h2 id="rn-prep-h">First: a short-lived setup key</h2></div>
     <p class="hint">Setting up the runner asks GitHub for a one-hour registration token (that needs Administration) and saves one Actions variable (that needs Variables). Your everyday key should not carry those, so use a key just for this, then take it away.</p>

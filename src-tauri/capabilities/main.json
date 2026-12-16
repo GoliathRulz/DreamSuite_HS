@@ -101,6 +101,7 @@
     "allow-watch-site-open",
     "allow-web-site-check",
     "allow-link-status",
+    "allow-link-admin-open",
     "allow-link-pair",
     "allow-link-forget",
     "allow-web-site-open",

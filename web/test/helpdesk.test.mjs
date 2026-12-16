@@ -228,6 +228,18 @@ test('Help desk, the bell and Flight Deck', { skip }, async () => {
     g = await lee.val('web_ticket_set', { id: t1.id, status: 'archived' });
     assert.equal(g.ticket.status, 'archived');
 
+    // WHAT A LINKED PC IS TOLD: counts and titles only, for the device's own person.
+    const { forAccount } = await import('../server/lib/waiting.mjs');
+    const stories = await import('../server/lib/stories.mjs');
+    const pw = await forAccount(ids.pat);
+    assert.ok(
+      pw.lines.some(
+        (l) => l.kind === 'ticket' && /^Ticket assigned to you: #\d+ Sign in freezes on phone on Apollo$/.test(l.words),
+      ),
+    );
+    assert.equal(pw.total, pw.lines.length);
+    assert.ok(!JSON.stringify(pw).includes('nothing happens'), 'never a description');
+    assert.deepEqual(await forAccount(ids.cli), { total: 0, lines: [] });
     // FLIGHT DECK and the bell.
     const fl = await pat.val('web_flight');
     assert.equal(fl.tickets.assigned, 1);
@@ -239,6 +251,125 @@ test('Help desk, the bell and Flight Deck', { skip }, async () => {
     await pat.val('web_bells_read', { id: vb.id });
     assert.equal((await vic.val('web_bells')).bells[0].read, false);
 
+    // CREW HONORS: points only for outcomes a person on the team caused. vic's t1 was accepted as a story (a bug: +10
+    // and +5, First Contact) and t3 seconded t2 (+2); filing alone earned nothing.
+    let mine = await vic.val('web_honors_mine');
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].points, 17);
+    assert.deepEqual(
+      mine[0].badges.map((b) => b.name),
+      ['First Contact'],
+    );
+    assert.ok((await vic.val('web_bells')).bells.some((b) => /First Contact badge on Apollo/.test(b.words)));
+    assert.deepEqual(await pat.val('web_honors_mine'), [], 'no outcomes, no honors');
+    const hb = await pat.val('web_honors', { mission: apollo });
+    assert.deepEqual(
+      hb.crew.map((c) => [c.name, c.points]),
+      [['vic', 17]],
+    );
+    assert.equal((await cli.inv('web_honors', { mission: apollo })).status, 404, 'not on the Mission');
+    assert.equal((await vic.inv('web_honors_switch', { mission: apollo, on: false })).status, 403);
+    await lee.val('web_honors_switch', { mission: apollo, on: false });
+    assert.equal((await vic.val('web_honors', { mission: apollo })).on, false);
+    assert.deepEqual(await vic.val('web_honors_mine'), [], 'off hides');
+    await lee.val('web_honors_switch', { mission: apollo, on: true });
+    assert.equal((await vic.val('web_honors_mine'))[0].points, 17, 'kept');
+
+    // AI REVIEW: off by default; a person who triages asks; only a linked PC of someone who triages gets the asks,
+    // with personal data removed; a brief must cite its tickets; the team decides.
+    assert.equal((await lee.val('web_review', { mission: apollo })).on, false);
+    assert.equal((await vic.inv('web_review_switch', { mission: apollo, on: true })).status, 403);
+    await lee.val('web_review_switch', { mission: apollo, on: true });
+    assert.equal((await vic.inv('web_review', { mission: apollo })).status, 403, 'viewers do not triage');
+    const t4 = await vic.val('web_ticket_file', {
+      mission: apollo,
+      title: 'Sign in freezes on tablet',
+      body: 'Mail me at sam@example.com or call 555-123-4567.',
+    });
+    let rv = await lee.val('web_review', { mission: apollo });
+    assert.ok(
+      rv.groups.some((g) => g.map((t) => t.id).includes(t2.id) && g.map((t) => t.id).includes(t4.id)),
+      'the two freezes are rolled up together',
+    );
+    assert.equal(
+      (await lee.inv('web_review_ask', { mission: apollo, kind: 'brief', tickets: ['f'.repeat(24)], title: 'x' }))
+        .status,
+      400,
+      'only tickets of the Mission',
+    );
+    rv = await lee.val('web_review_ask', { mission: apollo, kind: 'brief', tickets: [t2.id, t4.id], title: 'Freezes' });
+    const askId = rv.asks[0].id;
+    assert.equal(rv.asks[0].state, 'waiting');
+    const dev = async (account, name) => {
+      const id = crypto.randomBytes(12).toString('hex');
+      await db.query('INSERT INTO devices (id, account, name, pubkey) VALUES ($1, $2, $3, $4)', [
+        id,
+        account,
+        name,
+        crypto.randomBytes(32).toString('hex'),
+      ]);
+      return { id, account, name };
+    };
+    const leePc = await dev(ids.lee, 'Lee PC');
+    const vicPc = await dev(ids.vic, 'Vic PC');
+    const review = await import('../server/lib/review.mjs');
+    assert.deepEqual(await review.asksFor(vicPc, 'Apollo'), [], "a viewer's PC gets no ticket text");
+    assert.deepEqual(await review.asksFor(leePc, 'Zeus'), [], 'only the Mission it has open');
+    const asks = await review.asksFor(leePc, 'apollo');
+    assert.equal(asks.length, 1);
+    assert.equal(asks[0].id, askId);
+    const sent = JSON.stringify(asks);
+    assert.ok(!sent.includes('sam@example.com') && !sent.includes('555-123-4567'), 'personal data removed');
+    assert.ok(sent.includes('Sign in freezes on tablet'));
+    const n2 = asks[0].tickets[0].no;
+    const n4 = asks[0].tickets[1].no;
+    assert.equal(
+      (await review.answer(vicPc, 'Apollo', { id: askId, text: 'Both freeze (#' + n2 + ').' }, '')).ok,
+      false,
+      'a viewer cannot answer',
+    );
+    let ans = await review.answer(leePc, 'Apollo', { id: askId, text: 'Phones and tablets freeze on sign in.' }, '');
+    assert.equal(ans.ok, false, 'a brief cites its tickets');
+    ans = await review.answer(
+      leePc,
+      'Apollo',
+      { id: askId, text: 'Key ghp_' + 'a'.repeat(36) + ' (#' + n2 + ').' },
+      '',
+    );
+    assert.equal(ans.ok, false, 'no key shapes');
+    ans = await review.answer(
+      leePc,
+      'Apollo',
+      {
+        id: askId,
+        text:
+          'Sign in freezes on phones (#' + n2 + ') and tablets (#' + n4 + ').\nBoth stop at the button (#' + n2 + ').',
+        agent: 'claude-code<script>',
+      },
+      '',
+    );
+    assert.equal(ans.ok, true, JSON.stringify(ans));
+    assert.equal((await review.answer(leePc, 'Apollo', { id: askId, text: 'Again (#' + n2 + ').' }, '')).ok, false);
+    rv = await lee.val('web_review', { mission: apollo });
+    assert.equal(rv.asks[0].state, 'answered');
+    assert.equal(rv.asks[0].agent, 'claude-codescript');
+    assert.equal(rv.asks[0].device, 'Lee PC');
+    assert.equal((await pat.inv('web_review_decide', { id: askId, decision: 'planned' })).status, 403);
+    rv = await lee.val('web_review_decide', { id: askId, decision: 'explore', question: 'Which browsers?' });
+    assert.equal(rv.asks.find((a) => a.id === askId).state, 'explore');
+    assert.equal(rv.asks.find((a) => a.parent === askId).state, 'waiting', 'a new ask with the question');
+    assert.equal((await lee.inv('web_review_decide', { id: askId, decision: 'parked' })).status, 400, 'decided');
+
+    // AGENT STORY DRAFTS: an Inbox draft, marked as the agent's, only from someone who may write stories.
+    const sug = { title: 'Retry sign in after a freeze', as_a: 'tester', i_want: 'a retry', so_that: 'I can go on' };
+    assert.equal((await stories.fromAgent(vicPc, 'Apollo', { ...sug, agent: 'claude' }, '')).ok, false);
+    const fa = await stories.fromAgent(leePc, 'Apollo', { ...sug, points: 99, agent: 'claude' }, '');
+    assert.equal(fa.ok, true, JSON.stringify(fa));
+    const sr = (
+      await db.query("SELECT source, place, points FROM stories WHERE title = 'Retry sign in after a freeze'")
+    ).rows[0];
+    assert.deepEqual([sr.source, sr.place, sr.points], ['agent', 'inbox', null]);
+
     // THE SWITCH: off hides everything and keeps every ticket; only a manager flips it.
     assert.equal((await vic.inv('web_desk_switch', { mission: apollo, on: false })).status, 403);
     await lee.val('web_desk_switch', { mission: apollo, on: false });
@@ -246,7 +377,7 @@ test('Help desk, the bell and Flight Deck', { skip }, async () => {
     assert.equal((await vic.inv('web_ticket_get', { id: t2.id })).status, 404);
     assert.equal((await own.val('web_tickets', {})).length, 0);
     await lee.val('web_desk_switch', { mission: apollo, on: true });
-    assert.equal((await own.val('web_tickets', {})).length, 2, 'kept: t2 and t3 (t1 archived)');
+    assert.equal((await own.val('web_tickets', {})).length, 3, 'kept: t2, t3 and t4 (t1 archived)');
     assert.match(JSON.stringify(await own.val('web_audit')), /ticket filed/);
   } finally {
     await db.end();

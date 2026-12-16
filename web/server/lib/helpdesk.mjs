@@ -11,8 +11,9 @@
 // Master there, an area owner) and writers (story_edit, a Developer or Tester there) every ticket on the Mission; the
 // Owner and Admins every ticket everywhere.
 // Flow: routes.mjs web_desk*, web_ticket* and GET /api/ticket-image/<id> call here; stories.mjs calls storyMoved.
-// Works with: lib/agile.mjs (access, text, newId), lib/bell.mjs, lib/words.mjs, lib/core.mjs (imageClean),
-// lib/db.mjs (desk_areas, tickets, ticket_notes, ticket_images), web/public/desk.js, docs/WEB-EDITION.md.
+// Works with: lib/agile.mjs (access, text, newId), lib/bell.mjs, lib/honors.mjs (award), lib/words.mjs,
+// lib/core.mjs (imageClean), lib/db.mjs (desk_areas, tickets, ticket_notes, ticket_images), web/public/desk.js,
+// docs/WEB-EDITION.md.
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
 import { can } from './roles.mjs';
@@ -20,6 +21,7 @@ import { access, newId, text, on as agileOn } from './agile.mjs';
 import { ring } from './bell.mjs';
 import { wordsOf, alike } from './words.mjs';
 import { get as core } from './core.mjs';
+import { award, legend } from './honors.mjs';
 
 // The statuses with the words people see.
 export const STATUS = {
@@ -381,6 +383,7 @@ export async function duplicate(s, { id, of }, ip) {
       '/web/desk.html?t=' + o[0].id,
     );
   await log(s.id, 'ticket duplicate', true, p.a.m.name + ' #' + t.no + ' of #' + o[0].no, ip);
+  await award({ mission: t.mission, account: t.filer, kind: 'seconded', ticket: t.id, title: o[0].title, by: s.id });
   return get(s, { id: t.id });
 }
 
@@ -422,16 +425,19 @@ export async function toStory(s, { id }, ip) {
       '/web/desk.html?t=' + t.id,
     );
   await log(s.id, 'ticket to story', true, p.a.m.name + ' #' + t.no, ip);
+  const base = { mission: t.mission, account: t.filer, ticket: t.id, title: t.title, by: s.id };
+  await award({ ...base, kind: 'accepted' });
+  if (t.kind === 'bug') await award({ ...base, kind: 'bug' });
   return { story: sid };
 }
 
 // Called by stories.mjs when a story moves: tickets made from it follow (planned into a sprint, released, or ruled
 // out of scope) and their filers' bells ring.
-export async function storyMoved(storyId, place, release) {
+export async function storyMoved(storyId, place, release, by) {
   const st = { sprint: 'sprint', released: 'resolved', out: 'cancelled' }[place];
   if (!st) return;
   const rows = await q(
-    "UPDATE tickets SET status = $2, changed = now() WHERE story = $1 AND status IN ('new', 'review', 'waiting', 'sprint') AND status <> $2 RETURNING id, no, filer",
+    "UPDATE tickets SET status = $2, changed = now() WHERE story = $1 AND status IN ('new', 'review', 'waiting', 'sprint') AND status <> $2 RETURNING id, no, filer, mission, title",
     [storyId, st],
   );
   const words = {
@@ -445,7 +451,18 @@ export async function storyMoved(storyId, place, release) {
       'It ' + words,
     ]);
     if (r.filer) await ring(r.filer, 'ticket', 'Your ticket #' + r.no + ' ' + words, '/web/desk.html?t=' + r.id);
+    if (st !== 'cancelled')
+      await award({
+        mission: r.mission,
+        account: r.filer,
+        kind: st === 'sprint' ? 'sprint' : 'shipped',
+        ticket: r.id,
+        title: r.title,
+        release: st === 'resolved' ? release : '',
+        by,
+      });
   }
+  if (st === 'resolved' && rows.length) await legend(rows[0].mission, release);
 }
 
 // A TRIAGER: adds an area with an owner (someone on the Mission), changes its owner, or removes it.

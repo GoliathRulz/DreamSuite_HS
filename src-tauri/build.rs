@@ -110,6 +110,7 @@ fn main() {
             "web_site_check",
             "web_site_open",
             "link_status",
+            "link_admin_open",
             "link_pair",
             "link_forget",
             "setup_preflight",

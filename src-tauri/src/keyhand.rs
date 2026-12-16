@@ -521,6 +521,73 @@ pub fn brief_scope(text: &str, note: &str) -> Result<String, String> {
     Ok(serde_json::json!({ "text": text, "note": note }).to_string())
 }
 
+/// AI REVIEW (1.6.2): checks an agent's answer to one review ask (the ask id the web gave, 24 hex digits, and 1 to
+/// 8,000 characters of plain text, no angle brackets) and returns them as one canonical JSON text for the bridge. The
+/// web Admin checks again: the ask still waits, keys are refused and every sentence of a brief names its tickets.
+pub fn review_scope(id: &str, text: &str) -> Result<String, String> {
+    if !(id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Err("give the ask id review_asks showed (24 letters and digits)".into());
+    }
+    let text = board_text(text, 8000)?;
+    if text.is_empty() {
+        return Err("send the answer's text".into());
+    }
+    if text.contains('<') || text.contains('>') {
+        return Err("plain text only: no angle brackets".into());
+    }
+    Ok(serde_json::json!({ "id": id, "text": text }).to_string())
+}
+
+/// The most acceptance criteria a suggested story carries (the web's own limit).
+pub const STORY_CRITERIA: usize = 20;
+
+/// AGENT STORY DRAFTS (1.6.2): checks a suggested story (title up to 120 characters, the three "As a / I want / so
+/// that" parts, details up to 4,000 and up to 20 acceptance criteria of 300) and returns it as one canonical JSON text.
+/// Each one-line part is kept to one line; nothing may hold angle brackets. The web checks again and refuses keys.
+pub fn story_scope(
+    title: &str,
+    as_a: &str,
+    i_want: &str,
+    so_that: &str,
+    details: &str,
+    criteria: &[String],
+) -> Result<String, String> {
+    let line = |t: &str, max: usize, what: &str| -> Result<String, String> {
+        let t = board_text(t, max).map_err(|e| format!("{what}: {e}"))?;
+        if t.contains('\n') || t.contains('<') || t.contains('>') {
+            return Err(format!("{what}: one line of plain text"));
+        }
+        Ok(t)
+    };
+    let title = line(title, 120, "title")?;
+    if title.is_empty() {
+        return Err("a suggested story needs a title".into());
+    }
+    let details = board_text(details, 4000)?;
+    if details.contains('<') || details.contains('>') {
+        return Err("details: plain text only, no angle brackets".into());
+    }
+    if criteria.len() > STORY_CRITERIA {
+        return Err(format!("up to {STORY_CRITERIA} acceptance criteria"));
+    }
+    let crit = criteria
+        .iter()
+        .map(|c| line(c, 300, "acceptance criterion"))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .filter(|c| !c.is_empty())
+        .collect::<Vec<_>>();
+    Ok(serde_json::json!({
+        "title": title,
+        "as_a": line(as_a, 200, "\"As a\" part")?,
+        "i_want": line(i_want, 500, "\"I want\" part")?,
+        "so_that": line(so_that, 500, "\"so that\" part")?,
+        "details": details,
+        "criteria": crit,
+    })
+    .to_string())
+}
+
 /// True when an email address has a plain user@domain shape.
 pub fn email_ok(e: &str) -> bool {
     let e = e.trim();

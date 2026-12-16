@@ -425,6 +425,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
     });
     assert.equal(s1.status, 200, JSON.stringify(s1.json));
     assert.equal(s1.json.linked, true);
+    assert.deepEqual(s1.json.waiting, { total: 0, lines: [] }, 'nothing waits on the owner yet');
     assert.equal(
       (await tower.call('/api/link/sync', { info: {} }, { again: true })).status,
       401,
