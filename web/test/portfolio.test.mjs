@@ -17,6 +17,12 @@ import { fileURLToPath } from 'node:url';
 // This folder, the throwaway test database, and the built native core.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB = process.env.DREAMSUITE_TEST_DB;
+// A test database behind TLS (web/test/pg-versions.sh): its authority's certificate, so the server checks it.
+const TLS_DB = process.env.DREAMSUITE_TEST_DB_CA ? { DATABASE_CA: process.env.DREAMSUITE_TEST_DB_CA } : {};
+// The same for the test's own connection that empties the database.
+const TLS_PG = process.env.DREAMSUITE_TEST_DB_CA
+  ? { ssl: { ca: fs.readFileSync(process.env.DREAMSUITE_TEST_DB_CA, 'utf8'), rejectUnauthorized: true } }
+  : {};
 const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
 const skip = !DB
   ? 'set DREAMSUITE_TEST_DB to an empty PostgreSQL database'
@@ -39,7 +45,7 @@ function totp(b32, offset = 0) {
 
 test('the Portfolio Dashboard and Clients', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const db = new pg.Client({ connectionString: DB });
+  const db = new pg.Client({ connectionString: DB, ...TLS_PG });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
@@ -55,6 +61,7 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,

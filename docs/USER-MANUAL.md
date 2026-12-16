@@ -1400,6 +1400,24 @@ page on github.com. Mission Control and Gate health already show the mission on 
 starting at 49160 and given in order, so two missions never clash. The block shows on the launch checklist and in
 MISSION.md; How it runs locally offers its first port and refuses any port outside it. Everything binds to 127.0.0.1.
 
+### Data connection (Databricks or Snowflake)
+
+The Data screen's **Data connection** card lets the Mission's agent read the team's Databricks SQL warehouse or
+Snowflake account, read only:
+
+1. Pick **Databricks SQL warehouse** or **Snowflake**, type the host (`...cloud.databricks.com`,
+   `...azuredatabricks.net`, `...gcp.databricks.com` or `...snowflakecomputing.com`), the warehouse (for Snowflake also
+   a read-only role), and if you like a catalog or database and a schema.
+2. Type your 2FA Auth Code and press **Save**. Removing it needs the code too.
+3. Add the token to the Key vault as `DATABRICKS_TOKEN` or `SNOWFLAKE_TOKEN`. Use a token tied to a role that can only
+   read.
+4. Press **Connection check**: it runs `SELECT 1` and says what came back.
+
+The agent's `data_query` tool runs one SELECT, WITH, SHOW, DESCRIBE or EXPLAIN and gets at most 200 rows. Each query
+shows on the approval card for your 2FA Auth Code, or tick the box to let that agent query for 30 minutes. Writes and
+several statements are refused on the PC. The token never reaches the agent; the rows do, and so the AI service it runs
+on. See docs/DATA.md.
+
 ## 11. How the app keeps you safe
 
 > **In short:** Keys sealed, a fresh code for every sensitive step, agents that never see a key, nothing listening beyond this computer, signed updates only.

@@ -40,6 +40,8 @@
     'm-aireview',
     'm-portfolio',
     'm-clients',
+    'm-dataopts',
+    'm-cloud',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))

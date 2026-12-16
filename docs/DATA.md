@@ -47,12 +47,15 @@ at most 200 rows and 1 MB, as text.
 | The token | `DATABRICKS_TOKEN` or `SNOWFLAKE_TOKEN` in the PC vault, used for the one call; never shown to the agent, removed from anything that comes back |
 | Where it goes | Only to the service's own address (`*.cloud.databricks.com`, `*.azuredatabricks.net`, `*.gcp.databricks.com`, `*.snowflakecomputing.com`), over HTTPS with redirects off |
 | Read only | DreamSuite refuses more than one statement and any statement that is not a reading one. **The real wall is yours:** give the token a role that can only read (Snowflake: a programmatic access token restricted to a read-only role; Databricks: a token for a user or service principal with only SELECT grants) |
-| Who allows it | The person at the PC confirms the first query of each app session; a query that is refused never leaves |
+| Who allows it | The person at the PC allows each query with their 2FA Auth Code on the approval card, which shows the query, or ticks the box to let that agent query for 30 minutes; allowing a key action never allows data queries, nor the other way round; locking the app ends every window. A refused query never leaves |
+| Changing the setting | Saving or removing a Mission's data connection needs the 2FA Auth Code, since the setting says where the token goes |
 | What leaves to the AI | The rows the agent asked for go into its conversation, and so to the AI service it runs on. Point connections at data your team may share with that service |
 
-**Set it up:** in DreamSuite on the PC, open the Mission, **Data connection**: pick Databricks or Snowflake, type the
-host, the warehouse (and for Snowflake the read-only role), optionally a catalog or database and a schema, and save
-the token in the vault when asked. Press **Connection check**: it runs `SELECT 1` and says what came back.
+**Set it up:** in DreamSuite on the PC, open the Mission, then the **Data** screen, card **Data connection**: pick
+Databricks or Snowflake, type the host, the warehouse (and for Snowflake the read-only role), optionally a catalog or
+database and a schema, type your 2FA Auth Code and Save. Add the token to the **Key vault** as `DATABRICKS_TOKEN` or
+`SNOWFLAKE_TOKEN` (the card says which until it is there). Press **Connection check**: it runs `SELECT 1` and says
+what came back.
 
 Docs used: [Databricks Statement Execution API](https://docs.databricks.com/api/workspace/statementexecution),
 [Snowflake SQL API reference](https://docs.snowflake.com/developer-guide/sql-api/reference),

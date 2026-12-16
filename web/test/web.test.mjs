@@ -15,6 +15,12 @@ import { fileURLToPath } from 'node:url';
 // This folder, the throwaway test database, and the built native core.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DB = process.env.DREAMSUITE_TEST_DB;
+// A test database behind TLS (web/test/pg-versions.sh): its authority's certificate, so the server checks it.
+const TLS_DB = process.env.DREAMSUITE_TEST_DB_CA ? { DATABASE_CA: process.env.DREAMSUITE_TEST_DB_CA } : {};
+// The same for the test's own connection that empties the database.
+const TLS_PG = process.env.DREAMSUITE_TEST_DB_CA
+  ? { ssl: { ca: fs.readFileSync(process.env.DREAMSUITE_TEST_DB_CA, 'utf8'), rejectUnauthorized: true } }
+  : {};
 const CORE = path.join(HERE, '..', 'server', 'native', 'dreamsuite.node');
 const skip = !DB
   ? 'set DREAMSUITE_TEST_DB to an empty PostgreSQL database'
@@ -45,7 +51,7 @@ async function agree(inv) {
 
 test('the web edition, end to end', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB });
+  const admin = new pg.Client({ connectionString: DB, ...TLS_PG });
   await admin.connect();
   await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await admin.end();
@@ -62,6 +68,7 @@ test('the web edition, end to end', { skip }, async () => {
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,
@@ -385,7 +392,7 @@ function device(origin, signedFor = origin) {
 
 test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB });
+  const admin = new pg.Client({ connectionString: DB, ...TLS_PG });
   await admin.connect();
   await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
@@ -401,6 +408,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,
@@ -541,7 +549,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
 
 test('people, your account and a lost authenticator', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const admin = new pg.Client({ connectionString: DB });
+  const admin = new pg.Client({ connectionString: DB, ...TLS_PG });
   await admin.connect();
   await admin.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await admin.end();
@@ -558,6 +566,7 @@ test('people, your account and a lost authenticator', { skip }, async () => {
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,
@@ -729,7 +738,7 @@ test('people, your account and a lost authenticator', { skip }, async () => {
 
 test('roles, switches, Missions and the inventory', { skip }, async () => {
   const pg = (await import('pg')).default;
-  const db = new pg.Client({ connectionString: DB });
+  const db = new pg.Client({ connectionString: DB, ...TLS_PG });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await db.end();
@@ -746,6 +755,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,
@@ -940,7 +950,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
 
 test("who's on what, handoffs and Mission briefs", { skip }, async () => {
   const pg = (await import('pg')).default;
-  const db = new pg.Client({ connectionString: DB });
+  const db = new pg.Client({ connectionString: DB, ...TLS_PG });
   await db.connect();
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-web-'));
@@ -956,6 +966,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
   const srv = await start({
     DREAMSUITE_ORIGIN: origin,
     DATABASE_URL: DB,
+    ...TLS_DB,
     DREAMSUITE_DATA: data,
     PORT: String(port),
     DREAMSUITE_CORE: CORE,
