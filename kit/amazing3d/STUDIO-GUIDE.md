@@ -466,11 +466,12 @@ Try this:
 <!-- help id="bare" ws="picture" keys="clothes off, clothing off, base body, base model, naked, underwear, bare, without clothes, outfit off" -->
 The **clothes-off** sheets are optional: the same Sheet 1 and Sheet 2, with all clothing, glasses, jewellery, bags and
 props taken off, so the build has the **base body** to build under the clothes. Before you copy the prompt, fill in
-the **[brackets]**: what it wears with the clothes off (fur, feathers, skin, or plain underwear). For clothes-off Sheet
+the **[brackets]**: the base-body swimwear, a core rule: a plain, modest sporty bikini for a female character, plain swim trunks
+for a male character. For clothes-off Sheet
 1 attach Sheet 1; for clothes-off Sheet 2 attach the clothes-off Sheet 1. Suitable for all ages, as every prompt says.
 
 Try this:
-- Copy the clothes-off Sheet 1 prompt and replace the brackets with "short orange fur".
+- Copy the clothes-off Sheet 1 prompt and replace the brackets with "plain swim trunks".
 
 ### Costs
 <!-- help id="costs" ws="picture" keys="cost, paid ai, money, spend, price, estimate, no paid ai, picture from words" -->
