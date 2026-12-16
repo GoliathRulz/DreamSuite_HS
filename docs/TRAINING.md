@@ -327,6 +327,8 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 1. Open the **Logic map**, press **Enter VR** (or **Passthrough**, to keep your room and desk in sight).
 2. Arrow keys turn the system, W and S grow and shrink it, Tab picks the next planet and Enter flies to it. Hold the
     mouse button and move to turn; click to pick the planet straight ahead. Escape lets go.
+3. Look to your right: Samantha waves and tells you how your project is doing. Press H, or point at her and pull the
+    trigger, and she answers.
 
 ## Lesson 16: From private to Deep Space (15 minutes)
 

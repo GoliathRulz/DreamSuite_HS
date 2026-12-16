@@ -509,6 +509,13 @@ offers it: the same system with your room around it, so your desk stays in sight
 your desk work: arrows or A and D turn, W and S or + and - grow and shrink, Tab picks the next planet, Enter flies to it,
 Escape lets go; hold the mouse button and move to turn, scroll to resize, click to pick the planet ahead of you. With
 reduced motion nothing flies or spins.
+
+**Samantha in the headset.** She stands to the right of the system. She waves, greets you with a quick catch-up on your
+project in her recorded voice, and her lips follow it. Point at her and pull the trigger, or press H on your keyboard,
+and she blows a kiss or waves and says a line. Her voice button on her stage mutes her here too. With reduced motion she
+stands still and only her lips move. She is loaded only when you enter VR, and goes when you leave it; on normal screens
+she stays as her art.
+
 **Flat view** draws the same map on a page.
 
 ![The Logic map's space view](../ui/help/img/space-view.webp) **Show** narrows it to this run's suites, or to the failed ones with their links; untick **Shared files
