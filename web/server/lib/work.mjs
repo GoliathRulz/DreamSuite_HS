@@ -9,10 +9,12 @@
 // Flow: routes.mjs web_board, web_work_*, web_handoff_*, web_my_work, web_report, web_brief* call here; link.mjs sync
 // calls briefFor and fromDevice.
 // Works with: lib/db.mjs (work, work_events, mission_briefs), lib/roles.mjs, lib/guard.mjs, lib/audit.mjs,
-// web/public/board.js, web/public/missions.js, web/public/home.js, docs/WEB-EDITION.md.
+// lib/bell.mjs (rings the person given work or offered a handoff), web/public/board.js, web/public/missions.js,
+// web/public/home.js, web/public/flight.js, docs/WEB-EDITION.md.
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
+import { ring } from './bell.mjs';
 import { can } from './roles.mjs';
 import { refuseSecrets } from './guard.mjs';
 
@@ -235,6 +237,8 @@ export async function make(s, a, ip) {
     );
   });
   await log(s.id, 'work added', true, m.name, ip);
+  if (owner && owner.id !== s.id)
+    await ring(owner.id, 'work', s.name + ' gave you "' + t + '" on ' + m.name, '/web/board.html?m=' + m.id);
   return board(s, { mission: m.id });
 }
 
@@ -335,6 +339,8 @@ export async function set(s, a, ip) {
     for (const [k, t] of lines) await event(run, w.id, s.id, k, t);
   });
   await log(s.id, 'work changed', true, m.name + ': ' + lines.map((l) => l[0]).join(', '), ip);
+  if (next.owner && next.owner !== w.owner && next.owner !== s.id)
+    await ring(next.owner, 'work', s.name + ' gave you "' + next.title + '" on ' + m.name, '/web/board.html?m=' + m.id);
   return board(s, { mission: m.id });
 }
 
@@ -377,6 +383,8 @@ export async function handoff(s, a, ip) {
     );
   });
   await log(s.id, 'handoff offered', true, m.name + ': to ' + to.name, ip);
+  if (to.id !== s.id)
+    await ring(to.id, 'handoff', s.name + ' is handing you "' + w.title + '" on ' + m.name, '/web/flight.html');
   return board(s, { mission: m.id });
 }
 
@@ -405,6 +413,13 @@ export async function answer(s, { id, accept }, ip) {
     );
   });
   await log(s.id, accept ? 'handoff accepted' : 'handoff turned down', true, m.name, ip);
+  if (w.owner && w.owner !== s.id)
+    await ring(
+      w.owner,
+      'handoff',
+      s.name + (accept ? ' took "' : ' turned down "') + w.title + '" on ' + m.name,
+      '/web/board.html?m=' + m.id,
+    );
   return mine(s);
 }
 

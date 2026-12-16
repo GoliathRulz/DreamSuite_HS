@@ -248,6 +248,63 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  desk: {
+    title: 'Help desk',
+    stops: [
+      {
+        spot: null,
+        sam: 'The Help desk is where your team tells you what is broken, what they wish it did, or asks a question. Only people on the Mission can file a ticket here, so it is never an open form.',
+        bot: 'Every ticket gets a thank-you and an answer.',
+      },
+      {
+        spot: 'd-pick-p',
+        sam: 'Pick the Mission, or every ticket you filed or hold. Whoever runs the Mission can switch its Help desk off. Nothing is deleted.',
+        bot: 'Switched off, the tickets wait for you.',
+      },
+      {
+        spot: 'd-file-p',
+        sam: 'File a ticket here. Give it a short title, say what happened, and pick an area if you know it, so it goes straight to that area owner. Paste a screenshot right into the description.',
+        bot: 'Screenshots are drawn again, so nothing hidden in them survives.',
+      },
+      {
+        spot: 'd-list-p',
+        sam: 'Find tickets by status, area, or words in the title. Open one to see its conversation. When the team needs your answer, the ticket says Waiting on you, and your reply puts it back under review.',
+        bot: 'You hear back on Flight Deck.',
+      },
+      {
+        spot: 'd-areas-p',
+        sam: 'If you triage, you set each area and its owner here. In a ticket you change its status and who has it, confirm a duplicate, or turn it into a story on the Requirements page. A person always decides.',
+        bot: 'Every change is in the audit log.',
+        last: true,
+      },
+    ],
+  },
+  flight: {
+    title: 'Flight Deck',
+    stops: [
+      {
+        spot: null,
+        sam: 'Flight Deck is your own page. Everything that waits on you is here, so you never have to go looking.',
+        bot: 'Welcome aboard.',
+      },
+      {
+        spot: 'f-now-p',
+        sam: 'Needs you now lists each thing waiting on you, with one button: a handoff to accept, a ticket that needs your answer, a ticket assigned to you, a story to test, or unread chat.',
+        bot: 'Clear skies means nothing waits.',
+      },
+      {
+        spot: 'f-tix-p',
+        sam: 'Your tickets are the open ones you filed or that are assigned to you. Your work is what you own on each Mission.',
+        bot: 'Open one to pick up where you left off.',
+      },
+      {
+        spot: 'f-bell-p',
+        sam: 'Notices are the bell. Each line says what happened and opens the page it is about. There is no email: the bell lives here, and the Flight Deck link in the top bar shows how many are new.',
+        bot: 'Read notices tidy themselves away after 30 days.',
+        last: true,
+      },
+    ],
+  },
   rules: {
     title: 'Rules of Behavior',
     stops: [

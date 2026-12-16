@@ -306,6 +306,72 @@ const MIGRATIONS = [
      at timestamptz NOT NULL DEFAULT now(),
      PRIMARY KEY (sprint, account, day)
    );`,
+  // 7 (1.6.1): Help desk, the bell and Flight Deck (lib/helpdesk.mjs, lib/bell.mjs). Switchable per Mission (on by
+  // default, off hides it and keeps every ticket). Screenshots are kept only as the fresh WebP the core drew again,
+  // never the original. Bell notices hold a sentence and a link inside the Admin; read ones go after 30 days, any
+  // after 90. A story can now come from a Help desk ticket ('desk').
+  `ALTER TABLE missions ADD COLUMN helpdesk boolean NOT NULL DEFAULT true;
+   CREATE TABLE desk_areas (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     name text NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+     owner text REFERENCES accounts (id),
+     UNIQUE (mission, name)
+   );
+   CREATE TABLE tickets (
+     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{24}$'),
+     no bigserial NOT NULL UNIQUE,
+     mission text NOT NULL REFERENCES missions (id) ON DELETE CASCADE,
+     area text REFERENCES desk_areas (id) ON DELETE SET NULL,
+     title text NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+     body text NOT NULL DEFAULT '' CHECK (length(body) <= 4000),
+     kind text NOT NULL DEFAULT 'bug' CHECK (kind IN ('bug', 'idea', 'question')),
+     status text NOT NULL DEFAULT 'new'
+       CHECK (status IN ('new', 'review', 'waiting', 'sprint', 'resolved', 'duplicate', 'cancelled', 'archived')),
+     filer text REFERENCES accounts (id),
+     assignee text REFERENCES accounts (id),
+     story text REFERENCES stories (id) ON DELETE SET NULL,
+     dup_of text REFERENCES tickets (id) ON DELETE SET NULL,
+     made timestamptz NOT NULL DEFAULT now(),
+     changed timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX tickets_mission ON tickets (mission, status, changed);
+   CREATE INDEX tickets_filer ON tickets (filer, status);
+   CREATE INDEX tickets_assignee ON tickets (assignee, status) WHERE assignee IS NOT NULL;
+   CREATE INDEX tickets_story ON tickets (story) WHERE story IS NOT NULL;
+   CREATE TABLE ticket_notes (
+     id bigserial PRIMARY KEY,
+     ticket text NOT NULL REFERENCES tickets (id) ON DELETE CASCADE,
+     at timestamptz NOT NULL DEFAULT now(),
+     who text REFERENCES accounts (id),
+     kind text NOT NULL CHECK (kind IN ('comment', 'event', 'thanks')),
+     words text NOT NULL CHECK (length(words) BETWEEN 1 AND 2000)
+   );
+   CREATE INDEX ticket_notes_ticket ON ticket_notes (ticket, id);
+   CREATE TABLE ticket_images (
+     id bigserial PRIMARY KEY,
+     ticket text NOT NULL REFERENCES tickets (id) ON DELETE CASCADE,
+     by_account text NOT NULL REFERENCES accounts (id),
+     webp bytea NOT NULL CHECK (length(webp) BETWEEN 1 AND 3145728),
+     width integer NOT NULL CHECK (width BETWEEN 1 AND 4096),
+     height integer NOT NULL CHECK (height BETWEEN 1 AND 4096),
+     at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX ticket_images_ticket ON ticket_images (ticket);
+   CREATE TABLE bells (
+     id bigserial PRIMARY KEY,
+     account text NOT NULL REFERENCES accounts (id),
+     at timestamptz NOT NULL DEFAULT now(),
+     kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 20),
+     words text NOT NULL CHECK (length(words) BETWEEN 1 AND 300),
+     link text NOT NULL CHECK (length(link) BETWEEN 1 AND 200),
+     read boolean NOT NULL DEFAULT false
+   );
+   CREATE INDEX bells_account ON bells (account, id);
+   CREATE INDEX bells_unread ON bells (account) WHERE NOT read;
+   CREATE INDEX bells_at ON bells (at);
+   ALTER TABLE stories DROP CONSTRAINT stories_source_check;
+   ALTER TABLE stories ADD CONSTRAINT stories_source_check CHECK (source IN ('person', 'uat', 'retro', 'desk'));`,
 ];
 
 let pool = null;

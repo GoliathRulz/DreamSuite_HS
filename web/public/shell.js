@@ -6,7 +6,8 @@
 // only when the person's role has its switch (perm, from web_whoami): Your devices and Jobs need devices_own, People
 // needs people_view, Requirements shows once Agile project management is on (and always to the Owner, who switches
 // it), Chat needs chat_use (with the number of unread messages, asked every 30 seconds); everyone sees
-// Home, Missions (a list of every Mission they see, then Archived), Help and Account. The footer links the Rules of
+// Home, Missions (a list of every Mission they see, then Archived), Help desk, Help, Flight Deck (with the number of
+// new bell notices, asked every 30 seconds) and Account. The footer links the Rules of
 // Behavior. The server checks every call again.
 // Flow: bridge.js signs the page in -> shell.js draws the frame on DOMContentLoaded and asks web_whoami once ->
 // the page's own script awaits Suite.who and draws its panels; websam.js adds Samantha.
@@ -21,10 +22,12 @@
     { id: 'missions', href: '/web/missions.html', label: 'Missions' },
     { id: 'board', href: '/web/board.html', label: "Who's on what" },
     { id: 'reqs', href: '/web/reqs.html', label: 'Requirements', agile: true },
+    { id: 'desk', href: '/web/desk.html', label: 'Help desk' },
     { id: 'chat', href: '/web/chat.html', label: 'Chat', perm: 'chat_use' },
     { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },
+    { id: 'flight', href: '/web/flight.html', label: 'Flight Deck', you: true },
     { id: 'account', href: '/web/account.html', label: 'Account', you: true },
   ];
   // Makes an element with an optional class and text.
@@ -184,22 +187,22 @@
     return box;
   }
 
-  // UNREAD CHAT: the Chat link carries a badge with the number of unread messages, asked now and every 30 seconds as a
-  // background call (so it never keeps a quiet session alive). Not on the Rules page, where nothing else may be asked
-  // until the rules are accepted.
+  // UNREAD CHAT AND THE BELL: the Chat link carries the number of unread messages and the Flight Deck link the number
+  // of new notices, each asked now and every 30 seconds as a background call (so it never keeps a quiet session
+  // alive). Not on the Rules page, where nothing else may be asked until the rules are accepted.
   const UNREAD_EVERY_MS = 30 * 1000;
-  // Keeps the Chat link's unread badge and its spoken name up to date.
-  function unreadWatch(a) {
+  // Keeps a link's count badge and its spoken name up to date from one command (web_chat_unread, web_bell_unread).
+  function countWatch(a, cmd, name, what) {
     if (pageId() === 'rules') return;
     const badge = el('span', 'count');
     badge.hidden = true;
     a.append(' ', badge);
     const look = async () => {
       try {
-        const n = Number(await window.DS_WEB.poll('web_chat_unread')) || 0;
+        const n = Number(await window.DS_WEB.poll(cmd)) || 0;
         badge.textContent = String(n);
         badge.hidden = !n;
-        a.setAttribute('aria-label', n ? 'Chat, ' + n + ' unread' : 'Chat');
+        a.setAttribute('aria-label', n ? name + ', ' + n + ' ' + what : name);
       } catch {
         badge.hidden = true;
       }
@@ -243,7 +246,8 @@
       const a = el('a', null, p.label);
       a.href = p.href;
       if (p.id === pageId()) a.setAttribute('aria-current', 'page');
-      if (p.id === 'chat') unreadWatch(a);
+      if (p.id === 'chat') countWatch(a, 'web_chat_unread', 'Chat', 'unread');
+      if (p.id === 'flight') countWatch(a, 'web_bell_unread', 'Flight Deck', 'new');
       (p.you ? you : nav).append(a);
     }
     const mo = el('button', 'motion', still() ? 'Motion off' : 'Motion on');

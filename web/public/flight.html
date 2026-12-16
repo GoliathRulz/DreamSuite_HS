@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- flight.html - Flight Deck, each person's own page: what needs them now (handoffs waiting, tickets waiting on their answer, tickets assigned to them, stories to test in UAT, unread chat), each with one button; their open tickets; their work; and the bell's notices. Phone first.
+     Flow: flight.js asks web_flight (the counts and lists), web_tickets (mine, open) and web_bells; Accept and Turn down call web_handoff_answer; a notice opened calls web_bells_read; Mark all read calls web_bells_read with no id.
+     Works with: web/public/flight.js, flight.svg, shell.js, websam.js, admin.css, desk.css, web/server/lib/bell.mjs, web/server/lib/helpdesk.mjs, web/server/lib/work.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/desk.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/flight.js" defer></script>
+  <title>DreamSuite Admin suite: Flight Deck</title>
+</head>
+<body data-page="flight">
+  <main class="page" id="main" tabindex="-1">
+    <section class="banner flight">
+      <img src="/web/flight.svg" alt="" width="96" height="96" class="flight__mark">
+      <div>
+        <h1>Flight Deck</h1>
+        <p id="f-hello">Your own page: what needs you now, your tickets, your work and your notices.</p>
+        <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+      </div>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="f-now-p" aria-labelledby="f-now-t">
+      <h2 id="f-now-t">Needs you now <span class="count" id="f-now-n">0</span></h2>
+      <ul class="now" id="f-now"></ul>
+    </section>
+    <div class="grid two">
+      <section class="panel" id="f-tix-p" aria-labelledby="f-tix-t">
+        <h2 id="f-tix-t">Your tickets <span class="count" id="f-tix-n">0</span></h2>
+        <p class="hint">Open tickets you filed or that are assigned to you. <a href="/web/desk.html">Open the Help desk</a> to file one.</p>
+        <ul class="tickets" id="f-tix"></ul>
+      </section>
+      <section class="panel" id="f-work-p" aria-labelledby="f-work-t">
+        <h2 id="f-work-t">Your work <span class="count" id="f-work-n">0</span></h2>
+        <ul class="mini" id="f-work"></ul>
+      </section>
+    </div>
+    <section class="panel gap" id="f-bell-p" aria-labelledby="f-bell-t">
+      <h2 id="f-bell-t" tabindex="-1">Notices <span class="count" id="f-bell-n">0</span></h2>
+      <p class="hint">The bell keeps a line for each thing that concerns you: a ticket answered or assigned, work given to you, a handoff. No email: it lives here. Read notices go after 30 days.</p>
+      <p class="row"><button type="button" class="ghost" id="f-read">Mark all read</button></p>
+      <ul class="bells" id="f-bells"></ul>
+    </section>
+  </main>
+</body>
+</html>

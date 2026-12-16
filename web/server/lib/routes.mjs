@@ -8,7 +8,7 @@
 // Flow: server.mjs hands each request to handle(); API routes call auth.mjs and the core; files go through serveFile().
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
 // lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, lib/agile.mjs and lib/stories.mjs (Requirements),
-// web/public/bridge.js.
+// lib/helpdesk.mjs and lib/bell.mjs (Help desk, the bell, Flight Deck), web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,9 +25,13 @@ import * as rules from './rules.mjs';
 import * as chat from './chat.mjs';
 import * as agile from './agile.mjs';
 import * as stories from './stories.mjs';
+import * as helpdesk from './helpdesk.mjs';
+import * as bell from './bell.mjs';
 
 // The folders files are served from, their types, and the largest file served.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// The largest request body a screenshot upload may send: a 3 MB picture as base64 with room for the JSON around it.
+const IMAGE_BODY = 4.5 * 1024 * 1024;
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const UI = path.join(ROOT, 'ui');
 const PUB = path.join(ROOT, 'web', 'public');
@@ -105,6 +109,7 @@ const COMMANDS = {
   // Who is signed in, the server's edition, mode and version.
   // Who is signed in, their role and switches (the pages show only what the role allows; the server checks again).
   web_whoami: async (c, s) => ({
+    id: s.id,
     name: s.name,
     role: s.role,
     role_label: roles.ROLES[s.role] || s.role,
@@ -209,6 +214,33 @@ const COMMANDS = {
   web_uat_mark: async (c, s, a, ctx) => stories.uatMark(s, a, ctx.ip),
   web_reqs_release: async (c, s, a, ctx) => stories.release(s, a, ctx.ip),
   web_reqs_export: async (c, s, a, ctx) => stories.exportAll(s, a, ctx.ip),
+  // Help desk (lib/helpdesk.mjs): tickets per Mission from its own team, triage, comments, screenshots (drawn again as
+  // a fresh WebP), duplicates a person confirms, a ticket turned into a story by someone who decides; switchable.
+  web_desk: async (c, s, a) => helpdesk.desk(s, a),
+  web_desk_switch: async (c, s, a, ctx) => helpdesk.deskSwitch(s, a, ctx.ip),
+  web_desk_area: async (c, s, a, ctx) => helpdesk.areaSet(s, a, ctx.ip),
+  web_tickets: async (c, s, a) => helpdesk.list(s, a),
+  web_ticket_file: async (c, s, a, ctx) => helpdesk.file(s, a, ctx.ip),
+  web_ticket_get: async (c, s, a) => helpdesk.get(s, a),
+  web_ticket_comment: async (c, s, a, ctx) => helpdesk.comment(s, a, ctx.ip),
+  web_ticket_set: async (c, s, a, ctx) => helpdesk.set(s, a, ctx.ip),
+  web_ticket_duplicate: async (c, s, a, ctx) => helpdesk.duplicate(s, a, ctx.ip),
+  web_ticket_story: async (c, s, a, ctx) => helpdesk.toStory(s, a, ctx.ip),
+  web_ticket_image: async (c, s, a, ctx) => {
+    health.heavy();
+    return helpdesk.image(s, a, ctx.ip);
+  },
+  // The bell (lib/bell.mjs) and Flight Deck: each person's own notices and the counts that need them.
+  web_bells: async (c, s) => bell.list(s),
+  web_bell_unread: async (c, s) => bell.unread(s),
+  web_bells_read: async (c, s, a) => bell.read(s, a),
+  web_flight: async (c, s) => ({
+    tickets: await helpdesk.counts(s),
+    bell: await bell.unread(s),
+    chat: await chat.unread(s),
+    work: await work.mine(s),
+    uat: await stories.toTest(s),
+  }),
   // Each person's own account: recovery codes left, new recovery codes, a new passphrase, Sign out everywhere.
   web_account: async (c, s) => auth.account(s),
   web_recovery_new: async (c, s, a, ctx) => auth.recoveryNew(s, a, ctx.ip),
@@ -274,6 +306,21 @@ export const ADMIN = [
   'web_uat_mark',
   'web_reqs_release',
   'web_reqs_export',
+  'web_desk',
+  'web_desk_switch',
+  'web_desk_area',
+  'web_tickets',
+  'web_ticket_file',
+  'web_ticket_get',
+  'web_ticket_comment',
+  'web_ticket_set',
+  'web_ticket_duplicate',
+  'web_ticket_story',
+  'web_ticket_image',
+  'web_bells',
+  'web_bell_unread',
+  'web_bells_read',
+  'web_flight',
   'web_account',
   'web_recovery_new',
   'web_pass_change',
@@ -391,10 +438,31 @@ async function api(req, res, config, p, ip) {
       commands: commandNames(config.mode),
     });
   }
+  // A Help desk screenshot: only ever the cleaned WebP, to someone signed in who has accepted the Rules and may see
+  // that ticket; never cached.
+  const img = /^\/api\/ticket-image\/(\d{1,18})$/.exec(p);
+  if (img && req.method === 'GET') {
+    if (!s) return http.json(res, 401, { error: 'Sign in first.' });
+    try {
+      await rules.gate(s, 'web_ticket_get');
+      const bytes = await helpdesk.imageBytes(s, img[1]);
+      res.writeHead(200, {
+        'Content-Type': 'image/webp',
+        'Content-Length': bytes.length,
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': 'inline',
+      });
+      res.end(bytes);
+      return;
+    } catch (e) {
+      return http.json(res, e.rules ? 403 : 404, { error: 'not found' });
+    }
+  }
   if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
   if (!http.sameOrigin(req, config))
     return http.json(res, 403, { error: 'This request did not come from the site itself.' });
-  const b = await http.body(req);
+  // Only a signed-in person's screenshot upload may be larger than the usual 64 KB (a 3 MB picture as base64).
+  const b = await http.body(req, s && p === '/api/invoke/web_ticket_image' ? IMAGE_BODY : undefined);
   const signedIn = (r) => {
     http.cookie(res, config, r.sid);
     return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf });

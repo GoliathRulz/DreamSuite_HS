@@ -34,6 +34,8 @@
     'm-chat',
     'm-rules',
     'm-agile',
+    'm-desk',
+    'm-flight',
   ];
   const entries = H
     ? IDS.map((id) => H.entries.find((e) => e.id === id))

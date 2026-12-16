@@ -37,6 +37,67 @@ pub fn secret_kinds(text: String) -> Vec<String> {
     out
 }
 
+/// A screenshot drawn again from its pixels: the fresh WebP bytes and its size.
+#[napi(object)]
+pub struct CleanImage {
+    pub webp: Buffer,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The widest or tallest picture taken in, in pixels, before it is decoded.
+const IMAGE_MAX_SIDE: u32 = 4096;
+/// The longest side a kept screenshot has; larger pictures are scaled down to it.
+const IMAGE_KEEP_SIDE: u32 = 2000;
+/// The most memory one decode may take, in bytes.
+const IMAGE_MAX_ALLOC: u64 = 64 * 1024 * 1024;
+/// The largest WebP kept, in bytes.
+const IMAGE_MAX_OUT: usize = 3 * 1024 * 1024;
+
+/// Decodes a PNG, JPEG or WebP (nothing else, size-limited) and draws it again as a fresh lossless WebP from its
+/// pixels only, so nothing hidden in the original (place, camera, comments, extra chunks) survives.
+#[napi]
+pub fn image_clean(raw: Buffer) -> Result<CleanImage> {
+    use image::{ImageFormat, ImageReader, Limits};
+    let bytes: &[u8] = &raw;
+    let mut reader = ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| Error::from_reason("That file is not a picture DreamSuite can read."))?;
+    match reader.format() {
+        Some(ImageFormat::Png) | Some(ImageFormat::Jpeg) | Some(ImageFormat::WebP) => {}
+        _ => return Err(Error::from_reason("Screenshots are PNG, JPEG or WebP pictures only.")),
+    }
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(IMAGE_MAX_SIDE);
+    limits.max_image_height = Some(IMAGE_MAX_SIDE);
+    limits.max_alloc = Some(IMAGE_MAX_ALLOC);
+    reader.limits(limits);
+    let picture = reader
+        .decode()
+        .map_err(|_| Error::from_reason("That picture could not be read, or it is larger than 4096 pixels a side."))?;
+    let picture = if picture.width() > IMAGE_KEEP_SIDE || picture.height() > IMAGE_KEEP_SIDE {
+        picture.resize(IMAGE_KEEP_SIDE, IMAGE_KEEP_SIDE, image::imageops::FilterType::Triangle)
+    } else {
+        picture
+    };
+    let rgba = picture.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    let mut out: Vec<u8> = Vec::new();
+    image::codecs::webp::WebPEncoder::new_lossless(&mut out)
+        .encode(rgba.as_raw(), width, height, image::ExtendedColorType::Rgba8)
+        .map_err(|_| Error::from_reason("That picture could not be saved."))?;
+    if out.len() > IMAGE_MAX_OUT {
+        return Err(Error::from_reason(
+            "That screenshot is too detailed to keep: crop it smaller and paste it again.",
+        ));
+    }
+    Ok(CleanImage {
+        webp: out.into(),
+        width,
+        height,
+    })
+}
+
 /// Checks a new passphrase by the desktop rules (12 to 256 keyboard characters); the error says what is wrong.
 #[napi]
 pub fn pass_ok(pass: String) -> Result<()> {
