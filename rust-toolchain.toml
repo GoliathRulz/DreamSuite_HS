@@ -1,0 +1,7 @@
+# Use the same compiler for local checks and installer builds.
+# Flow: rustup selects the project toolchain without changing the user default.
+# Works with: npm test and the desktop workspace.
+[toolchain]
+channel = "1.99.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

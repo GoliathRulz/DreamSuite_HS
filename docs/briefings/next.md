@@ -10,6 +10,8 @@ You can see at a glance which AI is connected, and to which Mission: three light
 Update: each PC with its Update button, then the web Admin with a Manual Deploy on Render (it adds database migration 12).
 
 ## What's new
+- The Team board reports locked access, a closed vault and kit problems separately from dropped connections.
+- Pick crew from Keys and vault, choose a worker and open the Team board. On Windows, Crew also checks for the Codex desktop worker.
 - The toolbar light for the Mission on board: AI connected, No AI or AI lost. Press it for the steps to connect again, with Open Claude Code here, Say hello to your AI and Keys and vault buttons.
 - Works with on every Mission's card: each AI's light for that Mission, green only when it works in that Mission's folder now, and Pick the AIs for this Mission. The list stays in DreamSuite on this PC, not in the Mission's files.
 - An AI that works in another Mission's folder than the one on board, or is not on the boarded Mission's list, is refused before anything runs, with what to do.

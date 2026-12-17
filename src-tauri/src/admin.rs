@@ -41,13 +41,32 @@ pub fn verify_install(kit: &Path, harness: &Path) -> Result<String, String> {
         return Err("This project has no harness yet: run Setup first.".into());
     }
     match_kit(&source, harness).map_err(|detail| {
-        let have = project_kit_version(harness).unwrap_or_else(|| "an older kit".into());
-        let have = if have.starts_with("an ") { have } else { format!("kit {have}") };
+        let installed = project_kit_version(harness);
+        let older = installed.as_deref().and_then(crate::updates::Version::parse)
+            .zip(crate::updates::Version::parse(&source.version))
+            .is_some_and(|(have, need)| have < need);
+        let prefix = if older { OLD_KIT } else { MISMATCH };
+        let have = installed.map(|v| format!("kit {v}")).unwrap_or_else(|| "an unversioned kit".into());
         format!(
-            "This project has {have} and this app needs kit {}. In DreamSuite, pick the project, open Setup and press Update the kit. (Detail: {detail})",
+            "{prefix} This project has {have} and this app needs kit {}. In DreamSuite, pick the project, open Setup and press Update the kit. (Detail: {detail})",
             source.version
         )
     })
+}
+
+/// Prefix for a verified mismatch with an older declared version.
+const OLD_KIT: &str = "Older kit.";
+/// Prefix for a mismatch without evidence of an older version.
+const MISMATCH: &str = "Kit files differ.";
+/// Map only local startup errors to fixed reporting codes. Never forward file details.
+pub fn kit_failure(error: &str) -> Option<&'static str> {
+    if error.starts_with(OLD_KIT) {
+        Some("old_kit")
+    } else if error.starts_with(MISMATCH) {
+        Some("bad_setting")
+    } else {
+        None
+    }
 }
 
 /// The kit version a project's harness says it holds (harness/VERSION.json, written by the installer), if readable.
@@ -679,6 +698,12 @@ mod tests {
         assert!(verify_install(&kit(), &h).is_ok());
         std::fs::write(h.join("HARNESS.md"), "changed").unwrap();
         assert!(verify_install(&kit(), &h).unwrap_err().contains("HARNESS.md"));
+        let altered = verify_install(&kit(), &h).unwrap_err();
+        assert_eq!(kit_failure(&altered), Some("bad_setting"));
+        std::fs::write(h.join("VERSION.json"), r#"{"version":"0.1.0"}"#).unwrap();
+        let old = verify_install(&kit(), &h).unwrap_err();
+        assert_eq!(kit_failure(&old), Some("old_kit"));
+        assert_eq!(kit_failure("the Admin did not start"), None);
         let _ = std::fs::remove_dir_all(&p);
         let q = tmp("extra");
         copy(&kit(), &q);

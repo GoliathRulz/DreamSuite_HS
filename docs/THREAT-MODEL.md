@@ -6,6 +6,8 @@ not establish who owns the listener. The person verifies the page and approves a
 explicitly bypasses review with fresh 2FA. This controls DreamSuite deployment actions only. External CI and
 hosting services can deploy other revisions independently. Local rollback uses the existing backup and revert branch.
 
+Agent Team board refusals report only existing reason codes. Kit details, file names and vault contents stay out of connection reports. Owner visits do not create agent failures.
+
 Crew also checks the current user’s registered Windows Codex package for its fixed worker executable. No path comes from the window. The existing sandbox, role limits and approval still apply.
 
 AI activity sharing pauses per PC. Resuming sends queued activity. Only active shared Missions grant leader visibility. Conflicting Section 508 report digests cannot contribute manual checks to a stored run.

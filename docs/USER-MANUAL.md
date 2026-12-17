@@ -1173,6 +1173,7 @@ Never a key, a code, message text or a folder path. Leaders see them on the Admi
   Claude Code (Open Claude Code here, or the Code tab set to Local) or a project thread started with Work locally.
 - **Open Claude Code here says it cannot open yet.** Claude Code registers its link the first time you use it: open a
   terminal, type `claude`, send any message, then press the button again.
+- **The board cannot open.** Unlock DreamSuite and open the vault. A refused request does not count as a dropped connection.
 - **The Team board or the Admin says the project has an older kit.** It names both versions: pick the project, open
   Setup and press **Update the kit**. Commit or back up the project's own changes first.
 - **No hello arrives.** Check that Claude is set to Local (not Cloud), that the session started after Connect, and
