@@ -5,14 +5,29 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-17",
+  "codename": "Lights On",
+  "base": "915c5c02ea959762957fdfcfef01d330c8b1c10a",
+  "sections": {
+   "Summary": "You can see at a glance which AI is connected, and to which Mission: three lights with a word each (green Connected, yellow Not connected, grey Not set up) in the toolbar, on every Mission's card and in Keys and vault. Each Mission says which AIs work on it, and the web Admin's new AI connections page rolls it all up for leaders.\n\nUpdate: each PC with its Update button, then the web Admin with a Manual Deploy on Render (it adds database migration 12).",
+   "What's new": "- The toolbar light for the Mission on board: AI connected, No AI or AI lost. Press it for the steps to connect again, with Open Claude Code here, Say hello to your AI and Keys and vault buttons.\n- Works with on every Mission's card: each AI's light for that Mission, green only when it works in that Mission's folder now, and Pick the AIs for this Mission. The list stays in DreamSuite on this PC, not in the Mission's files.\n- An AI that works in another Mission's folder than the one on board, or is not on the boarded Mission's list, is refused before anything runs, with what to do.\n- The web Admin's AI connections page (Owner, Admins and Leads): AIs connected now, requests that succeeded, connection stability and things to fix, each against the period before; What to improve; Connected now; stability per PC and AI; what is used; success and failure; activity with a CSV download.",
+   "Changes to earlier features": "- Agent connections uses the same three lights: green now means connected right now; whether the AI proved itself with its hello is said in words beside it. Amber and red are gone.\n- The dreamsuite-keys tool checks in with DreamSuite when it starts, every minute and when its AI closes it. Closing your AI, shutting down or locking DreamSuite is never counted as a drop.\n- Each request in the agent audit log now records the Mission on board.",
+   "How it was validated": "- Not yet: filled in with the release.",
+   "Quality check": "- Not yet: filled in with the release.",
+   "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0.\n- Connection history starts the day 1.12.2 is installed; earlier days show no data."
+  }
+ },
+ {
+  "file": "v1.12.1.md",
+  "version": "1.12.1",
+  "date": "2026-12-17",
   "codename": "Say Hello",
   "base": "35db8a327d995fd01d30ce509468d41eee59d4ac",
   "sections": {
    "Summary": "Connecting an AI is clear now: press Say hello to your AI, paste one line into your AI on this PC, and its hello shows up in DreamSuite with two words to match. For Claude the screen says exactly where to type: Claude Code, in the desktop app's Code tab set to Local, in a terminal, or a Claude project thread started with Work locally.\n\nUpdate: each PC with its Update button. No web Admin or database change.",
-   "What's new": "- Keys and vault, Agent connections: Say hello to your AI. Your AI says hello through the dreamsuite-keys tool; DreamSuite shows its name, its hello and two proof words, such as BLUE COMET, that the AI shows in its chat too. They match turns the light green; They don't match changes nothing. A hello runs nothing and uses no key. It replaces the six-digit connection check code.\n- For Claude, the proof shows three choices, each with only its own steps: the Claude desktop app's Code tab (recommended), Claude Code in a terminal, a Claude project. If nothing arrives in 30 seconds, it says what to check.",
+   "What's new": "- Keys and vault, Agent connections: Say hello to your AI. Your AI says hello through the dreamsuite-keys tool; DreamSuite shows its name, its hello and two proof words, such as BLUE COMET, that the AI shows in its chat too. They match turns the light green; They don't match changes nothing. A hello runs nothing and uses no key. It replaces the six-digit connection check code.\n- For Claude, the proof shows three choices, each with only its own steps: Claude Code opened for you in the Mission's folder (Open Claude Code here, the easiest), the Claude desktop app's Code tab set to Local, or a Claude project thread started with Work locally. If nothing arrives in 30 seconds, it says what to check.",
    "Changes to earlier features": "- The green light goes on the row of the AI that actually answered, not the row whose button was pressed.\n- The Claude desktop app row is now Claude desktop app chat, and says that regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite. Claude Code is the way for Claude. Start Claude, Help, the manual and Samantha say the same.\n- When a project's kit is older than the app's, the Team board and the project's Admin now say both versions and to press Update the kit in Setup, instead of naming a kit file.",
-   "How it was validated": "- Not yet: filled in with the release.",
-   "Quality check": "- Not yet: filled in with the release.",
+   "How it was validated": "- The full `npm test`: versions, lint, the web Admin walk check, the phone fit test, the packs, the code docs check, screen tests (axe-core WCAG A and AA, every screen and dialog by keyboard), Help shape, the lessons, wizard and update tests and the Rust tests (255 passed).\n- New: the connection proof test (5 cases: the three Claude choices, the right AI, a different AI answering, words that do not match, no hello in 30 seconds) and the setup screen test (4 cases that fail on the 1.11.2 code: distinct button names, Do it for me focus, live setup steps, a project's own serve.mjs kept). With them, all 8 faults from the 1.12.0 setup and update testing have an automated test.\n- Rust tests for the hello: a hello is kept once while Prove it waits, and the bridge passes it to the app.",
+   "Quality check": "- For the user: one button and one line to paste; the screen says which Claude works and why a regular Claude chat cannot.\n- For security: a hello runs nothing, reads no key and grants nothing; Open Claude Code here checks the folder (absolute, no network path, no .., no hidden characters) and the prompt length before it opens Claude's own link (THREAT-MODEL spoofing row rewritten for say_hello).\n- Not yet: a check by hand with Narrator and NVDA (in the final test round).",
    "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0."
   }
  },

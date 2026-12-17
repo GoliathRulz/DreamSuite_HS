@@ -1,22 +1,24 @@
 ---
 version: next
 date: 2026-12-17
-codename: Say Hello
-base: 35db8a327d995fd01d30ce509468d41eee59d4ac
+codename: Lights On
+base: 915c5c02ea959762957fdfcfef01d330c8b1c10a
 ---
 ## Summary
-Connecting an AI is clear now: press Say hello to your AI, paste one line into your AI on this PC, and its hello shows up in DreamSuite with two words to match. For Claude the screen says exactly where to type: Claude Code, in the desktop app's Code tab set to Local, in a terminal, or a Claude project thread started with Work locally.
+You can see at a glance which AI is connected, and to which Mission: three lights with a word each (green Connected, yellow Not connected, grey Not set up) in the toolbar, on every Mission's card and in Keys and vault. Each Mission says which AIs work on it, and the web Admin's new AI connections page rolls it all up for leaders.
 
-Update: each PC with its Update button. No web Admin or database change.
+Update: each PC with its Update button, then the web Admin with a Manual Deploy on Render (it adds database migration 12).
 
 ## What's new
-- Keys and vault, Agent connections: Say hello to your AI. Your AI says hello through the dreamsuite-keys tool; DreamSuite shows its name, its hello and two proof words, such as BLUE COMET, that the AI shows in its chat too. They match turns the light green; They don't match changes nothing. A hello runs nothing and uses no key. It replaces the six-digit connection check code.
-- For Claude, the proof shows three choices, each with only its own steps: the Claude desktop app's Code tab (recommended), Claude Code in a terminal, a Claude project. If nothing arrives in 30 seconds, it says what to check.
+- The toolbar light for the Mission on board: AI connected, No AI or AI lost. Press it for the steps to connect again, with Open Claude Code here, Say hello to your AI and Keys and vault buttons.
+- Works with on every Mission's card: each AI's light for that Mission, green only when it works in that Mission's folder now, and Pick the AIs for this Mission. The list stays in DreamSuite on this PC, not in the Mission's files.
+- An AI that works in another Mission's folder than the one on board, or is not on the boarded Mission's list, is refused before anything runs, with what to do.
+- The web Admin's AI connections page (Owner, Admins and Leads): AIs connected now, requests that succeeded, connection stability and things to fix, each against the period before; What to improve; Connected now; stability per PC and AI; what is used; success and failure; activity with a CSV download.
 
 ## Changes to earlier features
-- The green light goes on the row of the AI that actually answered, not the row whose button was pressed.
-- The Claude desktop app row is now Claude desktop app chat, and says that regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite. Claude Code is the way for Claude. Start Claude, Help, the manual and Samantha say the same.
-- When a project's kit is older than the app's, the Team board and the project's Admin now say both versions and to press Update the kit in Setup, instead of naming a kit file.
+- Agent connections uses the same three lights: green now means connected right now; whether the AI proved itself with its hello is said in words beside it. Amber and red are gone.
+- The dreamsuite-keys tool checks in with DreamSuite when it starts, every minute and when its AI closes it. Closing your AI, shutting down or locking DreamSuite is never counted as a drop.
+- Each request in the agent audit log now records the Mission on board.
 
 ## How it was validated
 - Not yet: filled in with the release.
@@ -26,3 +28,4 @@ Update: each PC with its Update button. No web Admin or database change.
 
 ## Known issues
 - Carried from 1.11.0 until fixed: see v1.11.0.
+- Connection history starts the day 1.12.2 is installed; earlier days show no data.
