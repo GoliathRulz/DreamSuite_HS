@@ -40,6 +40,7 @@ import { partsSelftest } from './parts.mjs';
 import { checkoutBytesSelftest } from './checkout-bytes.mjs';
 import { headlessEnvironmentSelftest } from './headless-environment.mjs';
 import { greenReceiptSelftest } from './green-receipt.mjs';
+import { main as hybridSigMain } from '../bin/hybrid-sig.mjs';
 import { playtestSelftest } from './playtest.mjs';
 import { scopeSkipSelftest } from './scope-skip.mjs';
 import { harnessAskSelftest } from './harness-ask.mjs';
@@ -61,6 +62,17 @@ try {
   checkoutBytesSelftest(check, temp);
   headlessEnvironmentSelftest(check);
   greenReceiptSelftest(check);
+  check('hybrid-sig: Ed25519 + ML-DSA-65 sign and verify, both required; a changed record, another purpose or an untrusted key never verifies (S-21)', hybridSigMain(['selftest']) === 0);
+  {
+    const was = process.env.HARNESS_KEY_HOME;
+    const home = path.join(temp, 'sign-home'), trustedFile = path.join(temp, 'sign-trusted.json');
+    process.env.HARNESS_KEY_HOME = home;
+    const first = hybridSigMain(['setup-runner', '--trusted', trustedFile]), second = hybridSigMain(['setup-runner', '--trusted', trustedFile]);
+    const doc = JSON.parse(fs.readFileSync(trustedFile, 'utf8'));
+    const mode = fs.statSync(path.join(home, 'runner-signing.key')).mode & 0o777;
+    if (was === undefined) delete process.env.HARNESS_KEY_HOME; else process.env.HARNESS_KEY_HOME = was;
+    check('hybrid-sig: setup-runner makes the key once (0600) and lists it once, so running it again changes nothing', first === 0 && second === 0 && doc.keys.length === 1 && (process.platform === 'win32' || mode === 0o600), 'keys ' + doc.keys.length + ', mode ' + mode.toString(8));
+  }
   scopeSkipSelftest(check);
   harnessAskSelftest(check);
   await speechSelftest(check);

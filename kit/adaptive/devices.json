@@ -4,6 +4,7 @@
     "iphone": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
     "ipad": "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
     "ipad-desktop": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    "samsung": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/24.0 Chrome/117.0.0.0 Mobile Safari/537.36",
     "android": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
     "desktop": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
   },
@@ -18,6 +19,7 @@
     { "id": "android-360-up", "name": "Android phone upright (360 x 800)", "group": "phone upright", "w": 360, "h": 800, "agent": "android", "touch": true, "insets": {}, "tiers": ["core", "full"], "why": "a narrow Android" },
     { "id": "android-360x740-up", "name": "Android phone upright (360 x 740)", "group": "phone upright", "w": 360, "h": 740, "agent": "android", "touch": true, "insets": {}, "tiers": ["full"], "why": "a short narrow Android" },
     { "id": "android-412-up", "name": "Android phone upright (412 x 915, Pixel)", "group": "phone upright", "w": 412, "h": 915, "agent": "android", "touch": true, "insets": {}, "tiers": ["full"], "why": "a wide Android" },
+    { "id": "galaxy-s23ultra-up", "name": "Galaxy S23 Ultra upright, Samsung Internet", "group": "phone upright", "w": 384, "h": 824, "agent": "samsung", "touch": true, "insets": {}, "tiers": ["core", "full"], "why": "a Samsung flagship: narrower than an iPhone 14, a 2.15:1 screen, and its browser hides the model, so fit by size, never by name" },
 
     { "id": "iphone-se1-side", "name": "iPhone SE (1st gen) held sideways", "group": "phone sideways", "w": 568, "h": 320, "agent": "iphone", "touch": true, "insets": {}, "tiers": ["full"], "why": "the shortest and narrowest sideways phone" },
     { "id": "iphone-se-side", "name": "iPhone SE held sideways", "group": "phone sideways", "w": 667, "h": 375, "agent": "iphone", "touch": true, "insets": {}, "tiers": ["core", "full"], "why": "a small sideways phone with no camera inset" },
@@ -34,6 +36,7 @@
     { "id": "android-640-side", "name": "older 16:9 Android held sideways", "group": "phone sideways", "w": 640, "h": 360, "agent": "android", "touch": true, "insets": {}, "tiers": ["full"], "why": "a 16:9 phone, not tall" },
     { "id": "android-740-side", "name": "Android phone held sideways (Galaxy S8)", "group": "phone sideways", "w": 740, "h": 360, "agent": "android", "touch": true, "insets": {}, "tiers": ["core", "full"], "why": "a short Android" },
     { "id": "android-915-side", "name": "Android phone held sideways (Pixel)", "group": "phone sideways", "w": 915, "h": 412, "agent": "android", "touch": true, "insets": {}, "tiers": ["full"], "why": "a long Android" },
+    { "id": "galaxy-s23ultra-side", "name": "Galaxy S23 Ultra held sideways, Samsung Internet", "group": "phone sideways", "w": 824, "h": 384, "agent": "samsung", "touch": true, "insets": {}, "tiers": ["core", "full"], "why": "the long sideways Samsung: a 16:9 stage leaves wide gutters unless it fills to the edges" },
 
     { "id": "ipad-up", "name": "iPad upright", "group": "tablet", "w": 820, "h": 1180, "agent": "ipad", "touch": true, "insets": { "top": 24, "bottom": 20 }, "tiers": ["core", "full"], "why": "a tablet upright" },
     { "id": "ipad-pro-side", "name": "big iPad held sideways", "group": "tablet", "w": 1366, "h": 1024, "agent": "ipad", "touch": true, "insets": { "top": 24, "bottom": 20 }, "tiers": ["core", "full"], "why": "a tablet as wide as a laptop" },

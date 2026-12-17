@@ -42,6 +42,7 @@ import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireCheckoutBytes } from './checkout-bytes.mjs';
+import { signedRun } from './hybrid-sig.mjs';
 import { requireHeadlessEnvironment } from './headless-environment.mjs';
 import { loadConfig, keyFiles, productionMarker, ROOT as HARNESS_ROOT } from './config.mjs';
 import { indexState, parseTrace, scriptsGap, recordEntries, choose as keepChoose, fingerprint, sameFingerprint, chromeVersion } from './proven-suites.mjs';
@@ -349,7 +350,7 @@ export function adoptPartials(home) {
     const p = path.join(home, n);
     let r = null;
     try { r = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (err) { r = null; }
-    if (r && r.ref && !text.includes('"ref":"' + r.ref + '"')) { fs.appendFileSync(file, JSON.stringify(r) + '\n'); out.push(r); }
+    if (r && r.ref && !text.includes('"ref":"' + r.ref + '"')) { fs.appendFileSync(file, JSON.stringify(signedRun(r)) + '\n'); out.push(r); }
     fs.rmSync(p, { force: true });
   }
   return out;
@@ -657,7 +658,7 @@ async function main() {
     if (bare.length) { console.log('\n[harness] these files start Chrome and stop it without stopProcess, so its profile can outlive the suite (LESSONS.md T-32); the run FAILS until they use bin/suite-env.mjs:\n  ' + bare.join('\n  ')); }
     run.result = stopped ? 'cancelled' : failed || notRun || bare.length ? 'fail' : 'pass';
     live('done');
-    fs.appendFileSync(path.join(HOME, 'runs.jsonl'), JSON.stringify(run) + '\n');
+    fs.appendFileSync(path.join(HOME, 'runs.jsonl'), JSON.stringify(signedRun(run)) + '\n');
     if (part) fs.rmSync(part, { force: true });
     const leaky = run.suites.filter((x) => x.left);
     if (leaky.length) console.log('\n[harness] ' + leaky.length + ' suite' + (leaky.length === 1 ? '' : 's') + ' left files in the temp folder and failed for it (removed; each must clean up after itself, T-32): ' + leaky.map((x) => x.s + ' ' + x.left.files + ' files, ' + x.left.kb + ' KB').join('; '));

@@ -7,6 +7,74 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.28.0, 2026-12-16
+
+Files: sha256 592ee54c0d6aeabd225f3b623b96b44ef8b29e1864b1fc6963c306c080bd6dda
+
+What changed:
+- New part `crypto/`, the encryption levels: `LEVELS.md` (Post-quantum, the default: TLS 1.3 with the hybrid key
+  exchange X25519MLKEM768; Modern: TLS 1.3; Compatible: TLS 1.2 or 1.3 with AEAD and forward secrecy; all above a
+  floor that refuses plaintext, TLS below 1.2, broken ciphers and hashes and turned-off certificate checks, with the
+  platform limits said plainly and the sources), `crypto-scan.mjs` (reads code and settings, never runs them; a
+  step-down per part with its reason; a waiver per line with its reason, never on the floor), `crypto-server.mjs`
+  (four TLS handshakes to a live server, Node.js 24 or newer, prints who issued the certificate so an inspecting
+  proxy shows), `crypto-switch.mjs` (state, level and scan as one line of JSON, for DreamSuite's Mission
+  settings), `crypto.config.example.json` and a selftest of planted faults.
+
+By hand:
+- Nothing unless you add the suite (`UPGRADE.md`, version 2.28.0; `harness/crypto/README.md`).
+
+## 2.27.0, 2026-12-16
+
+Files: sha256 320d1a55fcb739931b81082c7af1d1904e3199eda5961d91635d882d7253ede3
+
+What changed:
+- New rule W-22 and done-list line 10: anything an agent did not write goes into a user's build only after the user
+  has seen its license. That covers a web service, a package, a font, art, a sound or a model. The agent tells the
+  user in plain words what the license allows and what it does not, and links the provider's own terms and pricing
+  pages. The user chooses. The agent never reuses another product's key, account or setup, and records the choice, the
+  terms and the credit. Example: a weather service whose free tier is for non-commercial use only. For what the
+  build actually keeps, the agent offers to update the project's own license file, NOTICE and credits to match, and
+  the user confirms.
+
+By hand:
+- If your pull request template copies the done list, add line 10. Nothing else to wire.
+
+## 2.26.0, 2026-12-16
+
+Files: sha256 d74c9dfe585f25f47001750e92a83083ffe51c78677e588cee7fb454efeb30ae
+
+What changed:
+- New `bin/hybrid-sig.mjs`: post-quantum hybrid signatures, Ed25519 and ML-DSA-65 (FIPS 204) together, both required
+  (S-21). Key generation, sign and verify, signed JSON records, a trusted keys file, and `sign-manifest` /
+  `verify-manifest` for a release folder. Node's own crypto, no package. Its envelope is shared with other tools that
+  sign this way (empty ML-DSA context, the purpose inside the signed bytes).
+- The precheck writes each run to `runs.jsonl` signed with the runner's key (`~/.harness/runner-signing.key`, or the
+  file `HARNESS_SIGNING_KEY` names; suites never see the variable). `hybrid-sig.mjs setup-runner` makes the key and
+  lists it in one step. `green-receipt.mjs --trusted <file>` then counts only runs signed by a listed runner key: an
+  unsigned, edited or foreign-signed line is left out and said.
+- New `templates/trusted-keys.example.json`. S-20 grows: a backup kept off the host is sealed with a post-quantum
+  hybrid (X25519 and ML-KEM-768).
+- The harness needs Node 24.8 or later. Rule S-21, 161 rules.
+
+By hand:
+- Use Node 24.8 or later. Signing stays off until you list a runner key (`UPGRADE.md`, version 2.26.0).
+
+## 2.25.0, 2026-12-16
+
+Files: sha256 5565bf9d7e63ac8508ceed4dcdf5126a3aad178a2a734db1fd3bf92e081ad569
+
+What changed:
+- The device review's core tier gains the Galaxy S23 Ultra in Samsung Internet, upright (384 x 824) and sideways
+  (824 x 384), with a new `samsung` agent: Samsung Internet 24 and later sends one agent for every phone, the model
+  hidden ("Android 10; K"), so a layout fits it by size, never by name. Core is 16 devices (was 14);
+  `ADAPTIVE-FRAMEWORK.md` section 4 lists them. A client's phone that did not go full screen asked for it.
+- Amazing3D's studio page runs edge to edge (`viewport-fit=cover`), so its full-view stage reaches past a phone's
+  camera cutout as its safe-area rules already expected.
+
+By hand:
+- A suite that names its devices with `--devices` adds the two new ids itself (`UPGRADE.md`, version 2.25.0).
+
 ## 2.24.0, 2026-12-16
 
 Files: sha256 ceeaef0e611c47624b5c92d834bd0f5d693c1810ce5b891f2be513f51c89dc06

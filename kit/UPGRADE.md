@@ -4,6 +4,38 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.28.0: encryption levels
+
+Replace `harness/` as usual. `harness/crypto/` is new and nothing else reads it until you add the suite
+`"check:crypto": "node harness/crypto/crypto-scan.mjs ."`. With no `crypto.config.json` the level is Post-quantum:
+run the scan once and either fix what it finds, step a part down with its reason, or pick another level
+(`harness/crypto/README.md`). Roll back by removing the suite.
+
+## Version 2.27.0: licenses are told before outside work enters a build
+
+Replace `harness/` as usual. `LESSONS.md` gains W-22 and line 10 of the done list. If your pull request template
+copies the done list, add that line. No script changes.
+
+## Version 2.26.0: post-quantum hybrid signatures for passes and releases
+
+Replace `harness/` as usual. The harness now needs Node 24.8 or later (ML-DSA in `node:crypto`). Nothing else changes
+until you turn signing on:
+
+1. On the runner, as the runner's account, in its checkout: `node harness/bin/hybrid-sig.mjs setup-runner --trusted
+   <your trusted keys file>`. It makes the key once at `~/.harness/runner-signing.key` (0600), which the precheck reads
+   with no setting, and lists its public half in the trusted file (shape: `harness/templates/trusted-keys.example.json`).
+   `HARNESS_SIGNING_KEY` (a file) or `HARNESS_KEY_HOME` (a folder) puts the key elsewhere.
+2. Commit the trusted file and pass `--trusted <file>` to `green-receipt.mjs`. From then on, only signed runs count.
+
+Roll back by removing the key from the trusted keys file (runs count as before), then deleting the key file.
+
+## Version 2.25.0: the Galaxy S23 Ultra joins the core devices
+
+Replace `harness/` as usual. The device review's core tier now runs two more devices (16, was 14): a Galaxy S23 Ultra
+in Samsung Internet upright (384 x 824) and sideways (824 x 384). A suite that names its devices with `--devices
+id,id` keeps its own list: add `galaxy-s23ultra-up` and `galaxy-s23ultra-side` to it by hand. Expect two more
+screenshots per screen; to leave them out for now, name your devices with `--devices`.
+
 ## Version 2.23.0: the Section 508 fix loop, badges, add-ons and switch
 
 Replace `harness/` as usual. Nothing changes unless the Section 508 gate is on. With it on, a run also writes

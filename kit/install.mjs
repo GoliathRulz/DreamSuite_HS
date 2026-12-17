@@ -12,7 +12,7 @@
 // settings this version has that harness.config.json does not.
 //
 // WHAT IT WRITES (README-FIRST.md has the list, the install guide the why):
-//   harness/                      the kit's own files: adaptive/ (the device size walk), section508/ (the Section 508 gate), admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/ (Amazing3D's
+//   harness/                      the kit's own files: adaptive/ (the device size walk), section508/ (the Section 508 gate), crypto/ (the encryption levels), admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/ (Amazing3D's
 //                                 rules desk, art audit and engine), bin/ (the Reactor among them), char-rig/ (the character rig), console/, manual/,
 //                                 playtest/ (the play tester), runner/ (a self-hosted runner's setup), selftest/, setup/ and start.mjs (the setup
 //                                 page), vr/ (the VR checks), speech/ (offline text to speech, optional), packs/ (the optional packs, such as dashboard-qc/), INSTALL.md,
@@ -40,7 +40,7 @@ import { readChangelog, compareVersions, kitVersion, changesBetween } from './bi
 import { checkConfig } from './bin/config.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const OWNED = ['adaptive', 'section508', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
+const OWNED = ['adaptive', 'section508', 'crypto', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
 const SCRIPTS = {
   'harness:check': 'node harness/bin/precheck.mjs',
   'harness:console': 'node harness/console/server.mjs',
@@ -240,6 +240,7 @@ Or by hand, in this order (the install guide, harness/manual/install.html, has e
   9. Any page people use on phones, tablets or computers: harness/adaptive/README.md (the device size walk).
  10. A game, or any page people play through: harness/playtest/README.md (the play tester, npm run playtest).
  11. Pages that must be usable by people with disabilities (Section 508, WCAG): harness/section508/README.md (off until you turn it on).
+ 12. Anything that talks over a network: harness/crypto/README.md (encryption levels; Post-quantum unless you pick another).
 Read harness/HARNESS.md (how the line runs) and harness/LESSONS.md (the rules) before the first change.
 `;
 

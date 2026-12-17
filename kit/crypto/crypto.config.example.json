@@ -1,0 +1,6 @@
+{
+  "level": "pq",
+  "stepDowns": [
+    { "path": "server/legacy-db.mjs", "level": "compatible", "reason": "the vendor database speaks TLS 1.2 only" }
+  ]
+}

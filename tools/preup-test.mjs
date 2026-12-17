@@ -190,9 +190,15 @@ const CASES = [
     async (p, want) => {
       await send(p, { id: 'app', step: 'Checking for a signed DreamSuite update', pct: null });
       await p.click('dialog.preup button:has-text("Skip for now")');
-      await p.waitForTimeout(5200);
+      // The box gives up 5 s after its next 250 ms tick, so up to 5.25 s: wait for the words, at most 8 s.
+      const said = 'Skipped for now. Updates on Home can install it later.';
+      await p
+        .waitForFunction((t) => document.querySelector('dialog.preup [role=status]')?.textContent === t, said, {
+          timeout: 8000,
+        })
+        .catch(() => {});
       const v = await look(p);
-      want(v && v.say === 'Skipped for now. Updates on Home can install it later.', 'reads "' + (v && v.say) + '"');
+      want(v && v.say === said, 'reads "' + (v && v.say) + '"');
       await p.waitForTimeout(1500);
       want((await look(p)) === null, 'the box stayed open');
     },
