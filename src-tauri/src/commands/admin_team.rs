@@ -299,15 +299,32 @@ pub(crate) fn with_owner<T>(
     app: &tauri::AppHandle,
     f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>,
 ) -> Result<T, String> {
+    board_session(app, None, f)
+}
+
+/// Only agent requests report connection failures. Owner visits never count as an agent attempt.
+fn board_session<T>(
+    app: &tauri::AppHandle,
+    agent: Option<&str>,
+    f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>,
+) -> Result<T, String> {
     if !app
         .state::<VaultState>()
         .lock()
         .map(|mut v| v.status().open)
         .unwrap_or(false)
     {
+        if let Some(id) = agent {
+            link_failed(app, id, "vault_closed");
+        }
         return Err("Open the key vault first: the Team board signs in with the Admin owner it keeps.".into());
     }
-    let port = tauri::async_runtime::block_on(admin_ensure(app, app.state::<AdminState>().inner()))?;
+    let port =
+        tauri::async_runtime::block_on(admin_ensure(app, app.state::<AdminState>().inner())).inspect_err(|error| {
+            if let (Some(id), Some(reason)) = (agent, admin::kit_failure(error)) {
+                link_failed(app, id, reason);
+            }
+        })?;
     let ws = workspace::Workspace::open(&chosen_root(app)?)?;
     let key = ws.project()?.display().to_string();
     let mut o = app
@@ -1110,6 +1127,7 @@ pub(crate) fn key_brief(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
 pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &str) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
     if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) {
+        link_failed(app, agent, "locked");
         return no("DreamSuite is locked: ask the user to unlock it, then check again.".into());
     }
     let party = keyhand::board_party(agent);
@@ -1141,7 +1159,7 @@ pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
     if let Err(e) = again {
         return no(e);
     }
-    let res = with_owner(app, |port, o, t| {
+    let res = board_session(app, Some(agent), |port, o, t| {
         let key = match o.agents.get(&party) {
             Some(k) => k.clone(),
             None => {

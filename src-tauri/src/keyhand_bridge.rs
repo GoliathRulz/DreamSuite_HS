@@ -653,7 +653,7 @@ pub fn mcp_main() -> i32 {
     let mut opened = false;
     loop {
         let next = held.borrow_mut().pop_front();
-        let Some(msg) = next.or_else(&read) else { break };
+        let Some(msg) = next.or_else(read) else { break };
         let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
         if method == "initialize" {
             roots = msg.pointer("/params/capabilities/roots").is_some();
