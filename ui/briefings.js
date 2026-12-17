@@ -2,8 +2,8 @@
 // Flow: loaded by index.html before brief.js. Works with: ui/brief.js (the Mission Briefing screen).
 window.DS_BRIEFINGS = [
  {
-  "file": "v1.12.0.md",
-  "version": "1.12.0",
+  "file": "next.md",
+  "version": "next",
   "date": "2026-12-16",
   "codename": "Shields and Stories",
   "base": "a9db49f7b518d92cb3220936d322629e3ed6f447",
