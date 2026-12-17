@@ -5,14 +5,29 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-17",
+  "codename": "Next Mission",
+  "base": "f3445d6be39ed10246fea5e29cdd80e36f797345",
+  "sections": {
+   "Summary": "Work on the next release follows Meet the Crew.",
+   "What's new": "- No new features recorded yet.",
+   "Changes to earlier features": "- No changes recorded yet.",
+   "How it was validated": "- Validation is pending.",
+   "Quality check": "- Release checks are pending.",
+   "Known issues": "- See the 1.12.3 briefing for existing limitations."
+  }
+ },
+ {
+  "file": "v1.12.3.md",
+  "version": "1.12.3",
+  "date": "2026-12-17",
   "codename": "Meet the Crew",
   "base": "df79ba59e53277b9883ffa44664960d8ba49ea04",
   "sections": {
    "Summary": "Set up a Mission, choose one default AI and hand work to specialists on the Team board.",
    "What's new": "- Guided and Code views, board conversation, local interface preview and production links.\n- Tap a robot to learn its shortcut. The crew reports starts, blockers and handoffs with optional sounds.\n- Nine crew roles with Mission defaults, pinned workers and optional local Qwen advisors through Ollama.",
    "Changes to earlier features": "- Crew assignments stay on this PC. Existing Build, Test and Review picks carry over.",
-   "How it was validated": "- Checked role permissions, automatic assignments, manual overrides and the connection flow.",
-   "Quality check": "- A role cannot switch to a different provider after you review the assignment.",
+   "How it was validated": "- Checked role permissions, automatic assignments, manual overrides and the connection flow.\n\n- The Windows suite passed 277 Rust tests. Four opt-in checks were skipped. All 17 Admin database tests passed.\n- Keyboard and automated accessibility checks covered both desktop sizes and 23 pop-outs. Tested the robot sound and mute behavior and a local rollback in a separate project copy.",
+   "Quality check": "- A role cannot switch to a different provider after you review the assignment.\n\n- Local model requests were checked with a stand-in server. Live model inference and manual screen reader checks remain unverified.",
    "Known issues": "- Creative directors deliver briefs. Local models require a running local server. See 1.12.2 for earlier limitations."
   }
  },
