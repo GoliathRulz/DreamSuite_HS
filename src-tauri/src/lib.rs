@@ -60,6 +60,7 @@ use dreamsuite_core::vault;
 /// The window commands, one file per area; each uses this file's shared helpers and states through `use crate::*`.
 mod commands {
     pub mod admin_team;
+    pub mod agent_links;
     pub mod crypto;
     pub mod data;
     pub mod devices;
@@ -74,6 +75,7 @@ mod commands {
     pub mod voice_comms;
 }
 use commands::admin_team::*;
+use commands::agent_links::*;
 use commands::crypto::*;
 use commands::data::*;
 use commands::devices::*;
@@ -808,6 +810,10 @@ pub fn run() {
             let lk: LockState = std::sync::Arc::new(std::sync::Mutex::new(lock::Lock::new(dir.join("lock.json"))));
             app.manage(lk);
             app.manage(ProofState::default());
+            let lns: LinksState = Default::default();
+            app.manage(lns);
+            let sw = app.handle().clone();
+            std::thread::spawn(move || link_sweep(sw));
             let ls: LinkState = Default::default();
             app.manage(ls);
             tauri::async_runtime::spawn(link_loop(app.handle().clone()));
@@ -1047,6 +1053,11 @@ pub fn run() {
             agent_proof_start,
             agent_proof_status,
             agent_claude_open,
+            agent_lights,
+            agent_link_events,
+            ai_share_set,
+            ai_share_view,
+            mission_ais_set,
             team_board,
             team_post,
             team_reply,

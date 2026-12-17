@@ -48,8 +48,43 @@ function standIn() {
     event: { listen: () => Promise.resolve(() => {}), emit: () => Promise.resolve() },
     window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
     core: {
-      invoke: async (c) => {
+      invoke: async (c, a) => {
         T.calls.push(c);
+        if (c === 'ai_share_view')
+          return { on: T.share !== false, next: { events: [], uses: [], missions: [], agents: {} } };
+        if (c === 'ai_share_set') {
+          if (T.failShare) throw 'Cannot save setting';
+          return (T.share = a.on);
+        }
+        if (c === 'crew_view')
+          return {
+            roles: [
+              {
+                id: 'build',
+                title: 'Build',
+                writes: true,
+                minutes: 45,
+                what: 'Build',
+                agents: ['codex'],
+                agent: T.picked || '',
+              },
+            ],
+            agents: [{ id: 'codex', title: 'Codex', found: true }],
+            recent: [],
+            totals: null,
+          };
+        if (c === 'crew_set') {
+          T.picked = a.agent;
+          return;
+        }
+        if (c === 'agent_lights') {
+          if (!T.lights) throw 'no lights yet';
+          return T.lights;
+        }
+        if (c === 'mission_ais_set') {
+          T.saved = a;
+          return null;
+        }
         if (c === 'agent_connect_view')
           return [
             row('claude', 'Claude desktop app chat'),
@@ -151,8 +186,65 @@ async function run(browser, name, body, clock) {
   return faults;
 }
 
+// The lights the stand-in answers: Claude Code live in Mission Alpha, Codex set up but closed, Claude chat set up.
+const LIGHTS = {
+  agents: [
+    { id: 'claude', title: 'Claude desktop app chat', setup: 'on', live: 0, light: 'yellow', missions: [], seen: null },
+    { id: 'claudecode', title: 'Claude Code', setup: 'on', live: 1, light: 'green', missions: ['Alpha'], seen: 20 },
+    { id: 'codex', title: 'Codex', setup: 'on', live: 0, light: 'yellow', missions: [], seen: null },
+  ],
+  missions: [
+    { id: 'alpha', name: 'Alpha', ais: null, lights: { claude: 'yellow', claudecode: 'green', codex: 'yellow' } },
+  ],
+  on_board: 'alpha',
+  top: 'green',
+  top_text: 'Connected: Claude Code in Alpha',
+};
+
 // Each case: its name and what it checks.
 const CASES = [
+  [
+    'connect to crew to work',
+    async (p, want) => {
+      if (!(await p.locator('#ag-crew').count())) {
+        want(false, 'missing Crew shortcut');
+        return;
+      }
+      await p.evaluate(() => {
+        const pick = document.getElementById('mission-pick');
+        pick.add(new Option('Lunar', 'lunar', true, true));
+        document.getElementById('ag-crew').click();
+      });
+      const choice = p.locator('#crew-roles button').first();
+      await choice.waitFor({ state: 'visible', timeout: 3000 });
+      await choice.evaluate((b) => b.click());
+      await p.waitForFunction(() => window.__T.picked === 'codex');
+      want(await p.locator('#crew-work').isVisible(), 'no way to start work');
+      await p.locator('#crew-work').evaluate((b) => b.click());
+      want(await p.locator('[data-view="team"]').isVisible(), 'board did not open');
+    },
+  ],
+  [
+    'sharing and a failed save',
+    async (p, want) => {
+      const c = p.locator('#ai-share');
+      want((await c.count()) === 1, 'no sharing switch');
+      if (!(await c.count())) return;
+      want(await c.isChecked(), 'sharing state did not load');
+      want((await p.textContent('#ai-share-details')).includes('waiting'), 'missing queue warning');
+      await c.uncheck();
+      want(await p.evaluate(() => window.__T.share === false), 'did not disable reporting');
+      await p.evaluate(() => (window.__T.failShare = true));
+      await c.click();
+      want(
+        !(await c.isChecked()) && (await p.textContent('#ai-share-status')).includes('Cannot save'),
+        'failed save lost state',
+      );
+      await p.evaluate(() => (window.__T.failShare = false));
+      await c.check();
+      want(await p.evaluate(() => window.__T.share === true), 'did not resume reporting');
+    },
+  ],
   [
     'the three Claude choices each show their own steps and the hello line',
     async (p, want) => {
@@ -206,6 +298,31 @@ const CASES = [
     },
   ],
   [
+    'desktop chat proof explains the local Code tab separately',
+    async (p, want) => {
+      await open(p, 'Claude desktop app chat');
+      await hello(p, 'claude-code');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!!w.proofs.claudecode && !w.proofs.claude, 'proof crossed Claude rows');
+      want(
+        w.end.includes('Claude Code') && w.end.includes('desktop app chat') && w.end.includes('separate'),
+        'missing row explanation',
+      );
+      want((await p.innerText('#sec-agents')).includes('Code tab is proven'), 'no persistent explanation');
+    },
+  ],
+  [
+    'an unknown sender never inherits the selected row',
+    async (p, want) => {
+      await open(p, 'Claude desktop app chat');
+      await hello(p, 'unknown-program');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!Object.keys(w.proofs).length, 'unknown sender credited as Claude');
+    },
+  ],
+  [
     'a different AI answers: the light goes to the one that answered',
     async (p, want) => {
       await open(p, 'Claude desktop app chat');
@@ -238,6 +355,90 @@ const CASES = [
     },
     true,
   ],
+  [
+    "the lights: toolbar, rows, reconnect steps and a Mission's Works with bar",
+    async (p, want) => {
+      await p.evaluate((l) => {
+        window.__T.lights = l;
+        return window.Lights.refresh();
+      }, LIGHTS);
+      const top = await p.evaluate(() => {
+        const b = document.getElementById('tb-link');
+        return { shown: !b.hidden, light: b.dataset.light, word: b.textContent, label: b.getAttribute('aria-label') };
+      });
+      want(
+        top.shown && top.light === 'green' && top.word === 'AI connected',
+        'the toolbar light reads ' + JSON.stringify(top),
+      );
+      want(/Claude Code in Alpha/.test(top.label), 'the toolbar light does not say who: ' + top.label);
+      await p.evaluate(() => document.querySelector('[data-go="keys"]').click());
+      await p.waitForTimeout(300);
+      const dots = await p.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll('#sec-agents .agent')].map((r) => [
+            r.querySelector('strong').textContent,
+            r.querySelector('.agent__dot').dataset.s,
+          ]),
+        ),
+      );
+      want(
+        dots['Claude Code (desktop Code tab or terminal)'] === 'on',
+        'Claude Code is not green on its row: ' + JSON.stringify(dots),
+      );
+      want(dots['Codex'] === 'wait', 'Codex (set up, closed) is not yellow: ' + JSON.stringify(dots));
+      await p.evaluate(() => {
+        window.__T.lights = Object.assign({}, window.__T.lights, {
+          top: 'yellow',
+          top_text: '! Connection lost in Alpha.',
+        });
+        return window.Lights.refresh();
+      });
+      await p.click('#tb-link');
+      const dlg = await p.evaluate(() => ({
+        open: document.getElementById('lk-dlg').open,
+        state: document.getElementById('lk-dlg-state').textContent,
+        rows: [...document.querySelectorAll('#lk-dlg-agents li')].map((l) => l.textContent),
+        word: document.getElementById('tb-link').textContent,
+      }));
+      want(dlg.word === '! AI lost', 'the toolbar does not say AI lost: ' + dlg.word);
+      want(dlg.open && /lost in Alpha/.test(dlg.state), 'the reconnect steps did not open: ' + JSON.stringify(dlg));
+      want(
+        dlg.rows.some((r) => /Claude Code.*Connected in Alpha/.test(r)),
+        'the steps list no AI: ' + dlg.rows.join(' | '),
+      );
+      await p.click('#lk-dlg-claude');
+      await p.waitForTimeout(150);
+      want(
+        await p.evaluate(() => window.__T.calls.includes('agent_claude_open')),
+        'Open Claude Code here did not ask the app',
+      );
+      await p.click('#lk-dlg-close');
+      const bar = await p.evaluate(() => {
+        const li = document.createElement('li');
+        document.body.append(li);
+        const box = window.Lights.bay(li, { id: 'alpha' });
+        return { text: box.textContent, lights: [...box.querySelectorAll('.lk')].map((x) => x.dataset.light) };
+      });
+      want(/Works with/.test(bar.text) && /Claude Code\s*Connected/.test(bar.text), 'the bar reads ' + bar.text);
+      want(bar.lights.join() === 'yellow,green,yellow', 'the bar lights are ' + bar.lights.join());
+      await p.evaluate(() => [...document.querySelectorAll('.lk-pickbtn')].pop().click());
+      const boxes = await p.evaluate(() => [...document.querySelectorAll('#lk-pick-list input')].map((c) => c.checked));
+      want(boxes.length === 3 && boxes.every(Boolean), 'the picker does not tick every AI to start: ' + boxes.join());
+      await p.evaluate(() => [...document.querySelectorAll('#lk-pick-list input')][2].click());
+      await p.click('#lk-pick-save');
+      await p.waitForTimeout(150);
+      want(await p.evaluate(() => !window.__T.saved), 'empty code sent a mission change');
+      if (await p.locator('#lk-pick-save').isVisible()) {
+        await p.fill('#lk-pick-code', '123456');
+        await p.click('#lk-pick-save');
+      }
+      const saved = await p.evaluate(() => window.__T.saved);
+      want(
+        saved && saved.code === '123456' && saved.mission === 'alpha' && saved.agents.join() === 'claude,claudecode',
+        'the picker saved ' + JSON.stringify(saved),
+      );
+    },
+  ],
 ];
 
 // Runs every case and reports.
@@ -260,7 +461,7 @@ async function main() {
   console.log(
     'connection proof test: ' +
       CASES.length +
-      ' cases, the Claude choices, right and wrong AI, no match, no hello (' +
+      ' cases, the Claude choices, right and wrong AI, no match, no hello, the lights (' +
       s +
       ' s)',
   );

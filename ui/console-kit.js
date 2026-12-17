@@ -180,13 +180,14 @@
   function drawer(box, title, lines, extra) {
     box.textContent = '';
     box.hidden = false;
-    if (window.TeamAct) window.TeamAct.context(['Open item: ' + title]);
+    if (window.TeamAct) window.TeamAct.context(['Open item: ' + title], box);
     const head = el('div', 'cv__dhead');
     head.append(el('h3', '', title));
     const x = el('button', 'ghost', 'Close');
     x.type = 'button';
     x.addEventListener('click', () => {
       box.hidden = true;
+      if (window.TeamAct) window.TeamAct.context([]);
     });
     head.append(x);
     box.append(head);
@@ -206,6 +207,13 @@
   // The frame every screen shares: In short, tiles, filters, then the list and its drawer side by side.
   function frame(section, short, tiles, filters) {
     const root = document.getElementById('cv-' + section);
+    const controls = '.dt__q input, .dt__q select';
+    const active = document.activeElement;
+    const index = [...root.querySelectorAll(controls)].indexOf(active);
+    const selection =
+      index >= 0 && active.tagName === 'INPUT'
+        ? [active.selectionStart, active.selectionEnd, active.selectionDirection]
+        : null;
     root.textContent = '';
     const top = el('div', 'cv__top');
     top.append(el('p', 'tl', 'In short: ' + short));
@@ -230,6 +238,12 @@
     box.setAttribute('aria-live', 'polite');
     two.append(list, box);
     root.append(two);
+    const replacement = root.querySelectorAll(controls)[index];
+    if (replacement && replacement.tagName === active.tagName) {
+      if (selection) replacement.value = active.value;
+      replacement.focus({ preventScroll: true });
+      if (selection) replacement.setSelectionRange(...selection);
+    }
     return { root, list, box };
   }
   // Sets one filter value and redraws from the first page.

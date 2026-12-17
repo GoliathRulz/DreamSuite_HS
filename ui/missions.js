@@ -107,7 +107,9 @@
         ar.addEventListener('click', () => setStatus(m, 'archived'));
         foot.append(ar);
       }
-      li.append(top, img, name, purpose, repo, foot);
+      li.append(top, img, name, purpose, repo);
+      if (window.Lights) window.Lights.bay(li, m);
+      li.append(foot);
       bays.append(li);
     });
     // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships.

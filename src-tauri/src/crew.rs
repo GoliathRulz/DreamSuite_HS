@@ -237,6 +237,32 @@ pub fn shown(agent: &str, writes: bool, minutes: u64, rust: bool) -> String {
     }
 }
 
+/// Only the fixed worker path within a registered package is eligible.
+#[cfg(any(test, windows))]
+fn from_package(name: &str, root: &Path) -> Option<PathBuf> {
+    let file = root.join("app/resources/codex.exe");
+    (name == "codex" && root.is_absolute() && file.is_file()).then_some(file)
+}
+
+/// Ask Windows for this user's registered Codex package, without guessing versioned folders.
+#[cfg(windows)]
+fn packaged_codex() -> Option<PathBuf> {
+    use windows::{core::HSTRING, Management::Deployment::PackageManager};
+    let family = HSTRING::from("OpenAI.Codex_2p2nqsd0c76g0");
+    let packages = PackageManager::new()
+        .ok()?
+        .FindPackagesByUserSecurityIdPackageFamilyName(&HSTRING::new(), &family)
+        .ok()?;
+    for package in packages {
+        if let Ok(location) = package.InstalledPath() {
+            if let Some(file) = from_package("codex", Path::new(&location.to_string())) {
+                return Some(file);
+            }
+        }
+    }
+    None
+}
+
 /// Finds an agent's program on PATH (and the native installers' ~/.local/bin), as a full path.
 pub fn find_program(name: &str) -> Option<PathBuf> {
     if name.is_empty() {
@@ -256,6 +282,10 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
                 return Some(p);
             }
         }
+    }
+    #[cfg(windows)]
+    if name == "codex" {
+        return packaged_codex();
     }
     None
 }
@@ -966,6 +996,27 @@ mod tests {
         d
     }
 
+    #[test]
+    fn packaged_worker_must_exist_and_belong_to_codex() {
+        let tmp = tmp();
+        let root = tmp.path();
+        let file = root.join("app/resources/codex.exe");
+        assert_eq!(from_package("codex", root), None);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, []).unwrap();
+        assert_eq!(from_package("codex", root), Some(file));
+        assert_eq!(from_package("claude", root), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn registered_codex_is_found_if_present() {
+        if let Some(file) = packaged_codex() {
+            assert!(file.is_absolute() && file.is_file());
+            assert!(find_program("codex").is_some());
+            println!("Registered Codex worker detected");
+        }
+    }
     /// Every command is fixed text: the prompt never carries board words, and no unsafe mode is ever used.
     #[test]
     fn commands_are_fixed_and_tight() {

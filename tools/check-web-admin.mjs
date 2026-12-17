@@ -35,6 +35,7 @@ const PAGES = {
   report: 'report.html',
   s508: 's508.html',
   portfolio: 'portfolio.html',
+  ai: 'ai.html',
   clients: 'clients.html',
   brief: 'brief.html',
   help: 'help.html',

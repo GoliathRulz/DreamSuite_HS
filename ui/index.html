@@ -41,6 +41,7 @@
   <script src="app-security.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
+  <script src="lights.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -78,6 +79,7 @@
       <div class="drivebar__n" id="drive-n"></div>
     </div>
     <div class="tb__right">
+      <button type="button" class="tb__link" id="tb-link" aria-haspopup="dialog" data-light="grey" hidden><span class="lk__dot" aria-hidden="true"></span><span id="tb-link-word">No AI</span></button>
       <button type="button" class="tb__ask" id="tb-ask" aria-haspopup="dialog" title="Send a message to one of your AI agents, with what you are looking at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ask an agent</span></button>
       <button type="button" class="go tb__finish" id="tb-finish" hidden>Finish setup</button>
       <button type="button" class="tb__icon" id="tb-waiting" aria-label="Waiting on you in the web Admin" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="badge" id="wait-badge"></span></button>
@@ -942,7 +944,13 @@
           <div class="card card--wide">
           <h3>Agent connections</h3>
             <p class="tl">In short: press Connect for your agent, start it again, then Say hello: the light turns green only when the agent itself says hello to DreamSuite and its two words match.</p>
-            <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button></p>
+            <fieldset>
+              <legend>AI reports to the web Admin</legend>
+              <label><input type="checkbox" id="ai-share" disabled aria-describedby="ai-share-details"> Share AI activity</label>
+              <p class="hint" id="ai-share-details">This PC sends AI connection lights, Mission names and list status, connection times and reasons, and request times, actions and outcomes. No keys, codes, messages or folder paths. Turning sharing back on sends waiting reports at the next sync.</p>
+              <p role="status" id="ai-share-status">Checking sharing settings.</p>
+            </fieldset>
+            <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button> <button type="button" class="ghost" id="ag-crew">Pick crew</button></p>
             <p class="hint">Only agents that run on this computer can use the keys tool. For Claude, that means Claude Code: the Code tab of the Claude desktop app set to Local, Claude Code in a terminal, or a Claude project thread started with Work locally. A regular Claude chat or Cowork runs on Anthropic's servers (on Pro, Max and Ultra plans since October 2026), so it cannot reach DreamSuite here, and neither can claude.ai in a browser or the phone app. You can also push work yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
@@ -1261,6 +1269,9 @@
           <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
           <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
           <div id="crew-live"></div>
+          <p><button type="button" class="ghost" id="crew-connect">Connect AI</button>
+            <button type="button" class="ghost" id="crew-recheck">Check again</button>
+            <button type="button" class="go" id="crew-work">Open Team board</button></p>
           <div class="crew__roles" id="crew-roles"></div>
           <h4>This Mission's crew spend</h4>
           <ul class="dt__kpis" id="crew-spend"></ul>
@@ -1392,7 +1403,7 @@
           <div class="card form" id="rn-card">
             <h3>Your PC as the gate's runner</h3>
             <p class="tl">In short: the Mission's gate runs on this PC for free instead of GitHub's paid machines. Private repositories only.</p>
-            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder), the way the Tower runs Shadows of the Corn's gate. It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
+            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder). It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
             <div class="rn-todo" id="rn-todo" role="status" hidden><p><strong>To do:</strong> <span id="rn-todo-t"></span></p><button type="button" class="go" id="rn-todo-open">Remove the setup permissions</button></div>
             <p><span class="pill" id="rn-state" data-state="busy">Checking</span> <span class="hint" id="rn-repo"></span></p>
             <div class="sp-prog" id="rn-prog" hidden><progress id="rn-bar"></progress><span class="hint" id="rn-step" aria-live="polite"></span></div>
@@ -1615,6 +1626,39 @@
   </dialog>
   <!-- Connect, Disconnect or Reconnect, step by step with the helper robot: the steps, then "restart it", then Confirm, which
        runs Test connection. -->
+  <!-- Connection lights (lights.js): the reconnect steps behind the toolbar light, and a Mission's AI picker. -->
+  <dialog class="about lkd" id="lk-dlg" aria-labelledby="lk-dlg-h">
+    <div class="about__head"><h2 id="lk-dlg-h">Your AI connection</h2></div>
+    <p class="lkd__state" id="lk-dlg-state" aria-live="polite"></p>
+    <ul class="lk-col" id="lk-dlg-agents" aria-label="Each AI and its light"></ul>
+    <p class="hint">Grey: not set up. Yellow: set up, but not connected here right now (normal after a restart or when your AI is closed). Green: connected and working in this Mission's folder.</p>
+    <h3>To connect again</h3>
+    <ol class="lkd__steps">
+      <li>Open DreamSuite's key vault if it is closed (the padlock at the top).</li>
+      <li>Open your AI in the Mission's folder. For Claude, press Open Claude Code here, or use the desktop app's Code tab set to Local. A regular Claude chat runs in the cloud and cannot connect.</li>
+      <li>If your AI was open before DreamSuite updated or your PC restarted, close it fully and open it again, so it starts the DreamSuite tool again.</li>
+      <li>Say hello to your AI. The light turns green within a minute of the hello.</li>
+      <li>Still not green? Open Keys and vault and press Reconnect on that AI (it takes a 2FA Auth Code), then restart the AI.</li>
+    </ol>
+    <p class="lkd__msg" id="lk-dlg-msg" aria-live="polite"></p>
+    <div class="about__actions">
+      <button type="button" class="go" id="lk-dlg-claude">Open Claude Code here</button>
+      <button type="button" class="ghost" id="lk-dlg-hello">Say hello to your AI</button>
+      <button type="button" class="ghost" id="lk-dlg-keys">Keys and vault</button>
+      <button type="button" class="ghost" id="lk-dlg-close">Close</button>
+    </div>
+  </dialog>
+  <dialog class="about lkd" id="lk-pick" aria-labelledby="lk-pick-h">
+    <div class="about__head"><h2 id="lk-pick-h">Which AIs work on this Mission?</h2></div>
+    <p class="hint">Tick each AI that works on this Mission. An AI that is not ticked is stopped when it asks DreamSuite for anything here. The list stays in DreamSuite on this PC, not in the Mission's files.</p>
+    <div class="lk-pick" id="lk-pick-list" role="group" aria-label="AIs"></div>
+    <p><label>2FA Auth Code <input id="lk-pick-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label></p>
+    <p class="lkd__msg" id="lk-pick-msg" aria-live="polite"></p>
+    <div class="about__actions">
+      <button type="button" class="go" id="lk-pick-save">Save</button>
+      <button type="button" class="ghost" id="lk-pick-cancel">Cancel</button>
+    </div>
+  </dialog>
   <dialog class="about vault agflow" id="ag-restart" aria-labelledby="ag-restart-h">
     <div class="about__head"><h2 id="ag-restart-h">Connecting</h2></div>
     <div class="agflow__row"><div class="agflow__bot" id="ag-bot"></div><ol class="agflow__steps" id="ag-flow" aria-live="polite"></ol></div>

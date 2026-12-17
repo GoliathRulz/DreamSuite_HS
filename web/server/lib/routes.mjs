@@ -9,7 +9,8 @@
 // Works with: lib/auth.mjs, lib/core.mjs, lib/http.mjs, lib/audit.mjs, lib/link.mjs (devices), lib/missions.mjs,
 // lib/work.mjs (who is on what, Mission briefs), lib/roles.mjs, lib/agile.mjs and lib/stories.mjs (Requirements),
 // lib/helpdesk.mjs and lib/bell.mjs (Help desk, the bell, Flight Deck), lib/honors.mjs (Crew Honors), lib/review.mjs
-// (AI review), lib/portfolio.mjs (Portfolio Dashboard), lib/clients.mjs (Clients), web/public/bridge.js.
+// (AI review), lib/portfolio.mjs (Portfolio Dashboard), lib/ai.mjs (AI connections), lib/clients.mjs (Clients),
+// web/public/bridge.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,7 @@ import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
 import * as portfolio from './portfolio.mjs';
+import * as ai from './ai.mjs';
 import * as s508 from './s508.mjs';
 import * as clients from './clients.mjs';
 import * as honors from './honors.mjs';
@@ -250,6 +252,8 @@ const COMMANDS = {
   web_review_switch: async (c, s, a, ctx) => review.setSwitch(s, a, ctx.ip),
   // The Portfolio Dashboard (lib/portfolio.mjs): every Mission this person may see, rolled up in plain words.
   web_portfolio: async (c, s, a) => portfolio.view(s, a),
+  // AI connections and use (lib/ai.mjs): what linked PCs report, rolled up for leaders.
+  web_ai: async (c, s, a) => ai.view(s, a),
   // Section 508 reports (lib/s508.mjs): the runs linked PCs sent, each kept as sent and checked by its hash.
   web_s508_list: async (c, s) => s508.list(s),
   web_s508_report: async (c, s, a) => s508.report(s, a),
@@ -356,6 +360,7 @@ export const ADMIN = [
   'web_review_decide',
   'web_review_switch',
   'web_portfolio',
+  'web_ai',
   'web_s508_list',
   'web_s508_report',
   'web_s508_badge',

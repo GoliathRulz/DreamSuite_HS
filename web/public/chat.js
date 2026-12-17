@@ -18,12 +18,14 @@
   const when = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // Draws the list of chats, the open one marked.
   function drawList(list) {
+    const focused = $('c-list').contains(document.activeElement) ? document.activeElement.dataset.chat : null;
     $('c-n').textContent = String(list.length);
     $('c-list').replaceChildren(
       ...(list.length
         ? list.map((c) => {
             const li = el('li');
             const b = el('button', 'clist__b' + (c.id === open ? ' on' : ''));
+            b.dataset.chat = String(c.id);
             b.type = 'button';
             if (c.id === open) b.setAttribute('aria-current', 'true');
             b.append(el('span', 'vtag same', KIND[c.kind]), el('span', 'what', c.name));
@@ -38,6 +40,15 @@
           })
         : [el('li', 'empty', 'No chats yet. Mission chats appear when you are on a Mission; or start a new one.')]),
     );
+    if (focused) {
+      const buttons = [...$('c-list').querySelectorAll('button')];
+      const target = buttons.find((b) => b.dataset.chat === focused) || buttons[0];
+      if (target) target.focus({ preventScroll: true });
+      else {
+        $('c-list').tabIndex = -1;
+        $('c-list').focus();
+      }
+    }
   }
   // Asks for the list of chats and redraws it.
   async function refreshList() {

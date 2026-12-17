@@ -121,9 +121,17 @@ fn open(wrap: &[u8; 32], nonce: &str, ct: &str, aad: &[u8]) -> Option<Zeroizing<
 // ===== Windows Hello =====
 /// Seals the vault key under a key made from a fresh Windows Hello signature.
 pub fn hello_wrap(vault_key: &[u8; 32]) -> Result<Hello, String> {
+    wrap_with(vault_key, hello_sign)
+}
+
+/// Exercise both signing calls without creating a real credential in tests.
+fn wrap_with(
+    vault_key: &[u8; 32],
+    sign: impl Fn(&[u8], bool) -> Result<Zeroizing<Vec<u8>>, String>,
+) -> Result<Hello, String> {
     let challenge: [u8; 32] = random()?;
-    let a = hello_sign(&challenge, true)?;
-    let b = hello_sign(&challenge, false)?;
+    let a = sign(&challenge, true)?;
+    let b = sign(&challenge, false)?;
     if a != b {
         return Err(
             "Windows Hello on this computer does not give the same answer twice, so it cannot guard the vault.".into(),
@@ -212,8 +220,13 @@ fn hello_sign(_data: &[u8], _create: bool) -> Result<Zeroizing<Vec<u8>>, String>
 
 /// What the screen shows about quick unlock: available here and switched on.
 pub fn status(q: &Quick) -> Status {
+    status_for(q, hello_here())
+}
+
+/// Separate platform availability from the saved enrollment flag.
+fn status_for(q: &Quick, available: bool) -> Status {
     Status {
-        hello_here: hello_here(),
+        hello_here: available,
         hello_on: q.hello.is_some(),
     }
 }
@@ -255,6 +268,25 @@ mod tests {
     }
 
     #[test]
+    fn hello_availability_and_signing_are_independent() {
+        let q = Quick::default();
+        assert_eq!(status(&q).hello_here, hello_here());
+        for available in [false, true] {
+            assert_eq!(
+                status_for(&q, available),
+                Status {
+                    hello_here: available,
+                    hello_on: false
+                }
+            );
+        }
+        assert!(wrap_with(&[1; 32], |_, _| Err("unavailable".into())).is_err());
+        assert!(wrap_with(&[1; 32], |_, create| Ok(Zeroizing::new(vec![u8::from(create)]))).is_err());
+        assert!(wrap_with(&[1; 32], |_, _| Ok(Zeroizing::new(vec![9; 256]))).is_ok());
+    }
+
+    #[test]
+    #[cfg(not(windows))]
     fn hello_is_only_on_windows_here() {
         assert!(!hello_here());
         assert!(hello_wrap(&[1u8; 32]).is_err());

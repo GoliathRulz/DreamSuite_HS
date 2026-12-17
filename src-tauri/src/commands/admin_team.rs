@@ -299,15 +299,32 @@ pub(crate) fn with_owner<T>(
     app: &tauri::AppHandle,
     f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>,
 ) -> Result<T, String> {
+    board_session(app, None, f)
+}
+
+/// Only agent requests report connection failures. Owner visits never count as an agent attempt.
+fn board_session<T>(
+    app: &tauri::AppHandle,
+    agent: Option<&str>,
+    f: impl FnOnce(u16, &mut vault::AdminOwner, &str) -> Result<T, String>,
+) -> Result<T, String> {
     if !app
         .state::<VaultState>()
         .lock()
         .map(|mut v| v.status().open)
         .unwrap_or(false)
     {
+        if let Some(id) = agent {
+            link_failed(app, id, "vault_closed");
+        }
         return Err("Open the key vault first: the Team board signs in with the Admin owner it keeps.".into());
     }
-    let port = tauri::async_runtime::block_on(admin_ensure(app, app.state::<AdminState>().inner()))?;
+    let port =
+        tauri::async_runtime::block_on(admin_ensure(app, app.state::<AdminState>().inner())).inspect_err(|error| {
+            if let (Some(id), Some(reason)) = (agent, admin::kit_failure(error)) {
+                link_failed(app, id, reason);
+            }
+        })?;
     let ws = workspace::Workspace::open(&chosen_root(app)?)?;
     let key = ws.project()?.display().to_string();
     let mut o = app
@@ -875,7 +892,8 @@ pub(crate) fn agent_proof_status(app: tauri::AppHandle) -> Result<(bool, Option<
 
 /// Agent connections, Open Claude Code here: opens Claude Code in a new terminal in the Mission's folder with the
 /// hello line typed (the user presses Enter). Built here from the Mission on board; nothing comes from the page. On
-/// Windows it first checks that Claude Code registered its link handler (it does after its first interactive use).
+/// Windows it first checks that Claude Code registered its link handler (it does after its first interactive use) and
+/// that the program the handler names still exists.
 #[tauri::command]
 pub(crate) fn agent_claude_open(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -885,12 +903,19 @@ pub(crate) fn agent_claude_open(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let found = std::process::Command::new("reg")
-            .args(["query", r"HKCU\Software\Classes\claude-cli"])
+        // The handler must be registered AND the program it names must still be there (an old, removed copy of
+        // Claude Code leaves the handler behind and Windows answers "Application not found").
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Classes\claude-cli\shell\open\command", "/ve"])
             .creation_flags(0x0800_0000)
             .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false);
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+        let found = out
+            .as_deref()
+            .and_then(keyhand::links::handler_exe)
+            .is_some_and(|exe| exe.contains('%') || std::path::Path::new(&exe).is_file());
         if !found {
             return Err("Claude Code cannot be opened from here yet: it sets this up the first time you use it. Open Claude Code once in a terminal (type claude, then send any message), then press this again. Or follow the steps below.".into());
         }
@@ -1102,6 +1127,7 @@ pub(crate) fn key_brief(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
 pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &str) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
     if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) {
+        link_failed(app, agent, "locked");
         return no("DreamSuite is locked: ask the user to unlock it, then check again.".into());
     }
     let party = keyhand::board_party(agent);
@@ -1133,7 +1159,7 @@ pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
     if let Err(e) = again {
         return no(e);
     }
-    let res = with_owner(app, |port, o, t| {
+    let res = board_session(app, Some(agent), |port, o, t| {
         let key = match o.agents.get(&party) {
             Some(k) => k.clone(),
             None => {

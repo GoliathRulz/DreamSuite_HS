@@ -540,42 +540,60 @@
         $('sec-agents').textContent = String(err);
         return;
       }
+      // The live connections (lights.js reads the same): green only while the AI's DreamSuite tool is running now.
+      let lit = null;
+      try {
+        lit = await invoke('agent_lights');
+      } catch {
+        lit = null;
+      }
       $('sec-agents').replaceChildren(
         ...list.map((a) => {
           const row = document.createElement('div');
           row.className = 'agent';
-          // Green only once the agent itself has called in with a check code; set up but not proven is amber.
+          // Three lights: grey not set up, yellow set up but not connected now (or its setting needs a fix), green
+          // connected now. The hello proof is told in words beside it.
           const proof = proofs()[a.id];
           const proven = a.status === 'on' && !!proof;
+          const la = lit && lit.agents.find((x) => x.id === a.id);
+          const live = a.status === 'on' && !!(la && la.live);
           const dot = document.createElement('span');
           dot.className = 'agent__dot';
-          dot.dataset.s = a.status === 'on' && !proven ? 'wait' : a.status;
+          dot.dataset.s = a.status === 'off' ? 'off' : live ? 'on' : 'wait';
           dot.setAttribute(
             'aria-label',
-            proven
-              ? 'Connected and proven'
+            live
+              ? 'Connected'
               : a.status === 'on'
-                ? 'Set up, not proven yet'
+                ? 'Set up, not connected right now'
                 : a.status === 'bad'
-                  ? 'Needs attention'
+                  ? 'Set up, its setting needs a fix'
                   : 'Not set up',
           );
           const name = document.createElement('strong');
           name.textContent = a.title;
           const why = document.createElement('span');
           why.className = 'sub';
-          why.textContent = proven
-            ? 'Connected and proven: ' +
-              proof.client +
-              ' called DreamSuite on ' +
-              new Date(proof.at * 1000).toLocaleString() +
-              '.'
+          const workIn = la && la.missions.length ? ' Working in ' + la.missions.join(', ') + '.' : '';
+          const proofWords = proven
+            ? ' Proven: ' + proof.client + ' said hello on ' + new Date(proof.at * 1000).toLocaleString() + '.'
+            : ' Not proven yet: press Prove it.';
+          why.textContent = live
+            ? 'Connected now.' + workIn + proofWords
             : a.status === 'on'
-              ? 'Set up, not proven yet: restart ' + a.title + ', then press Prove it. ' + a.reason
+              ? 'Set up, not connected right now (normal while it is closed). Open ' +
+                a.title +
+                ' in your Mission folder.' +
+                proofWords +
+                ' ' +
+                a.reason
               : a.reason;
           if (a.id === 'claude')
             why.textContent +=
               " Regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite: for Claude, connect Claude Code and use the desktop app's Code tab set to Local.";
+          if (a.id === 'claude' && proofs().claudecode && !proven)
+            why.textContent =
+              'Your Claude Code tab is proven. This separate row is for desktop chat. Use the Code tab set to Local for this Mission.';
           const said = document.createElement('p');
           said.className = 'agent__said';
           said.hidden = !agentSaid[a.id];
@@ -865,7 +883,7 @@
       },
     ];
     // Which Agent connections row a client is, by the name its MCP client gives (INFERRED from the public index
-    // npm mcp-client-capabilities 0.0.14 and our own tests; a label, never proof). Unknown names stay on the row asked.
+    // npm mcp-client-capabilities 0.0.14 and our own tests; a label, never proof). Unknown senders prove no row.
     function rowOf(client) {
       const c = String(client || '').toLowerCase();
       if (c.includes('claude-code')) return 'claudecode';
@@ -1011,7 +1029,7 @@
     }
     // A hello arrived: show who said what and the proof words; They match turns the answering agent's row green.
     function gotHello(a, seen, s5, pose) {
-      const row = rowOf(seen.client) || (a && a.id) || '';
+      const row = rowOf(seen.client);
       s5('ok', '', seen.client + ' said hello');
       pose('cheer');
       $('ag-restart-box').hidden = true;
@@ -1022,6 +1040,9 @@
       $('ag-match-note').textContent = other
         ? seen.client + ' answered, not ' + a.title + '. If the words match, its own row turns green.'
         : 'Do these two words match the ones in your chat?';
+      if (a?.id === 'claude' && row === 'claudecode')
+        $('ag-match-note').textContent =
+          'Claude Code answered from a local session. Matching these words proves the Code row. Desktop chat is separate.';
       $('ag-match').hidden = false;
       $('ag-match-yes').onclick = () => {
         if (row) proofSet(row, seen);
@@ -1033,6 +1054,9 @@
           : 'Proven: ' +
             seen.client +
             ' reached DreamSuite. It is not one of the agents listed here, so no row changes.';
+        if (row === 'claudecode')
+          $('ag-flow-end').textContent =
+            'Connected and proven: Claude Code. The desktop app chat is a separate connection. You can use the local Code tab now. Green means connected now. A closed session returns to yellow.';
         $('ag-flow-end').dataset.ok = '1';
         $('ag-flow-end').hidden = false;
         $('ag-restart-later').textContent = 'Done';

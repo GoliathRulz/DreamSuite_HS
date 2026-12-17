@@ -4,11 +4,12 @@
 // unless next.md follows the newest release's commit (--release <sha>).
 // Works with: docs/briefings/ (the source), ui/briefings.js (what the Mission Briefing screen reads), package.json (npm
 // test), .github/workflows/build.yml (the release gate), ui/brief.js (draws them).
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 
 // Where the briefings are read from and the file they are packed into.
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIR = path.join(ROOT, 'docs', 'briefings');
 const OUT = path.join(ROOT, 'ui', 'briefings.js');
 export const SECTIONS = [
@@ -120,4 +121,4 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

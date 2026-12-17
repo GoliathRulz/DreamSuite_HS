@@ -28,6 +28,7 @@
     { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 's508', href: '/web/s508.html', label: 'Section 508' },
     { id: 'portfolio', href: '/web/portfolio.html', label: 'Portfolio', perm: 'portfolio_view' },
+    { id: 'ai', href: '/web/ai.html', label: 'AI connections', perm: 'ai_view' },
     { id: 'clients', href: '/web/clients.html', label: 'Clients', perm: 'clients_manage', clients: true },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },
@@ -282,14 +283,20 @@
     out.type = 'button';
     out.addEventListener('click', async () => {
       try {
-        await fetch('/api/signout', {
+        out.disabled = true;
+        const response = await fetch('/api/signout', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await csrf() },
           body: '{}',
         });
+        if (!response.ok || (await response.json()).ok !== true) throw new Error();
       } catch {
-        /* signed out anyway below */
+        out.disabled = false;
+        out.textContent = 'Retry sign out';
+        err('Could not sign out. Your session may still be active. Retry before leaving this PC.');
+        out.focus();
+        return;
       }
       location.replace('/web/start.html');
     });

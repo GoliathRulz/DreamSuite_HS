@@ -6,12 +6,13 @@
 // walkthrough has no recorded clip (run tools/samantha-voice.mjs).
 // Works with: tools/screen-fixtures.mjs (the one source), ui/tours.js, ui/voice/lines.js, ui/demo.js (the tour reads
 // window.DS_DEMO_DATA), package.json.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
 // Where the made-up data is read from and the file it is packed into.
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SRC = path.join(ROOT, 'tools', 'screen-fixtures.mjs');
 const OUT = path.join(ROOT, 'ui', 'demo-data.js');
 

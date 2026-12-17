@@ -503,6 +503,31 @@ const MIGRATIONS = [
      at timestamptz NOT NULL,
      PRIMARY KEY (report, item)
    );`,
+  // 12 (1.12.2): AI connections. Each linked PC's lights now (devices.ai), its connection events (connected, closed,
+  // lost, back, failed with a fixed reason) and its AI requests (AI, action, outcome), with the Mission's name. Fixed
+  // words only: no key, code, message text or folder path. Rows older than 400 days are removed (lib/ai.mjs).
+  `ALTER TABLE devices ADD COLUMN ai jsonb;
+   CREATE TABLE ai_events (
+     device text NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+     at timestamptz NOT NULL,
+     agent text NOT NULL CHECK (agent ~ '^[a-z]{1,20}$'),
+     event text NOT NULL CHECK (event IN ('connected', 'closed', 'lost', 'back', 'failed')),
+     reason text NOT NULL DEFAULT '' CHECK (reason ~ '^[a-z_]{0,20}$'),
+     mission text NOT NULL DEFAULT '' CHECK (length(mission) <= 80),
+     app text NOT NULL DEFAULT '' CHECK (length(app) <= 20),
+     UNIQUE (device, at, agent, event, reason)
+   );
+   CREATE INDEX ai_events_when ON ai_events (device, at);
+   CREATE TABLE ai_uses (
+     device text NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+     at timestamptz NOT NULL,
+     agent text NOT NULL CHECK (agent ~ '^[a-z]{1,20}$'),
+     action text NOT NULL CHECK (action ~ '^[a-z0-9_]{1,40}$'),
+     outcome text NOT NULL CHECK (outcome ~ '^[a-z]{1,20}$'),
+     mission text NOT NULL DEFAULT '' CHECK (length(mission) <= 80),
+     UNIQUE (device, at, agent, action, outcome)
+   );
+   CREATE INDEX ai_uses_when ON ai_uses (device, at);`,
 ];
 
 let pool = null;

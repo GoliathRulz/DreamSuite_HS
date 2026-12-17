@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-share-set"
+description = "Enables the ai_share_set command without any pre-configured scope."
+commands.allow = ["ai_share_set"]
+
+[[permission]]
+identifier = "deny-ai-share-set"
+description = "Denies the ai_share_set command without any pre-configured scope."
+commands.deny = ["ai_share_set"]

@@ -54,9 +54,9 @@ node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/help-shap
   && cargo test --workspace --manifest-path src-tauri/Cargo.toml
 ```
 
-Known on Windows (to fix first): `check-code-docs.mjs`, `starters-pack.mjs` and `demo-pack.mjs` build folder paths
-from URLs and fail on drive letters (use `fileURLToPath`); two Rust tests assume no Windows Hello and a temp folder
-layout. Until fixed, run `npm test` in WSL or the cloud.
+Run from the repository root with rustup. The project pins Rust 1.99.0 with Clippy and rustfmt.
+Clippy 1.100.1 overflowed its stack on Windows while checking the core crate. Before changing the pin,
+run the full workspace lint with warnings denied and the complete test suite on Windows.
 
 Web Admin tests need a throwaway Postgres (never a real database):
 

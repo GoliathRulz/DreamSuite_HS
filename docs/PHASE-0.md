@@ -48,7 +48,7 @@ opener brings `zbus` on Linux, whose `zvariant`, `zvariant_derive` and `zbus_nam
 
 ## Still owed for the gate
 
-- [ ] Windows build and run on the Tower (NSIS installer, per-user install).
+- [ ] Windows build and run on a test PC (NSIS installer, per-user install).
 - [ ] Self-signed code signing certificate for the owner's machines (free; Windows trusts it only where it is installed).
 - [ ] Check `SHASUMS256.txt`'s own signature against the Node release keys in `tools/fetch-node.mjs`.
 - [ ] Updater signing key (Tauri's updater refuses unsigned updates); key kept offline, never in the repository.
@@ -62,7 +62,7 @@ opener brings `zbus` on Linux, whose `zvariant`, `zvariant_derive` and `zbus_nam
 | Signing for the public release | Options: SignPath Foundation (free for open source projects it accepts; acceptance depends on public visibility), Azure Artifact Signing (paid, about $9.99 a month, US and Canada individuals) or a Microsoft Store package (free, Microsoft signs it). Not chosen yet | [Microsoft: code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) |
 | Can Codex be held to the workspace? | Partly. `workspace-write` limits writes to the workspace plus `writable_roots`, enforced by the OS (Seatbelt on macOS, bubblewrap on Linux, a native sandbox on Windows); reads are not described as limited | [Codex sandboxing](https://learn.chatgpt.com/docs/sandboxing.md) |
 | Can Claude Code be held to the workspace? | Partly. `Read` and `Edit` deny rules cover its file tools and recognised shell commands; its OS sandbox limits writes to the working folders but runs only on macOS, Linux and WSL2, not native Windows, and lets reads reach most of the computer | [Permissions](https://code.claude.com/docs/en/permissions.md), [Sandboxing](https://code.claude.com/docs/en/sandboxing.md) |
-| Windows Hello or Touch ID in the app window | Not yet proved. Windows has a native WebAuthn API the Rust side could call directly instead of the web page (inferred, to test on the Tower) | [WebAuthn APIs on Windows](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis) |
+| Windows Hello or Touch ID in the app window | Not yet proved. Windows has a native WebAuthn API the Rust side could call directly instead of the web page (inferred, to test on a test PC) | [WebAuthn APIs on Windows](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis) |
 
 What it means for the plan: an agent's own tools can read outside the workspace on every platform, and Claude Code's
 writes are not OS-limited on native Windows. So the vault never puts keys where an agent can read them (it never

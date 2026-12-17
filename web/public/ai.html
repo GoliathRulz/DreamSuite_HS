@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- ai.html - the Admin suite's AI connections: which AI is connected on which PC and Mission now, how stable each connection has been, what the AIs are used for and how it went, and what to improve. Leaders see their own Missions and PCs; the Owner and Admins see everything. Every list is a table; the page prints and downloads as CSV.
+     Flow: ai.js asks web_ai ({ days }) and draws the tiles, Connected now, Stability, Use, Success and failure, What to improve and Activity.
+     Works with: web/public/ai.js, portfolio.css, shell.js, websam.js, admin.css, web/server/lib/ai.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="manifest" href="/web/admin.webmanifest">
+  <meta name="theme-color" content="#0e0a2e">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/portfolio.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/narrate.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/ai.js" defer></script>
+  <title>DreamSuite Admin suite: AI connections</title>
+</head>
+<body data-page="ai">
+  <main class="page pf" id="main" tabindex="-1">
+    <section class="banner">
+      <h1>AI connections</h1>
+      <p>Which AI is connected where, how steady the connections are, what the AIs do and how it goes, and what to fix first.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
+    </section>
+    <p class="error" id="err" role="alert" hidden></p>
+    <section class="panel" id="a-sum-p" aria-labelledby="a-sum-t">
+      <h2 id="a-sum-t">At a glance</h2>
+      <form id="a-period" class="inline"><label>Period<select id="a-days"><option value="1">Last day</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label></form>
+      <ul class="tiles" id="a-tiles"></ul>
+      <p class="hint" id="a-at"></p>
+      <p class="row"><button type="button" class="ghost" id="a-print">Print or save as PDF</button><button type="button" class="ghost" id="a-csv">Download the activity as CSV</button></p>
+    </section>
+    <section class="panel" id="a-fix-p" aria-labelledby="a-fix-t">
+      <h2 id="a-fix-t">What to improve</h2>
+      <ul class="ai-fix" id="a-fix"></ul>
+    </section>
+    <section class="panel" id="a-now-p" aria-labelledby="a-now-t">
+      <h2 id="a-now-t">Connected now</h2>
+      <p class="hint">Green: connected and working in that Mission's folder. Yellow: set up, not connected right now (normal while the AI is closed). Grey: not set up. A PC that is off or offline shows No data.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Connected now table"><table class="log" id="a-now"></table></div>
+    </section>
+    <section class="panel" id="a-stab-p" aria-labelledby="a-stab-t">
+      <h2 id="a-stab-t">Connection stability</h2>
+      <p class="hint">A drop is a connection that stopped without closing. Closing the AI, shutting down the PC or locking DreamSuite is never a drop.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Stability table"><table class="log" id="a-stab"></table></div>
+    </section>
+    <section class="panel" id="a-use-p" aria-labelledby="a-use-t">
+      <h2 id="a-use-t">What is being used</h2>
+      <div class="ai-cols" id="a-use"></div>
+    </section>
+    <section class="panel" id="a-out-p" aria-labelledby="a-out-t">
+      <h2 id="a-out-t">Success and failure</h2>
+      <p class="hint">Refused means a person said no. It is counted apart from failed, because it is not a fault.</p>
+      <div id="a-out"></div>
+    </section>
+    <section class="panel" id="a-log-p" aria-labelledby="a-log-t">
+      <h2 id="a-log-t">Activity</h2>
+      <p class="note" id="a-log-n" hidden></p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Activity table"><table class="log" id="a-log"></table></div>
+    </section>
+  </main>
+</body>
+</html>

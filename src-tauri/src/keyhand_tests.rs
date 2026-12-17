@@ -641,7 +641,8 @@ fn the_bridge_refuses_a_wrong_token_and_the_audit_appends() {
                 action: String::new(),
                 agent: String::new(),
                 id: 0,
-                code: String::new()
+                code: String::new(),
+                link: 0
             })
             .unwrap()
         )
@@ -663,6 +664,7 @@ fn the_bridge_refuses_a_wrong_token_and_the_audit_appends() {
                 action: "push_branch".into(),
                 outcome: "refused".into(),
                 detail: String::new(),
+                mission: String::new(),
             },
         );
     }
@@ -694,4 +696,108 @@ fn nothing_leaves_without_a_green_receipt() {
     std::fs::create_dir_all(&dir).unwrap();
     assert!(receipt(&dir, Path::new("node")).unwrap_err().contains("Set it up"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_link_connects_beats_is_lost_comes_back_and_closes_normally() {
+    use super::links::*;
+    let mut l = Links::default();
+    let f = std::env::temp_dir().join("ds-mission-a");
+    assert_eq!(l.beat(7, "claudecode", Some(f.clone()), 1000), Some("connected"));
+    assert_eq!(l.beat(7, "claudecode", None, 1060), None);
+    assert!(l.sweep(1060 + LOST_AFTER).is_empty());
+    let lost = l.sweep(1061 + LOST_AFTER);
+    assert_eq!(lost.len(), 1);
+    assert!(l.of("claudecode").is_empty());
+    assert!(l.sweep(1300).is_empty(), "lost is counted once");
+    assert_eq!(l.beat(7, "claudecode", None, 1400), Some("back"));
+    assert_eq!(l.of("claudecode")[0].folder.as_deref(), Some(f.as_path()));
+    assert!(l.close(7).is_some());
+    assert!(l.of("claudecode").is_empty());
+    assert!(l.close(7).is_none());
+}
+
+#[test]
+fn lights_are_green_only_in_the_mission_folder_the_ai_works_in() {
+    use super::links::*;
+    let root = std::env::temp_dir().join("ds-lights");
+    let (a, b) = (root.join("alpha"), root.join("beta"));
+    let mut l = Links::default();
+    l.beat(1, "codex", Some(a.join("src")), 10);
+    l.beat(2, "claudecode", None, 10);
+    assert_eq!(light(true, &l.of("codex"), Some(&a)), "green");
+    assert_eq!(light(true, &l.of("codex"), Some(&b)), "yellow");
+    assert_eq!(
+        light(true, &l.of("claudecode"), Some(&a)),
+        "yellow",
+        "an unknown folder is never green"
+    );
+    assert_eq!(light(true, &l.of("claudecode"), None), "green");
+    assert_eq!(light(false, &l.of("codex"), Some(&a)), "grey");
+    assert_eq!(light(true, &l.of("gemini"), Some(&a)), "yellow");
+    assert!(!inside(&root.join("alphabet"), &a), "a longer name is not inside");
+}
+
+#[test]
+fn event_rows_hold_only_fixed_words_and_stay_bounded() {
+    use super::links::*;
+    let e = Event::new(5, "made-up", "failed", "a reason with C:\\Users\\x", "Mission\none");
+    assert_eq!(e.agent, "other");
+    assert_eq!(e.reason, "");
+    assert_eq!(e.mission, "Missionone");
+    assert_eq!(agent_id("claude-code"), "claudecode");
+    assert_eq!(agent_id("claude-ai"), "claude");
+    assert_eq!(agent_id("codex-mcp-client"), "codex");
+    let dir = std::env::temp_dir().join(format!("ds-links-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join(LINK_FILE);
+    let _ = std::fs::remove_file(&f);
+    for i in 0..(EVENTS_MAX as u64 + 1) {
+        record(&f, &Event::new(i, "codex", "connected", "", ""));
+    }
+    let n = std::fs::read_to_string(&f).unwrap().lines().count();
+    assert_eq!(n, EVENTS_KEEP);
+    assert_eq!(read(&f, 1)[0].at, EVENTS_MAX as u64);
+    let mut l = Links::default();
+    for i in 0..(OUTBOX_MAX + 3) {
+        l.send(Event::new(i as u64, "codex", "lost", "no_answer", ""));
+    }
+    assert_eq!(l.outbox.len(), OUTBOX_MAX);
+    assert_eq!(l.outbox[0].at, 3);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_comes_from_a_file_root_and_odd_values_are_refused() {
+    use super::links::*;
+    let v = serde_json::json!({ "result": { "roots": [{ "uri": "file:///C:/Users/me/My%20Mission" }] } });
+    assert_eq!(root_folder(&v), "C:/Users/me/My Mission");
+    let v = serde_json::json!({ "result": { "roots": [{ "uri": "file:///home/me/m%2" }] } });
+    assert_eq!(root_folder(&v), "/home/me/m%2");
+    let v = serde_json::json!({ "result": { "roots": [{ "uri": "https://x" }] } });
+    assert_eq!(root_folder(&v), "");
+    assert!(folder_from("relative/path").is_none());
+    assert!(folder_from("/a\u{7}b").is_none());
+    assert!(folder_from("").is_none());
+}
+
+/// Sleep is not a drop; the person at the PC is never counted as an AI; the Claude Code handler path is read right.
+#[test]
+fn link_sleep_people_and_handler() {
+    use super::links::*;
+    let mut l = Links::default();
+    l.beat(1, "claudecode", None, 100);
+    l.woke(100 + 8 * 3600);
+    assert!(l.sweep(100 + 8 * 3600 + 30).is_empty(), "8 hours asleep is not a drop");
+    assert!(is_person("you") && is_person("owner") && is_person("The owner") && !is_person("claude-code"));
+    let reg = "\r\nHKEY_CURRENT_USER\\Software\\Classes\\claude-cli\\shell\\open\\command\r\n    (Default)    REG_SZ    \"C:\\Users\\me\\AppData\\Local\\claude\\claude.exe\" \"%1\"\r\n";
+    assert_eq!(
+        handler_exe(reg).as_deref(),
+        Some("C:\\Users\\me\\AppData\\Local\\claude\\claude.exe")
+    );
+    assert_eq!(
+        handler_exe("    (Default)    REG_SZ    C:\\x\\c.exe %1").as_deref(),
+        Some("C:\\x\\c.exe")
+    );
+    assert_eq!(handler_exe("nothing here"), None);
 }

@@ -75,12 +75,44 @@ async function settled(page) {
 }
 
 // Opens every page at every device and records each fault.
+async function checkChat(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let polls = 0;
+  await page.route(ORIGIN + '/**', (route) => {
+    const u = new URL(route.request().url()).pathname;
+    if (u === '/api/state') return route.fulfill({ json: { signedIn: true, csrf: 'fixture' } });
+    if (u.endsWith('/web_whoami'))
+      return route.fulfill({ json: { value: { role: 'owner', name: 'Sample', perms: ['chat_use'] } } });
+    if (u.endsWith('/web_chats'))
+      return route.fulfill({ json: { value: [{ id: 1, kind: 'mission', name: 'Test', unread: ++polls }] } });
+    if (u.startsWith('/api/')) return route.fulfill({ status: 503, json: { error: 'offline' } });
+    return serve(route);
+  });
+  await page.goto(ORIGIN + '/web/chat.html');
+  const item = page.locator('#c-list button').first();
+  await item.focus();
+  await page.waitForFunction(() => document.querySelector('#c-list .count')?.textContent === '2');
+  if (!(await item.evaluate((b) => document.activeElement === b))) faults.push('Chat refresh lost focus');
+  await page.click('button.menu');
+  await page.click('.nav .out');
+  await page.waitForTimeout(500);
+  if (
+    !page.url().endsWith('/chat.html') ||
+    !(await page.locator('#err').isVisible()) ||
+    !/sign out/i.test(await page.innerText('#err'))
+  )
+    faults.push('Sign out failure was hidden');
+  await page.close();
+}
+// Check every profile in the matrix.
 async function main() {
   for (const id of MUST)
     if (!DEVICES.some((d) => d.id === id)) faults.push('kit/adaptive/devices.json: ' + id + ' is not a core device');
   const pages = fs.readdirSync(PUB).filter((f) => f.endsWith('.html'));
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
   const browser = await chromium.launch();
+  await checkChat(browser);
+  console.log('Chat interaction faults', faults);
   try {
     for (const d of DEVICES) {
       const ctx = await browser.newContext({

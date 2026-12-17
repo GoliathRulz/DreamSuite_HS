@@ -15,6 +15,7 @@
 // Works with: ui/help.html, ui/help-pack.js, ui/persona.js, ui/tours.js, ui/webtours.js, ui/walks.js,
 // tools/voice/kokoro-say.py, ui/voice/, src-tauri/src/manifest.rs (its test).
 import fs from 'node:fs';
+import os from 'node:os';
 import vm from 'node:vm';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -275,6 +276,7 @@ if (!JOKES_ONLY && !argv.includes('--fresh')) {
     const v = box.window.SAMANTHA_VOICE;
     if (v && v.voice === VOICE && v.speed === SPEED) {
       old.lines = v.lines;
+      old.hashes = v.hashes;
       old.read = (name) =>
         fs.existsSync(path.join(outDir, name)) ? fs.readFileSync(path.join(outDir, name)) : fromGit('ui/voice/' + name);
     }
@@ -287,17 +289,22 @@ if (old.read)
     const n = old.lines[t];
     if (n && /^[0-9]{4}\.ogg$/.test(n)) {
       const b = old.read(n);
-      if (b && b.length) keep.set(t, b);
+      if (b && b.length) {
+        if (old.hashes && old.hashes[t] !== crypto.createHash('sha256').update(b).digest('hex'))
+          throw new Error('Unexpected audio for ' + n + '. Restore it or record fresh.');
+        keep.set(t, b);
+      }
     }
   }
-if (!JOKES_ONLY) {
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
-}
-const TRIM =
-  'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,';
-const tmp = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'samvoice-'));
+// Allocate working space before replacing any existing recording.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'samvoice-'));
 try {
+  if (!JOKES_ONLY) {
+    fs.rmSync(outDir, { recursive: true, force: true });
+    fs.mkdirSync(outDir, { recursive: true });
+  }
+  const TRIM =
+    'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,';
   const lines = kept ? kept.lines : {};
   const res = kept ? { seconds: 0 } : speakAll();
   // Speaks every new sentence in one Kokoro run from a script file.
@@ -488,6 +495,15 @@ try {
     lines[PERSONA.cats[i]] = name;
   });
   // LF line ends, so a Windows checkout (CRLF) gives the same hash (src-tauri/src/manifest.rs does the same).
+  const hashes = Object.fromEntries(
+    Object.entries(lines).map(([text, name]) => [
+      text,
+      crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(path.join(outDir, name)))
+        .digest('hex'),
+    ]),
+  );
   const helpSha = crypto
     .createHash('sha256')
     .update(fs.readFileSync(helpFile, 'utf8').replace(/\r\n/g, '\n'))
@@ -495,7 +511,7 @@ try {
   fs.writeFileSync(
     path.join(outDir, 'lines.js'),
     '// Written by tools/samantha-voice.mjs: never edit by hand. Each line Samantha can say -> its clip in this folder.\n' +
-      `window.SAMANTHA_VOICE = ${JSON.stringify({ help_sha256: helpSha, voice: VOICE, speed: SPEED, engine: 'Kokoro 82M v1.0 (kokoro-onnx 0.6.1), offline', lines }, null, 0)};\n`,
+      `window.SAMANTHA_VOICE = ${JSON.stringify({ help_sha256: helpSha, voice: VOICE, speed: SPEED, engine: 'Kokoro 82M v1.0 (kokoro-onnx 0.6.1), offline', lines, hashes }, null, 0)};\n`,
   );
   const bytes = fs.readdirSync(outDir).reduce((a, f) => a + fs.statSync(path.join(outDir, f)).size, 0);
   console.log(

@@ -3,7 +3,7 @@
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-napi"
-version = "1.12.1"
+version = "1.12.2"
 description = "DreamSuite Harness Studio core for the web edition: a Node.js add-on over dreamsuite-core"
 edition = "2021"
 rust-version = "1.95"
