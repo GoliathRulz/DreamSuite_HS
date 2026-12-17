@@ -1,5 +1,5 @@
 ---
-version: 1.12.0
+version: next
 date: 2026-12-16
 codename: Shields and Stories
 base: a9db49f7b518d92cb3220936d322629e3ed6f447
