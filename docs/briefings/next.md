@@ -1,25 +1,23 @@
 ---
 version: next
 date: 2026-12-17
-codename: Meet the Crew
-base: df79ba59e53277b9883ffa44664960d8ba49ea04
+codename: Next Mission
+base: f3445d6be39ed10246fea5e29cdd80e36f797345
 ---
 ## Summary
-Set up a Mission, choose one default AI and hand work to specialists on the Team board.
+Work on the next release follows Meet the Crew.
 
 ## What's new
-- Guided and Code views, board conversation, local interface preview and production links.
-- Tap a robot to learn its shortcut. The crew reports starts, blockers and handoffs with optional sounds.
-- Nine crew roles with Mission defaults, pinned workers and optional local Qwen advisors through Ollama.
+- No new features recorded yet.
 
 ## Changes to earlier features
-- Crew assignments stay on this PC. Existing Build, Test and Review picks carry over.
+- No changes recorded yet.
 
 ## How it was validated
-- Checked role permissions, automatic assignments, manual overrides and the connection flow.
+- Validation is pending.
 
 ## Quality check
-- A role cannot switch to a different provider after you review the assignment.
+- Release checks are pending.
 
 ## Known issues
-- Creative directors deliver briefs. Local models require a running local server. See 1.12.2 for earlier limitations.
+- See the 1.12.3 briefing for existing limitations.
