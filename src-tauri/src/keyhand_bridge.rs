@@ -149,8 +149,12 @@ pub(crate) fn ask_app(op: &str, action: &str, agent: &str, id: u64, code: &str) 
     let go = || -> Result<Reply, String> {
         let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port))
             .map_err(|_| "DreamSuite Harness Studio is not running: open it, then ask again".to_string())?;
-        s.set_read_timeout(Some(ASK_WAIT + RUN_LIMIT + Duration::from_secs(30)))
-            .map_err(|e| e.to_string())?;
+        s.set_read_timeout(Some(if op == "link_beat" {
+            Duration::from_secs(4)
+        } else {
+            ASK_WAIT + RUN_LIMIT + Duration::from_secs(30)
+        }))
+        .map_err(|e| e.to_string())?;
         let q = Req {
             token: b.token.clone(),
             op: op.into(),
@@ -661,7 +665,7 @@ pub fn mcp_main() -> i32 {
         if method == "notifications/initialized" && !opened {
             opened = true;
             let f = folder.lock().map(|f| f.clone()).unwrap_or_default();
-            ask_app("link_beat", &f, &peer.agent, 0, "");
+            let mut connected = ask_app("link_beat", &f, &peer.agent, 0, "").ok;
             if roots {
                 let req = serde_json::json!({ "jsonrpc": "2.0", "id": "ds-roots", "method": "roots/list" });
                 let mut o = out.borrow_mut();
@@ -669,9 +673,9 @@ pub fn mcp_main() -> i32 {
             }
             let (f2, who) = (folder.clone(), peer.agent.clone());
             std::thread::spawn(move || loop {
-                std::thread::sleep(links::BEAT_EVERY);
+                std::thread::sleep(links::beat_delay(connected));
                 let f = f2.lock().map(|f| f.clone()).unwrap_or_default();
-                ask_app("link_beat", &f, &who, 0, "");
+                connected = ask_app("link_beat", &f, &who, 0, "").ok;
             });
         }
         // The answer to our roots/list: the folder the AI's client says it works in, when Claude Code did not say.

@@ -254,11 +254,14 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
 /// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
 pub(crate) async fn link_loop(app: tauri::AppHandle) {
     let mut pause = 5u64;
-    let client = match link::client() {
-        Ok(c) => c,
-        Err(e) => {
-            health_note(&app, "link", &e);
-            return;
+    let client = loop {
+        match link::client() {
+            Ok(c) => break c,
+            Err(e) => {
+                health_note(&app, "link", &e);
+                tokio_sleep(pause).await;
+                pause = (pause * 2).min(60);
+            }
         }
     };
     loop {
@@ -362,7 +365,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
         // The AI connection lights, events and requests (agent_links.rs ai_report): no key, code, message or path.
         let a5 = app.clone();
         // Nothing about AI connections goes when the user turned sharing off (Security, AI reports to the web Admin).
-        let (ai, ai_n, ai_at) = tauri::async_runtime::spawn_blocking(move || {
+        let (mut ai, ai_n, ai_at) = tauri::async_runtime::spawn_blocking(move || {
             if ai_share_on(&a5) {
                 ai_report(&a5)
             } else {
@@ -371,6 +374,9 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
         })
         .await
         .unwrap_or((serde_json::Value::Null, 0, 0));
+        if !ai.is_null() {
+            ai["states"]["ollama"] = crew::local_state().await.into();
+        }
         let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);

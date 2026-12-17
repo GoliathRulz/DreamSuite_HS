@@ -162,12 +162,13 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
             drop(g);
             return refuse("this agent is paused after three refusals; resume it in Security, Agent keys");
         }
-        if a.confirm == keyhand::Confirm::Session && g.session_ok(&agent) {
+        if a.confirm == keyhand::Confirm::Session && g.permits(&agent, a.id) {
             None
         } else {
             Some(g.open_ask(&agent, a))
         }
     };
+    key_log(app, &agent, a.id, if rx.is_some() { "asked" } else { "reused" }, "");
     if let Some((id, rx)) = rx {
         use tauri::Emitter;
         if let Some(w) = app.get_webview_window("main") {
@@ -395,6 +396,7 @@ pub(crate) fn key_mission(app: &tauri::AppHandle, agent: &str, args: &str) -> ke
         g.set_detail(id, &what, &scope);
         (id, rx)
     };
+    key_log(app, agent, a.id, "asked", "");
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
@@ -589,9 +591,9 @@ pub(crate) fn key_asks(g: tauri::State<'_, KeyGate>) -> Result<Vec<keyhand::Ask>
 /// `session` (session-kind actions only) lets this agent repeat it for 30 minutes without asking.
 #[tauri::command]
 pub(crate) async fn key_answer(
+    app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
     v: tauri::State<'_, VaultState>,
-    g: tauri::State<'_, KeyGate>,
     id: u64,
     yes: bool,
     session: bool,
@@ -601,13 +603,55 @@ pub(crate) async fn key_answer(
         unlocked(&lk)?;
         vault_job(v, move |v| v.step_up_as(&code, "key_answer")).await?;
     }
-    key_gate(&g)?.answer(id, yes, session)
+    let g = app.state::<KeyGate>();
+    let mut gate = key_gate(&g)?;
+    let ask = gate.asks.iter().find(|a| a.id == id).cloned().ok_or("request ended")?;
+    gate.answer(id, yes, session)?;
+    drop(gate);
+    let decision = if !yes {
+        "denied"
+    } else if session && ask.confirm == keyhand::Confirm::Session {
+        "granted"
+    } else {
+        "approved"
+    };
+    key_log(&app, &ask.agent, &ask.action, decision, "");
+    Ok(())
+}
+
+/// A fresh code cancels the selected handles only. Never a path, agent command or future grant.
+#[tauri::command]
+pub(crate) async fn key_revoke(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    v: tauri::State<'_, VaultState>,
+    g: tauri::State<'_, KeyGate>,
+    ids: Vec<String>,
+    code: String,
+) -> Result<usize, String> {
+    unlocked(&lk)?;
+    if ids.is_empty()
+        || ids
+            .iter()
+            .any(|id| id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()))
+    {
+        return Err("Select current permissions first.".into());
+    }
+    vault_job(v, move |v| v.step_up_as(&code, "key_revoke")).await?;
+    unlocked(&lk)?;
+    let removed = key_gate(&g)?.revoke(&ids);
+    for row in &removed {
+        key_log(&app, &row.agent, &row.action, "revoked", "Removed on this PC");
+    }
+    Ok(removed.len())
 }
 
 #[derive(serde::Serialize)]
 pub(crate) struct KeyView {
     actions: Vec<keyhand::Action>,
     paused: Vec<String>,
+    grants: Vec<keyhand::Grant>,
+    baseline: serde_json::Value,
     audit: Vec<keyhand::Row>,
     mail: Option<(String, String)>,
     mcp_command: String,
@@ -622,7 +666,10 @@ pub(crate) fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> R
     let exe = std::env::current_exe()
         .map(|p| dunce::simplified(&p).display().to_string())
         .unwrap_or_default();
+    let grants = key_gate(&g)?.grants();
     Ok(KeyView {
+        grants,
+        baseline: commands::access::report(&app),
         actions: keyhand::ACTIONS.to_vec(),
         paused: key_gate(&g)?.paused.clone(),
         audit: keyhand::audit_read(&audit_file(&app)?, 200),
@@ -662,6 +709,7 @@ pub(crate) fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
 /// the vault must be open and a fresh code must match, as for any key change.
 #[tauri::command]
 pub(crate) async fn agent_connect(
+    app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
     v: tauri::State<'_, VaultState>,
     agent: String,
@@ -671,14 +719,17 @@ pub(crate) async fn agent_connect(
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
     vault_job(v, move |v| v.step_up_as(&code, "agent_connect")).await?;
     let exe = app_exe()?;
-    tauri::async_runtime::spawn_blocking(move || agentcfg::connect(a, &exe))
+    let result = tauri::async_runtime::spawn_blocking(move || agentcfg::connect(a, &exe))
         .await
-        .map_err(|e| format!("the step stopped: {e}"))?
+        .map_err(|e| format!("the step stopped: {e}"))??;
+    commands::access::schedule(&app);
+    Ok(result)
 }
 
 /// Disconnect: removes only dreamsuite-keys from one agent's settings file; the vault open and a fresh code first.
 #[tauri::command]
 pub(crate) async fn agent_disconnect(
+    app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
     v: tauri::State<'_, VaultState>,
     agent: String,
@@ -687,9 +738,24 @@ pub(crate) async fn agent_disconnect(
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
     vault_job(v, move |v| v.step_up_as(&code, "agent_disconnect")).await?;
-    tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a))
+    let result = tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a))
         .await
-        .map_err(|e| format!("the step stopped: {e}"))?
+        .map_err(|e| format!("the step stopped: {e}"))??;
+    let state = app.state::<KeyGate>();
+    let mut gate = key_gate(&state)?;
+    let ids: Vec<_> = gate
+        .grants()
+        .into_iter()
+        .filter(|r| keyhand::links::agent_id(&r.agent) == agent)
+        .map(|r| r.id)
+        .collect();
+    let removed = gate.revoke(&ids);
+    drop(gate);
+    for row in removed {
+        key_log(&app, &row.agent, &row.action, "revoked", "Agent disconnected");
+    }
+    commands::access::schedule(&app);
+    Ok(result)
 }
 
 /// Choose folder: the OS folder window picks where one agent keeps its settings; agentcfg::check_dir accepts only that

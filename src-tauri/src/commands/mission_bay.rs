@@ -36,6 +36,7 @@ pub(crate) fn mission_save(app: &tauri::AppHandle, id: &str) -> Result<(), Strin
     s.mission = Some(id.to_string());
     place::write(&file, &s)?;
     workspace::set_mission(Some(id.to_string()));
+    commands::access::schedule(app);
     Ok(())
 }
 

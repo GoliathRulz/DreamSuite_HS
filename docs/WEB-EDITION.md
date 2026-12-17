@@ -593,3 +593,20 @@ The phases, from the plan:
 | PC card: `Paused: open the app and the key vault` | Open the app and its key vault on that device; the link carries on by itself |
 | Approve: `... is off or not linked right now` | Wait for the green light, then approve; the job waits up to 24 hours |
 | Job result: `This device's vault did not take that 2FA Auth Code` | Use the code from that device's DreamSuite entry in your authenticator, not the web Admin's |
+
+## Review access by PC
+
+Security > Agent keys shows current reusable grants on the PC. Granting or revoking requires an unlocked app,
+an open vault and a fresh authenticator code. A session covers only one client name and one action for up to
+30 minutes across eligible Missions. Client names are self-reported, not authenticated identities. A grant
+cannot be transferred from reporting a run to opening a pull request. Select one grant, all for a client,
+or all listed grants. Check the selection before confirming. Replacement grants are unaffected. Expiry,
+locking and closing the vault end grants automatically. Work already authorized can finish.
+
+Scan now reads fixed Codex and Claude Code settings under the client settings and registered Mission roots.
+Startup, bridge connection and weekly checks compare local fingerprints of selected settings. Raw rules,
+grant handles and fingerprints stay local. Only the sharing switch permits sending evidence to AI connections.
+Device owners with AI visibility, Admins and the Owner can inspect this device evidence. Others see only
+their scoped activity. Review report time and coverage before relying on a snapshot. No remote grant operation.
+Change external permissions in the client. A settings flag cannot establish past actions, effective policy,
+session overrides, command-line flags, operating system rights or approvals inside another service.

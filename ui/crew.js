@@ -166,8 +166,14 @@
     if (!view || !$('crew-roles')) return;
     const code = codeMode();
     $('crew-code').checked = code;
+    const local = view.ollama;
+    $('crew-ollama').textContent = !Array.isArray(local)
+      ? 'Ollama is unavailable. Start it on this PC and choose Check Ollama.'
+      : local.length
+        ? 'Ollama connected. Ready for advisory roles: ' + local.join(', ') + '.'
+        : 'Ollama connected. Open Local models and downloads to install a Qwen advisor.';
     const base = $('crew-default');
-    base.replaceChildren(new Option('Choose an AI', ''));
+    base.replaceChildren(new Option('Automatic by role', ''));
     for (const agent of view.agents) {
       const option = new Option(agent.title + (agent.found ? '' : ' (worker unavailable)'), agent.id);
       option.disabled = !agent.found;
@@ -196,6 +202,20 @@
           el('small', 'hint', r.writes ? 'Edits the item branch' : 'Advice only'),
           el('p', 'hint', r.what + ' Time limit: ' + r.minutes + ' min.'),
         );
+        const reason = el('details', 'hint');
+        const why = !r.agent
+          ? 'No compatible connected worker is ready. Check connections or pin an available worker.'
+          : !r.auto
+            ? 'You pinned this worker. Changing the default leaves it in place.'
+            : view.default
+              ? r.blocked
+                ? 'The Mission default cannot take this role. Pin a compatible worker to continue.'
+                : 'This role follows your Mission default. Pin another compatible worker to override it.'
+              : r.agent.startsWith('qwen')
+                ? 'An installed local model can advise without file access or paid tokens.'
+                : 'This connected worker has a compatible command on this PC. Live tools come first, then idle tools in Crew order.';
+        reason.append(el('summary', '', 'Why this AI?'), el('p', '', why));
+        card.append(reason);
         const row = el('div', 'crew__pick');
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', 'Who does ' + r.title);
@@ -205,7 +225,7 @@
             await load();
             $('crew-msg').textContent = agent
               ? name(agent) + ' selected for ' + r.title + '. Open Team board to choose work.'
-              : r.title + (view.default ? ' follows the Mission default.' : ' needs a default AI.');
+              : r.title + (view.default ? ' follows the Mission default.' : ' uses automatic matching.');
             document.getElementById('crew-choice-' + r.id)?.focus();
             if (window.Bot && agent)
               visit(r, 'I will use ' + name(agent) + ' for this role. Choose a Team board item to begin.', 'pick');
@@ -236,7 +256,7 @@
         pin.onclick = () => pick(choice.value);
         row.append(choice, pin);
         if (!r.auto && r.agent) {
-          const clear = el('button', 'ghost', 'Use default');
+          const clear = el('button', 'ghost', view.default ? 'Use default' : 'Use automatic');
           clear.type = 'button';
           clear.onclick = () => pick('');
           row.append(clear);
@@ -464,12 +484,103 @@
   }
 
   // Wires the tab, the switch and the job events.
+  // Refresh just the wording and light, keeping focus on the current action.
+  function connection(row, agent) {
+    const setup = row.dataset.setup;
+    const live = setup === 'on' && !!agent?.live;
+    row.querySelector('.agent-state').textContent =
+      setup === 'bad'
+        ? 'Needs repair'
+        : setup !== 'on'
+          ? 'Not connected'
+          : !agent
+            ? 'Activity unknown'
+            : live
+              ? 'Connected (active)'
+              : 'Connected (not active)';
+    row.querySelector('.agent__dot').dataset.s = live ? 'on' : setup === 'off' ? 'off' : 'wait';
+    let fix = row.querySelector('.agent-fix');
+    if (!fix) {
+      fix = el('details', 'agent-fix sub');
+      fix.append(el('summary', '', 'Fix connection'), el('p', '', ''));
+      row.querySelector('.agent__text').append(fix);
+    }
+    fix.hidden = live;
+    fix.lastChild.textContent =
+      setup === 'bad'
+        ? 'Use Reconnect with a fresh code, then restart the client.'
+        : setup === 'off'
+          ? 'If installed in another folder, choose that folder. Then use Connect and restart the client.'
+          : !agent
+            ? 'Check again after unlocking DreamSuite.'
+            : row.dataset.agent === 'claude'
+              ? 'For a local Mission, use the Claude Code tab set to Local. Desktop chat has its own connection.'
+              : 'Idle is normal when the client is closed. Open it in this Mission. If it stays idle, restart the client and use Prove it. Test connection checks settings only.';
+    let work = row.querySelector('.agent-work');
+    if (!work) {
+      work = document.createElement('div');
+      work.className = 'agent-work sub';
+      row.querySelector('.agent__text').append(work);
+    }
+    work.textContent = live && agent.missions?.length ? 'Working in ' + agent.missions.join(', ') + '.' : '';
+  }
+  // Ollama is a loopback model service. Only a DreamSuite request counts as active.
+  async function localStatus() {
+    const button = $('ag-check-local');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const state = await invoke('ollama_status');
+      $('ag-ollama').textContent = state === 'empty' ? 'Choose model in Crew' : 'Open Crew';
+      $('ollama-dot').dataset.s = state === 'active' ? 'on' : state === 'off' ? 'off' : 'wait';
+      $('ollama-state').textContent =
+        state === 'active' ? 'Connected (active)' : state === 'off' ? 'Not connected' : 'Connected (not active)';
+      $('ollama-detail').textContent =
+        state === 'off'
+          ? 'Start Ollama on this PC, then test the connection.'
+          : state === 'empty'
+            ? 'Ollama is running. Install a local Qwen model in Crew.'
+            : state === 'active'
+              ? 'Answering a Crew request.'
+              : 'Local model ready for Crew.';
+    } catch {
+      $('ollama-state').textContent = 'Status unavailable';
+      $('ollama-detail').textContent = 'Unlock DreamSuite and try again.';
+      $('ollama-dot').dataset.s = 'off';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // Connect Crew controls and refresh visible status rows.
   function wire() {
+    document.addEventListener('ollama-refresh', localStatus);
+    $('ag-check-local').onclick = localStatus;
+    document.addEventListener('lights-update', (e) => {
+      if (!$('ollama-row').offsetParent) return;
+      document.querySelectorAll('#sec-agents [data-agent]').forEach((row) =>
+        connection(
+          row,
+          e.detail?.agents?.find((a) => a.id === row.dataset.agent),
+        ),
+      );
+      localStatus();
+    });
     if (!$('mi-p-crew')) return;
     $('ag-crew').onclick = () => {
       window.DS.go('missions');
       document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'crew' }));
       $('mi-t-crew').focus();
+    };
+    $('ag-ollama').onclick = () => {
+      $('ag-crew').click();
+      $('ollama-settings').open = true;
+      $('ollama-check').focus();
+    };
+    $('ollama-check').onclick = async () => {
+      $('crew-ollama').textContent = 'Checking Ollama on this PC...';
+      await load();
+      if (!mission()) $('crew-ollama').textContent = 'Board a Mission in Hangar before choosing a local advisor.';
     };
     $('crew-connect').onclick = () => {
       window.DS.go('keys');
@@ -507,7 +618,10 @@
       message.textContent = 'Ollama is checking and downloading ' + name(agent) + '. This can take several minutes.';
       try {
         await invoke('crew_model_pull', { agent, code });
-        message.textContent = name(agent) + ' is ready on this PC.';
+        await load();
+        message.textContent = view?.agents.some((a) => a.id === agent && a.found)
+          ? name(agent) + ' is ready on this PC.'
+          : 'Download finished. Check Ollama to verify availability.';
       } catch (e) {
         message.textContent = String(e);
       } finally {
@@ -550,5 +664,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
-  window.Crew = { runBox, codeMode, setCode };
+  window.Crew = { connection, runBox, codeMode, setCode };
 })();

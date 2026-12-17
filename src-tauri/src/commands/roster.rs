@@ -33,10 +33,32 @@ pub(crate) fn roster(
     Ok((file, picks))
 }
 
+/// Prefer a live client over an idle one. A configured bridge alone cannot run a CLI job.
+pub(crate) fn connected_workers(app: &tauri::AppHandle, models: &[&str]) -> Vec<&'static str> {
+    let lights = agent_lights(app.clone()).ok();
+    let mut ready = Vec::new();
+    for (id, program, _) in crew::AGENTS {
+        if let Some(tag) = crew::local_tag(id) {
+            if models.contains(&tag) {
+                ready.push((2, id));
+            }
+        } else if let Some(a) = lights
+            .as_ref()
+            .and_then(|x| x.agents.iter().find(|a| a.id == id && a.setup == "on"))
+        {
+            if !program.is_empty() && crew::find_program(program).is_some() {
+                ready.push((u8::from(a.live == 0), id));
+            }
+        }
+    }
+    ready.sort_by_key(|x| x.0);
+    ready.into_iter().map(|x| x.1).collect()
+}
+
 /// The Crew tab for one Mission: the roles, who does each, which agent programs this computer has, the command Code
 /// mode shows for each pick, the job running now and the Mission's last jobs.
 #[tauri::command]
-pub(crate) fn crew_view(
+pub(crate) async fn crew_view(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
     cs: tauri::State<'_, CrewShared>,
@@ -46,15 +68,27 @@ pub(crate) fn crew_view(
     let dir = mission_dir(&app, &id)?;
     let card = missions::card_at(&dir).ok_or("that mission is not in this workspace")?;
     let (_, picks) = roster(&app, &dir, &card.crew)?;
+    let models = crew::ollama_models().await;
+    let ready = connected_workers(&app, models.as_deref().unwrap_or_default());
     let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
-        let (pick,auto)=crew::assignment(&picks,r.id);
+        let (pick,auto)=crew::resolve(&picks,r.id,&ready);
         let blocked=crew::check_pick(r.id,pick).is_err();
         serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "bot":r.bot, "auto":auto,"blocked":blocked,"agent": pick, "command": if blocked || pick.is_empty() { String::new() } else { crew::shown(pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
     }).collect();
-    let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
+    unlocked(&lk)?;
+    let agents: Vec<serde_json::Value> = crew::AGENTS
+        .iter()
+        .map(|(a, prog, title)| {
+            let found = match crew::local_tag(a) {
+                Some(tag) => models.as_ref().is_ok_and(|tags| tags.contains(&tag)),
+                None => prog.is_empty() || crew::find_program(prog).is_some(),
+            };
+            serde_json::json!({ "id": a, "title": title, "program": prog, "found":found })
+        })
+        .collect();
     let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
     Ok(
-        serde_json::json!({ "default":picks.get("default"),"roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir), "totals": crew::totals(&dir) }),
+        serde_json::json!({ "ollama":models.ok(),"default":picks.get("default"),"roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir), "totals": crew::totals(&dir) }),
     )
 }
 
@@ -97,4 +131,11 @@ pub(crate) async fn crew_model_pull(
         .map_err(|_| "The vault is busy.")?
         .step_up_as(&code, "crew_model_pull")?;
     crew::local_pull(&agent).await
+}
+
+/// Check the loopback service without sending any Mission content.
+#[tauri::command]
+pub(crate) async fn ollama_status(lk: tauri::State<'_, LockState>) -> Result<&'static str, String> {
+    unlocked(&lk)?;
+    Ok(crew::local_state().await)
 }

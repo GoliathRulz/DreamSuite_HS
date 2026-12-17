@@ -14,7 +14,6 @@
     POP,
     SOON,
     VIEWS,
-    current,
     drawSteps,
     go,
     home,
@@ -540,6 +539,9 @@
       $('workspace').textContent = s.workspace;
       $('sb-ws').textContent = 'Workspace: ' + s.workspace;
       $('ws-onedrive').hidden = !/[\\/]OneDrive( - [^\\/]+)?[\\/]/i.test(s.workspace + '\\');
+      // The old kit AI file is independent of Crew. Keep it out of the setup checklist and totals.
+      const crewTip = s.steps.some((x) => x.id === 'ai' && x.state !== 'done');
+      s.steps = s.steps.filter((x) => x.id !== 'ai');
       drawSteps(s.steps);
       prefillAuto(s.workspace);
       window.DSApp.loadGate();
@@ -570,8 +572,7 @@
         ? s.steps.map((x) => (x === kitUpdate ? Object.assign({}, x, { state: 'done' }) : x))
         : s.steps;
       shared.kitUpdate = kitUpdate || null;
-      const all =
-        gate.length > 0 && gate.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
+      const all = gate.length > 0 && gate.every((x) => x.state === 'done' || (x.id === 'proof' && later));
       // Once this Mission has finished setup, it stays finished: a step that needs attention later shows on Home and
       // the Setup screen, never as the wizard covering the app. It is kept per Mission (its own folder), never for the
       // whole workspace, so a new Mission still gets its setup.
@@ -594,6 +595,7 @@
       shared.setupLeft = !finished;
       document.body.classList.toggle('setup-pending', !finished);
       $('tb-finish').hidden = finished;
+      const current = window.DSApp.current;
       if (!finished && current && !OPEN_IN_SETUP.includes(current) && !document.body.classList.contains('demo'))
         go('setup');
       $('enter').disabled = !finished;
@@ -604,10 +606,20 @@
       // The next action above names the vault step, so the form's own vault line stays hidden until the form is used.
       $('a-vault-note').hidden = true;
       setupNext(s.steps, all, autoLeft);
-      const left = s.steps.filter((x) => x.state === 'todo' && !autoIds.includes(x.id)).map((x) => x.title);
+      const left = s.steps
+        .filter((x) => x.state === 'todo' && x.id !== 'ai' && !autoIds.includes(x.id))
+        .map((x) => x.title);
       $('setup-note').textContent = all
-        ? 'Every step is done.'
-        : 'This screen goes away by itself once every step is done.' +
+        ? s.steps.every((x) => x.state === 'done')
+          ? crewTip
+            ? 'Required setup complete. Crew auto-assigns available workers. Changing roles is optional.'
+            : 'Every step is done.'
+          : 'You can open the studio. ' +
+            s.steps
+              .filter((x) => x.state !== 'done')
+              .map((x) => (x.id === 'proof' ? 'The self-test is deferred.' : 'A kit update is available.'))
+              .join(' ')
+        : 'Finish the required steps to open the studio.' +
           (left.length ? ' Still with you for now: ' + left.join(', ') + '.' : '');
       shared.lastSteps = s.steps;
       // Once every step is done, Setup leaves the side menu; the top Menu keeps it.
@@ -615,7 +627,7 @@
       $('sb-engine').textContent = 'Engine running · kit ' + s.kit_version + ' verified';
       $('sb-engine').className = 'ok';
       $('sb-ws').textContent = 'Workspace ' + s.workspace;
-      if (!current) go(finished ? 'home' : 'setup');
+      if (!current) go(finished && $('a-review').hidden ? 'home' : 'setup');
       else if (current === 'home') lightLine(true);
       drawNeeds();
       // THE REQUIRED SETUP WIZARD (wizard.js): while a required step is left, it covers the app until it is done.
@@ -630,7 +642,7 @@
       setState('bad', 'Engine stopped');
       $('sb-engine').textContent = 'Engine stopped';
       $('sb-engine').className = 'bad';
-      if (!current) go('setup');
+      if (!window.DSApp.current) go('setup');
     } finally {
       btn.disabled = false;
     }

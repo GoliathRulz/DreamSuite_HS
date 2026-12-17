@@ -59,6 +59,7 @@ use dreamsuite_core::vault;
 
 /// The window commands, one file per area; each uses this file's shared helpers and states through `use crate::*`.
 mod commands {
+    pub mod access;
     pub mod admin_team;
     pub mod agent_links;
     pub mod crypto;
@@ -76,6 +77,7 @@ mod commands {
     pub mod vault_setup;
     pub mod voice_comms;
 }
+use commands::access::*;
 use commands::admin_team::*;
 use commands::agent_links::*;
 use commands::crypto::*;
@@ -988,6 +990,8 @@ pub fn run() {
             key_view,
             relay_set,
             key_resume,
+            key_revoke,
+            access_scan,
             key_mail_set,
             weather_now,
             weather_set,
@@ -1068,6 +1072,7 @@ pub fn run() {
             team_reply,
             crew_view,
             crew_set,
+            ollama_status,
             crew_model_pull,
             crew_run,
             crew_stop,

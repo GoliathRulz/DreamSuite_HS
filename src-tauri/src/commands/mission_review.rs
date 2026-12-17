@@ -172,11 +172,11 @@ pub(crate) async fn mission_review(
         _ => return Err("Unknown review action.".into()),
     }
     if !matches!(action, "view" | "live") {
-        std::fs::write(file, serde_json::to_vec(&r).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        std::fs::write(&file, serde_json::to_vec(&r).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         key_log(&app, "you", "mission_review", "done", action);
     }
     Ok(
-        serde_json::json!({"port":r.port,"host":r.host,"bypass":r.bypass,"approved":!r.bypass && permits(&r,&rev),"rev":rev,"detected":detected}),
+        serde_json::json!({"port":r.port,"host":r.host,"bypass":r.bypass,"approved":!r.bypass && permits(&r,&rev),"rev":rev,"detected":detected,"configured":file.exists()}),
     )
 }
 

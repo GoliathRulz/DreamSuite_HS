@@ -92,6 +92,9 @@ pub(crate) fn key_link(app: &tauri::AppHandle, q: &keyhand::Req) -> keyhand::Rep
             l.beat(q.link, agent, folder, now())
         }
     };
+    if matches!(ev, Some("connected" | "back")) {
+        commands::access::schedule(app);
+    }
     if let Some(ev) = ev {
         link_note(app, links::Event::new(now(), agent, ev, "", &name));
     }
@@ -162,10 +165,16 @@ fn link_start(app: &tauri::AppHandle) {
 /// means the computer slept: links are given fresh time instead of being marked lost.
 pub(crate) fn link_sweep(app: tauri::AppHandle) {
     link_start(&app);
+    commands::access::schedule(&app);
+    let mut next_audit = now() + 3600;
     let mut tick = now();
     loop {
         std::thread::sleep(std::time::Duration::from_secs(30));
         let t = now();
+        if t >= next_audit {
+            commands::access::due(&app);
+            next_audit = t + 3600;
+        }
         let slept = t.saturating_sub(tick) > SLEPT_AFTER;
         tick = t;
         if let Some(f) = data_file(&app, ALIVE_FILE) {
@@ -289,8 +298,10 @@ pub(crate) fn ai_share_set(app: tauri::AppHandle, on: bool) -> Result<bool, Stri
 
 /// Exactly what the next sync would send about AI connections, for the window's "What is sent" list, and the switch.
 #[tauri::command]
-pub(crate) fn ai_share_view(app: tauri::AppHandle) -> serde_json::Value {
-    serde_json::json!({ "on": ai_share_on(&app), "next": ai_report(&app).0 })
+pub(crate) async fn ai_share_view(app: tauri::AppHandle) -> serde_json::Value {
+    let mut next = ai_report(&app).0;
+    next["states"]["ollama"] = crew::local_state().await.into();
+    serde_json::json!({ "on": ai_share_on(&app), "next": next })
 }
 
 /// One AI's lights for the window.
@@ -520,19 +531,10 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
                 .map(|l| (l.outbox.iter().take(100).cloned().collect::<Vec<_>>(), l.uses_at))
         })
         .unwrap_or_default();
-    let mut uses: Vec<serde_json::Value> = audit_file(app)
-        .map(|f| keyhand::audit_read(&f, 300))
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|r| r.at > since && !links::is_person(&r.agent))
-        .take(100)
-        .map(|r| {
-            serde_json::json!({ "at": r.at, "agent": links::agent_id(&r.agent), "action": r.action.chars().take(40).collect::<String>(),
-                "outcome": r.outcome.chars().take(20).collect::<String>(), "mission": r.mission.chars().take(80).collect::<String>() })
-        })
-        .collect();
-    uses.reverse();
-    let newest = uses.iter().filter_map(|u| u["at"].as_u64()).max().unwrap_or(since);
+    let rows = audit_file(app)
+        .map(|f| keyhand::audit_read(&f, usize::MAX))
+        .unwrap_or_default();
+    let (uses, newest) = access_batch(rows, since);
     let missions: Vec<serde_json::Value> = lights
         .as_ref()
         .map(|l| {
@@ -551,12 +553,76 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
                 .collect()
         })
         .unwrap_or_default();
+    let states: serde_json::Map<String, serde_json::Value> = lights
+        .iter()
+        .flat_map(|l| l.agents.iter())
+        .map(|a| {
+            let state = match a.setup {
+                "on" if a.live > 0 => "active",
+                "on" => "idle",
+                "bad" => "repair",
+                _ => "off",
+            };
+            (a.id.to_string(), state.into())
+        })
+        .collect();
+    let grants = app.state::<KeyGate>().lock().ok().map(|g| {
+        g.grants()
+            .into_iter()
+            .map(|r| serde_json::json!({"agent":links::agent_id(&r.agent),"action":r.action,"remaining":r.remaining}))
+            .collect::<Vec<_>>()
+    });
+    let baseline = commands::access::report(app);
     let n = events.len();
     (
-        serde_json::json!({ "agents": agents, "missions": missions, "events": events, "uses": uses }),
+        serde_json::json!({ "agents": agents, "states":states, "missions": missions, "events": events, "uses": uses, "grants":grants,"baseline":baseline }),
         n,
         newest,
     )
+}
+
+/// The high bit distinguishes an append-only record cursor from old second-based checkpoints.
+const RECORD: u64 = 1 << 63;
+/// Take the oldest unsent rows first. Preserve distinct decisions made in one second across retries.
+fn access_batch(rows: Vec<keyhand::Row>, since: u64) -> (Vec<serde_json::Value>, u64) {
+    let mut batch = vec![];
+    let mut cursor = since;
+    for (i, r) in rows.into_iter().rev().enumerate() {
+        let position = RECORD + i as u64 + 1;
+        if position <= since {
+            continue;
+        }
+        cursor = position;
+        if (since < RECORD && r.at < since) || links::is_person(&r.agent) {
+            continue;
+        }
+        batch.push(serde_json::json!({"at":r.at,"part":i%1000000,"agent":links::agent_id(&r.agent),"action":r.action.chars().take(40).collect::<String>(),"outcome":r.outcome.chars().take(20).collect::<String>(),"mission":r.mission.chars().take(80).collect::<String>()}));
+        if batch.len() == 100 {
+            break;
+        }
+    }
+    (batch, cursor)
+}
+
+/// A burst in one second survives paging and synchronization.
+#[test]
+fn access_batches_do_not_skip_same_second_or_overflow() {
+    let rows: Vec<_> = (0..203)
+        .map(|_| keyhand::Row {
+            at: 1,
+            agent: "codex".into(),
+            action: "report_run".into(),
+            outcome: "asked".into(),
+            detail: "PRIVATE".into(),
+            mission: String::new(),
+        })
+        .collect();
+    let (a, next) = access_batch(rows.clone(), 0);
+    let (b, last) = access_batch(rows.clone(), next);
+    let (c, _) = access_batch(rows, last);
+    assert_eq!((a.len(), b.len(), c.len()), (100, 100, 3));
+    assert_ne!(a[0], b[0]);
+    assert!(!a[0].to_string().contains("PRIVATE"));
 }
 
 /// After the web Admin took a report: drops the events it held and remembers the newest request sent.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-access-scan"
+description = "Enables the access_scan command without any pre-configured scope."
+commands.allow = ["access_scan"]
+
+[[permission]]
+identifier = "deny-access-scan"
+description = "Denies the access_scan command without any pre-configured scope."
+commands.deny = ["access_scan"]

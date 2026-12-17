@@ -1312,7 +1312,9 @@
     VIEWS,
     botStatus,
     botSum,
-    current,
+    get current() {
+      return current;
+    },
     drawSteps,
     go,
     home,

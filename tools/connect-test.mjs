@@ -97,6 +97,7 @@ function standIn() {
           else T.picked = a.agent;
           return;
         }
+        if (c === 'ollama_status') return 'empty';
         if (c === 'agent_lights') {
           if (!T.lights) throw 'no lights yet';
           return T.lights;
@@ -246,6 +247,11 @@ const CASES = [
       await p.waitForTimeout(300);
       want(await p.locator('#mi-next').isVisible(), 'next action missing');
       if (!(await p.locator('#mi-next').isVisible())) return;
+      want((await p.innerText('#mi-next')).includes('Resume Mission'), 'missing resume card');
+      want((await p.innerText('#mi-next')).includes('123abc'), 'missing current revision');
+      want(await p.isVisible('#crew-intro'), 'missing first-visit switch');
+      await p.locator('#crew-intro-dismiss').evaluate((b) => b.click());
+      want(!(await p.isVisible('#crew-intro')), 'crew prompt did not dismiss');
       await p.locator('#mi-next-go').evaluate((b) => b.click());
       want(await p.evaluate(() => document.activeElement.id === 'mi-purpose-in'), 'purpose not focused');
       await p.locator('#mi-next-ask').evaluate((b) => b.click());
@@ -304,6 +310,7 @@ const CASES = [
         await p.getByRole('button', { name: 'Use default', exact: true }).click({ timeout: 3000 });
         await p.waitForFunction(() => !window.__T.picked);
         want((await p.locator('#crew-roles').innerText()).includes('Auto-assigned'), 'automatic label missing');
+        want((await p.innerText('#crew-roles')).includes('Why this AI?'), 'missing assignment reason');
       }
       await p.evaluate(() => {
         const item = window.Crew.runBox({ id: 't0123456789ab', title: '/build fix search', status: 'new' });
@@ -485,6 +492,26 @@ const CASES = [
         dots['Claude Code (desktop Code tab or terminal)'] === 'on',
         'Claude Code is not green on its row: ' + JSON.stringify(dots),
       );
+      const states = await p.evaluate(() =>
+        [...document.querySelectorAll('#sec-agents .agent')].map((r) => [
+          r.querySelector('strong').textContent,
+          r.querySelector('button').previousElementSibling?.textContent,
+        ]),
+      );
+      want(
+        states.some(([id, s]) => id === 'Codex' && s === 'Connected (not active)'),
+        'Missing idle status before Disconnect',
+      );
+      want(
+        states.some(([id, s]) => id.startsWith('Claude Code') && s === 'Connected (active)'),
+        'Missing active status before Disconnect',
+      );
+      want(
+        (await p.locator('#ollama-state').textContent({ timeout: 1200 })) === 'Connected (not active)',
+        'Ollama service with no model must be idle',
+      );
+      const idle = p.locator('#sec-agents [data-agent="codex"]');
+      want((await idle.innerText()).includes('Fix connection'), 'no connection guidance');
       want(dots['Codex'] === 'wait', 'Codex (set up, closed) is not yellow: ' + JSON.stringify(dots));
       await p.evaluate(() => {
         window.__T.lights = Object.assign({}, window.__T.lights, {
