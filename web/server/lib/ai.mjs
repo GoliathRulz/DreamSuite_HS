@@ -187,8 +187,19 @@ export function sessions(rows, from, end) {
     startsLost: 0,
     carryDrops: 0,
   };
-  for (const r of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
     const t = r.t;
+    // SQL sorts closed before connected on a tie. With no earlier live session the pair was a quick visit.
+    // If already connected, keep the order: the first client closed and a replacement is still running.
+    if (open === null && r.event === 'closed' && rows[i + 1]?.t === t && rows[i + 1].event === 'connected') {
+      if (t >= from) {
+        out.starts++;
+        out.closed++;
+      }
+      i++;
+      continue;
+    }
     if (r.event === 'connected' || r.event === 'back') {
       if (r.event === 'back' && lostAt !== null) {
         out.recovered++;
