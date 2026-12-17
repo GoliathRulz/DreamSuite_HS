@@ -739,9 +739,13 @@ pub(crate) async fn self_patch(app: &tauri::AppHandle, at_start: bool) {
     match updates::check(&have, &deferred).await {
         Ok(items) => {
             let items = with_tools(items).await;
-            if let Ok(mut l) = app.state::<UpdatesState>().lock() {
-                *l = items.clone();
-            }
+            let items = match app.state::<UpdatesState>().lock() {
+                Ok(mut l) => {
+                    *l = updates::merge(&l, items);
+                    l.clone()
+                }
+                Err(_) => items,
+            };
             for i in items
                 .iter()
                 .filter(|i| i.newer && !i.deferred && i.error.is_none() && i.action == "install")
@@ -997,9 +1001,13 @@ pub(crate) async fn update_before_setup(
     match updates::check(&have, &std::collections::BTreeMap::new()).await {
         Ok(items) => {
             let items = with_tools(items).await;
-            if let Ok(mut l) = app.state::<UpdatesState>().lock() {
-                *l = items.clone();
-            }
+            let items = match app.state::<UpdatesState>().lock() {
+                Ok(mut l) => {
+                    *l = updates::merge(&l, items);
+                    l.clone()
+                }
+                Err(_) => items,
+            };
             for i in items
                 .iter()
                 .filter(|i| i.newer && i.error.is_none() && i.action == "install")

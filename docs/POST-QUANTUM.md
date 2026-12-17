@@ -46,7 +46,9 @@ asks, with sources):
 Every level sits above a floor nobody can go below: no unencrypted links to other machines, nothing older than TLS 1.2,
 no RC4, DES, 3DES or NULL suites, no MD5 or SHA-1 for signatures, passwords or keys, and certificate checks always on.
 A part of the Mission that cannot reach its level (an old database, a partner's server) gets a step-down of its own in
-`crypto.config.json`, with the reason written down. Picking a level adds the `check:crypto` suite, which reads the
+`crypto.config.json`, with the reason written down. A level is applied with **Apply this level**; a lower one first says
+what it gives up and takes the 2FA Auth Code, and each change is written to the security record (Security, Agent keys).
+A level the kit does not know shows as an error, never as Post-quantum. Applying a level adds the `check:crypto` suite, which reads the
 Mission's code and settings (it runs nothing and connects nowhere). **Check my server** opens TLS handshakes to the
 host typed and says which versions it takes, whether it offers X25519MLKEM768 and who issued the certificate, so a
 company proxy that inspects traffic shows itself.

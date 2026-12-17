@@ -311,6 +311,13 @@ export async function adminSelftest(check, temp) {
     check('  and writes a starting config when there is none, done after', r.status === 200 && /serve: "\.\/public"/.test(dconf) && /name: "Acme"/.test(dconf) && steps(target).find((s) => s.id === 'devices').state === 'done' && (await scall('/api/devices', {})).json.done.length === 0);
     st = steps(target);
     check('the steps read back from the repository', ['install', 'project', 'tiles', 'runner', 'ai', 'devices'].every((id) => st.find((s) => s.id === id).state === 'done') && st.find((s) => s.id === 'owner').state === 'todo');
+    const lost = path.join(target, 'harness', 'bin', 'version.mjs');
+    const keep = fs.readFileSync(lost);
+    fs.rmSync(lost);
+    const inst = steps(target).find((s) => s.id === 'install');
+    check('a kit file lost from harness/ leaves the install to do, and names it', inst.state === 'todo' && /1 kit file is missing \(first: bin\/version\.mjs\)/.test(inst.detail));
+    fs.writeFileSync(lost, keep);
+    check('  and putting it back makes it done again', steps(target).find((s) => s.id === 'install').state === 'done');
     for (let i = 0; i < 9; i++) await scall('/api/open', { code: 'wrong' + i });
     check('10 wrong codes stop it', /10 wrong codes/.test(stopped));
   } finally {

@@ -40,7 +40,7 @@ import { readChangelog, compareVersions, kitVersion, changesBetween } from './bi
 import { checkConfig } from './bin/config.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const OWNED = ['adaptive', 'section508', 'crypto', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
+export const OWNED = ['adaptive', 'section508', 'crypto', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
 const SCRIPTS = {
   'harness:check': 'node harness/bin/precheck.mjs',
   'harness:console': 'node harness/console/server.mjs',

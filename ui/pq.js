@@ -2,8 +2,8 @@
 // first and whether this PC is linked to a web Admin (its calls then carry the ML-DSA signature too); sets the
 // Mission on board's encryption level (Post-quantum unless picked otherwise), scans its code and settings against it,
 // and checks a live server: the linked Admin's host unless another is typed.
-// Flow: the tab opening -> pq_status + crypto_state; a level -> crypto_set; Scan -> crypto_scan; Check it ->
-// crypto_server (post_quantum_check when the kit's check cannot run).
+// Flow: the tab opening -> pq_status + crypto_state; a level -> Apply (a lower one with the code) -> crypto_set;
+// Scan -> crypto_scan; Check it -> crypto_server (post_quantum_check, said to be partial, when the kit's cannot run).
 // Works with: src-tauri/src/commands/pq.rs, commands/crypto.rs, src-tauri/src/pqtls.rs, ui/index.html (#sec-p-pq),
 // docs/POST-QUANTUM.md, kit crypto/LEVELS.md.
 (function () {
@@ -31,7 +31,9 @@
       $('cr-state').textContent =
         s && s.reason === 'config-broken'
           ? 'crypto.config.json in this Mission cannot be read: fix or remove it.'
-          : 'Board a Mission to set its level.';
+          : s && s.reason === 'level-unknown'
+            ? 'crypto.config.json asks for a level DreamSuite does not know: pick Post-quantum, Modern or Compatible and press Apply.'
+            : 'Board a Mission to set its level.';
       steps.hidden = true;
       return;
     }
@@ -39,7 +41,7 @@
     document.querySelectorAll('input[name="cr-level"]').forEach((r) => (r.checked = r.value === s.level));
     let text = NAMES[s.level] + (s.from === 'default' ? ' (the default)' : '') + '.';
     if (!s.installed) text += ' This Mission has an older kit: update its harness to check it.';
-    else text += s.on ? ' Checked with every run.' : ' Not checked yet: pick a level to add the check.';
+    else text += s.on ? ' Checked with every run.' : ' Not checked yet: pick a level and press Apply to add the check.';
     $('cr-state').textContent = text;
     for (const d of s.stepDowns || [])
       line(steps, d.path + ' steps down to ' + (NAMES[d.level] || d.level) + ': ' + d.reason);
@@ -63,19 +65,56 @@
     }
   }
 
-  // Sets the level the person picked and shows what changed.
-  async function pick(ev) {
-    const v = ev.target.value;
+  // How strong each level is, and what a step down gives up, in plain words.
+  const RANK = { compatible: 1, modern: 2, pq: 3 };
+  const LOSS = {
+    modern: 'Modern drops the requirement for post-quantum key exchange: traffic recorded today could be read later.',
+    compatible:
+      'Compatible allows TLS 1.2, so older and weaker connections are accepted, and post-quantum is not required.',
+  };
+
+  // The level the person has picked in the group, not yet applied.
+  function picked() {
+    const r = document.querySelector('input[name="cr-level"]:checked');
+    return r ? r.value : level;
+  }
+
+  // Shows Apply for a new pick; a lower level also shows what is lost and asks for the 2FA Auth Code.
+  function preview() {
+    const v = picked();
+    const lower = (RANK[v] || 0) < (RANK[level] || 3);
+    $('cr-apply').hidden = v === level;
+    $('cr-loss').textContent = lower ? LOSS[v] + ' Lowering it takes your 2FA Auth Code.' : '';
+    $('cr-loss').hidden = !lower;
+    $('cr-code-l').hidden = !lower;
+    $('cr-code').value = '';
+  }
+
+  // Puts the group back on the level the Mission has.
+  function undo() {
+    document.querySelectorAll('input[name="cr-level"]').forEach((r) => (r.checked = r.value === level));
+    preview();
+  }
+
+  // Applies the picked level (with the code when it is lower) and shows what changed.
+  async function apply() {
+    const v = picked();
+    const b = $('cr-go');
+    b.disabled = true;
     try {
-      const r = await invoke('crypto_set', { level: v });
+      const code = $('cr-code-l').hidden ? null : $('cr-code').value.trim();
+      const r = await invoke('crypto_set', { level: v, code });
       if (r.ok === false) {
         $('cr-state').textContent =
           r.reason === 'install-first' ? 'Set up this Mission first: its harness is not installed.' : String(r.reason);
         return;
       }
       drawState(await invoke('crypto_state'));
+      preview();
     } catch (err) {
       $('cr-state').textContent = String(err);
+    } finally {
+      b.disabled = false;
     }
   }
 
@@ -142,7 +181,9 @@
   function wire() {
     if (!invoke || !$('sec-p-pq')) return;
     $('sec-t-pq').addEventListener('click', load);
-    $('cr-levels').addEventListener('change', pick);
+    $('cr-levels').addEventListener('change', preview);
+    $('cr-go').addEventListener('click', apply);
+    $('cr-undo').addEventListener('click', undo);
     $('cr-scan').addEventListener('click', scan);
     $('pq-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -155,14 +196,16 @@
       } catch {
         try {
           const f = await invoke('post_quantum_check', { host });
-          $('pq-msg').textContent = f.hybrid
-            ? f.host + ' agreed to ' + f.group + ' (hybrid post-quantum) over ' + f.tls + '.'
-            : f.host +
-              ' agreed to ' +
-              f.group +
-              ' over ' +
-              f.tls +
-              ': it does not offer post-quantum key exchange yet.';
+          $('pq-msg').textContent =
+            'The full check could not run, so this is only a partial answer: ' +
+            (f.hybrid
+              ? f.host + ' agreed to ' + f.group + ' (hybrid post-quantum) over ' + f.tls + '.'
+              : f.host +
+                ' agreed to ' +
+                f.group +
+                ' over ' +
+                f.tls +
+                ': it does not offer post-quantum key exchange yet.');
         } catch (err2) {
           $('pq-msg').textContent = String(err2);
         }

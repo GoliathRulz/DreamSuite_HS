@@ -7,6 +7,22 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.28.1, 2026-12-16
+
+Files: sha256 c2557707ef22d00f3ad4d3ec47a4cda09881ad743c78b2b484bccaa735ae7ad4
+
+What changed:
+- `crypto/crypto-scan.mjs`: the broken-cipher rule reads case, so the word `export` in code is no longer an EXPORT
+  cipher (a DreamSuite scan fell from 404 findings to 19); an EXPORT, `EXP-`, RC4 or DES cipher string still blocks.
+  A flag given where the folder goes prints the usage line instead of failing.
+- `crypto/crypto-switch.mjs`: `state` answers `level-unknown` for a level the kit does not know, never Post-quantum.
+- `start.mjs`: the Install the kit step is done only when every kit file is in `harness/`, not just the same version;
+  a lost file leaves it to do and names the first one missing (installing again puts it back).
+- The selftest holds all three.
+
+By hand:
+- Nothing.
+
 ## 2.28.0, 2026-12-16
 
 Files: sha256 592ee54c0d6aeabd225f3b623b96b44ef8b29e1864b1fc6963c306c080bd6dda

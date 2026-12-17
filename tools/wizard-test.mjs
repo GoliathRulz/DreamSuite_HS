@@ -43,7 +43,13 @@ async function serve(route) {
 function standIn(opts) {
   localStorage.setItem('ds.tour.done', '1');
   const ids = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof', 'owner', 'github', 'ai'];
-  window.__steps = ids.map((id) => ({ id, state: 'todo', title: id }));
+  window.__steps = ids.map((id) => ({
+    id,
+    state: (opts.done || []).includes(id) ? 'done' : 'todo',
+    title: id,
+    detail: (opts.detail || {})[id] || '',
+  }));
+  if (opts.finished) localStorage.setItem('ds.setupDone:C:\\DreamSuite', '1');
   const S = (window.__S = { repo: null, key: false, newKey: false, pushed: false, cc: 'off', calls: [] });
   const st = (id) => window.__steps.find((x) => x.id === id);
   window.__TAURI__ = {
@@ -248,6 +254,37 @@ async function walk(browser, name, opts) {
   return faults;
 }
 
+// Opening the app on a workspace that has been set up before: the wizard must stay closed and the studio open. A
+// control case (same steps, never finished) must still get the wizard, so the check cannot pass by never opening it.
+async function comeBack(browser, name, opts, wantWizard) {
+  const faults = [];
+  const p = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.route(ORIGIN + '/**', serve);
+  await p.addInitScript(standIn, opts);
+  await p.goto(ORIGIN + '/index.html');
+  await p.waitForTimeout(2500);
+  // An unfinished workspace first gets the update-before-setup box; skip it as a person would.
+  const skip = p.locator('dialog.preup[open] button', { hasText: 'Skip for now' });
+  if (await skip.count()) {
+    await skip.first().click();
+    await p.waitForTimeout(2500);
+  }
+  const seen = await p.evaluate(() => ({
+    wizard: !!document.getElementById('wiz-dlg')?.open,
+    pending: document.body.classList.contains('setup-pending'),
+    update: [...document.querySelectorAll('#steps button')].some((b) => b.textContent === 'Update the kit'),
+  }));
+  if (seen.wizard !== wantWizard)
+    faults.push(name + ': the setup wizard ' + (wantWizard ? 'did not open' : 'opened and covered the app'));
+  if (!wantWizard && seen.pending) faults.push(name + ': the app still treats setup as unfinished');
+  if (opts.wantUpdate && !seen.update) faults.push(name + ': the old kit step has no Update the kit button');
+  for (const e of errs) faults.push(name + ': script error: ' + e);
+  await p.close();
+  return faults;
+}
+
 // Runs every walk and reports.
 async function main() {
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
@@ -276,6 +313,23 @@ async function main() {
     faults = faults.concat(
       await walk(browser, 'key GitHub no longer takes', { label: true, pushFails: 'GitHub answered 401' }),
     );
+    const allButOwner = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof', 'github', 'ai'];
+    faults = faults.concat(
+      await comeBack(
+        browser,
+        'older kit after setup',
+        {
+          done: allButOwner.filter((x) => x !== 'install').concat('owner'),
+          detail: { install: 'harness/ holds 2.16.0; this app carries 2.17.1' },
+          wantUpdate: true,
+        },
+        false,
+      ),
+    );
+    faults = faults.concat(
+      await comeBack(browser, 'finished before, one step open now', { done: allButOwner, finished: true }, false),
+    );
+    faults = faults.concat(await comeBack(browser, 'never finished (control)', { done: allButOwner }, true));
   } finally {
     await browser.close();
   }
@@ -286,7 +340,8 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    'wizard test: 5 walks from Set up your project to You are all set, including 3 refused keys, all through (' +
+    'wizard test: 5 walks from Set up your project to You are all set, including 3 refused keys, and 3 returns to a' +
+      ' set-up workspace (old kit, finished before, control), all through (' +
       secs +
       ' s)',
   );

@@ -1243,6 +1243,10 @@ button.linkish {
   display: grid;
   gap: 10px;
 }
+.auto.auto--ping {
+  outline: 3px solid var(--gold, #f5c542);
+  outline-offset: 4px;
+}
 .auto h3 {
   margin: 0;
   color: var(--ink);
@@ -1350,5 +1354,17 @@ button.linkish {
   color: var(--bad);
 }
 .cr-found .warn {
+  color: var(--warn);
+}
+.cr-apply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.cr-apply .warn {
+  flex-basis: 100%;
+  margin: 0;
   color: var(--warn);
 }

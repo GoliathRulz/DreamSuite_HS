@@ -21,8 +21,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { plan, upgradeInfo } from './install.mjs';
-import { kitVersion } from './bin/version.mjs';
+import { plan, upgradeInfo, OWNED } from './install.mjs';
+import { kitVersion, kitFiles } from './bin/version.mjs';
 import { KIT_TILES, cleanSite } from './admin/tiles.mjs';
 import { readRoles, cleanRoles, providerFor, AI_ROLES, PROVIDERS, DEFAULT_KEY_ENV, FILE as AI_FILE } from './ai/roles.mjs';
 
@@ -80,6 +80,12 @@ export function devicesConfig(name, ui) {
     '};', ''].join('\n');
 }
 
+/** The kit's own files that the installer puts in harness/ and that are not there now, as relative paths. */
+export function missingKitFiles(target) {
+  const dest = path.join(target, 'harness');
+  return kitFiles(KIT).filter((r) => OWNED.includes(r.split('/')[0]) && !fs.existsSync(path.join(dest, r)));
+}
+
 /**
  * Every step and where it stands, read fresh from the repository: [{ id, title, state, detail }], state one of done,
  * todo or later (a part that arrives in a later kit version; it never blocks the steps after it).
@@ -94,8 +100,14 @@ export function steps(target) {
     'Node ' + process.versions.node + (major >= 20 ? '' : ' (needs 20 or later)') + ', git ' + (git ? 'found' : 'not found') + ', ' + (repo ? 'a git repository at ' + target : target + ' is not the top of a git repository'));
   const kit = kitVersion(KIT);
   const installed = fs.existsSync(path.join(target, 'harness')) ? kitVersion(path.join(target, 'harness')) : null;
-  add('install', 'Install the kit', installed && kit && installed.version === kit.version ? 'done' : 'todo',
-    installed ? 'harness/ holds ' + installed.version + (kit && installed.version !== kit.version ? '; this kit is ' + kit.version : '') : 'not installed yet', { kit: kit ? kit.version : null });
+  // The same version is not enough: a kit file deleted or lost from harness/ also leaves this step to do (installing
+  // again puts it back).
+  const same = !!(installed && kit && installed.version === kit.version);
+  const missing = same ? missingKitFiles(target) : [];
+  add('install', 'Install the kit', same && !missing.length ? 'done' : 'todo',
+    installed ? 'harness/ holds ' + installed.version + (kit && installed.version !== kit.version ? '; this kit is ' + kit.version : '') +
+      (missing.length ? '; ' + missing.length + (missing.length === 1 ? ' kit file is' : ' kit files are') + ' missing (first: ' + missing[0] + '); install again to put ' + (missing.length === 1 ? 'it' : 'them') + ' back' : '') : 'not installed yet',
+    { kit: kit ? kit.version : null });
   const cfg = readJson(path.join(target, 'harness.config.json')) || {};
   const choices = readJson(choicesFile(target)) || {};
   add('project', 'Your project', cfg.project && choices.project ? 'done' : 'todo', cfg.project ? 'name "' + cfg.project + '", branch ' + (cfg.defaultBranch || 'main') + (Array.isArray(cfg.refuseOnEnv) && cfg.refuseOnEnv.length ? ', production marker ' + cfg.refuseOnEnv.join(', ') : ', no production marker yet') : 'not named yet',

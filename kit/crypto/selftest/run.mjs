@@ -86,8 +86,24 @@ try {
   const st = state(proj);
   expect('the switch adds the script and the suite', st.on && st.script && st.level === 'modern');
   expect('setting the same level again changes nothing', setLevel(proj, 'modern').done.length === 0);
+  writeFileSync(join(proj, 'crypto.config.json'), JSON.stringify({ level: 'gov' }));
+  expect('a level the kit does not know is an error, not Post-quantum', state(proj).reason === 'level-unknown');
 } finally {
   rmSync(proj, { recursive: true, force: true });
+}
+const words = mkdtempSync(join(tmpdir(), 'crypto-selftest-'));
+try {
+  mkdirSync(join(words, 'src'));
+  writeFileSync(
+    join(words, 'src', 'plain.mjs'),
+    "export function go() {}\nexport const NULLABLE = null;\nconst sql = 'id INT NOT NULL';\nexport default go;\n",
+  );
+  writeFileSync(join(words, 'src', 'weak.conf'), 'ssl_ciphers EXPORT:RC4:aNULL;\n');
+  const r = scan(words);
+  expect('the word export and SQL NULL in code are not broken ciphers', ids(r, 'src/plain.mjs').length === 0);
+  expect('an EXPORT cipher string still blocks', ids(r, 'src/weak.conf', 'block').includes('F3-broken-cipher'));
+} finally {
+  rmSync(words, { recursive: true, force: true });
 }
 console.log(fails.length ? `crypto selftest: ${fails.length} case(s) failed` : 'crypto selftest: every case holds');
 process.exit(fails.length ? 1 : 0);

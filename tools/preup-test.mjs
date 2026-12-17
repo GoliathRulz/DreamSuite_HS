@@ -205,6 +205,82 @@ const CASES = [
   ],
 ];
 
+// The Updates card on Home after the app installed an update by itself: it must check again and stop offering the
+// version that is now in, instead of keeping the old offer (whose Install now would then fail as already up to date).
+function cardStandIn() {
+  localStorage.setItem('ds.tour.done', '1');
+  const ids = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof', 'owner', 'github', 'ai'];
+  const steps = ids.map((id) => ({ id, state: 'done', title: id }));
+  const T = (window.__T = { handlers: [], checks: 0, installed: '1.19.0' });
+  const item = () => ({
+    id: 'rules',
+    name: 'Rules package',
+    installed: T.installed,
+    latest: '1.24.1',
+    newer: T.installed !== '1.24.1',
+    deferred: false,
+    error: null,
+    required: false,
+    why: null,
+    action: 'install',
+    source: 'the release page',
+  });
+  window.__TAURI__ = {
+    event: {
+      listen: (name, fn) => {
+        if (name === 'update-progress') T.handlers.push(fn);
+        return Promise.resolve(() => {});
+      },
+      emit: () => Promise.resolve(),
+    },
+    window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
+    core: {
+      invoke: async (c) => {
+        if (c === 'engine_status') return { running: true, workspace: 'C:\\DreamSuite', steps, kit: '2.24.0' };
+        if (c === 'vault_status') return { exists: true, open: true, names: [] };
+        if (c === 'optional_view' || c === 'first_run') return { asked: true };
+        if (c === 'updates_check') {
+          T.checks += 1;
+          return [item()];
+        }
+        throw 'not mocked ' + c;
+      },
+    },
+  };
+  window.__send = (p) => T.handlers.forEach((h) => h({ payload: Object.assign({ done: false, error: null }, p) }));
+}
+
+// Opens Home with a rules update on offer, lets the app install it by itself, and checks the card follows.
+async function cardRefresh(browser) {
+  const name = 'the Updates card after an install the app did by itself';
+  const faults = [];
+  const p = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.route(ORIGIN + '/**', serve);
+  await p.addInitScript(cardStandIn);
+  await p.goto(ORIGIN + '/index.html');
+  const offer = () => p.evaluate(() => /Rules package 1\.24\.1/.test(document.getElementById('upd-list')?.textContent));
+  try {
+    await p.waitForFunction(() => window.__T.checks > 0, null, { timeout: 15000 });
+    await p.waitForTimeout(500);
+    if (!(await offer())) faults.push(name + ': the card never offered 1.24.1 to begin with');
+    const before = await p.evaluate(() => window.__T.checks);
+    await p.evaluate(() => {
+      window.__T.installed = '1.24.1';
+      window.__send({ id: 'rules', step: 'Installed', pct: 100, done: true });
+    });
+    await p.waitForTimeout(3000);
+    if ((await p.evaluate(() => window.__T.checks)) <= before) faults.push(name + ': the card did not check again');
+    if (await offer()) faults.push(name + ': the card still offers 1.24.1 after it was installed');
+  } catch (e) {
+    faults.push(name + ': ' + (e.message || e));
+  }
+  for (const e of errs) faults.push(name + ': script error: ' + e);
+  await p.close();
+  return faults;
+}
+
 // Runs every case and reports.
 async function main() {
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
@@ -213,6 +289,7 @@ async function main() {
   let faults = [];
   try {
     for (const [name, body] of CASES) faults = faults.concat(await run(browser, name, body));
+    faults = faults.concat(await cardRefresh(browser));
   } finally {
     await browser.close();
   }
@@ -223,7 +300,11 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    'update window test: ' + CASES.length + ' cases, every step, the bar, Skip and the end words (' + s + ' s)',
+    'update window test: ' +
+      CASES.length +
+      ' cases, every step, the bar, Skip and the end words, and the Updates card after a self-install (' +
+      s +
+      ' s)',
   );
 }
 

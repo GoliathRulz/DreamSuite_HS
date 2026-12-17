@@ -45,6 +45,8 @@ export function state(target) {
   const file = join(target, 'crypto.config.json');
   const c = existsSync(file) ? readJson(file) : null;
   if (existsSync(file) && !c) return { ok: false, reason: 'config-broken' };
+  // A level the kit does not know is an error, never quietly read as Post-quantum (the scan refuses it too).
+  if (c && c.level !== undefined && !LEVELS.includes(c.level)) return { ok: false, reason: 'level-unknown' };
   return {
     ok: true,
     installed: existsSync(join(target, 'harness', 'crypto', 'crypto-scan.mjs')),

@@ -52,6 +52,9 @@
       if (p.done) {
         m.removeAttribute('data-unknown');
         if (!p.error) m.firstChild.style.width = '100%';
+        // An install that finished by itself (the self-patch or the update before setup) redraws the card, so it
+        // never offers a version that is already in.
+        if (!p.error && !row.mine) setTimeout(loadUpdates, 1500);
       }
     });
   }
@@ -205,6 +208,7 @@
           go.disabled = true;
           later.disabled = true;
           bar.hidden = false;
+          if (updRows[i.id]) updRows[i.id].mine = true;
           state.textContent = 'Starting';
           state.dataset.kind = 'busy';
           try {

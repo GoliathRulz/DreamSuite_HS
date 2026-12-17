@@ -25,10 +25,58 @@ pub(crate) async fn crypto_state(app: tauri::AppHandle) -> Result<serde_json::Va
     crypto_do(app, "state", String::new()).await
 }
 
+/// How strong a level is: higher is stronger. An unknown level has none, so it is refused.
+pub(crate) fn rank(level: &str) -> Option<u8> {
+    match level {
+        "compatible" => Some(1),
+        "modern" => Some(2),
+        "pq" => Some(3),
+        _ => None,
+    }
+}
+
+/// Whether moving from one level to another lowers it, so it needs the 2FA Auth Code. A level that cannot be read
+/// counts as the strongest, so any change from it asks for the code.
+pub(crate) fn lowers(from: Option<&str>, to: &str) -> Result<bool, String> {
+    let to_rank = rank(to).ok_or("Pick Post-quantum, Modern or Compatible.")?;
+    Ok(to_rank < from.and_then(rank).unwrap_or(3))
+}
+
 /// Sets the Mission's level (pq, modern or compatible); its step-downs are kept and the check joins its suites.
+/// Lowering it takes the 2FA Auth Code; every change goes in the security record.
 #[tauri::command]
-pub(crate) async fn crypto_set(app: tauri::AppHandle, level: String) -> Result<serde_json::Value, String> {
-    crypto_do(app, "level", level).await
+pub(crate) async fn crypto_set(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    v: tauri::State<'_, VaultState>,
+    level: String,
+    code: Option<String>,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let now = crypto_do(app.clone(), "state", String::new()).await?;
+    let from = now.get("level").and_then(|l| l.as_str()).map(str::to_string);
+    let from = if now.get("ok").and_then(|o| o.as_bool()) == Some(false) {
+        None
+    } else {
+        from
+    };
+    if lowers(from.as_deref(), &level)? {
+        let code = code.unwrap_or_default();
+        if code.trim().is_empty() {
+            return Err("Lowering the encryption level takes your 2FA Auth Code.".into());
+        }
+        vault_job(v, move |v| v.step_up_as(&code, "crypto_lower")).await?;
+    }
+    let r = crypto_do(app.clone(), "level", level.clone()).await?;
+    let ok = r.get("ok").and_then(|o| o.as_bool()) != Some(false);
+    key_log(
+        &app,
+        "you",
+        "encryption_level",
+        if ok { "done" } else { "refused" },
+        &format!("{} to {}", from.as_deref().unwrap_or("unknown"), level),
+    );
+    Ok(r)
 }
 
 /// Scans the Mission's code and settings against its level: findings, waivers and the platform's limits.
@@ -54,4 +102,21 @@ pub(crate) async fn crypto_server(
     })
     .await
     .map_err(|e| format!("the server check stopped: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lowering_a_level_asks_for_the_code_and_raising_it_does_not() {
+        assert_eq!(lowers(Some("pq"), "modern"), Ok(true));
+        assert_eq!(lowers(Some("modern"), "compatible"), Ok(true));
+        assert_eq!(lowers(Some("compatible"), "pq"), Ok(false));
+        assert_eq!(lowers(Some("modern"), "modern"), Ok(false));
+        // A level that cannot be read counts as the strongest.
+        assert_eq!(lowers(None, "modern"), Ok(true));
+        assert_eq!(lowers(Some("gov"), "compatible"), Ok(true));
+        assert!(lowers(Some("pq"), "weak").is_err());
+    }
 }

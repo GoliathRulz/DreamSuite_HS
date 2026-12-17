@@ -528,6 +528,13 @@
     $('sk-done').hidden = !k.pubkey;
     $('sk-pub').textContent = k.pubkey || '';
     $('sk-pq').hidden = !k.pq_pubkey;
+    // A Mission with a working key only adds the post-quantum one: no new password is needed.
+    const addPq = !!k.pubkey && !k.pq_pubkey;
+    for (const id of ['sk-pw', 'sk-pw2']) {
+      $(id).required = !addPq;
+      $(id).closest('label').hidden = addPq;
+    }
+    $('sk-go').textContent = addPq ? 'Add the post-quantum key to GitHub' : 'Make the key and add it to GitHub';
   }
   // Hooks up the signing key section of the Publish card.
   function wireSigning() {
@@ -684,8 +691,8 @@
           .pop()
           .replace(/ is not the top of a git repository$/, ''),
       )
-        ? 'Node and git are ready. Your project needs a folder of its own with git: Set it up makes one, named after your project, inside projects.'
-        : 'Node and git are ready. Your project folder is not a git repository yet: Set it up makes it one for you.';
+        ? 'Node and git are ready. Your project needs a folder of its own with git: Set up my project makes one, named after your project, inside projects.'
+        : 'Node and git are ready. Your project folder is not a git repository yet: Set up my project makes it one for you.';
     }
     return t;
   }
@@ -732,12 +739,19 @@
             const go = document.createElement('button');
             go.type = 'button';
             go.className = 'step-go';
-            go.textContent = 'Do it for me';
+            // An installed kit older than this app's is an update: the same form installs it.
+            const update = s.id === 'install' && /^harness\/ holds /.test(s.detail || '');
+            go.textContent = update ? 'Update the kit' : 'Do it for me';
             go.addEventListener('click', () => {
               const f = $('auto');
+              f.hidden = false;
               f.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+              // The code box is the one thing left to type: it gets the cursor (the answers are filled in already).
               const v = $('a-vault-note');
-              (v && !v.hidden ? $('a-vault') : $('a-project')).focus({ preventScroll: true });
+              (v && !v.hidden ? $('a-vault') : $('a-code')).focus({ preventScroll: true });
+              f.classList.remove('auto--ping');
+              void f.offsetWidth;
+              f.classList.add('auto--ping');
             });
             body.append(go);
           } else if (HOWTO[s.id]) {
@@ -753,7 +767,7 @@
             });
             const note = document.createElement('p');
             note.className = 'hint';
-            note.textContent = 'The app takes this step on later in Phase 1. Press Check again when you have done it.';
+            note.textContent = 'Press Check again when you have done it.';
             how.append(sm, ol, note);
             body.append(how);
           }

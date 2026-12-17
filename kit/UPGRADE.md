@@ -4,6 +4,11 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.28.1: fewer false alarms in the encryption scan
+
+Replace `harness/` as usual. Run `check:crypto` again: findings for the word `export` are gone. A waiver you wrote for
+one of them can go. No other change.
+
 ## Version 2.28.0: encryption levels
 
 Replace `harness/` as usual. `harness/crypto/` is new and nothing else reads it until you add the suite

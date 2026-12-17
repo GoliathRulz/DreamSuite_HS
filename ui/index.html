@@ -297,9 +297,9 @@
              key vault open and a fresh code. -->
         <form class="auto" id="auto" hidden>
           <h3>Let the app do it</h3>
-          <p class="auto__lead">The app has filled in the answers for you. Type your 2FA Auth Code and press Set it up: it does six of the nine steps below by itself and then tells you the few that need you.</p>
+          <p class="auto__lead">The app has filled in the answers for you. Type your 2FA Auth Code and press Set up my project: it does six of the nine steps below by itself and then tells you the few that need you.</p>
           <p class="auto__vault" id="a-vault-note" hidden><span>First, make or open your key vault: it holds the two-factor code that guards this step.</span> <button type="button" class="go" id="a-vault">Open the key vault</button></p>
-          <p class="hint">Set it up makes the project folder (a git repository), installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
+          <p class="hint">Set up my project makes the project folder (a git repository), installs the kit, names the project, turns on the Admin's tiles, sets where the checks run and runs the kit's own proof.</p>
           <details class="auto__answers" id="a-answers"><summary>The answers, filled in for you: <span id="a-sum"></span> (change them)</summary>
           <div class="auto__grid">
             <label>Project name<input id="a-project" maxlength="80" autocomplete="off" required placeholder="My App"></label>
@@ -311,13 +311,14 @@
               <option value="cloud">A second cloud server</option>
             </select></label>
           </div>
-          <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, about 20 seconds)</label>
+          <label class="auto__check"><input type="checkbox" id="a-proof" checked> Run the proof too (the kit's selftest, a minute or two)</label>
           </details>
           <div class="auto__go">
             <label>2FA Auth Code<input id="a-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-            <button type="submit" class="go" id="a-run">Set it up</button>
+            <button type="submit" class="go" id="a-run">Set up my project</button>
           </div>
         </form>
+        <p class="auto__now" id="a-now" role="status" hidden></p>
         <ol class="auto__did" id="a-did" aria-live="polite"></ol>
         <h3 class="steps-h">The steps</h3>
         <ul class="steps" id="steps"></ul>
@@ -335,7 +336,7 @@
           </fieldset>
           <div class="local__go">
             <label>Port<input id="local-port" type="number" min="1024" max="65535" value="8080" required></label>
-            <button type="submit" class="go" id="local-run">Set it up</button>
+            <button type="submit" class="go" id="local-run">Save local server</button>
           </div>
           <p class="hint" id="local-block"></p>
           <p class="local__now" id="local-now" aria-live="polite"></p>
@@ -581,6 +582,12 @@
             <label><input type="radio" name="cr-level" value="modern"> <strong>Modern</strong>: TLS 1.3, post-quantum when the platform offers it</label>
             <label><input type="radio" name="cr-level" value="compatible"> <strong>Compatible</strong>: TLS 1.2 or 1.3, only strong ciphers with forward secrecy</label>
           </div>
+          <div class="cr-apply" id="cr-apply" hidden>
+            <p class="warn" id="cr-loss"></p>
+            <label id="cr-code-l" hidden>2FA Auth Code <input id="cr-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="button" id="cr-go">Apply this level</button>
+            <button type="button" class="ghost" id="cr-undo">Keep the current level</button>
+          </div>
           <p class="sub" id="cr-state" role="status"></p>
           <ul class="cr-steps" id="cr-steps" hidden></ul>
           <button type="button" class="ghost" id="cr-scan">Scan this Mission</button>
@@ -685,7 +692,7 @@
       </section>
       <section class="view devices" data-view="devices" aria-labelledby="h-devices" hidden>
         <h2 class="sr" id="h-devices">Device review</h2>
-        <p class="hint" id="dv-empty" hidden><strong class="tl">In short: once set up, every check shows your pages on phones, tablets and desktops here.</strong> No device review yet. A project with pages gets it from Set it up: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
+        <p class="hint" id="dv-empty" hidden><strong class="tl">In short: once set up, every check shows your pages on phones, tablets and desktops here.</strong> No device review yet. A project with pages gets it from Set up my project: every precheck and gate then opens your pages as phones (upright and sideways), tablets, laptops and desktops, measures them and keeps a picture of each. It needs Playwright's Chromium in your project once (npm i -D playwright, then npx playwright install chromium).</p>
         <p class="error" id="dv-err" role="alert" hidden></p>
         <div id="dv-list" hidden>
           <p class="sub" id="dv-from"></p>
@@ -740,7 +747,7 @@
       </section>
       <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
         <h2 class="sr" id="h-play">Play tester</h2>
-        <p class="hint" id="pt-empty" hidden><strong class="tl">In short: run npm run playtest in your project and its play runs show here.</strong> No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set it up; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
+        <p class="hint" id="pt-empty" hidden><strong class="tl">In short: run npm run playtest in your project and its play runs show here.</strong> No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set up my project; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
         <p class="error" id="pt-err" role="alert" hidden></p>
         <div id="pt-list" hidden>
           <div class="dv-filters">

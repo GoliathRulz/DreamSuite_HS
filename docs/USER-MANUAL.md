@@ -210,7 +210,10 @@ and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy o
 post-quantum key (ML-DSA-65, FIPS 204), proves it signs and checks before sending it, adds it as
 `RELEASE_PQ_SIGNING_KEY` with a vault copy, and writes its public half to `keys/release-mldsa65.pub.pem`: commit that
 file, and each release carries a second signature (`.mldsa`), checked against it before anything is published. The private key is
-never on the clipboard or the screen, and a secret already there is never replaced. Then: **Copy the public key** for
+never on the clipboard or the screen, and a secret already there is never replaced. A Mission whose key was made
+before the post-quantum one existed shows **Add the post-quantum key to GitHub** (no password needed): it adds only
+that key and leaves the working one alone. The keys go to the vault and the Mission first, then to GitHub, so if
+GitHub stops halfway, pressing the button again sends the same keys. Then: **Copy the public key** for
 your app's `tauri.conf.json` (`plugins.updater.pubkey`; the Mission keeps it in `.harness/signing-key.pub`), and make a
 backup on Data.
 
@@ -231,11 +234,11 @@ your line lately.
 
 ### Setup
 
-> **In short:** The app does most setup for you: type your 2FA Auth Code, press Set it up, and it lists each step's outcome.
+> **In short:** The app does most setup for you: type your 2FA Auth Code, press Set up my project, and it lists each step's outcome.
 
 The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. Steps to
 do come first and the done ones fold into one line. One **next action** button under the bar names what moves setup on
-(make or unlock the key vault, go to Set it up, or show how to do a step by hand); after the vault opens you come back
+(make or unlock the key vault, go to Set up my project, or show how to do a step by hand); after the vault opens you come back
 to setup with your answers kept. The answers are filled in for you (the mission's name, main, GitHub's machines, the
 proof on), so a fresh install asks only for the 2FA Auth Code. A workspace inside OneDrive gets a warning and a
 **Choose another folder** button (OneDrive syncs git's files as they change, which can cause sync conflicts). **Let the
@@ -247,8 +250,14 @@ the kit, names the project, switches on the Admin's tiles, records where checks 
 step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
 preview.
 
+Once every step has been done, setup stays done for that workspace: the setup screen and the setup wizard no longer
+open by themselves when you come back, even if a step later needs attention. A newer kit than the one in your project
+is shown as an update, not as setup left to do: its step gets an **Update the kit** button, which takes you to the
+answers and your 2FA Auth Code, and the studio stays open meanwhile. **Press Check again when you have done it** moves
+the list on after a step you did by hand.
+
 **How will you run it locally?** Under the steps, pick the web server for trying your project on this computer and
-a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is reachable from this computer only
+a port (1024 to 65535; 8080 to start), then press **Save local server**. Everything is reachable from this computer only
 (127.0.0.1), and the app never changes a web server you already have:
 
 - **Node.js (recommended):** the app writes `serve.mjs` into your project, a small static server for your built site
@@ -263,7 +272,7 @@ a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is r
   in `nginx.conf`; you add it and restart the server yourself.
 
 If your `package.json` already has its own `serve` script, the app uses `serve:local` and leaves yours alone; if your
-project already has its own `serve.mjs`, it stops and says so. The choice is kept in `.harness-local/local.json`.
+project already has its own `serve.mjs`, the app keeps it as it is and only remembers how to start it. The choice is kept in `.harness-local/local.json`.
 
 ![Setup](../ui/help/img/setup.webp)
 
@@ -339,7 +348,7 @@ In short line and number tiles, then a filter row and a list 20 to a page; press
 go-ahead, with its history. **Channels** lists your requirements channels: your words, the contract the AI drafted,
 its status and its pull requests. **Reactor** lists every row of the mission's decision tables (`harness/reactor.json`),
 what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. The
-tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set it up (or opening this
+tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set up my project (or opening this
 screen) copies the kit's seed there, and the screen says so. Channels and Reactor never change a record: answer,
 approve or drop a channel in the Admin, signed in as the owner. The Team board is answered right here (next section).
 
@@ -402,7 +411,7 @@ The kit's VR runner plays each VR page in a browser with no headset: entering VR
 controllers, hands and pinches, moving the scene and menus, passthrough and sound. The list shows every check with its
 area, whether it must pass or only warns, the headsets it is played on and the rule it comes from; filter by area,
 level or headset, or search a word such as pinch. You set nothing up by hand: when a page of the mission enters VR
-(it calls WebXR's `requestSession` for immersive VR or AR, or uses three.js's VR button), Set it up and this screen
+(it calls WebXR's `requestSession` for immersive VR or AR, or uses three.js's VR button), Set up my project and this screen
 write `harness.vr.json` (only if there is none), add the `check:vr` script and put it in the suites. A page whose Enter
 VR button has no name shows in yellow: give that button an id with `vr` in it. With VR turned off this screen is
 hidden and nothing is wired. Once it runs,
@@ -758,8 +767,9 @@ The app looks after itself and says what it did. Eight tabs:
 - **Post-quantum:** what in the app already uses post-quantum protection, and the **encryption level** of the Mission
   on board: **Post-quantum** (the default, TLS 1.3 with the hybrid key exchange X25519MLKEM768), **Modern** (TLS 1.3)
   or **Compatible** (TLS 1.2 or 1.3, strong ciphers only). Every level refuses unencrypted links, anything older than
-  TLS 1.2, broken ciphers and hashes, and turned-off certificate checks. Picking a level adds the check to the
-  Mission's runs; **Scan this Mission** lists what to fix, what is allowed and why, and the platform's limits.
+  TLS 1.2, broken ciphers and hashes, and turned-off certificate checks. Pick a level and press **Apply this level**:
+  a lower level says what it gives up and takes your 2FA Auth Code, and every change goes in the security record.
+  Applying a level adds the check to the Mission's runs; **Scan this Mission** lists what to fix, what is allowed and why, and the platform's limits.
   **Check my server** says which TLS versions a server takes, whether it offers post-quantum key exchange and who
   issued its certificate (a company network that inspects traffic shows its own name there).
 
@@ -867,7 +877,7 @@ right, says one short line and floats away; press his x to send him off sooner. 
 - the Admin or Samantha's voice stopped and the app restarted it (he holds a wrench),
 - a new version of the app is ready to install (he waves),
 - you press Scan now on the Security tab (he looks through a magnifying glass),
-- you press Set it up (he gets to work).
+- you press Set up my project (he gets to work).
 
 He comes now and then, not every time: the same kind of visit waits at least 90 seconds, except a finished install.
 When everything is up to date he sits in the Updates card on Home with a thumbs up. He floats, blinks and pops into
@@ -904,7 +914,7 @@ studio windows itself, with the kit Admin's own rules (the studio's code files b
 > **In short:** a few questions, three themes, one 2FA Auth Code, then the app makes Dream Street, sets it up and runs
 > its first test, with a window after every step saying what it did and what comes next.
 
-![The Setup screen, where Set it up runs every step](../ui/help/img/setup.webp)
+![The Setup screen, where Set up my project runs every step](../ui/help/img/setup.webp)
 
 
 Dream Street is the test project: setting it up walks every part of DreamSuite once, before your own missions and the
@@ -1039,7 +1049,7 @@ sends a command, a file path, an address or a key.
 | Deploy to Render (the deploy hook you saved, which starts https://api.render.com/deploy/) | `RENDER_DEPLOY_HOOK` | A code every time |
 | Send a test email (from and to the two addresses you save in Security, Agent keys) | `RESEND_API_KEY` | A code every time |
 
-They work on the picked mission's folder (the one Set it up makes when none is picked), on its current branch.
+They work on the picked mission's folder (the one Set up my project makes when none is picked), on its current branch.
 
 **Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in June 2026) and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
@@ -1235,7 +1245,10 @@ A progress bar shows each step, and the copy before is kept. A release made befo
 up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
 
 When an install finishes, its card closes itself into one line, "Update complete", in the same place. That line
-goes away as soon as you change screens.
+goes away as soon as you change screens. If the app installed an update by itself (self-patching), the card refreshes
+a moment later and shows the new version. If the update check itself could not reach the release page, the card keeps
+the last good answer and says the check failed, so try again in a few minutes; it never says "Already up to date" when
+it could not check.
 
 **Roll back.** Security > Itself lists the installed Amazing3D and rules package updates: the copy in use and the one
 kept before it. **Roll back to v...** puts the kept copy back in use, after checking its signature and every file

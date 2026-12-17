@@ -561,22 +561,42 @@
           /* nothing kept */
         }
       }
+      // A kit that is installed but older than this app's is an update, not unfinished setup: it never brings the
+      // wizard back or closes the other screens. The Setup screen and Home still offer Update the kit.
+      const kitUpdate = s.steps.find(
+        (x) => x.id === 'install' && x.state === 'todo' && /^harness\/ holds /.test(x.detail || ''),
+      );
+      const gate = kitUpdate
+        ? s.steps.map((x) => (x === kitUpdate ? Object.assign({}, x, { state: 'done' }) : x))
+        : s.steps;
+      shared.kitUpdate = kitUpdate || null;
       const all =
-        s.steps.length > 0 && s.steps.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
+        gate.length > 0 && gate.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
+      // Once this workspace has finished setup, it stays finished: a step that needs attention later shows on Home and
+      // the Setup screen, never as the wizard covering the app.
+      const doneKey = 'ds.setupDone:' + s.workspace;
+      let finished = all;
+      try {
+        if (all) localStorage.setItem(doneKey, '1');
+        else finished = localStorage.getItem(doneKey) === '1';
+      } catch {
+        /* no storage: go by the steps alone */
+      }
       $('setup-progress').textContent = done + ' of ' + s.steps.length + ' steps done';
       $('setup-bar').style.width = (s.steps.length ? Math.round((done / s.steps.length) * 100) : 0) + '%';
       // Update before setup: once a run, while setup is left, the newest signed versions install first; a found app
       // update restarts the app here, so setup starts on the newest build.
-      if (!all && !shared.preUpdated && !POP) {
+      if (!finished && !shared.preUpdated && !POP) {
         shared.preUpdated = true;
         await updateBeforeSetup();
       }
-      shared.setupLeft = !all;
-      document.body.classList.toggle('setup-pending', !all);
-      $('tb-finish').hidden = all;
-      if (!all && current && !OPEN_IN_SETUP.includes(current) && !document.body.classList.contains('demo')) go('setup');
-      $('enter').disabled = !all;
-      $('enter-preview').hidden = all;
+      shared.setupLeft = !finished;
+      document.body.classList.toggle('setup-pending', !finished);
+      $('tb-finish').hidden = finished;
+      if (!finished && current && !OPEN_IN_SETUP.includes(current) && !document.body.classList.contains('demo'))
+        go('setup');
+      $('enter').disabled = !finished;
+      $('enter-preview').hidden = finished;
       const autoIds = AUTO_IDS;
       const autoLeft = s.steps.some((x) => autoIds.includes(x.id) && x.state === 'todo');
       $('auto').hidden = !autoLeft;
@@ -587,21 +607,22 @@
       $('setup-note').textContent = all
         ? 'Every step is done.'
         : 'This screen goes away by itself once every step is done.' +
-          (left.length
-            ? ' Still with you for now: ' + left.join(', ') + ' (the app takes these on later in Phase 1).'
-            : '');
+          (left.length ? ' Still with you for now: ' + left.join(', ') + '.' : '');
       shared.lastSteps = s.steps;
       // Once every step is done, Setup leaves the side menu; the top Menu keeps it.
       $('nav-setup').hidden = all;
       $('sb-engine').textContent = 'Engine running · kit ' + s.kit_version + ' verified';
       $('sb-engine').className = 'ok';
       $('sb-ws').textContent = 'Workspace ' + s.workspace;
-      if (!current) go(all ? 'home' : 'setup');
+      if (!current) go(finished ? 'home' : 'setup');
       else if (current === 'home') lightLine(true);
       drawNeeds();
       // THE REQUIRED SETUP WIZARD (wizard.js): while a required step is left, it covers the app until it is done.
-      if (window.Wizard) window.Wizard.need(s.steps);
-      else window.DS_WIZ_STEPS = s.steps; // wizard.js loads after app.js
+      // A finished workspace never gets it again.
+      if (!finished) {
+        if (window.Wizard) window.Wizard.need(gate);
+        else window.DS_WIZ_STEPS = gate; // wizard.js loads after app.js
+      }
     } catch (err) {
       $('error').textContent = String(err);
       $('error').hidden = false;

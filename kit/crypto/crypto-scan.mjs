@@ -60,7 +60,8 @@ const RULES = [
     id: 'F3-broken-cipher',
     floor: true,
     what: 'a broken cipher (RC4, DES, 3DES, NULL, EXPORT or anonymous)',
-    re: /\bRC4\b|\b3DES\b|DES-CBC3|des-ede3|\bDES-CBC\b|aNULL|eNULL|\bEXPORT\b|createCipheriv\(\s*['"](?:des|rc4)/i,
+    // Case matters: cipher strings spell EXPORT in capitals, and code is full of the word export.
+    re: /\b(?:RC4|rc4)\b|\b3DES\b|DES-CBC3|des-ede3|\b(?:DES|des)-CBC\b|aNULL|eNULL|\bEXPORT\b|\bEXP-[A-Z]|createCipheriv\(\s*['"](?:des|rc4)/,
     exts: 'any',
   },
   {
@@ -231,7 +232,7 @@ export function scan(root) {
 /** Command line: prints a summary or JSON and exits 1 when anything blocks. */
 function main() {
   const [root, flag] = process.argv.slice(2);
-  if (!root) {
+  if (!root || root.startsWith('-')) {
     console.error('usage: node crypto-scan.mjs <project> [--json]');
     process.exit(2);
   }

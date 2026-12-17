@@ -325,6 +325,27 @@ pub fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("cannot start the update check: {e}"))
 }
 
+/// Folds a new check into the last one: a source whose new check failed (offline, GitHub's rate limit) keeps what the
+/// last good check found, with the failure noted, so a passing hiccup never turns a waiting update into "up to date".
+/// Whatever is installed is still checked against its signature and every file first.
+pub fn merge(old: &[Item], new: Vec<Item>) -> Vec<Item> {
+    new.into_iter()
+        .map(|n| {
+            match (
+                &n.error,
+                old.iter()
+                    .find(|o| o.id == n.id && o.error.is_none() && o.latest.is_some()),
+            ) {
+                (Some(e), Some(o)) => Item {
+                    error: Some(e.clone()),
+                    ..o.clone()
+                },
+                _ => n,
+            }
+        })
+        .collect()
+}
+
 /// Checks every source. `installed` and `deferred` are by id.
 pub async fn check(
     installed: &BTreeMap<&str, Option<Version>>,
@@ -377,6 +398,25 @@ mod tests {
             Some(Version(1, 0, 1))
         );
         assert_eq!(newest(&s(&["app-v1.0.0"])), None);
+    }
+
+    #[test]
+    fn a_failed_check_keeps_the_last_good_answer() {
+        let a = &SOURCES[1];
+        let good = item(a, Some(Version(1, 19, 0)), Some(Version(1, 24, 1)), None, None);
+        let bad = item(
+            a,
+            Some(Version(1, 19, 0)),
+            None,
+            None,
+            Some("GitHub answered 403".into()),
+        );
+        let m = merge(std::slice::from_ref(&good), vec![bad.clone()]);
+        assert!(m[0].newer && m[0].latest.as_deref() == Some("1.24.1") && m[0].error.is_some());
+        assert!(
+            !merge(&[], vec![bad])[0].newer,
+            "with nothing good before, a failure offers nothing"
+        );
     }
 
     #[test]
