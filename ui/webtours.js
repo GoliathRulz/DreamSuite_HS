@@ -113,8 +113,8 @@ window.DS_WEB_TOURS = {
       },
       {
         spot: 'inventory',
-        sam: "The inventory shows every account with its role, its devices, the Missions it is on and its last sign in. You can unlink anyone's device here.",
-        bot: 'Handy when a laptop goes missing.',
+        sam: 'Open Manage updates and required checks. Choose one PC, confirm its target version and enter a fresh code. A locked idle PC can restart after approval. To hold pushes, choose a current reference PC and require all tests.',
+        bot: 'Confirm the installed version after the next sync. Approval alone does not mean installation.',
       },
       {
         spot: 'switches',

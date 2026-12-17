@@ -297,9 +297,18 @@ function cleanWork(w) {
 async function collect(device, app) {
   const out = [];
   if (versionState(app) === 'old') return out;
+  const [pc] = await q('SELECT rollout,info FROM devices WHERE id=$1 AND unlinked IS NULL', [device]);
+  if (!pc) return out;
+  const hold =
+    pc.rollout?.managed &&
+    (pc.info?.applied !== pc.rollout.revision ||
+      app !== adminVersion() ||
+      !pc.rollout.baseline ||
+      pc.rollout.baseline !== pc.info?.shared);
   for (const r of await q("SELECT id, action FROM jobs WHERE device = $1 AND state = 'approved' ORDER BY id", [
     device,
   ])) {
+    if (hold && r.action === 'push_branch') continue;
     const held = codes.get(String(r.id));
     codes.delete(String(r.id));
     if (!held || Date.now() > held.until) {
@@ -329,6 +338,14 @@ export async function sync(req, ip) {
   const { bytes, v } = await raw(req, 384 * 1024);
   const d = await signed(req, bytes);
   const info = cleanInfo(v.info);
+  const hash = typeof v.awayHash === 'string' && /^[a-f0-9]{64}$/.test(v.awayHash || '') ? v.awayHash : null;
+  info.away = !!hash;
+  info.applied = typeof v.applied === 'string' && /^[a-f0-9]{24}$/.test(v.applied) ? v.applied : '';
+  info.shared = componentSet(v.shared);
+  await q(
+    "UPDATE devices SET rollout=COALESCE(rollout,'{}'::jsonb) || jsonb_build_object('stamp', COALESCE(rollout->>'stamp',$3::text)),away_hash=$2,away_until=now()+interval '24 hours' WHERE id=$1 AND unlinked IS NULL",
+    [d.id, hash, crypto.randomBytes(32).toString('hex')],
+  );
   await q('UPDATE devices SET info = $2, seen = now(), ip = $3 WHERE id = $1', [
     d.id,
     JSON.stringify(info),
@@ -384,7 +401,25 @@ export async function sync(req, ip) {
   const waiting = linked ? await forAccount(d.account) : null;
   // AI review asks waiting for an agent on the device's open Mission (ticket text with personal data removed).
   const reviews = linked ? await review.asksFor(d, info.mission) : [];
-  return { linked, jobs, name: d.name, admin: adminVersion(), minimum: LINK_MIN, brief, said, waiting, reviews };
+  const [record] = await q('SELECT rollout FROM devices WHERE id=$1 AND unlinked IS NULL', [d.id]);
+  const policy = record?.rollout;
+  const managed = policy?.managed === true;
+  const current = info.app === adminVersion() && !!policy?.baseline && policy.baseline === info.shared;
+  return {
+    managed,
+    revision: policy?.revision || '',
+    stamp: policy?.stamp || '',
+    current,
+    linked,
+    jobs,
+    name: d.name,
+    admin: adminVersion(),
+    minimum: LINK_MIN,
+    brief,
+    said,
+    waiting,
+    reviews,
+  };
 }
 
 // DEVICE: unlinks itself (its owner pressed Unlink on the PC).
@@ -409,11 +444,27 @@ async function unlinkRow(id) {
 
 // EACH PERSON (devices_own): their own linked devices with their light, what it says it is doing, and its jobs of the
 // last day.
+function deviceReport(r, admin, now) {
+  return {
+    baseline: r.rollout?.baseline || '',
+    adminVersion: admin,
+    policy: r.rollout?.managed === true,
+    away: !!r.info?.away && new Date(r.away_until).getTime() > now,
+    changed: !!r.rollout?.revision,
+    confirmed: !!r.rollout?.revision && r.rollout.revision === r.info?.applied,
+    installed: !!r.rollout?.target && r.rollout.target === r.info?.app,
+    target: r.rollout?.expires > Date.now() ? r.rollout.target : '',
+    shared: r.info?.shared || '',
+    aligned: !!r.rollout?.baseline && r.rollout.baseline === r.info?.shared && r.info?.app === admin,
+  };
+}
+
+// Keep each person's device view consistent with Admin inventory.
 export async function devices(s) {
   need(s, 'devices_own');
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q(
-    'SELECT id, name, created, seen, info, pqkey IS NOT NULL AS pq FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
+    'SELECT id, name, created, seen, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
     [s.id],
   );
   const jobs = await q(
@@ -432,7 +483,8 @@ export async function devices(s) {
       linked: r.created,
       seen: r.seen,
       online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS,
-      info: r.info || {},
+      ...deviceReport(r, admin, now),
+      info: { ...r.info, applied: undefined },
       pq: r.pq,
       version: (r.info && r.info.app) || '',
       vstate: versionState(r.info && r.info.app, admin),
@@ -509,10 +561,13 @@ export async function approve(s, { job, code }, ip) {
   if (!/^[0-9]{6}$/.test(c))
     throw fail(400, "Type the 6-digit 2FA Auth Code from that device's DreamSuite entry in your authenticator app.");
   const r = await q(
-    "SELECT j.id, j.device, j.action, d.seen, d.name, d.info FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()",
+    "SELECT j.id, j.device, j.action, d.seen, d.name, d.info, d.rollout FROM jobs j JOIN devices d ON d.id = j.device WHERE j.id = $1 AND d.account = $2 AND d.unlinked IS NULL AND j.state = 'waiting' AND j.expires > now()",
     [String(job || '0').replace(/\D/g, '') || '0', s.id],
   );
   if (!r.length) throw fail(404, 'That job is not waiting any more.');
+  const report = deviceReport(r[0], adminVersion(), Date.now());
+  if (r[0].action === 'push_branch' && report.policy && (!report.confirmed || !report.aligned))
+    throw fail(409, 'Update this PC and sync the required policy before approving a push.');
   if (versionState(r[0].info && r[0].info.app) === 'old')
     throw fail(
       426,
@@ -598,7 +653,7 @@ export async function unlinkAny(s, { id, code }, ip) {
 // seen and the Missions it reports.
 export async function allDevices() {
   const rows = await q(
-    'SELECT id, account, name, created, seen, info, pqkey IS NOT NULL AS pq FROM devices WHERE unlinked IS NULL ORDER BY created',
+    'SELECT id, account, name, created, seen, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE unlinked IS NULL ORDER BY created',
   );
   const now = Date.now();
   const admin = adminVersion();
@@ -610,6 +665,7 @@ export async function allDevices() {
     seen: r.seen,
     online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS,
     version: (r.info && r.info.app) || '',
+    ...deviceReport(r, admin, now),
     vstate: versionState(r.info && r.info.app, admin),
     pq: r.pq,
     missions: (r.info && r.info.missions) || [],
@@ -619,4 +675,86 @@ export async function allDevices() {
 // Lets every waiting sync go (the server is stopping, or Memory Guard frees memory at 95%).
 export function stopAll() {
   for (const id of [...waiters.keys()]) wake(id);
+}
+
+// Only the versions of the bundled kit, rules and graphics pack. No local paths.
+export function componentSet(s) {
+  return typeof s === 'string' &&
+    /^(?:[0-9]{1,6}\.){2}[0-9]{1,6}(?:\/(?:bundled|none|[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})){2}$/.test(s)
+    ? s
+    : '';
+}
+// A manager may select a known current reference PC, or hold pushes until one is available.
+export async function rollout(s, { id, code, operation, reference, target, baseline }, ip) {
+  need(s, 'devices_all');
+  if (!['approve', 'cancel', 'enforce', 'release'].includes(operation)) throw fail(400, 'Choose a device action.');
+  const [device] = await q('SELECT id,name,info,away_until FROM devices WHERE id=$1 AND unlinked IS NULL', [
+    String(id),
+  ]);
+  if (!device) throw fail(404, 'Refresh the device list.');
+  const version = adminVersion();
+  let change;
+  if (operation === 'approve') {
+    if (
+      !(new Date(device.away_until).getTime() > Date.now()) ||
+      !device.info?.away ||
+      !vparts(version) ||
+      target !== version ||
+      vcmp(device.info.app, version) !== -1
+    )
+      throw fail(409, 'Enable Admin updates on a linked PC with an older version and refresh.');
+    change = { target: version, expires: Date.now() + 86400000 };
+  } else if (operation === 'cancel') change = { target: '', expires: 0 };
+  else if (operation === 'release') change = { managed: false, baseline: '' };
+  else {
+    const [ref] = await q(
+      "SELECT info FROM devices WHERE id=$1 AND unlinked IS NULL AND seen>now()-interval '2 minutes'",
+      [String(reference)],
+    );
+    if (!ref || !vparts(version) || ref.info?.app !== version || !componentSet(ref.info.shared))
+      throw fail(409, 'Select a recently synced reference PC on this Admin version.');
+    if (ref.info.shared !== baseline) throw fail(409, 'Reference components changed. Refresh first.');
+    change = { managed: true, baseline: ref.info.shared };
+  }
+  if ('managed' in change) {
+    change.revision = crypto.randomBytes(12).toString('hex');
+    change.stamp = crypto.randomBytes(32).toString('hex');
+  }
+  s.vault.stepUp(String(code || ''), 'web_rollout');
+  const updated = await q(
+    "UPDATE devices SET rollout=COALESCE(rollout,'{}'::jsonb)||$2::jsonb WHERE id=$1 AND unlinked IS NULL RETURNING id",
+    [device.id, JSON.stringify(change)],
+  );
+  if (!updated.length) throw fail(409, 'Device is no longer linked.');
+  await log(
+    s.id,
+    'device rollout ' + operation,
+    true,
+    device.name + ' / ' + version + ' / ' + (change.baseline || ''),
+    ip,
+  );
+  wake(device.id);
+  return { ok: true };
+}
+// Recheck a signed sync receipt before sending code. Policy edits invalidate older receipts.
+export async function policyCheck(req) {
+  const token = req.headers.authorization || '';
+  if (!/^Bearer [a-f0-9]{64}$/.test(token)) return { valid: false };
+  const [row] = await q(
+    "SELECT devices.id FROM devices JOIN accounts ON accounts.id=devices.account WHERE rollout->>'stamp'=$1 AND seen>now()-interval '90 seconds' AND unlinked IS NULL AND NOT accounts.disabled",
+    [token.slice(7)],
+  );
+  return { valid: !!row, admin: adminVersion() };
+}
+
+// The locked PC can learn only its approved version. The bearer cannot read or change anything else.
+export async function away(req) {
+  const token = req.headers.authorization || '';
+  if (!/^Bearer [a-f0-9]{64}$/.test(token)) throw fail(403, 'Update poll unavailable.');
+  const [row] = await q(
+    'SELECT rollout FROM devices JOIN accounts ON accounts.id=devices.account WHERE away_hash=$1 AND away_until>now() AND unlinked IS NULL AND NOT accounts.disabled',
+    [sha(token.slice(7))],
+  );
+  const p = row?.rollout;
+  return { target: p?.expires > Date.now() && p.target === adminVersion() ? p.target : '' };
 }

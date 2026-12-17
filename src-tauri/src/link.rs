@@ -255,6 +255,14 @@ pub fn waiting_clean(w: &Waiting) -> Waiting {
 /// The web's answer to a sync.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SyncReply {
+    #[serde(default)]
+    pub managed: Option<bool>,
+    #[serde(default)]
+    pub revision: String,
+    #[serde(default)]
+    pub stamp: String,
+    #[serde(default)]
+    pub current: bool,
     pub linked: bool,
     #[serde(default)]
     pub jobs: Vec<Job>,

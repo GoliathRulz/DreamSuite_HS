@@ -47,6 +47,23 @@
       <section class="panel wide" id="inventory" aria-labelledby="iv-t"><h2 id="iv-t">Inventory</h2>
         <p class="hint">Every account: role, the devices they are on (with the Missions each device reports), the Missions they are on and their last sign-in.</p>
         <div class="tablewrap" tabindex="0" role="region" aria-label="Inventory table"><table class="log"><thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col">Devices</th><th scope="col">Missions</th></tr></thead><tbody id="iv-rows"></tbody></table></div>
+        <details id="managed-devices" hidden>
+          <summary>Manage updates and required checks</summary>
+          <p>Choose a linked PC. To enable updates, turn on Patch itself and Admin approval on that PC. Approval lasts 24 hours. A locked, idle PC can install the signed version below and restart DreamSuite.</p>
+          <form id="rollout-form">
+            <label>Device <select id="roll-device"></select></label>
+            <p role="status" id="roll-info"></p>
+            <label>Action <select id="roll-action">
+              <option value="approve">Approve this signed update</option><option value="cancel">Cancel update approval</option>
+              <option value="enforce">Require current versions and all tests</option><option value="release">Remove the enterprise push requirement</option>
+            </select></label>
+            <label id="roll-base" hidden>Reference PC <select id="roll-ref"></select></label>
+            <p class="hint">Managed pushes need the Admin version, matching kit, rules and graphics versions and a clean full test run. Include compatibility, regression, functional, security and accessibility suites. Configure repository protections for pushes outside DreamSuite.</p>
+            <label>2FA Auth Code <input id="roll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+            <button type="submit">Apply to this PC</button>
+            <p id="roll-result" role="status"></p>
+          </form>
+        </details>
         <form id="f-unlink" class="inline" hidden><label>Device<select id="ul-dev"></select></label><label>2FA Auth Code<input id="ul-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label><button type="submit" class="danger">Unlink this device</button></form>
       </section>
       <section class="panel wide" id="switches" aria-labelledby="sw-t"><h2 id="sw-t">Role switches</h2>

@@ -592,6 +592,8 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
       );
       assert.equal((await phone.call('/api/link/unlink', {})).status, 200);
     }
+    const { exerciseRollout } = await import('./rollout.mjs');
+    await exerciseRollout({ tower, laptop, inv, list, origin, totp, en });
     // Rename and unlink: an unlinked device is refused from its next call.
     assert.equal((await inv('web_device_rename', { id: laptop.id, name: '<b>x</b>' })).status, 400);
     assert.equal(
@@ -915,6 +917,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
         'web_audit',
         'web_switches',
         'web_device_unlink_any',
+        'web_rollout',
         'web_health',
       ])
         assert.equal((await b.inv(cmd, {})).status, 403, who + ' ' + cmd);

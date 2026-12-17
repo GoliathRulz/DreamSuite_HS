@@ -852,7 +852,7 @@ pub struct Ctx {
 }
 
 /// Runs one action with its key. The key lives in `key` for this call only; the caller drops it after.
-pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
+pub async fn run(a: &Action, key: &str, ctx: &Ctx, approved_head: Option<&str>) -> Result<String, String> {
     match a.id {
         "report_run" => {
             let port = ctx
@@ -883,7 +883,7 @@ pub async fn run(a: &Action, key: &str, ctx: &Ctx) -> Result<String, String> {
                 "push",
                 "--no-verify",
                 &format!("https://github.com/{o}/{r}.git"),
-                &format!("HEAD:refs/heads/{branch}"),
+                &format!("{}:refs/heads/{branch}", approved_head.unwrap_or("HEAD")),
             ])
             .current_dir(&ctx.project);
             let (code, out) = run_child(c, &[("DS_PUSH_TOKEN", key)], RUN_LIMIT)?;
@@ -1190,7 +1190,13 @@ async fn github_get(url: String, key: &str) -> Result<serde_json::Value, String>
 /// never overwrite work; the push to main is refused everywhere else. Makes the first commit when the folder has none,
 /// after checking git ignores the Admin's book and the local log and that no file looks like a secret. The key rides
 /// only this child's environment, as for push_branch.
-pub async fn first_push(project: &Path, o: &str, r: &str, key: &str) -> Result<String, String> {
+pub async fn first_push(
+    project: &Path,
+    o: &str,
+    r: &str,
+    key: &str,
+    approved_head: Option<&str>,
+) -> Result<String, String> {
     const BRANCH: &str = "main";
     if github_get(format!("https://api.github.com/repos/{o}/{r}"), key)
         .await?
@@ -1271,7 +1277,7 @@ pub async fn first_push(project: &Path, o: &str, r: &str, key: &str) -> Result<S
         "push",
         "--no-verify",
         &url,
-        &format!("HEAD:refs/heads/{BRANCH}"),
+        &format!("{}:refs/heads/{BRANCH}", approved_head.unwrap_or("HEAD")),
     ])
     .current_dir(project);
     let (code, out) = run_child(c, &[("DS_PUSH_TOKEN", key)], RUN_LIMIT)?;

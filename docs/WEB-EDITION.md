@@ -610,3 +610,16 @@ Device owners with AI visibility, Admins and the Owner can inspect this device e
 their scoped activity. Review report time and coverage before relying on a snapshot. No remote grant operation.
 Change external permissions in the client. A settings flag cannot establish past actions, effective policy,
 session overrides, command-line flags, operating system rights or approvals inside another service.
+
+## Device rollout
+
+In People, Manage updates and required checks is available to device managers. Each change needs a fresh
+authenticator code. Approve the exact Admin version for a linked PC with away updates enabled or cancel its
+approval. See the reported version after the next unlocked sync. The first upgrade from an older client
+requires its existing updater. Subsequent approvals require a signed matching release, a running locked
+app with a recent sync and no active bridge, Crew job, runner or installer.
+
+To hold pushes choose a recently synced reference PC on this Admin version. Enforce matching app, kit,
+rules and graphics versions, a clean commit and an all-suite pass with no reuse. Require compatibility,
+regression, functional, security and accessibility in the Mission suite list. Resync after a change.
+Remove the requirement explicitly using a new code. Protect external pushes in your Git host.

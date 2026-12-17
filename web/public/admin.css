@@ -451,6 +451,17 @@ label {
   gap: 4px;
   font-size: 14px;
 }
+#rollout-form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block: 12px;
+}
+#rollout-form select,
+#rollout-form input {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 input:not([type='checkbox']),
 select {
   font: inherit;

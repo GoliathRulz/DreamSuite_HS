@@ -66,6 +66,7 @@ mod commands {
     pub mod data;
     pub mod devices;
     pub mod keys_and_views;
+    pub mod managed;
     pub mod mission_bay;
     pub mod mission_care;
     pub mod mission_review;
@@ -1196,6 +1197,10 @@ mod tests {
             assert!(said.reviews.is_empty(), "the answered ask waits no more");
             // the driver asks for a push_branch job and approves it once it sees this device on
             let mut r: link::SyncReply = link::SyncReply {
+                managed: Some(false),
+                revision: String::new(),
+                stamp: String::new(),
+                current: false,
                 linked: true,
                 jobs: vec![],
                 name: String::new(),

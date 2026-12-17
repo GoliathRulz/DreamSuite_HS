@@ -28,6 +28,9 @@ pub struct Settings {
     /// Self-patching: signed updates install by themselves. None means on; the user can turn it off.
     #[serde(default)]
     pub auto_patch: Option<bool>,
+    /// Require a paired Admin approval for automatic app restarts.
+    #[serde(default)]
+    pub away_updates: bool,
     /// An app update found while the user was busy: it installs when the app is locked or at the next start.
     #[serde(default)]
     pub app_update_waiting: Option<String>,

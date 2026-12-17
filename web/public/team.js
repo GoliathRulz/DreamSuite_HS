@@ -171,6 +171,82 @@
     const devs = v.people.flatMap((p) => p.devices.map((d) => [d.id, p.name + ': ' + d.name]));
     options($('ul-dev'), devs, $('ul-dev').value);
     $('f-unlink').hidden = !v.devices_all || !devs.length;
+    $('managed-devices').hidden = !v.devices_all || !devs.length;
+    const devices = v.people.flatMap((p) => p.devices);
+    options($('roll-device'), devs, $('roll-device').value);
+    const refs = devices.filter((d) => d.online && d.shared && d.version === d.adminVersion);
+    options(
+      $('roll-ref'),
+      refs.map((d) => [d.id, d.name + ' / ' + d.shared]),
+      $('roll-ref').value,
+    );
+    // Show the selected device and its most recent update policy.
+    function displayPolicy() {
+      const d = devices.find((x) => x.id === $('roll-device').value);
+      if (!d) return;
+      $('roll-base').hidden = $('roll-action').value !== 'enforce';
+      $('roll-info').textContent = [
+        d.name,
+        d.online ? 'Online' : 'Offline at last sync',
+        'Installed ' + (d.version || 'unknown'),
+        'Admin version ' + d.adminVersion,
+        d.away ? 'Away updates enabled' : 'Away updates unavailable',
+        d.installed
+          ? 'Approved version reported installed'
+          : d.target
+            ? 'Approved ' + d.target + ', awaiting installation report'
+            : 'No pending approval',
+        d.changed
+          ? d.confirmed
+            ? d.online
+              ? 'Policy confirmed by PC'
+              : 'Policy confirmed at last sync'
+            : d.shared
+              ? 'Awaiting policy confirmation from PC'
+              : 'Update the PC and sync to confirm policy'
+          : '',
+        d.policy
+          ? d.aligned
+            ? 'Reported versions match. Full checks required'
+            : 'Version mismatch. Admin holds managed pushes'
+          : 'Standard checks',
+        d.baseline ? 'Required kit / rules / graphics ' + d.baseline : '',
+        d.shared ? 'Reported kit / rules / graphics ' + d.shared : 'Versions unavailable',
+      ]
+        .filter(Boolean)
+        .join('. ');
+    }
+    $('roll-device').onchange = $('roll-action').onchange = () => {
+      $('roll-result').textContent = '';
+      $('roll-code').value = '';
+      displayPolicy();
+    };
+    displayPolicy();
+    $('rollout-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const id = $('roll-device').value;
+      const d = devices.find((x) => x.id === id);
+      const reference = $('roll-ref').value;
+      const code = $('roll-code').value.trim();
+      $('roll-code').value = '';
+      if (!d) return;
+      try {
+        await invoke('web_rollout', {
+          id,
+          reference,
+          baseline: refs.find((x) => x.id === reference)?.shared,
+          operation: $('roll-action').value,
+          code,
+          target: d.adminVersion,
+        });
+        $('roll-result').textContent =
+          'Saved for ' + d.name + '. Check the next device report to confirm installation or enforcement.';
+        await inventory();
+        audit();
+      } catch (x) {
+        $('roll-result').textContent = String(x);
+      }
+    };
   }
   // Draws the role switches: one row per switch, one checkbox per role; locked cells cannot be changed.
   function switches(v) {

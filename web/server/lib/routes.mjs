@@ -168,6 +168,7 @@ const COMMANDS = {
     return health.view();
   },
   // The Owner and Admins unlink anyone's device (devices_all).
+  web_rollout: async (c, s, a, ctx) => link.rollout(s, a, ctx.ip),
   web_device_unlink_any: async (c, s, a, ctx) => link.unlinkAny(s, a, ctx.ip),
   // People (lib/auth.mjs, lib/roles.mjs): the Owner and Admins list everyone, remove someone or let them back in,
   // change roles, cancel open invites, read and change the role switches, and read the inventory.
@@ -382,6 +383,7 @@ export const ADMIN = [
   'web_devices',
   'web_device_rename',
   'web_device_unlink',
+  'web_rollout',
   'web_device_unlink_any',
   'web_job_ask',
   'web_job_approve',
@@ -468,13 +470,16 @@ export async function handle(req, res, config) {
 
 // The API: state, setup, invites, a lost authenticator, sign-in and -out, and the fixed command list.
 async function api(req, res, config, p, ip) {
-  // Linked devices are not browsers: no cookie, no Origin; every call but pairing is signed by the device's own key.
+  // Linked devices are not browsers: no cookie, no Origin; pairing and the read-only update poll have separate checks.
   if (p.startsWith('/api/link/')) {
     if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
     if (p === '/api/link/pair') {
       health.heavy();
       return http.json(res, 200, await link.pair(config, req, ip, auth.gate, auth.failed));
     }
+    // Limited to the approved public version. Cannot run jobs or read the device record.
+    if (p === '/api/link/policy') return http.json(res, 200, await link.policyCheck(req));
+    if (p === '/api/link/away') return http.json(res, 200, await link.away(req));
     if (p === '/api/link/sync') return http.json(res, 200, await link.sync(req, ip));
     if (p === '/api/link/unlink') return http.json(res, 200, await link.unlinkSelf(req, ip));
     return http.json(res, 404, { error: 'not found' });

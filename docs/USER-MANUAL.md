@@ -794,6 +794,21 @@ The app scans by itself two minutes after it starts and every 6 hours, and check
 30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
 from its backup. The key vault is never repaired by the app, only reported. **Scan now** runs a scan at once.
 
+**Managed updates.** In Security turn on Patch itself and Require Admin approval for automatic app updates.
+Open the vault and sync once. Leave DreamSuite running, then lock DreamSuite. In Admin open People and
+expand Manage updates and required checks. Select the PC, confirm the exact Admin version and approve it
+with a fresh authenticator code. Approval is valid for up to 24 hours. The locked PC can read only the
+approved version. It checks again before installation. It restarts DreamSuite when idle. Sign in again
+to confirm the new version in Admin. Offline, sleeping and shut-down PCs cannot install on demand.
+If the session ends or a day passes, unlock and sync again. Manual updates remain available.
+
+**Managed pushes.** Update a reference PC first. Choose Require current versions and all tests, select the
+reference PC and confirm with a new code. Sync the target. Match the app to Admin and the kit, rules and
+graphics versions to the reference. Commit the change, run the full precheck without reusing results and
+retry the push. Use `npm run harness:check -- --all --no-keep`. The suite IDs must include compatibility, regression, functional, security and accessibility.
+A failed, missing or cached result holds the push. Change the commit and you need new evidence.
+The policy covers DreamSuite pushes. Protect the repository separately for other tools.
+
 **Patch itself** (on to start with, on the Overview tab): every 30 minutes, and 3 minutes after the app starts, a signed
 Amazing3D or rules update installs by itself unless you put it off with **Later**, and a signed update of the app
 itself downloads and installs when the app is locked or at its next start, so it never closes under your hands. **Install

@@ -881,6 +881,16 @@ async fn download_app(
 /// Checks for a signed app update; installs it now when `now`, or when the app is locked, or at start when one was
 /// waiting; otherwise marks it waiting. Returns the version found.
 pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool) -> Result<Option<String>, String> {
+    approved_update(app, at_start, now, None).await
+}
+
+/// An away approval is for one exact version and is rechecked after downloading.
+pub(crate) async fn approved_update(
+    app: &tauri::AppHandle,
+    at_start: bool,
+    now: bool,
+    approval: Option<(&commands::managed::Ticket, &str)>,
+) -> Result<Option<String>, String> {
     use tauri_plugin_updater::UpdaterExt;
     // On Windows the updater starts the installer and ends the app at once (std::process::exit), so the app's exit
     // event never runs: the Admin's and the speech engine's node.exe kept running from the install folder, the
@@ -900,6 +910,9 @@ pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool
     };
     let Some(update) = found else { return Ok(None) };
     let v = update.version.clone();
+    if approval.is_some_and(|(_, target)| v != target) {
+        return Err("The signed release differs from the approved version. Ask Admin to review it.".into());
+    }
     let file = settings_file(app)?;
     let mut st = place::read(&file);
     let locked = app
@@ -907,7 +920,7 @@ pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool
         .map(|l| l.lock().map(|g| g.is_locked()).unwrap_or(false))
         .unwrap_or(false);
     let waiting = st.app_update_waiting.as_deref() == Some(v.as_str());
-    if now || locked || (at_start && waiting) {
+    if now || (!st.away_updates && (locked || (at_start && waiting))) {
         health_note(
             app,
             "updates",
@@ -924,6 +937,11 @@ pub(crate) async fn app_update(app: &tauri::AppHandle, at_start: bool, now: bool
             &format!("Installing DreamSuite {v}; the app restarts by itself"),
             Some(100),
         );
+        if let Some((ticket, target)) = approval {
+            if ticket.approved(app).await.as_deref() != Some(target) || !commands::managed::idle(app) {
+                return Err("Admin approval or device availability changed. Update deferred.".into());
+            }
+        }
         update.install(&bytes).map_err(|e| {
             health_note(app, "updates", &format!("app {v} not installed: {e}"));
             e.to_string()
@@ -1050,8 +1068,9 @@ pub(crate) async fn update_before_setup(
     // Last, because a found app update installs and restarts the app here.
     if !PREUP_SKIP.load(std::sync::atomic::Ordering::SeqCst) {
         app_step(&app, "Checking for a signed DreamSuite update", None);
-        match app_update(&app, false, true).await {
-            Ok(v) => out.app = v,
+        match app_update(&app, false, !commands::managed::enabled(&app)).await {
+            Ok(v) if !commands::managed::enabled(&app) => out.app = v,
+            Ok(_) => {}
             Err(_) if PREUP_SKIP.load(std::sync::atomic::Ordering::SeqCst) => {}
             Err(e) => out.failed.push(format!("the app update: {e}")),
         }
@@ -1085,11 +1104,19 @@ pub(crate) async fn app_update_install(
 
 /// Turns self-patching on or off (on unless the user turns it off).
 #[tauri::command]
-pub(crate) fn auto_patch_set(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, on: bool) -> Result<(), String> {
+pub(crate) fn auto_patch_set(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    on: bool,
+    away: Option<bool>,
+) -> Result<(), String> {
     unlocked(&lk)?;
     let f = settings_file(&app)?;
     let mut st = place::read(&f);
     st.auto_patch = Some(on);
+    if let Some(value) = away {
+        st.away_updates = value;
+    }
     place::write(&f, &st)?;
     health_note(
         &app,
@@ -1109,6 +1136,8 @@ pub(crate) struct SecurityView {
     history: Vec<security::Totals>,
     running: bool,
     auto_patch: bool,
+    away_updates: bool,
+    managed_status: String,
     app_update_waiting: Option<String>,
 }
 
@@ -1122,6 +1151,26 @@ pub(crate) fn security_view(app: tauri::AppHandle) -> Result<SecurityView, Strin
         history: s.history,
         running: SCAN_BUSY.load(std::sync::atomic::Ordering::SeqCst),
         auto_patch: st.auto_patch.unwrap_or(true),
+        away_updates: st.away_updates,
+        managed_status: app
+            .state::<LinkState>()
+            .lock()
+            .ok()
+            .and_then(|l| {
+                l.policy.as_ref().map(|(_, at, enforce, current, _)| {
+                    if at.elapsed().as_secs() > 90 {
+                        "Sync with Admin before pushing."
+                    } else if !enforce {
+                        "Standard checks."
+                    } else if *current {
+                        "Enterprise versions match. A full test run is required before pushing."
+                    } else {
+                        "Push held. Update DreamSuite and shared components, then sync again."
+                    }
+                })
+            })
+            .unwrap_or("")
+            .into(),
         app_update_waiting: st.app_update_waiting,
     })
 }

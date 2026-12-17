@@ -528,6 +528,8 @@ const MIGRATIONS = [
      UNIQUE (device, at, agent, action, outcome)
    );
    CREATE INDEX ai_uses_when ON ai_uses (device, at);`,
+  // Per-device policy and a read-only, short-lived update poll capability.
+  `ALTER TABLE devices ADD COLUMN rollout jsonb, ADD COLUMN away_hash text, ADD COLUMN away_until timestamptz;`,
 ];
 
 let pool = null;
