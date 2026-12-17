@@ -572,9 +572,10 @@
       shared.kitUpdate = kitUpdate || null;
       const all =
         gate.length > 0 && gate.every((x) => x.state === 'done' || x.id === 'ai' || (x.id === 'proof' && later));
-      // Once this workspace has finished setup, it stays finished: a step that needs attention later shows on Home and
-      // the Setup screen, never as the wizard covering the app.
-      const doneKey = 'ds.setupDone:' + s.workspace;
+      // Once this Mission has finished setup, it stays finished: a step that needs attention later shows on Home and
+      // the Setup screen, never as the wizard covering the app. It is kept per Mission (its own folder), never for the
+      // whole workspace, so a new Mission still gets its setup.
+      const doneKey = 'ds.setupDone.mission:' + (s.project || s.workspace);
       let finished = all;
       try {
         if (all) localStorage.setItem(doneKey, '1');

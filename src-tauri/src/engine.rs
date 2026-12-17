@@ -41,6 +41,8 @@ pub struct Status {
     pub kit_version: String,
     pub node_version: String,
     pub workspace: String,
+    /// The picked Mission's own folder: what "setup finished" is remembered for, one Mission at a time.
+    pub project: String,
     pub steps: Vec<Step>,
 }
 
@@ -232,6 +234,7 @@ pub fn status(node: &Path, kit: &Path, ws: &Workspace) -> Result<Status, String>
         kit_version: source.version,
         node_version: version,
         workspace: ws.root().display().to_string(),
+        project: target.display().to_string(),
         steps,
     })
 }
