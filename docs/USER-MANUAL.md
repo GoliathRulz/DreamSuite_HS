@@ -250,8 +250,9 @@ the kit, names the project, switches on the Admin's tiles, records where checks 
 step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
 preview.
 
-Once every step has been done, setup stays done for that workspace: the setup screen and the setup wizard no longer
-open by themselves when you come back, even if a step later needs attention. A newer kit than the one in your project
+Once every step has been done, setup stays done for that Mission: the setup screen and the setup wizard no longer
+open by themselves when you come back, even if a step later needs attention. A new Mission still gets its own setup.
+A newer kit than the one in your project
 is shown as an update, not as setup left to do: its step gets an **Update the kit** button, which takes you to the
 answers and your 2FA Auth Code, and the studio stays open meanwhile. **Press Check again when you have done it** moves
 the list on after a step you did by hand.

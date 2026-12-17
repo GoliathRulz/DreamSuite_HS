@@ -49,7 +49,9 @@ function standIn(opts) {
     title: id,
     detail: (opts.detail || {})[id] || '',
   }));
-  if (opts.finished) localStorage.setItem('ds.setupDone:C:\\DreamSuite', '1');
+  const project = opts.project || 'C:\\DreamSuite\\projects\\dream-street';
+  if (opts.finished) localStorage.setItem('ds.setupDone.mission:' + (opts.finishedProject || project), '1');
+  if (opts.oldMark) localStorage.setItem('ds.setupDone:C:\\DreamSuite', '1');
   const S = (window.__S = { repo: null, key: false, newKey: false, pushed: false, cc: 'off', calls: [] });
   const st = (id) => window.__steps.find((x) => x.id === id);
   window.__TAURI__ = {
@@ -59,7 +61,7 @@ function standIn(opts) {
       invoke: async (c, a) => {
         S.calls.push(c);
         if (c === 'engine_status')
-          return { running: true, workspace: 'C:\\DreamSuite', steps: window.__steps, kit: '2.17.1' };
+          return { running: true, workspace: 'C:\\DreamSuite', project, steps: window.__steps, kit: '2.17.1' };
         if (c === 'vault_status') return { exists: true, open: true, names: S.key ? ['GITHUB_TOKEN'] : [] };
         if (c === 'optional_view' || c === 'first_run') return { asked: true };
         if (c === 'setup_preflight') return [{ id: 'git', state: 'ok', say: 'Git is here.', fix: null }];
@@ -330,6 +332,22 @@ async function main() {
       await comeBack(browser, 'finished before, one step open now', { done: allButOwner, finished: true }, false),
     );
     faults = faults.concat(await comeBack(browser, 'never finished (control)', { done: allButOwner }, true));
+    faults = faults.concat(
+      await comeBack(
+        browser,
+        'a new Mission after another one finished',
+        {
+          done: allButOwner,
+          finished: true,
+          finishedProject: 'C:\\DreamSuite\\projects\\first-one',
+          project: 'C:\\DreamSuite\\projects\\second-one',
+        },
+        true,
+      ),
+    );
+    faults = faults.concat(
+      await comeBack(browser, 'an old mark for the whole workspace', { done: allButOwner, oldMark: true }, true),
+    );
   } finally {
     await browser.close();
   }
@@ -340,8 +358,8 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    'wizard test: 5 walks from Set up your project to You are all set, including 3 refused keys, and 3 returns to a' +
-      ' set-up workspace (old kit, finished before, control), all through (' +
+    'wizard test: 5 walks from Set up your project to You are all set, including 3 refused keys, and 5 returns (old kit,' +
+      ' finished before, control, a second Mission, an old workspace mark), all through (' +
       secs +
       ' s)',
   );
