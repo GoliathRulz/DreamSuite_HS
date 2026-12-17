@@ -67,6 +67,28 @@ function standIn() {
           return {};
         }
         if (c === 'console_view' && a.section === 'team') return { items: T.item ? [T.item] : [] };
+
+        if (c === 'crew_view')
+          return {
+            roles: [
+              {
+                id: 'build',
+                title: 'Build',
+                writes: true,
+                minutes: 45,
+                what: 'Build',
+                agents: ['codex'],
+                agent: T.picked || '',
+              },
+            ],
+            agents: [{ id: 'codex', title: 'Codex', found: true }],
+            recent: [],
+            totals: null,
+          };
+        if (c === 'crew_set') {
+          T.picked = a.agent;
+          return;
+        }
         if (c === 'agent_lights') {
           if (!T.lights) throw 'no lights yet';
           return T.lights;
@@ -224,6 +246,7 @@ const CASES = [
       want(!(await p.evaluate(() => window.__T.calls.includes('team_post'))), 'sent without review');
       await p.evaluate(() => document.getElementById('ask-dlg').close());
       await p.selectOption('#mrev-mode', 'code');
+      want(await p.evaluate(() => window.Crew.codeMode()), 'Crew should use the same mode');
       await p.fill('#mrev-body', 'What should I check first?');
       await p.press('#mrev-body', 'Control+Enter');
       await p.waitForFunction(
@@ -237,6 +260,27 @@ const CASES = [
       want(await p.evaluate(() => window.__T.answer?.id === 'm1'), 'lost the thread');
       await p.selectOption('#mrev-mode', 'guided');
       want(!(await p.isVisible('#mrev-body')), 'editor should close in guided mode');
+    },
+  ],
+  [
+    'connect to crew to work',
+    async (p, want) => {
+      if (!(await p.locator('#ag-crew').count())) {
+        want(false, 'missing Crew shortcut');
+        return;
+      }
+      await p.evaluate(() => {
+        const pick = document.getElementById('mission-pick');
+        pick.add(new Option('Lunar', 'lunar', true, true));
+        document.getElementById('ag-crew').click();
+      });
+      const choice = p.locator('#crew-roles button').first();
+      await choice.waitFor({ state: 'visible', timeout: 3000 });
+      await choice.evaluate((b) => b.click());
+      await p.waitForFunction(() => window.__T.picked === 'codex');
+      want(await p.locator('#crew-work').isVisible(), 'no way to start work');
+      await p.locator('#crew-work').evaluate((b) => b.click());
+      want(await p.locator('[data-view="team"]').isVisible(), 'board did not open');
     },
   ],
   [
@@ -310,6 +354,31 @@ const CASES = [
       const w = await look(p);
       want(!!w.proofs.claudecode, 'Claude Code is not proven after They match');
       want(/Connected and proven/.test(w.end), 'the end reads "' + w.end + '"');
+    },
+  ],
+  [
+    'desktop chat proof explains the local Code tab separately',
+    async (p, want) => {
+      await open(p, 'Claude desktop app chat');
+      await hello(p, 'claude-code');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!!w.proofs.claudecode && !w.proofs.claude, 'proof crossed Claude rows');
+      want(
+        w.end.includes('Claude Code') && w.end.includes('desktop app chat') && w.end.includes('separate'),
+        'missing row explanation',
+      );
+      want((await p.innerText('#sec-agents')).includes('Code tab is proven'), 'no persistent explanation');
+    },
+  ],
+  [
+    'an unknown sender never inherits the selected row',
+    async (p, want) => {
+      await open(p, 'Claude desktop app chat');
+      await hello(p, 'unknown-program');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!Object.keys(w.proofs).length, 'unknown sender credited as Claude');
     },
   ],
   [

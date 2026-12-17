@@ -11,16 +11,17 @@
     loading = false,
     policy = null;
   const mode = $('mode');
-  mode.value = localStorage.getItem('ds.mission.mode') === 'code' ? 'code' : 'guided';
+  mode.value = localStorage.getItem('ds.codemode') === 'on' ? 'code' : 'guided';
   // Keep Guided simple and show board tools in Code.
   function displayMode() {
     $('dev').hidden = mode.value !== 'code';
     if (!$('dev').hidden) refresh();
   }
-  mode.onchange = () => {
-    localStorage.setItem('ds.mission.mode', mode.value);
+  mode.onchange = () => window.Crew.setCode(mode.value === 'code');
+  document.addEventListener('codemode', (event) => {
+    mode.value = event.detail ? 'code' : 'guided';
     displayMode();
-  };
+  });
   // Render selected messages without touching the active editor.
   function history() {
     const t = items.find((i) => String(i.id) === $('thread').value);

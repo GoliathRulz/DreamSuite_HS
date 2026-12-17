@@ -1147,6 +1147,11 @@ This review protects DreamSuite deployment actions for detected or configured we
 separate. Review local rollback options opens Data. A rollback makes a backup and a separate branch for review.
 It does not change the live site.
 
+**Pick crew.** Connect the AI in Keys and vault, then press Pick crew. Choose a worker for each job and open
+the Team board. A connection lets the AI talk to DreamSuite. Crew also needs a local worker it can start.
+Windows checks the installed Codex app automatically. After installing a worker, press Check again.
+The local Claude Code tab and desktop chat have separate rows. A hello proves only the agent that answered.
+
 **Share AI activity.** In Keys and vault, turn off Share AI activity to pause these reports on this PC.
 Turning it back on sends waiting reports at the next sync. Time connected can include time asleep.
 

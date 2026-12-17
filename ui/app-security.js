@@ -591,6 +591,9 @@
           if (a.id === 'claude')
             why.textContent +=
               " Regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite: for Claude, connect Claude Code and use the desktop app's Code tab set to Local.";
+          if (a.id === 'claude' && proofs().claudecode && !proven)
+            why.textContent =
+              'Your Claude Code tab is proven. This separate row is for desktop chat. Use the Code tab set to Local for this Mission.';
           const said = document.createElement('p');
           said.className = 'agent__said';
           said.hidden = !agentSaid[a.id];
@@ -880,7 +883,7 @@
       },
     ];
     // Which Agent connections row a client is, by the name its MCP client gives (INFERRED from the public index
-    // npm mcp-client-capabilities 0.0.14 and our own tests; a label, never proof). Unknown names stay on the row asked.
+    // npm mcp-client-capabilities 0.0.14 and our own tests; a label, never proof). Unknown senders prove no row.
     function rowOf(client) {
       const c = String(client || '').toLowerCase();
       if (c.includes('claude-code')) return 'claudecode';
@@ -1026,7 +1029,7 @@
     }
     // A hello arrived: show who said what and the proof words; They match turns the answering agent's row green.
     function gotHello(a, seen, s5, pose) {
-      const row = rowOf(seen.client) || (a && a.id) || '';
+      const row = rowOf(seen.client);
       s5('ok', '', seen.client + ' said hello');
       pose('cheer');
       $('ag-restart-box').hidden = true;
@@ -1037,6 +1040,9 @@
       $('ag-match-note').textContent = other
         ? seen.client + ' answered, not ' + a.title + '. If the words match, its own row turns green.'
         : 'Do these two words match the ones in your chat?';
+      if (a?.id === 'claude' && row === 'claudecode')
+        $('ag-match-note').textContent =
+          'Claude Code answered from a local session. Matching these words proves the Code row. Desktop chat is separate.';
       $('ag-match').hidden = false;
       $('ag-match-yes').onclick = () => {
         if (row) proofSet(row, seen);
@@ -1048,6 +1054,9 @@
           : 'Proven: ' +
             seen.client +
             ' reached DreamSuite. It is not one of the agents listed here, so no row changes.';
+        if (row === 'claudecode')
+          $('ag-flow-end').textContent =
+            'Connected and proven: Claude Code. The desktop app chat is a separate connection. You can use the local Code tab now. Green means connected now. A closed session returns to yellow.';
         $('ag-flow-end').dataset.ok = '1';
         $('ag-flow-end').hidden = false;
         $('ag-restart-later').textContent = 'Done';

@@ -70,11 +70,14 @@
     if (!invoke || !$('mi-p-crew')) return;
     const id = mission();
     if (!id) {
-      $('crew-msg').textContent = 'Board a Mission first.';
+      $('crew-roles').replaceChildren();
+      $('crew-msg').textContent = 'Open Hangar and board a Mission to choose your crew.';
       return;
     }
     try {
-      view = await invoke('crew_view', { id });
+      const updated = await invoke('crew_view', { id });
+      if (id !== mission()) return;
+      view = updated;
       $('crew-msg').textContent = '';
       draw();
     } catch (e) {
@@ -131,6 +134,9 @@
           try {
             await invoke('crew_set', { id: mission(), role: r.id, agent });
             await load();
+            $('crew-msg').textContent = agent
+              ? name(agent) + ' selected for ' + r.title + '. Open Team board to choose work.'
+              : r.title + ' is unassigned.';
             if (window.Bot && agent)
               window.Bot.come('thumb', name(agent) + ' does ' + r.title + ' now.', { kind: 'crew-pick', from: 'wave' });
           } catch (e) {
@@ -144,7 +150,17 @@
           b.setAttribute('aria-pressed', String(r.agent === a));
           b.append(
             el('span', '', ag.title),
-            el('small', '', ag.found ? (r.agent === a ? 'Picked' : 'Tap to pick') : 'Not installed'),
+            el(
+              'small',
+              '',
+              ag.found
+                ? r.agent === a
+                  ? 'Picked'
+                  : 'Tap to pick'
+                : a === 'codex'
+                  ? 'Codex worker unavailable. Check the local CLI.'
+                  : 'Worker not found',
+            ),
           );
           b.disabled = !ag.found && r.agent !== a;
           b.addEventListener('click', () => pick(r.agent === a ? '' : a));
@@ -342,6 +358,17 @@
   // Wires the tab, the switch and the job events.
   function wire() {
     if (!$('mi-p-crew')) return;
+    $('ag-crew').onclick = () => {
+      window.DS.go('missions');
+      document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'crew' }));
+      $('mi-t-crew').focus();
+    };
+    $('crew-connect').onclick = () => {
+      window.DS.go('keys');
+      $('sec-hello').focus();
+    };
+    $('crew-recheck').onclick = load;
+    $('crew-work').onclick = () => window.DS.go('team');
     document.addEventListener('crew-open', load);
     $('crew-code').addEventListener('change', (e) => setCode(e.target.checked));
     const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
@@ -371,5 +398,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
-  window.Crew = { runBox, codeMode };
+  window.Crew = { runBox, codeMode, setCode };
 })();
