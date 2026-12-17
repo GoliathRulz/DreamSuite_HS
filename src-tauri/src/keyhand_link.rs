@@ -15,6 +15,14 @@ use super::*;
 pub const LINK_FILE: &str = "agent-links.jsonl";
 /// How often a live --mcp copy says it is still there.
 pub const BEAT_EVERY: Duration = Duration::from_secs(60);
+/// Retry a broken local connection promptly without replaying a tool request.
+pub fn beat_delay(connected: bool) -> Duration {
+    if connected {
+        BEAT_EVERY
+    } else {
+        Duration::from_secs(5)
+    }
+}
 /// Seconds without a heartbeat after which a link counts as lost (two missed beats and a margin).
 pub const LOST_AFTER: u64 = 150;
 /// Most event rows kept on this PC; past it the oldest are cut to EVENTS_KEEP in one rewrite.

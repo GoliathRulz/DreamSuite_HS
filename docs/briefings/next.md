@@ -5,13 +5,14 @@ codename: Next Mission
 base: f3445d6be39ed10246fea5e29cdd80e36f797345
 ---
 ## Summary
-Work on the next release follows Meet the Crew.
+Review agent access by device and revoke reusable permissions from Security.
 
 ## What's new
-- No new features recorded yet.
+- Scan Codex and Claude Code settings on connection, at startup, weekly and on demand.
+- See grants and decisions by PC in Admin. Revoke a single action, an agent or all grants on this PC with a fresh authenticator code.
 
 ## Changes to earlier features
-- No changes recorded yet.
+- Session grants cover one action. Broken local bridges retry without resending work.
 
 ## How it was validated
 - Validation is pending.
@@ -20,4 +21,4 @@ Work on the next release follows Meet the Crew.
 - Release checks are pending.
 
 ## Known issues
-- See the 1.12.3 briefing for existing limitations.
+- External permissions are configured evidence only. Review session overrides and other clients separately. A stopped client must reopen its bridge.

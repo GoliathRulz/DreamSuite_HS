@@ -136,6 +136,8 @@ fn main() {
             "key_answer",
             "key_view",
             "key_resume",
+            "key_revoke",
+            "access_scan",
             "key_mail_set",
             "relay_set",
             "weather_place_clear",

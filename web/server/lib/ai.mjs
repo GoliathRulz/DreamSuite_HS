@@ -72,6 +72,63 @@ const plain = (x, max) =>
 // A word from a list, or the fallback.
 const pick = (x, list, or) => (list.includes(x) ? x : or);
 
+// Keep only fixed evidence labels. No raw settings, approval handles or rule text leave the PC.
+const FLAGS = [
+  'full',
+  'workspace',
+  'read',
+  'bypass',
+  'silent',
+  'network',
+  'allow',
+  'ask',
+  'deny',
+  'auto',
+  'edits',
+  'extra',
+  'custom',
+  'shell',
+  'files',
+  'write',
+];
+// Validate what the PC reported, stamping receipt independently of its clock.
+function snapshot(ai, now) {
+  const grants = Array.isArray(ai.grants)
+    ? ai.grants
+        .slice(0, 500)
+        .filter(
+          (g) =>
+            g &&
+            AGENTS.includes(g.agent) &&
+            ['report_run', 'open_pull_request', 'data_query'].includes(g.action) &&
+            n(g.remaining, 1800) > 0,
+        )
+        .map((g) => ({ agent: g.agent, action: g.action, until: Math.floor(now) + n(g.remaining, 1800) }))
+    : null;
+  const rows = Array.isArray(ai.baseline?.rows)
+    ? ai.baseline.rows
+        .slice(0, 500)
+        .filter(
+          (r) => r && ['codex', 'claudecode'].includes(r.agent) && ['user', 'local', 'project'].includes(r.source),
+        )
+        .map((r) => ({
+          agent: r.agent,
+          source: r.source,
+          mission: plain(r.mission, 80),
+          state: pick(r.state, ['missing', 'read'], 'unknown'),
+          flags: FLAGS.filter((f) => Array.isArray(r.flags) && r.flags.includes(f)),
+          changed: n(r.changed, now + 60),
+          verified: n(r.verified, now + 60),
+        }))
+    : [];
+  return {
+    grants,
+    rows,
+    at: n(ai.baseline?.at, now + 60),
+    received: Math.floor(now),
+    limited: ai.grants?.length > 500 || ai.baseline?.rows?.length > 500,
+  };
+}
 // DEVICE SYNC: keeps a PC's lights and adds its new events and requests. Times from the PC are kept only when they
 // are within the last KEEP_DAYS and not ahead of now by more than a minute.
 export async function fromDevice(d, app, ai) {
@@ -93,7 +150,10 @@ export async function fromDevice(d, app, ai) {
   }));
   // A report without lights (the PC could not read them this time) keeps the last ones.
   if (ai.agents || ai.missions)
-    await q('UPDATE devices SET ai = $2 WHERE id = $1', [d.id, JSON.stringify({ agents: lights, missions })]);
+    await q('UPDATE devices SET ai = $2 WHERE id = $1', [
+      d.id,
+      JSON.stringify({ agents: lights, missions, access: snapshot(ai, now) }),
+    ]);
   const version = plain(app, 20);
   for (const e of (Array.isArray(ai.events) ? ai.events : []).slice(0, MAX_ROWS)) {
     const at = n(e && e.at, 4e9);
@@ -105,7 +165,7 @@ export async function fromDevice(d, app, ai) {
     );
   }
   for (const u of (Array.isArray(ai.uses) ? ai.uses : []).slice(0, MAX_ROWS)) {
-    const at = n(u && u.at, 4e9);
+    const at = n(u && u.at, 4e9) + n(u?.part, 999999) / 1000000;
     if (!okAt(at)) continue;
     const action = plain(u.action, 40);
     if (!/^[a-z0-9_]{1,40}$/.test(action)) continue;
@@ -122,7 +182,19 @@ export async function fromDevice(d, app, ai) {
   }
 }
 // The outcomes a request may have.
-export const OUTCOMES = ['done', 'failed', 'refused', 'waiting', 'asked', 'other'];
+export const OUTCOMES = [
+  'done',
+  'failed',
+  'refused',
+  'waiting',
+  'asked',
+  'approved',
+  'denied',
+  'granted',
+  'reused',
+  'revoked',
+  'other',
+];
 
 // The PCs and Mission names this person may see: every PC and Mission for the Owner and Admins; else their own PCs,
 // their teammates' PCs (people on a Mission with them) and the Missions they are on.
@@ -255,7 +327,7 @@ export async function view(s, { days } = {}) {
     ? (
         await q(
           `SELECT device, extract(epoch FROM at)::float8 AS t, agent, action, outcome, mission FROM ai_uses
-           WHERE device = ANY($1) AND at > to_timestamp($2) ORDER BY at DESC`,
+           WHERE device = ANY($1) AND at > to_timestamp($2) ORDER BY at DESC, action, outcome`,
           [ids, before],
         )
       ).filter((r) => seesMission(sc, r.mission, own(r.device)))
@@ -346,7 +418,10 @@ export async function view(s, { days } = {}) {
   stab.sort((a, b) => b.drops - a.drops || a.pc.localeCompare(b.pc));
 
   // USE AND SUCCESS: requests by AI, Mission and action; done and failed make the success rate, refused apart.
-  const cur = uses.filter((u) => u.t >= from);
+  const history = uses.filter((u) => u.t >= from);
+  const cur = history.filter(
+    (u) => !['granted', 'approved', 'asked', 'waiting', 'reused', 'revoked', 'denied'].includes(u.outcome),
+  );
   const prevU = uses.filter((u) => u.t < from);
   const count = (list, key) => {
     const m = {};
@@ -438,9 +513,26 @@ export async function view(s, { days } = {}) {
     },
     outcomes: { ...oc, before: ob, reasons: failReasons },
     improve,
-    activity_total: cur.length,
-    activity: cur.slice(0, 300).map((u) => ({
+    access: sc.devices.map((dev) => {
+      const a = dev.ai?.access;
+      const permitted = own(dev.id) || ['owner', 'admin'].includes(s.role);
+      return {
+        device: dev.id,
+        pc: dev.name,
+        person: who(dev.id),
+        online: online(dev),
+        permitted,
+        received: a?.received || 0,
+        at: a?.at || 0,
+        limited: !!a?.limited,
+        grants: permitted && Array.isArray(a?.grants) ? a.grants.filter((g) => g.until > now) : null,
+        rows: permitted ? a?.rows || [] : [],
+      };
+    }),
+    activity_total: history.length,
+    activity: history.slice(0, 300).map((u) => ({
       at: new Date(u.t * 1000).toISOString(),
+      device: u.device,
       pc: pcName(u.device),
       person: who(u.device),
       mission: u.mission,

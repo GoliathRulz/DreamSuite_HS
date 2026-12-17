@@ -127,6 +127,8 @@
     "allow-key-answer",
     "allow-key-view",
     "allow-key-resume",
+    "allow-key-revoke",
+    "allow-access-scan",
     "allow-key-mail-set",
     "allow-relay-set",
     "allow-weather-place-clear",

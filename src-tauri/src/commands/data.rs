@@ -161,6 +161,13 @@ pub(crate) fn key_data(app: &tauri::AppHandle, agent: &str, sql: &str) -> keyhan
             Some((id, rx))
         }
     };
+    key_log(
+        app,
+        agent,
+        "data_query",
+        if rx.is_some() { "asked" } else { "reused" },
+        "",
+    );
     if let Some((id, rx)) = rx {
         use tauri::Emitter;
         if let Some(w) = app.get_webview_window("main") {

@@ -442,6 +442,31 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     await db.query('UPDATE missions SET archived=NULL WHERE id=$1', [apollo]);
     await db.query('DELETE FROM mission_people WHERE mission=$1 AND account=$2', [apollo, ids.vic]);
     assert.equal(await peerVisible(), false, 'unrelated device');
+    assert.ok(!(await lee.val('web_ai', {})).access.some((x) => x.device === peer));
+    // A device snapshot and decisions stay separate from successful executions.
+    assert.equal(av.access.find((x) => x.device === devId).grants, null);
+    const permit = { agent: 'codex', action: 'report_run', remaining: 123, detail: 'PRIVATE' };
+    await ai.fromDevice({ id: devId }, '1.12.4', {
+      agents: { codex: 'green' },
+      grants: [permit, { ...permit, action: 'deploy_aws' }, { ...permit, remaining: 0 }],
+      uses: ['asked', 'granted', 'reused', 'revoked'].map((outcome) => ({
+        at: t0 + 500,
+        agent: 'codex',
+        action: 'report_run',
+        outcome,
+        mission: 'Apollo',
+      })),
+    });
+    const updated = await own.val('web_ai', { days: 1 });
+    const snapshotPC = updated.access.find((x) => x.device === devId);
+    assert.equal(snapshotPC.grants.length, 1);
+    assert.equal(snapshotPC.grants[0].action, 'report_run');
+    assert.ok(!JSON.stringify(snapshotPC).includes('PRIVATE'));
+    assert.equal(updated.tiles.success.value, 67);
+    for (const outcome of ['asked', 'granted', 'reused', 'revoked'])
+      assert.ok(updated.activity.some((x) => x.device === devId && x.outcome === outcome));
+    await ai.fromDevice({ id: devId }, '1.12.4', { agents: {}, grants: [] });
+    assert.deepEqual((await own.val('web_ai', {})).access.find((x) => x.device === devId).grants, []);
     // An offline PC shows no data, not a failure.
     await db.query("UPDATE devices SET seen = now() - interval '1 hour' WHERE id = $1", [devId]);
     av = await own.val('web_ai', { days: 1 });

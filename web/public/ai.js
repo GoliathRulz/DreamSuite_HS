@@ -23,6 +23,64 @@
     other: 'Another program',
   };
   let last = null;
+  // A snapshot is evidence at a point in time, never a guarantee of external access.
+  function drawAccess(v) {
+    const select = $('access-pc');
+    const selected = select.value;
+    select.replaceChildren(
+      new Option('All devices', ''),
+      ...(v.access || []).map((d) => new Option(d.pc + ' (' + d.device.slice(-6) + ')', d.device)),
+    );
+    select.value = (v.access || []).some((d) => d.device === selected) ? selected : '';
+    const devices = (v.access || []).filter((d) => !select.value || d.device === select.value);
+    const when = (t) => (t ? new Date(t * 1000).toLocaleString() : 'Unknown');
+    const label = (d) => d.pc + ' (' + d.device.slice(-6) + ')';
+    table(
+      $('access-summary'),
+      'Device permissions',
+      ['PC', 'Last report', 'Session grants', 'Last scan', 'Changes'],
+      devices.map((d) => [
+        label(d),
+        (d.online ? 'Online' : 'Offline') + ' / ' + when(d.received),
+        !d.permitted
+          ? 'Restricted'
+          : d.grants === null
+            ? 'Unknown'
+            : String(d.grants.length) + (d.limited ? ' (partial)' : ''),
+        d.permitted ? when(d.at) : 'Restricted',
+        d.permitted && d.at
+          ? d.rows.filter((r) => r.changed).length +
+            ' changed, ' +
+            d.rows.filter((r) => r.state === 'unknown').length +
+            ' unreadable'
+          : 'Unknown',
+      ]),
+      'No linked devices.',
+    );
+    table(
+      $('access-list'),
+      'Last reported grants',
+      ['PC', 'AI', 'Privilege', 'Expected expiry'],
+      devices.flatMap((d) => (d.grants || []).map((g) => [label(d), NAMES[g.agent], g.action, when(g.until)])),
+      'No visible session grants in these reports.',
+    );
+    table(
+      $('access-policy'),
+      'External client settings',
+      ['PC', 'AI', 'Source', 'Evidence', 'Last verified', 'Last changed'],
+      devices.flatMap((d) =>
+        d.rows.map((r) => [
+          label(d),
+          NAMES[r.agent],
+          r.source + ' ' + r.mission,
+          r.state + ' / ' + (r.flags.join(', ') || 'No recognized flags'),
+          when(r.verified),
+          r.changed ? when(r.changed) : 'No comparison change',
+        ]),
+      ),
+      'No visible settings evidence.',
+    );
+  }
   // The number of the newest request, so an older answer arriving late is ignored.
   let ask = 0;
 
@@ -270,14 +328,16 @@
       $('a-log'),
       'Activity',
       ['When', 'PC', 'Mission', 'AI', 'Action', 'Outcome'],
-      v.activity.map((a) => [
-        new Date(a.at).toLocaleString(),
-        a.pc + (a.person ? ' (' + a.person + ')' : ''),
-        a.mission,
-        a.agent,
-        a.action,
-        a.outcome,
-      ]),
+      v.activity
+        .filter((a) => !$('access-pc').value || a.device === $('access-pc').value)
+        .map((a) => [
+          new Date(a.at).toLocaleString(),
+          a.pc + (a.person ? ' (' + a.person + ')' : ''),
+          a.mission,
+          a.agent,
+          a.action,
+          a.outcome,
+        ]),
       'No requests in this period.',
     );
     const more = v.activity_total > v.activity.length;
@@ -292,9 +352,14 @@
   // The Activity rows as a CSV file, made in the browser.
   function csv() {
     if (!last) return;
-    const q = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+    const q = (x) => {
+      const value = String(x ?? '');
+      return '"' + (/^\s*[=+@-]/.test(value) ? "'" : '') + value.replace(/"/g, '""') + '"';
+    };
     const lines = [['when', 'pc', 'person', 'mission', 'ai', 'action', 'outcome'].join(',')].concat(
-      last.activity.map((a) => [a.at, a.pc, a.person, a.mission, a.agent, a.action, a.outcome].map(q).join(',')),
+      last.activity
+        .filter((a) => !$('access-pc').value || a.device === $('access-pc').value)
+        .map((a) => [a.at, a.pc, a.person, a.mission, a.agent, a.action, a.outcome].map(q).join(',')),
     );
     const url = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }));
     const link = el('a');
@@ -320,6 +385,7 @@
         drawTiles(v);
         drawFix(v);
         drawNow(v);
+        drawAccess(v);
         drawStab(v);
         drawUse(v);
         drawOut(v);
@@ -343,6 +409,13 @@
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('ai'));
   S.who.then((me) => {
     if (!me) return;
+    $('access-refresh').addEventListener('click', load);
+    $('access-pc').addEventListener('change', () => {
+      if (last) {
+        drawAccess(last);
+        drawLog(last);
+      }
+    });
     $('a-days').addEventListener('change', load);
     $('a-period').addEventListener('submit', (e) => e.preventDefault());
     $('a-print').addEventListener('click', () => window.print());

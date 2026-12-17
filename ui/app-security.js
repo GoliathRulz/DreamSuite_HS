@@ -1150,13 +1150,19 @@
       failed: ['Failed', 'bad'],
       refused: ['Refused', ''],
       waiting: ['Waiting for code', ''],
-      approved: ['Approved by code', 'ok'],
+      approved: ['Approved once by code', 'ok'],
+      granted: ['Granted for 30 minutes', 'ok'],
+      revoked: ['Revoked', ''],
+      denied: ['Denied', ''],
+      reused: ['Used session approval', ''],
+      asked: ['Requested', ''],
       'turned on': ['Phone approvals on', ''],
       'turned off': ['Phone approvals off', ''],
     };
     document.addEventListener('linetab', (e) => {
       if (e.detail === 'keys') keys();
     });
+    const accessView = window.wireAgentAccess(keys);
     // Draws Keys and vault's actions, paused agents and audit log.
     async function keys() {
       try {
@@ -1174,6 +1180,7 @@
       $('sec-keys-cmd').textContent = kv.mcp_command;
       connectFill(kv.mcp_command);
       agents();
+      accessView(kv);
       keyHealth(kv.audit, kv.actions);
       const pz = $('sec-keys-paused');
       pz.replaceChildren(

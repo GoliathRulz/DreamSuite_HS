@@ -42,6 +42,18 @@
       <p class="hint" id="a-at"></p>
       <p class="row"><button type="button" class="ghost" id="a-print">Print or save as PDF</button><button type="button" class="ghost" id="a-csv">Download the activity as CSV</button></p>
     </section>
+    <section class="panel" aria-labelledby="access-title">
+      <h2 id="access-title">Agent permissions by device</h2>
+      <p class="hint">Last reported DreamSuite sessions. Offline or old reports can be stale. A client may have other rights through its own settings, other profiles, the operating system or tools. Unknown does not mean safe.</p>
+      <p class="row"><label>Device <select id="access-pc"></select></label> <button type="button" id="access-refresh">Refresh access</button></p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Device access summary"><table class="log" id="access-summary"></table></div>
+      <details><summary>Inspect privileges and weekly checks</summary>
+        <p>For changes, open Security, Agent keys on that PC. Revoking one action, one agent or all current grants requires a fresh code. Review external settings in their client.</p>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Individual access"><table class="log" id="access-list"></table></div>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Client policies"><table class="log" id="access-policy"></table></div>
+      </details>
+      <p>Activity below shows requests, decisions and use for the selected device within the latest reported events. A one-time approval is spent on that request.</p>
+    </section>
     <section class="panel" id="a-fix-p" aria-labelledby="a-fix-t">
       <h2 id="a-fix-t">What to improve</h2>
       <ul class="ai-fix" id="a-fix"></ul>

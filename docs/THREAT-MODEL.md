@@ -230,3 +230,20 @@ these. Phases 1 and 2 are built; the owed column names what later phases add.
 | Information disclosure: a Section 508 report carries a key or page text to the web Admin | web lib/s508.mjs `check` (guard.mjs `refuseSecrets`), devices.rs `s508_out` | The report holds screen names, rule ids, CSS targets and short descriptions, never code or files; a report with anything shaped like a key is refused and audited without its text; at most 160 KiB; people on the Mission (or who see every Mission) read it | |
 | Elevation: the PC's Section 508 screen runs the project's code | commands/s508.rs, kit section508/s508-switch.mjs | The switch reads and writes the project's files only (package.json, harness.config.json, its own config, .gitignore, s508-report/) and never loads the project's config or code; the gate itself runs only in the project's own checks | |
 | Spoofing: a badge claims more than was tested | kit s508-badge.mjs, web lib/s508.mjs `badge` | A badge is made only from a run that passed with a build and all seven manual items ticked; the Admin makes none once a later run of that Mission failed; every badge carries its run id and hash and says "Tested against, not certified" | The ticks are what a person on the Mission recorded; nothing checks a screen reader pass was really done |
+
+## Agent permissions and settings evidence
+
+Security > Agent keys shows current reusable grants on the PC. Granting or revoking requires an unlocked app,
+an open vault and a fresh authenticator code. A session covers only one client name and one action for up to
+30 minutes across eligible Missions. Client names are self-reported, not authenticated identities. A grant
+cannot be transferred from reporting a run to opening a pull request. Select one grant, all for a client,
+or all listed grants. Check the selection before confirming. Replacement grants are unaffected. Expiry,
+locking and closing the vault end grants automatically. Work already authorized can finish.
+
+Scan now reads fixed Codex and Claude Code settings under the client settings and registered Mission roots.
+Startup, bridge connection and weekly checks compare local fingerprints of selected settings. Raw rules,
+grant handles and fingerprints stay local. Only the sharing switch permits sending evidence to AI connections.
+Device owners with AI visibility, Admins and the Owner can inspect this device evidence. Others see only
+their scoped activity. Review report time and coverage before relying on a snapshot. No remote grant operation.
+Change external permissions in the client. A settings flag cannot establish past actions, effective policy,
+session overrides, command-line flags, operating system rights or approvals inside another service.

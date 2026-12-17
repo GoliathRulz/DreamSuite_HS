@@ -251,7 +251,7 @@ pub struct Row {
 pub fn audit(file: &Path, row: &Row) {
     if let Ok(line) = serde_json::to_string(row) {
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
-            let _ = writeln!(f, "{line}");
+            let _ = f.write_all(format!("{line}\n").as_bytes());
         }
     }
 }
@@ -287,27 +287,72 @@ pub enum Answer {
     No(String),
 }
 
+/// An exact local grant. Its random handle changes on renewal, so a stale view cannot revoke a newer grant.
+#[derive(Serialize, Clone)]
+pub struct Grant {
+    pub id: String,
+    pub agent: String,
+    pub action: String,
+    pub remaining: u64,
+}
+
+/// The device uses monotonic time even if its wall clock changes.
+struct Window {
+    start: Instant,
+    id: String,
+}
+
 #[derive(Default)]
 pub struct Gate {
     next: u64,
     pub asks: Vec<Ask>,
     waiting: HashMap<u64, mpsc::Sender<Answer>>,
-    sessions: HashMap<String, Instant>,
-    /// Agents allowed data queries for this session; kept apart from `sessions`, so allowing a key action never
-    /// allows reading data, nor the other way round.
-    data_sessions: HashMap<String, Instant>,
+    sessions: HashMap<(String, String), Window>,
     refusals: HashMap<String, u32>,
     pub paused: Vec<String>,
 }
 
 impl Gate {
-    /// True while an agent's allow-for-this-session window is still open.
+    /// Whether there is any non-data grant. Never used alone to authorize an action.
+    #[cfg(test)]
     pub fn session_ok(&self, agent: &str) -> bool {
-        self.sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION)
+        self.permits(agent, "open_pull_request") || self.permits(agent, "report_run")
     }
-    /// True while an agent's allow-data-for-this-session window is still open.
+    /// Check both the actual client name and the requested action.
+    pub fn permits(&self, agent: &str, action: &str) -> bool {
+        self.sessions
+            .get(&(agent.to_owned(), action.to_owned()))
+            .is_some_and(|w| w.start.elapsed() < SESSION)
+    }
+    /// Data access is independent of run reporting and pull requests.
     pub fn data_ok(&self, agent: &str) -> bool {
-        self.data_sessions.get(agent).is_some_and(|t| t.elapsed() < SESSION)
+        self.permits(agent, "data_query")
+    }
+    /// Currently usable grants, with a stable ordering for keyboard navigation.
+    pub fn grants(&self) -> Vec<Grant> {
+        let mut rows: Vec<_> = self
+            .sessions
+            .iter()
+            .filter_map(|((agent, action), w)| {
+                let left = SESSION.checked_sub(w.start.elapsed())?;
+                (!left.is_zero()).then(|| Grant {
+                    id: w.id.clone(),
+                    agent: agent.clone(),
+                    action: action.clone(),
+                    remaining: left.as_secs().max(1),
+                })
+            })
+            .collect();
+        rows.sort_by(|a, b| (&a.agent, &a.action).cmp(&(&b.agent, &b.action)));
+        rows
+    }
+    /// Remove only the reviewed grants. A stale handle cannot cancel a replacement.
+    pub fn revoke(&mut self, ids: &[String]) -> Vec<Grant> {
+        let rows: Vec<_> = self.grants().into_iter().filter(|g| ids.contains(&g.id)).collect();
+        for g in &rows {
+            self.sessions.remove(&(g.agent.clone(), g.action.clone()));
+        }
+        rows
     }
     /// Records a new ask from an agent and returns its id and the channel its answer comes on.
     pub fn open_ask(&mut self, agent: &str, a: &Action) -> (u64, mpsc::Receiver<Answer>) {
@@ -377,8 +422,7 @@ impl Gate {
         *n += 1;
         if *n >= PAUSE_AFTER && !self.paused.contains(&agent.to_string()) {
             self.paused.push(agent.to_string());
-            self.sessions.remove(agent);
-            self.data_sessions.remove(agent);
+            self.sessions.retain(|(name, _), _| name != agent);
         }
     }
     /// A relayed approval that passed clears the agent's refusals.
@@ -403,17 +447,23 @@ impl Gate {
                 "this request waits for the code typed in the agent's chat; you can only refuse it here".into(),
             );
         }
+        let mut handle = [0u8; 16];
+        if yes && session && ask.confirm == Confirm::Session {
+            getrandom::fill(&mut handle).map_err(|_| "could not identify this grant")?;
+        }
         let tx = self.waiting.remove(&id);
         self.asks.retain(|a| a.id != id);
         if yes {
             self.refusals.remove(&ask.agent);
             if session && ask.confirm == Confirm::Session {
-                let window = if ask.action == "data_query" {
-                    &mut self.data_sessions
-                } else {
-                    &mut self.sessions
-                };
-                window.insert(ask.agent.clone(), Instant::now());
+                self.sessions.retain(|_, w| w.start.elapsed() < SESSION);
+                self.sessions.insert(
+                    (ask.agent.clone(), ask.action.clone()),
+                    Window {
+                        start: Instant::now(),
+                        id: format!("{:032x}", u128::from_le_bytes(handle)),
+                    },
+                );
             }
             if let Some(tx) = tx {
                 let _ = tx.send(Answer::Yes);
@@ -423,8 +473,7 @@ impl Gate {
             *n += 1;
             if *n >= PAUSE_AFTER && !self.paused.contains(&ask.agent) {
                 self.paused.push(ask.agent.clone());
-                self.sessions.remove(&ask.agent);
-                self.data_sessions.remove(&ask.agent);
+                self.sessions.retain(|(name, _), _| name != &ask.agent);
             }
             if let Some(tx) = tx {
                 let _ = tx.send(Answer::No("you refused it".into()));
@@ -444,7 +493,6 @@ impl Gate {
         }
         self.asks.clear();
         self.sessions.clear();
-        self.data_sessions.clear();
     }
 }
 

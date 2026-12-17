@@ -38,6 +38,7 @@
   <script src="app-vault.js" defer></script>
   <script src="app-machine.js" defer></script>
   <script src="app-studio.js" defer></script>
+  <script src="app-access.js" defer></script>
   <script src="app-security.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
@@ -530,6 +531,22 @@
           <table class="procs"><thead><tr><th scope="col">Action</th><th scope="col">Uses key</th><th scope="col">You confirm</th><th scope="col">What runs</th></tr></thead><tbody id="sec-keys-acts"></tbody></table>
           <p class="hint">Connecting an agent is on the <button type="button" class="link" data-goto="keys">Keys and vault</button> screen.</p>
           <div id="sec-keys-paused"></div>
+          <h3 class="sec-rb__h" id="access-head">Agent permissions on this PC</h3>
+          <p class="hint">Each grant lets this client repeat one action for up to 30 minutes across Missions where it is allowed. A one-time approval leaves no reusable grant. Revoking stops future use. It cannot undo work already started.</p>
+          <button type="button" class="ghost" id="access-refresh">Refresh permissions</button>
+          <div id="access-current"></div>
+          <div id="access-confirm" hidden>
+            <p id="access-scope"></p>
+            <label>Fresh 2FA Auth Code <input id="access-code" type="password" autocomplete="off" inputmode="numeric" maxlength="6" size="8" aria-describedby="access-scope"></label>
+            <button type="button" id="access-accept">Confirm revocation</button>
+            <button type="button" class="ghost" id="access-cancel">Cancel</button>
+          </div>
+          <p id="access-feedback" role="status"></p>
+          <details><summary id="access-summary">Client settings audit</summary>
+            <p class="hint">DreamSuite checks Codex and Claude Code user and Mission settings at startup, on connection and weekly while running. These are configuration clues. Session overrides, managed policies, other clients, operating system permissions and earlier use can be unknown. Review external permissions in the client. Unreadable files show the last known evidence.</p>
+            <button type="button" class="ghost" id="access-scan">Scan now</button>
+            <ul id="access-results"></ul>
+          </details>
           <h3 class="sec-rb__h">Phone approvals</h3>
           <form class="keys-mail form" id="sec-relay">
             <p class="tl">In short: away from this computer, approve an agent's push, pull request or run report by giving it your 2FA Auth Code for that one request.</p>
@@ -948,7 +965,7 @@
             <fieldset>
               <legend>AI reports to the web Admin</legend>
               <label><input type="checkbox" id="ai-share" disabled aria-describedby="ai-share-details"> Share AI activity</label>
-              <p class="hint" id="ai-share-details">This PC sends AI connection lights, Mission names and list status, connection times and reasons, and request times, actions and outcomes. No keys, codes, messages or folder paths. Turning sharing back on sends waiting reports at the next sync.</p>
+              <p class="hint" id="ai-share-details">Includes active grant types and expiry estimates plus weekly settings flags, change times and Mission names. No raw rules or permission handles. This PC sends AI connection lights, Mission names and list status, connection times and reasons, and request times, actions and outcomes. No keys, codes, messages or folder paths. Turning sharing back on sends waiting reports at the next sync.</p>
               <p role="status" id="ai-share-status">Checking sharing settings.</p>
             </fieldset>
             <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button> <button type="button" class="ghost" id="ag-crew">Pick crew</button></p>
@@ -2041,7 +2058,7 @@
       <p class="hint" id="ka-what"></p>
       <p class="warn-line" id="ka-relay" hidden>This request waits for your 2FA Auth Code typed in the agent's chat (a phone approval). You can only refuse it here.</p>
       <label id="ka-code-row">2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-      <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Let this agent do this again for 30 minutes without asking</label>
+      <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Allow this agent to repeat only this action across eligible Missions for 30 minutes without another code</label>
       <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
       <p class="hint">The agent never sees the key. Three refusals in a row pause it. <span id="ka-more"></span></p>
       <p class="error" id="ka-err" role="alert" hidden></p>

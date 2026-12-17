@@ -318,6 +318,7 @@ function training() {
     'app-vault.js',
     'app-machine.js',
     'app-studio.js',
+    'app-access.js',
     'app-security.js',
     'app-start.js',
     'wizard.js',

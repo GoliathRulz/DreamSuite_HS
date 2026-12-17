@@ -801,3 +801,43 @@ fn link_sleep_people_and_handler() {
     );
     assert_eq!(handler_exe("nothing here"), None);
 }
+
+#[test]
+fn access_is_per_action_and_revocation_targets_only_the_reviewed_grants() {
+    let mut g = Gate::default();
+    for (who, a) in [
+        ("Codex", action("report_run").unwrap()),
+        ("Codex", action("open_pull_request").unwrap()),
+        ("Claude Code", &crate::dataconn::ASK_SNOWFLAKE),
+    ] {
+        let (id, _rx) = g.open_ask(who, a);
+        g.answer(id, true, true).unwrap();
+        if a.id == "report_run" {
+            assert!(!g.permits("Codex", "open_pull_request"));
+        }
+    }
+    let all = g.grants();
+    assert_eq!(all.len(), 3);
+    let one = all.iter().find(|r| r.action == "report_run").unwrap().id.clone();
+    assert_eq!(g.revoke(&[one]).len(), 1);
+    assert!(!g.permits("Codex", "report_run"));
+    assert!(g.permits("Codex", "open_pull_request") && g.data_ok("Claude Code"));
+    let (id, _rx) = g.open_ask("Codex", action("report_run").unwrap());
+    g.answer(id, true, true).unwrap();
+    assert_eq!(g.revoke(&all.into_iter().map(|r| r.id).collect::<Vec<_>>()).len(), 2);
+    assert!(g.permits("Codex", "report_run"));
+    assert!(!g.data_ok("Claude Code"));
+    g.close_all("lock");
+    assert!(g.grants().is_empty());
+}
+
+#[test]
+fn a_restarted_app_recovers_a_surviving_bridge_without_replaying_work() {
+    use super::links::*;
+    let mut fresh = Links::default();
+    assert_eq!(fresh.beat(42, "codex", None, 600), Some("connected"));
+    assert_eq!(fresh.beat(42, "codex", None, 610), None);
+    assert_eq!(fresh.of("codex").len(), 1);
+    assert_eq!(beat_delay(false).as_secs(), 5);
+    assert_eq!(beat_delay(true), BEAT_EVERY);
+}

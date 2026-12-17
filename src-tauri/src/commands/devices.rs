@@ -254,11 +254,14 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
 /// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
 pub(crate) async fn link_loop(app: tauri::AppHandle) {
     let mut pause = 5u64;
-    let client = match link::client() {
-        Ok(c) => c,
-        Err(e) => {
-            health_note(&app, "link", &e);
-            return;
+    let client = loop {
+        match link::client() {
+            Ok(c) => break c,
+            Err(e) => {
+                health_note(&app, "link", &e);
+                tokio_sleep(pause).await;
+                pause = (pause * 2).min(60);
+            }
         }
     };
     loop {
