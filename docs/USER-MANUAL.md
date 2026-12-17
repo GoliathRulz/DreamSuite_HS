@@ -1136,6 +1136,11 @@ that does not name the AI, it refuses that too and says to add it on the card. B
 
 Unlock DreamSuite and enter a fresh 2FA Auth Code to change which AIs work on a Mission.
 
+**Pick crew.** Connect the AI in Keys and vault, then press Pick crew. Choose a worker for each job and open
+the Team board. A connection lets the AI talk to DreamSuite. Crew also needs a local worker it can start.
+Windows checks the installed Codex app automatically. After installing a worker, press Check again.
+The local Claude Code tab and desktop chat have separate rows. A hello proves only the agent that answered.
+
 **Share AI activity.** In Keys and vault, turn off Share AI activity to pause these reports on this PC.
 Turning it back on sends waiting reports at the next sync. Time connected can include time asleep.
 

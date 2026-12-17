@@ -950,7 +950,7 @@
               <p class="hint" id="ai-share-details">This PC sends AI connection lights, Mission names and list status, connection times and reasons, and request times, actions and outcomes. No keys, codes, messages or folder paths. Turning sharing back on sends waiting reports at the next sync.</p>
               <p role="status" id="ai-share-status">Checking sharing settings.</p>
             </fieldset>
-            <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button></p>
+            <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button> <button type="button" class="ghost" id="ag-crew">Pick crew</button></p>
             <p class="hint">Only agents that run on this computer can use the keys tool. For Claude, that means Claude Code: the Code tab of the Claude desktop app set to Local, Claude Code in a terminal, or a Claude project thread started with Work locally. A regular Claude chat or Cowork runs on Anthropic's servers (on Pro, Max and Ultra plans since October 2026), so it cannot reach DreamSuite here, and neither can claude.ai in a browser or the phone app. You can also push work yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
@@ -1269,6 +1269,9 @@
           <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
           <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
           <div id="crew-live"></div>
+          <p><button type="button" class="ghost" id="crew-connect">Connect AI</button>
+            <button type="button" class="ghost" id="crew-recheck">Check again</button>
+            <button type="button" class="go" id="crew-work">Open Team board</button></p>
           <div class="crew__roles" id="crew-roles"></div>
           <h4>This Mission's crew spend</h4>
           <ul class="dt__kpis" id="crew-spend"></ul>
