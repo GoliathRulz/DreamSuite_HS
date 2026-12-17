@@ -1043,3 +1043,133 @@ body.setup-pending:not(.demo) .home__grid > .upd-card {
   color: var(--quiet);
   font-size: 13px;
 }
+
+/* Crew portraits use the selected theme. Size controls to the available card width. */
+.crew__roles {
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 258px), 1fr));
+}
+.crew__role {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crew__role select,
+.crew select {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.crew select,
+.crew input {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font: inherit;
+}
+.crew__role h4 {
+  font-size: 1.08rem;
+}
+.crew__role .hint {
+  margin: 6px 0 12px;
+}
+.crew__pick {
+  align-items: center;
+  clear: both;
+}
+.crew__pick select {
+  flex: 1 1 160px;
+}
+.crew__pick button {
+  min-height: 44px;
+}
+.crew__role small,
+.crew__status {
+  display: block;
+}
+.crew__status {
+  color: var(--teal);
+}
+/* Crew portraits share one transparent sheet. The tap target never hides the role controls. */
+.crew-sprite {
+  display: block;
+  flex: none;
+  width: 100px;
+  height: 100px;
+  min-height: 0;
+  background: transparent url('bot/crew.png') no-repeat;
+  border: 0;
+  border-radius: 16px;
+  background-size: 300% 300%;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 5px 6px #09072666);
+}
+.crew-sprite.captain {
+  background-position: 0% 0%;
+}
+.crew-sprite.coordinate {
+  background-position: 50% 0%;
+}
+.crew-sprite.interface {
+  background-position: 100% 0%;
+}
+.crew-sprite.art {
+  background-position: 0% 50%;
+}
+.crew-sprite.sound {
+  background-position: 50% 50%;
+}
+.crew-sprite.build {
+  background-position: 100% 50%;
+}
+.crew-sprite.test {
+  background-position: 0% 100%;
+}
+.crew-sprite.review {
+  background-position: 50% 100%;
+}
+.crew-sprite.help {
+  background-position: 100% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crew-sprite:hover,
+  .crew-sprite:focus-visible {
+    animation: crewFloat 0.65s ease-in-out;
+  }
+  @keyframes crewFloat {
+    40% {
+      transform: translateY(-5px) rotate(-4deg);
+    }
+    70% {
+      transform: translateY(-2px) rotate(3deg);
+    }
+  }
+}
+.crew__role {
+  position: relative;
+}
+.crew__role .crew-sprite {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  width: 84px;
+  height: 84px;
+}
+.crew__role h4,
+.crew__role .crew__status,
+.crew__role .crew__status + small {
+  margin-right: 80px;
+}
+.crew__role .crew__status + small {
+  min-height: 36px;
+}
+.crew__role .crew-sprite:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.botvisit > .crew-sprite {
+  width: 90px;
+  height: 90px;
+  cursor: default;
+}

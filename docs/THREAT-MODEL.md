@@ -1,5 +1,13 @@
 # Threat model (Phase 0, Phase 1 vault)
 
+Crew assignments are local to the PC and Mission folder. The launcher compares the displayed Mission and
+agent to the current selection and checks the role allowlist. Board replies are untrusted input, never commands.
+Local Qwen advice uses only loopback port 11434, with proxies and redirects disabled and no tokens or tools.
+A local listener can see board text and Review diff excerpts. Use a trusted Ollama installation. A fresh code
+authorizes a pull of one of two fixed model tags by Ollama, which contacts its registry and uses disk space.
+No automatic downloads or fallback to paid providers. Interface has the same limits and backup as Build.
+The art and sound briefs grant no media service access.
+
 Mission review uses the unlocked main window only. Rust builds a loopback URL from a saved port or an HTTPS origin
 from a hostname. No file path, shell, arbitrary URL or startup command comes from the page. Opening a port does
 not establish who owns the listener. The person verifies the page and approves a clean local Git revision or

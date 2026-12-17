@@ -1,0 +1,100 @@
+//! Mission role assignments and explicit model downloads.
+//! Flow: resolve user picks for display and execution, then save only explicit choices locally.
+//! Works with: admin_team.rs, crew.rs and ui/crew.js.
+use crate::*;
+
+/// A local roster keeps a pick from dirtying a clean project. Existing per-role picks migrate on first save.
+pub(crate) type Roster = std::collections::BTreeMap<String, String>;
+
+/// Bind assignments to a workspace and Mission without trusting paths provided by the page.
+pub(crate) fn roster(
+    app: &tauri::AppHandle,
+    dir: &std::path::Path,
+    legacy: &Roster,
+) -> Result<(std::path::PathBuf, Roster), String> {
+    use sha2::{Digest, Sha256};
+    let key = format!("{:x}", Sha256::digest(format!("{dir:?}").as_bytes()));
+    let file = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(format!("crew-{key}.json"));
+    let picks = match std::fs::read(&file) {
+        Ok(bytes) => {
+            serde_json::from_slice(&bytes).map_err(|_| "Crew settings could not be read. Check the local file.")?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => legacy
+            .iter()
+            .filter(|(id, a)| matches!(id.as_str(), "build" | "test" | "review") && crew::check_pick(id, a).is_ok())
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
+        Err(e) => return Err(e.to_string()),
+    };
+    Ok((file, picks))
+}
+
+/// The Crew tab for one Mission: the roles, who does each, which agent programs this computer has, the command Code
+/// mode shows for each pick, the job running now and the Mission's last jobs.
+#[tauri::command]
+pub(crate) fn crew_view(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    cs: tauri::State<'_, CrewShared>,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let dir = mission_dir(&app, &id)?;
+    let card = missions::card_at(&dir).ok_or("that mission is not in this workspace")?;
+    let (_, picks) = roster(&app, &dir, &card.crew)?;
+    let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
+        let (pick,auto)=crew::assignment(&picks,r.id);
+        let blocked=crew::check_pick(r.id,pick).is_err();
+        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "bot":r.bot, "auto":auto,"blocked":blocked,"agent": pick, "command": if blocked || pick.is_empty() { String::new() } else { crew::shown(pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
+    }).collect();
+    let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
+    let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
+    Ok(
+        serde_json::json!({ "default":picks.get("default"),"roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir), "totals": crew::totals(&dir) }),
+    )
+}
+
+/// Saves who does one crew role on a Mission (an empty agent clears the role). Only an agent that may take the role.
+#[tauri::command]
+pub(crate) fn crew_set(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    id: String,
+    role: String,
+    agent: String,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    crew::check_pick(&role, &agent)?;
+    let dir = mission_dir(&app, &id)?;
+    let card = missions::card_at(&dir).ok_or("Open a Mission first.")?;
+    let (file, mut picks) = roster(&app, &dir, &card.crew)?;
+    if agent.is_empty() {
+        picks.remove(&role);
+    } else {
+        picks.insert(role, agent);
+    }
+    std::fs::write(file, serde_json::to_vec(&picks).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "crew": picks }))
+}
+
+/// Only the unlocked main window can request either fixed model from the local Ollama server.
+#[tauri::command]
+pub(crate) async fn crew_model_pull(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    agent: String,
+    code: String,
+) -> Result<(), String> {
+    unlocked(&lk)?;
+    crew::local_tag(&agent).ok_or("Choose a local model.")?;
+    disk_floor(&app)?;
+    app.state::<VaultState>()
+        .lock()
+        .map_err(|_| "The vault is busy.")?
+        .step_up_as(&code, "crew_model_pull")?;
+    crew::local_pull(&agent).await
+}

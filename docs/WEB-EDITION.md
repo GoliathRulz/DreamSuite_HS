@@ -1,5 +1,9 @@
 # DreamSuite web edition
 
+The PC Crew uses the Mission Team board for its work and reports. Robot portraits, default AI choices,
+role pins and the optional Ollama models stay on the PC. A Crew shortcut suggests a role only. A person
+still approves each job in the PC app. This release adds no Admin database migration.
+
 AI activity reports can be paused on each PC in Keys and vault. Resuming sends waiting reports. Connection hours include sleep. An agent refused by the Team board because the app is locked, the vault is closed or the kit differs has a failed attempt. These refusals do not add a dropped connection.
 
 DreamSuite Harness Studio as a site you install on your own server, beside the desktop app. It runs the same Rust

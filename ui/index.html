@@ -1310,7 +1310,16 @@
              output. Drawn by ui/crew.js. -->
         <div class="card comms crew" role="tabpanel" id="mi-p-crew" aria-labelledby="mi-t-crew" tabindex="0" hidden>
           <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
-          <p class="tl">In short: tap an agent for each job. Then open a Team board item and press Run with the crew. One job at a time, on its own branch, and it reports back on the item.</p>
+          <p class="tl">Choose a default AI once. Pin a specialist only when you want a different choice. Start with the Captain on a Team board item.</p>
+          <label>Mission default AI <select id="crew-default"></select></label>
+          <p id="crew-count" class="hint"></p>
+          <details><summary>Local models and downloads</summary>
+            <p>Start Ollama on this PC. Install or update one model at a time. Downloads use several GB. Local advisors read the board task and Review gets a diff excerpt. They cannot edit files.</p>
+            <label>Local model <select id="crew-model"><option value="qwen2">Qwen3.5 2B</option><option value="qwen4">Qwen3.5 4B</option></select></label>
+            <label>2FA Auth Code <input type="password" id="crew-auth" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label>
+            <button type="button" id="crew-pull" class="ghost">Install or update model</button>
+            <p id="crew-download" role="status"></p>
+          </details>
           <div id="crew-live"></div>
           <p><button type="button" class="ghost" id="crew-connect">Connect AI</button>
             <button type="button" class="ghost" id="crew-recheck">Check again</button>

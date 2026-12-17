@@ -113,18 +113,87 @@
     return box;
   }
 
+  // Shortcuts select a role for inspection. They cannot submit the job or choose another provider.
+  function shortcut(id) {
+    return '/' + ({ captain: 'plan', coordinate: 'status', help: 'teach' }[id] || id);
+  }
+
+  // One introduction per role. These are local guidance, not a call to an AI.
+  const greetings = {
+    captain: "I'll turn your request into a plan and flag decisions that need you.",
+    coordinate: "I'll sort out blockers, owners and the next handoff.",
+    interface: "I'll check the flow, keyboard access and readability before you preview it.",
+    art: "I'll shape the visual direction, from composition to the smallest icon.",
+    sound: "I'll map out the music and sound cues, including quiet alternatives.",
+    build: "I'll build the change on its own branch and report the checks.",
+    test: "I'll turn your requirements into tests and show you what fails.",
+    review: "I'll check the change for risks and missing evidence.",
+    help: "I'll turn verified changes into Help and training.",
+  };
+
+  // Reuse the main guide's queue, narration, sound and reduced-motion preferences.
+  function visit(r, message, kind) {
+    if (!r || !window.Bot || !Object.hasOwn(greetings, r.id)) return;
+    window.Bot.come('thumb', r.bot + ': ' + message, {
+      specialist: r.id,
+      kind: 'crew-' + kind + '-' + r.id,
+      always: kind === 'hello' || kind === 'done',
+    });
+  }
+
+  // Tapping a robot gives a useful next action without changing a pick or submitting a job.
+  function portrait(r) {
+    const robot = el('button', 'crew-sprite ' + r.id);
+    robot.type = 'button';
+    robot.setAttribute('aria-label', 'Meet ' + r.bot + ', ' + r.title);
+    robot.onclick = () => {
+      const message =
+        greetings[r.id] +
+        ' ' +
+        (r.blocked
+          ? 'Pin a coding agent first.'
+          : !r.agent
+            ? 'Choose a default or pin an AI.'
+            : 'Start the item title with ' + shortcut(r.id) + ' on the Team board.');
+      $('crew-msg').textContent = r.bot + ': ' + message;
+      visit(r, message, 'hello');
+    };
+    return robot;
+  }
+
   // Draws the Crew tab from the view already held.
   function draw() {
     if (!view || !$('crew-roles')) return;
     const code = codeMode();
     $('crew-code').checked = code;
+    const base = $('crew-default');
+    base.replaceChildren(new Option('Choose an AI', ''));
+    for (const agent of view.agents) {
+      const option = new Option(agent.title + (agent.found ? '' : ' (worker unavailable)'), agent.id);
+      option.disabled = !agent.found;
+      base.add(option);
+    }
+    base.value = view.default || '';
+    const automatic = view.roles.filter((r) => r.auto && r.agent).length;
+    const pinned = view.roles.filter((r) => !r.auto && r.agent).length;
+    $('crew-count').textContent =
+      automatic +
+      ' auto-assigned · ' +
+      pinned +
+      ' pinned. Each job needs your approval. Local models require a running server.';
     $('crew-live').replaceChildren(...(view.live ? [liveCard(view.live)] : []));
     if (!view.live) clearInterval(ticker);
     $('crew-roles').replaceChildren(
       ...view.roles.map((r) => {
         const card = el('section', 'crew__role card');
         card.append(
-          el('h4', '', r.title + (r.writes ? '' : ' (changes no file)')),
+          el('h4', '', (r.bot ? r.bot + ' · ' : '') + r.title),
+          el(
+            'strong',
+            'crew__status',
+            r.agent ? (r.auto ? 'Auto-assigned · ' : 'Pinned · ') + name(r.agent) : 'Choose a default or pin an AI',
+          ),
+          el('small', 'hint', r.writes ? 'Edits the item branch' : 'Advice only'),
           el('p', 'hint', r.what + ' Time limit: ' + r.minutes + ' min.'),
         );
         const row = el('div', 'crew__pick');
@@ -136,37 +205,44 @@
             await load();
             $('crew-msg').textContent = agent
               ? name(agent) + ' selected for ' + r.title + '. Open Team board to choose work.'
-              : r.title + ' is unassigned.';
+              : r.title + (view.default ? ' follows the Mission default.' : ' needs a default AI.');
+            document.getElementById('crew-choice-' + r.id)?.focus();
             if (window.Bot && agent)
-              window.Bot.come('thumb', name(agent) + ' does ' + r.title + ' now.', { kind: 'crew-pick', from: 'wave' });
+              visit(r, 'I will use ' + name(agent) + ' for this role. Choose a Team board item to begin.', 'pick');
           } catch (e) {
             $('crew-msg').textContent = String(e);
           }
         };
-        r.agents.forEach((a) => {
-          const ag = view.agents.find((x) => x.id === a) || { title: a, found: false };
-          const b = el('button', 'crew__agent');
-          b.type = 'button';
-          b.setAttribute('aria-pressed', String(r.agent === a));
-          b.append(
-            el('span', '', ag.title),
-            el(
-              'small',
-              '',
-              ag.found
-                ? r.agent === a
-                  ? 'Picked'
-                  : 'Tap to pick'
-                : a === 'codex'
-                  ? 'Codex worker unavailable. Check the local CLI.'
-                  : 'Worker not found',
-            ),
-          );
-          b.disabled = !ag.found && r.agent !== a;
-          b.addEventListener('click', () => pick(r.agent === a ? '' : a));
-          row.append(b);
-        });
-        card.append(row);
+        if (r.blocked) card.append(el('p', 'hint', 'This AI cannot edit files. Pin a coding agent to run this job.'));
+        const choice = el('select');
+        choice.id = 'crew-choice-' + r.id;
+        choice.setAttribute('aria-label', 'AI for ' + r.title);
+        for (const id of r.agents) {
+          const agent = view.agents.find((x) => x.id === id);
+          if (!agent) continue;
+          const option = new Option(agent.title + (agent.found ? '' : ' (unavailable)'), id);
+          option.disabled = !agent.found;
+          choice.add(option);
+        }
+        const first = Array.from(choice.options).find((o) => !o.disabled);
+        choice.value = r.agents.includes(r.agent) ? r.agent : first?.value || '';
+        const pin = el('button', 'ghost', 'Pin AI');
+        pin.type = 'button';
+        const sync = () => {
+          pin.disabled = !choice.value || choice.selectedOptions[0]?.disabled || (!r.auto && choice.value === r.agent);
+        };
+        choice.onchange = sync;
+        sync();
+        pin.onclick = () => pick(choice.value);
+        row.append(choice, pin);
+        if (!r.auto && r.agent) {
+          const clear = el('button', 'ghost', 'Use default');
+          clear.type = 'button';
+          clear.onclick = () => pick('');
+          row.append(clear);
+        }
+        card.append(row, portrait(r));
+        if (code) card.append(el('code', '', shortcut(r.id)));
         if (code && r.command) {
           const pre = el('pre', 'crew__cmd', r.command);
           pre.setAttribute('aria-label', 'The command this pick runs');
@@ -267,6 +343,7 @@
   // The Run with the crew box for one Team board item: a button per role that has an agent, the code, and Run.
   function runBox(item) {
     const box = el('div', 'ta__box crew__run');
+    const selectedMission = mission();
     if (!invoke || item.status === 'resolved') return box;
     box.append(el('strong', '', 'Run with the crew'));
     const out = el('p', 'ini__ok');
@@ -274,15 +351,21 @@
     (async () => {
       let v;
       try {
-        v = await invoke('crew_view', { id: mission() });
+        v = await invoke('crew_view', { id: selectedMission });
       } catch (e) {
         out.textContent = String(e);
         box.append(out);
         return;
       }
-      const ready = v.roles.filter((r) => r.agent);
+      const ready = v.roles.filter((r) => r.agent && !r.blocked && v.agents.some((a) => a.id === r.agent && a.found));
       if (!ready.length) {
-        box.append(el('p', 'hint', 'No crew yet. On Missions, Crew tab, tap an agent for Build, Test or Review.'));
+        box.append(
+          el(
+            'p',
+            'hint',
+            'No worker ready. In Missions, Crew, choose an available default AI or pin a compatible worker.',
+          ),
+        );
         return;
       }
       if (v.live) {
@@ -300,6 +383,13 @@
         return;
       }
       let pick = null;
+      const ask = String(item.title || '')
+        .trim()
+        .split(/\s+/)[0]
+        .toLowerCase();
+      const requested = ready.find((r) => shortcut(r.id) === ask);
+      const suggested = requested || (!ask.startsWith('/') && ready.find((r) => r.id === 'captain'));
+      let suggestedButton = null;
       const row = el('div', 'ta__row');
       ready.forEach((r) => {
         const ag = (v.agents.find((a) => a.id === r.agent) || {}).title || r.agent;
@@ -307,8 +397,14 @@
         b.type = 'button';
         b.setAttribute('aria-pressed', 'false');
         b.append(
-          el('span', '', r.title),
-          el('small', '', ag + (r.writes ? ', on branch crew/' + item.id : ', reads only')),
+          el('span', '', (r.bot ? r.bot + ' · ' : '') + r.title),
+          el(
+            'small',
+            '',
+            (r.auto ? 'Auto-assigned · ' : 'Pinned · ') +
+              ag +
+              (r.writes ? ', on branch crew/' + item.id : ', reads only'),
+          ),
         );
         b.addEventListener('click', () => {
           pick = r;
@@ -316,10 +412,14 @@
           cmd.textContent = r.command;
           cmd.hidden = !codeMode();
         });
+        if (suggested === r) suggestedButton = b;
         row.append(b);
       });
       const cmd = el('pre', 'crew__cmd');
       cmd.hidden = true;
+      if (suggestedButton) suggestedButton.click();
+      if (ask.startsWith('/') && !requested)
+        out.textContent = 'That shortcut is unavailable. Check the role in Crew or pick another job.';
       const l = el('label', 'ta__code', '2FA Auth Code');
       const code = el('input');
       code.inputMode = 'numeric';
@@ -342,11 +442,19 @@
         go.disabled = true;
         out.textContent = 'Getting the folder ready.';
         try {
-          await invoke('crew_run', { item: item.id, role: pick.id, code: code.value.trim() });
+          await invoke('crew_run', {
+            item: item.id,
+            role: pick.id,
+            expectedAgent: pick.agent,
+            expectedMission: selectedMission,
+            code: code.value.trim(),
+          });
+          visit(pick, 'I started the ' + pick.title + ' job. Follow my progress or stop me in Crew.', 'start');
           out.textContent = 'Started. Follow it on Missions, Crew tab; the result comes back on this item.';
           code.value = '';
         } catch (e) {
           out.textContent = String(e);
+          visit(pick, 'I could not start. Check the message on this item before trying again.', 'blocked');
           go.disabled = false;
         }
       });
@@ -368,6 +476,44 @@
       $('sec-hello').focus();
     };
     $('crew-recheck').onclick = load;
+    $('crew-default').onchange = async (event) => {
+      const id = mission();
+      const base = event.target;
+      base.disabled = true;
+      try {
+        await invoke('crew_set', { id, role: 'default', agent: base.value });
+        await load();
+        $('crew-msg').textContent = 'Default updated. Your pinned choices stayed the same.';
+      } catch (e) {
+        base.value = view?.default || '';
+        $('crew-msg').textContent = String(e);
+      } finally {
+        base.disabled = false;
+        base.focus();
+      }
+    };
+    $('crew-pull').onclick = async () => {
+      const auth = $('crew-auth');
+      const message = $('crew-download');
+      if (!/^\d{6}$/.test(auth.value)) {
+        message.textContent = 'Enter a fresh six-digit code.';
+        auth.focus();
+        return;
+      }
+      const agent = $('crew-model').value;
+      const code = auth.value;
+      auth.value = '';
+      $('crew-pull').disabled = true;
+      message.textContent = 'Ollama is checking and downloading ' + name(agent) + '. This can take several minutes.';
+      try {
+        await invoke('crew_model_pull', { agent, code });
+        message.textContent = name(agent) + ' is ready on this PC.';
+      } catch (e) {
+        message.textContent = String(e);
+      } finally {
+        $('crew-pull').disabled = false;
+      }
+    };
     $('crew-work').onclick = () => window.DS.go('team');
     document.addEventListener('crew-open', load);
     $('crew-code').addEventListener('change', (e) => setCode(e.target.checked));
@@ -382,14 +528,20 @@
           view = v;
           if (!$('mi-p-crew').hidden) draw();
           if (before && !v.live && window.Bot) {
-            const j = (v.recent || [])[0];
-            window.Bot.come(
-              j && j.result === 'done' ? 'thumb' : 'wrench',
-              j
-                ? 'The crew finished: ' + roleName(j.role) + ', ' + j.result + '. The answer is on the Team board item.'
-                : 'The crew job ended.',
-              { kind: 'crew-done', from: 'wave' },
+            const j = (v.recent || []).find(
+              (x) => x.item === before.item && x.role === before.role && x.at >= before.started,
             );
+            const role = v.roles.find((x) => x.id === before.role);
+            if (before.mission === mission() && role) {
+              const message = !j
+                ? 'My job ended. Check Last jobs for the result.'
+                : j.check === false
+                  ? 'The harness check failed. Check Last jobs before continuing.'
+                  : j.result === 'done'
+                    ? 'My report is ready. Review the handoff on the Team board.'
+                    : 'My job ended with status ' + j.result + '. Check Last jobs for details.';
+              visit(role, message, 'done');
+            }
           }
         } catch {
           /* the next open reads it */

@@ -70,6 +70,7 @@ function standIn() {
 
         if (c === 'crew_view')
           return {
+            default: T.defaultAI || '',
             roles: [
               {
                 id: 'build',
@@ -78,15 +79,22 @@ function standIn() {
                 minutes: 45,
                 what: 'Build',
                 agents: ['codex'],
-                agent: T.picked || '',
+                agent: T.picked || T.defaultAI || '',
+                auto: !T.picked,
+                bot: 'Bolt',
               },
             ],
             agents: [{ id: 'codex', title: 'Codex', found: true }],
             recent: [],
             totals: null,
           };
+        if (c === 'crew_run') {
+          T.crewJob = a;
+          return;
+        }
         if (c === 'crew_set') {
-          T.picked = a.agent;
+          if (a.role === 'default') T.defaultAI = a.agent;
+          else T.picked = a.agent;
           return;
         }
         if (c === 'agent_lights') {
@@ -274,10 +282,43 @@ const CASES = [
         pick.add(new Option('Lunar', 'lunar', true, true));
         document.getElementById('ag-crew').click();
       });
+      await p.locator('#crew-roles .crew-sprite').click({ timeout: 3000 });
+      want(
+        (await p.innerText('#crew-msg')).includes('/build') ||
+          (await p.innerText('#crew-msg')).includes('Choose a default'),
+        'robot did not explain the next step',
+      );
+      want(
+        !(await p.evaluate(() => window.__T.picked || window.__T.crewJob)),
+        'meeting a robot changed the assignment',
+      );
       const choice = p.locator('#crew-roles button').first();
       await choice.waitFor({ state: 'visible', timeout: 3000 });
       await choice.evaluate((b) => b.click());
       await p.waitForFunction(() => window.__T.picked === 'codex');
+      want((await p.locator('#crew-roles').innerText()).includes('Pinned'), 'manual pick missing');
+      want((await p.locator('#crew-default').count()) === 1, 'Mission default missing');
+      if (await p.locator('#crew-default').count()) {
+        await p.locator('#crew-default').selectOption('codex');
+        await p.waitForFunction(() => window.__T.defaultAI === 'codex');
+        await p.getByRole('button', { name: 'Use default', exact: true }).click({ timeout: 3000 });
+        await p.waitForFunction(() => !window.__T.picked);
+        want((await p.locator('#crew-roles').innerText()).includes('Auto-assigned'), 'automatic label missing');
+      }
+      await p.evaluate(() => {
+        const item = window.Crew.runBox({ id: 't0123456789ab', title: '/build fix search', status: 'new' });
+        document.getElementById('crew-roles').before(item);
+      });
+      const job = p.locator('.crew__run');
+      await job.locator('[aria-pressed="true"]').waitFor({ timeout: 3000 });
+      want(!(await p.evaluate(() => window.__T.crewJob)), 'shortcut started without approval');
+      await job.locator('input').fill('123456');
+      await job.locator('.go').click();
+      const started = await p.evaluate(() => window.__T.crewJob);
+      want(
+        started?.role === 'build' && started.expectedAgent === 'codex' && started.expectedMission === 'lunar',
+        'job did not bind the agent and Mission',
+      );
       want(await p.locator('#crew-work').isVisible(), 'no way to start work');
       await p.locator('#crew-work').evaluate((b) => b.click());
       want(await p.locator('[data-view="team"]').isVisible(), 'board did not open');

@@ -375,22 +375,29 @@ proof. Every agent board request is in Security, Agent keys.
 
 ### The crew: an agent for each job
 
-> **In short:** Missions, **Crew** tab: tap which agent does Build, Test and Review. On a Team board item, tap a job,
-> type your 2FA Auth Code and press **Run**. The agent works on its own branch and answers on the item.
+> **In short:** Choose a Mission default AI in Crew. Open a Team board item and ask the Captain to plan it.
 
-1. **Pick the crew.** Each job shows a button per agent that may do it (Claude Code, Codex, Antigravity CLI; LM
-   Studio reviews only). Tap to pick, tap again to clear. Not installed means install it and sign in once yourself:
-   DreamSuite never sees or keeps an AI login.
-2. **Run a job.** Team board, press an item, **Run with the crew**: tap the job, type the code, **Run**. One job at a
-   time, from a folder with no unsaved changes, on the branch `crew/<item id>` (never main). Review needs that branch.
-3. **Watch or stop it.** The Crew tab shows who is working and for how long, with **Stop the job**. Time limits:
-   Build 45 min, Test 30, Review 20.
-4. **Read the result.** After Build or Test, DreamSuite runs your harness check itself, then answers on the item:
-   what the agent said, its commits, the check, the branch. The folder goes back to the branch it was on.
+1. **Choose once.** Auto-assigned roles follow the default. Choose an AI and press **Pin AI** to keep that
+   choice when the default changes. **Use default** removes the pin. New choices stay on this PC.
+2. **Pick a specialist.** Tap a robot for a tip. The crew shares the helper robot sound and volume settings.
+   Orion the Captain plans, Pip coordinates, Iris designs interfaces, Chroma directs
+   art and Lyric plans sound. Bolt builds, Scout tests, Aegis reviews and Echo drafts Help. Creative directors
+   prepare briefs. They cannot buy services, render media or publish on your behalf.
+3. **Run a job.** Start the item title with /plan, /status, /interface, /art, /sound, /build, /test,
+   /review or /teach to suggest a role. Confirm the AI and role, enter your fresh code and press Run.
+   One job at a time works on the item's own branch in a clean Mission. Review needs an existing branch.
+4. **Follow the handoff.** Read the result and next action on that same item. The next specialist gets
+   recent replies. You approve each job. Interface, Build and Test can edit and run the harness. Other
+   roles advise only. The Crew tab shows time limits and Stop. Local model replies may take time to stop.
 5. **See what it cost.** **This Mission's crew spend** on the Crew tab adds up every job: how many, the agent time,
    the tokens and the estimated cost, and the same per agent. Tokens and cost come from what the agent prints:
    Claude Code reports both (its cost is its own estimate, not your bill); an agent that prints neither counts time
    only. Each job in Last jobs shows its own tokens.
+
+**Local advice.** Start LM Studio with a model loaded or run Ollama locally. Under Local models and
+downloads, pick Qwen3.5 2B for routine coordination or 4B for longer briefs. Install or update with a
+fresh code. Downloads need several GB. Ollama receives the board brief and a diff excerpt for Review.
+LM Studio gets the task and branch diff. Only run trusted local servers. Pin a coding agent for edits.
 
 **Code mode** (switch on the Crew tab) shows the exact command each pick runs and each job's raw output; off, it is
 plain words. Each agent runs with its tightest documented settings, nothing from the board reaches a command line,
@@ -1147,7 +1154,7 @@ This review protects DreamSuite deployment actions for detected or configured we
 separate. Review local rollback options opens Data. A rollback makes a backup and a separate branch for review.
 It does not change the live site.
 
-**Pick crew.** Connect the AI in Keys and vault, then press Pick crew. Choose a worker for each job and open
+**Pick crew.** Connect the AI in Keys and vault, then press Pick crew. Set a default AI and open
 the Team board. A connection lets the AI talk to DreamSuite. Crew also needs a local worker it can start.
 Windows checks the installed Codex app automatically. After installing a worker, press Check again.
 The local Claude Code tab and desktop chat have separate rows. A hello proves only the agent that answered.

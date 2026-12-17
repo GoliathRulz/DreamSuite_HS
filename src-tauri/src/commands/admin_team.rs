@@ -491,45 +491,6 @@ pub(crate) async fn team_reply(
     Ok(r)
 }
 
-/// The Crew tab for one Mission: the roles, who does each, which agent programs this computer has, the command Code
-/// mode shows for each pick, the job running now and the Mission's last jobs.
-#[tauri::command]
-pub(crate) fn crew_view(
-    app: tauri::AppHandle,
-    lk: tauri::State<'_, LockState>,
-    cs: tauri::State<'_, CrewShared>,
-    id: String,
-) -> Result<serde_json::Value, String> {
-    unlocked(&lk)?;
-    let dir = mission_dir(&app, &id)?;
-    let card = missions::card_at(&dir).ok_or("that mission is not in this workspace")?;
-    let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
-        let pick = card.crew.get(r.id).cloned().unwrap_or_default();
-        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "agent": pick, "command": if pick.is_empty() { String::new() } else { crew::shown(&pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
-    }).collect();
-    let agents: Vec<serde_json::Value> = crew::AGENTS.iter().map(|(a, prog, title)| serde_json::json!({ "id": a, "title": title, "program": prog, "found": if prog.is_empty() { true } else { crew::find_program(prog).is_some() } })).collect();
-    let live = cs.lock().map_err(|_| "the crew state is busy")?.live.clone();
-    Ok(
-        serde_json::json!({ "roles": roles, "agents": agents, "live": live, "recent": crew::recent(&dir), "totals": crew::totals(&dir) }),
-    )
-}
-
-/// Saves who does one crew role on a Mission (an empty agent clears the role). Only an agent that may take the role.
-#[tauri::command]
-pub(crate) fn crew_set(
-    app: tauri::AppHandle,
-    lk: tauri::State<'_, LockState>,
-    id: String,
-    role: String,
-    agent: String,
-) -> Result<serde_json::Value, String> {
-    unlocked(&lk)?;
-    crew::check_pick(&role, &agent)?;
-    let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
-    let c = missions::set_crew(&ws, &id, &role, &agent)?;
-    Ok(serde_json::json!({ "crew": c.crew }))
-}
-
 /// Stops the crew job that is running, with everything it started. No argument.
 #[tauri::command]
 pub(crate) fn crew_stop(cs: tauri::State<'_, CrewShared>) -> Result<(), String> {
@@ -551,6 +512,8 @@ pub(crate) async fn crew_run(
     lk: tauri::State<'_, LockState>,
     item: String,
     role: String,
+    expected_agent: String,
+    expected_mission: String,
     code: String,
 ) -> Result<crew::Live, String> {
     unlocked(&lk)?;
@@ -567,14 +530,19 @@ pub(crate) async fn crew_run(
     let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
     let dir = ws.project()?;
     let card = missions::card_at(&dir).ok_or("board a Mission first: the crew works in the Mission on board")?;
-    let agent = card.crew.get(r.id).cloned().filter(|a| !a.is_empty()).ok_or_else(|| {
+    let (_, picks) = roster(&app, &dir, &card.crew)?;
+    let (picked, _) = crew::assignment(&picks, r.id);
+    if picked != expected_agent || card.id != expected_mission {
+        return Err("Mission or AI changed. Reopen the item to review your assignment.".into());
+    }
+    let agent = Some(picked.to_owned()).filter(|a| !a.is_empty()).ok_or_else(|| {
         format!(
             "nobody does {} on this Mission yet: pick an agent on the Missions screen, Crew tab",
             r.title
         )
     })?;
     crew::check_pick(r.id, &agent)?;
-    let program = if agent == "lmstudio" {
+    let program = if agent == "lmstudio" || crew::local_tag(&agent).is_some() {
         None
     } else {
         let name = crew::command(&agent, r.writes, r.minutes, false)?.0;
@@ -649,7 +617,7 @@ pub(crate) async fn crew_run(
         let d = dir.clone();
         let i = item.clone();
         let t = task.clone();
-        tauri::async_runtime::spawn_blocking(move || crew::prepare(&d, &i, r.writes, &t))
+        tauri::async_runtime::spawn_blocking(move || crew::prepare(&d, &i, r.id != "review", &t))
             .await
             .map_err(|e| format!("the folder check stopped: {e}"))?
     };
@@ -736,6 +704,26 @@ pub(crate) fn crew_job(
     let limit = std::time::Duration::from_secs(r.minutes * 60);
     let mut usage: Option<crew::Usage> = None;
     let (result, words, raw) = match (&program, agent.as_str()) {
+        (None, "qwen2" | "qwen4") => {
+            let input = if r.id == "review" {
+                crew::git(&dir, &["diff", "--no-color", &format!("{}...HEAD", prep.base)]).map(|diff| {
+                    format!(
+                        "{}\nDiff excerpt:\n{}",
+                        crew::clean_words(&task, 7000),
+                        crew::clean_words(&diff, 6800)
+                    )
+                })
+            } else {
+                Ok(task.clone())
+            };
+            match input.and_then(|input| tauri::async_runtime::block_on(crew::local_advice(&agent, &input, limit))) {
+                _ if stop.load(std::sync::atomic::Ordering::SeqCst) => {
+                    ("stopped".into(), "Stopped.".into(), String::new())
+                }
+                Ok(answer) => ("done".to_string(), answer, String::new()),
+                Err(e) => ("failed".to_string(), e, String::new()),
+            }
+        }
         (None, "lmstudio") => {
             match crew::lmstudio_review(&dir, &prep.base, &task, lm_token.as_ref().map(|t| t.as_str()), limit) {
                 Ok(w) => ("done".to_string(), w, String::new()),
@@ -832,7 +820,16 @@ pub(crate) fn crew_job(
             usage,
         },
     );
-    crew_say(&app, &item, &say, if good { Some("ready") } else { None });
+    crew_say(
+        &app,
+        &item,
+        &say,
+        if good && (r.writes || r.id == "review") {
+            Some("ready")
+        } else {
+            None
+        },
+    );
     key_log(
         &app,
         who,

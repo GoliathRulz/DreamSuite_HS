@@ -5,14 +5,29 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-17",
+  "codename": "Meet the Crew",
+  "base": "df79ba59e53277b9883ffa44664960d8ba49ea04",
+  "sections": {
+   "Summary": "Set up a Mission, choose one default AI and hand work to specialists on the Team board.",
+   "What's new": "- Guided and Code views, board conversation, local interface preview and production links.\n- Tap a robot to learn its shortcut. The crew reports starts, blockers and handoffs with optional sounds.\n- Nine crew roles with Mission defaults, pinned workers and optional local Qwen advisors through Ollama.",
+   "Changes to earlier features": "- Crew assignments stay on this PC. Existing Build, Test and Review picks carry over.",
+   "How it was validated": "- Checked role permissions, automatic assignments, manual overrides and the connection flow.",
+   "Quality check": "- A role cannot switch to a different provider after you review the assignment.",
+   "Known issues": "- Creative directors deliver briefs. Local models require a running local server. See 1.12.2 for earlier limitations."
+  }
+ },
+ {
+  "file": "v1.12.2.md",
+  "version": "1.12.2",
+  "date": "2026-12-17",
   "codename": "Lights On",
   "base": "915c5c02ea959762957fdfcfef01d330c8b1c10a",
   "sections": {
    "Summary": "You can see at a glance which AI is connected, and to which Mission: three lights with a word each (green Connected, yellow Not connected, grey Not set up) in the toolbar, on every Mission's card and in Keys and vault. Each Mission says which AIs work on it, and the web Admin's new AI connections page rolls it all up for leaders.\n\nUpdate: each PC with its Update button, then the web Admin with a Manual Deploy on Render (it adds database migration 12).",
    "What's new": "- The Team board reports locked access, a closed vault and kit problems separately from dropped connections.\n- Pick crew from Keys and vault, choose a worker and open the Team board. On Windows, Crew also checks for the Codex desktop worker.\n- The toolbar light for the Mission on board: AI connected, No AI or AI lost. Press it for the steps to connect again, with Open Claude Code here, Say hello to your AI and Keys and vault buttons.\n- Works with on every Mission's card: each AI's light for that Mission, green only when it works in that Mission's folder now, and Pick the AIs for this Mission. The list stays in DreamSuite on this PC, not in the Mission's files.\n- An AI that works in another Mission's folder than the one on board, or is not on the boarded Mission's list, is refused before anything runs, with what to do.\n- The web Admin's AI connections page (Owner, Admins and Leads): AIs connected now, requests that succeeded, connection stability and things to fix, each against the period before; What to improve; Connected now; stability per PC and AI; what is used; success and failure; activity with a CSV download.\n\n- Share AI activity in Keys and vault pauses reports on this PC. Resuming sends waiting activity.",
    "Changes to earlier features": "- Restored 1,452 misplaced voice clips. The recording tool now checks each sentence against its saved audio fingerprint.\n- Closing a run removes its AI attachment. Runs search and Admin chat keep keyboard focus during refresh.\n- Admin shows a retry when sign out fails. Reports with conflicting contents cannot share manual accessibility checks.\n- Agent connections uses the same three lights: green now means connected right now; whether the AI proved itself with its hello is said in words beside it. Amber and red are gone.\n- The dreamsuite-keys tool checks in with DreamSuite when it starts, every minute and when its AI closes it. Closing your AI, shutting down or locking DreamSuite is never counted as a drop.\n- Each request in the agent audit log now records the Mission on board.",
-   "How it was validated": "- Browser tests reproduced and then passed the search, chat, sign out and AI context cases.",
-   "Quality check": "- Connection timing includes sleep. Hardware and assistive technology checks still need separate confirmation.",
+   "How it was validated": "- Browser tests reproduced and then passed the search, chat, sign out and AI context cases.\n\n- In an isolated Windows trial, simulated agents connected four times. Three sessions closed normally, including one app shutdown. One lost its heartbeat. Four requests were refused for different reasons. Replaying the reports twice in a test database kept the totals correct.\n- Browser checks covered setup, 23 pop-out windows and the mobile layouts. The Admin test suite passed all 17 database tests.",
+   "Quality check": "- All 272 default Rust tests passed. The four opt-in checks ran separately. The Windows build passed Clippy with Rust 1.99.0.\n- We simulated sleep with a test clock. Hardware and assistive technology checks still need separate confirmation.",
    "Known issues": "- Carried from 1.11.0 until fixed: see v1.11.0.\n- Connection history starts the day 1.12.2 is installed; earlier days show no data."
   }
  },

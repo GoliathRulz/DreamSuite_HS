@@ -218,6 +218,7 @@ fn main() {
             "team_reply",
             "crew_view",
             "crew_set",
+            "crew_model_pull",
             "crew_run",
             "crew_stop",
             "admin_stop",
