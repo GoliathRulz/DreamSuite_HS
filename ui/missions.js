@@ -616,6 +616,8 @@
   }
 
   // Derive one next step from the boarded Mission, never from a preview of another card.
+  let resumeWatch = null;
+  // Keep one next action for the current Mission.
   function nextAction(m) {
     const card = $('mi-next');
     card.hidden = !!state.legacy;
@@ -627,7 +629,13 @@
     status.textContent = '';
     const ready = m?.approved && steps.length && !next;
     $('mi-next-title').textContent = m
-      ? m.name + ' · ' + steps.filter((s) => s.done).length + ' of ' + steps.length + ' start-up steps'
+      ? 'Resume Mission / ' +
+        m.name +
+        ' / ' +
+        steps.filter((s) => s.done).length +
+        ' of ' +
+        steps.length +
+        ' start-up steps'
       : 'Create your first Mission';
     $('mi-next-message').textContent = !m
       ? 'Start with an example, an empty project or an existing folder.'
@@ -657,6 +665,66 @@
       : choices[next?.id] || ['View checklist', 'mi-launch-h'];
     action.textContent = ready ? 'View runs' : label;
     action.onclick = () => (ready ? window.DS.go('runs') : visit(id));
+    if (resumeWatch) resumeWatch.disconnect();
+    const resume = $('mi-resume');
+    resume.hidden = !m;
+    if (m) {
+      resume.textContent = 'Checking the current revision and preview status...';
+      const done = steps.filter((s) => s.done).length;
+      // Capture a visit only when the user sees this Mission. Store counts and the commit ID, never chat text.
+      const showResume = (r) => {
+        if (state.current !== m.id || action.onclick !== original) return;
+        const key = 'ds.resume.' + m.id;
+        const rev = r.rev?.slice(0, 10) || '';
+        const facts = [rev ? 'Current revision ' + rev + '.' : 'No committed revision found.'];
+        const pending = (r.detected || r.host || r.configured) && !r.bypass && !r.approved;
+        if (pending) facts.push('Local preview needs review.');
+        else if (r.approved) facts.push('Local preview approved.');
+        else if (r.bypass) facts.push('Preview bypass is on.');
+        if (!m.approved && steps.some((s) => s.id === 'approved' && !s.done)) facts.push('Start-up approval pending.');
+        if (pending && ready) {
+          action.textContent = 'Review local preview';
+          action.onclick = () => {
+            $('mrev-preview').open = true;
+            visit(r.port ? 'mrev-local' : 'mrev-port');
+          };
+          $('mi-next-message').textContent = 'Check the local interface before approving this revision.';
+        }
+        const record = () => {
+          if (!resume.offsetParent || document.hidden || m.id !== state.current) return false;
+          try {
+            const previous = JSON.parse(localStorage.getItem(key) || 'null');
+            if (previous) {
+              if (previous.rev !== rev) facts.push('Revision changed since your last visit.');
+              if (previous.done !== done)
+                facts.push('Completed steps changed from ' + previous.done + ' to ' + done + '.');
+              if (previous.approved !== !!r.approved) facts.push('Preview approval changed.');
+            }
+            localStorage.setItem(key, JSON.stringify({ rev, done, approved: !!r.approved }));
+          } catch {
+            /* Without storage the current snapshot still works. */
+          }
+          resume.textContent = facts.join(' ');
+          return true;
+        };
+        resume.textContent = facts.join(' ');
+        if (!record() && window.IntersectionObserver) {
+          const watcher = new IntersectionObserver(() => {
+            if (resumeWatch !== watcher || record()) watcher.disconnect();
+          });
+          resumeWatch = watcher;
+          watcher.observe(resume);
+        }
+      };
+      const original = action.onclick;
+      invoke('mission_review', { request: { mission: m.id, action: 'view', port: null, host: '', code: '' } }).then(
+        showResume,
+        () => {
+          if (action.onclick === original)
+            resume.textContent = 'Revision unavailable. Unlock the project and check again.';
+        },
+      );
+    }
     ask.hidden = !m;
     ask.onclick = () => {
       if (!m || state.current !== m.id || $('mission-pick').value !== m.id) return;
@@ -701,6 +769,27 @@
     const l = state;
     const box = $('mi-launch');
     const m = l.missions.find((x) => x.id === focus) || l.missions.find((x) => x.id === l.current) || l.missions[0];
+    const intro = $('crew-intro');
+    const introKey = 'ds.crew.intro.' + l.current;
+    intro.hidden = !m || m.id !== l.current;
+    try {
+      if (localStorage.getItem(introKey)) intro.hidden = true;
+    } catch {
+      /* Private browsing keeps the hint. */
+    }
+    intro.querySelectorAll('button').forEach(
+      (button) =>
+        (button.onclick = () => {
+          intro.hidden = true;
+          try {
+            localStorage.setItem(introKey, '1');
+          } catch {
+            /* Keep working without storage. */
+          }
+          if (button.id === 'crew-intro-open') $('ag-crew').click();
+          else $('mi-t-crew').focus();
+        }),
+    );
     box.hidden = !m;
     if (!m) return;
     focus = m.id;

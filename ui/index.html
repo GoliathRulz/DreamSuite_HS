@@ -322,8 +322,13 @@
             <button type="submit" class="go" id="a-run">Set up my project</button>
           </div>
         </form>
-        <p class="auto__now" id="a-now" role="status" hidden></p>
+        <section id="a-review" hidden aria-labelledby="a-summary">
+          <h3 id="a-summary" tabindex="-1">Setting up your project</h3>
+          <progress id="a-progress" aria-label="Setup steps completed"></progress>
+          <p class="auto__now" id="a-now" role="status" hidden></p>
         <ol class="auto__did" id="a-did" aria-live="polite"></ol>
+          <button type="button" class="ghost" id="a-dismiss" hidden>Dismiss results</button>
+        </section>
         <h3 class="steps-h">The steps</h3>
         <ul class="steps" id="steps"></ul>
         <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
@@ -977,6 +982,14 @@
               <button type="button" class="ghost" id="sec-keys-how">How to connect by hand</button>
             </div>
             <div class="agents" id="sec-agents" aria-live="polite"></div>
+            <div class="agent" id="ollama-row">
+              <span class="agent__dot" id="ollama-dot" aria-hidden="true"></span>
+              <div class="agent__text"><strong>Ollama</strong><div class="sub" id="ollama-detail"></div></div>
+              <div class="agent__btns"><strong id="ollama-state" role="status">Checking...</strong>
+                <button type="button" class="ghost" id="ag-ollama">Choose model in Crew</button>
+                <button type="button" class="ghost" id="ag-check-local">Test connection</button>
+              </div>
+            </div>
             <p class="tl">In short: Connect and Disconnect change only DreamSuite's own entry, and keep a copy first.</p>
             <p class="hint">Connect adds only a dreamsuite-keys entry to that agent's own settings file and keeps a copy of the file as it was (<code>.dreamsuite-backup</code> beside it). Disconnect removes only that entry. Restart the agent after either. Test connection starts the entry's command the way the agent does and checks this app answers through it.</p>
             <div id="sec-key-health"></div>
@@ -1151,6 +1164,7 @@
           </form>
           <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
             <img src="bot/wave.webp" alt="" width="62" height="62"><h3 id="mi-next-title"></h3>
+            <p id="mi-resume" class="hint" role="status" hidden></p>
             <p id="mi-next-message"></p>
             <div class="row">
               <button type="button" class="go" id="mi-next-go"></button>
@@ -1213,6 +1227,12 @@
             <form class="form launch__approve" id="mi-push-form"><label>2FA Auth Code <input id="mi-push-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit" id="mi-push-go">Push this branch</button><button type="button" class="ghost" id="mi-push-agents">Open Agent connections</button></form>
             <p class="hint" id="mi-push-msg" role="status"></p>
           </section>
+          <aside class="card" id="crew-intro" aria-label="Your Mission crew" hidden>
+            <strong>Your Mission crew</strong>
+            <p>DreamSuite fills open roles from compatible connected tools. Your picks and Mission default come first. You approve each job before it starts.</p>
+            <button type="button" class="go" id="crew-intro-open">Review or change crew</button>
+            <button type="button" class="ghost" id="crew-intro-dismiss">Got it</button>
+          </aside>
           <section class="card launch" id="mi-launch" aria-labelledby="mi-launch-h" hidden>
             <div class="launch__head">
               <h3 id="mi-launch-h">Launch checklist</h3>
@@ -1330,7 +1350,9 @@
           <p class="tl">Choose a default AI once. Pin a specialist only when you want a different choice. Start with the Captain on a Team board item.</p>
           <label>Mission default AI <select id="crew-default"></select></label>
           <p id="crew-count" class="hint"></p>
-          <details><summary>Local models and downloads</summary>
+          <p id="crew-ollama" class="hint" role="status"></p>
+          <details id="ollama-settings"><summary>Ollama / Local models and downloads</summary>
+            <button type="button" class="ghost" id="ollama-check">Check Ollama</button>
             <p>Start Ollama on this PC. Install or update one model at a time. Downloads use several GB. Local advisors read the board task and Review gets a diff excerpt. They cannot edit files.</p>
             <label>Local model <select id="crew-model"><option value="qwen2">Qwen3.5 2B</option><option value="qwen4">Qwen3.5 4B</option></select></label>
             <label>2FA Auth Code <input type="password" id="crew-auth" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label>

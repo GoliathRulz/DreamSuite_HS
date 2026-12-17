@@ -421,6 +421,7 @@ details.vault__set summary {
   min-width: 0;
 }
 .agent__btns {
+  align-items: center;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;

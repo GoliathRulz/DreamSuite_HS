@@ -547,6 +547,7 @@
       } catch {
         lit = null;
       }
+      document.dispatchEvent(new Event('ollama-refresh'));
       $('sec-agents').replaceChildren(
         ...list.map((a) => {
           const row = document.createElement('div');
@@ -560,45 +561,32 @@
           const dot = document.createElement('span');
           dot.className = 'agent__dot';
           dot.dataset.s = a.status === 'off' ? 'off' : live ? 'on' : 'wait';
-          dot.setAttribute(
-            'aria-label',
-            live
-              ? 'Connected'
-              : a.status === 'on'
-                ? 'Set up, not connected right now'
-                : a.status === 'bad'
-                  ? 'Set up, its setting needs a fix'
-                  : 'Not set up',
-          );
+          dot.setAttribute('aria-hidden', 'true');
+          row.dataset.agent = a.id;
+          row.dataset.setup = a.status;
           const name = document.createElement('strong');
           name.textContent = a.title;
           const why = document.createElement('span');
           why.className = 'sub';
-          const workIn = la && la.missions.length ? ' Working in ' + la.missions.join(', ') + '.' : '';
+
           const proofWords = proven
             ? ' Proven: ' + proof.client + ' said hello on ' + new Date(proof.at * 1000).toLocaleString() + '.'
             : ' Not proven yet: press Prove it.';
-          why.textContent = live
-            ? 'Connected now.' + workIn + proofWords
-            : a.status === 'on'
-              ? 'Set up, not connected right now (normal while it is closed). Open ' +
-                a.title +
-                ' in your Mission folder.' +
-                proofWords +
-                ' ' +
-                a.reason
-              : a.reason;
-          if (a.id === 'claude')
+          why.textContent = a.status === 'on' ? proofWords : a.reason;
+          if (a.id === 'claude' && !proven)
             why.textContent +=
               " Regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite: for Claude, connect Claude Code and use the desktop app's Code tab set to Local.";
-          if (a.id === 'claude' && proofs().claudecode && !proven)
+          if (a.id === 'claude' && a.status === 'on' && proofs().claudecode && !proven)
             why.textContent =
               'Your Claude Code tab is proven. This separate row is for desktop chat. Use the Code tab set to Local for this Mission.';
           const said = document.createElement('p');
           said.className = 'agent__said';
           said.hidden = !agentSaid[a.id];
           if (agentSaid[a.id]) {
-            said.textContent = agentSaid[a.id][1];
+            said.textContent = agentSaid[a.id][1].replace(
+              'Test confirmed, operational:',
+              'Settings test passed. This checks setup only.',
+            );
             said.dataset.ok = agentSaid[a.id][0];
           }
           const main = document.createElement('button');
@@ -664,8 +652,11 @@
           text.append(name, why, said);
           const btns = document.createElement('div');
           btns.className = 'agent__btns';
-          btns.append(main, prove, test, where);
+          const state = document.createElement('strong');
+          state.className = 'agent-state';
+          btns.append(state, main, prove, test, where);
           row.append(dot, text, btns);
+          window.Crew.connection(row, la);
           return row;
         }),
       );

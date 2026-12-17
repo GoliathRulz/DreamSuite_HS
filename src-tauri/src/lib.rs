@@ -1072,6 +1072,7 @@ pub fn run() {
             team_reply,
             crew_view,
             crew_set,
+            ollama_status,
             crew_model_pull,
             crew_run,
             crew_stop,

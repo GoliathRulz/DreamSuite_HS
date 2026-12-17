@@ -37,6 +37,7 @@
     } catch {
       last = null;
     }
+    document.dispatchEvent(new CustomEvent('lights-update', { detail: last }));
     drawTop();
     document.querySelectorAll('.bay__ais[data-m]').forEach((b) => drawBay(b));
   }

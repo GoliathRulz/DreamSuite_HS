@@ -64,6 +64,9 @@ Then the **setup wizard** opens, and it stays in front of the app until setup is
 The setup screen also offers **Initiate Setup Project**: the guided way to make and test your first project, Dream
 Street (section 6a).
 
+During project setup the proof runs a local harness self-test. It can take up to 15 minutes.
+Read the results before pressing Dismiss results. You can change automatic assignments in Crew any time.
+
 Then it checks every file of the bundled kit against the list built into the app and starts the kit's engine. If any
 file is missing or changed, it stops and says which one; reinstall from the release page.
 
@@ -375,9 +378,13 @@ proof. Every agent board request is in Security, Agent keys.
 
 ### The crew: an agent for each job
 
-> **In short:** Choose a Mission default AI in Crew. Open a Team board item and ask the Captain to plan it.
+> **In short:** Open Crew to review or change automatic assignments. Open a Team board item and ask the Captain to plan it.
 
-1. **Choose once.** Auto-assigned roles follow the default. Choose an AI and press **Pin AI** to keep that
+1. **Choose once.** Resume Mission shows the current revision and the next action. It remembers a short
+   commit ID, approval and step count locally. Choose **Why this AI?** for the reason behind a pick.
+   In Keys and vault, expand **Fix connection** for help with idle or unavailable clients. A pinned AI comes first, then the Mission default. Without either, Crew checks available
+   connected workers. It favors active clients and local Qwen models for coordination and Help. A missing
+   writer stays unassigned. A change of worker stops the job for review before it starts. Choose an AI and press **Pin AI** to keep that
    choice when the default changes. **Use default** removes the pin. New choices stay on this PC.
 2. **Pick a specialist.** Tap a robot for a tip. The crew shares the helper robot sound and volume settings.
    Orion the Captain plans, Pip coordinates, Iris designs interfaces, Chroma directs
@@ -394,7 +401,9 @@ proof. Every agent board request is in Security, Agent keys.
    Claude Code reports both (its cost is its own estimate, not your bill); an agent that prints neither counts time
    only. Each job in Last jobs shows its own tokens.
 
-**Local advice.** Start LM Studio with a model loaded or run Ollama locally. Under Local models and
+**Local advice.** Start LM Studio with a model loaded or run Ollama locally. In Keys and vault, find Ollama and press Choose model in Crew.
+Crew checks this computer for supported models. If Ollama was stopped, start it and press Check Ollama.
+Under Local models and
 downloads, pick Qwen3.5 2B for routine coordination or 4B for longer briefs. Install or update with a
 fresh code. Downloads need several GB. Ollama receives the board brief and a diff excerpt for Review.
 LM Studio gets the task and branch diff. Only run trusted local servers. Pin a coding agent for edits.
@@ -1061,9 +1070,9 @@ They work on the picked mission's folder (the one Set up my project makes when n
 
 **Connecting an agent.** Keys and vault, **Agent connections** has a **Say hello to your AI** button and lists Claude Code (the Claude desktop app's
 Code tab or a terminal), the Claude desktop app chat, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in
-June 2026) and LM Studio, each with a light and a word: grey (not set up), yellow (set up but not connected right
-now, which is normal while the AI is closed, or its setting needs a fix and the row says why) or green (connected now:
-the AI's DreamSuite tool is running and checking in every minute). The row also says whether the AI has proven itself
+June 2026) and LM Studio. Connected (active) means the tool is running. Connected (not active) means it
+is set up but idle. A settings test and a past hello do not count as activity. Ollama is active during a
+DreamSuite request. Linked Admins see the last reported device status when sharing is on. The row also says whether the AI has proven itself
 with its hello. Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.claude.json` for Claude Code, `%USERPROFILE%\.codex\config.toml`,
 `%USERPROFILE%\.gemini\settings.json`, `%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
@@ -1166,6 +1175,11 @@ Turning it back on sends waiting reports at the next sync. Time connected can in
 came back, failed with the reason) and each AI request (when, which AI, which action, how it ended, which Mission).
 Never a key, a code, message text or a folder path. Leaders see them on the Admin's **AI connections** page.
 
+**Reconnecting.** A running local bridge checks in every minute and retries failed checks after five seconds.
+Admin retries after five seconds and backs off to one minute. After a restart, reopen the AI client and
+DreamSuite, then unlock the vault for protected work. Start with Windows is optional. DreamSuite does
+not replay a job when it reconnects. Check its result before repeating it.
+
 **If it stops working.** Each problem has one fix:
 
 - **After a reboot, or Claude was closed.** The connection is kept in the AI's own settings, so nothing is lost.
@@ -1187,11 +1201,20 @@ Never a key, a code, message text or a folder path. Leaders see them on the Admi
   that dreamsuite-keys is allowed; in Claude Code or Gemini CLI, `/mcp` lists it.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
-your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this
-again for 30 minutes" to skip the card for that agent until then. The app must be open and unlocked and the vault open;
+your authenticator app and press Allow once, or Refuse. Where offered, allow this agent to repeat only that action for 30 minutes across eligible Missions. The app must be open and unlocked and the vault open;
 otherwise the request is refused at once. A request nobody answers in 5 minutes is refused. Refusing the same agent
 three times in a row pauses it until you press Resume in Security, Agent keys. Locking the app or closing the vault
 refuses everything waiting and ends every 30-minute yes.
+
+**Review permissions.** Open Security, then Agent keys. Refresh permissions to see reusable grants and expiry
+times. Revoke one action, all actions for one agent or all listed grants on this PC. Review the list and
+enter a fresh authenticator code. Work already authorized can finish. A new grant needs new approval.
+
+**Client settings audit.** Open Client settings audit and choose Scan now. DreamSuite compares selected
+Codex and Claude Code settings at startup, on connection and weekly while running. Check changes in the
+client itself. Unreadable files show the last available evidence. Other clients, temporary overrides,
+managed policies and earlier activity can be unknown. When sharing is enabled, the linked Admin shows
+device reports under AI connections. Check the timestamp before relying on a report.
 
 **Phone approvals (away from this computer).** In short: turn it on once here, then approve an agent's push, pull
 request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for

@@ -45,7 +45,7 @@ function standIn() {
   localStorage.setItem('ds.tour.done', '1');
   const ids = ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof', 'owner', 'github', 'ai'];
   const steps = ids.map((id) => ({ id, state: id === 'machine' ? 'done' : 'todo', title: 'Step ' + id, detail: '' }));
-  const T = (window.__T = { handlers: [], calls: [], answer: null });
+  const T = (window.__T = { steps, handlers: [], calls: [], answer: null });
   window.__TAURI__ = {
     event: {
       listen: (name, fn) => {
@@ -111,6 +111,39 @@ async function doItForMe(p) {
 
 // Each page case: its name and what it checks.
 const CASES = [
+  [
+    'manual setup holds the proof and calls out optional roles',
+    async (p, want) => {
+      await doItForMe(p);
+      await p.evaluate(() => {
+        document.getElementById('a-project').value = 'Dream Street';
+        document.getElementById('a-code').value = '123456';
+        document.getElementById('a-run').click();
+      });
+      want(!(await p.locator('#steps').innerText()).includes('Step ai'), 'legacy role step remains');
+      want(await p.isVisible('#setup-view'), 'setup should start visible');
+      await p.waitForFunction(() => window.__T.answer !== null, null, { timeout: 3000 });
+      await p.evaluate(() => {
+        window.__send({ kind: 'step', at: { title: 'The proof', n: 4, of: 4 } });
+        window.__send({ kind: 'tick', at: { secs: 25 } });
+      });
+      want(
+        /self.test/i.test(await p.innerText('#a-now')) && /4 of 4/.test(await p.innerText('#a-now')),
+        'proof progress is unclear',
+      );
+      await p.evaluate(() => {
+        window.__T.steps.forEach((x) => {
+          if (x.id !== 'ai') x.state = 'done';
+        });
+        window.__T.answer({ did: [{ ok: true, id: 'proof', what: 'the selftest passed' }] });
+      });
+      await p.waitForFunction(() => document.getElementById('a-dismiss').hidden === false, null, { timeout: 5000 });
+      want(/optional/i.test(await p.innerText('#setup-note')), 'optional role is called finished');
+      want((await p.isVisible('#a-summary')) && (await p.isVisible('#a-dismiss')), 'cannot review setup results');
+      await p.click('#a-dismiss', { timeout: 2000 });
+      want(!(await p.isVisible('#a-review')), 'dismiss did not close the results');
+    },
+  ],
   [
     'the two forms have buttons of their own',
     async (p, want) => {

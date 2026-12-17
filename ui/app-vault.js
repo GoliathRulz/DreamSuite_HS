@@ -575,6 +575,11 @@
   }
   // Hooks up the Let the app do it setup buttons.
   function wireAuto() {
+    $('a-dismiss').onclick = () => {
+      $('a-review').hidden = true;
+      $('a-did').replaceChildren();
+      $('enter').disabled ? $('a-run').focus() : $('enter').focus();
+    };
     $('a-vault').addEventListener('click', openVault);
     ['a-project', 'a-branch', 'a-runner', 'a-proof'].forEach((id) =>
       $(id).addEventListener('change', () => prefillAuto('')),
@@ -610,23 +615,45 @@
       // The engine reports each step as it starts and ends (setup-progress): show it here as it happens, so a run
       // of a minute or more never looks stuck.
       const now = $('a-now');
+      const summary = $('a-summary'),
+        bar = $('a-progress');
+      $('a-review').hidden = false;
+      $('a-dismiss').hidden = true;
+      summary.textContent = 'Setting up ' + job.project;
+      bar.hidden = false;
+      bar.removeAttribute('value');
       now.hidden = false;
       now.textContent = 'Starting...';
-      let curTitle = '';
+      let curTitle = '',
+        proofStep = false;
       const onProgress = (e) => {
         const p = e && e.payload;
         const a = p && p.at;
         if (!a) return;
         if (p.kind === 'step') {
-          curTitle = a.title;
-          now.textContent = 'Now: ' + a.title + ' (step ' + a.n + ' of ' + a.of + ')...';
+          bar.max = a.of;
+          bar.value = a.n - 1;
+          curTitle =
+            'Step ' +
+            a.n +
+            ' of ' +
+            a.of +
+            ' / ' +
+            (a.title === 'The proof'
+              ? 'Running the harness self-test on this PC. No action needed. The test can take up to 15 minutes.'
+              : a.title + '.');
+          proofStep = a.title === 'The proof';
+          if (!proofStep) curTitle = a.title;
+          now.textContent = proofStep ? curTitle : 'Now: ' + a.title + ' (step ' + a.n + ' of ' + a.of + ')...';
         } else if (p.kind === 'did') {
           const li = document.createElement('li');
           li.className = a.ok ? 'ok' : 'bad';
           li.textContent = (a.ok ? 'Done: ' : 'Not done: ') + a.what;
           ol.append(li);
         } else if (p.kind === 'tick') {
-          now.textContent = 'Now: ' + curTitle + ', ' + a.secs + ' seconds so far.';
+          now.textContent = proofStep
+            ? curTitle + ' Elapsed time ' + a.secs + ' seconds.'
+            : 'Now: ' + curTitle + ', ' + a.secs + ' seconds so far.';
         }
       };
       const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
@@ -644,6 +671,15 @@
           li.append(t, document.createTextNode(d.what));
           ol.append(li);
         });
+        const ok = r.did.filter((d) => d.ok).length;
+        summary.textContent =
+          job.project +
+          ' / ' +
+          ok +
+          ' of ' +
+          r.did.length +
+          ' setup tasks passed. ' +
+          (ok === r.did.length ? 'Review the results below.' : 'Check the unfinished tasks below.');
         document.dispatchEvent(new Event('missions-changed'));
         await check();
       } catch (err) {
@@ -651,6 +687,11 @@
         $('error').hidden = false;
       } finally {
         if (stop) stop();
+        if (summary.textContent.startsWith('Setting up '))
+          summary.textContent = 'Setup stopped. Check the error above.';
+        bar.hidden = true;
+        $('a-dismiss').hidden = false;
+        if (summary.offsetParent) summary.focus();
         now.hidden = true;
         btn.disabled = false;
         btn.textContent = 'Set up my project';

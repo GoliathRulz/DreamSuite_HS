@@ -354,6 +354,7 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     const ev = (dt, agent, event, reason, mission) => ({ at: t0 + dt, agent, event, reason, mission });
     await ai.fromDevice({ id: devId, account: ids.lee }, '1.12.2', {
       agents: { claudecode: 'green', codex: 'yellow', bogus: 'green' },
+      states: { claudecode: 'active', codex: 'idle', ollama: 'empty', bogus: 'active', claude: 'untrusted' },
       missions: [
         { name: 'Apollo', listed: true, lights: { claudecode: 'green', codex: 'yellow' } },
         { name: 'Zeus', listed: false, lights: { claudecode: 'yellow' } },
@@ -388,6 +389,11 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.equal((await db.query('SELECT 1 FROM ai_events')).rows.length, 7);
     assert.equal((await vic.inv('web_ai', {})).status, 403, 'not for Viewers');
     let av = await own.val('web_ai', { days: 1 });
+    assert.deepEqual(av.now.find((d) => d.agents.codex)?.states, {
+      claudecode: 'active',
+      codex: 'idle',
+      ollama: 'empty',
+    });
     assert.equal(av.tiles.connected.now, 1, 'Claude Code is green now: ' + JSON.stringify(av.now));
     assert.equal(av.tiles.success.value, 67, 'done 2 of done plus failed 3; refused left out');
     assert.match(av.tiles.success.note, /only 3 so far/);
@@ -467,6 +473,12 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
       assert.ok(updated.activity.some((x) => x.device === devId && x.outcome === outcome));
     await ai.fromDevice({ id: devId }, '1.12.4', { agents: {}, grants: [] });
     assert.deepEqual((await own.val('web_ai', {})).access.find((x) => x.device === devId).grants, []);
+    await ai.fromDevice({ id: devId }, '1.12.4', { agents: { codex: 'green' }, states: { codex: 'active' } });
+    // A device can keep syncing after the operator switches off AI reporting.
+    await db.query("UPDATE devices SET ai=jsonb_set(ai,'{access,received}','1'::jsonb) WHERE id=$1", [devId]);
+    const stale = (await own.val('web_ai', {})).now.find((d) => d.pc === 'Lee PC');
+    assert.equal(stale.reported, 0);
+    assert.deepEqual(stale.states, {});
     // An offline PC shows no data, not a failure.
     await db.query("UPDATE devices SET seen = now() - interval '1 hour' WHERE id = $1", [devId]);
     av = await own.val('web_ai', { days: 1 });

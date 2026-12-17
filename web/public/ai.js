@@ -14,6 +14,7 @@
   const WORD = { green: 'Connected', yellow: 'Not connected', grey: 'Not set up' };
   // The AI names, for the light cells.
   const NAMES = {
+    ollama: 'Ollama',
     claude: 'Claude chat',
     claudecode: 'Claude Code',
     codex: 'Codex',
@@ -118,9 +119,9 @@
     return td;
   }
   // A light with its word.
-  function light(l, name) {
+  function light(l, name, word) {
     const s = el('span', 'ai-light ai-light--' + l);
-    s.append(el('span', 'ai-dot'), el('span', '', (name ? name + ': ' : '') + WORD[l]));
+    s.append(el('span', 'ai-dot'), el('span', '', (name ? name + ': ' : '') + (word || WORD[l])));
     s.firstChild.setAttribute('aria-hidden', 'true');
     return s;
   }
@@ -157,10 +158,10 @@
     const t = v.tiles;
     $('a-tiles').replaceChildren(
       tile(
-        'AIs connected now',
+        'Active AI bridges',
         t.connected.now + ' of ' + t.connected.set_up,
         'set up on the PCs you can see',
-        'Counts each AI on each online PC that is green on at least one Mission now, out of every AI set up on those PCs. An offline PC counts in neither.',
+        'Counts each AI on each online PC with a live tool connection at last sync, out of every AI set up on those PCs. An offline PC counts in neither.',
       ),
       tile(
         'Requests that succeeded',
@@ -210,6 +211,25 @@
         rows.push([who, '', 'No data: offline, last seen ' + S.ago(pc.seen), pc.app]);
         continue;
       }
+      if (!pc.reported) {
+        rows.push([who, 'Device status', 'No current report. Check sharing on the PC.', pc.app]);
+        continue;
+      }
+      const device = el('span', 'ai-lights');
+      const labels = {
+        active: 'Connected (active)',
+        idle: 'Connected (not active)',
+        empty: 'Connected (not active) / model needed',
+        off: 'Not connected',
+        repair: 'Needs repair',
+      };
+      for (const [id, state] of Object.entries(pc.states || {})) {
+        device.append(
+          light(state === 'active' ? 'green' : state === 'off' ? 'grey' : 'yellow', NAMES[id] || id, labels[state]),
+        );
+      }
+      if (!device.childNodes.length) device.textContent = 'Device status unavailable';
+      rows.push([who, 'Device status / ' + new Date(pc.reported * 1000).toLocaleString(), device, pc.app]);
       if (!pc.missions.length) rows.push([who, '', 'No Missions on this PC', pc.app]);
       for (const m of pc.missions) {
         const box = el('span', 'ai-lights');

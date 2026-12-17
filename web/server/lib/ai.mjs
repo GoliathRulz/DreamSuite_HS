@@ -138,6 +138,14 @@ export async function fromDevice(d, app, ai) {
   const lights = {};
   for (const [k, v] of Object.entries(ai.agents && typeof ai.agents === 'object' ? ai.agents : {}).slice(0, 10))
     if (AGENTS.includes(k)) lights[k] = pick(v, LIGHTS, 'grey');
+  // Device states are independent of Mission membership. Accept only known IDs and finite states.
+  const states = Object.fromEntries(
+    [...AGENTS, 'ollama'].flatMap((id) => {
+      const word = ai.states?.[id];
+      const allowed = id === 'ollama' ? ['active', 'idle', 'empty', 'off'] : ['active', 'idle', 'repair', 'off'];
+      return allowed.includes(word) ? [[id, word]] : [];
+    }),
+  );
   const missions = (Array.isArray(ai.missions) ? ai.missions : []).slice(0, 50).map((m) => ({
     name: plain(m && m.name, 80),
     listed: !!(m && m.listed),
@@ -152,7 +160,7 @@ export async function fromDevice(d, app, ai) {
   if (ai.agents || ai.missions)
     await q('UPDATE devices SET ai = $2 WHERE id = $1', [
       d.id,
-      JSON.stringify({ agents: lights, missions, access: snapshot(ai, now) }),
+      JSON.stringify({ agents: lights, states, missions, access: snapshot(ai, now) }),
     ]);
   const version = plain(app, 20);
   for (const e of (Array.isArray(ai.events) ? ai.events : []).slice(0, MAX_ROWS)) {
@@ -340,18 +348,22 @@ export async function view(s, { days } = {}) {
   const nowRows = sc.devices.map((dev) => {
     const ai = dev.ai || { agents: {}, missions: [] };
     const on = online(dev);
+    const age = Date.now() - Number(ai.access?.received) * 1000;
+    const fresh = on && age >= 0 && age < ONLINE_MS;
     return {
       pc: dev.name,
       person: names ? dev.person : '',
       online: on,
+      reported: fresh ? ai.access.received : 0,
       seen: dev.seen,
       app: (dev.info && dev.info.app) || '',
-      missions: on
+      missions: fresh
         ? (ai.missions || [])
             .filter((m) => seesMission(sc, m.name, dev.account === s.id))
             .map((m) => ({ name: m.name, listed: m.listed, lights: m.lights }))
         : [],
-      agents: on ? ai.agents || {} : {},
+      agents: fresh ? ai.agents || {} : {},
+      states: fresh ? ai.states || {} : {},
     };
   });
   const setUp = new Set();

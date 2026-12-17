@@ -298,8 +298,10 @@ pub(crate) fn ai_share_set(app: tauri::AppHandle, on: bool) -> Result<bool, Stri
 
 /// Exactly what the next sync would send about AI connections, for the window's "What is sent" list, and the switch.
 #[tauri::command]
-pub(crate) fn ai_share_view(app: tauri::AppHandle) -> serde_json::Value {
-    serde_json::json!({ "on": ai_share_on(&app), "next": ai_report(&app).0 })
+pub(crate) async fn ai_share_view(app: tauri::AppHandle) -> serde_json::Value {
+    let mut next = ai_report(&app).0;
+    next["states"]["ollama"] = crew::local_state().await.into();
+    serde_json::json!({ "on": ai_share_on(&app), "next": next })
 }
 
 /// One AI's lights for the window.
@@ -551,6 +553,19 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
                 .collect()
         })
         .unwrap_or_default();
+    let states: serde_json::Map<String, serde_json::Value> = lights
+        .iter()
+        .flat_map(|l| l.agents.iter())
+        .map(|a| {
+            let state = match a.setup {
+                "on" if a.live > 0 => "active",
+                "on" => "idle",
+                "bad" => "repair",
+                _ => "off",
+            };
+            (a.id.to_string(), state.into())
+        })
+        .collect();
     let grants = app.state::<KeyGate>().lock().ok().map(|g| {
         g.grants()
             .into_iter()
@@ -560,7 +575,7 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
     let baseline = commands::access::report(app);
     let n = events.len();
     (
-        serde_json::json!({ "agents": agents, "missions": missions, "events": events, "uses": uses, "grants":grants,"baseline":baseline }),
+        serde_json::json!({ "agents": agents, "states":states, "missions": missions, "events": events, "uses": uses, "grants":grants,"baseline":baseline }),
         n,
         newest,
     )

@@ -531,7 +531,14 @@ pub(crate) async fn crew_run(
     let dir = ws.project()?;
     let card = missions::card_at(&dir).ok_or("board a Mission first: the crew works in the Mission on board")?;
     let (_, picks) = roster(&app, &dir, &card.crew)?;
-    let (picked, _) = crew::assignment(&picks, r.id);
+    let ready = if crew::assignment(&picks, r.id).0.is_empty() {
+        let models = crew::ollama_models().await.unwrap_or_default();
+        unlocked(&lk)?;
+        connected_workers(&app, &models)
+    } else {
+        Vec::new()
+    };
+    let (picked, _) = crew::resolve(&picks, r.id, &ready);
     if picked != expected_agent || card.id != expected_mission {
         return Err("Mission or AI changed. Reopen the item to review your assignment.".into());
     }
