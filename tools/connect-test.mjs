@@ -56,6 +56,17 @@ function standIn() {
           if (T.failShare) throw 'Cannot save setting';
           return (T.share = a.on);
         }
+        if (c === 'missions_list' && T.project) return T.project;
+        if (c === 'mission_review') return { port: 3000, host: 'example.org', bypass: false, rev: '123abc' };
+        if (c === 'team_post') {
+          T.item = { ...a.post, id: 'm1', from: 'owner', history: [{ by: a.post.to, words: 'I checked the brief.' }] };
+          return { item: T.item };
+        }
+        if (c === 'team_reply') {
+          T.answer = a;
+          return {};
+        }
+        if (c === 'console_view' && a.section === 'team') return { items: T.item ? [T.item] : [] };
         if (c === 'agent_lights') {
           if (!T.lights) throw 'no lights yet';
           return T.lights;
@@ -182,6 +193,52 @@ const LIGHTS = {
 
 // Each case: its name and what it checks.
 const CASES = [
+  [
+    'boarded Mission next action',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.project = {
+          current: 'demo',
+          legacy_items: [],
+          missions: [
+            {
+              id: 'demo',
+              name: 'Lunar',
+              status: 'active',
+              purpose: '',
+              startup: [{ id: 'card', done: false, title: 'Mission card', why: 'Add a purpose' }],
+            },
+          ],
+        };
+        document.querySelector('[data-go="missions"]').click();
+        document.dispatchEvent(new CustomEvent('missions-changed'));
+      });
+      await p.waitForTimeout(300);
+      want(await p.locator('#mi-next').isVisible(), 'next action missing');
+      if (!(await p.locator('#mi-next').isVisible())) return;
+      await p.locator('#mi-next-go').evaluate((b) => b.click());
+      want(await p.evaluate(() => document.activeElement.id === 'mi-purpose-in'), 'purpose not focused');
+      await p.locator('#mi-next-ask').evaluate((b) => b.click());
+      want((await p.inputValue('#ask-title')).includes('Lunar'), 'wrong Mission draft');
+      want((await p.inputValue('#ask-body')).includes('Mission card'), 'missing step');
+      want(!(await p.evaluate(() => window.__T.calls.includes('team_post'))), 'sent without review');
+      await p.evaluate(() => document.getElementById('ask-dlg').close());
+      await p.selectOption('#mrev-mode', 'code');
+      await p.fill('#mrev-body', 'What should I check first?');
+      await p.press('#mrev-body', 'Control+Enter');
+      await p.waitForFunction(
+        () => document.getElementById('mrev-history').textContent.includes('checked the brief'),
+        null,
+        { timeout: 4000 },
+      );
+      await p.fill('#mrev-body', 'Show the evidence');
+      await p.press('#mrev-body', 'Control+Enter');
+      await p.waitForTimeout(150);
+      want(await p.evaluate(() => window.__T.answer?.id === 'm1'), 'lost the thread');
+      await p.selectOption('#mrev-mode', 'guided');
+      want(!(await p.isVisible('#mrev-body')), 'editor should close in guided mode');
+    },
+  ],
   [
     'sharing and a failed save',
     async (p, want) => {

@@ -1,5 +1,11 @@
 # Threat model (Phase 0, Phase 1 vault)
 
+Mission review uses the unlocked main window only. Rust builds a loopback URL from a saved port or an HTTPS origin
+from a hostname. No file path, shell, arbitrary URL or startup command comes from the page. Opening a port does
+not establish who owns the listener. The person verifies the page and approves a clean local Git revision or
+explicitly bypasses review with fresh 2FA. This controls DreamSuite deployment actions only. External CI and
+hosting services can deploy other revisions independently. Local rollback uses the existing backup and revert branch.
+
 AI activity sharing pauses per PC. Resuming sends queued activity. Only active shared Missions grant leader visibility. Conflicting Section 508 report digests cannot contribute manual checks to a stored run.
 
 STRIDE over what exists today. Each row says how it is held and where. A change that widens anything here updates this

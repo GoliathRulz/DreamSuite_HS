@@ -42,6 +42,7 @@
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
   <script src="lights.js" defer></script>
+  <script src="mission-review.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -1131,6 +1132,48 @@
             <p class="hint">Close any editor, terminal or run that has the project open first. The Admin Console must be stopped.</p>
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
+          <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
+            <img src="bot/wave.webp" alt="" width="62" height="62"><h3 id="mi-next-title"></h3>
+            <p id="mi-next-message"></p>
+            <div class="row">
+              <button type="button" class="go" id="mi-next-go"></button>
+              <button type="button" class="ghost" id="mi-next-ask">Draft a request for AI</button>
+              <button type="button" class="ghost" id="mi-next-check">Check again</button>
+            </div>
+            <div class="row"><label>Workspace <select id="mrev-mode"><option value="guided">Guided</option><option value="code">Code</option></select></label></div>
+            <div id="mrev-project" hidden>
+              <details id="mrev-dev" hidden open>
+                <summary>Project and AI conversation</summary>
+                <p id="mrev-meta"></p>
+                <label>Agent <select id="mrev-agent"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini CLI</option></select></label>
+                <label>Thread <select id="mrev-thread"><option value="">New question</option></select></label>
+                <div id="mrev-history" role="log" aria-label="Team board conversation" tabindex="0"></div>
+                <form id="mrev-form" class="form">
+                  <label>Message <textarea id="mrev-body" rows="3" required maxlength="1500" placeholder="Ask about this project or follow up on a reply"></textarea></label>
+                  <button class="go" type="submit">Send to board</button>
+                  <span class="hint">Ctrl+Enter sends. Replies appear when your agent checks the board.</span>
+                </form>
+                <p role="status" id="mrev-chat"></p>
+              </details>
+              <details id="mrev-preview">
+                <summary>Interface preview and release review</summary>
+                <p class="hint">Start your app locally first. Check the page in your browser before approving this commit. Save links to enable review for an undetected interface.</p>
+                <label>Local port <input id="mrev-port" type="number" min="1024" max="65535"></label>
+                <label>Production hostname <input id="mrev-host" placeholder="example.org" maxlength="253"></label>
+                <button type="button" class="ghost" id="mrev-save">Save links</button>
+                <p id="mrev-state"></p>
+                <div class="row"><button type="button" class="go" id="mrev-local">Open localhost</button><button type="button" class="ghost" id="mrev-live">Open production</button></div>
+                <label>2FA Auth Code <input id="mrev-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+                <button type="button" id="mrev-approve">Approve local preview</button>
+                <button type="button" id="mrev-policy">Turn off required preview</button>
+                <p class="hint">Turning this off applies to this Mission on this PC until restored. Deployment still requires its own approval. External deployment services are separate.</p>
+                <p id="mrev-status" role="status"></p>
+              </details>
+              <button class="ghost" type="button" id="mrev-rollback">Review local rollback options</button>
+              <span class="hint">Creates a separate revert branch after a backup and approval. Production stays unchanged.</span>
+            </div>
+            <p class="hint" role="status" id="mi-next-status"></p>
+          </section>
           <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
           <!-- ARCHIVE AND THE BIN: archived Missions leave the bays but stay whole; only an archived one can be deleted, with its name
                typed and a 2FA Auth Code, into the Bin for 30 days (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->

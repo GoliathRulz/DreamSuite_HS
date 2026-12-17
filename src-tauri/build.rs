@@ -81,6 +81,7 @@ fn main() {
             "mission_bring_in",
             "mission_repo_set",
             "mission_repo_open",
+            "mission_review",
             "mission_repo_new",
             "mission_repo_page",
             "mission_starter",

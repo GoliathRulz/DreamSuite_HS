@@ -1136,6 +1136,17 @@ that does not name the AI, it refuses that too and says to add it on the card. B
 
 Unlock DreamSuite and enter a fresh 2FA Auth Code to change which AIs work on a Mission.
 
+**Guided or Code.** In Missions, Guided shows the next start-up step. Code adds a conversation with the selected
+agent. Press Control and Enter to send. Your question goes to the Team board. The agent must check the board to reply.
+Check again reads the project files without asking the AI.
+
+**Interface review.** Start the project on this PC. Save its local port and optional production hostname in Missions.
+Open localhost and check the page. Approve a clean commit with your 2FA Auth Code. Changing the commit requires
+another review. Turning off required preview takes a fresh code and lasts on this PC for this Mission until restored.
+This review protects DreamSuite deployment actions for detected or configured web projects. Outside services are
+separate. Review local rollback options opens Data. A rollback makes a backup and a separate branch for review.
+It does not change the live site.
+
 **Share AI activity.** In Keys and vault, turn off Share AI activity to pause these reports on this PC.
 Turning it back on sends waiting reports at the next sync. Time connected can include time asleep.
 

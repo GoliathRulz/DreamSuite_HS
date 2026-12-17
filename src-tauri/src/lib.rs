@@ -67,6 +67,7 @@ mod commands {
     pub mod keys_and_views;
     pub mod mission_bay;
     pub mod mission_care;
+    pub mod mission_review;
     pub mod pq;
     pub mod releases_runner;
     pub mod s508;
@@ -82,6 +83,7 @@ use commands::devices::*;
 use commands::keys_and_views::*;
 use commands::mission_bay::*;
 use commands::mission_care::*;
+use commands::mission_review::mission_review;
 use commands::pq::*;
 use commands::releases_runner::*;
 use commands::s508::*;
@@ -927,6 +929,7 @@ pub fn run() {
             mission_bring_in,
             mission_repo_set,
             mission_repo_open,
+            mission_review,
             mission_repo_new,
             mission_repo_page,
             mission_starter,

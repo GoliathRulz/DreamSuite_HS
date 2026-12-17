@@ -123,6 +123,8 @@
     drawNav(live, shelved.length, (l.bin || []).length);
     drawLaunch();
     const cur = l.missions.find((m) => m.id === l.current);
+    nextAction(cur);
+    window.MissionReview(cur);
     if (l.legacy)
       say(
         'wrench',
@@ -611,6 +613,86 @@
         $('bi-go').disabled = false;
       }
     });
+  }
+
+  // Derive one next step from the boarded Mission, never from a preview of another card.
+  function nextAction(m) {
+    const card = $('mi-next');
+    card.hidden = !!state.legacy;
+    const steps = m?.startup || [];
+    const next = steps.find((s) => !s.done);
+    const action = $('mi-next-go');
+    const ask = $('mi-next-ask');
+    const status = $('mi-next-status');
+    status.textContent = '';
+    const ready = m?.approved && steps.length && !next;
+    $('mi-next-title').textContent = m
+      ? m.name + ' · ' + steps.filter((s) => s.done).length + ' of ' + steps.length + ' start-up steps'
+      : 'Create your first Mission';
+    $('mi-next-message').textContent = !m
+      ? 'Start with an example, an empty project or an existing folder.'
+      : next?.why ||
+        next?.title ||
+        (ready
+          ? 'Start with a read-only review. Your agent can reply on the Team board.'
+          : 'Check the launch checklist before continuing.');
+    const visit = (id) => {
+      if (m) {
+        focus = m.id;
+        drawLaunch();
+      }
+      const target = $(id);
+      if (!target) return;
+      if (target.tabIndex < 0) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    };
+    const choices = {
+      rules: ['Review starter pack', 'mi-starter'],
+      card: !m?.purpose ? ['Add a purpose', 'mi-purpose-in'] : ['Review project stack', 'mi-stack-h'],
+      approved: ['Review approval', 'mi-approve-code'],
+    };
+    const [label, id] = !m
+      ? ['Choose a starting point', 'mi-new-kind']
+      : choices[next?.id] || ['View checklist', 'mi-launch-h'];
+    action.textContent = ready ? 'View runs' : label;
+    action.onclick = () => (ready ? window.DS.go('runs') : visit(id));
+    ask.hidden = !m;
+    ask.onclick = () => {
+      if (!m || state.current !== m.id || $('mission-pick').value !== m.id) return;
+      const title = $('ask-title'),
+        body = $('ask-body');
+      if (!title.value && !body.value) {
+        title.value = (next ? 'Review start-up' : 'Review requirements') + ' for ' + m.name;
+        body.value =
+          'Confirm that you are working in ' +
+          m.name +
+          '. Read the Mission rules and docs/STARTUP.md. ' +
+          (next
+            ? 'Explain the next step: ' + next.title + '.'
+            : 'Identify a check for the first requirement and report the evidence.') +
+          ' List any blockers. Wait for my review before changing anything.';
+      }
+      window.TeamAct.open(true);
+    };
+    $('mi-next-check').onclick = async () => {
+      const button = $('mi-next-check');
+      button.disabled = true;
+      try {
+        const updated = await invoke('missions_list');
+        if (updated.current !== state.current) {
+          location.reload();
+          return;
+        }
+        state = updated;
+        draw();
+        status.textContent = 'Checked the project files again.';
+      } catch (e) {
+        status.textContent = String(e);
+      } finally {
+        button.disabled = false;
+      }
+    };
   }
 
   // The launch checklist for the mission in focus (the one on board unless another bay's Start-up was pressed): each

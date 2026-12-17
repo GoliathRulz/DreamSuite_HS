@@ -73,6 +73,7 @@
     "allow-mission-bring-in",
     "allow-mission-repo-set",
     "allow-mission-repo-open",
+    "allow-mission-review",
     "allow-mission-repo-new",
     "allow-mission-repo-page",
     "allow-mission-starter",
