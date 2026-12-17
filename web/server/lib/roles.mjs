@@ -42,6 +42,7 @@ export const PERMS = {
   desk_file: 'File Help desk tickets on own Missions',
   desk_triage: 'Triage Help desk tickets on own Missions (assign, status, turn into a story)',
   portfolio_view: 'See the Portfolio Dashboard (own Missions; every Mission for the Owner and Admins)',
+  ai_view: 'See AI connections and use (own Missions and PCs; everything for the Owner and Admins)',
   clients_manage: 'See and manage clients and their flex fields',
 };
 // Account management: never on for these roles, whatever a switch says.
@@ -70,6 +71,7 @@ export const DEFAULTS = {
     'uat_test',
     'desk_file',
     'desk_triage',
+    'ai_view',
   ],
   power: ['devices_own', 'jobs_own', 'work_edit', 'chat_use', 'story_edit', 'uat_test', 'desk_file'],
   viewer: ['chat_use', 'uat_test', 'desk_file'],

@@ -1054,8 +1054,10 @@ They work on the picked mission's folder (the one Set up my project makes when n
 
 **Connecting an agent.** Keys and vault, **Agent connections** has a **Say hello to your AI** button and lists Claude Code (the Claude desktop app's
 Code tab or a terminal), the Claude desktop app chat, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in
-June 2026) and LM Studio, each with a light: grey (not set up), amber (set up, not proven yet), green (connected and
-proven by its hello) or red (set up but broken, with the reason, such as an entry that starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
+June 2026) and LM Studio, each with a light and a word: grey (not set up), yellow (set up but not connected right
+now, which is normal while the AI is closed, or its setting needs a fix and the row says why) or green (connected now:
+the AI's DreamSuite tool is running and checking in every minute). The row also says whether the AI has proven itself
+with its hello. Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.claude.json` for Claude Code, `%USERPROFILE%\.codex\config.toml`,
 `%USERPROFILE%\.gemini\settings.json`, `%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
 everything else in it alone. **Disconnect** removes only that entry; **Reconnect** points a broken entry back at this
@@ -1109,10 +1111,43 @@ Anthropic's servers on Pro, Max and Ultra plans (since October 2026, with no set
 DreamSuite, and neither can claude.ai in a browser or the phone app. For Claude, use Claude Code as above, or push the
 branch yourself with **Push this branch** on Missions.
 
+**Connection lights.** Three places show the same three lights, each with a word beside it:
+
+- **The toolbar.** A light at the top of DreamSuite says AI connected (green: an AI on the boarded Mission's list
+  works in its folder now), No AI (yellow: set up but none connected now, normal after a restart; grey: none set up)
+  or AI lost (a connection to this Mission stopped without closing). Press it for the steps to connect again, with
+  **Open Claude Code here**, **Say hello to your AI** and **Keys and vault** buttons. It checks again every minute and
+  whenever an AI connects, closes or is lost.
+- **Each Mission's card (Missions).** A **Works with** bar lists the AIs for that Mission, each with its light: green
+  only when that AI is working in that Mission's folder now. Press **Pick the AIs for this Mission** (or **Change**)
+  to tick which AIs work on it. The list stays in DreamSuite on this PC, not in the Mission's files, so an AI cannot add
+  itself. Until you pick, every AI is shown.
+- **Keys and vault, Agent connections.** Each AI's row, as above.
+
+How DreamSuite knows: each time an AI starts the DreamSuite tool, the tool checks in with DreamSuite and then checks in
+every minute, with the folder the AI works in (Claude Code gives it; other AIs give it when they share their folders).
+When the AI closes it, the light turns yellow; that is never counted as a problem. If the check-ins stop while the AI
+did not close, the connection is lost after two and a half minutes, and comes back by itself when the check-ins
+start again. An AI that does not say its folder is never green on a Mission card, only on its own row.
+
+**Stops before anything runs.** When an AI asks DreamSuite for something while it works in a different Mission than
+the one on board, DreamSuite refuses it and says which Mission to board. When the boarded Mission has a Works with list
+that does not name the AI, it refuses that too and says to add it on the card. Both are recorded as failed attempts.
+
+**On the web Admin.** A PC linked to the web Admin sends its lights, the connection changes (connected, closed, lost,
+came back, failed with the reason) and each AI request (when, which AI, which action, how it ended, which Mission).
+Never a key, a code, message text or a folder path. Leaders see them on the Admin's **AI connections** page.
+
 **If it stops working.** Each problem has one fix:
 
 - **After a reboot, or Claude was closed.** The connection is kept in the AI's own settings, so nothing is lost.
-  Open DreamSuite, unlock it, and start a new Claude Code session; its next request goes through by itself.
+  The light is yellow until the AI starts again. Open DreamSuite, unlock it, and start a new Claude Code session; its
+  light turns green within a minute.
+- **AI lost (the toolbar).** The AI stopped without closing, or it was open before DreamSuite updated. Close it fully,
+  open it again in the Mission's folder and say hello.
+- **Refused: working in another Mission.** Board the Mission the AI works in (Missions, Board), or open the AI in the
+  boarded Mission's folder.
+- **Refused: not set to work on this Mission.** Missions, that Mission's card, **Change** under Works with: tick it.
 - **A Claude chat cannot see DreamSuite.** A regular Claude chat or Cowork runs on Anthropic's servers. Use
   Claude Code (Open Claude Code here, or the Code tab set to Local) or a project thread started with Work locally.
 - **Open Claude Code here says it cannot open yet.** Claude Code registers its link the first time you use it: open a

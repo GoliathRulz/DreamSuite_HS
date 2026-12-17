@@ -947,3 +947,99 @@ body.setup-pending:not(.demo) .home__grid > .upd-card {
   margin: 0;
   color: var(--ink);
 }
+/* CONNECTION LIGHTS (lights.js): the toolbar light, each Mission's Works with bar and the reconnect steps. Each light
+   has a word beside it, so no state is told by colour alone. */
+.tb__link {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 13px;
+}
+.tb__link[data-light='red'] {
+  border-color: var(--bad);
+}
+.lk__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: #8b86a8;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+[data-light='green'] > .lk__dot {
+  background: var(--good);
+}
+[data-light='yellow'] > .lk__dot {
+  background: var(--warn);
+}
+[data-light='red'] > .lk__dot {
+  background: var(--bad);
+}
+.bay__ais {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.bay__ais-h {
+  color: var(--quiet);
+}
+.lk-row,
+.lk-col {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.lk-col {
+  flex-direction: column;
+  margin: 8px 0;
+}
+.lk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lk__word {
+  color: var(--quiet);
+}
+.lk-none {
+  color: var(--quiet);
+}
+.lkd {
+  width: min(640px, calc(100vw - 48px));
+}
+.lkd__state {
+  font-size: 15px;
+}
+.lkd__steps li {
+  margin: 4px 0;
+}
+.lkd__msg:empty {
+  display: none;
+}
+.lk-pick {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.lk-pick__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lk-pick__note {
+  color: var(--quiet);
+  font-size: 13px;
+}

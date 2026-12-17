@@ -28,6 +28,7 @@
     { id: 'report', href: '/web/report.html', label: 'Reports' },
     { id: 's508', href: '/web/s508.html', label: 'Section 508' },
     { id: 'portfolio', href: '/web/portfolio.html', label: 'Portfolio', perm: 'portfolio_view' },
+    { id: 'ai', href: '/web/ai.html', label: 'AI connections', perm: 'ai_view' },
     { id: 'clients', href: '/web/clients.html', label: 'Clients', perm: 'clients_manage', clients: true },
     { id: 'people', href: '/web/team.html', label: 'People', perm: 'people_view' },
     { id: 'help', href: '/web/help.html', label: 'Help' },

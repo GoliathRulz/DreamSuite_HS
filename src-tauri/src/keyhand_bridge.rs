@@ -26,6 +26,9 @@ pub struct Req {
     pub id: u64,
     #[serde(default)]
     pub code: String,
+    /// The --mcp copy's link number (keyhand_link.rs), so the app knows which live link asks.
+    #[serde(default)]
+    pub link: u64,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -155,6 +158,7 @@ pub(crate) fn ask_app(op: &str, action: &str, agent: &str, id: u64, code: &str) 
             agent: agent.into(),
             id,
             code: code.into(),
+            link: links::link_number(),
         };
         writeln!(s, "{}", serde_json::to_string(&q).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         let mut line = String::new();
@@ -643,9 +647,46 @@ pub fn mcp_main() -> i32 {
         None
     };
     let ask = |op: &str, a: &str, who: &str, id: u64, code: &str| ask_app(op, a, who, id, code);
+    // CONNECTION LIGHTS (keyhand_link.rs): the folder this AI works in, its heartbeat thread, and whether it is open.
+    let folder = Arc::new(Mutex::new(links::own_folder()));
+    let mut roots = false;
+    let mut opened = false;
     loop {
         let next = held.borrow_mut().pop_front();
         let Some(msg) = next.or_else(&read) else { break };
+        let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+        if method == "initialize" {
+            roots = msg.pointer("/params/capabilities/roots").is_some();
+        }
+        if method == "notifications/initialized" && !opened {
+            opened = true;
+            let f = folder.lock().map(|f| f.clone()).unwrap_or_default();
+            ask_app("link_beat", &f, &peer.agent, 0, "");
+            if roots {
+                let req = serde_json::json!({ "jsonrpc": "2.0", "id": "ds-roots", "method": "roots/list" });
+                let mut o = out.borrow_mut();
+                let _ = writeln!(o, "{req}").and_then(|_| o.flush());
+            }
+            let (f2, who) = (folder.clone(), peer.agent.clone());
+            std::thread::spawn(move || loop {
+                std::thread::sleep(links::BEAT_EVERY);
+                let f = f2.lock().map(|f| f.clone()).unwrap_or_default();
+                ask_app("link_beat", &f, &who, 0, "");
+            });
+        }
+        // The answer to our roots/list: the folder the AI's client says it works in, when Claude Code did not say.
+        if msg.get("id").and_then(|i| i.as_str()) == Some("ds-roots") && method.is_empty() {
+            let r = links::root_folder(&msg);
+            if !r.is_empty() {
+                if let Ok(mut f) = folder.lock() {
+                    if f.is_empty() {
+                        *f = r.clone();
+                        ask_app("link_beat", &r, &peer.agent, 0, "");
+                    }
+                }
+            }
+            continue;
+        }
         let r = {
             let mut o = Out {
                 ask: &ask,
@@ -659,6 +700,10 @@ pub fn mcp_main() -> i32 {
                 break;
             }
         }
+    }
+    // The AI closed this copy: a normal end, not a drop.
+    if opened {
+        ask_app("link_close", "", &peer.agent, 0, "");
     }
     0
 }

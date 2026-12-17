@@ -27,6 +27,9 @@ pub(crate) fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 /// One request from an agent, through the bridge. Runs on the bridge's own thread.
 pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
+    if q.op == "link_beat" || q.op == "link_close" {
+        return key_link(app, &q);
+    }
     if q.op == "list" {
         return keyhand::Reply {
             ok: true,
@@ -57,6 +60,13 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
     }
     if q.op == "relay" {
         return key_relay(app, &agent, q.id, &q.code);
+    }
+    // CONNECTION LIGHTS: an AI asking from another Mission's folder, or not on the boarded Mission's list, stops here.
+    if matches!(q.op.as_str(), "run" | "mission" | "data") {
+        if let Some(why) = link_stop(app, &q) {
+            key_log(app, &agent, &q.op, "refused", &why);
+            return no(format!("refused: {why}"));
+        }
     }
     if q.op == "mission" {
         return key_mission(app, &agent, &q.action);
@@ -90,6 +100,15 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
         no(format!("refused: {why}"))
     };
     if let Some(why) = key_blocked(app) {
+        link_failed(
+            app,
+            &agent,
+            if why.contains("locked") {
+                "locked"
+            } else {
+                "vault_closed"
+            },
+        );
         return refuse(&why);
     }
     let ctx = match key_ctx(app) {
@@ -187,6 +206,7 @@ pub(crate) fn key_log(app: &tauri::AppHandle, agent: &str, action: &str, outcome
                 action: action.to_string(),
                 outcome: outcome.to_string(),
                 detail: detail.chars().take(300).collect(),
+                mission: board_name(app),
             },
         );
     }

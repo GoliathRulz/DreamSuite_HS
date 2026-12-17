@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-lights"
+description = "Enables the agent_lights command without any pre-configured scope."
+commands.allow = ["agent_lights"]
+
+[[permission]]
+identifier = "deny-agent-lights"
+description = "Denies the agent_lights command without any pre-configured scope."
+commands.deny = ["agent_lights"]

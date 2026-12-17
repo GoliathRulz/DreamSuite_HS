@@ -25,6 +25,7 @@ import { forAccount } from './waiting.mjs';
 import * as review from './review.mjs';
 import { fromAgent } from './stories.mjs';
 import { gateFromDevice } from './portfolio.mjs';
+import * as ai from './ai.mjs';
 import * as s508 from './s508.mjs';
 
 // The jobs a device may be asked for: the desktop app's own key actions (src-tauri/src/keyhand.rs), minus the ones
@@ -348,6 +349,8 @@ export async function sync(req, ip) {
   }
   // The open Mission's gate results (counts only), for the Portfolio Dashboard.
   if (v.info && typeof v.info === 'object') await gateFromDevice(d, info.mission, v.info.gate);
+  // The PC's AI connection lights, events and requests (lib/ai.mjs): fixed words only.
+  if (v.ai && typeof v.ai === 'object') await ai.fromDevice(d, info.app, v.ai);
   // The open Mission's latest Section 508 run, sent once per run and tick count (lib/s508.mjs keeps it as sent).
   if (v.s508 && typeof v.s508 === 'object') await s508.fromDevice(d, info.mission, v.s508);
   const said = (await work.fromDevice(d, v.suggestions, ip)).map((x) => ({ title: 'Brief suggestion', ...x }));

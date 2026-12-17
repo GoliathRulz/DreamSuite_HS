@@ -26,6 +26,7 @@
   // well.
   const IDS = [
     'm-adminsuite',
+    'm-lights',
     'm-admflows',
     'm-devices',
     'm-webadmin',

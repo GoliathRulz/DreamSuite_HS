@@ -41,6 +41,7 @@
   <script src="app-security.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
+  <script src="lights.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -78,6 +79,7 @@
       <div class="drivebar__n" id="drive-n"></div>
     </div>
     <div class="tb__right">
+      <button type="button" class="tb__link" id="tb-link" aria-haspopup="dialog" data-light="grey" hidden><span class="lk__dot" aria-hidden="true"></span><span id="tb-link-word">No AI</span></button>
       <button type="button" class="tb__ask" id="tb-ask" aria-haspopup="dialog" title="Send a message to one of your AI agents, with what you are looking at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ask an agent</span></button>
       <button type="button" class="go tb__finish" id="tb-finish" hidden>Finish setup</button>
       <button type="button" class="tb__icon" id="tb-waiting" aria-label="Waiting on you in the web Admin" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="badge" id="wait-badge"></span></button>
@@ -1615,6 +1617,38 @@
   </dialog>
   <!-- Connect, Disconnect or Reconnect, step by step with the helper robot: the steps, then "restart it", then Confirm, which
        runs Test connection. -->
+  <!-- Connection lights (lights.js): the reconnect steps behind the toolbar light, and a Mission's AI picker. -->
+  <dialog class="about lkd" id="lk-dlg" aria-labelledby="lk-dlg-h">
+    <div class="about__head"><h2 id="lk-dlg-h">Your AI connection</h2></div>
+    <p class="lkd__state" id="lk-dlg-state" aria-live="polite"></p>
+    <ul class="lk-col" id="lk-dlg-agents" aria-label="Each AI and its light"></ul>
+    <p class="hint">Grey: not set up. Yellow: set up, but not connected here right now (normal after a restart or when your AI is closed). Green: connected and working in this Mission's folder.</p>
+    <h3>To connect again</h3>
+    <ol class="lkd__steps">
+      <li>Open DreamSuite's key vault if it is closed (the padlock at the top).</li>
+      <li>Open your AI in the Mission's folder. For Claude, press Open Claude Code here, or use the desktop app's Code tab set to Local. A regular Claude chat runs in the cloud and cannot connect.</li>
+      <li>If your AI was open before DreamSuite updated or your PC restarted, close it fully and open it again, so it starts the DreamSuite tool again.</li>
+      <li>Say hello to your AI. The light turns green within a minute of the hello.</li>
+      <li>Still not green? Open Keys and vault and press Reconnect on that AI (it takes a 2FA Auth Code), then restart the AI.</li>
+    </ol>
+    <p class="lkd__msg" id="lk-dlg-msg" aria-live="polite"></p>
+    <div class="about__actions">
+      <button type="button" class="go" id="lk-dlg-claude">Open Claude Code here</button>
+      <button type="button" class="ghost" id="lk-dlg-hello">Say hello to your AI</button>
+      <button type="button" class="ghost" id="lk-dlg-keys">Keys and vault</button>
+      <button type="button" class="ghost" id="lk-dlg-close">Close</button>
+    </div>
+  </dialog>
+  <dialog class="about lkd" id="lk-pick" aria-labelledby="lk-pick-h">
+    <div class="about__head"><h2 id="lk-pick-h">Which AIs work on this Mission?</h2></div>
+    <p class="hint">Tick each AI that works on this Mission. An AI that is not ticked is stopped when it asks DreamSuite for anything here. The list stays in DreamSuite on this PC, not in the Mission's files.</p>
+    <div class="lk-pick" id="lk-pick-list" role="group" aria-label="AIs"></div>
+    <p class="lkd__msg" id="lk-pick-msg" aria-live="polite"></p>
+    <div class="about__actions">
+      <button type="button" class="go" id="lk-pick-save">Save</button>
+      <button type="button" class="ghost" id="lk-pick-cancel">Cancel</button>
+    </div>
+  </dialog>
   <dialog class="about vault agflow" id="ag-restart" aria-labelledby="ag-restart-h">
     <div class="about__head"><h2 id="ag-restart-h">Connecting</h2></div>
     <div class="agflow__row"><div class="agflow__bot" id="ag-bot"></div><ol class="agflow__steps" id="ag-flow" aria-live="polite"></ol></div>

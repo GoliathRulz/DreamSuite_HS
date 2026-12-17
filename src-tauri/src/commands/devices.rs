@@ -359,12 +359,18 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     .unwrap_or(false)
             });
         let s5_body = s5.as_ref().map(|(_, v)| v.clone()).unwrap_or(serde_json::Value::Null);
-        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body });
+        // The AI connection lights, events and requests (agent_links.rs ai_report): no key, code, message or path.
+        let a5 = app.clone();
+        let (ai, ai_n, ai_at) = tauri::async_runtime::spawn_blocking(move || ai_report(&a5))
+            .await
+            .unwrap_or((serde_json::Value::Null, 0, 0));
+        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
             Ok(rep) => {
                 pause = 5;
+                ai_sent(&app, ai_n, ai_at);
                 if let Ok(mut l) = app.state::<LinkState>().lock() {
                     let n = outbox.len().min(l.outbox.len());
                     l.outbox.drain(..n);

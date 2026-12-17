@@ -242,6 +242,9 @@ pub struct Row {
     pub action: String,
     pub outcome: String,
     pub detail: String,
+    /// The Mission on board when it was asked, by name (empty in rows from before it was kept).
+    #[serde(default)]
+    pub mission: String,
 }
 
 /// Appends one row to the audit log file, never rewriting older rows.
@@ -1318,6 +1321,10 @@ async fn guard_branch(o: &str, r: &str, branch: &str, key: &str) -> Result<(), S
 #[path = "keyhand_bridge.rs"]
 mod bridge;
 pub use bridge::*;
+
+// The connection lights and their event rows live in keyhand_link.rs.
+#[path = "keyhand_link.rs"]
+pub mod links;
 
 #[cfg(test)]
 #[path = "keyhand_tests.rs"]

@@ -367,6 +367,37 @@ window.DS_WEB_TOURS = {
       },
     ],
   },
+  ai: {
+    title: 'AI connections',
+    stops: [
+      {
+        spot: 'a-sum-p',
+        sam: 'AI connections rolls up every AI your team uses. At a glance shows how many are connected now, how many requests succeeded, how steady the connections were, and how many things need fixing. Pick the period, and press the question mark on a number to see how it is counted.',
+        bot: 'Each number says how many it rests on.',
+      },
+      {
+        spot: 'a-fix-p',
+        sam: 'What to improve lists what the numbers point to, worst first, each with where to fix it. An AI that keeps dropping on one PC, or drops more after an update, shows up here.',
+        bot: 'Worked out from the numbers, never guessed.',
+      },
+      {
+        spot: 'a-now-p',
+        sam: 'Connected now shows each PC and Mission with a light and a word for every AI. Green is connected in that Mission. Yellow is set up but closed. Grey is not set up. A PC that is off shows no data.',
+        bot: 'Never colour alone.',
+      },
+      {
+        spot: 'a-stab-p',
+        sam: 'Connection stability shows time connected, drops, how long each drop lasted, failed attempts with the reason, and drops by DreamSuite version. Closing the AI or shutting down the PC is never a drop.',
+        bot: 'A lost connection is the only drop.',
+      },
+      {
+        spot: 'a-log-p',
+        sam: 'What is being used, Success and failure, and Activity show every request by AI, Mission and kind. A refusal is a person saying no, so it is counted apart from failures. Download the activity as a CSV file, or print the page.',
+        bot: 'No keys, codes, messages or folder paths ever reach this page.',
+        last: true,
+      },
+    ],
+  },
   clients: {
     title: 'Clients',
     stops: [

@@ -472,6 +472,15 @@ No ticket text goes to the audit log, only what happened, on which Mission and t
 | The page | `/web/s508.html`, commands `web_s508_list`, `web_s508_report`, `web_s508_badge`. Everyone sees it for the Missions they are on; people who see every Mission (`missions_make` or `people_view`) see all. A report shows whether its hash still matches, counts by tier, findings, the manual list with who and when, and prints on its own |
 | Badges | For a run that passed with a build and all seven items ticked, and only while no later run of that Mission failed, the server makes any of the kit's ten designs from the stored run (`kit/section508/s508-badge.mjs`) as an SVG the page shows and downloads |
 
+## AI connections (1.12.2)
+
+| Part | How |
+|---|---|
+| From a PC | Each sync of a linked PC carries `ai` (`commands/agent_links.rs ai_report`): each Mission's lights by name (grey, yellow, green per AI), up to 100 connection events (connected, closed, lost, back, failed with a reason from a fixed list) and up to 100 AI requests newer than the last sent (time, AI, action id, outcome, Mission name). Never the request's detail line, a key, a code, message text or a folder path. The PC drops what the web took only after a good answer, and keeps events while offline (up to 500 waiting; its own file keeps 4,000 to 5,000) |
+| Kept | Migration 12: `devices.ai` (the latest lights), `ai_events` and `ai_uses`, fixed words only (CHECK constraints), unique per PC, time, AI and event, so a resend adds nothing. Rows older than 400 days are removed at most once an hour (`lib/ai.mjs`) |
+| The page | `/web/ai.html`, command `web_ai ({ days })`, switch `ai_view` (Owner, Admins and Leads by default). The Owner and Admins see every PC and Mission; anyone else their own PCs and the Missions they are on. People's names only for `people_view`. Tiles: AIs connected now of those set up, requests that succeeded (done of done plus failed; refused apart), connection stability (connections that did not drop), things to fix; each with the change on the period before, how few it rests on under 10, and a "?" with how it is counted. Sections: What to improve, Connected now (offline PC: No data), Connection stability per PC and AI (time connected, drops and how long, came back by itself, failed attempts by reason, drops by DreamSuite version), What is being used (by AI, Mission, kind; set up but not used), Success and failure, Activity (CSV download). Every list is a table; the page prints |
+| Honest counting | A normal close, a PC shutting down or a locked DreamSuite is never a drop: the PC records a close, or nothing. A drop is a lost check-in (2.5 minutes without one while DreamSuite runs) |
+
 ## Data and backups
 
 | Where | What |

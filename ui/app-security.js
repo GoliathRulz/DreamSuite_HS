@@ -540,38 +540,53 @@
         $('sec-agents').textContent = String(err);
         return;
       }
+      // The live connections (lights.js reads the same): green only while the AI's DreamSuite tool is running now.
+      let lit = null;
+      try {
+        lit = await invoke('agent_lights');
+      } catch {
+        lit = null;
+      }
       $('sec-agents').replaceChildren(
         ...list.map((a) => {
           const row = document.createElement('div');
           row.className = 'agent';
-          // Green only once the agent itself has called in with a check code; set up but not proven is amber.
+          // Three lights: grey not set up, yellow set up but not connected now (or its setting needs a fix), green
+          // connected now. The hello proof is told in words beside it.
           const proof = proofs()[a.id];
           const proven = a.status === 'on' && !!proof;
+          const la = lit && lit.agents.find((x) => x.id === a.id);
+          const live = a.status === 'on' && !!(la && la.live);
           const dot = document.createElement('span');
           dot.className = 'agent__dot';
-          dot.dataset.s = a.status === 'on' && !proven ? 'wait' : a.status;
+          dot.dataset.s = a.status === 'off' ? 'off' : live ? 'on' : 'wait';
           dot.setAttribute(
             'aria-label',
-            proven
-              ? 'Connected and proven'
+            live
+              ? 'Connected'
               : a.status === 'on'
-                ? 'Set up, not proven yet'
+                ? 'Set up, not connected right now'
                 : a.status === 'bad'
-                  ? 'Needs attention'
+                  ? 'Set up, its setting needs a fix'
                   : 'Not set up',
           );
           const name = document.createElement('strong');
           name.textContent = a.title;
           const why = document.createElement('span');
           why.className = 'sub';
-          why.textContent = proven
-            ? 'Connected and proven: ' +
-              proof.client +
-              ' called DreamSuite on ' +
-              new Date(proof.at * 1000).toLocaleString() +
-              '.'
+          const workIn = la && la.missions.length ? ' Working in ' + la.missions.join(', ') + '.' : '';
+          const proofWords = proven
+            ? ' Proven: ' + proof.client + ' said hello on ' + new Date(proof.at * 1000).toLocaleString() + '.'
+            : ' Not proven yet: press Prove it.';
+          why.textContent = live
+            ? 'Connected now.' + workIn + proofWords
             : a.status === 'on'
-              ? 'Set up, not proven yet: restart ' + a.title + ', then press Prove it. ' + a.reason
+              ? 'Set up, not connected right now (normal while it is closed). Open ' +
+                a.title +
+                ' in your Mission folder.' +
+                proofWords +
+                ' ' +
+                a.reason
               : a.reason;
           if (a.id === 'claude')
             why.textContent +=

@@ -166,3 +166,48 @@
     fill: #000;
   }
 }
+/* AI CONNECTIONS (ai.html): lights with a word, the "?" under each tile and What to improve. */
+.ai-lights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ai-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8b86a8;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+.ai-light--green .ai-dot {
+  background: #7be8b4;
+}
+.ai-light--yellow .ai-dot {
+  background: #ffd68a;
+}
+.ai-how summary {
+  cursor: pointer;
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  text-align: center;
+}
+.ai-fix li {
+  margin: 6px 0;
+}
+.ai-cols h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+}
+@media print {
+  #a-print,
+  #a-csv,
+  #a-period {
+    display: none !important;
+  }
+}

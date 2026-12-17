@@ -338,6 +338,81 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.match(a5, /section 508 report kept/);
     assert.match(a5, /section 508 report refused/);
     assert.ok(!a5.includes('abcdefghijkl'), 'no key-shaped text in the audit log');
+
+    // AI CONNECTIONS (lib/ai.mjs, migration 12): a linked PC's lights, connection events and AI requests.
+    const ai = await import('../server/lib/ai.mjs');
+    const devId = 'ab'.repeat(12);
+    await db.query(
+      "INSERT INTO devices (id, account, name, pubkey, seen) VALUES ($1, $2, 'Lee PC', 'test-key-ai', now())",
+      [devId, ids.lee],
+    );
+    const t0 = Math.floor(Date.now() / 1000) - 3600;
+    const ev = (dt, agent, event, reason, mission) => ({ at: t0 + dt, agent, event, reason, mission });
+    await ai.fromDevice({ id: devId, account: ids.lee }, '1.12.2', {
+      agents: { claudecode: 'green', codex: 'yellow', bogus: 'green' },
+      missions: [
+        { name: 'Apollo', listed: true, lights: { claudecode: 'green', codex: 'yellow' } },
+        { name: 'Zeus', listed: false, lights: { claudecode: 'yellow' } },
+      ],
+      events: [
+        ev(0, 'claudecode', 'connected', '', 'Apollo'),
+        ev(600, 'claudecode', 'lost', 'no_answer', 'Apollo'),
+        ev(660, 'claudecode', 'back', '', 'Apollo'),
+        ev(900, 'codex', 'connected', '', 'Apollo'),
+        ev(1200, 'codex', 'closed', '', 'Apollo'),
+        ev(1300, 'codex', 'failed', 'wrong_project', 'Apollo'),
+        ev(1400, 'gemini', 'connected', 'C:\\Users\\lee', 'Zeus'),
+        ev(1500, 'claudecode', 'nonsense', '', 'Apollo'),
+      ],
+      uses: [
+        { at: t0 + 100, agent: 'claudecode', action: 'push_branch', outcome: 'done', mission: 'Apollo' },
+        { at: t0 + 200, agent: 'claudecode', action: 'open_pull_request', outcome: 'failed', mission: 'Apollo' },
+        { at: t0 + 300, agent: 'codex', action: 'push_branch', outcome: 'refused', mission: 'Apollo' },
+        { at: t0 + 400, agent: 'codex', action: 'rm -rf /', outcome: 'done', mission: 'Apollo' },
+        { at: t0 + 500, agent: 'claudecode', action: 'deploy_render', outcome: 'done', mission: 'Zeus' },
+      ],
+    });
+    const stored = (await db.query('SELECT reason FROM ai_events ORDER BY at')).rows.map((r) => r.reason);
+    assert.equal(stored.length, 7, 'an unknown event is dropped');
+    assert.ok(!stored.some((r) => r.includes('Users')), 'a reason outside the fixed list is emptied');
+    assert.equal((await db.query('SELECT 1 FROM ai_uses')).rows.length, 4, 'an action that is not a word is dropped');
+    // The same report again adds nothing (a PC resends after a restart).
+    await ai.fromDevice({ id: devId, account: ids.lee }, '1.12.2', {
+      events: [ev(0, 'claudecode', 'connected', '', 'Apollo')],
+      uses: [{ at: t0 + 100, agent: 'claudecode', action: 'push_branch', outcome: 'done', mission: 'Apollo' }],
+    });
+    assert.equal((await db.query('SELECT 1 FROM ai_events')).rows.length, 7);
+    assert.equal((await vic.inv('web_ai', {})).status, 403, 'not for Viewers');
+    let av = await own.val('web_ai', { days: 1 });
+    assert.equal(av.tiles.connected.now, 1, 'Claude Code is green now: ' + JSON.stringify(av.now));
+    assert.equal(av.tiles.success.value, 67, 'done 2 of done plus failed 3; refused left out');
+    assert.match(av.tiles.success.note, /only 3 so far/);
+    assert.equal(av.outcomes.refused, 1);
+    const cc = av.stability.find((r) => r.agent === 'claudecode');
+    assert.deepEqual([cc.connections, cc.drops, cc.recovered, cc.drop_minutes], [1, 1, 1, [1]]);
+    const cx = av.stability.find((r) => r.agent === 'codex');
+    assert.deepEqual([cx.closed, cx.drops], [1, 0], 'a normal close is not a drop');
+    assert.ok(
+      av.improve.some((f) => f.kind === 'wrong_project'),
+      JSON.stringify(av.improve),
+    );
+    assert.ok(av.now[0].person === 'lee' && av.activity.some((a) => a.person === 'lee'), 'the Owner sees names');
+    assert.ok(!JSON.stringify(av).includes('Users'), 'no path reaches the page');
+    // A lead with the switch sees Apollo (their Mission) and not Zeus.
+    const lv = await lee.val('web_ai', { days: 1 });
+    assert.ok(
+      lv.activity.length === 3 && lv.activity.every((a) => a.mission === 'Apollo'),
+      JSON.stringify(lv.activity),
+    );
+    assert.ok(lv.now[0].missions.every((m) => m.name === 'Apollo'));
+    assert.ok(
+      lv.activity.every((a) => a.person === ''),
+      'names only for people_view',
+    );
+    // An offline PC shows no data, not a failure.
+    await db.query("UPDATE devices SET seen = now() - interval '1 hour' WHERE id = $1", [devId]);
+    av = await own.val('web_ai', { days: 1 });
+    assert.deepEqual([av.now[0].online, av.now[0].missions.length, av.tiles.connected.now], [false, 0, 0]);
   } finally {
     await db.end();
     await new Promise((r) => srv.close(r));
