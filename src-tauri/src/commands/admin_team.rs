@@ -875,7 +875,8 @@ pub(crate) fn agent_proof_status(app: tauri::AppHandle) -> Result<(bool, Option<
 
 /// Agent connections, Open Claude Code here: opens Claude Code in a new terminal in the Mission's folder with the
 /// hello line typed (the user presses Enter). Built here from the Mission on board; nothing comes from the page. On
-/// Windows it first checks that Claude Code registered its link handler (it does after its first interactive use).
+/// Windows it first checks that Claude Code registered its link handler (it does after its first interactive use) and
+/// that the program the handler names still exists.
 #[tauri::command]
 pub(crate) fn agent_claude_open(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -885,12 +886,19 @@ pub(crate) fn agent_claude_open(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let found = std::process::Command::new("reg")
-            .args(["query", r"HKCU\Software\Classes\claude-cli"])
+        // The handler must be registered AND the program it names must still be there (an old, removed copy of
+        // Claude Code leaves the handler behind and Windows answers "Application not found").
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Classes\claude-cli\shell\open\command", "/ve"])
             .creation_flags(0x0800_0000)
             .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false);
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+        let found = out
+            .as_deref()
+            .and_then(keyhand::links::handler_exe)
+            .is_some_and(|exe| exe.contains('%') || std::path::Path::new(&exe).is_file());
         if !found {
             return Err("Claude Code cannot be opened from here yet: it sets this up the first time you use it. Open Claude Code once in a terminal (type claude, then send any message), then press this again. Or follow the steps below.".into());
         }

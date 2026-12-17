@@ -40,6 +40,10 @@ node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/help-shap
   && cargo test --workspace --manifest-path src-tauri/Cargo.toml
 ```
 
+Known on Windows (to fix first): `check-code-docs.mjs`, `starters-pack.mjs` and `demo-pack.mjs` build folder paths
+from URLs and fail on drive letters (use `fileURLToPath`); two Rust tests assume no Windows Hello and a temp folder
+layout. Until fixed, run `npm test` in WSL or the cloud.
+
 Web Admin tests need a throwaway Postgres (never a real database):
 
 ```
@@ -63,7 +67,8 @@ ahead of time. So one change to the words means this chain, in this order:
 5. `node tools/samantha-voice.mjs --models <folder> --python <venv python>`: speaks only new sentences, offline, with
    Kokoro `af_heart` at speed 0.94 (the voice standard; never any other voice or an online text to speech service).
    `<folder>` holds `kokoro-v1.0.onnx` and `voices-v1.0.bin`, checked against the hashes in the tool. Needs Python with
-   kokoro-onnx 0.6.1 and soundfile, ffmpeg and Playwright. Skipping this step fails `cargo test`
+   kokoro-onnx 0.6.1 and soundfile, ffmpeg and Playwright. On the owner's Tower the model files are in `E:\Amazing3D\kokoro`;
+   ffmpeg is not installed on its Windows side (install it, or run the tool in WSL or the cloud). Skipping this step fails `cargo test`
    (`samantha_voice_matches_the_help_page`).
 6. `node tools/help-shape.mjs`
 

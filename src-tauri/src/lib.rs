@@ -1055,6 +1055,8 @@ pub fn run() {
             agent_claude_open,
             agent_lights,
             agent_link_events,
+            ai_share_set,
+            ai_share_view,
             mission_ais_set,
             team_board,
             team_post,

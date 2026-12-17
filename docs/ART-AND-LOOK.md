@@ -64,5 +64,5 @@ changes the token values, never the layout or the meaning of a colour. Dreamer's
 - Colour tokens and base styles: `ui/app.css`; per area: `ui/app-*.css`; Samantha's chat: `ui/samantha.css`.
 - Web Admin pages share the same pictures, voice and fonts from `ui/` (`web/public/`, `portfolio.css`).
 - Art inventory with every folder and what each picture is: HQ `notes/ART-AND-COMPONENTS.md`.
-- Theme drafts: https://claude.ai/artifact/NyfKMdgGF3Kc7tPdyrkNht.
+- Theme drafts: ask the owner, or see the private HQ repository.
 - Marketing site: HQ `site/` uses the same colours, Orbitron and pictures.

@@ -77,6 +77,32 @@ impl Event {
     }
 }
 
+/// The names the app writes in the request log for the person at the PC, never an AI: left out of AI reports.
+pub const PEOPLE: [&str; 4] = ["you", "owner", "the owner", ""];
+
+/// Whether a request log name is the person at the PC rather than an AI.
+pub fn is_person(agent: &str) -> bool {
+    PEOPLE.contains(&agent.trim().to_lowercase().as_str())
+}
+
+/// The program a Windows link handler runs, from `reg query` output for its shell\open\command default value: the
+/// first quoted path, or the first word. None when the output has no value line.
+pub fn handler_exe(reg: &str) -> Option<String> {
+    let line = reg
+        .lines()
+        .find(|l| l.contains("REG_SZ") || l.contains("REG_EXPAND_SZ"))?;
+    let v = line
+        .split_once("REG_EXPAND_SZ")
+        .or_else(|| line.split_once("REG_SZ"))?
+        .1
+        .trim();
+    let exe = match v.strip_prefix('"') {
+        Some(r) => r.split('"').next()?,
+        None => v.split_whitespace().next()?,
+    };
+    (!exe.is_empty()).then(|| exe.to_string())
+}
+
 /// The AI row id for the name an MCP client gives (clientInfo.name): the same mapping as the window's rowOf.
 pub fn agent_id(client: &str) -> &'static str {
     let c = client.to_lowercase();
@@ -169,6 +195,16 @@ impl Links {
         // A link lost for a day is forgotten; if it beats again it is counted connected anew.
         self.live.retain(|_, l| now.saturating_sub(l.last) < 86_400);
         out
+    }
+
+    /// The computer was asleep (the sweep's own clock jumped): every live link's time is set to now, so sleep is
+    /// never counted as a drop. A link that does not beat again after waking is lost as usual.
+    pub fn woke(&mut self, now: u64) {
+        for l in self.live.values_mut() {
+            if !l.lost {
+                l.last = now;
+            }
+        }
     }
 
     /// The live (not lost) links of one AI.

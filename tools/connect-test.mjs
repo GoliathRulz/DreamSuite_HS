@@ -293,7 +293,7 @@ const CASES = [
       );
       want(dots['Codex'] === 'wait', 'Codex (set up, closed) is not yellow: ' + JSON.stringify(dots));
       await p.evaluate(() => {
-        window.__T.lights = Object.assign({}, window.__T.lights, { top: 'red', top_text: 'Connection lost in Alpha.' });
+        window.__T.lights = Object.assign({}, window.__T.lights, { top: 'yellow', top_text: '! Connection lost in Alpha.' });
         return window.Lights.refresh();
       });
       await p.click('#tb-link');
@@ -303,7 +303,7 @@ const CASES = [
         rows: [...document.querySelectorAll('#lk-dlg-agents li')].map((l) => l.textContent),
         word: document.getElementById('tb-link').textContent,
       }));
-      want(dlg.word === 'AI lost', 'the toolbar does not say AI lost: ' + dlg.word);
+      want(dlg.word === '! AI lost', 'the toolbar does not say AI lost: ' + dlg.word);
       want(dlg.open && /lost in Alpha/.test(dlg.state), 'the reconnect steps did not open: ' + JSON.stringify(dlg));
       want(
         dlg.rows.some((r) => /Claude Code.*Connected in Alpha/.test(r)),

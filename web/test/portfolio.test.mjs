@@ -392,6 +392,22 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.deepEqual([cc.connections, cc.drops, cc.recovered, cc.drop_minutes], [1, 1, 1, [1]]);
     const cx = av.stability.find((r) => r.agent === 'codex');
     assert.deepEqual([cx.closed, cx.drops], [1, 0], 'a normal close is not a drop');
+    assert.equal(av.activity_total, av.activity.length, 'the page says how many requests the period holds');
+    // Stability is a cohort: a connection opened before the period that drops in it is counted apart.
+    const co = ai.sessions(
+      [
+        { t: 10, event: 'connected' },
+        { t: 110, event: 'lost' },
+        { t: 120, event: 'connected' },
+        { t: 130, event: 'lost' },
+        { t: 140, event: 'back' },
+        { t: 150, event: 'lost' },
+        { t: 200, event: 'connected' },
+      ],
+      100,
+      300,
+    );
+    assert.deepEqual([co.starts, co.startsLost, co.carryDrops, co.drops], [2, 1, 1, 3]);
     assert.ok(
       av.improve.some((f) => f.kind === 'wrong_project'),
       JSON.stringify(av.improve),

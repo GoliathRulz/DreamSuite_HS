@@ -780,3 +780,24 @@ fn a_folder_comes_from_a_file_root_and_odd_values_are_refused() {
     assert!(folder_from("/a\u{7}b").is_none());
     assert!(folder_from("").is_none());
 }
+
+/// Sleep is not a drop; the person at the PC is never counted as an AI; the Claude Code handler path is read right.
+#[test]
+fn link_sleep_people_and_handler() {
+    use super::links::*;
+    let mut l = Links::default();
+    l.beat(1, "claudecode", None, 100);
+    l.woke(100 + 8 * 3600);
+    assert!(l.sweep(100 + 8 * 3600 + 30).is_empty(), "8 hours asleep is not a drop");
+    assert!(is_person("you") && is_person("owner") && is_person("The owner") && !is_person("claude-code"));
+    let reg = "\r\nHKEY_CURRENT_USER\\Software\\Classes\\claude-cli\\shell\\open\\command\r\n    (Default)    REG_SZ    \"C:\\Users\\me\\AppData\\Local\\claude\\claude.exe\" \"%1\"\r\n";
+    assert_eq!(
+        handler_exe(reg).as_deref(),
+        Some("C:\\Users\\me\\AppData\\Local\\claude\\claude.exe")
+    );
+    assert_eq!(
+        handler_exe("    (Default)    REG_SZ    C:\\x\\c.exe %1").as_deref(),
+        Some("C:\\x\\c.exe")
+    );
+    assert_eq!(handler_exe("nothing here"), None);
+}

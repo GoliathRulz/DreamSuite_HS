@@ -8,7 +8,8 @@
 // (the PC records those as closed, or not at all); an offline PC shows "no data", not a failure; a refusal is a
 // person saying no, counted apart from failures; a percentage from fewer than SMALL tries says how few.
 // Who sees it: the ai_view switch (Owner and Admins: every Mission and PC; anyone else given it: their own Missions
-// and their own PCs). People's names show only to roles with people_view; everyone else sees PC names.
+// and the PCs of people on those Missions, their team). People's names show only to roles with people_view; everyone
+// else sees PC names.
 // Flow: link.mjs sync -> fromDevice(device, info.app, v.ai); routes.mjs web_ai -> view(s, { days }).
 // Works with: lib/db.mjs (migration 12: ai_events, ai_uses, devices.ai), lib/roles.mjs (ai_view), lib/link.mjs,
 // web/public/ai.js and ai.html, docs/WEB-EDITION.md ("AI connections").
@@ -123,8 +124,8 @@ export async function fromDevice(d, app, ai) {
 // The outcomes a request may have.
 export const OUTCOMES = ['done', 'failed', 'refused', 'waiting', 'asked', 'other'];
 
-// The PCs and Mission names this person may see: every PC and Mission for the Owner and Admins; else their own PCs
-// and the Missions they are on.
+// The PCs and Mission names this person may see: every PC and Mission for the Owner and Admins; else their own PCs,
+// their teammates' PCs (people on a Mission with them) and the Missions they are on.
 async function scopeFor(s) {
   const all = can(s, 'missions_make') || can(s, 'people_view');
   const missions = (
@@ -137,7 +138,12 @@ async function scopeFor(s) {
   ).map((r) => r.name.toLowerCase());
   const devices = await q(
     `SELECT d.id, d.name, d.seen, d.ai, d.info, a.name AS person, d.account FROM devices d JOIN accounts a ON a.id = d.account
-     WHERE d.unlinked IS NULL ${all ? '' : 'AND d.account = $1'} ORDER BY d.name`,
+     WHERE d.unlinked IS NULL ${
+       all
+         ? ''
+         : `AND (d.account = $1 OR d.account IN (SELECT p2.account FROM mission_people p2 JOIN mission_people me
+              ON me.mission = p2.mission AND me.account = $1))`
+     } ORDER BY d.name`,
     all ? [] : [s.id],
   );
   return { all, missions: new Set(missions), devices };
@@ -162,11 +168,24 @@ function pct(part, whole) {
 
 // The connection sessions in a list of one PC's and one AI's events, oldest first: each from connected or back to
 // closed or lost (an open one ends at `end`). Returns the time connected, the drops, the drops that came back by
-// themselves and the minutes each drop lasted.
+// themselves and the minutes each drop lasted. Stability counts a cohort: of the connections started in the period,
+// how many never dropped (startsLost counts each such connection once); drops of a connection started earlier are
+// carryDrops, reported apart.
 export function sessions(rows, from, end) {
   let open = null;
   let lostAt = null;
-  const out = { seconds: 0, starts: 0, drops: 0, recovered: 0, dropMinutes: [], closed: 0 };
+  let mine = false;
+  let hurt = false;
+  const out = {
+    seconds: 0,
+    starts: 0,
+    drops: 0,
+    recovered: 0,
+    dropMinutes: [],
+    closed: 0,
+    startsLost: 0,
+    carryDrops: 0,
+  };
   for (const r of rows) {
     const t = r.t;
     if (r.event === 'connected' || r.event === 'back') {
@@ -175,16 +194,21 @@ export function sessions(rows, from, end) {
         out.dropMinutes.push(Math.round((t - lostAt) / 60));
         lostAt = null;
       }
-      if (open === null) {
-        open = t;
-        if (r.event === 'connected' && t >= from) out.starts++;
+      if (r.event === 'connected' && open === null) {
+        mine = t >= from;
+        hurt = false;
+        if (mine) out.starts++;
       }
+      if (open === null) open = t;
     } else if (r.event === 'closed' || r.event === 'lost') {
       if (open !== null) out.seconds += Math.max(0, t - Math.max(open, from));
       open = null;
       if (r.event === 'lost' && t >= from) {
         out.drops++;
         lostAt = t;
+        if (!mine) out.carryDrops++;
+        else if (!hurt) out.startsLost++;
+        hurt = true;
       }
       if (r.event === 'closed' && t >= from) out.closed++;
     }
@@ -248,9 +272,9 @@ export async function view(s, { days } = {}) {
   });
   const setUp = new Set();
   let greenNow = 0;
-  for (const r of nowRows)
+  for (const [i, r] of nowRows.entries())
     for (const [a, l] of Object.entries(r.agents)) {
-      if (l !== 'grey') setUp.add(r.pc + '|' + a);
+      if (l !== 'grey') setUp.add(sc.devices[i].id + '|' + a);
       if (l === 'green') greenNow++;
     }
 
@@ -279,9 +303,9 @@ export async function view(s, { days } = {}) {
     const failed = {};
     for (const r of rows) if (r.event === 'failed' && r.t >= from) failed[r.reason] = (failed[r.reason] || 0) + 1;
     starts += cur.starts;
-    drops += cur.drops;
+    drops += cur.startsLost;
     startsB += prev.starts;
-    dropsB += prev.drops;
+    dropsB += prev.startsLost;
     // Drops per connection for each DreamSuite version this PC ran in the period and before.
     const byApp = {};
     for (const r of rows) {
@@ -302,7 +326,8 @@ export async function view(s, { days } = {}) {
       recovered: cur.recovered,
       drop_minutes: cur.dropMinutes,
       failed: Object.entries(failed).map(([r, c]) => ({ reason: r, words: REASON_WORDS[r] || r, count: c })),
-      stability: pct(Math.max(0, cur.starts - cur.drops), cur.starts),
+      carry_drops: cur.carryDrops,
+      stability: pct(cur.starts - cur.startsLost, cur.starts),
       by_version: Object.entries(byApp).map(([v, x]) => ({ version: v, ...x })),
     });
   }
@@ -325,11 +350,11 @@ export async function view(s, { days } = {}) {
   });
   const oc = outcome(cur);
   const ob = outcome(prevU);
-  const usedAgents = new Set(cur.map((u) => u.agent));
+  const usedAgents = new Set(cur.map((u) => u.device + '|' + u.agent));
   const neverUsed = [...setUp]
+    .filter((x) => !usedAgents.has(x))
     .map((x) => x.split('|'))
-    .filter(([, a]) => !usedAgents.has(a))
-    .map(([pc, a]) => ({ pc, agent: a, agent_name: AGENT_NAMES[a] || a }));
+    .map(([dev, a]) => ({ pc: pcName(dev), agent: a, agent_name: AGENT_NAMES[a] || a }));
   const failReasons = count(
     evs.filter((r) => r.event === 'failed' && r.t >= from),
     (r) => r.reason,
@@ -376,8 +401,8 @@ export async function view(s, { days } = {}) {
     });
 
   const trend = (a, b) => (a === null || b === null ? null : a - b);
-  const stabNow = pct(Math.max(0, starts - drops), starts);
-  const stabBefore = pct(Math.max(0, startsB - dropsB), startsB);
+  const stabNow = pct(starts - drops, starts);
+  const stabBefore = pct(startsB - dropsB, startsB);
   const succNow = pct(oc.done, oc.done + oc.failed);
   const succBefore = pct(ob.done, ob.done + ob.failed);
   return {
@@ -401,6 +426,7 @@ export async function view(s, { days } = {}) {
     },
     outcomes: { ...oc, before: ob, reasons: failReasons },
     improve,
+    activity_total: cur.length,
     activity: cur.slice(0, 300).map((u) => ({
       at: new Date(u.t * 1000).toISOString(),
       pc: pcName(u.device),

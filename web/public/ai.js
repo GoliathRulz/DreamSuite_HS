@@ -23,6 +23,8 @@
     other: 'Another program',
   };
   let last = null;
+  // The number of the newest request, so an older answer arriving late is ignored.
+  let ask = 0;
 
   // Fills a table with a caption, its head row and its rows of plain text.
   function table(t, caption, heads, rows, empty) {
@@ -278,6 +280,14 @@
       ]),
       'No requests in this period.',
     );
+    const more = v.activity_total > v.activity.length;
+    $('a-csv').textContent = more
+      ? 'Download the newest ' + v.activity.length + ' of ' + v.activity_total + ' requests as CSV'
+      : 'Download the activity as CSV';
+    $('a-log-n').hidden = !more;
+    $('a-log-n').textContent = more
+      ? 'Showing the newest ' + v.activity.length + ' of ' + v.activity_total + ' requests in this period.'
+      : '';
   }
   // The Activity rows as a CSV file, made in the browser.
   function csv() {
@@ -298,9 +308,15 @@
 
   // Asks the server for the page and draws it.
   function load() {
-    return S.invoke('web_ai', { days: Number($('a-days').value) || 7 }).then(
+    const my = ++ask;
+    const days = Number($('a-days').value) || 7;
+    $('a-csv').disabled = true;
+    return S.invoke('web_ai', { days }).then(
       (v) => {
+        if (my !== ask) return;
         last = v;
+        S.err('');
+        $('a-csv').disabled = false;
         drawTiles(v);
         drawFix(v);
         drawNow(v);
@@ -309,7 +325,18 @@
         drawOut(v);
         drawLog(v);
       },
-      (x) => S.err(String(x)),
+      (x) => {
+        if (my !== ask) return;
+        last = null;
+        S.err(
+          'Could not load the last ' +
+            days +
+            (days === 1 ? ' day' : ' days') +
+            ' (' +
+            String(x) +
+            '). The figures below are from the period loaded before; pick the period again to retry.',
+        );
+      },
     );
   }
 

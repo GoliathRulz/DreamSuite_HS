@@ -50,7 +50,8 @@
     }
     b.hidden = false;
     b.dataset.light = last.top;
-    $('tb-link-word').textContent = last.top === 'green' ? 'AI connected' : last.top === 'red' ? 'AI lost' : 'No AI';
+    const lost = String(last.top_text || '').startsWith('!');
+    $('tb-link-word').textContent = last.top === 'green' ? 'AI connected' : lost ? '! AI lost' : 'No AI';
     b.title = last.top_text;
     b.setAttribute('aria-label', 'AI connection: ' + last.top_text);
   }
@@ -104,7 +105,9 @@
     $('lk-pick-save').onclick = async () => {
       const agents = [...list.querySelectorAll('input:checked')].map((c) => c.value);
       try {
-        await invoke('mission_ais_set', { mission: m.id, agents });
+        const code = $('lk-pick-code').value.trim();
+        $('lk-pick-code').value = '';
+        await invoke('mission_ais_set', { mission: m.id, agents, code });
         d.close();
         refresh();
       } catch (err) {
@@ -125,9 +128,9 @@
       .filter((a) => a.setup !== 'off' || a.live)
       .forEach((a) => {
         const li = el('li', 'lk');
-        li.dataset.light = a.setup === 'bad' ? 'red' : a.light;
+        li.dataset.light = a.setup === 'bad' ? 'yellow' : a.light;
         const where = a.missions.length ? ' in ' + a.missions.join(', ') : '';
-        const word = a.setup === 'bad' ? 'Its setting needs a fix (Keys and vault)' : WORD[a.light] + where;
+        const word = a.setup === 'bad' ? '! Its setting needs a fix (Keys and vault)' : WORD[a.light] + where;
         li.append(el('span', 'lk__dot'), el('span', 'lk__name', a.title), el('span', 'lk__word', word));
         ul.append(li);
       });
