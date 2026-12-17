@@ -22,3 +22,7 @@
     rustfmt, ESLint and clippy clean; cleanup never mixed with a feature; every release has its briefing in
     `docs/briefings/next.md` (then `npm run briefings`). `npm test` holds all of it.
 11. Run `npm test` before every commit.
+12. Taking over or shipping a release: follow [docs/RELEASING.md](docs/RELEASING.md) (release steps, Samantha and her
+    voice, Help, the help desk, tests). The approved work still to build is in the HQ repository's `notes/NEXT-WORK.md`;
+    art and theme rules are in [docs/ART-AND-LOOK.md](docs/ART-AND-LOOK.md). Every x.y.0 release leaves these, the
+    briefing and HQ `notes/HANDOFF.md` true, so another agent can take over with nothing but the repositories.
