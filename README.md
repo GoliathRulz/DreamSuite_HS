@@ -27,6 +27,8 @@ against its manifest first, and shows where setup stands. The approved plan is
 
 Michael Frenchik, developed with Claude by Anthropic. Started on December 10, 2026. See [AUTHORS](AUTHORS).
 
+OpenAI Codex contributed the overview videos, README documentation, and usability reviews.
+
 ## About
 
 DreamSuite Harness Studio was built using [Shadows of the Corn](https://shadowsofthecorn.com/) as the foundation that
