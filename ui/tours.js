@@ -122,7 +122,7 @@ window.DS_TOURS = {
     stops: [
       {
         view: null,
-        sam: 'This one is about your AI agents: Claude Code, Codex, Antigravity CLI, LM Studio and the Claude desktop app, and how they work with you safely.',
+        sam: 'This one is about your AI agents: Claude Code, Codex, Antigravity CLI and LM Studio, and how they work with you safely.',
         bot: 'I keep an eye on them for you.',
       },
       {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-claude-open"
+description = "Enables the agent_claude_open command without any pre-configured scope."
+commands.allow = ["agent_claude_open"]
+
+[[permission]]
+identifier = "deny-agent-claude-open"
+description = "Denies the agent_claude_open command without any pre-configured scope."
+commands.deny = ["agent_claude_open"]

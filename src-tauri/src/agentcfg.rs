@@ -76,8 +76,8 @@ impl Agent {
     /// The agent's name as shown on its card.
     pub fn title(self) -> &'static str {
         match self {
-            Agent::Claude => "Claude desktop app",
-            Agent::ClaudeCode => "Claude Code",
+            Agent::Claude => "Claude desktop app chat",
+            Agent::ClaudeCode => "Claude Code (desktop Code tab or terminal)",
             Agent::Codex => "Codex",
             Agent::Gemini => "Gemini CLI",
             Agent::Antigravity => "Antigravity CLI (Gemini)",

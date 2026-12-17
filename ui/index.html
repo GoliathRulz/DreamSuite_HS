@@ -941,8 +941,9 @@
           </div>
           <div class="card card--wide">
           <h3>Agent connections</h3>
-            <p class="tl">In short: press Connect for each agent, restart that agent, then Prove it: the light turns green only when the agent itself calls DreamSuite.</p>
-            <p class="hint">Only agents that run on this computer can use the keys tool. A Claude chat that runs in the cloud (claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite here: give that work to Claude Code or the Claude desktop app on this computer, or push it yourself on Missions (Push this branch).</p>
+            <p class="tl">In short: press Connect for your agent, start it again, then Say hello: the light turns green only when the agent itself says hello to DreamSuite and its two words match.</p>
+            <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button></p>
+            <p class="hint">Only agents that run on this computer can use the keys tool. For Claude, that means Claude Code: the Code tab of the Claude desktop app set to Local, Claude Code in a terminal, or a Claude project thread started with Work locally. A regular Claude chat or Cowork runs on Anthropic's servers (on Pro, Max and Ultra plans since October 2026), so it cannot reach DreamSuite here, and neither can claude.ai in a browser or the phone app. You can also push work yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
             <div class="agents__go form">
@@ -1619,7 +1620,15 @@
     <div class="agflow__row"><div class="agflow__bot" id="ag-bot"></div><ol class="agflow__steps" id="ag-flow" aria-live="polite"></ol></div>
     <div id="ag-restart-box" hidden>
       <p id="ag-restart-say"></p>
+      <div class="agways" id="ag-ways" role="group" aria-label="Where you use Claude" hidden></div>
       <ol class="connect__steps" id="ag-restart-steps"></ol>
+      <p class="hint" id="ag-cloud-note" hidden>A regular Claude chat or Cowork runs on Anthropic's servers, so it cannot reach DreamSuite on this PC. Use the Code tab instead.</p>
+    </div>
+    <div class="agmatch" id="ag-match" hidden>
+      <p id="ag-match-who"></p>
+      <p class="agmatch__words" id="ag-match-words"></p>
+      <p id="ag-match-note"></p>
+      <div class="about__actions"><button type="button" class="go" id="ag-match-yes">They match</button><button type="button" class="ghost" id="ag-match-no">They don't match</button></div>
     </div>
     <p class="agent__said" id="ag-flow-end" hidden></p>
     <div class="about__actions"><button type="button" class="go" id="ag-restart-ok" hidden>I restarted it: confirm</button><button type="button" class="ghost" id="ag-restart-later">Close</button></div>

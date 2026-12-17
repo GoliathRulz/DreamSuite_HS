@@ -1000,62 +1000,117 @@ pub fn unpushed(project: &Path) -> Result<Option<(String, u32)>, String> {
     Ok(if n == 0 { None } else { Some((b, n)) })
 }
 
-/// CONNECTION PROOF: one waiting check at a time, a 6-digit code good for 10 minutes and once.
+/// Words for the connection proof: one from each list, shown both in DreamSuite and in the agent's chat, so the user
+/// can see that the chat in front of them is the one that answered. Plain, short and easy to read aloud.
+const PROOF_FIRST: [&str; 32] = [
+    "BLUE", "GOLD", "RED", "GREEN", "SILVER", "AMBER", "CORAL", "IVORY", "JADE", "RUBY", "TEAL", "VIOLET", "COPPER",
+    "SCARLET", "AZURE", "LIME", "MAPLE", "OCEAN", "SOLAR", "LUNAR", "ARCTIC", "DESERT", "FOREST", "MISTY", "SWIFT",
+    "BRAVE", "CALM", "BRIGHT", "QUIET", "LUCKY", "HAPPY", "NOBLE",
+];
+const PROOF_SECOND: [&str; 32] = [
+    "COMET", "ROCKET", "HARBOR", "FALCON", "LANTERN", "MEADOW", "CANYON", "GLACIER", "ORCHID", "PEBBLE", "BEACON",
+    "COMPASS", "ANCHOR", "THUNDER", "RIVER", "SUMMIT", "BADGER", "OTTER", "PLANET", "NEBULA", "MAGNET", "PIXEL",
+    "BRIDGE", "CASTLE", "TIGER", "PANDA", "WHALE", "ROBIN", "MARBLE", "CEDAR", "ISLAND", "VALLEY",
+];
+
+/// CONNECTION PROOF: the user presses Prove it, says "Tell DreamSuite hello" to an agent on this computer, and the
+/// first hello within 10 minutes is shown with the agent's name, its words and two proof words that the agent shows
+/// in its chat too. The user compares them; nothing runs and no key is used.
 #[derive(Default)]
 pub struct Proof {
-    code: String,
+    words: String,
     until: Option<Instant>,
-    wrong: u8,
     pub got: Option<ProofSeen>,
 }
-/// The agent that sent the right code back, by the name its client gave, and when (seconds since 1970).
+/// The agent that said hello, by the name its client gave, what it said, the proof words and when (seconds since 1970).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ProofSeen {
     pub client: String,
+    pub hello: String,
+    pub words: String,
     pub at: u64,
 }
 
+/// The longest hello kept, in characters.
+pub const HELLO_MAX: usize = 200;
+
+/// An agent's hello as shown on screen: control characters out, spaces folded, cut to HELLO_MAX characters.
+pub fn hello_clean(t: &str) -> String {
+    let one: String = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    one.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(HELLO_MAX)
+        .collect()
+}
+
+/// The line a user gives their agent to prove the connection; the page shows the same words (ui/app-security.js).
+pub const HELLO_LINE: &str =
+    "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this chat isn't running on my PC.";
+
+/// A claude-cli:// link that opens Claude Code in a new terminal in `dir` with `prompt` typed but not sent
+/// (code.claude.com/docs/en/deep-links: `cwd` must be absolute, not a network path, with no `..` and no control
+/// characters; `q` at most 5,000 characters). The folder comes from the Mission on board, never from the page.
+pub fn claude_link(dir: &Path, prompt: &str) -> Result<String, String> {
+    let d = dir.to_string_lossy().to_string();
+    if !dir.is_absolute()
+        || d.starts_with("\\\\")
+        || d.starts_with("//")
+        || dir.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        || d.chars()
+            .any(|c| c.is_control() || ('\u{200b}'..='\u{200f}').contains(&c) || ('\u{202a}'..='\u{202e}').contains(&c))
+    {
+        return Err("the Mission's folder cannot go in a Claude Code link".into());
+    }
+    if prompt.chars().count() > 5000 {
+        return Err("the message is too long for a Claude Code link".into());
+    }
+    let enc = |t: &str| {
+        t.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect::<String>()
+    };
+    Ok(format!("claude-cli://open?cwd={}&q={}", enc(&d), enc(prompt)))
+}
+
 impl Proof {
-    /// Starts a new check with a fresh random code and forgets any earlier answer; returns the code.
-    pub fn start(&mut self) -> Result<String, String> {
-        let mut b = [0u8; 4];
+    /// Starts a new check with fresh random proof words and forgets any earlier answer.
+    pub fn start(&mut self) -> Result<(), String> {
+        let mut b = [0u8; 2];
         getrandom::fill(&mut b).map_err(|e| format!("no secure random numbers: {e}"))?;
-        let code = format!("{:06}", u32::from_le_bytes(b) % 1_000_000);
         *self = Proof {
-            code: code.clone(),
+            words: format!(
+                "{} {}",
+                PROOF_FIRST[b[0] as usize % PROOF_FIRST.len()],
+                PROOF_SECOND[b[1] as usize % PROOF_SECOND.len()]
+            ),
             until: Some(Instant::now() + Duration::from_secs(600)),
-            wrong: 0,
             got: None,
         };
-        Ok(code)
+        Ok(())
     }
-    /// True while a check is waiting for its code.
+    /// True while a check is waiting for a hello.
     pub fn waiting(&self) -> bool {
-        !self.code.is_empty() && self.until.map(|u| Instant::now() < u).unwrap_or(false)
+        self.got.is_none() && !self.words.is_empty() && self.until.map(|u| Instant::now() < u).unwrap_or(false)
     }
-    /// An agent's answer: the right code while waiting marks it proven and ends the check; anything else changes
-    /// nothing.
-    pub fn check(&mut self, code: &str, agent: &str) -> Result<(), &'static str> {
+    /// An agent's hello: the first one while waiting is kept with the proof words, which it returns for the agent to
+    /// show; anything later changes nothing until the user starts a new check.
+    pub fn hello(&mut self, agent: &str, said: &str) -> Result<String, &'static str> {
         if !self.waiting() {
-            return Err("DreamSuite is not waiting for a check right now. Ask the user to press Prove it on DreamSuite's Agent connections screen, then send the new code.");
-        }
-        if self.code.as_bytes() != code.as_bytes() {
-            // Five wrong codes end the check, so no program on this computer can guess its way to a green light.
-            self.wrong += 1;
-            if self.wrong >= 5 {
-                self.code.clear();
-                self.until = None;
-                return Err("Five wrong codes: DreamSuite ended this check. Ask the user to press Prove it again.");
-            }
-            return Err("That is not the check code DreamSuite is showing. Ask the user to read it again.");
+            return Err("DreamSuite is not waiting for a hello right now. Ask the user to press Prove it on DreamSuite's Agent connections screen, then say hello again.");
         }
         self.got = Some(ProofSeen {
             client: agent.to_string(),
+            hello: hello_clean(said),
+            words: self.words.clone(),
             at: now_s(),
         });
-        self.code.clear();
         self.until = None;
-        Ok(())
+        Ok(self.words.clone())
     }
 }
 

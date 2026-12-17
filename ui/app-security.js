@@ -573,6 +573,9 @@
             : a.status === 'on'
               ? 'Set up, not proven yet: restart ' + a.title + ', then press Prove it. ' + a.reason
               : a.reason;
+          if (a.id === 'claude')
+            why.textContent +=
+              " Regular Claude chats and Cowork run on Anthropic's servers on Pro, Max and Ultra plans (since October 2026), so they cannot reach DreamSuite: for Claude, connect Claude Code and use the desktop app's Code tab set to Local.";
           const said = document.createElement('p');
           said.className = 'agent__said';
           said.hidden = !agentSaid[a.id];
@@ -782,7 +785,7 @@
       $('ag-restart-later').onclick = () => d.close();
     }
     $('ag-restart-later').onclick = () => $('ag-restart').close();
-    // Proven connections, kept on this computer: { agent id: { client, at } } from the agent's own connection_check.
+    // Proven connections, kept on this computer: { agent id: { client, at } }, set when the user presses They match.
     function proofs() {
       try {
         return JSON.parse(localStorage.getItem('ds.agent.proof') || '{}') || {};
@@ -804,7 +807,7 @@
     // Prove it on a connected agent's row: the same check as after Connect, in the connecting box.
     function proveFlow(a) {
       const d = $('ag-restart');
-      $('ag-restart-h').textContent = 'Proving ' + a.title;
+      $('ag-restart-h').textContent = a ? 'Proving ' + a.title : 'Say hello to your AI';
       $('ag-flow').replaceChildren();
       $('ag-restart-box').hidden = true;
       $('ag-flow-end').hidden = true;
@@ -816,51 +819,161 @@
         if (bot && window.Bot) window.Bot.setPose(bot.img, p);
       });
     }
-    // CONNECTION PROOF: a one-time code, the line to type into the agent, and green only when the agent's own
-    // session sends it back (lib.rs agent_proof_start, agent_proof_status; keyhand.rs connection_check).
+    // The line the user gives their agent: it says which tool to use, so an agent that cannot reach DreamSuite says so
+    // instead of guessing.
+    const HELLO_LINE =
+      "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this chat isn't running on my PC.";
+    // Where a user talks to Claude, each with its own steps (Claude's own button names, code.claude.com/docs/en/desktop
+    // and /claude-projects). A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC.
+    const CLAUDE_WAYS = [
+      {
+        id: 'open',
+        title: 'Claude Code, opened for you (easiest)',
+        open: true,
+        steps: [
+          'Connect the Claude Code row on this screen first (2FA Auth Code, then Connect).',
+          "Press Open Claude Code here. A terminal opens in your Mission's folder with the hello already typed.",
+          'Press Enter in that window. If Claude asks to use dreamsuite-keys, allow it.',
+          'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
+        ],
+      },
+      {
+        id: 'tab',
+        title: 'The Code tab in the Claude desktop app',
+        steps: [
+          'Connect the Claude Code row on this screen first (2FA Auth Code, then Connect).',
+          'Open the Claude desktop app and click the Code tab.',
+          'Start a new session. A session that was already open may not see DreamSuite.',
+          'Near the message box, set where Claude runs to Local, not Cloud.',
+          "Choose your Mission's folder.",
+          'Paste the line below and send it. If Claude asks to use dreamsuite-keys, allow it.',
+          'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
+        ],
+      },
+      {
+        id: 'project',
+        title: 'A Claude project',
+        steps: [
+          'Connect the Claude Code row on this screen first: a project thread on this PC runs as Claude Code.',
+          "Once per PC, in the Claude desktop app's settings: set Remote Control to Continue and start new sessions, and add your Mission's folder to Folders. Keep the app open and the PC awake.",
+          'In the project, press + beside the message box and choose Work locally (in the desktop app: Work in a local folder).',
+          'Paste the line below and send it.',
+          'If a card asks for the folder, check that it is the right one and press Allow once.',
+          'Look for the laptop icon at the top of the thread: it means the thread runs on this PC.',
+          'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
+        ],
+      },
+    ];
+    // Which Agent connections row a client is, by the name its MCP client gives (INFERRED from the public index
+    // npm mcp-client-capabilities 0.0.14 and our own tests; a label, never proof). Unknown names stay on the row asked.
+    function rowOf(client) {
+      const c = String(client || '').toLowerCase();
+      if (c.includes('claude-code')) return 'claudecode';
+      if (c.includes('codex')) return 'codex';
+      if (c.includes('antigravity')) return 'antigravity';
+      if (c.includes('gemini')) return 'gemini';
+      if (c.includes('lm') && c.includes('studio')) return 'lmstudio';
+      if (c.includes('claude')) return 'claude';
+      return '';
+    }
+    // CONNECTION PROOF: Prove it waits for the agent's hello (keyhand.rs say_hello); the hello shows here with who sent
+    // it and two proof words the agent shows in its chat too. The user presses They match, and only then is the light
+    // green, on the row of the agent that actually answered.
     async function proveSteps(a, pose) {
       pose('scan');
-      const s5 = flowStep('Waiting for ' + a.title + ' to call DreamSuite');
-      let code;
+      const title = a ? a.title : 'your AI';
+      const s5 = flowStep('Waiting for ' + title + ' to say hello');
       try {
-        code = await invoke('agent_proof_start');
+        await invoke('agent_proof_start');
       } catch (err) {
         s5('bad', String(err));
         return;
       }
-      const line = 'Run the DreamSuite connection check with code ' + code;
-      $('ag-restart-say').textContent =
-        'Last step, the real proof: type this into ' +
-        a.title +
-        ' (in a new chat or session started after the restart):';
-      const li1 = document.createElement('li');
-      const pre = document.createElement('code');
-      pre.className = 'ag-proof__line';
-      pre.textContent = line;
-      const cp = document.createElement('button');
-      cp.type = 'button';
-      cp.className = 'ghost';
-      cp.textContent = 'Copy';
-      cp.addEventListener('click', () => {
-        try {
-          navigator.clipboard.writeText(line);
-          cp.textContent = 'Copied';
-        } catch {
-          /* select by hand */
+      const claudeish = !a || a.id === 'claudecode' || a.id === 'claude';
+      $('ag-restart-say').textContent = claudeish
+        ? 'DreamSuite works with Claude when Claude is running on this PC. Where do you want to use it?'
+        : 'Last step, the real proof: in ' + a.title + ' on this PC (a new session started after Connect):';
+      const steps = $('ag-restart-steps');
+      const lineLi = () => {
+        const li = document.createElement('li');
+        const pre = document.createElement('code');
+        pre.className = 'ag-proof__line';
+        pre.textContent = HELLO_LINE;
+        const cp = document.createElement('button');
+        cp.type = 'button';
+        cp.className = 'ghost';
+        cp.textContent = 'Copy';
+        cp.addEventListener('click', () => {
+          try {
+            navigator.clipboard.writeText(HELLO_LINE);
+            cp.textContent = 'Copied';
+          } catch {
+            /* select by hand */
+          }
+        });
+        li.append(pre, ' ', cp);
+        return li;
+      };
+      const plain = (t) => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        return li;
+      };
+      const show = (way) => {
+        const list = way
+          ? way.steps
+          : [
+              'Paste the line below and send it. Allow dreamsuite-keys if asked.',
+              'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
+            ];
+        const items = list.map(plain);
+        if (way && way.open) {
+          const li = document.createElement('li');
+          const go = document.createElement('button');
+          go.type = 'button';
+          go.className = 'go';
+          go.textContent = 'Open Claude Code here';
+          const said = document.createElement('span');
+          said.className = 'sub';
+          said.setAttribute('role', 'status');
+          go.addEventListener('click', async () => {
+            said.textContent = 'Opening Claude Code...';
+            try {
+              await invoke('agent_claude_open');
+              said.textContent = 'Claude Code is opening in a new window. Press Enter there.';
+            } catch (err) {
+              said.textContent = String(err);
+            }
+          });
+          li.append(go, ' ', said);
+          items.splice(2, 0, li);
         }
-      });
-      li1.append(pre, ' ', cp);
-      const li2 = document.createElement('li');
-      li2.textContent =
-        'If ' +
-        a.title +
-        ' asks to allow the dreamsuite-keys tool, allow it. Nothing runs and no key is used: it only sends the code back.';
-      const li3 = document.createElement('li');
-      li3.textContent = 'This box turns green by itself when the call arrives. The code works for 10 minutes.';
-      $('ag-restart-steps').replaceChildren(li1, li2, li3);
+        steps.replaceChildren(...items, lineLi());
+      };
+      const pick = $('ag-ways');
+      pick.replaceChildren();
+      pick.hidden = !claudeish;
+      if (claudeish) {
+        CLAUDE_WAYS.forEach((w, i) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'agway';
+          b.setAttribute('aria-pressed', String(i === 0));
+          b.textContent = w.title;
+          b.addEventListener('click', () => {
+            pick.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+            show(w);
+          });
+          pick.append(b);
+        });
+        show(CLAUDE_WAYS[0]);
+      } else show(null);
+      $('ag-cloud-note').hidden = !claudeish;
       $('ag-restart-box').hidden = false;
+      $('ag-match').hidden = true;
       const d = $('ag-restart');
       const t0 = Date.now();
+      let hinted = false;
       const tick = async () => {
         if (!d.open) return;
         let st;
@@ -871,29 +984,22 @@
         }
         const seen = st && st[1];
         if (seen) {
-          proofSet(a.id, seen);
-          s5('ok', '', seen.client + ' called DreamSuite with the code');
-          pose('cheer');
-          $('ag-restart-box').hidden = true;
-          $('ag-flow-end').textContent =
-            a.title +
-            ' is connected and proven: ' +
-            seen.client +
-            ' reached DreamSuite from its own session. Its keys tool works.';
-          $('ag-flow-end').dataset.ok = '1';
-          $('ag-flow-end').hidden = false;
-          $('ag-restart-later').textContent = 'Done';
-          agents();
+          gotHello(a, seen, s5, pose);
           return;
         }
+        if (!hinted && Date.now() - t0 > 30000) {
+          hinted = true;
+          $('ag-flow-end').textContent =
+            "Nothing yet. Check three things: is Claude set to Local (not Cloud)? Did you start a new session after pressing Connect? Is dreamsuite-keys allowed? A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC. Still waiting.";
+          $('ag-flow-end').dataset.ok = '0';
+          $('ag-flow-end').hidden = false;
+        }
         if ((st && !st[0]) || Date.now() - t0 > 600000) {
-          s5('bad', 'no call arrived in 10 minutes');
+          s5('bad', 'no hello arrived in 10 minutes');
           pose('idle');
           $('ag-restart-box').hidden = true;
           $('ag-flow-end').textContent =
-            'Not proven: ' +
-            a.title +
-            ' did not call DreamSuite. Check it was fully restarted (or start a new session), then press Prove it again. In Claude Code or Gemini CLI, /mcp shows whether dreamsuite-keys is listed.';
+            'Not proven: no hello reached DreamSuite. Check the agent runs on this PC, started after Connect, and lists dreamsuite-keys (in Claude Code or Gemini CLI, type /mcp). Then press Prove it again.';
           $('ag-flow-end').dataset.ok = '0';
           $('ag-flow-end').hidden = false;
           $('ag-restart-later').textContent = 'Close';
@@ -902,6 +1008,44 @@
         setTimeout(tick, 1500);
       };
       setTimeout(tick, 1500);
+    }
+    // A hello arrived: show who said what and the proof words; They match turns the answering agent's row green.
+    function gotHello(a, seen, s5, pose) {
+      const row = rowOf(seen.client) || (a && a.id) || '';
+      s5('ok', '', seen.client + ' said hello');
+      pose('cheer');
+      $('ag-restart-box').hidden = true;
+      $('ag-flow-end').hidden = true;
+      $('ag-match-who').textContent = seen.client + ' says: ' + (seen.hello || 'hello');
+      $('ag-match-words').textContent = seen.words;
+      const other = a && row && row !== a.id;
+      $('ag-match-note').textContent = other
+        ? seen.client + ' answered, not ' + a.title + '. If the words match, its own row turns green.'
+        : 'Do these two words match the ones in your chat?';
+      $('ag-match').hidden = false;
+      $('ag-match-yes').onclick = () => {
+        if (row) proofSet(row, seen);
+        $('ag-match').hidden = true;
+        $('ag-flow-end').textContent = row
+          ? 'Connected and proven: ' +
+            seen.client +
+            ' reached DreamSuite from its own session. Nothing ran and no key was used.'
+          : 'Proven: ' +
+            seen.client +
+            ' reached DreamSuite. It is not one of the agents listed here, so no row changes.';
+        $('ag-flow-end').dataset.ok = '1';
+        $('ag-flow-end').hidden = false;
+        $('ag-restart-later').textContent = 'Done';
+        agents();
+      };
+      $('ag-match-no').onclick = () => {
+        $('ag-match').hidden = true;
+        $('ag-flow-end').textContent =
+          'Not proven: another program said hello first. Nothing ran and no key was used. Press Prove it to try again, and say hello only from your own chat.';
+        $('ag-flow-end').dataset.ok = '0';
+        $('ag-flow-end').hidden = false;
+        $('ag-restart-later').textContent = 'Close';
+      };
     }
     // A key's last failed use, read from the audit log, in plain words. Only the newest outcome per key counts: a later
     // success clears it.
@@ -936,6 +1080,7 @@
     }
     // Hooks up the agent connection buttons.
     function wireConnect() {
+      $('sec-hello').addEventListener('click', () => proveFlow(null));
       const d = $('connect-dlg');
       $('sec-keys-how').addEventListener('click', () => {
         $('connect-say').textContent = '';
