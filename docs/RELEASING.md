@@ -67,8 +67,8 @@ ahead of time. So one change to the words means this chain, in this order:
 5. `node tools/samantha-voice.mjs --models <folder> --python <venv python>`: speaks only new sentences, offline, with
    Kokoro `af_heart` at speed 0.94 (the voice standard; never any other voice or an online text to speech service).
    `<folder>` holds `kokoro-v1.0.onnx` and `voices-v1.0.bin`, checked against the hashes in the tool. Needs Python with
-   kokoro-onnx 0.6.1 and soundfile, ffmpeg and Playwright. On the owner's Tower the model files are in `E:\Amazing3D\kokoro`;
-   ffmpeg is not installed on its Windows side (install it, or run the tool in WSL or the cloud). Skipping this step fails `cargo test`
+   kokoro-onnx 0.6.1 and soundfile, ffmpeg and Playwright. Where the model files and tools sit on the owner's own
+   machines is in the private HQ repository's `notes/HANDOFF.md`. Skipping this step fails `cargo test`
    (`samantha_voice_matches_the_help_page`).
 6. `node tools/help-shape.mjs`
 
