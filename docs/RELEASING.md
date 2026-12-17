@@ -30,14 +30,15 @@ The first time in a fresh copy, from this repository's folder (Rust and Node ver
 
 ```
 npm ci
+npm ci --prefix web
 npx playwright install chromium
 npm run node:fetch
 ```
 
 The last line puts the pinned Node in `src-tauri/binaries/`; without it every Rust check stops at
 `resource path binaries... doesn't exist`. On Windows run it in PowerShell, not Git Bash, whose `tar` cannot unpack it.
-`kit/` is already in the repository, so `npm run kit:sync` is only for taking a newer kit. For the web Admin tests also
-run `npm ci` in `web/`.
+`kit/` is already in the repository, so `npm run kit:sync` is only for taking a newer kit. The second
+line is needed by `npm test` too: the license check reads the web Admin's packages.
 
 `npm test` holds every rule (versions, Prettier, ESLint, rustfmt, clippy, web Admin pages and walks, phone fit, the
 packs, code docs, every screen with axe, Samantha, lessons, Help shape, wizard, update, connect, setup, `cargo test`).
