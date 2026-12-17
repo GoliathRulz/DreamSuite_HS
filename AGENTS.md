@@ -26,3 +26,6 @@
     voice, Help, the help desk, tests). The approved work still to build is in the HQ repository's `notes/NEXT-WORK.md`;
     art and theme rules are in [docs/ART-AND-LOOK.md](docs/ART-AND-LOOK.md). Every x.y.0 release leaves these, the
     briefing and HQ `notes/HANDOFF.md` true, so another agent can take over with nothing but the repositories.
+13. This repository is public. Details of the owner's own machines and setup (folder paths, PC names, what is or is
+    not installed, local copies), plans and open faults go only in the private HQ repository, even when they are not
+    secret. Here, say "see the private HQ repository".
