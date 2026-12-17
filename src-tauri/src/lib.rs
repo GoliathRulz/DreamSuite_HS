@@ -67,8 +67,10 @@ mod commands {
     pub mod keys_and_views;
     pub mod mission_bay;
     pub mod mission_care;
+    pub mod mission_review;
     pub mod pq;
     pub mod releases_runner;
+    pub mod roster;
     pub mod s508;
     pub mod safety;
     pub mod vault_setup;
@@ -82,8 +84,10 @@ use commands::devices::*;
 use commands::keys_and_views::*;
 use commands::mission_bay::*;
 use commands::mission_care::*;
+use commands::mission_review::mission_review;
 use commands::pq::*;
 use commands::releases_runner::*;
+use commands::roster::*;
 use commands::s508::*;
 use commands::safety::*;
 use commands::vault_setup::*;
@@ -927,6 +931,7 @@ pub fn run() {
             mission_bring_in,
             mission_repo_set,
             mission_repo_open,
+            mission_review,
             mission_repo_new,
             mission_repo_page,
             mission_starter,
@@ -1063,6 +1068,7 @@ pub fn run() {
             team_reply,
             crew_view,
             crew_set,
+            crew_model_pull,
             crew_run,
             crew_stop,
             admin_stop,

@@ -99,7 +99,8 @@
     const box = document.createElement('div');
     box.className = 'botvisit';
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', 'The helper robot');
+    const specialist = o.specialist;
+    box.setAttribute('aria-label', specialist ? 'Crew message' : 'The helper robot');
     if (window.Narrate) window.Narrate.alert(text);
     const f = figure(o.from || 'wave', 96);
     const say = document.createElement('p');
@@ -110,9 +111,14 @@
     shut.className = 'botvisit__x';
     shut.setAttribute('aria-label', 'Close');
     shut.textContent = '×';
-    box.append(f.wrap, say, shut);
+    if (specialist) {
+      const face = document.createElement('span');
+      face.className = 'crew-sprite ' + specialist;
+      face.setAttribute('aria-hidden', 'true');
+      box.append(face, say, shut);
+    } else box.append(f.wrap, say, shut);
     document.body.append(box);
-    const stopBlink = blinker(f.img);
+    const stopBlink = specialist ? () => {} : blinker(f.img);
     const leave = () => {
       if (!box.isConnected) return;
       stopBlink();
@@ -131,6 +137,10 @@
     // He waves in, then strikes the pose for the job.
     const tPose = setTimeout(
       () => {
+        if (specialist) {
+          chatter('short', false, specialist);
+          return;
+        }
         setPose(f.img, pose);
         chatter(pose === 'cheer' ? 'cheer' : '');
       },
@@ -172,7 +182,7 @@
     }
   };
   // Plays his short chirp when sound is on.
-  function chatter(mood, force) {
+  function chatter(mood, force, specialist) {
     if ((!soundOn() && !force) || document.hidden) return;
     const v = volume();
     if (v <= 0) return;
@@ -188,9 +198,17 @@
         const len = 0.05 + Math.random() * 0.08;
         const o = ctx.createOscillator();
         o.type = Math.random() < 0.7 ? 'sine' : 'triangle';
-        const base = mood === 'cheer' ? 900 + i * 160 : 700 + Math.random() * 1400;
+        const pitch = ['captain', 'coordinate', 'interface', 'art', 'sound', 'build', 'test', 'review', 'help'].indexOf(
+          specialist,
+        );
+        const base =
+          pitch >= 0
+            ? (350 + 42 * pitch) * (1 + i * 0.25)
+            : mood === 'cheer'
+              ? 900 + i * 160
+              : 700 + Math.random() * 1400;
         o.frequency.setValueAtTime(base, t);
-        const glide = Math.random();
+        const glide = pitch >= 0 ? 0.5 : Math.random();
         if (glide < 0.4) o.frequency.exponentialRampToValueAtTime(base * (1.4 + Math.random()), t + len);
         else if (glide < 0.7) o.frequency.exponentialRampToValueAtTime(base * (0.5 + Math.random() * 0.3), t + len);
         const g = ctx.createGain();

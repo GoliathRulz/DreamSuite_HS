@@ -270,6 +270,12 @@ pub(crate) fn key_execute(
     a: &keyhand::Action,
     ctx: &keyhand::Ctx,
 ) -> keyhand::Reply {
+    if a.id.starts_with("deploy_") {
+        if let Err(text) = crate::commands::mission_review::deployment(app, &ctx.project) {
+            key_log(app, agent, a.id, "refused", &text);
+            return keyhand::Reply { ok: false, text };
+        }
+    }
     if a.id == "push_branch" {
         if let Err(e) = safety_backup(app, "a push") {
             key_log(app, agent, a.id, "refused", &e);
