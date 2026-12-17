@@ -250,3 +250,14 @@ Device owners with AI visibility, Admins and the Owner can inspect this device e
 their scoped activity. Review report time and coverage before relying on a snapshot. No remote grant operation.
 Change external permissions in the client. A settings flag cannot establish past actions, effective policy,
 session overrides, command-line flags, operating system rights or approvals inside another service.
+
+## Managed device updates
+
+- Signed sync registers only the digest of a random in-memory poll ticket. A locked client may request
+  one approved public version over HTTPS for up to 24 hours. It cannot retrieve work or vault contents.
+  Unlinking, expiry or cancellation removes eligibility. Never accept an installer address from Admin.
+- Device managers use a fresh second factor. Reconfirm the target and device state after download.
+  Manual installs remain available. Unattended means an idle locked app with a recent unlocked sync.
+- Local evidence depends on local integrity. A compromised endpoint or alternate Git client can bypass
+  local policy. Use protected branches and trusted CI for independent enforcement. A stale link holds
+  pushes. The operator must verify the reference PC and configure meaningful tests in all five suites.

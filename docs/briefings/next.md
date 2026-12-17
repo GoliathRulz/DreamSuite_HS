@@ -1,28 +1,25 @@
 ---
 version: next
 date: 2026-12-17
-codename: Permission Watch
-base: f3445d6be39ed10246fea5e29cdd80e36f797345
+codename: Ready to Launch
+base: 7bb01348d2e1c33ec4f1b462dad6b2550a5e5992
 ---
 ## Summary
-Review agent access by device and revoke reusable permissions from Security.
+Approve an unattended app update for one PC and hold managed pushes for the current versions and test results.
 
 ## What's new
-- Resume a Mission, see why a worker was chosen and get help fixing idle connections.
-- Review setup results at your own pace. Switch automatic assignments in Crew.
-- See active and idle connections on the PC and in the linked Admin.
-- Connect Ollama from Keys and vault. Crew lists the supported local advisors it finds.
-- Scan Codex and Claude Code settings on connection, at startup, weekly and on demand.
-- See grants and decisions by PC in Admin. Revoke a single action, an agent or all grants on this PC with a fresh authenticator code.
+- In Security opt into Admin approval for automatic updates. Keep the linked PC running and lock DreamSuite.
+- In Admin, People, select the PC, review the signed version and approve or cancel with a fresh code.
+- Choose a reference PC for required shared versions. Require a full passing run on the exact commit.
 
 ## Changes to earlier features
-- Session grants cover one action. Broken local bridges retry without resending work.
+- Linked PCs need a fresh Admin policy before a push. Personal PCs without a link keep their standard checks.
 
 ## How it was validated
-- Checked grant scope, same-second reporting, connection recovery, crew selection and public help.
+- The device and full-run checks cover stale versions, missing suites, a changed commit and invalid approval.
 
 ## Quality check
-- Check the release workflow for the final build result.
+- Check the signed release workflow for the build result.
 
 ## Known issues
-- External permissions are configured evidence only. Review session overrides and other clients separately. A stopped client must reopen its bridge.
+- First upgrade with the existing updater. A locked PC needs a recent sync and power. After restarting, unlock and sync again to confirm installation. Protect other Git clients at the repository.

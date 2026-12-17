@@ -15,6 +15,8 @@ use crate::*;
 /// waiting to be sent, and the last jobs it ran.
 #[derive(Default)]
 pub(crate) struct LinkLive {
+    pub(crate) stamp: (String, String),
+    pub(crate) policy: Option<(String, std::time::Instant, bool, bool, String)>,
     online: bool,
     last_ok: u64,
     error: String,
@@ -253,6 +255,9 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
 /// (the web holds each sync up to 20 seconds), runs the jobs it hands over and sends their results on the next sync.
 /// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
 pub(crate) async fn link_loop(app: tauri::AppHandle) {
+    let mut applied = (String::new(), String::new());
+    let mut ticket: Option<commands::managed::Ticket> = None;
+    let mut poll_at = 0;
     let mut pause = 5u64;
     let client = loop {
         match link::client() {
@@ -292,7 +297,20 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                 .ok()
                 .and_then(|mut v| v.with_key(link::KEY_NAME, |h| link::seed_from_hex(h).ok()).flatten())
         };
+        if !commands::managed::enabled(&app) || ticket.as_ref().is_some_and(|t| !t.matches(&cfg)) {
+            ticket = None;
+        }
         let Some(seed) = seed.map(zeroize::Zeroizing::new) else {
+            if locked && link::now() >= poll_at {
+                poll_at = link::now() + 90;
+                if let Some(t) = &ticket {
+                    if let Some(expected) = t.approved(&app).await {
+                        if let Err(e) = approved_update(&app, false, true, Some((t, &expected))).await {
+                            health_note(&app, "updates", &e);
+                        }
+                    }
+                }
+            }
             say(
                 false,
                 "Paused: open the app and the key vault on this device to keep it linked.",
@@ -377,7 +395,12 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
         if !ai.is_null() {
             ai["states"]["ollama"] = crew::local_state().await.into();
         }
-        let body = serde_json::json!({ "info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
+        if ticket.is_none() && commands::managed::enabled(&app) {
+            ticket = commands::managed::Ticket::new(&cfg);
+        }
+        let shared = commands::managed::components(&app);
+        let revision = (applied.0 == cfg.device).then_some(&applied.1);
+        let body = serde_json::json!({ "applied":revision, "shared":shared,"awayHash":ticket.as_ref().map(|t|t.hash()),"info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
@@ -387,6 +410,21 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     ai_sent(&app, ai_n, ai_at);
                 }
                 if let Ok(mut l) = app.state::<LinkState>().lock() {
+                    l.stamp = (cfg.origin.clone(), rep.stamp.clone());
+                    l.policy = rep.managed.filter(|_| rep.linked).map(|managed| {
+                        (
+                            cfg.device.clone(),
+                            std::time::Instant::now(),
+                            managed,
+                            rep.current,
+                            shared,
+                        )
+                    });
+                    applied = if l.policy.is_some() {
+                        (cfg.device.clone(), rep.revision.clone())
+                    } else {
+                        Default::default()
+                    };
                     let n = outbox.len().min(l.outbox.len());
                     l.outbox.drain(..n);
                     let n = sending.len().min(l.briefs_out.len());

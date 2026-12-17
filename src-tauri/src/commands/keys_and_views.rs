@@ -277,7 +277,15 @@ pub(crate) fn key_execute(
             return keyhand::Reply { ok: false, text };
         }
     }
+    let mut approved_head = None;
     if a.id == "push_branch" {
+        match commands::managed::gate(app, &ctx.project) {
+            Ok(head) => approved_head = head,
+            Err(text) => {
+                key_log(app, agent, a.id, "refused", &text);
+                return keyhand::Reply { ok: false, text };
+            }
+        }
         if let Err(e) = safety_backup(app, "a push") {
             key_log(app, agent, a.id, "refused", &e);
             return keyhand::Reply { ok: false, text: e };
@@ -304,7 +312,7 @@ pub(crate) fn key_execute(
             text: format!("refused: the vault has no {} key; add it in the Key vault", a.key),
         };
     };
-    let res = tauri::async_runtime::block_on(keyhand::run(a, &key, ctx));
+    let res = tauri::async_runtime::block_on(keyhand::run(a, &key, ctx, approved_head.as_deref()));
     let secrets = vec![key.to_string()];
     drop(key);
     match res {

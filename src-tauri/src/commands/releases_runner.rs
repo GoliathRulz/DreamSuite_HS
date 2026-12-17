@@ -337,6 +337,7 @@ pub(crate) async fn publish_public(
     disk_floor(&app)?;
     vault_job(v, move |v| v.step_up_as(&code, "publish_public")).await?;
     let (c, dir, head, o, p, branch) = publish_checks(&app).await?;
+    commands::managed::publish_gate(&app, &dir, &head)?;
     if !c.ready {
         let bad: Vec<String> = c
             .steps

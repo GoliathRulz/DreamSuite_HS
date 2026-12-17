@@ -1294,21 +1294,25 @@
     function patch() {
       if (!view) return;
       $('sec-patch').checked = !!view.auto_patch;
+      $('sec-away').checked = !!view.away_updates;
+      $('sec-away').disabled = !view.auto_patch;
+      $('sec-managed').textContent = view.managed_status || '';
       $('sec-app-up').textContent = view.app_update_waiting
         ? 'App ' + view.app_update_waiting + ' is ready to install.'
         : '';
       $('sec-app-now').hidden = !view.app_update_waiting;
     }
-    $('sec-patch').addEventListener('change', async () => {
-      try {
-        await invoke('auto_patch_set', { on: $('sec-patch').checked });
-        $('sec-err').hidden = true;
-      } catch (err) {
-        $('sec-err').textContent = String(err);
-        $('sec-err').hidden = false;
-      }
-      read();
-    });
+    for (const id of ['sec-patch', 'sec-away'])
+      $(id).addEventListener('change', async () => {
+        try {
+          await invoke('auto_patch_set', { on: $('sec-patch').checked, away: $('sec-away').checked });
+          $('sec-err').hidden = true;
+        } catch (err) {
+          $('sec-err').textContent = String(err);
+          $('sec-err').hidden = false;
+        }
+        read();
+      });
     // Memory Guard's switch: on saves at once; off needs a fresh 2FA Auth Code typed first. It shows what the app
     // holds, never a flip that was not saved.
     $('sec-mg').addEventListener('submit', (e) => e.preventDefault());

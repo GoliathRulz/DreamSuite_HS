@@ -110,6 +110,25 @@
       d.pq ? 'signs with Ed25519 and ML-DSA (post-quantum)' : 'signs with Ed25519 only: update it to 1.9 or later',
     ].filter(Boolean);
     c.append(el('p', 'hint', bits.join(', ')), el('p', 'hint', 'Last heard from ' + ago(d.seen)));
+    const report = [
+      d.online ? 'Current report' : 'Last known status, PC offline',
+      'Admin ' + d.adminVersion,
+      d.shared ? 'Reported kit / rules / graphics ' + d.shared : 'Component versions unavailable',
+      d.baseline ? 'Required kit / rules / graphics ' + d.baseline : '',
+      d.changed ? (d.confirmed ? 'Policy confirmed at last sync' : 'Waiting for PC to confirm policy') : '',
+      d.policy
+        ? d.aligned
+          ? 'Versions match. Full checks required'
+          : 'Push held for version mismatch'
+        : 'Standard checks',
+      d.away ? 'Away updates enabled' : 'Away updates unavailable',
+      d.installed
+        ? 'Approved version reported installed'
+        : d.target
+          ? 'Approved ' + d.target + ', waiting for installation report'
+          : '',
+    ];
+    c.append(el('p', 'hint', report.filter(Boolean).join('. ')));
     const f = el('form', 'inline');
     const sel = el('select');
     sel.setAttribute('aria-label', 'Job for ' + d.name);
@@ -117,6 +136,7 @@
     for (const a of actions) {
       const o = el('option', null, a.title);
       o.value = a.id;
+      if (a.id === 'push_branch' && d.policy && (!d.aligned || !d.confirmed)) o.disabled = true;
       sel.append(o);
     }
     const ask = el('button', null, 'Ask ' + d.name);

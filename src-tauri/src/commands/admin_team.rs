@@ -178,7 +178,8 @@ pub(crate) async fn mission_first_push(
         .ok()
         .and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
         .ok_or("Your vault has no GITHUB_TOKEN yet: add your GitHub key first (the step above).")?;
-    let mut res = keyhand::first_push(&project, &o, &r, &key).await;
+    let approved_head = commands::managed::gate(&app, &project)?;
+    let mut res = keyhand::first_push(&project, &o, &r, &key, approved_head.as_deref()).await;
     // GitHub settings step 1 done in the same go (the push was approved with this code): the ready-for-ci label. A
     // label that could not be made leaves the push done; the wizard then offers its own Make it for me button.
     if let Ok(out) = &res {
