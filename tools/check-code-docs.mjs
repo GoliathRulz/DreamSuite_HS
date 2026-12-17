@@ -4,6 +4,7 @@
 // its header, every function's and named constant's comment, every comment for secrets, names and history notes, the
 // file's length and each comment line's length; print each fault with file:line and exit 1 on any fault, 0 when clean.
 // Works with: npm test (package.json runs it before cargo test); docs/CODE-STANDARD.md is the rule it holds.
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import * as espree from 'espree';
@@ -212,7 +213,7 @@ function checkFile(root, f) {
 
 // Runs the check over the repository and exits with its verdict.
 function main() {
-  const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
+  const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
   const all = files(root).flatMap((f) => checkFile(root, f));
   if (all.length) {
     console.error(all.join('\n'));

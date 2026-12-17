@@ -15,16 +15,21 @@ Update: each PC with its Update button, then the web Admin with a Manual Deploy 
 - An AI that works in another Mission's folder than the one on board, or is not on the boarded Mission's list, is refused before anything runs, with what to do.
 - The web Admin's AI connections page (Owner, Admins and Leads): AIs connected now, requests that succeeded, connection stability and things to fix, each against the period before; What to improve; Connected now; stability per PC and AI; what is used; success and failure; activity with a CSV download.
 
+- Share AI activity in Keys and vault pauses reports on this PC. Resuming sends waiting activity.
+
 ## Changes to earlier features
+- Restored 1,452 misplaced voice clips. The recording tool now checks each sentence against its saved audio fingerprint.
+- Closing a run removes its AI attachment. Runs search and Admin chat keep keyboard focus during refresh.
+- Admin shows a retry when sign out fails. Reports with conflicting contents cannot share manual accessibility checks.
 - Agent connections uses the same three lights: green now means connected right now; whether the AI proved itself with its hello is said in words beside it. Amber and red are gone.
 - The dreamsuite-keys tool checks in with DreamSuite when it starts, every minute and when its AI closes it. Closing your AI, shutting down or locking DreamSuite is never counted as a drop.
 - Each request in the agent audit log now records the Mission on board.
 
 ## How it was validated
-- Not yet: filled in with the release.
+- Browser tests reproduced and then passed the search, chat, sign out and AI context cases.
 
 ## Quality check
-- Not yet: filled in with the release.
+- Connection timing includes sleep. Hardware and assistive technology checks still need separate confirmation.
 
 ## Known issues
 - Carried from 1.11.0 until fixed: see v1.11.0.

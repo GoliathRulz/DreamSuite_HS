@@ -181,7 +181,7 @@
       [
         'PC',
         'AI',
-        'Time connected',
+        'Time connected (includes sleep)',
         'Connections',
         'Closed normally',
         'Drops',

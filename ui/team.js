@@ -37,7 +37,9 @@
     });
   }
   // A screen hands what is open on it (a run id, a check name, a pull request) as short chips.
-  function context(list) {
+  function context(list, source) {
+    context.source = source;
+    context.mission = $('mission-pick')?.value;
     extra = (list || [])
       .filter(Boolean)
       .map((x) => String(x).slice(0, 80))
@@ -233,7 +235,7 @@
     if (mt) chips.push('Mission: ' + mt);
     const v = $('view-title');
     if (v && v.textContent.trim()) chips.push('Screen: ' + v.textContent.trim());
-    if (!bare) chips.push(...extra);
+    if (!bare && context.source?.getClientRects().length && context.mission === m?.value) chips.push(...extra);
     const ul = $('ask-chips');
     ul.textContent = '';
     chips.forEach((c) => {

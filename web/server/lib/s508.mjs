@@ -135,7 +135,17 @@ export async function fromDevice(device, missionName, s) {
   );
   const id = kept.length
     ? kept[0].id
-    : (await q('SELECT id FROM s508_reports WHERE mission = $1 AND run_id = $2', [mission, r.runId]))[0].id;
+    : (
+        await q('SELECT id FROM s508_reports WHERE mission = $1 AND run_id = $2 AND sha256 = $3', [
+          mission,
+          r.runId,
+          r.sha256,
+        ])
+      )[0]?.id;
+  if (!id) {
+    await log(device.account, 'section 508 report refused', false, 'Report identity conflicts with stored evidence');
+    return;
+  }
   for (const t of cleanTicks(s.manual))
     await q('INSERT INTO s508_ticks (report, item, by_name, at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [
       id,
@@ -221,18 +231,22 @@ async function laterFail(row) {
 
 // The full report for the page and its print layout: the run as sent, whether its hash still holds, the manual list
 // with who ticked each item, and whether a badge may be made.
+function verified(row, r) {
+  return hashOf(r) === row.sha256 && r.sha256 === row.sha256;
+}
+// Shows the report and its verified badge status.
 export async function report(s, a) {
   const row = await one(s, a && a.id);
   const r = JSON.parse(row.body);
   const k = await kit();
   const t = await ticksOf(row.id);
-  const why = (await laterFail(row)) || k.canBadge(r, t);
+  const why = !verified(row, r) ? 'The report could not be verified' : (await laterFail(row)) || k.canBadge(r, t);
   return {
     id: String(row.id),
     mission: row.mission_name,
     received: row.received,
     device: row.device_name,
-    verified: hashOf(r) === row.sha256 && r.sha256 === row.sha256,
+    verified: verified(row, r),
     run: {
       runId: r.runId,
       sha256: r.sha256,
@@ -276,7 +290,9 @@ export async function badge(s, a) {
   if (!Number.isInteger(n) || n < 1 || n > k.DESIGNS.length)
     throw fail(400, 'Pick a design from 1 to ' + k.DESIGNS.length + '.');
   const r = JSON.parse(row.body);
-  const why = (await laterFail(row)) || k.canBadge(r, await ticksOf(row.id));
+  const why = !verified(row, r)
+    ? 'The report could not be verified'
+    : (await laterFail(row)) || k.canBadge(r, await ticksOf(row.id));
   if (why) throw fail(409, 'No badge: ' + why + '.');
   return { svg: k.svg(r, n - 1), file: 's508-badge-' + n + '.svg' };
 }

@@ -283,14 +283,20 @@
     out.type = 'button';
     out.addEventListener('click', async () => {
       try {
-        await fetch('/api/signout', {
+        out.disabled = true;
+        const response = await fetch('/api/signout', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': await csrf() },
           body: '{}',
         });
+        if (!response.ok || (await response.json()).ok !== true) throw new Error();
       } catch {
-        /* signed out anyway below */
+        out.disabled = false;
+        out.textContent = 'Retry sign out';
+        err('Could not sign out. Your session may still be active. Retry before leaving this PC.');
+        out.focus();
+        return;
       }
       location.replace('/web/start.html');
     });

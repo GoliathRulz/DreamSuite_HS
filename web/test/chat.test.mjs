@@ -10,7 +10,7 @@ test('everyday team talk passes', () => {
   for (const t of [
     'Morning! The login page is ready for testing.',
     'Can you look at PR 42 before 3 PM? It fixes the menu.',
-    'Build 1.5.0 is green on the Tower; deploying after lunch.',
+    'Build 1.5.0 is green on a test PC; deploying after lunch.',
     'Meeting moved to Tuesday.\nBring the sprint notes.',
     'We have 12 tickets left and 3 days.',
     'Use the Deploy button, then press Update on each PC.',

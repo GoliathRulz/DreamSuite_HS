@@ -50,6 +50,12 @@ function standIn() {
     core: {
       invoke: async (c, a) => {
         T.calls.push(c);
+        if (c === 'ai_share_view')
+          return { on: T.share !== false, next: { events: [], uses: [], missions: [], agents: {} } };
+        if (c === 'ai_share_set') {
+          if (T.failShare) throw 'Cannot save setting';
+          return (T.share = a.on);
+        }
         if (c === 'agent_lights') {
           if (!T.lights) throw 'no lights yet';
           return T.lights;
@@ -176,6 +182,27 @@ const LIGHTS = {
 
 // Each case: its name and what it checks.
 const CASES = [
+  [
+    'sharing and a failed save',
+    async (p, want) => {
+      const c = p.locator('#ai-share');
+      want((await c.count()) === 1, 'no sharing switch');
+      if (!(await c.count())) return;
+      want(await c.isChecked(), 'sharing state did not load');
+      want((await p.textContent('#ai-share-details')).includes('waiting'), 'missing queue warning');
+      await c.uncheck();
+      want(await p.evaluate(() => window.__T.share === false), 'did not disable reporting');
+      await p.evaluate(() => (window.__T.failShare = true));
+      await c.click();
+      want(
+        !(await c.isChecked()) && (await p.textContent('#ai-share-status')).includes('Cannot save'),
+        'failed save lost state',
+      );
+      await p.evaluate(() => (window.__T.failShare = false));
+      await c.check();
+      want(await p.evaluate(() => window.__T.share === true), 'did not resume reporting');
+    },
+  ],
   [
     'the three Claude choices each show their own steps and the hello line',
     async (p, want) => {
@@ -333,9 +360,14 @@ const CASES = [
       await p.evaluate(() => [...document.querySelectorAll('#lk-pick-list input')][2].click());
       await p.click('#lk-pick-save');
       await p.waitForTimeout(150);
+      want(await p.evaluate(() => !window.__T.saved), 'empty code sent a mission change');
+      if (await p.locator('#lk-pick-save').isVisible()) {
+        await p.fill('#lk-pick-code', '123456');
+        await p.click('#lk-pick-save');
+      }
       const saved = await p.evaluate(() => window.__T.saved);
       want(
-        saved && saved.mission === 'alpha' && saved.agents.join() === 'claude,claudecode',
+        saved && saved.code === '123456' && saved.mission === 'alpha' && saved.agents.join() === 'claude,claudecode',
         'the picker saved ' + JSON.stringify(saved),
       );
     },

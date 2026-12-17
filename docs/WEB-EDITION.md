@@ -1,5 +1,7 @@
 # DreamSuite web edition
 
+AI activity reports can be paused on each PC in Keys and vault. Resuming sends waiting reports. Connection hours include sleep.
+
 DreamSuite Harness Studio as a site you install on your own server, beside the desktop app. It runs the same Rust
 core, the same screens and the same Harness Kit. You and the people you invite sign in from any browser.
 

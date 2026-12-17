@@ -1,5 +1,7 @@
 # Threat model (Phase 0, Phase 1 vault)
 
+AI activity sharing pauses per PC. Resuming sends queued activity. Only active shared Missions grant leader visibility. Conflicting Section 508 report digests cannot contribute manual checks to a stored run.
+
 STRIDE over what exists today. Each row says how it is held and where. A change that widens anything here updates this
 file in the same change (AGENTS.md rule 2).
 

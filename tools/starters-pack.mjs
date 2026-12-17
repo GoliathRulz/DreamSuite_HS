@@ -4,11 +4,12 @@
 // copy (the default, run by npm test) and fail when a starter changed without a rebuild.
 // Works with: src-tauri/starters/ (the source), src-tauri/src/missions.rs (writes a kind's files into a new mission),
 // package.json (npm test), ui/missions.js (the starter picker).
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 
 // Where the starter Missions are read from and the Rust file they are packed into.
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIR = path.join(ROOT, 'src-tauri', 'starters');
 const OUT = path.join(ROOT, 'src-tauri', 'src', 'starters_gen.rs');
 

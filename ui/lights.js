@@ -107,6 +107,11 @@
       try {
         const code = $('lk-pick-code').value.trim();
         $('lk-pick-code').value = '';
+        if (!code) {
+          $('lk-pick-msg').textContent = 'Enter your 2FA Auth Code to save changes.';
+          $('lk-pick-code').focus();
+          return;
+        }
         await invoke('mission_ais_set', { mission: m.id, agents, code });
         d.close();
         refresh();
@@ -141,6 +146,29 @@
   function start() {
     const b = $('tb-link');
     if (!b || !invoke) return;
+    const share = $('ai-share');
+    const status = $('ai-share-status');
+    const showSharing = (on) => {
+      share.checked = on;
+      share.disabled = false;
+      status.textContent = on ? 'Sharing enabled for linked PCs.' : 'Sharing paused on this PC.';
+    };
+    invoke('ai_share_view').then(
+      (v) => showSharing(v.on),
+      () => {
+        status.textContent = 'Could not read the sharing setting.';
+      },
+    );
+    share.addEventListener('change', async () => {
+      const before = !share.checked;
+      share.disabled = true;
+      try {
+        showSharing(await invoke('ai_share_set', { on: share.checked }));
+      } catch (e) {
+        showSharing(before);
+        status.textContent += ' ' + String(e);
+      }
+    });
     b.addEventListener('click', steps);
     $('lk-dlg-close').addEventListener('click', () => $('lk-dlg').close());
     $('lk-pick-cancel').addEventListener('click', () => $('lk-pick').close());

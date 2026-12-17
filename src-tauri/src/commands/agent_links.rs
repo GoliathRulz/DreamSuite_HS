@@ -215,10 +215,7 @@ pub(crate) async fn mission_ais_set(
     code: Option<String>,
 ) -> Result<(), String> {
     unlocked(&lk)?;
-    let code = code.unwrap_or_default();
-    if code.trim().is_empty() {
-        return Err("Changing which AIs work on a Mission takes your 2FA Auth Code.".into());
-    }
+    let code = change_code(code)?;
     vault_job(v, move |v| v.step_up_as(&code, "mission_ais")).await?;
     if !mission_folders(&app).iter().any(|(i, _, _)| *i == mission) {
         return Err("that mission is not in this workspace".into());
@@ -265,7 +262,11 @@ pub(crate) fn ai_share_on(app: &tauri::AppHandle) -> bool {
 pub(crate) fn ai_share_set(app: tauri::AppHandle, on: bool) -> Result<bool, String> {
     let f = data_file(&app, SHARE_OFF_FILE).ok_or("cannot find the app's data folder")?;
     if on {
-        let _ = std::fs::remove_file(&f);
+        if let Err(e) = std::fs::remove_file(&f) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                return Err(e.to_string());
+            }
+        }
     } else {
         if let Some(d) = f.parent() {
             std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
@@ -458,7 +459,7 @@ pub(crate) fn link_stop(app: &tauri::AppHandle, q: &keyhand::Req) -> Option<Stri
             Some(x) => (x.agent.clone(), x.folder.clone()),
             // A session this app run never heard from (opened before an update, or an older bridge): its folder is
             // unknown, so only the Mission's list is checked.
-            None => (links::agent_id(&q.agent).to_string(), None),
+            None => unknown_session(&q.agent),
         }
     };
     let board = workspace::mission()?;
@@ -478,14 +479,12 @@ pub(crate) fn link_stop(app: &tauri::AppHandle, q: &keyhand::Req) -> Option<Stri
             ));
         }
     }
-    if let Some(list) = mission_ais_read(app).get(&board) {
-        if !list.contains(&agent) {
-            link_note(app, links::Event::new(now(), &agent, "failed", "unlisted", &bname));
-            return Some(format!(
-                "{title} is not set to work on Mission {bname}. In DreamSuite, open Missions and add it under Works \
+    if unlisted(mission_ais_read(app).get(&board), &agent) {
+        link_note(app, links::Event::new(now(), &agent, "failed", "unlisted", &bname));
+        return Some(format!(
+            "{title} is not set to work on Mission {bname}. In DreamSuite, open Missions and add it under Works \
                  with on that Mission's card, then ask again."
-            ));
-        }
+        ));
     }
     None
 }
@@ -574,5 +573,36 @@ pub(crate) fn ai_sent(app: &tauri::AppHandle, events: usize, newest: u64) {
                 let _ = std::fs::write(f, serde_json::to_vec(&mark).unwrap_or_default());
             }
         }
+    }
+}
+
+/// Require the code before any write or vault operation.
+fn change_code(input: Option<String>) -> Result<String, String> {
+    input
+        .filter(|c| !c.trim().is_empty())
+        .ok_or_else(|| "Changing which AIs work on a Mission takes your 2FA Auth Code.".into())
+}
+/// Keep the caller identity even without a live session.
+fn unknown_session(client: &str) -> (String, Option<PathBuf>) {
+    (links::agent_id(client).to_string(), None)
+}
+/// Apply the Mission list even without a folder.
+fn unlisted(list: Option<&Vec<String>>, agent: &str) -> bool {
+    list.is_some_and(|ids| !ids.iter().any(|id| id == agent))
+}
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+    #[test]
+    fn missing_code_stops_before_change() {
+        assert!(change_code(None).is_err());
+        assert!(change_code(Some("  ".into())).is_err());
+    }
+    #[test]
+    fn unknown_session_is_stopped_unless_listed() {
+        let (agent, path) = unknown_session("codex");
+        assert!(path.is_none());
+        assert!(unlisted(Some(&vec!["claude".into()]), &agent));
+        assert!(!unlisted(Some(&vec!["codex".into()]), &agent));
     }
 }

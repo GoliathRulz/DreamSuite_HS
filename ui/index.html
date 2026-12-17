@@ -944,6 +944,12 @@
           <div class="card card--wide">
           <h3>Agent connections</h3>
             <p class="tl">In short: press Connect for your agent, start it again, then Say hello: the light turns green only when the agent itself says hello to DreamSuite and its two words match.</p>
+            <fieldset>
+              <legend>AI reports to the web Admin</legend>
+              <label><input type="checkbox" id="ai-share" disabled aria-describedby="ai-share-details"> Share AI activity</label>
+              <p class="hint" id="ai-share-details">This PC sends AI connection lights, Mission names and list status, connection times and reasons, and request times, actions and outcomes. No keys, codes, messages or folder paths. Turning sharing back on sends waiting reports at the next sync.</p>
+              <p role="status" id="ai-share-status">Checking sharing settings.</p>
+            </fieldset>
             <p><button type="button" class="go ag-hello" id="sec-hello" aria-haspopup="dialog">Say hello to your AI</button></p>
             <p class="hint">Only agents that run on this computer can use the keys tool. For Claude, that means Claude Code: the Code tab of the Claude desktop app set to Local, Claude Code in a terminal, or a Claude project thread started with Work locally. A regular Claude chat or Cowork runs on Anthropic's servers (on Pro, Max and Ultra plans since October 2026), so it cannot reach DreamSuite here, and neither can claude.ai in a browser or the phone app. You can also push work yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
@@ -1394,7 +1400,7 @@
           <div class="card form" id="rn-card">
             <h3>Your PC as the gate's runner</h3>
             <p class="tl">In short: the Mission's gate runs on this PC for free instead of GitHub's paid machines. Private repositories only.</p>
-            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder), the way the Tower runs Shadows of the Corn's gate. It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
+            <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder). It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
             <div class="rn-todo" id="rn-todo" role="status" hidden><p><strong>To do:</strong> <span id="rn-todo-t"></span></p><button type="button" class="go" id="rn-todo-open">Remove the setup permissions</button></div>
             <p><span class="pill" id="rn-state" data-state="busy">Checking</span> <span class="hint" id="rn-repo"></span></p>
             <div class="sp-prog" id="rn-prog" hidden><progress id="rn-bar"></progress><span class="hint" id="rn-step" aria-live="polite"></span></div>

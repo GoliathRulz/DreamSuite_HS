@@ -1,11 +1,11 @@
-//! YOUR PC AS THE GATE'S RUNNER. The Mission's gate runs on this PC instead of GitHub's paid machines, the way the
-//! Tower runs Shadows of the Corn's: a Linux runner inside a WSL distro of its own (DreamSuite-CI), set up by the kit's
+//! YOUR PC AS THE GATE'S RUNNER. The Mission's gate runs on this PC instead of GitHub's paid machines. It uses
+//! a Linux runner inside a WSL distro of its own (DreamSuite-CI), set up by the kit's
 //! own runner/wsl-runner-setup.sh (kit 2.14.0). Private repositories only: GitHub warns a self-hosted runner on a
 //! public repository can run a stranger's pull request on your machine, so the app checks GitHub says the repository is
 //! private before it sets up, and again at every start. What the app does, each step with fixed programs and arguments
 //! and nothing from the page: 1. checks WSL answers (`wsl.exe --version`); installing WSL needs an administrator and a
 //! restart, so it says how; 2. imports Canonical's Ubuntu 24.04 WSL image into <workspace>/runner/wsl, after checking
-//! it against Canonical's SHA256SUMS from the same folder (the Tower's documented route); 3. copies the kit's script
+//! it against Canonical's SHA256SUMS from the same folder; 3. copies the kit's script
 //! into the distro and runs it as root with the runner app's pinned version and hash; the one-hour registration token
 //! (GitHub's API, with the vault's GITHUB_TOKEN) goes in on standard input only; a "RESTART NEEDED" answer is followed
 //! by `wsl --terminate` and a second run, as the script asks; 4. sets the repository variable HARNESS_RUNNER to own, so
@@ -61,7 +61,9 @@ pub fn offered() -> bool {
 pub fn text(bytes: &[u8]) -> String {
     if bytes.len() >= 2 && bytes.iter().skip(1).step_by(2).take(8).all(|b| *b == 0) {
         let u: Vec<u16> = bytes
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
         String::from_utf16_lossy(&u).replace('\u{feff}', "")

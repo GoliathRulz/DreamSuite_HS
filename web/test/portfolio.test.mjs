@@ -316,6 +316,10 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.equal(rep.verified, true);
     assert.equal(rep.badge.ok, false);
     assert.match(rep.badge.why, /items 2, 3, 4, 5, 6, 7 not ticked/);
+    const changed = { ...r5, build: 'other' };
+    changed.sha256 = s5.hashOf(changed);
+    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(changed), manual: { 2: ticks[2] } });
+    assert.match((await vic.val('web_s508_report', { id: id5 })).badge.why, /items 2, 3, 4, 5, 6, 7 not ticked/);
     await s5.fromDevice(pc, 'Apollo', {
       text: JSON.stringify(r5),
       manual: Object.assign({}, ticks, { 1: { by: 'Someone else', at: '2026-12-16T11:00:00Z' } }),
@@ -425,6 +429,19 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
       lv.activity.every((a) => a.person === ''),
       'names only for people_view',
     );
+    // A teammate's PC is visible only while both people share an active Mission.
+    const peer = 'cd'.repeat(12);
+    await db.query(
+      "INSERT INTO devices (id, account, name, pubkey, seen) VALUES ($1, $2, 'Vic PC', 'peer-key-ai', now())",
+      [peer, ids.vic],
+    );
+    const peerVisible = async () => (await lee.val('web_ai', { days: 1 })).now.some((r) => r.pc === 'Vic PC');
+    assert.equal(await peerVisible(), true, 'active teammate');
+    await db.query('UPDATE missions SET archived=now() WHERE id=$1', [apollo]);
+    assert.equal(await peerVisible(), false, 'archived membership');
+    await db.query('UPDATE missions SET archived=NULL WHERE id=$1', [apollo]);
+    await db.query('DELETE FROM mission_people WHERE mission=$1 AND account=$2', [apollo, ids.vic]);
+    assert.equal(await peerVisible(), false, 'unrelated device');
     // An offline PC shows no data, not a failure.
     await db.query("UPDATE devices SET seen = now() - interval '1 hour' WHERE id = $1", [devId]);
     av = await own.val('web_ai', { days: 1 });

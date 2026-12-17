@@ -578,7 +578,35 @@ async function narration(browser, data) {
   return faults;
 }
 
-// Runs the whole sweep and reports.
+// Checks search focus and stale AI context after closing a run.
+async function runContext(browser, full) {
+  const page = await browser.newPage();
+  await page.route(ORIGIN + '/**', serve);
+  await page.addInitScript(bridge, full);
+  await page.goto(ORIGIN + '/index.html');
+  const go = async (v) => page.evaluate((id) => document.querySelector('.nav__b[data-go="' + id + '"]').click(), v);
+  await page.waitForSelector('.nav__b[data-go="runs"]', { state: 'attached' });
+  await go('runs');
+  const input = page.locator('#cv-runs input').first();
+  await input.fill('feature-');
+  await page.waitForTimeout(550);
+  await page.keyboard.type('7');
+  const issues = [];
+  if ((await input.inputValue()) !== 'feature-7') issues.push('Runs search lost keyboard focus');
+  await input.fill('');
+  await page.waitForTimeout(550);
+  await page.locator('#cv-runs tbody tr').first().press('Enter');
+  await page
+    .locator('#cv-runs aside button')
+    .first()
+    .evaluate((b) => b.click());
+  await go('suites');
+  await page.locator('#tb-ask').evaluate((b) => b.click());
+  if ((await page.innerText('#ask-chips')).includes('Open item:')) issues.push('Closed item attached to draft');
+  await page.close();
+  return issues;
+}
+// Runs the full screen test suite.
 async function main() {
   const o = options(process.argv.slice(2));
   if (o.shots) fs.mkdirSync(o.shots, { recursive: true });
@@ -592,6 +620,8 @@ async function main() {
   const started = Date.now();
   let faults = [];
   try {
+    faults = faults.concat(await runContext(browser, full));
+    console.log('Run interaction faults', faults);
     for (const size of SIZES) {
       faults = faults.concat(await sweep(browser, 'empty', size, null, o.shots));
       faults = faults.concat(await sweep(browser, 'full', size, full, o.shots));

@@ -561,7 +561,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
       assert.equal((await phone.call('/api/link/sync', { info: {} }, { pqOff: true })).status, 401, 'no way back');
       assert.equal((await phone.call('/api/link/sync', { info: {} }, { pqWrong: true })).status, 401);
       assert.equal((await phone.call('/api/link/sync', { info: {} })).status, 200);
-      // The Tower paired without one (as before 1.9): it adds its key once, then must keep using it.
+      // This PC paired without one (as before 1.9): it adds its key once, then must keep using it.
       assert.equal((await tower.call('/api/link/sync', { info: {} })).status, 200, 'Ed25519 alone, before 1.9');
       const towerPq = device(origin, origin, { pq: true }).pq;
       tower.pq = towerPq;
@@ -1296,7 +1296,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       !chatAudit.includes('build is green') && !chatAudit.includes('login page'),
       'no message text in the audit log',
     );
-    // The owner's Tower, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else
+    // A project PC, on Apollo, reports its open branch: name, commits not pushed, pushed or not. Nothing else
     // lands.
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const tower = device(origin);

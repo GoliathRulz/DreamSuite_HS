@@ -1134,6 +1134,11 @@ start again. An AI that does not say its folder is never green on a Mission card
 the one on board, DreamSuite refuses it and says which Mission to board. When the boarded Mission has a Works with list
 that does not name the AI, it refuses that too and says to add it on the card. Both are recorded as failed attempts.
 
+Unlock DreamSuite and enter a fresh 2FA Auth Code to change which AIs work on a Mission.
+
+**Share AI activity.** In Keys and vault, turn off Share AI activity to pause these reports on this PC.
+Turning it back on sends waiting reports at the next sync. Time connected can include time asleep.
+
 **On the web Admin.** A PC linked to the web Admin sends its lights, the connection changes (connected, closed, lost,
 came back, failed with the reason) and each AI request (when, which AI, which action, how it ended, which Mission).
 Never a key, a code, message text or a folder path. Leaders see them on the Admin's **AI connections** page.
