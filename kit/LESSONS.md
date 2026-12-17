@@ -112,6 +112,15 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   private one, it needs a token, and it is sent no tools. Its answers are notes for a person or an agent, never a
   check result, a label or a merge; a job starts in shadow, scored, and moves up only with the owner's OK. *Holds it:*
   `ai/local.mjs`, `ai/roles.mjs` and the AI selftest.
+- **W-22. An outside service, library, font or art goes into a build only after the owner has seen its license.**
+  A service free to try may not be free to ship: a weather service's free tier, for one, is for non-commercial use
+  only. Before an agent puts anything it did not write into a user's build (a web service, a package, a font, a
+  picture, a sound, a model), it tells the user in plain words what the license allows and what it does not (paid
+  use, a limit, a credit line, sharing the source), and links the provider's own terms and pricing pages. The user
+  chooses. The agent never reuses another product's key, account or setup for it, and writes down what was chosen,
+  where the terms are, and the credit the license asks for. The user may keep or drop any of it; for what the build
+  actually keeps, the agent explains and offers to update the project's own license file, NOTICE and credits to
+  match, and the user confirms. *Holds it:* [doc] the done list (line 10) and the reviewer. Public rule: RHE W-17.
 
 ## P. The pipeline and its spending
 
@@ -744,7 +753,18 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   stolen download key opens nothing; the download key is stored only as its hash and can be revoked; copies keep the
   retention the privacy page promises. A restore runs only with the service held (no store open), authenticates the
   whole copy before it sends anything, moves the old data aside instead of deleting it, and puts a database back only
-  into an empty one, then proves the rows open with the service's own key.
+  into an empty one, then proves the rows open with the service's own key. A copy kept for years is sealed with a
+  post-quantum hybrid (X25519 and ML-KEM-768, FIPS 203, both feeding the key), since a copy taken today can be
+  attacked by tomorrow's computers; older copies still open with their older key.
+- **S-21. Pass records and releases are signed with a post-quantum hybrid, and a receipt counts only signed passes.**
+  An unsigned runs.jsonl line or release can be written by anyone who can write the file. The runner signs each run
+  record with Ed25519 and ML-DSA-65 (FIPS 204) together (`bin/hybrid-sig.mjs`; `setup-runner` makes the key in the
+  runner account's home and lists it in one step), and a signature counts only when both verify. Once a project lists
+  its runner's public key in its trusted keys file, the green receipt leaves out any run that is unsigned, edited or
+  signed by another key, and says so; a release manifest is signed and checked the same way (`sign-manifest`,
+  `verify-manifest`). The envelope is shared with other tools that sign this way: empty ML-DSA context, the purpose
+  inside the signed bytes. Keys and passwords that are only random bytes, hashes or HMACs stay as they are: known
+  quantum attacks weaken them only a little. Nothing here is called "quantum-proof".
 
 ## D. Docs, handoff and words
 
@@ -874,3 +894,6 @@ console's "Where the work ran" meter counts the machine minutes, and the weekly 
    the line more reliable, faster, safer or cheaper is either done (small and in the ask) or in the next-steps list
    (W-12, W-13).
 9. After it deploys, the console shows all four lights green for the change (P-1).
+10. Anything it did not write that went into the build (a service, a package, a font, art) had its license told to
+    the user in plain words with links to the provider's terms and pricing pages, the user chose, and the credit is
+    recorded; the project's license file, NOTICE and credits match what the build keeps, confirmed by the user (W-22).

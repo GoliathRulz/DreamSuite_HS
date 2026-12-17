@@ -227,6 +227,8 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 > **In short:** launch the Dream Street starter, play it, change it, and let the device review prove it still works on
 > a phone, a tablet and a computer.
 
+![Lesson 9: launch Dream Street, play it, change one thing, and the device review checks phone, tablet and computer](../ui/help/img/device-review-flow.webp)
+
 1. Press **Initiate Setup Project** (setup screen or **Menu**). Answer the questions: name, 5 levels, Pilot, a theme
     (Space Base, Night Street or Deep Sea), the music, jokes and how busy. Type your 2FA Auth Code. Read each step's
     window before you press **Continue**: it says what the app just did and what comes next. The setup adds the device
@@ -360,6 +362,8 @@ each check, turn a failure into a lesson, answer what waits on you, land pull re
 `HARNESS.md` (how the line runs) and `LESSONS.md` (every rule).
 
 ## Finished
+
+> **In short:** You have now done every task the lessons cover. Next, read the Harness Kit's own guides in a project's harness/ folder.
 
 You can now find any rule or release, keep keys and the screen safe, put the harness on a project, read why it picked
 each check, turn a failure into a lesson, answer what waits on you, land pull requests as carriers, read every run, check

@@ -561,7 +561,7 @@
       const port = Number($('local-port').value);
       const btn = $('local-run');
       btn.disabled = true;
-      $('local-now').textContent = 'Setting it up...';
+      $('local-now').textContent = 'Saving...';
       try {
         const r = await invoke('local_server_set', { how, port });
         if (r && r.ok) localSay(r, r.did);
@@ -607,8 +607,33 @@
       };
       const code = $('a-code').value.trim();
       $('a-code').value = '';
+      // The engine reports each step as it starts and ends (setup-progress): show it here as it happens, so a run
+      // of a minute or more never looks stuck.
+      const now = $('a-now');
+      now.hidden = false;
+      now.textContent = 'Starting...';
+      let curTitle = '';
+      const onProgress = (e) => {
+        const p = e && e.payload;
+        const a = p && p.at;
+        if (!a) return;
+        if (p.kind === 'step') {
+          curTitle = a.title;
+          now.textContent = 'Now: ' + a.title + ' (step ' + a.n + ' of ' + a.of + ')...';
+        } else if (p.kind === 'did') {
+          const li = document.createElement('li');
+          li.className = a.ok ? 'ok' : 'bad';
+          li.textContent = (a.ok ? 'Done: ' : 'Not done: ') + a.what;
+          ol.append(li);
+        } else if (p.kind === 'tick') {
+          now.textContent = 'Now: ' + curTitle + ', ' + a.secs + ' seconds so far.';
+        }
+      };
+      const L = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+      const stop = L ? await L('setup-progress', onProgress).catch(() => null) : null;
       try {
         const r = await invoke('setup_run', { job, code });
+        ol.replaceChildren();
         r.did.forEach((d, i) => {
           const li = document.createElement('li');
           li.className = d.ok ? 'ok' : 'bad';
@@ -625,8 +650,10 @@
         $('error').textContent = String(err);
         $('error').hidden = false;
       } finally {
+        if (stop) stop();
+        now.hidden = true;
         btn.disabled = false;
-        btn.textContent = 'Set it up';
+        btn.textContent = 'Set up my project';
       }
     });
   }

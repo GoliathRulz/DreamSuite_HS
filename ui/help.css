@@ -481,6 +481,7 @@ blockquote cite {
 }
 .showme-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin: -4px 0 12px;
@@ -500,4 +501,66 @@ blockquote cite {
 .showme:hover,
 .showme:focus-visible {
   background: rgba(143, 240, 228, 0.12);
+}
+.readme {
+  display: inline-flex;
+  gap: 8px;
+}
+.showme-row .showme {
+  line-height: 1.2;
+  box-sizing: border-box;
+  height: 36px;
+}
+button.showme {
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+::highlight(ds-read) {
+  background-color: rgba(255, 214, 102, 0.35);
+  color: inherit;
+}
+.reading {
+  outline: 2px solid rgba(255, 214, 102, 0.7);
+  outline-offset: 2px;
+}
+details.more {
+  margin: 6px 0 14px;
+}
+details.more > summary {
+  cursor: pointer;
+  color: #8ff0e4;
+  font-weight: 600;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+details.more > summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  margin-right: 8px;
+  border-left: 6px solid currentColor;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+details.more[open] > summary::before {
+  transform: rotate(90deg);
+}
+details.more > summary:focus-visible {
+  outline: 2px solid #8ff0e4;
+  outline-offset: 2px;
+}
+@media print {
+  .showme-row {
+    display: none;
+  }
+}
+.doc p.gist {
+  font-weight: 600;
+}
+.readme .showme {
+  margin: 0;
 }

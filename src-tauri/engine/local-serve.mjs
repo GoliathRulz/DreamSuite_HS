@@ -216,15 +216,21 @@ function set() {
   if (how === 'node') {
     const f = path.join(target, 'serve.mjs');
     const old = read(f);
-    if (old != null && !old.startsWith(MARK))
-      return { ok: false, why: 'The project already has its own serve.mjs; DreamSuite does not change it.' };
-    fs.writeFileSync(f, SERVER(root, port));
-    did.push(
-      'wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')',
-    );
-    const s = writeScript(pkgFile, pkg, 'node serve.mjs', did);
-    if (!s.ok) return s;
-    start = 'npm run ' + s.script;
+    if (old != null && !old.startsWith(MARK)) {
+      // the project's own server is kept as it is; the setting just points at it
+      const scripts = (pkg && pkg.scripts) || {};
+      const own = Object.keys(scripts).find((k) => /\bserve\.mjs\b/.test(String(scripts[k])));
+      did.push('kept your own serve.mjs as it is (it decides its own port; check it uses ' + port + ')');
+      start = own ? 'npm run ' + own : 'node serve.mjs';
+    } else {
+      fs.writeFileSync(f, SERVER(root, port));
+      did.push(
+        'wrote serve.mjs (serves ' + (root === '.' ? 'the project folder' : root + '/') + ' on 127.0.0.1:' + port + ')',
+      );
+      const s = writeScript(pkgFile, pkg, 'node serve.mjs', did);
+      if (!s.ok) return s;
+      start = 'npm run ' + s.script;
+    }
   } else if (how === 'dev') {
     const fw = framework(pkg || {});
     if (!fw)

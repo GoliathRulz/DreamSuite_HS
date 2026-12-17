@@ -104,6 +104,16 @@ const SHOTS = [
     },
   },
   { name: 'runs', view: 'runs' },
+  {
+    name: 'badges',
+    view: 'sec',
+    part: '.badges-wrap',
+    run: () => document.querySelector('.badges-wrap').scrollIntoView({ block: 'start' }),
+  },
+  { name: 'security', view: 'sec' },
+  { name: 'tech', view: 'tech' },
+  { name: 's508', view: 's508' },
+  { name: 'suites', view: 'suites' },
   { name: 'line', view: 'line' },
   { name: 'team', view: 'team' },
   { name: 'reactor', view: 'reactor' },
@@ -445,7 +455,7 @@ async function main() {
       await page.evaluate(() => {
         const g = document.getElementById('guide');
         if (g) g.classList.add('quiet');
-        document.querySelectorAll('.botvisit').forEach((b) => b.remove());
+        document.querySelectorAll('.botvisit, #walkoffer').forEach((b) => b.remove());
       });
       const png = path.join(tmp, s.name + '.png');
       const part = s.part && (await page.$(s.part));

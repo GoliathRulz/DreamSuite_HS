@@ -23,6 +23,10 @@ Before the first release the owner makes the key once on their own computer ([DE
 (`npx @tauri-apps/cli signer generate -w <path>/dream-street.key`), adds `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as Actions secrets, and puts the public key in `src-tauri/tauri.conf.json`
 (`plugins.updater.pubkey`). The workflow stops until all three are there.
+DreamSuite's signing key card does all of this in one step, and also makes a post-quantum key (ML-DSA-65):
+`RELEASE_PQ_SIGNING_KEY` as a secret and `keys/release-mldsa65.pub.pem` to commit. With both, each release also
+carries `<installer>.mldsa`, checked against that file before it is published; with one and not the other, the release
+stops.
 
 A release of the web game is the files themselves: anyone with the repository runs `npm run serve` to play it. Publishing it on a web
 host is a later step, decided with the owner.

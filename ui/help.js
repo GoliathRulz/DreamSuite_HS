@@ -35,6 +35,7 @@
     const s = document.getElementById(entry.ref || entry.id);
     if (!s) return;
     if (lit) lit.classList.remove('hit');
+    if (window.HelpFolds) window.HelpFolds.open(s);
     s.classList.add('hit');
     lit = s;
     s.scrollIntoView({

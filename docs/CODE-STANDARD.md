@@ -84,6 +84,11 @@ The release build refuses to publish without it (`node tools/check-briefing.mjs 
 release's GitHub page and the app's Mission Briefing screen both show it. After the release, the next change renames
 `next.md` to `v<version>.md` so the history stays in the repository and in the app.
 
+Before the release build, the kit in `kit/` must be the one Shadows of the Corn has merged:
+`node tools/check-kit-source.mjs --sotc <Shadows_of_the_Corn checkout>` fetches SOTC's main and fails unless the kit's
+commit is on it and every kit file matches main's byte for byte (Amazing3D's part comes from its own pinned repository).
+A kit taken from a branch that has not landed is for testing only, never for a release.
+
 ## 11. How it is held
 
 `npm test` runs `npm run lint` (Prettier, ESLint, rustfmt and clippy) and then `node tools/check-code-docs.mjs`, which

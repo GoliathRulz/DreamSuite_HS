@@ -44,7 +44,13 @@ export default [
   },
   {
     // The page tests hand functions to the browser (page.evaluate), which run there with its globals.
-    files: ['tools/*-test.mjs', 'tools/help-shots.mjs', 'tools/samantha-voice.mjs', 'web/test/**/*.mjs'],
+    files: [
+      'tools/*-test.mjs',
+      'tools/help-shots.mjs',
+      'tools/help-shape.mjs',
+      'tools/samantha-voice.mjs',
+      'web/test/**/*.mjs',
+    ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];

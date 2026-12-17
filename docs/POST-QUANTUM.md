@@ -30,9 +30,28 @@ could break, what DreamSuite does about each one, and what has been tested. It i
 | Web chat and client fields (sealbox.mjs) | Keeps text private in the database | AES-256-GCM | Grover only | No change needed. |
 | Web sessions and codes (auth.mjs) | Signs people in | Random tokens, SHA-256 | Grover only | No change needed. |
 | 2FA Auth Codes (totp.rs) | Second factor | HMAC-SHA1 (RFC 6238) | Grover only on a 30-second code | No change needed; it is what authenticator apps read. |
-| App updates (Tauri updater) | Proves an update is ours | minisign Ed25519 | Yes (a forged update) | **Not yet hybrid.** Tauri's updater checks one minisign signature. A second, ML-DSA signature needs a new owner key; this is planned and not in 1.9. |
+| App updates (Tauri updater) | Proves an update is ours | minisign Ed25519, plus ML-DSA-65 on each release | Yes (a forged update) | **Second signature shipping.** Every release's installer carries `<installer>.mldsa`, an ML-DSA-65 (FIPS 204) signature made in the release run with the owner's key (GitHub environment `release-signing`) and checked there against the public key the app carries (`src-tauri/keys/release-mldsa65.pub.pem`) before anything is published. Tauri's updater still checks only the minisign signature; the app's own check of the second one comes one release after the key first ships. |
 | Mission release keys (signkey.rs) | Signs a Mission's public releases | minisign Ed25519, sent to GitHub sealed with libsodium (X25519) | Yes | Not changed: GitHub's secrets API requires the libsodium sealed box, and the Tauri updater requires minisign. |
 | Data connections (dataconn.rs) | Talks to Databricks or Snowflake | TLS 1.3 as above | As above | Hybrid offered; whether those services accept it is theirs. |
+
+## A Mission's encryption level
+
+Each Mission picks a level on Security > Post-quantum, from the kit's `crypto/` part (its `LEVELS.md` says what each
+asks, with sources):
+
+- **Post-quantum** (the default): TLS 1.3 with the hybrid key exchange X25519MLKEM768 offered.
+- **Modern**: TLS 1.3; post-quantum when the platform offers it.
+- **Compatible**: TLS 1.2 or 1.3, only AEAD ciphers with forward secrecy.
+
+Every level sits above a floor nobody can go below: no unencrypted links to other machines, nothing older than TLS 1.2,
+no RC4, DES, 3DES or NULL suites, no MD5 or SHA-1 for signatures, passwords or keys, and certificate checks always on.
+A part of the Mission that cannot reach its level (an old database, a partner's server) gets a step-down of its own in
+`crypto.config.json`, with the reason written down. A level is applied with **Apply this level**; a lower one first says
+what it gives up and takes the 2FA Auth Code, and each change is written to the security record (Security, Agent keys).
+A level the kit does not know shows as an error, never as Post-quantum. Applying a level adds the `check:crypto` suite, which reads the
+Mission's code and settings (it runs nothing and connects nowhere). **Check my server** opens TLS handshakes to the
+host typed and says which versions it takes, whether it offers X25519MLKEM768 and who issued the certificate, so a
+company proxy that inspects traffic shows itself.
 
 ## What was tested
 
@@ -54,5 +73,5 @@ could break, what DreamSuite does about each one, and what has been tested. It i
 
 ## Works with
 
-src-tauri/src/pqtls.rs, src-tauri/src/link.rs, src-tauri/src/commands/pq.rs, ui/pq.js, web/server/lib/link.mjs,
+src-tauri/src/pqtls.rs, src-tauri/src/link.rs, src-tauri/src/commands/pq.rs, src-tauri/src/commands/crypto.rs, ui/pq.js, web/server/lib/link.mjs,
 docs/THREAT-MODEL.md.

@@ -777,8 +777,19 @@ mod tests {
                     .ok()
                     .and_then(|t| t.rsplit_once(") ").map(|(_, r)| r.chars().next().unwrap_or('?')))
             };
-            // A process busy in the kernel ('D') stops as soon as it comes back; on a busy disk that can take a few
-            // seconds, so this waits up to ten.
+            // A process busy in the kernel ('D') stops as soon as it comes back; on a busy disk that can take a while.
+            // So this waits up to ten seconds for 'T', and a process still in 'D' then must hold the guard's SIGSTOP
+            // waiting (signal 19, bit 0x40000 of SigPnd or ShdPnd in /proc/<pid>/status): sent, and taken on return.
+            let stop_waiting = |pid: u32| {
+                std::fs::read_to_string(format!("/proc/{pid}/status"))
+                    .map(|t| {
+                        t.lines()
+                            .filter(|l| l.starts_with("SigPnd:") || l.starts_with("ShdPnd:"))
+                            .filter_map(|l| u64::from_str_radix(l.split_whitespace().nth(1).unwrap_or("0"), 16).ok())
+                            .any(|m| m & 0x40000 != 0)
+                    })
+                    .unwrap_or(false)
+            };
             let mut seen = None;
             for _ in 0..200 {
                 seen = state(child.id());
@@ -787,7 +798,8 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
-            assert_eq!(seen, Some('T'), "the job is really stopped");
+            let stopped = seen == Some('T') || (seen == Some('D') && stop_waiting(child.id()));
+            assert!(stopped, "the job is really stopped (state {seen:?})");
         }
         let before = t.ran(started);
         std::thread::sleep(Duration::from_millis(400));

@@ -1,0 +1,6 @@
+{
+  "about": "Public keys whose hybrid signatures (Ed25519 + ML-DSA-65, harness/bin/hybrid-sig.mjs) this project trusts. Public keys are not secrets. use: runner (signed precheck runs counted by green-receipt.mjs --trusted) and/or release (manifests checked by hybrid-sig.mjs verify-manifest). Make a key with: node harness/bin/hybrid-sig.mjs keygen --out <file outside the repository>.",
+  "keys": [
+    { "kid": "<16 hex from keygen>", "public": "hsp1_<from keygen>", "owner": "<who holds the private key, and on which machine>", "added": "YYYY-MM-DD", "use": ["runner"] }
+  ]
+}

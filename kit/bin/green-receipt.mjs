@@ -12,6 +12,7 @@
 //   ... --accepted docs/environment-reds.json                  owner-accepted environment reds (see below)
 //   ... --flaky flaky.json                                     suites flaky on the gate: each needs a pass under --stress
 //   ... --stress-how "<command>"                               the command a red line names for that stress pass
+//   ... --trusted harness/keys/trusted.json                    runner keys whose signed runs count (S-21; see below)
 //   ... --json                                                 the verdict as JSON (exit code unchanged)
 //
 // A RECEIPT is the newest finished precheck run on the exact git tree being labelled or pushed, made from a clean
@@ -26,6 +27,11 @@
 // Folding a pull request in, merging the default branch in, or any commit after the pass changes the tree, so the
 // receipt is stale by construction: the preflight runs again on the new head.
 //
+// SIGNED RUNS (S-21). With a trusted keys file that lists at least one runner key, a run counts only when it carries a
+// hybrid signature (Ed25519 + ML-DSA-65, harness/bin/hybrid-sig.mjs) by one of those keys that still verifies: an
+// edited runs.jsonl line, or a line written by hand, is left out and said. With no such file, or an empty one, runs
+// count as before, so a project turns this on by listing its runner's key.
+//
 // THE ACCEPTED FILE: { "entries": [ { "suite", "place", "why", "owner", "accepted", "gateGreen", "expires" } ] }.
 // An entry counts only with all seven filled and expires (YYYY-MM-DD) today or later. Nothing else loosens a receipt,
 // and a new or renewed entry is a gate loosening: it needs the owner's go-ahead and a second reviewer (P-29).
@@ -33,6 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { verifyRecord, readTrusted, RUN_CTX } from './hybrid-sig.mjs';
 
 const git = (root, ...a) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (err) { return ''; } };
 
@@ -70,13 +77,23 @@ export function acceptedFor(doc, place, today) {
 }
 
 /**
- * The verdict for one tree. opts: { runs, tree, mergeBase, place, accepted (doc), flaky ([suite]), stressHow, today, clean }.
+ * The verdict for one tree. opts: { runs, tree, mergeBase, place, accepted (doc), flaky ([suite]), stressHow, today, clean,
+ * trusted ([parsed runner key]) }.
  * Returns { green, run, reds: [line], notes: [line] }.
  */
 export function judgeReceipt(opts) {
   const o = opts || {};
   const reds = [], notes = [];
-  const runs = o.runs || [];
+  let runs = o.runs || [];
+  const refused = [];
+  if (o.trusted && o.trusted.length) {
+    runs = runs.filter((r) => {
+      const v = verifyRecord(r, RUN_CTX, o.trusted);
+      if (!v.ok && r.git && r.git.tree === o.tree) refused.push('run ' + r.ref + ' left out: ' + v.why);
+      return v.ok;
+    });
+    for (const line of refused) notes.push(line);
+  }
   if (o.clean === false) reds.push('the working tree has uncommitted changes: commit them, then run the preflight on that commit (a receipt is for a commit, not a working tree)');
   const onTree = runs.filter((r) => r.git && r.git.tree === o.tree && !r.git.dirty && r.result !== 'running');
   // The receipt is the newest preflight on the tree; a run of named suites (a focused check, or a --stress run of the
@@ -86,7 +103,8 @@ export function judgeReceipt(opts) {
   if (!run) {
     const last = runs.length ? runs[runs.length - 1] : null;
     const going = runs.some((r) => r.git && r.git.tree === o.tree && r.result === 'running');
-    reds.push(going ? 'the preflight on this tree is still running: wait for it to finish (a label on a running pass is no receipt)'
+    if (refused.length) reds.push('no run on this tree is signed by a trusted runner key (' + refused.length + ' left out, see the notes): run the preflight on the runner that holds the key (HARNESS_SIGNING_KEY)');
+    else reds.push(going ? 'the preflight on this tree is still running: wait for it to finish (a label on a running pass is no receipt)'
       : 'no finished preflight on this tree (' + String(o.tree).slice(0, 9) + ')' + (last ? '; the newest run was on commit ' + String(last.git.commit || '').slice(0, 9) + (last.git.dirty ? ' with uncommitted changes' : '') + ', so something was committed, folded or merged after it' : '') + ': run the preflight on this head');
     return { green: false, run: null, reds, notes };
   }
@@ -139,7 +157,7 @@ export function sayReceipt(v, tree) {
 }
 
 function args(argv) {
-  const o = { commit: null, runs: null, base: null, accepted: null, flaky: null, stressHow: null, json: false, root: process.cwd() };
+  const o = { commit: null, runs: null, base: null, accepted: null, flaky: null, stressHow: null, trusted: null, json: false, root: process.cwd() };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--commit') o.commit = argv[++i];
@@ -148,6 +166,7 @@ function args(argv) {
     else if (a === '--accepted') o.accepted = argv[++i];
     else if (a === '--flaky') o.flaky = argv[++i];
     else if (a === '--stress-how') o.stressHow = argv[++i];
+    else if (a === '--trusted') o.trusted = argv[++i];
     else if (a === '--root') o.root = path.resolve(argv[++i]);
     else if (a === '--json') o.json = true;
     else { console.error('green-receipt: unknown argument ' + a); process.exit(2); }
@@ -170,7 +189,9 @@ export function main(argv) {
   const flakyDoc = readJson(o.flaky);
   const flaky = Array.isArray(flakyDoc) ? flakyDoc : (flakyDoc && flakyDoc.suites) || [];
   const clean = o.commit ? true : !git(root, 'status', '--porcelain', '--untracked-files=normal');
-  const v = judgeReceipt({ runs: readRuns(text), tree, mergeBase: git(root, 'merge-base', rev, base), accepted, flaky, clean, stressHow: o.stressHow });
+  let trusted = [];
+  if (o.trusted) { try { trusted = readTrusted(path.resolve(root, o.trusted), 'runner'); } catch (err) { console.error('green-receipt: ' + String(err.message)); return 2; } }
+  const v = judgeReceipt({ runs: readRuns(text), tree, mergeBase: git(root, 'merge-base', rev, base), accepted, flaky, clean, stressHow: o.stressHow, trusted });
   if (o.json) console.log(JSON.stringify({ green: v.green, tree, run: v.run && v.run.ref, reds: v.reds, notes: v.notes }));
   else console.log(sayReceipt(v, tree));
   return v.green ? 0 : 1;

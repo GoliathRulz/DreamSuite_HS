@@ -563,7 +563,7 @@ mod tests {
         let r = parse(&text);
         assert_eq!(r.areas.len(), 6, "W P T S D R");
         let n: usize = r.areas.iter().map(|a| a.rules.len()).sum();
-        assert_eq!(n, 160);
+        assert_eq!(n, 162);
         assert!(
             r.areas[0]
                 .rules

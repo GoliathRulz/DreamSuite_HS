@@ -60,6 +60,7 @@ use dreamsuite_core::vault;
 /// The window commands, one file per area; each uses this file's shared helpers and states through `use crate::*`.
 mod commands {
     pub mod admin_team;
+    pub mod crypto;
     pub mod data;
     pub mod devices;
     pub mod keys_and_views;
@@ -73,6 +74,7 @@ mod commands {
     pub mod voice_comms;
 }
 use commands::admin_team::*;
+use commands::crypto::*;
 use commands::data::*;
 use commands::devices::*;
 use commands::keys_and_views::*;
@@ -984,6 +986,10 @@ pub fn run() {
             s508_switch,
             s508_tick,
             s508_badge,
+            crypto_state,
+            crypto_set,
+            crypto_scan,
+            crypto_server,
             playtest_view,
             playtest_run,
             playtest_shot,

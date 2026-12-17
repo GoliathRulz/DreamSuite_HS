@@ -448,6 +448,7 @@ pub(crate) struct SigningStatus {
     offered: bool,
     public: Option<String>,
     pubkey: Option<String>,
+    pq_pubkey: Option<String>,
     key_name: String,
     pass_name: String,
     note: String,
@@ -461,6 +462,15 @@ pub(crate) fn signing_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String
     )
 }
 
+/// Where the post-quantum public key is kept in the Mission, to be committed: the release run checks each signature
+/// against it before publishing.
+pub(crate) fn signing_pq_pub_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    under_no_link(
+        &workspace::Workspace::open(&chosen_root(app)?)?.project()?,
+        &["keys", "release-mldsa65.pub.pem"],
+    )
+}
+
 /// Whether the boarded Mission can have a signing key made (only one headed for a public repository) and its public
 /// key if one was made. No argument; read only.
 #[tauri::command]
@@ -471,19 +481,27 @@ pub(crate) fn signing_key_status(app: tauri::AppHandle) -> Result<SigningStatus,
         .and_then(|f| std::fs::read_to_string(f).ok())
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty() && t.len() < 4096);
+    let pq_pubkey = signing_pq_pub_file(&app)
+        .ok()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .filter(|t| t.starts_with("-----BEGIN PUBLIC KEY-----") && t.len() < 8192);
     Ok(SigningStatus {
         offered: p.offered,
         public: p.public,
         pubkey,
+        pq_pubkey,
         key_name: signkey::KEY_NAME.into(),
         pass_name: signkey::PASS_NAME.into(),
         note: if p.offered { String::new() } else { p.note },
     })
 }
 
-/// Makes a signing key for the Mission's public repository and puts it there as two GitHub Actions secrets, sealed to
-/// the repository's own key, after a fresh 2FA Auth Code. Refuses to replace a secret that already exists. Keeps a copy
-/// in the vault and the public key in the Mission's .harness/signing-key.pub.
+/// Makes a signing key for the Mission's public repository and puts it there as GitHub Actions secrets, sealed to the
+/// repository's own key, after a fresh 2FA Auth Code: the updater's Ed25519 key and its password, and the post-quantum
+/// ML-DSA-65 key (RELEASE_PQ_SIGNING_KEY) for a second signature on each release. Never replaces a secret that already
+/// exists: a Mission with a working key gets only the post-quantum one added. Each new key goes to the vault and the
+/// Mission first (the Ed25519 public key in .harness/signing-key.pub, the ML-DSA one in keys/release-mldsa65.pub.pem,
+/// to commit), then to GitHub, so a try that fails halfway finishes with the same keys when pressed again.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // a window command: each state it reads is an argument
 pub(crate) async fn signing_key_make(
@@ -502,7 +520,6 @@ pub(crate) async fn signing_key_make(
     if !signkey::name_ok(&key_name) || !signkey::name_ok(&pass_name) || key_name == pass_name {
         return Err("Secret names are capitals, digits and _ (up to 60, not starting with GITHUB_ or a digit), and the two must differ.".into());
     }
-    signkey::pass_ok(&password, &again)?;
     let st = publish_status(app.clone())?;
     let public = st.public.filter(|_| st.offered).ok_or(
         "Only a Mission headed for a public repository gets a signing key: its repository name ends in _private.",
@@ -521,7 +538,13 @@ pub(crate) async fn signing_key_make(
         ));
     }
     let perm = "Your GITHUB_TOKEN cannot manage this repository's secrets. Press Open token settings, edit the token, add the public repository under Repository access, set Repository permissions, Secrets, to Read and write, save, then try again.";
-    for n in [&key_name, &pass_name] {
+    let pq_name = signkey::PQ_KEY_NAME.to_string();
+    if key_name == pq_name || pass_name == pq_name {
+        return Err(format!("{pq_name} is kept for the post-quantum key: pick other names."));
+    }
+    let names = [key_name.clone(), pass_name.clone(), pq_name.clone()];
+    let mut on_github = [false; 3];
+    for (i, n) in names.iter().enumerate() {
         let (st, _) = runner_api(
             &app,
             reqwest::Method::GET,
@@ -529,13 +552,16 @@ pub(crate) async fn signing_key_make(
             None,
         )
         .await?;
-        match st {
-            404 => {}
-            200 => return Err(format!("{public} already has a secret named {n}: nothing was changed, so a working key is never replaced. To make a new key, delete that secret first (press Open the secrets page) or pick other names.")),
+        on_github[i] = match st {
+            404 => false,
+            200 => true,
             401 | 403 => return Err(perm.into()),
             _ => return Err(format!("GitHub answered {st} for the secret {n}; nothing was changed.")),
-        }
+        };
     }
+    let pending_file = data_dir(&app)?.join(signkey::PENDING_FILE);
+    let resume = signkey::pending_read(&pending_file).filter(|p| p.matches(&public, &names));
+    let plan = signkey::plan(on_github, resume.is_some()).map_err(|e| e.replace("{public}", &public))?;
     let (sk, k) = runner_api(
         &app,
         reqwest::Method::GET,
@@ -553,13 +579,42 @@ pub(crate) async fn signing_key_make(
     if sk != 200 || key_id.is_empty() || repo_key.is_empty() {
         return Err(format!("GitHub did not give the repository's secrets key ({sk})."));
     }
-    // The key's password hardening takes a moment: off the async threads.
-    let pw = password.clone();
-    let pair = tauri::async_runtime::spawn_blocking(move || signkey::generate(&pw))
-        .await
-        .map_err(|e| format!("the key maker stopped: {e}"))??;
-    for (n, val) in [(&key_name, pair.private.as_bytes()), (&pass_name, password.as_bytes())] {
-        let body = serde_json::json!({ "encrypted_value": signkey::seal(&repo_key, val)?, "key_id": key_id });
+    // Fresh keys go to the vault and the Mission first, then a note that the upload is under way: if GitHub fails
+    // halfway, pressing the button again sends the same keys instead of making new ones.
+    if plan.make_ed {
+        signkey::pass_ok(&password, &again)?;
+        let pw = password.clone();
+        let pair = tauri::async_runtime::spawn_blocking(move || signkey::generate(&pw))
+            .await
+            .map_err(|e| format!("the key maker stopped: {e}"))??;
+        let made = [
+            (key_name.as_str(), pair.private.as_str()),
+            (pass_name.as_str(), password.as_str()),
+        ];
+        keep_in_vault(&app, &made)?;
+        signkey::write_pub(&signing_pub_file(&app)?, &format!("{}\n", pair.public), "public key")?;
+    }
+    if plan.make_pq {
+        let pq = tauri::async_runtime::spawn_blocking(signkey::generate_pq)
+            .await
+            .map_err(|e| format!("the key maker stopped: {e}"))??;
+        keep_in_vault(&app, &[(&pq_name, &pq.private_pem)])?;
+        signkey::write_pub(&signing_pq_pub_file(&app)?, &pq.public_pem, "post-quantum public key")?;
+    }
+    signkey::pending_write(&pending_file, &public, &names)?;
+    let mut sent = Vec::new();
+    for (i, n) in names.iter().enumerate() {
+        if on_github[i] {
+            continue;
+        }
+        let val = app
+            .state::<VaultState>()
+            .lock()
+            .map_err(|_| "the vault is busy".to_string())?
+            .with_key(n, |v| zeroize::Zeroizing::new(v.to_string()))
+            .ok_or("Open the vault first: the key is kept there before it goes to GitHub.")?;
+        let body =
+            serde_json::json!({ "encrypted_value": signkey::seal(&repo_key, val.as_bytes())?, "key_id": key_id });
         let (st, _) = runner_api(
             &app,
             reqwest::Method::PUT,
@@ -571,41 +626,32 @@ pub(crate) async fn signing_key_make(
             return Err(perm.into());
         }
         if st != 201 && st != 204 {
-            return Err(format!("GitHub answered {st} when adding {n}. Check the secrets page: if only one secret is there, delete it and try again."));
+            return Err(format!("GitHub answered {st} when adding {n}. Nothing is lost: your vault keeps the keys. Press the button again to finish sending the same keys."));
         }
+        sent.push(n.clone());
     }
-    // A copy in the vault (encrypted there too), so the key is never only on GitHub, where it cannot be read back.
-    let (kn, pn, sk_copy, pw_copy) = (
-        key_name.clone(),
-        pass_name.clone(),
-        pair.private.clone(),
-        password.clone(),
-    );
-    let kept = app
-        .state::<VaultState>()
-        .lock()
-        .map_err(|_| "the vault is busy".to_string())
-        .and_then(|mut v| {
-            v.put_made(&kn, &sk_copy)?;
-            v.put_made(&pn, &pw_copy)
-        });
-    let f = signing_pub_file(&app)?;
-    if let Some(d) = f.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    std::fs::write(&f, format!("{}\n", pair.public))
-        .map_err(|e| format!("the public key could not be saved in the Mission: {e}"))?;
+    let _ = std::fs::remove_file(&pending_file);
+    let list = sent.join(", ");
     key_log(
         &app,
         "the owner",
         "signing_key",
         "done",
-        &format!("{key_name} and {pass_name} added to {public}"),
+        &format!("{list} added to {public}"),
     );
-    Ok(match kept {
-        Ok(()) => format!("Done. {public} has {key_name} and {pass_name}, and your vault keeps a copy of both."),
-        Err(e) => format!("Done on GitHub: {public} has {key_name} and {pass_name}. The vault copy was not kept ({e}): make a vault backup's recovery sheet before you rely on it."),
-    })
+    Ok(format!("Done. {public} now has {list}, and your vault keeps a copy of each. Commit keys/release-mldsa65.pub.pem: each release is checked against it."))
+}
+
+/// Keeps freshly made keys in the vault before anything goes to GitHub, so a key is never only on GitHub, where it
+/// cannot be read back.
+fn keep_in_vault(app: &tauri::AppHandle, items: &[(&str, &str)]) -> Result<(), String> {
+    let state = app.state::<VaultState>();
+    let mut v = state.lock().map_err(|_| "the vault is busy".to_string())?;
+    for (n, val) in items {
+        v.put_made(n, val)
+            .map_err(|e| format!("The key could not be kept in your vault ({e}); nothing went to GitHub."))?;
+    }
+    Ok(())
 }
 
 /// What the PC runner looks like now (Settings).
@@ -1143,8 +1189,9 @@ pub(crate) async fn updates_check(
     let have = installed_versions(&app);
     let deferred = place::read(&settings_file(&app)?).deferred;
     let items = with_tools(updates::check(&have, &deferred).await?).await;
-    *last.lock().map_err(|_| "update state is broken")? = items.clone();
-    Ok(items)
+    let mut l = last.lock().map_err(|_| "update state is broken")?;
+    *l = updates::merge(&l, items);
+    Ok(l.clone())
 }
 
 /// Adds the watched technologies (techwatch.rs: bundled Node.js, Rust and Cargo) to the update items, and marks the app
@@ -1217,10 +1264,28 @@ pub(crate) async fn install_content(app: &tauri::AppHandle, id: &str) -> Result<
             let have = installed_versions(app);
             let deferred = settings_file(app).map(|f| place::read(&f).deferred).unwrap_or_default();
             let items = with_tools(updates::check(&have, &deferred).await?).await;
-            if let Ok(mut l) = last.lock() {
-                *l = items;
+            let now = match last.lock() {
+                Ok(mut l) => {
+                    *l = updates::merge(&l, items);
+                    l.iter().find(|i| i.id == id).cloned()
+                }
+                Err(_) => None,
+            };
+            match seen(last.inner(), &id) {
+                Ok(found) => found,
+                // Nothing newer: it was installed meanwhile (the self-patch or the update before setup). Not a failure.
+                Err(_) => {
+                    return match now {
+                        Some(i) if i.error.is_some() && i.latest.is_none() => Err(format!(
+                            "Could not check for updates: {}. Try again in a few minutes.",
+                            i.error.unwrap_or_default()
+                        )),
+                        // The card shows it as installed: its version, then "Update complete".
+                        Some(i) => Ok(i.installed.unwrap_or_else(|| "(newest)".into())),
+                        None => Err("Could not check for updates. Try again in a few minutes.".into()),
+                    };
+                }
             }
-            seen(last.inner(), &id).map_err(|_| "Already up to date: nothing newer to install.".to_string())?
         }
     };
     if updates::UPDATE_PUBKEY.is_empty() {

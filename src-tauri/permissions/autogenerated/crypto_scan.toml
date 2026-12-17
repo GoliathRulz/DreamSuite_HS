@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-crypto-scan"
+description = "Enables the crypto_scan command without any pre-configured scope."
+commands.allow = ["crypto_scan"]
+
+[[permission]]
+identifier = "deny-crypto-scan"
+description = "Denies the crypto_scan command without any pre-configured scope."
+commands.deny = ["crypto_scan"]

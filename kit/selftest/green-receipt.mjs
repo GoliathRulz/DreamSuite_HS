@@ -2,6 +2,7 @@
 // (a label on a running pass, a single red read as a pass, an environment red waved through, a fold after the pass, a
 // focused run passed off as a preflight, a flaky suite never tried under load). Pure: no git, no files.
 import { judgeReceipt, acceptedFor, sayReceipt } from '../bin/green-receipt.mjs';
+import { hasMlDsa, generateKeys, parsePublic, signRecord, RUN_CTX } from '../bin/hybrid-sig.mjs';
 
 const T = 'a'.repeat(40), MB = 'b'.repeat(40);
 const run = (over) => Object.assign({ kind: 'precheck', ref: 'r1', place: 'cloud', result: 'pass', started: '2026-12-07T10:00:00Z', why: 'the suites that read what changed',
@@ -48,6 +49,21 @@ export function greenReceiptSelftest(check) {
   check('receipt: a kept row in a plain run is no pass under load', !judgeReceipt({ ...base, flaky: ['check:a'], runs: [run({ suites: [{ s: 'check:a', r: 'kept' }] })] }).green);
   check('receipt: uncommitted changes are no receipt', !judgeReceipt({ ...base, clean: false, runs: [run()] }).green);
   check('receipt: sparse-checkout faults are RED', !judgeReceipt({ ...base, runs: [run({ result: 'fail', sparse: [{ s: 'check:a', n: 2 }] })] }).green);
+  // S-21: with trusted runner keys, only runs signed by one of them (Ed25519 + ML-DSA-65, both verifying) count
+  check('receipt: this Node signs with ML-DSA (S-21 needs Node 24.8 or later)', hasMlDsa(), 'Node ' + process.version);
+  if (hasMlDsa()) {
+    const mine = generateKeys(), other = generateKeys();
+    const trusted = [parsePublic(mine.publicText)];
+    const signedOk = signRecord(run(), RUN_CTX, mine.privateText);
+    check('receipt: a run signed by a trusted runner key is GREEN', judgeReceipt({ ...base, trusted, runs: [signedOk] }).green);
+    const unsigned = judgeReceipt({ ...base, trusted, runs: [run()] });
+    check('receipt: with trusted keys, an unsigned run (a line written by hand) is RED and said', !unsigned.green && /not signed/.test(unsigned.notes.join(' ')) && /no run on this tree is signed/.test(unsigned.reds[0]));
+    const edited = JSON.parse(JSON.stringify(signRecord(run({ result: 'fail', suites: [{ s: 'check:a', r: 'fail' }] }), RUN_CTX, mine.privateText)));
+    edited.result = 'pass'; edited.suites[0].r = 'pass';
+    check('receipt: a signed red run edited into a pass does not verify and is RED', !judgeReceipt({ ...base, trusted, runs: [edited] }).green);
+    check('receipt: a run signed by a key that is not trusted here is RED', !judgeReceipt({ ...base, trusted, runs: [signRecord(run(), RUN_CTX, other.privateText)] }).green);
+    check('receipt: with no trusted keys listed, an unsigned run counts as before', judgeReceipt({ ...base, trusted: [], runs: [run()] }).green);
+  }
   const text = sayReceipt(red, T);
   const lines = text.split('\n');
   check('receipt: the block starts and ends with the verdict, so it cannot be misread', /PREFLIGHT RECEIPT: RED/.test(lines[1]) && /^RED: do not label/.test(lines[lines.length - 2]));

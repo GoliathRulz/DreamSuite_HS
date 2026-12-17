@@ -344,18 +344,25 @@
       ringed = null;
     }
   }
+  // What runs once when the walk now playing ends, however it ends (its last stop, Stop or Esc).
+  let onEnd = null;
   // Ends a walk or a lesson.
   function stop() {
     hush();
     unring();
+    const end = onEnd;
+    onEnd = null;
     if (bar) {
       bar.remove();
       bar = null;
     }
+    if (end) end();
   }
-  // Plays a list of stops: each has words for her, an optional robot tip and an optional thing to ring.
-  function play(stops, title) {
+  // Plays a list of stops: each has words for her, an optional robot tip and an optional thing to ring; `end` runs
+  // once when it is over.
+  function play(stops, title, end) {
     stop();
+    onEnd = end || null;
     if (!stops.length) return;
     bar = el('div', 'walkbar');
     bar.setAttribute('role', 'dialog');
@@ -387,6 +394,7 @@
         return;
       }
       unring();
+      if (st.before) st.before();
       words.textContent = st.sam;
       if (st.bot) {
         tip.textContent = 'Robot: ' + st.bot;
@@ -411,10 +419,63 @@
     go();
     nextB.focus();
   }
-  // Walks the person through one page (ui/webtours.js).
+  // The key that remembers, in this browser, that the person has taken a page's walk.
+  const walkedKey = (id) => 'ds.web.walked.' + id;
+  // True when the person has taken this page's walk in this browser.
+  function walked(id) {
+    try {
+      return localStorage.getItem(walkedKey(id)) === '1';
+    } catch {
+      return false;
+    }
+  }
+  // Turns the page's big walk button into the small play button at the top right of its banner. Same id, same spoken
+  // name, a tooltip, and a size easy to tap.
+  function miniWalk() {
+    const b = document.getElementById('walk');
+    if (!b || b.classList.contains('walk--mini')) return b;
+    b.classList.add('walk--mini');
+    b.setAttribute('aria-label', 'Walk me through this page');
+    b.title = 'Walk me through this page again';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>';
+    const banner = b.closest('.banner');
+    if (banner) banner.classList.add('has-walk-mini');
+    return b;
+  }
+  // Walks the person through one page (ui/webtours.js). The last stop shows the small play button that runs it again;
+  // a walk stopped early shrinks the button too and says the same in words.
   function walk(id) {
     const t = TOURS[id];
-    if (t) play(t.stops, 'Samantha walks you through ' + t.title);
+    if (!t) return;
+    let finished = false;
+    const last = window.DS_WEB_TOUR_END;
+    const stops = t.stops.concat(
+      last && document.getElementById('walk')
+        ? [
+            {
+              sam: last.sam,
+              bot: last.bot,
+              spot: 'walk',
+              before: () => {
+                finished = true;
+                miniWalk();
+              },
+            },
+          ]
+        : [],
+    );
+    play(stops, 'Samantha walks you through ' + t.title, () => {
+      try {
+        localStorage.setItem(walkedKey(id), '1');
+      } catch {
+        /* the big button shows again next time */
+      }
+      const b = miniWalk();
+      if (!b) return;
+      if (!finished && last && window.Narrate) window.Narrate.announce(last.sam);
+      if (!finished && last) b.title = last.sam;
+      b.focus();
+    });
   }
   // Reads one help section's steps aloud, one at a time; a section with no steps is read whole.
   function lesson(entry) {
@@ -492,9 +553,20 @@
     if (t && window.Narrate) window.Narrate.where(t.title, t.stops[0] && t.stops[0].sam);
   }
   document.addEventListener('DOMContentLoaded', () => {
+    if (S && S.page && walked(S.page)) miniWalk();
     document.body.append(launch, panel);
     offer();
     where();
   });
-  window.WebSam = Object.freeze({ say, hush, walk, lesson, show, ask: askOpen, entries, IDS });
+  // Shows every page's big walk button again (the Account page's button), by forgetting which walks were taken here.
+  function walksAgain() {
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('ds.web.walked.'))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* nothing kept */
+    }
+  }
+  window.WebSam = Object.freeze({ say, hush, walk, lesson, show, ask: askOpen, entries, IDS, walksAgain });
 })();

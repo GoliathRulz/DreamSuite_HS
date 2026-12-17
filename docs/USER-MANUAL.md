@@ -21,6 +21,8 @@ Node is not needed: the app carries its own copy.
 
 ## 2. Installing
 
+> **In short:** Download the installer from the official release page, run it, and open DreamSuite from the Start menu. Until code signing is done, Windows may warn first.
+
 1. Open the build page you were given (a GitHub release page) and download the `.exe` installer from its Assets.
 2. Run it. Preview builds are not code signed yet, so Windows SmartScreen may say it "protected your PC": choose
     **More info**, check the publisher and file name, then **Run anyway**. Only do this for a file from the official
@@ -31,6 +33,8 @@ Node is not needed: the app carries its own copy.
 4. Open **DreamSuite Harness Studio** from the Start menu.
 
 ## 3. First start
+
+![The Setup screen, where first start leads](../ui/help/img/setup.webp)
 
 Before the app makes anything on your computer it asks three questions:
 
@@ -68,6 +72,9 @@ file is missing or changed, it stops and says which one; reinstall from the rele
 In short: the app updates itself first, then one popup with six steps; the app does the work and you do only the
 security parts. Until setup is done, only Home (its Updates card), Setup, Settings and Help show. The robot says what
 each step is and why. The list on the left shows which steps are done.
+
+![The Setup screen with each step and its state](../ui/help/img/setup.webp)
+
 
 - **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
   the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
@@ -152,6 +159,8 @@ same voice, still offline.
 
 ## 5. Search, filters and pages
 
+> **In short:** Ctrl K searches everything; Rules and Releases have their own filters; long lists come a page at a time.
+
 - **Search everything:** press **Ctrl K** anywhere and type. It finds sections, rules (id, title or wording) and kit
   releases (version or summary). Arrow keys move, Enter opens, Esc closes.
 - **Filters:** Rules and Releases have their own search box and filter buttons. Each button shows how many match; pick
@@ -197,8 +206,14 @@ may manage its secrets (**Open token settings**, edit the token, add the public 
 Repository permissions, Secrets: Read and write, save). Then a password of 12 or more characters, twice, and your 2FA
 Auth Code: **Make the key and add it to GitHub**. The app makes the key the same way as Tauri's own signer (minisign
 0.10.0, the version tauri-cli 2.13 locks), seals it to the repository's secrets key and adds `TAURI_SIGNING_PRIVATE_KEY`
-and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy of both in the vault. The private key is
-never on the clipboard or the screen, and a secret already there is never replaced. Then: **Copy the public key** for
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (or names you pick), and keeps a copy of both in the vault. It also makes a
+post-quantum key (ML-DSA-65, FIPS 204), proves it signs and checks before sending it, adds it as
+`RELEASE_PQ_SIGNING_KEY` with a vault copy, and writes its public half to `keys/release-mldsa65.pub.pem`: commit that
+file, and each release carries a second signature (`.mldsa`), checked against it before anything is published. The private key is
+never on the clipboard or the screen, and a secret already there is never replaced. A Mission whose key was made
+before the post-quantum one existed shows **Add the post-quantum key to GitHub** (no password needed): it adds only
+that key and leaves the working one alone. The keys go to the vault and the Mission first, then to GitHub, so if
+GitHub stops halfway, pressing the button again sends the same keys. Then: **Copy the public key** for
 your app's `tauri.conf.json` (`plugins.updater.pubkey`; the Mission keeps it in `.harness/signing-key.pub`), and make a
 backup on Data.
 
@@ -219,11 +234,11 @@ your line lately.
 
 ### Setup
 
-> **In short:** The app does most setup for you: type your 2FA Auth Code, press Set it up, and it lists each step's outcome.
+> **In short:** The app does most setup for you: type your 2FA Auth Code, press Set up my project, and it lists each step's outcome.
 
 The kit's setup steps, each **todo**, **done** or **later** (waits for an earlier step), with a progress bar. Steps to
 do come first and the done ones fold into one line. One **next action** button under the bar names what moves setup on
-(make or unlock the key vault, go to Set it up, or show how to do a step by hand); after the vault opens you come back
+(make or unlock the key vault, go to Set up my project, or show how to do a step by hand); after the vault opens you come back
 to setup with your answers kept. The answers are filled in for you (the mission's name, main, GitHub's machines, the
 proof on), so a fresh install asks only for the 2FA Auth Code. A workspace inside OneDrive gets a warning and a
 **Choose another folder** button (OneDrive syncs git's files as they change, which can cause sync conflicts). **Let the
@@ -235,8 +250,14 @@ the kit, names the project, switches on the Admin's tiles, records where checks 
 step has **Do it for me** or **Show me how**. The owner, AI roles and GitHub settings are still done by hand in this
 preview.
 
+Once every step has been done, setup stays done for that workspace: the setup screen and the setup wizard no longer
+open by themselves when you come back, even if a step later needs attention. A newer kit than the one in your project
+is shown as an update, not as setup left to do: its step gets an **Update the kit** button, which takes you to the
+answers and your 2FA Auth Code, and the studio stays open meanwhile. **Press Check again when you have done it** moves
+the list on after a step you did by hand.
+
 **How will you run it locally?** Under the steps, pick the web server for trying your project on this computer and
-a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is reachable from this computer only
+a port (1024 to 65535; 8080 to start), then press **Save local server**. Everything is reachable from this computer only
 (127.0.0.1), and the app never changes a web server you already have:
 
 - **Node.js (recommended):** the app writes `serve.mjs` into your project, a small static server for your built site
@@ -251,7 +272,7 @@ a port (1024 to 65535; 8080 to start), then press **Set it up**. Everything is r
   in `nginx.conf`; you add it and restart the server yourself.
 
 If your `package.json` already has its own `serve` script, the app uses `serve:local` and leaves yours alone; if your
-project already has its own `serve.mjs`, it stops and says so. The choice is kept in `.harness-local/local.json`.
+project already has its own `serve.mjs`, the app keeps it as it is and only remembers how to start it. The choice is kept in `.harness-local/local.json`.
 
 ![Setup](../ui/help/img/setup.webp)
 
@@ -327,7 +348,7 @@ In short line and number tiles, then a filter row and a list 20 to a page; press
 go-ahead, with its history. **Channels** lists your requirements channels: your words, the contract the AI drafted,
 its status and its pull requests. **Reactor** lists every row of the mission's decision tables (`harness/reactor.json`),
 what each asks (Step, Ask, Read or Refuse), the rule it carries out, its driving statements and any shape problem. The
-tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set it up (or opening this
+tables start by themselves: when a mission has the harness but no `harness/reactor.json`, Set up my project (or opening this
 screen) copies the kit's seed there, and the screen says so. Channels and Reactor never change a record: answer,
 approve or drop a channel in the Admin, signed in as the owner. The Team board is answered right here (next section).
 
@@ -390,7 +411,7 @@ The kit's VR runner plays each VR page in a browser with no headset: entering VR
 controllers, hands and pinches, moving the scene and menus, passthrough and sound. The list shows every check with its
 area, whether it must pass or only warns, the headsets it is played on and the rule it comes from; filter by area,
 level or headset, or search a word such as pinch. You set nothing up by hand: when a page of the mission enters VR
-(it calls WebXR's `requestSession` for immersive VR or AR, or uses three.js's VR button), Set it up and this screen
+(it calls WebXR's `requestSession` for immersive VR or AR, or uses three.js's VR button), Set up my project and this screen
 write `harness.vr.json` (only if there is none), add the `check:vr` script and put it in the suites. A page whose Enter
 VR button has no name shows in yellow: give that button an id with `vr` in it. With VR turned off this screen is
 hidden and nothing is wired. Once it runs,
@@ -629,8 +650,8 @@ approve jobs with that device's own 2FA Auth Code. Signed in as the owner, the w
 Making a pairing code and unlinking from the web take the web Admin's code. Linking on a PC, and approving a job for
 that PC, take that PC's own code. The Devices page names the device in the code box.
 
-**Jobs.** On a device's card pick a job (push this branch to GitHub, open a pull request, deploy to Render, send a
-test email) and press **Ask**. It waits for you, up to 24 hours. Type that device's 2FA Auth Code and press **Approve**
+**Jobs.** On a device's card pick a job (push this branch to GitHub, open a pull request, deploy to Render, Azure or
+AWS, send a test email) and press **Ask**. It waits for you, up to 24 hours. Type that device's 2FA Auth Code and press **Approve**
 while its light is green. The device checks the code against its own vault, runs the job with its own key and sends the
 result back to the card.
 
@@ -650,6 +671,25 @@ device, **Rename or unlink**: unlink takes your web code, and the device is refu
 | This device's vault did not take that 2FA Auth Code | Use that device's DreamSuite entry in your authenticator, not the web Admin's |
 
 Help, **Several devices, one Admin**, has the same steps, and Samantha reads it as a lesson.
+
+#### Solo developer: work away from your desk
+
+In short: link your PC to your web Admin, leave the PC awake with DreamSuite and its vault open, lock it with Windows,
+and approve jobs from your phone with that PC's code. Optional; your own server may cost money.
+
+1. **Link this PC** once, as in **Several devices, one Admin** above.
+2. **Keep it awake.** In Windows Settings, under Power, set the PC never to sleep while it is plugged in. A PC that
+   sleeps shows a grey light after 45 seconds, and its jobs wait.
+3. **Leave DreamSuite and its vault open.** Each sync uses the vault, so it stays open while the link runs. Closing
+   the app or the vault pauses the link.
+4. **Lock it with Windows** (Windows key + L), and keep the room locked: your keys are open in the vault.
+   DreamSuite's own screen lock, if you set one, pauses the link 30 minutes after your last input on the PC.
+5. **From your phone:** sign in to your web Admin, open **Your devices**, pick a job, press **Ask**, then type that
+   PC's 2FA Auth Code and press **Approve** while its light is green. A job waits up to 24 hours. The result comes
+   back to the card.
+6. **Lost your phone?** Sign in to the web Admin with your passphrase and one recovery code to set up a new
+   authenticator. For the PC's own vault, do the same on the PC when you are back; until then you cannot approve its
+   jobs. Anyone holding your phone still needs your passphrase to sign in.
 
 #### The Admin suite on the web
 
@@ -698,7 +738,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 
 > **In short:** The app scans itself, its open source and your runs every 6 hours, restarts stopped services and installs only signed updates.
 
-The app looks after itself and says what it did. Six tabs:
+The app looks after itself and says what it did. Eight tabs:
 
 - **Overview:** six totals from the last scan (self checks, open source advisories, critical or high, packages checked,
   run files read, keys found in runs), a chart of advisories at each scan by severity, and a chart of restarts and
@@ -724,6 +764,14 @@ The app looks after itself and says what it did. Six tabs:
 - **Agent keys:** the five things your agents may ask to do with your keys, the command that connects an agent, any
   agent paused after three refusals, the test email's addresses and the audit log of every request (section 7b).
 - **Log:** everything the app restarted, repaired or scanned, newest first, filtered by part.
+- **Post-quantum:** what in the app already uses post-quantum protection, and the **encryption level** of the Mission
+  on board: **Post-quantum** (the default, TLS 1.3 with the hybrid key exchange X25519MLKEM768), **Modern** (TLS 1.3)
+  or **Compatible** (TLS 1.2 or 1.3, strong ciphers only). Every level refuses unencrypted links, anything older than
+  TLS 1.2, broken ciphers and hashes, and turned-off certificate checks. Pick a level and press **Apply this level**:
+  a lower level says what it gives up and takes your 2FA Auth Code, and every change goes in the security record.
+  Applying a level adds the check to the Mission's runs; **Scan this Mission** lists what to fix, what is allowed and why, and the platform's limits.
+  **Check my server** says which TLS versions a server takes, whether it offers post-quantum key exchange and who
+  issued its certificate (a company network that inspects traffic shows its own name there).
 
 The app scans by itself two minutes after it starts and every 6 hours, and checks the kit and the settings again every
 30 minutes: a kit update that fails its check is set aside for the built-in kit, and a damaged settings file comes back
@@ -829,7 +877,7 @@ right, says one short line and floats away; press his x to send him off sooner. 
 - the Admin or Samantha's voice stopped and the app restarted it (he holds a wrench),
 - a new version of the app is ready to install (he waves),
 - you press Scan now on the Security tab (he looks through a magnifying glass),
-- you press Set it up (he gets to work).
+- you press Set up my project (he gets to work).
 
 He comes now and then, not every time: the same kind of visit waits at least 90 seconds, except a finished install.
 When everything is up to date he sits in the Updates card on Home with a thumbs up. He floats, blinks and pops into
@@ -865,6 +913,9 @@ studio windows itself, with the kit Admin's own rules (the studio's code files b
 
 > **In short:** a few questions, three themes, one 2FA Auth Code, then the app makes Dream Street, sets it up and runs
 > its first test, with a window after every step saying what it did and what comes next.
+
+![The Setup screen, where Set up my project runs every step](../ui/help/img/setup.webp)
+
 
 Dream Street is the test project: setting it up walks every part of DreamSuite once, before your own missions and the
 lessons. Press **Initiate Setup Project** on the setup screen or in the **Menu**.
@@ -910,6 +961,9 @@ yard, VR mode, Enter VR on the Logic map, the headset pictures in Device review 
 ## 7. The key vault
 
 > **In short:** Your keys, sealed on this computer with your passphrase; opening it and every change need a fresh 2FA Auth Code.
+
+![Keys and vault: the vault, agent connections and runner keys](../ui/help/img/keys.webp)
+
 
 Your keys (GitHub, Render, email, your Admin) are sealed in one file on your computer, `vault.json` in the app's data
 folder. Every code box in the vault is labelled **2FA Auth Code**: the 6 digits your authenticator app shows now.
@@ -967,6 +1021,9 @@ it at once.
 
 > **In short:** Agents ask for one of five fixed actions, you allow it with a code, and the app uses the key so they never see it.
 
+![Keys and vault, where each agent is connected and proven](../ui/help/img/keys.webp)
+
+
 Your agents (Claude Code, Codex, Gemini CLI, Antigravity CLI, LM Studio) can push a branch, open a pull request, deploy or report a run with your
 keys without ever seeing them. They ask the app; you say yes in the app; the app does it and tells them how it went.
 
@@ -992,7 +1049,7 @@ sends a command, a file path, an address or a key.
 | Deploy to Render (the deploy hook you saved, which starts https://api.render.com/deploy/) | `RENDER_DEPLOY_HOOK` | A code every time |
 | Send a test email (from and to the two addresses you save in Security, Agent keys) | `RESEND_API_KEY` | A code every time |
 
-They work on the picked mission's folder (the one Set it up makes when none is picked), on its current branch.
+They work on the picked mission's folder (the one Set up my project makes when none is picked), on its current branch.
 
 **Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in June 2026) and LM Studio, each with a light:
 grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
@@ -1150,6 +1207,9 @@ or in src-tauri/) is a Rust Mission: its crew's Build and Test agents may also r
 
 > **In short:** The app checks for updates by itself; only signed updates install, and the copy before is kept so you can roll back.
 
+![Home, with the Updates card beside What needs you](../ui/help/img/home.webp)
+
+
 **Check for updates** in the Menu checks at once (otherwise the app checks when it starts and then every 30 minutes),
 opens Home and has the helper robot say whether you are up to date. Only signed updates install.
 
@@ -1185,7 +1245,10 @@ A progress bar shows each step, and the copy before is kept. A release made befo
 up (11 December 2026) is unsigned, and Install now refuses it, on purpose.
 
 When an install finishes, its card closes itself into one line, "Update complete", in the same place. That line
-goes away as soon as you change screens.
+goes away as soon as you change screens. If the app installed an update by itself (self-patching), the card refreshes
+a moment later and shows the new version. If the update check itself could not reach the release page, the card keeps
+the last good answer and says the check failed, so try again in a few minutes; it never says "Already up to date" when
+it could not check.
 
 **Roll back.** Security > Itself lists the installed Amazing3D and rules package updates: the copy in use and the one
 kept before it. **Roll back to v...** puts the kept copy back in use, after checking its signature and every file
@@ -1468,6 +1531,9 @@ on. See docs/DATA.md.
 
 > **In short:** Keys sealed, a fresh code for every sensitive step, agents that never see a key, nothing listening beyond this computer, signed updates only.
 
+![The security badges: each one way the app keeps you safe](../ui/help/img/badges.webp)
+
+
 Security is a key part of DreamSuite, not an add-on. The shields at the top of the Security section and the Key vault
 sum it up; here is what each part does. Every claim here is what the app really does today; the full list, with what
 each guard does not cover, is in [THREAT-MODEL.md](THREAT-MODEL.md).
@@ -1553,6 +1619,8 @@ against, never certified: no tool can certify Section 508.
 
 ## 12. Updating and uninstalling
 
+> **In short:** Install the newer version over the old one and everything stays. Uninstall asks whether to keep your data and your settings.
+
 - **Updating the app:** run the newer installer over the old one; your workspace, vault and settings stay.
 - **Uninstalling:** Menu, **Uninstall**. Two checkboxes, both ticked to start: **Keep my data** (the DreamSuite
   workspace folder with your projects, runs and backups, and the encrypted key vault) and **Keep my settings** (screen
@@ -1563,6 +1631,10 @@ against, never certified: no tool can certify Section 508.
   A silent or passive uninstall keeps both. Updates never remove anything.
 
 ## 13. Troubleshooting
+
+> **In short:** Find the message you see in the left column and do what the right column says. Most install faults are fixed by reinstalling from the release page.
+
+![What to do when something goes wrong: read the message, find it here, do what it says, try again, and reinstall if it still fails](../ui/help/img/fix-steps.webp)
 
 | What you see | What to do |
 |---|---|
