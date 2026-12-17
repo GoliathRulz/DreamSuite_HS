@@ -26,6 +26,20 @@ A patch release (x.y.z) updates whatever it changed on this page and in `notes/H
 
 ## 3. Before every commit
 
+The first time in a fresh copy, from this repository's folder (Rust and Node versions: `README.md`, Build it):
+
+```
+npm ci
+npm ci --prefix web
+npx playwright install chromium
+npm run node:fetch
+```
+
+The last line puts the pinned Node in `src-tauri/binaries/`; without it every Rust check stops at
+`resource path binaries... doesn't exist`. On Windows run it in PowerShell, not Git Bash, whose `tar` cannot unpack it.
+`kit/` is already in the repository, so `npm run kit:sync` is only for taking a newer kit. The second
+line is needed by `npm test` too: the license check reads the web Admin's packages.
+
 `npm test` holds every rule (versions, Prettier, ESLint, rustfmt, clippy, web Admin pages and walks, phone fit, the
 packs, code docs, every screen with axe, Samantha, lessons, Help shape, wizard, update, connect, setup, `cargo test`).
 In a cloud container it can pass the 10 minute tool limit; run it in two halves, each must pass:
@@ -113,7 +127,7 @@ story. The full rules are in the file's header and in `docs/WEB-EDITION.md`. Cha
    start. Each deploy drops the site for a few minutes.
 9. **Website.** In `DreamSuiteHE_HQ`: pull the app subtree, `python3 tools/releases.py`, add the release row to
    `notes/HANDOFF.md`, update `site/validation.html` if test results changed, then a pull request to `main` (the site
-   deploys from `main`; the default branch is `import-dreamsuite`).
+   deploys from `main`).
 10. **Tell the owner** what is live, what each person does (Update on each PC, Render deploy), in plain words.
 
 ## 7. Never
