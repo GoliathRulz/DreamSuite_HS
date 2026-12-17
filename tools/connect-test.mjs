@@ -1,0 +1,269 @@
+// THE CONNECTION PROOF. Drives Keys and vault, Agent connections in Chromium against a stand-in for the app's commands
+// and checks what a person sees when they prove an AI: the three Claude choices, each with its own steps and the
+// hello line; the hello arriving with the AI's name and two proof words; They match turning the light green on the
+// row of the AI that really answered (also when another row's button was pressed); They don't match changing
+// nothing; and help after 30 seconds with no hello.
+// Flow: one fresh page per case; the stand-in answers agent_connect_view and the proof commands, and the test decides
+// when a hello arrives.
+// Works with: ui/app-security.js (proveSteps, gotHello, rowOf), ui/index.html (ag-restart), keyhand.rs (say_hello).
+// Run with npm test.
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The repository and window folders, the made-up address the pages load from, and the file types served.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const UI = path.join(ROOT, 'ui');
+const ORIGIN = 'http://app.local';
+const TYPES = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.ogg': 'audio/ogg',
+};
+
+// Serves a file from ui/ for the fake origin, refusing anything outside that folder.
+async function serve(route) {
+  const file = path.join(UI, decodeURIComponent(new URL(route.request().url()).pathname));
+  if (!file.startsWith(UI + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
+    return route.fulfill({ status: 404, body: '' });
+  return route.fulfill({
+    body: fs.readFileSync(file),
+    contentType: TYPES[path.extname(file)] || 'application/octet-stream',
+  });
+}
+
+// The stand-in: three connected agents, and a proof that waits until the test puts a hello in window.__T.seen.
+function standIn() {
+  localStorage.setItem('ds.tour.done', '1');
+  const row = (id, title) => ({ id, title, status: 'on', reason: 'Set up.', installed: true, chosen: false, file: '' });
+  const T = (window.__T = { seen: null, waiting: true, calls: [] });
+  window.__TAURI__ = {
+    event: { listen: () => Promise.resolve(() => {}), emit: () => Promise.resolve() },
+    window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
+    core: {
+      invoke: async (c) => {
+        T.calls.push(c);
+        if (c === 'agent_connect_view')
+          return [
+            row('claude', 'Claude desktop app chat'),
+            row('claudecode', 'Claude Code (desktop Code tab or terminal)'),
+            row('codex', 'Codex'),
+          ];
+        if (c === 'agent_proof_start') {
+          T.seen = null;
+          T.waiting = true;
+          return null;
+        }
+        if (c === 'agent_proof_status') return [T.waiting && !T.seen, T.seen];
+        if (c === 'agent_claude_open') return null;
+        if (c === 'key_view') return { actions: [], mcp_command: 'dreamsuite --mcp', audit: [], paused: [] };
+        throw 'not mocked ' + c;
+      },
+    },
+  };
+}
+
+// What the proof box shows now.
+function look(p) {
+  return p.evaluate(() => {
+    const t = (id) => document.getElementById(id);
+    const vis = (id) => !!t(id) && !t(id).hidden;
+    return {
+      open: t('ag-restart').open,
+      ways: [...t('ag-ways').querySelectorAll('button')].map((b) => b.textContent),
+      waysShown: vis('ag-ways'),
+      steps: [...t('ag-restart-steps').querySelectorAll('li')].map((l) => l.textContent),
+      match: vis('ag-match'),
+      who: t('ag-match-who').textContent,
+      words: t('ag-match-words').textContent,
+      note: t('ag-match-note').textContent,
+      end: vis('ag-flow-end') ? t('ag-flow-end').textContent : '',
+      proofs: JSON.parse(localStorage.getItem('ds.agent.proof') || '{}'),
+    };
+  });
+}
+
+// Opens the proof: the big Say hello button (row null) or one row's Prove it.
+async function open(p, row) {
+  await p.evaluate((r) => {
+    if (!r) return document.getElementById('sec-hello').click();
+    const rows = [...document.querySelectorAll('#sec-agents .agent')];
+    const it = rows.find((x) => x.querySelector('strong').textContent.startsWith(r));
+    [...it.querySelectorAll('button')].find((b) => b.textContent === 'Prove it').click();
+  }, row);
+  await p.waitForFunction(() => !document.getElementById('ag-restart-box').hidden, null, { timeout: 5000 });
+}
+
+// Sends a hello from a client and waits for the match box.
+async function hello(p, client) {
+  await p.evaluate((c) => {
+    window.__T.seen = { client: c, hello: 'Hello from your AI', words: 'BLUE COMET', at: 1 };
+  }, client);
+  await p.waitForFunction(() => !document.getElementById('ag-match').hidden, null, { timeout: 5000 });
+  return look(p);
+}
+
+// One case on a fresh page; returns its faults as sentences.
+async function run(browser, name, body, clock) {
+  const faults = [];
+  const p = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.route(ORIGIN + '/**', serve);
+  await p.addInitScript(standIn);
+  if (clock) await p.clock.install();
+  await p.goto(ORIGIN + '/index.html');
+  await p.waitForFunction(() => !!document.querySelector('[data-go="keys"]'), null, { timeout: 15000 });
+  await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('[data-go="keys"]').click());
+  await p
+    .waitForFunction(() => document.querySelectorAll('#sec-agents .agent').length === 3, null, { timeout: 15000 })
+    .catch(async () => {
+      throw new Error(
+        'Agent connections did not draw: ' +
+          (await p.evaluate(
+            () =>
+              (document.getElementById('sec-agents').textContent || '').slice(0, 200) +
+              ' | calls ' +
+              window.__T.calls.join(','),
+          )) +
+          ' | errors ' +
+          errs.join('; '),
+      );
+    });
+  const want = (ok, what) => {
+    if (!ok) faults.push(name + ': ' + what);
+  };
+  try {
+    await body(p, want);
+  } catch (e) {
+    faults.push(name + ': ' + (e.message || e));
+  }
+  for (const e of errs) faults.push(name + ': script error: ' + e);
+  await p.close();
+  return faults;
+}
+
+// Each case: its name and what it checks.
+const CASES = [
+  [
+    'the three Claude choices each show their own steps and the hello line',
+    async (p, want) => {
+      await open(p, null);
+      let v = await look(p);
+      want(v.waysShown && v.ways.length === 3, 'the three choices are not shown: ' + v.ways.join(' | '));
+      want(
+        v.steps.some((s) => /^Tell DreamSuite hello, using the dreamsuite-keys tool/.test(s)),
+        'no hello line',
+      );
+      want(
+        v.steps.some((s) => /^Open Claude Code here/.test(s)),
+        'the first choice has no Open Claude Code here',
+      );
+      await p.evaluate(() =>
+        [...document.querySelectorAll('#ag-restart-steps button')]
+          .find((b) => b.textContent === 'Open Claude Code here')
+          .click(),
+      );
+      await p.waitForTimeout(150);
+      want(
+        await p.evaluate(() => window.__T.calls.includes('agent_claude_open')),
+        'Open Claude Code here did not ask the app',
+      );
+      await p.evaluate(() => [...document.querySelectorAll('#ag-ways button')][1].click());
+      v = await look(p);
+      want(
+        v.steps.some((s) => /Code tab/.test(s)) && v.steps.some((s) => /Local, not Cloud/.test(s)),
+        'the Code tab steps are missing',
+      );
+      await p.evaluate(() => [...document.querySelectorAll('#ag-ways button')][2].click());
+      v = await look(p);
+      want(
+        v.steps.some((s) => /Work locally/.test(s)),
+        'the project choice does not say Work locally',
+      );
+      want(!v.steps.some((s) => /Code tab/.test(s)), 'the project choice still shows the Code tab steps');
+    },
+  ],
+  [
+    'the right AI says hello and its row turns green',
+    async (p, want) => {
+      await open(p, 'Claude Code');
+      const v = await hello(p, 'claude-code');
+      want(v.words === 'BLUE COMET', 'the proof words read "' + v.words + '"');
+      want(/claude-code says: Hello from your AI/.test(v.who), 'the hello reads "' + v.who + '"');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!!w.proofs.claudecode, 'Claude Code is not proven after They match');
+      want(/Connected and proven/.test(w.end), 'the end reads "' + w.end + '"');
+    },
+  ],
+  [
+    'a different AI answers: the light goes to the one that answered',
+    async (p, want) => {
+      await open(p, 'Claude desktop app chat');
+      const v = await hello(p, 'codex-mcp-client');
+      want(/answered, not Claude desktop app chat/.test(v.note), 'no wrong-AI note: "' + v.note + '"');
+      await p.click('#ag-match-yes');
+      const w = await look(p);
+      want(!!w.proofs.codex && !w.proofs.claude, 'the green went to ' + Object.keys(w.proofs).join(', '));
+    },
+  ],
+  [
+    "the words don't match: nothing turns green",
+    async (p, want) => {
+      await open(p, null);
+      await hello(p, 'some-program');
+      await p.click('#ag-match-no');
+      const w = await look(p);
+      want(Object.keys(w.proofs).length === 0, 'a row turned green: ' + Object.keys(w.proofs).join(', '));
+      want(/Not proven/.test(w.end), 'the end reads "' + w.end + '"');
+    },
+  ],
+  [
+    'no hello in 30 seconds: it says what to check',
+    async (p, want) => {
+      await open(p, null);
+      await p.clock.runFor(32000);
+      const w = await look(p);
+      want(/Nothing yet\. Check three things/.test(w.end), 'no help after 30 seconds: "' + w.end + '"');
+      want(/Local \(not Cloud\)/.test(w.end), 'the help does not name Local');
+    },
+    true,
+  ],
+];
+
+// Runs every case and reports.
+async function main() {
+  const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
+  const browser = await chromium.launch();
+  const started = Date.now();
+  let faults = [];
+  try {
+    for (const [name, body, clock] of CASES) faults = faults.concat(await run(browser, name, body, clock));
+  } finally {
+    await browser.close();
+  }
+  const s = Math.round((Date.now() - started) / 1000);
+  if (faults.length) {
+    console.log('connection proof test: ' + faults.length + ' fault(s) in ' + s + ' s');
+    for (const f of faults) console.log('  ' + f);
+    process.exit(1);
+  }
+  console.log(
+    'connection proof test: ' +
+      CASES.length +
+      ' cases, the Claude choices, right and wrong AI, no match, no hello (' +
+      s +
+      ' s)',
+  );
+}
+
+main();

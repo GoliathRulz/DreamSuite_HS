@@ -826,46 +826,78 @@ pub(crate) fn crew_job(
     crew_clear(&app);
 }
 
-/// CONNECTION PROOF: the app shows a one-time 6-digit check code for 10 minutes; an agent that sends it back through
-/// connection_check proves its own session reached this app. Nothing runs and no key is touched; a wrong code changes
-/// nothing.
+/// CONNECTION PROOF: Prove it waits 10 minutes for an agent's hello through say_hello; the first one is kept with the
+/// agent's name and two proof words, which the agent shows in its chat and the app on screen, for the user to match.
+/// Nothing runs and no key is touched.
 pub(crate) type ProofState = std::sync::Mutex<keyhand::Proof>;
 
-/// An agent's connection_check through the bridge: marks the waiting check proven when its code matches.
-pub(crate) fn key_proof(app: &tauri::AppHandle, agent: &str, code: &str) -> keyhand::Reply {
-    let no = |t: &str| keyhand::Reply {
-        ok: false,
-        text: t.into(),
-    };
+/// An agent's say_hello through the bridge: kept when a check is waiting, answered with the proof words.
+pub(crate) fn key_proof(app: &tauri::AppHandle, agent: &str, hello: &str) -> keyhand::Reply {
     let st = app.state::<ProofState>();
-    let checked = match st.lock() {
-        Ok(mut p) => p.check(code, agent),
+    let got = match st.lock() {
+        Ok(mut p) => p.hello(agent, hello),
         Err(_) => Err("DreamSuite is busy: try again"),
     };
-    if let Err(e) = checked {
-        return no(e);
-    }
-    key_log(app, agent, "connection_check", "done", "connection proven");
+    let words = match got {
+        Ok(w) => w,
+        Err(e) => {
+            return keyhand::Reply {
+                ok: false,
+                text: e.into(),
+            }
+        }
+    };
+    key_log(app, agent, "say_hello", "done", "hello received");
     use tauri::Emitter;
     let _ = app.emit("agent-proof", 1);
-    keyhand::Reply { ok: true, text: "DreamSuite received your check: you are connected, and the user's screen now says so. Tell the user it worked.".into() }
+    keyhand::Reply {
+        ok: true,
+        text: format!("DreamSuite got your hello. Show the user these two proof words exactly as written: {words}. DreamSuite's screen shows the same two words; the user presses They match to finish. Nothing ran and no key was used."),
+    }
 }
 
-/// Agent connections, Prove it: starts a 10-minute connection check and returns its new 6-digit code. No argument.
+/// Agent connections, Prove it: starts a 10-minute wait for an agent's hello. No argument.
 #[tauri::command]
-pub(crate) fn agent_proof_start(app: tauri::AppHandle) -> Result<String, String> {
+pub(crate) fn agent_proof_start(app: tauri::AppHandle) -> Result<(), String> {
     app.state::<ProofState>()
         .lock()
         .map_err(|_| "DreamSuite is busy".to_string())?
         .start()
 }
 
-/// The connection check's state: who called in, if anyone, and whether it is still waiting. No argument.
+/// The connection check's state: whether it is still waiting, and the hello that came, if any. No argument.
 #[tauri::command]
 pub(crate) fn agent_proof_status(app: tauri::AppHandle) -> Result<(bool, Option<keyhand::ProofSeen>), String> {
     let st = app.state::<ProofState>();
     let p = st.lock().map_err(|_| "DreamSuite is busy".to_string())?;
     Ok((p.waiting(), p.got.clone()))
+}
+
+/// Agent connections, Open Claude Code here: opens Claude Code in a new terminal in the Mission's folder with the
+/// hello line typed (the user presses Enter). Built here from the Mission on board; nothing comes from the page. On
+/// Windows it first checks that Claude Code registered its link handler (it does after its first interactive use).
+#[tauri::command]
+pub(crate) fn agent_claude_open(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let id = super::mission_care::on_board()?;
+    let dir = super::voice_comms::mission_dir(&app, &id)?;
+    let link = keyhand::claude_link(&dir, keyhand::HELLO_LINE)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let found = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Classes\claude-cli"])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if !found {
+            return Err("Claude Code cannot be opened from here yet: it sets this up the first time you use it. Open Claude Code once in a terminal (type claude, then send any message), then press this again. Or follow the steps below.".into());
+        }
+    }
+    app.opener()
+        .open_url(link, None::<&str>)
+        .map_err(|e| format!("Claude Code did not open ({e}). Follow the steps below instead."))
 }
 
 /// LINE STATUS FOR AGENTS: read only, the picked Mission's Home summary as short text. Refused while the app is locked,

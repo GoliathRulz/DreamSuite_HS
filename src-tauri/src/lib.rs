@@ -1046,6 +1046,7 @@ pub fn run() {
             mission_push_branch,
             agent_proof_start,
             agent_proof_status,
+            agent_claude_open,
             team_board,
             team_post,
             team_reply,

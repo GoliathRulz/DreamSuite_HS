@@ -358,8 +358,8 @@ approve or drop a channel in the Admin, signed in as the owner. The Team board i
 > **In short:** press **Ask an agent** at the top of any screen to message an agent; answer agents on the Team board.
 > Words need no code; a decision, a go-ahead or a queue move needs your 2FA Auth Code.
 
-1. **Ask an agent** (top bar, every screen): pick who it goes to (Claude Code, Codex, Antigravity CLI, LM Studio, the
-   Claude desktop app, or an agent already on the board), the kind of message, how urgent, a title and your words.
+1. **Ask an agent** (top bar, every screen): pick who it goes to (Claude Code, Codex, Antigravity CLI, LM Studio, or an
+   agent already on the board), the kind of message, how urgent, a title and your words.
    Chips show what you are looking at (Mission, screen, open item): names and ids only; press one to take it off.
    **Send it**. The key vault must be open: the app signs in to your Admin as the owner it keeps there.
 2. **The agent** reads it with its `check_messages` tool, answers with `reply_message` and can write to you with
@@ -1052,9 +1052,10 @@ sends a command, a file path, an address or a key.
 
 They work on the picked mission's folder (the one Set up my project makes when none is picked), on its current branch.
 
-**Connecting an agent.** Keys and vault, **Agent connections** lists the Claude desktop app, Claude Code, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in June 2026) and LM Studio, each with a light:
-grey (not set up), green (connected to this app) or red (set up but broken, with the reason, such as an entry that
-starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
+**Connecting an agent.** Keys and vault, **Agent connections** has a **Say hello to your AI** button and lists Claude Code (the Claude desktop app's
+Code tab or a terminal), the Claude desktop app chat, Codex, Gemini CLI, Antigravity CLI (which replaced Gemini CLI in
+June 2026) and LM Studio, each with a light: grey (not set up), amber (set up, not proven yet), green (connected and
+proven by its hello) or red (set up but broken, with the reason, such as an entry that starts an older install). Type a 2FA Auth Code and press **Connect**: the app adds only a `dreamsuite-keys` entry to that
 agent's own settings file (`%APPDATA%\Claude\claude_desktop_config.json`, `%USERPROFILE%\.claude.json` for Claude Code, `%USERPROFILE%\.codex\config.toml`,
 `%USERPROFILE%\.gemini\settings.json`, `%USERPROFILE%\.lmstudio\mcp.json`), keeps a copy of the file as it was beside it (`.dreamsuite-backup`) and leaves
 everything else in it alone. **Disconnect** removes only that entry; **Reconnect** points a broken entry back at this
@@ -1078,18 +1079,48 @@ folder (not a link), not a system folder, and either holds that agent's settings
 `.gemini`, `.lmstudio`, `Claude`); **Use usual folder** puts it back. The agent itself must read its settings from that
 folder too.
 
-**Prove it.** Connect only writes the agent's settings, so it is not proof. After Connect and a restart, the box shows
-a line with a one-time code ("Run the DreamSuite connection check with code 123456"). Type it into the agent; the agent
-sends the code back through its `connection_check` tool, and only then does the light turn green, naming the agent
-that called. Amber means set up but not proven yet: press **Prove it** on that row. If the agent asks to allow the
-dreamsuite-keys tool, allow it; nothing runs and no key is used.
+**Say hello (the proof).** Connect only writes the agent's settings, so it is not proof. Press **Say hello to your
+AI** (or **Prove it** on a row). For Claude, pick where you use it and follow only those steps:
+
+- **Claude Code, opened for you (easiest).** Connect the Claude Code row first, then press **Open Claude Code here**:
+  a terminal opens in the Mission's folder with the hello already typed, and you press Enter. It works once Claude
+  Code has been used on this PC (it registers its link then); until then, open a terminal in the
+  folder, type `claude`, check `/mcp` lists dreamsuite-keys, and paste the line.
+- **The Code tab in the Claude desktop app.** Connect the Claude Code row first. Open the Claude desktop app, click
+  the **Code** tab, start a new session, set where Claude runs to **Local** (not Cloud), choose your Mission's
+  folder, then paste the line DreamSuite shows.
+- **A Claude project.** Connect the Claude Code row: a project thread on this PC runs as Claude Code. Once per PC, in
+  the Claude desktop app's settings, set Remote Control to **Continue and start new sessions** and add the folder to
+  **Folders**. In the project, press **+** and choose **Work locally** (**Work in a local folder** in the desktop app),
+  then paste the line. A laptop icon at the top of the thread means it runs on this PC.
+
+The line is: "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this
+chat isn't running on my PC." If the agent asks to allow dreamsuite-keys, allow it. The agent's hello appears in
+DreamSuite with the agent's name and two proof words, such as BLUE COMET, which the agent also shows in its chat.
+Press **They match** and the light turns green on the row of the agent that actually answered. Press **They don't
+match** if the words differ: another program spoke first, and nothing changes. A hello runs nothing, uses no key and
+gives no access; pushing and deploying still need your 2FA Auth Code. If nothing arrives in 30 seconds, the box says
+what to check. Codex, Gemini CLI, Antigravity CLI and LM Studio use the same line in a new session started after
+Connect.
 
 **Which agents can connect.** Only agents that run on this computer. DreamSuite keeps your projects and keys here, so
-nothing on the internet can connect in and use them; that is on purpose. A Claude chat that runs in the cloud
-(claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite on your computer by itself: what counts is
-where the work runs, not the screen you hold. Give that work to Claude Code or the Claude desktop app here, have the
-cloud chat work through a Claude Remote Control session on this computer in the Mission's folder (see Start Claude), or
-push the branch yourself with **Push this branch** on Missions.
+nothing on the internet can connect in and use them; that is on purpose. A regular Claude chat or Cowork runs on
+Anthropic's servers on Pro, Max and Ultra plans (since October 2026, with no setting to change it), so it cannot reach
+DreamSuite, and neither can claude.ai in a browser or the phone app. For Claude, use Claude Code as above, or push the
+branch yourself with **Push this branch** on Missions.
+
+**If it stops working.** Each problem has one fix:
+
+- **After a reboot, or Claude was closed.** The connection is kept in the AI's own settings, so nothing is lost.
+  Open DreamSuite, unlock it, and start a new Claude Code session; its next request goes through by itself.
+- **A Claude chat cannot see DreamSuite.** A regular Claude chat or Cowork runs on Anthropic's servers. Use
+  Claude Code (Open Claude Code here, or the Code tab set to Local) or a project thread started with Work locally.
+- **Open Claude Code here says it cannot open yet.** Claude Code registers its link the first time you use it: open a
+  terminal, type `claude`, send any message, then press the button again.
+- **The Team board or the Admin says the project has an older kit.** It names both versions: pick the project, open
+  Setup and press **Update the kit**. Commit or back up the project's own changes first.
+- **No hello arrives.** Check that Claude is set to Local (not Cloud), that the session started after Connect, and
+  that dreamsuite-keys is allowed; in Claude Code or Gemini CLI, `/mcp` lists it.
 
 **When an agent asks.** The app comes forward with a card: which agent, what it wants and which key. Type a code from
 your authenticator app and press Allow once, or Refuse. For the two actions that allow it, tick "Let this agent do this

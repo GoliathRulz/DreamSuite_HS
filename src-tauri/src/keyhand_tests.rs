@@ -4,35 +4,36 @@
 //! Works with: keyhand.rs and keyhand_bridge.rs (the code under test).
 
 #[test]
-fn a_connection_check_needs_the_shown_code_once_while_waiting() {
+fn a_hello_is_kept_once_while_prove_it_waits() {
     let mut p = Proof::default();
-    assert!(p.check("123456", "claude-code").is_err(), "nothing waiting");
-    let code = p.start().unwrap();
-    assert_eq!(code.len(), 6);
-    assert!(p.waiting());
-    let wrong = if code == "000000" { "000001" } else { "000000" };
-    assert!(p.check(wrong, "claude-code").is_err());
-    assert!(p.got.is_none() && p.waiting(), "a wrong code changes nothing");
-    p.check(&code, "claude-code").unwrap();
-    assert_eq!(p.got.as_ref().map(|g| g.client.as_str()), Some("claude-code"));
-    assert!(!p.waiting());
-    assert!(p.check(&code, "other").is_err(), "the code works once");
+    assert!(p.hello("claude-code", "hi").is_err(), "nothing waiting");
     p.start().unwrap();
-    assert!(p.got.is_none(), "a new check forgets the old answer");
-    for _ in 0..5 {
-        let _ = p.check("abcdef", "x");
-    }
-    assert!(!p.waiting(), "five wrong codes end the check");
+    assert!(p.waiting());
+    let words = p.hello("claude-code", "Hello\nthere,\tready  to build").unwrap();
+    assert_eq!(words.split(' ').count(), 2, "two proof words");
+    let g = p.got.clone().unwrap();
+    assert_eq!(g.client, "claude-code");
+    assert_eq!(
+        g.hello, "Hello there, ready to build",
+        "control characters and extra spaces go"
+    );
+    assert_eq!(g.words, words, "the screen shows the words the agent got");
+    assert!(!p.waiting(), "the first hello ends the wait");
+    assert!(p.hello("codex", "me too").is_err(), "a later hello changes nothing");
+    assert_eq!(p.got.as_ref().map(|g| g.client.as_str()), Some("claude-code"));
+    p.start().unwrap();
+    assert!(p.got.is_none() && p.waiting(), "a new check forgets the old answer");
+    assert_eq!(hello_clean(&"x".repeat(500)).chars().count(), HELLO_MAX);
 }
 
 #[test]
-fn the_bridge_passes_a_connection_check_to_the_app() {
+fn the_bridge_passes_a_hello_to_the_app() {
     let seen = std::cell::RefCell::new(Vec::new());
     let ask = |op: &str, a: &str, who: &str, _: u64, _: &str| {
         seen.borrow_mut().push((op.to_string(), a.to_string(), who.to_string()));
         Reply {
             ok: true,
-            text: "proven".into(),
+            text: "BLUE COMET".into(),
         }
     };
     let mut card = |_: &str| None;
@@ -40,33 +41,40 @@ fn the_bridge_passes_a_connection_check_to_the_app() {
         agent: "claude-code".into(),
         cards: false,
     };
-    let call = |code: &str| serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"connection_check","arguments":{"code":code}}});
+    let call = |h: &str| serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"say_hello","arguments":{"hello":h}}});
     let r = {
         let mut o = Out {
             ask: &ask,
             card: &mut card,
         };
-        mcp_handle(&call("12345a"), &mut peer, &mut o).unwrap()
+        mcp_handle(&call(" \n "), &mut peer, &mut o).unwrap()
     };
     assert_eq!(r["result"]["isError"], serde_json::json!(true));
-    assert!(seen.borrow().is_empty(), "a bad code never reaches the app");
+    assert!(seen.borrow().is_empty(), "an empty hello never reaches the app");
     let r = {
         let mut o = Out {
             ask: &ask,
             card: &mut card,
         };
-        mcp_handle(&call("654321"), &mut peer, &mut o).unwrap()
+        mcp_handle(&call("Hello from Claude"), &mut peer, &mut o).unwrap()
     };
     assert_eq!(r["result"]["isError"], serde_json::json!(false));
     assert_eq!(
         seen.borrow()[0],
-        ("proof".to_string(), "654321".to_string(), "claude-code".to_string())
+        (
+            "proof".to_string(),
+            "Hello from Claude".to_string(),
+            "claude-code".to_string()
+        )
     );
-    assert!(tools_json()["tools"]
+    let tools = tools_json();
+    let names: Vec<&str> = tools["tools"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|t| t["name"] == "connection_check"));
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(names.contains(&"say_hello") && !names.contains(&"connection_check"));
 }
 
 #[test]

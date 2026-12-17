@@ -13,7 +13,7 @@ This mission was started by DreamSuite Harness Studio. These rules hold from the
    never learns it is missing only when the work is done. Tell the owner up front what to expect when you use it: their
    agent app may ask once to allow the `dreamsuite-keys` tool, then DreamSuite asks for their 2FA Auth Code. A chat that
    runs in the cloud (claude.ai, a Claude project thread, the phone app) cannot reach DreamSuite on the owner's computer:
-   say so plainly and suggest Claude Code or the Claude desktop app on that computer, or Push this branch in DreamSuite.
+   say so plainly and suggest Claude Code on that computer (the Claude desktop app's Code tab set to Local, or a terminal), a Claude project thread started with Work locally, or Push this branch in DreamSuite.
    Anything that widens what the project can reach (a new host, port, permission or dependency) gets a threat model
    row in the same change. Never loosen or skip a check without the owner's approval.
 3. **Repository.** One GitHub repository: {{REPO_URL}}. `main` is protected; every change goes on its own branch and

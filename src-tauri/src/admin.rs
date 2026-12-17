@@ -33,19 +33,44 @@ const INSTALL_EXTRA: [&str; 3] = ["VERSION.json", "SETUP-REPORT.md", "reactor.js
 const APP_ONLY: [&str; 2] = ["AMAZING3D-LICENSE.txt", "AMAZING3D-NOTICE.txt"];
 const READY_WAIT: Duration = Duration::from_secs(15);
 
-/// Checks a project's `harness/` against the kit this app carries (already checked against its own manifest).
+/// Checks a project's `harness/` against the kit this app carries (already checked against its own manifest). A
+/// mismatch is said in plain words first: both versions and the button that fixes it, then the file that differs.
 pub fn verify_install(kit: &Path, harness: &Path) -> Result<String, String> {
     let source = manifest::read_source(kit)?;
     if !harness.is_dir() {
         return Err("This project has no harness yet: run Setup first.".into());
     }
+    match_kit(&source, harness).map_err(|detail| {
+        let have = project_kit_version(harness).unwrap_or_else(|| "an older kit".into());
+        let have = if have.starts_with("an ") { have } else { format!("kit {have}") };
+        format!(
+            "This project has {have} and this app needs kit {}. In DreamSuite, pick the project, open Setup and press Update the kit. (Detail: {detail})",
+            source.version
+        )
+    })
+}
+
+/// The kit version a project's harness says it holds (harness/VERSION.json, written by the installer), if readable.
+pub fn project_kit_version(harness: &Path) -> Option<String> {
+    let t = std::fs::read_to_string(harness.join("VERSION.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&t).ok()?;
+    let s = v["version"].as_str()?;
+    (s.len() <= 20 && s.chars().all(|c| c.is_ascii_digit() || c == '.')).then(|| s.to_string())
+}
+
+/// The file-for-file match of a project's harness with the app's kit: every kit file present with the same SHA-256,
+/// nothing extra but the installer's own files.
+fn match_kit(source: &manifest::Source, harness: &Path) -> Result<String, String> {
     let present = list(harness)?;
     for rel in &present {
         if INSTALL_EXTRA.contains(&rel.as_str()) {
             continue;
         }
         if !source.files.contains_key(rel) {
-            return Err(format!("The project's harness holds a file this app's kit {} does not: {rel}. Upgrade the project's kit first.", source.version));
+            return Err(format!(
+                "The project's harness holds a file this app's kit {} does not: {rel}.",
+                source.version
+            ));
         }
     }
     for (rel, want) in &source.files {
@@ -55,16 +80,19 @@ pub fn verify_install(kit: &Path, harness: &Path) -> Result<String, String> {
         let p = harness.join(rel);
         let bytes = std::fs::read(&p).map_err(|_| {
             format!(
-                "The project's harness is missing {rel}: it is not kit {}. Upgrade the project's kit first.",
+                "The project's harness is missing {rel}: it is not kit {}.",
                 source.version
             )
         })?;
         let got = manifest::sha256_hex(&bytes);
         if !got.eq_ignore_ascii_case(want) {
-            return Err(format!("{rel} in the project's harness does not match kit {}: changed, or another version. Upgrade the project's kit first.", source.version));
+            return Err(format!(
+                "{rel} in the project's harness does not match kit {}: changed, or another version.",
+                source.version
+            ));
         }
     }
-    Ok(source.version)
+    Ok(source.version.clone())
 }
 
 /// Lists every file under a folder, for the file-for-file match with the app's kit.

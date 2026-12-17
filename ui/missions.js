@@ -408,10 +408,10 @@
         ? 'Its GitHub repository: https://github.com/' + m.repo + ' (the only repository for this project)\n'
         : '') +
       '\nWHERE THE WORK RUNS\n' +
-      '- The work and the dreamsuite-keys tool live on my computer, in that folder. If you run on my computer (Claude Code there, or the Claude desktop app), work in that folder.\n' +
-      '- If you run in the cloud (a Claude project thread, claude.ai or the phone app), do the work through a Remote Control session on my computer in that folder, started at the beginning of each thread. Never work on a cloud copy of the repository, and never push from the cloud.\n' +
+      "- The work and the dreamsuite-keys tool live on my computer, in that folder. If you run on my computer (Claude Code: the desktop app's Code tab set to Local, or a terminal), work in that folder.\n" +
+      '- If you run in the cloud (a regular Claude chat or Cowork, a Claude project thread, claude.ai or the phone app), do the work in a thread on my computer in that folder (in a Claude project: + then Work locally), started at the beginning of each thread. Never work on a cloud copy of the repository, and never push from the cloud.\n' +
       '\nFIRST, IN EVERY THREAD, BEFORE ANY WORK\n' +
-      '1. Check that the session doing the work lists the dreamsuite-keys tool. If it does not, stop and tell me exactly: "DreamSuite is not connected here. In DreamSuite open Keys and vault, press Connect on Claude Code under Agent connections, then Prove it, then start a new thread." Do no work until it is there.\n' +
+      '1. Check that the session doing the work lists the dreamsuite-keys tool. If it does not, stop and tell me exactly: "DreamSuite is not connected here. In DreamSuite open Keys and vault, press Connect on Claude Code under Agent connections, then Say hello to your AI, then start a new thread on my computer (Code tab set to Local, or + then Work locally in a project)." Do no work until it is there.\n' +
       '2. Tell me in one line what I will be asked to approve: my Claude app may ask me once to allow the dreamsuite-keys tool or a Remote Control session, and DreamSuite asks for my 2FA Auth Code for each push, pull request or deploy.\n' +
       "3. Read the Mission's CLAUDE.md (or AGENTS.md) and docs/STARTUP.md, and follow every rule in them.\n" +
       '\nALWAYS\n' +
@@ -442,15 +442,15 @@
       what: 'A Mission is like a Project in Claude: one goal, its own folder, its own rules.',
       why: "Claude reads the Mission's rules first, works in its folder, and asks DreamSuite (and you) whenever it needs a key.",
       steps: [
-        'Make sure Claude Code (and the Claude desktop app, if you use it) is connected and proven: Keys and vault, Agent connections, Connect, then Prove it. The light must be green.',
+        "Make sure Claude Code is connected and proven: Keys and vault, Agent connections, Connect on the Claude Code row, then Say hello to your AI. The light must be green. A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach DreamSuite: use the Claude desktop app's Code tab set to Local, Claude Code in a terminal, or a project thread started with + then Work locally.",
         {
           text: 'Press this to copy the project instructions for this Mission.',
           el: copy('Copy project instructions', claudeText(m)),
         },
-        'In Claude (phone, claude.ai or the desktop app), make a new Project named ' +
+        'In the Claude desktop app, make a new Project named ' +
           m.name +
-          ' and paste them into its instructions. In Claude Code, open the folder below and paste them as your first message.',
-        "Working from your phone or the cloud: in the Claude desktop app, Settings, Claude Code, Remote Control, turn it on and add the Mission's folder, so the project can run the work on this computer.",
+          ' and paste them into its instructions; start each thread with + then Work locally so it runs on this PC. In Claude Code (the Code tab set to Local, or a terminal), open the folder below and paste them as your first message.',
+        "Once per PC, so a project thread can run here: in the Claude desktop app's settings, set Remote Control to Continue and start new sessions and add the Mission's folder to Folders. Keep the app open and the PC awake.",
         { text: "Copy the Mission's folder, for Claude Code or Codex.", el: copy('Copy folder', m.dir || '') },
         ...(m.brought_in
           ? [
@@ -487,8 +487,8 @@
       dir +
       '\n\n' +
       '1. First check that you have the dreamsuite-keys tool. If you do not, stop and tell me which is true: "I run in ' +
-      'the cloud" (then use a Remote Control session on your PC in that folder, or start a chat on your PC) or "I am on ' +
-      'your PC but not connected" (then in DreamSuite: Keys and vault, Agent connections, Connect, then Prove it).\n' +
+      'the cloud" (then use a thread on your PC in that folder: in a Claude project, + then Work locally; or Claude Code on your PC) or "I am on ' +
+      'your PC but not connected" (then in DreamSuite: Keys and vault, Agent connections, Connect, then Say hello to your AI).\n' +
       '2. Read docs/HANDOFF.md if it is there and check it against the real code. Then read AGENTS.md, CLAUDE.md and ' +
       "docs/STARTUP.md. Where the project already had one of these files, DreamSuite's version waits in " +
       "docs/dreamsuite-starter/: merge what fits into the project's file, keep the project's way, then remove that folder.\n" +

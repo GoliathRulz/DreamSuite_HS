@@ -433,7 +433,7 @@ window.DS_SCREEN_WALKS = {
       },
       {
         spot: 'sec-agents',
-        sam: 'Agent connections: press Connect for each agent, restart that agent, then Prove it. The light turns green only when the agent itself calls DreamSuite.',
+        sam: 'Agent connections: press Connect for each agent, restart that agent, then Say hello to your AI. The light turns green only when the agent itself says hello and its two words match. For Claude, use the Code tab set to Local.',
         bot: 'Keys never come back to this window.',
       },
       {
