@@ -142,7 +142,8 @@ async function scopeFor(s) {
        all
          ? ''
          : `AND (d.account = $1 OR d.account IN (SELECT p2.account FROM mission_people p2 JOIN mission_people me
-              ON me.mission = p2.mission AND me.account = $1))`
+              ON me.mission = p2.mission AND me.account = $1 JOIN missions mm ON mm.id = me.mission
+              WHERE mm.archived IS NULL))`
      } ORDER BY d.name`,
     all ? [] : [s.id],
   );

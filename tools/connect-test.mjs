@@ -293,7 +293,10 @@ const CASES = [
       );
       want(dots['Codex'] === 'wait', 'Codex (set up, closed) is not yellow: ' + JSON.stringify(dots));
       await p.evaluate(() => {
-        window.__T.lights = Object.assign({}, window.__T.lights, { top: 'yellow', top_text: '! Connection lost in Alpha.' });
+        window.__T.lights = Object.assign({}, window.__T.lights, {
+          top: 'yellow',
+          top_text: '! Connection lost in Alpha.',
+        });
         return window.Lights.refresh();
       });
       await p.click('#tb-link');
