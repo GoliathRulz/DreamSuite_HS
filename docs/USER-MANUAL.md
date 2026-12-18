@@ -321,6 +321,8 @@ sees it. **Back** returns to the screen and scroll place you came from. The whol
 
 For a desktop download, choose a signing guide when launching a Mission. Reopen Sign a Windows or Mac download in Missions at any time. Prototypes use GitLite until converted. Windows needs a verified Microsoft Public Trust profile and a trusted timestamp. A Mac release needs a Developer ID Application certificate and Apple notarization. Keep credentials in protected release environments, never in chat or project files. The guide cannot approve a release. Run a signing rehearsal and test the downloaded package before publishing.
 
+For a Mac Mission, choose Copy Mac import script in step four. Your developer can add it to a protected GitHub signing job on a hosted Mac. The job checks the certificate file with OpenSSL before using the Apple keychain. If verification fails, check the file and its export password together. Keep your Apple account password unchanged. If the file passes but the keychain refuses it, the script tries a temporary compatible copy. Check the final job result before retrying. A successful import still needs signing, notarization and installation tests.
+
 ![Mission Briefing: every release as a crew briefing](../ui/help/img/briefing.webp)
 
 Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the

@@ -1039,3 +1039,11 @@ button.card {
     animation: none;
   }
 }
+
+/* Keep the reviewable signing script within the Mission panel. */
+#sign-source {
+  max-height: 18rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
