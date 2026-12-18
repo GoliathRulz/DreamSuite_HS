@@ -1,6 +1,7 @@
 // Enterprise tool inventory and one-time dispatch of reviewed Windows packages.
 // Flow: read the fixed catalog, authenticate a device-specific plan and await signed receipts.
 // Works with: toolsets.json, link.mjs, routes.mjs and web/public/tools.js.
+import { record } from './security-officer.mjs';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tx, q } from './db.mjs';
@@ -67,6 +68,10 @@ export async function exchange(d, v, version) {
         const rows = results(v.report.rows);
         if (rows.length !== catalog.length) throw fail(400, 'Incomplete inventory.');
         if (v.report.job && v.report.job !== data.job?.id) throw fail(409, 'Report does not match a tool plan.');
+        const changed = rows.filter((r) => r.version !== (data.rows?.find((x) => x.id === r.id)?.version || ''));
+        if (legacyVersion(v.report.gemini) !== (data.gemini || ''))
+          changed.push({ id: 'Gemini CLI', version: legacyVersion(v.report.gemini) });
+        await record(run, d.id, 'observed', changed);
         data.rows = rows;
         data.gemini = legacyVersion(v.report.gemini);
         data.checked = Date.now();
@@ -76,6 +81,9 @@ export async function exchange(d, v, version) {
           )
             ? 'verified'
             : 'review';
+          for (const r of rows.filter((r) => data.job.ids.some((k) => k.startsWith(r.id + '@')))) {
+            await record(run, d.id, 'receipt ' + r.state, [r], data.job.actor);
+          }
         }
       }
     }
@@ -85,6 +93,16 @@ export async function exchange(d, v, version) {
       if (j.until <= Date.now() || j.app !== version) j.state = 'expired';
       else if (v.ready === true) {
         j.state = 'started';
+        await record(
+          run,
+          d.id,
+          'collected',
+          j.ids.map((k) => {
+            const [id, version] = k.split('@');
+            return { id, version };
+          }),
+          j.actor,
+        );
         job = { id: j.id, ids: selection(j.ids) };
       }
     }
@@ -119,6 +137,7 @@ export async function manage(s, a, ip, version) {
         t.job = {
           id: randomBytes(16).toString('hex'),
           ids: selection(a.ids),
+          actor: s.id,
           state: 'queued',
           until: Date.now() + 900000,
           app: version,
@@ -128,6 +147,16 @@ export async function manage(s, a, ip, version) {
         t.job.state = 'cancelled';
       }
       s.vault.stepUp(String(a.code || ''), 'web_toolsets');
+      await record(
+        run,
+        a.device,
+        t.job.state,
+        t.job.ids.map((k) => {
+          const [id, version] = k.split('@');
+          return { id, version };
+        }),
+        s.id,
+      );
       await run('UPDATE devices SET tooling=$2 WHERE id=$1', [a.device, t]);
     });
     await log(
@@ -153,7 +182,7 @@ export async function manage(s, a, ip, version) {
         checked: t?.checked || 0,
         rows: results(t?.rows),
         gemini: legacyVersion(t?.gemini),
-        job: t?.job ? { ...t.job, state: planState(t.job) } : null,
+        job: t?.job ? { id: t.job.id, ids: t.job.ids, until: t.job.until, state: planState(t.job) } : null,
       })),
   };
 }

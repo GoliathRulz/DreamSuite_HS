@@ -230,27 +230,95 @@ impl Links {
     }
 }
 
-/// Adds one row to the event file, cutting it to EVENTS_KEEP rows when it passes EVENTS_MAX.
-pub fn record(file: &Path, e: &Event) {
-    let Ok(line) = serde_json::to_string(e) else { return };
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
-        let _ = writeln!(f, "{line}");
+/// Keep one verified append position, even if callers rotate between several logs.
+struct Position {
+    path: PathBuf,
+    len: u64,
+    modified: std::time::SystemTime,
+    count: usize,
+}
+/// Serialize writers and forget the count after rotation or an external write.
+static POSITION: std::sync::Mutex<Option<Position>> = std::sync::Mutex::new(None);
+/// Limit recovery work even after external file corruption.
+const MAX: u64 = 16 * 1024 * 1024;
+/// Bound reads of a damaged or externally enlarged event file.
+fn tail(file: &Path) -> std::io::Result<(String, bool)> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut f = std::fs::File::open(file)?;
+    let offset = f.metadata()?.len().saturating_sub(MAX);
+    f.seek(SeekFrom::Start(offset))?;
+    let mut text = String::new();
+    let mut input = std::io::BufReader::new(f.take(MAX));
+    if offset > 0 {
+        std::io::BufRead::skip_until(&mut input, b'\n')?;
     }
-    let text = std::fs::read_to_string(file).unwrap_or_default();
-    let n = text.lines().count();
-    if n > EVENTS_MAX {
-        let keep: Vec<&str> = text.lines().skip(n - EVENTS_KEEP).collect();
-        let _ = std::fs::write(file, keep.join("\n") + "\n");
+    input.read_to_string(&mut text)?;
+    Ok((text, offset > 0))
+}
+
+/// Adds one row and rotates at the original count without scanning the file on each append.
+pub fn record(file: &Path, e: &Event) {
+    let Ok(mut line) = serde_json::to_vec(e) else { return };
+    line.push(b'\n');
+    let Ok(mut cache) = POSITION.lock() else { return };
+    let previous = cache.take();
+    let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(file)
+    else {
+        return;
+    };
+    let Ok(before) = f.metadata() else { return };
+    let known =
+        previous.filter(|p| p.path == file && p.len == before.len() && Some(p.modified) == before.modified().ok());
+    if known.is_none() && crate::journal::separator(&mut f).unwrap_or(true) {
+        line.insert(0, b'\n');
+    }
+    if f.write_all(&line).is_err() {
+        return;
+    }
+    drop(f);
+    let mut count = known.map_or(EVENTS_MAX + 1, |p| p.count + 1);
+    let mut expected = before.len() + line.len() as u64;
+    if count > EVENTS_MAX {
+        let Ok((text, large)) = tail(file) else { return };
+        count = text.lines().count();
+        if count > EVENTS_MAX || large {
+            let keep = text
+                .rsplit_terminator('\n')
+                .take(EVENTS_KEEP)
+                .map(|s| s.len() + 1)
+                .sum::<usize>();
+            let Some(last) = text.get(text.len().saturating_sub(keep)..) else {
+                return;
+            };
+            if std::fs::write(file, last).is_err() {
+                return;
+            }
+            expected = last.len() as u64;
+            count = last.lines().count();
+        }
+    }
+    let Ok(meta) = std::fs::metadata(file) else { return };
+    if meta.len() != expected {
+        return;
+    }
+    if let Ok(modified) = meta.modified() {
+        *cache = Some(Position {
+            path: file.to_owned(),
+            len: expected,
+            modified,
+            count,
+        });
     }
 }
 
-/// The newest rows first, at most `limit`.
+/// Read from newest to oldest and parse only enough valid rows to fill the request.
 pub fn read(file: &Path, limit: usize) -> Vec<Event> {
-    let text = std::fs::read_to_string(file).unwrap_or_default();
-    let mut rows: Vec<Event> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
-    rows.reverse();
-    rows.truncate(limit);
-    rows
+    crate::journal::recent(file, limit, MAX)
 }
 
 /// The folder an AI says it works in, from what the --mcp copy sent: an absolute path of at most 1024 characters

@@ -384,7 +384,7 @@ export async function personSet(s, { id, removed, code }, ip) {
   need(s, 'people_manage');
   const r = await target(s, id);
   s.vault.stepUp(String(code || ''), removed ? 'web_person_remove' : 'web_person_restore');
-  await q('UPDATE accounts SET disabled = $2 WHERE id = $1', [r.id, !!removed]);
+  await q('UPDATE accounts SET disabled = $2, officer=false WHERE id = $1', [r.id, !!removed]);
   if (removed) await endAccount(r.id, 'removed');
   await log(s.id, removed ? 'person removed' : 'person let back in', true, r.name, ip);
   return people(s);
@@ -400,7 +400,7 @@ export async function roleSet(s, { id, role, code }, ip) {
   if (!mayHandle(s, to)) throw Object.assign(new Error('Only the Owner makes Admins.'), { status: 403 });
   if (to === r.role) return people(s);
   s.vault.stepUp(String(code || ''), 'web_role_set');
-  await q('UPDATE accounts SET role = $2 WHERE id = $1', [r.id, to]);
+  await q('UPDATE accounts SET role = $2, officer=false WHERE id = $1', [r.id, to]);
   await endAccount(r.id, 'role changed');
   await log(s.id, 'role changed', true, r.name + ': ' + ROLES[r.role] + ' -> ' + ROLES[to], ip);
   return people(s);

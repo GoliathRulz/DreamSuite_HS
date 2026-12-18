@@ -7,6 +7,7 @@
 // web_mission_device, web_directory and web_inventory call here; lib/roles.mjs decides who may.
 // Works with: lib/db.mjs (missions, mission_people, mission_devices), lib/roles.mjs, lib/link.mjs (allDevices),
 // lib/clients.mjs (titleOf), lib/auth.mjs (onlineIds), lib/audit.mjs, web/public/missions.js, web/public/team.js.
+import * as hosting from './hosting.mjs';
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
@@ -107,17 +108,21 @@ export async function list(s) {
 }
 
 // OWNER AND ADMINS (missions_make): makes a Mission; its maker is on it.
-export async function make(s, { name, repo }, ip) {
+export async function make(s, { name, repo, devHost, prodHost }, ip) {
   need(s, 'missions_make');
   const n = missionName(name);
   const r = repoUrl(repo);
   const id = crypto.randomBytes(12).toString('hex');
   try {
-    await q('INSERT INTO missions (id, name, repo, made_by) VALUES ($1, $2, $3, $4)', [id, n, r, s.id]);
+    await tx(async (run) => {
+      await run('INSERT INTO missions (id, name, repo, made_by) VALUES ($1, $2, $3, $4)', [id, n, r, s.id]);
+      await run('INSERT INTO mission_people (mission, account, added_by) VALUES ($1, $2, $2)', [id, s.id]);
+      await hosting.request(run, id, s.id, hosting.choices({ devHost, prodHost }));
+    });
   } catch (e) {
     throw fail(409, /duplicate key/.test(e.message) ? 'A Mission by that name already exists.' : e.message);
   }
-  await q('INSERT INTO mission_people (mission, account, added_by) VALUES ($1, $2, $2)', [id, s.id]);
+
   await log(s.id, 'mission made', true, n, ip);
   return list(s);
 }
@@ -136,10 +141,20 @@ export async function set(s, { id, name, repo, archived }, ip) {
         [m[0].id, n, archived === undefined ? null : !!archived],
       );
     else
-      await q(
-        'UPDATE missions SET name = $2, repo = $4, archived = CASE WHEN $3::boolean IS NULL THEN archived WHEN $3 THEN coalesce(archived, now()) ELSE NULL END WHERE id = $1',
-        [m[0].id, n, archived === undefined ? null : !!archived, repoUrl(repo)],
-      );
+      await tx(async (run) => {
+        const [previous] = await run('SELECT repo FROM missions WHERE id=$1 FOR UPDATE', [m[0].id]);
+        if (previous.repo !== repoUrl(repo)) {
+          await run('LOCK TABLE mission_tech IN SHARE ROW EXCLUSIVE MODE');
+          await run(
+            "INSERT INTO mission_tech(mission,name,component,author,reason) SELECT DISTINCT ON(name) mission,name,component,$2,'Repository changed. Confirm the target and workflow again.' FROM mission_tech WHERE mission=$1 AND name IN ('server dev/test','server prod') ORDER BY name,id DESC",
+            [m[0].id, s.id],
+          );
+        }
+        await run(
+          'UPDATE missions SET name = $2, repo = $4, archived = CASE WHEN $3::boolean IS NULL THEN archived WHEN $3 THEN coalesce(archived, now()) ELSE NULL END WHERE id = $1',
+          [m[0].id, n, archived === undefined ? null : !!archived, repoUrl(repo)],
+        );
+      });
   } catch (e) {
     if (e.status) throw e;
     throw fail(409, /duplicate key/.test(e.message) ? 'A Mission by that name already exists.' : e.message);

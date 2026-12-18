@@ -187,6 +187,8 @@ pub fn tools_json() -> serde_json::Value {
               "stage":{"type":"string","enum":["internal prototype","internal project","customer project","undecided"]},
               "client":{"type":"string","maxLength":100,"description":"Commissioning organization if known. No personal contact data."},
               "customer":{"type":"string","maxLength":100,"description":"End customer or audience, if known."},
+              "devHost":{"type":"string","enum":["local","aws","azure","render"],"description":"Ask about DEV/TEST hosting. Use local when undecided. No credentials."},
+              "prodHost":{"type":"string","enum":["local","aws","azure","render"],"description":"Ask separately about PROD. This is only a proposal."},
               "uat":{"type":"string","maxLength":150,"description":"User acceptance testing team or role. Leave blank if unassigned."},
               "requirements":{"type":"string","maxLength":600,"description":"Expected behavior and acceptance criteria."},
               "stack":{"type":"string","maxLength":160,"description":"Proposed technologies for review."},

@@ -69,7 +69,7 @@ pub(crate) fn start(app: &tauri::AppHandle) -> Result<String, String> {
     }
     disk_floor(app)?;
     let (o, r) = tauri::async_runtime::block_on(runner_private(app))?;
-    commands::managed::confirm(origin, stamp, true, false)?;
+    commands::managed::confirm(origin, stamp, true, "")?;
     if !eligible(allowed, runner_running(), registered(app, &o, &r)) || runner_repo(app)? != (o, r) {
         return Err("Start the registered runner locally once on this Mission.".into());
     }

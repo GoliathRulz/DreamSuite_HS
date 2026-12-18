@@ -1226,3 +1226,10 @@
 #mrev-body {
   width: 100%;
 }
+
+#gl-files {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow: auto;
+}

@@ -291,12 +291,12 @@
     return c;
   }
   let keyTimer = null;
-  // Hides the shown backup key and its print button.
+  // Hides the recovery key when time expires.
   function hideKey() {
     const k = $('dt-sf-key');
     k.textContent = '';
     k.hidden = true;
-    $('dt-sf-print').hidden = true;
+
     clearTimeout(keyTimer);
   }
   // Wires the backup safety buttons.
@@ -336,19 +336,15 @@
         const pre = $('dt-sf-key');
         pre.textContent = 'DreamSuite backup key\n' + k + '\nMade ' + new Date().toLocaleString();
         pre.hidden = false;
-        $('dt-sf-print').hidden = false;
-        msg.textContent = 'Write it down or print it now. It hides itself in two minutes.';
+
+        msg.textContent =
+          'Protected by 2FA. Never screenshot or share this key. Store a handwritten recovery copy securely. It hides itself in two minutes.';
         clearTimeout(keyTimer);
         keyTimer = setTimeout(hideKey, 120000);
         await loadSafety();
       } catch (e) {
         msg.textContent = String(e);
       }
-    });
-    $('dt-sf-print').addEventListener('click', () => {
-      document.body.classList.add('print-key');
-      window.print();
-      document.body.classList.remove('print-key');
     });
     $('dt-sf-typed-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();

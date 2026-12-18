@@ -1092,62 +1092,6 @@ textarea:focus-visible,
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
-@media print {
-  .sky,
-  .top,
-  .skip,
-  .banner .walk,
-  #r-print,
-  .bot,
-  .botvisit,
-  .walkbar,
-  .sam-launch,
-  .error {
-    display: none !important;
-  }
-  body,
-  .panel {
-    background: #fff !important;
-    color: #000 !important;
-    box-shadow: none !important;
-  }
-  .panel {
-    border: 1px solid #999 !important;
-    break-inside: avoid;
-  }
-  .log th,
-  .log td {
-    color: #000 !important;
-    border-color: #999 !important;
-  }
-  .tablewrap {
-    overflow: visible !important;
-  }
-  a {
-    color: #000 !important;
-  }
-  .banner {
-    background: none !important;
-    border: 0 !important;
-    padding: 0 !important;
-    min-height: 0 !important;
-  }
-  .banner::before,
-  .banner::after {
-    display: none !important;
-  }
-  h1,
-  h2,
-  h3,
-  p,
-  .hint,
-  .foot,
-  .foot p,
-  caption {
-    color: #000 !important;
-    text-shadow: none !important;
-  }
-}
 
 /* THE WHOLE GUIDE ON HELP (help.js): groups, folded sections, commands and pictures of the screens,
    and the one-time offer of a page's walk (websam.js). */
@@ -1485,4 +1429,19 @@ pre.notes {
 }
 #tool-rows input {
   width: auto;
+}
+
+@media print {
+  html body {
+    display: none !important;
+  }
+  html::after {
+    content: 'Protected DreamSuite view. Printing is disabled.';
+    color: black;
+    background: white;
+  }
+  html[data-safe-print]::after {
+    content: attr(data-safe-print);
+    white-space: pre-wrap;
+  }
 }

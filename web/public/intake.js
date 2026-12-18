@@ -65,6 +65,8 @@
           ),
         );
         for (const [key, title] of Object.entries({
+          devHost: 'DEV/TEST server',
+          prodHost: 'PROD server',
           stage: 'Audience',
           purpose: 'Goal',
           kind: 'Starter',

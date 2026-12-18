@@ -542,6 +542,7 @@
       // The old kit AI file is independent of Crew. Keep it out of the setup checklist and totals.
       const crewTip = s.steps.some((x) => x.id === 'ai' && x.state !== 'done');
       s.steps = s.steps.filter((x) => x.id !== 'ai');
+      if (window.Solo && !(await window.Solo.apply(s))) return;
       drawSteps(s.steps);
       prefillAuto(s.workspace);
       window.DSApp.loadGate();

@@ -561,53 +561,28 @@ export async function release(s, { mission, release: name }, ip) {
 }
 
 // A spreadsheet cell: quoted, and a leading = + - @ made plain text so a spreadsheet never runs it.
-function cell(v) {
+export function cell(v) {
   let t = v == null ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
   return '"' + t.replace(/"/g, '""') + '"';
 }
 
-// ANYONE ON THE MISSION: every story as CSV or JSON, so a team or client can leave with its data.
+// Keep only enumerated classifications and numeric measures in portable reports.
 export async function exportAll(s, { mission, format }, ip) {
   const a = await access(s, mission);
   await live(a);
   const list = await storiesOf(a.m.id, s.id);
-  await log(s.id, 'requirements exported', true, a.m.name + ' (' + (format === 'json' ? 'JSON' : 'CSV') + ')', ip);
-  if (format === 'json')
-    return {
-      name: a.m.name + ' requirements.json',
-      body: JSON.stringify({ mission: a.m.name, stories: list }, null, 2),
-    };
-  const head = [
-    'Kind',
-    'Title',
-    'As a',
-    'I want',
-    'So that',
-    'Where',
-    'Column',
-    'Sprint',
-    'Points',
-    'Priority',
-    'Owner',
-  ];
-  const rows = list.map((t) =>
-    [
-      KINDS[t.kind],
-      t.title,
-      t.as_a,
-      t.i_want,
-      t.so_that,
-      PLACES[t.place],
-      t.place === 'sprint' ? COLS[t.col] : '',
-      t.sprint_name,
-      t.points,
-      t.priority,
-      t.owner_name,
-    ].concat([t.criteria.map((c) => c.words).join(' | '), t.release, t.out_why]),
-  );
-  const all = [head.concat(['Acceptance criteria', 'Release', 'Why out of scope']), ...rows];
-  return { name: a.m.name + ' requirements.csv', body: all.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n' };
+  const stories = list.map((t) => ({
+    kind: KINDS[t.kind],
+    place: PLACES[t.place],
+    column: t.place === 'sprint' ? COLS[t.col] : '',
+    points: Number.isInteger(t.points) ? t.points : null,
+    priority: Number.isInteger(t.priority) ? t.priority : null,
+  }));
+  await log(s.id, 'requirements summary exported', true, format === 'json' ? 'JSON' : 'CSV', ip);
+  if (format === 'json') return { name: 'requirements-summary.json', body: JSON.stringify({ stories }, null, 2) };
+  const rows = [['Kind', 'Where', 'Column', 'Points', 'Priority'], ...stories.map((t) => Object.values(t))];
+  return { name: 'requirements-summary.csv', body: rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n' };
 }
 
 // Flight Deck: stories waiting in UAT for this person's test on the Missions they are on (where they may test and

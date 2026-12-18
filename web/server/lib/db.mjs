@@ -547,6 +547,24 @@ const MIGRATIONS = [
   INSERT INTO intake_policy DEFAULT VALUES;
   CREATE TABLE intake_requests(id text PRIMARY KEY,device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,agent text NOT NULL,plan bytea NOT NULL,state text NOT NULL DEFAULT 'waiting',expires timestamptz NOT NULL DEFAULT now()+interval '5 minutes',reviewer text REFERENCES accounts(id),follow_up boolean NOT NULL DEFAULT true);
   CREATE INDEX rhe_scope ON rhe_rules(scope, rule, id DESC);`,
+  `ALTER TABLE accounts ADD COLUMN officer boolean NOT NULL DEFAULT false;
+   CREATE TABLE package_history(
+    id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(),device text NOT NULL,
+    owner text NOT NULL,actor text,event text NOT NULL,package text NOT NULL,version text NOT NULL);
+   CREATE INDEX package_history_at ON package_history(at DESC,id DESC);
+   ALTER TABLE devices ADD COLUMN guard jsonb;
+   INSERT INTO rules_texts(body) SELECT body FROM rules_texts ORDER BY version DESC LIMIT 1;`,
+  `CREATE TABLE prototype_board(
+  num bigserial PRIMARY KEY, device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  id text NOT NULL, description varchar(140) NOT NULL, revision text NOT NULL, state text NOT NULL,
+  architect text REFERENCES accounts(id), manager text REFERENCES accounts(id), updated timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(device,id));`,
+  `CREATE TABLE course_progress(
+   account text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+   course smallint NOT NULL CHECK(course BETWEEN 1 AND 19 OR course IN (101,201,202)),
+   lesson smallint NOT NULL CHECK(lesson BETWEEN 0 AND 20),
+   step smallint NOT NULL CHECK(step BETWEEN 0 AND 7),
+   done boolean NOT NULL, PRIMARY KEY(account,course));`,
 ];
 
 let pool = null;

@@ -235,7 +235,8 @@ await b.close();
 const shown = [...new Set([...PHRASES, ...got.titles.map(intro), ...got.sentences, ...FORECAST])]
   .filter((t) => FORECAST.has(t) || !unread(t))
   .filter((t) => !PERSONA.cats.includes(t));
-const outDir = path.join(ROOT, 'ui', 'voice');
+const installed = path.join(ROOT, 'ui', 'voice');
+let outDir = installed;
 // --jokes-only: speak the cat jokes again and keep every other clip (the help page must not have changed since).
 const JOKES_ONLY = argv.includes('--jokes-only');
 let kept = null;
@@ -282,7 +283,7 @@ if (!JOKES_ONLY && !argv.includes('--fresh')) {
     }
   }
 }
-// Old clips are read into memory before the folder is emptied, so a reused clip never depends on the order of writes.
+// Read existing audio before staging its replacement under new clip numbers.
 const keep = new Map();
 if (old.read)
   for (const t of shown) {
@@ -299,10 +300,9 @@ if (old.read)
 // Allocate working space before replacing any existing recording.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'samvoice-'));
 try {
-  if (!JOKES_ONLY) {
-    fs.rmSync(outDir, { recursive: true, force: true });
-    fs.mkdirSync(outDir, { recursive: true });
-  }
+  // Keep staging outside the Tauri asset tree, on the same filesystem.
+  outDir = fs.mkdtempSync(path.join(ROOT, '.voice-stage-'));
+  if (JOKES_ONLY) fs.cpSync(installed, outDir, { recursive: true });
   const TRIM =
     'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,';
   const lines = kept ? kept.lines : {};
@@ -513,10 +513,22 @@ try {
     '// Written by tools/samantha-voice.mjs: never edit by hand. Each line Samantha can say -> its clip in this folder.\n' +
       `window.SAMANTHA_VOICE = ${JSON.stringify({ help_sha256: helpSha, voice: VOICE, speed: SPEED, engine: 'Kokoro 82M v1.0 (kokoro-onnx 0.6.1), offline', lines, hashes }, null, 0)};\n`,
   );
+  // Publish only complete sets. Restore the previous folder on a failed rename.
+  const previous = outDir + '-previous';
+  if (fs.existsSync(installed)) fs.renameSync(installed, previous);
+  try {
+    fs.renameSync(outDir, installed);
+  } catch (error) {
+    if (fs.existsSync(previous)) fs.renameSync(previous, installed);
+    throw error;
+  }
+  outDir = installed;
+  fs.rmSync(previous, { recursive: true, force: true });
   const bytes = fs.readdirSync(outDir).reduce((a, f) => a + fs.statSync(path.join(outDir, f)).size, 0);
   console.log(
     `${JOKES_ONLY ? 'kept ' + Object.keys(lines).length + ' clips' : shown.length + ' lines'} and ${PERSONA.cats.length} timed jokes, ${(res.seconds / 60).toFixed(1)} min of speech, ${(bytes / 1048576).toFixed(1)} MB in ui/voice/`,
   );
 } finally {
+  if (outDir !== installed) fs.rmSync(outDir, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
 }

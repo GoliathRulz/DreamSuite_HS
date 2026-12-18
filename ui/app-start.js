@@ -309,6 +309,41 @@
       if (o) o.remove();
       if (window.Tour) window.Tour.walk(current);
     });
+    const move = $('move-private-dialog'),
+      display = $('move-screen'),
+      moveStatus = $('move-status');
+    $('move-private').onclick = async () => {
+      moveStatus.textContent = 'Checking displays...';
+      display.replaceChildren();
+      $('move-go').disabled = true;
+      move.showModal();
+      try {
+        const screens = await invoke('screens_list');
+        display.replaceChildren(
+          ...screens.map(
+            (s) =>
+              new Option(
+                'Screen ' + (s.index + 1) + (s.primary ? ' (main)' : '') + ' / ' + s.width + ' x ' + s.height,
+                String(s.index),
+              ),
+          ),
+        );
+        $('move-go').disabled = screens.length < 2;
+        moveStatus.textContent = screens.length < 2 ? 'Connect a second display, then reopen this picker.' : '';
+      } catch (err) {
+        moveStatus.textContent = String(err);
+      }
+    };
+    $('move-cancel').onclick = () => move.close();
+    $('move-go').onclick = async () => {
+      if (display.selectedIndex < 0) return;
+      try {
+        await invoke('main_place', { screen: Number(display.value) });
+        move.close();
+      } catch (err) {
+        moveStatus.textContent = String(err);
+      }
+    };
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => {

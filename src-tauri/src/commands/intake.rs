@@ -50,7 +50,7 @@ pub(crate) fn review(app: &tauri::AppHandle, cfg: &link::Cfg, agent: &str, scope
 }
 
 /// Share the existing sequence counter so two signed PC calls never race.
-pub(crate) async fn poll(app: &tauri::AppHandle, cfg: &mut link::Cfg, seed: &[u8; 32]) {
+pub(crate) async fn poll(client: &reqwest::Client, app: &tauri::AppHandle, cfg: &mut link::Cfg, seed: &[u8; 32]) {
     let Some(p) = app.state::<LinkState>().lock().ok().and_then(|s| s.intake.clone()) else {
         return;
     };
@@ -58,10 +58,7 @@ pub(crate) async fn poll(app: &tauri::AppHandle, cfg: &mut link::Cfg, seed: &[u8
         let _ = p.answer.send(Err("Device changed or request expired.".into()));
         return;
     }
-    let result = match link::hybrid_client() {
-        Ok(client) => link::call::<serde_json::Value>(&client, cfg, seed, "/api/link/intake", &p.payload).await,
-        Err(e) => Err(e),
-    };
+    let result = link::call::<serde_json::Value>(client, cfg, seed, "/api/link/intake", &p.payload).await;
     let answer = match result {
         Ok(v) if v["state"] == "waiting" => return,
         Ok(v) if v["state"] == "authorized" && v["id"] == p.id && p.started.elapsed() < keyhand::ASK_WAIT => Ok(()),

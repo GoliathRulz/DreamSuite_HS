@@ -46,6 +46,9 @@ pub fn portable(mut s: crate::place::Settings) -> crate::place::Settings {
     s.line_locked = false;
     s.runner_auto = false;
     s.tools = None;
+    s.memory_request = None;
+    s.local_memory = None;
+    s.managed_memory = None;
     s.mission = None;
     s
 }

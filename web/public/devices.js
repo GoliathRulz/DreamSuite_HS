@@ -53,12 +53,21 @@
     return { l, i };
   }
   // Runs a command that answers with the device list and redraws it, or shows its sentence.
+  let version = 0,
+    pending = 0,
+    polling = false;
+  // Apply only the latest relevant response to this view.
   async function act(cmd, args) {
+    const current = ++version;
+    pending++;
     err('');
     try {
-      draw(await invoke(cmd, args));
+      const v = await invoke(cmd, args);
+      if (version === current) draw(v);
     } catch (x) {
       err(String(x));
+    } finally {
+      pending--;
     }
   }
   // One job row: its title, state and result; a waiting one gets the approve box and Cancel.
@@ -259,12 +268,20 @@
   }
   // Refreshes the list unless the person is typing in it.
   async function refresh() {
-    const a = document.activeElement;
-    if (a && /^(INPUT|SELECT)$/.test(a.tagName) && $('list').contains(a)) return;
+    const editing = () =>
+      document.hidden ||
+      pending ||
+      ($('list').contains(document.activeElement) && document.activeElement.matches('input,select,textarea'));
+    if (polling || editing()) return;
+    const current = version;
+    polling = true;
     try {
-      draw(await window.DS_WEB.poll('web_devices'));
+      const v = await window.DS_WEB.poll('web_devices');
+      if (current === version && !editing()) draw(v);
     } catch (x) {
       err(String(x));
+    } finally {
+      polling = false;
     }
   }
   $('f-pair').addEventListener('submit', async (e) => {
@@ -325,6 +342,7 @@
         err(String(x));
       }
       setInterval(refresh, 5000);
+      document.addEventListener('visibilitychange', refresh);
     })
     .catch((x) => err(String(x)));
 })();

@@ -23,6 +23,11 @@
       ' Mission' +
       (v.missions.length === 1 ? '' : 's') +
       '.';
+    document.documentElement.dataset.safePrint =
+      'DreamSuite / Missions: ' +
+      v.missions.length +
+      ' / Completed items: ' +
+      v.missions.reduce((total, m) => total + Number(m.counts.done), 0);
     $('r-none').hidden = v.missions.length > 0;
     $('r-list').replaceChildren(
       ...v.missions.map((m) => {

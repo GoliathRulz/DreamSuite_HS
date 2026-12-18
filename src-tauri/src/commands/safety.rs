@@ -465,6 +465,23 @@ pub(crate) fn screens_list(app: tauri::AppHandle) -> Vec<popout::Screen> {
     screens_of(&app)
 }
 
+/// Move the existing primary window on explicit request. Never give a secondary window its permissions.
+#[tauri::command]
+pub(crate) fn main_place(app: tauri::AppHandle, screen: u32) -> Result<(), String> {
+    let w = app.get_webview_window("main").ok_or("The main window is not open.")?;
+    let s = screens_of(&app)
+        .into_iter()
+        .find(|s| s.index == screen)
+        .ok_or("The screen is no longer connected.")?;
+    w.unmaximize().map_err(|e| e.to_string())?;
+    w.set_position(tauri::PhysicalPosition::new(
+        s.x.saturating_add(40),
+        s.y.saturating_add(40),
+    ))
+    .map_err(|e| e.to_string())?;
+    w.maximize().map_err(|e| e.to_string())
+}
+
 /// Sends a popped section's window to a screen, filling it. Section and screen by id and number only.
 #[tauri::command]
 pub(crate) fn popout_place(app: tauri::AppHandle, view: String, screen: u32) -> Result<(), String> {

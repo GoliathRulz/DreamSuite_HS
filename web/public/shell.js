@@ -203,9 +203,13 @@
     badge.hidden = true;
     let seen = null;
     a.append(' ', badge);
+    let reading = false;
     const look = async () => {
+      if (document.hidden || reading) return;
+      reading = true;
       try {
         const n = Number(await window.DS_WEB.poll(cmd)) || 0;
+        if (document.hidden || n === seen) return;
         // A count that went up is news: the screen reader hears the count, Samantha says her recorded line for it.
         const N = window.Narrate;
         if (seen != null && n > seen && N) {
@@ -218,8 +222,12 @@
         a.setAttribute('aria-label', n ? name + ', ' + n + ' ' + what : name);
       } catch {
         badge.hidden = true;
+        seen = null;
+      } finally {
+        reading = false;
       }
     };
+    document.addEventListener('visibilitychange', look);
     look();
     setInterval(look, UNREAD_EVERY_MS);
   }
@@ -315,6 +323,27 @@
     });
     top.append(brand, ver, menu, nav);
     document.body.prepend(top);
+    const notice = el(
+      'p',
+      'quiet',
+      'Protected view. No screenshots, recording or sharing. Ask management before disclosing information.',
+    );
+    if (me && /^\/web\/[a-z0-9-]+\.html$/.test(location.pathname)) {
+      const separate = el('a', null, 'Open this module in another tab');
+      // Re-read the selection after an in-place Mission change. Never carry tokens across tabs.
+      const syncTab = () => {
+        const url = new URL(location.pathname, location.origin);
+        const mission = new URLSearchParams(location.search).get('m');
+        if (mission && /^[a-zA-Z0-9_-]{1,80}$/.test(mission)) url.searchParams.set('m', mission);
+        separate.href = url.href;
+      };
+      syncTab();
+      for (const event of ['focus', 'pointerdown', 'click', 'contextmenu']) separate.addEventListener(event, syncTab);
+      separate.target = '_blank';
+      separate.rel = 'noopener noreferrer';
+      notice.append(' ', separate);
+    }
+    document.getElementById('main')?.prepend(notice);
     document.body.prepend(sky);
     document.body.prepend(skip);
     const foot = el('footer', 'foot');

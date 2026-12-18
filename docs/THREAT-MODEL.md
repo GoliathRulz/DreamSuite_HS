@@ -261,3 +261,29 @@ session overrides, command-line flags, operating system rights or approvals insi
 - Local evidence depends on local integrity. A compromised endpoint or alternate Git client can bypass
   local policy. Use protected branches and trusted CI for independent enforcement. A stale link holds
   pushes. The operator must verify the reference PC and configure meaningful tests in all five suites.
+
+## 2.0 governance boundaries
+
+The signed PC reports inventory evidence and pressure. Neither is remote attestation. Trust only the
+current device and repository association. The Admin database is authoritative for team thresholds.
+The local settings cache is subject to OS account controls. A compromised endpoint can falsify local data.
+Screen capture and external cloud actions require organizational controls. A scoped investigation is a
+separate, auditable disclosure and cannot be revoked once exported. Private course data is never mounted
+as a public asset. Server administrators and backup operators must protect its storage.
+
+Memory Guard samples resident memory locally by fixed group. The display receives up to eight aggregate
+rows. No executable names, paths, process identifiers or arguments are added to reports. Elevated memory
+use alone never authorizes closing unrelated applications or restarting another WSL distribution.
+
+Only the primary window can request main_place, by current monitor index. The four private sections move
+as one window. Detached sections continue to have read-only permissions. Admin opens a separate same-origin
+page with no opener, no referrer and only a validated Mission id. No form entries are copied.
+Solo setup is a per-project preference on an unpaired PC. It grants no access or Team policy exception.
+
+## University progress
+
+The public site has no account or write endpoint. Progress is transferred deliberately by the learner. Admin scopes every operation to its authenticated session, rejects identity selectors and accepts only bounded numeric codes. Treat all progress and awards as self-reported. Never use them for authorization or compliance evidence.
+
+## Local prototypes
+
+The PC keeps prototype status outside the working tree. The main window binds actions to the boarded Mission and requests fresh authentication before changes. GitLite stores local references, checks clean revisions and restores on a new branch. The signed awareness message has a separate short description. Conversion requires a checked revision and current device binding. Local administrators, external Git clients and user-supplied build scripts remain outside the application's enforcement boundary. Review files and maintain independent backups.

@@ -64,12 +64,18 @@ function standIn(opts) {
           return { running: true, workspace: 'C:\\DreamSuite', project, steps: window.__steps, kit: '2.17.1' };
         if (c === 'vault_status') return { exists: true, open: true, names: S.key ? ['GITHUB_TOKEN'] : [] };
         if (c === 'optional_view' || c === 'first_run') return { asked: true };
+        if (c === 'link_status') return { linked: !!window.__opts.linked };
         if (c === 'setup_preflight') return [{ id: 'git', state: 'ok', say: 'Git is here.', fix: null }];
         if (c === 'setup_run' && a.job.github) {
           st('github').state = 'done';
           return { did: [{ id: 'github', ok: true, what: 'GitHub set' }], steps: window.__steps };
         }
         if (c === 'setup_run') {
+          window.__lastSetup = a.job;
+          if (window.__opts.retry) {
+            window.__opts.retry = false;
+            throw Error('Simulated interruption');
+          }
           ['machine', 'install', 'project', 'tiles', 'runner', 'devices', 'proof'].forEach((i) => {
             st(i).state = 'done';
           });
@@ -288,12 +294,42 @@ async function comeBack(browser, name, opts, wantWizard) {
 }
 
 // Runs every walk and reports.
+async function soloWalk(browser, linked) {
+  const p = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  try {
+    await p.route(ORIGIN + '/**', serve);
+    await p.addInitScript(standIn, { label: true, linked, retry: true });
+    await p.goto(ORIGIN + '/index.html');
+    await p.waitForSelector('#wiz-dlg .wiz__code input', { timeout: 10000 });
+    const solo = p.locator('#wiz-solo');
+    if (linked) {
+      if (await solo.isVisible()) throw Error('Linked device offered local bypass');
+      return;
+    }
+    await solo.check({ timeout: 3500 });
+    await p.fill('#wiz-dlg .wiz__code input', '123456');
+    await p.getByRole('button', { name: 'Set it all up for me' }).click();
+    await p.waitForSelector('#wiz-dlg .wiz__code input', { timeout: 5000 });
+    if (!(await solo.isChecked()) || !(await solo.isVisible())) throw Error('Lost Solo on retry');
+    await p.fill('#wiz-dlg .wiz__code input', '123456');
+    await p.getByRole('button', { name: 'Set it all up for me' }).click();
+    await p.getByRole('button', { name: 'Next: Your AI helpers' }).click({ timeout: 5000 });
+    const job = await p.evaluate(() => window.__lastSetup);
+    if (job.runner !== 'local' || job.github || !job.proof) throw Error('Invalid Solo checks');
+    if (await p.locator('#wiz-dlg').getByText('Your Admin', { exact: true }).count()) throw Error('Solo queued Admin');
+  } finally {
+    await p.close();
+  }
+}
+// Run all onboarding routes against the same browser.
 async function main() {
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
   const browser = await chromium.launch();
   const started = Date.now();
   let faults = [];
   try {
+    await soloWalk(browser, false);
+    await soloWalk(browser, true);
     faults = faults.concat(await walk(browser, 'smooth walk', { label: true }));
     faults = faults.concat(await walk(browser, 'label by its own button', { label: false }));
     faults = faults.concat(

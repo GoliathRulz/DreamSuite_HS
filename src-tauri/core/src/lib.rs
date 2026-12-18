@@ -83,6 +83,8 @@ pub mod health;
 pub mod initiate;
 #[path = "../../src/install.rs"]
 pub mod install;
+#[path = "../../src/journal.rs"]
+mod journal;
 #[path = "../../src/keyhand.rs"]
 pub mod keyhand;
 /// Several devices, one Admin: the signed outbound link to the web Admin.
@@ -106,6 +108,8 @@ pub mod place;
 pub mod pqtls;
 #[path = "../../src/preflight.rs"]
 pub mod preflight;
+#[path = "../../src/pressure.rs"]
+mod pressure;
 #[path = "../../src/quick.rs"]
 pub mod quick;
 #[path = "../../src/record.rs"]

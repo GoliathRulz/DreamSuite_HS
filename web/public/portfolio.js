@@ -331,6 +331,7 @@
         drawClients(v);
         $('p-at').textContent = 'Worked out ' + new Date(v.at).toLocaleString() + '.';
         $('p-list').replaceChildren(...v.missions.map(drawMission));
+        document.documentElement.dataset.safePrint = 'DreamSuite / Portfolio Mission count: ' + v.missions.length;
         $('p-none').hidden = v.missions.length > 0;
       },
       (x) => S.err(String(x)),

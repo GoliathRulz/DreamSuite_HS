@@ -84,6 +84,12 @@ pub struct Settings {
     /// Memory Guard (memguard.rs): None means on; the owner can turn it off in Security with a 2FA Auth Code.
     #[serde(default)]
     pub mem_guard: Option<bool>,
+    #[serde(default)]
+    pub local_memory: Option<[u8; 4]>,
+    #[serde(default)]
+    pub managed_memory: Option<(String, String, [u8; 4])>,
+    #[serde(default)]
+    pub memory_request: Option<(String, String, String, [u8; 4])>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

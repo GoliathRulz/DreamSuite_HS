@@ -409,6 +409,10 @@ fn the_first_push_never_takes_a_secret_looking_file() {
 #[test]
 /// An agent's new Mission ask reaches the app only with a checked name, purpose and kind, as one canonical text.
 fn a_mission_request_is_checked_before_it_reaches_the_app() {
+    let mut plan = serde_json::json!({"name":"Host test","kind":"blank","purpose":"Test hosting","devHost":"aws","prodHost":"render"});
+    assert!(intake_scope(&plan).unwrap().contains("render"));
+    plan["prodHost"] = "https://example.org".into();
+    assert!(intake_scope(&plan).is_err());
     let asked = std::cell::RefCell::new(Vec::<(String, String)>::new());
     let ask = |op: &str, a: &str, _who: &str| {
         asked.borrow_mut().push((op.into(), a.into()));
@@ -647,6 +651,23 @@ fn lights_are_green_only_in_the_mission_folder_the_ai_works_in() {
     assert!(!inside(&root.join("alphabet"), &a), "a longer name is not inside");
 }
 
+#[test]
+fn event_reads_skip_damaged_rows_and_follow_replacement() {
+    use super::links::*;
+    let file = std::env::temp_dir().join(format!("ds-event-read-{}.jsonl", std::process::id()));
+    record(&file, &Event::new(1, "codex", "connected", "", ""));
+    std::fs::write(&file, b"invalid").unwrap();
+    record(&file, &Event::new(2, "codex", "connected", "", ""));
+    record(&file, &Event::new(3, "codex", "connected", "", ""));
+    assert!(read(&file, 0).is_empty());
+    assert_eq!(read(&file, 1)[0].at, 3);
+    assert_eq!(read(&file, 4).iter().map(|r| r.at).collect::<Vec<_>>(), vec![3, 2]);
+    let mut large = serde_json::to_vec(&Event::new(4, "codex", "connected", "", "")).unwrap();
+    large.extend_from_slice(&vec![b' '; 9000]);
+    std::fs::write(&file, large).unwrap();
+    assert_eq!(read(&file, 1)[0].at, 4);
+    std::fs::remove_file(file).unwrap();
+}
 #[test]
 fn event_rows_hold_only_fixed_words_and_stay_bounded() {
     use super::links::*;

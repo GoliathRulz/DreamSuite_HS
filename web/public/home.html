@@ -23,6 +23,10 @@
   <script src="/robot.js" defer></script>
   <script src="/narrate.js" defer></script>
   <script src="/web/websam.js" defer></script>
+  <link rel="stylesheet" href="/web/oversight.css">
+  <script src="/web/officer.js" defer></script>
+  <script src="/web/oversight.js" defer></script>
+  <script src="/web/learning.js" defer></script>
   <script src="/web/home.js" defer></script>
   <title>DreamSuite Admin suite: Home</title>
 </head>
@@ -34,6 +38,67 @@
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
     <p class="error" id="err" role="alert" hidden></p>
+    <details class="panel gap" id="learning">
+      <summary>My learning / Dreamer's University</summary>
+      <p>Practice as a guest on the <a href="https://dreamsuitehe.com/university/" target="_blank" rel="noopener noreferrer">University campus</a>. Choose My learning there and copy a progress code. Paste it here to save to your own signed-in account. No account or course record goes to the public site.</p>
+      <p>Only course position and completion are saved. Badges and certificates are personal records of practice. They do not confer permissions or verify a qualification.</p>
+      <form id="learning-form">
+        <label>University progress code <input id="learning-code" maxlength="22" autocomplete="off" required placeholder="DU1-18-0-2-0"></label>
+        <button type="submit">Save my progress</button>
+      </form>
+      <p role="status" id="learning-status"></p>
+      <div id="learning-list"></div>
+    </details>
+    <section class="panel gap" id="gov-board" hidden aria-labelledby="gov-title">
+      <header><div><p class="gb-kicker">Enterprise Architecture Governance</p>
+        <h2 id="gov-title">Team overview</h2></div><button type="button" id="gb-download" class="ghost">Download counts</button></header>
+      <div class="gb-tiles" id="gb-tiles"></div>
+      <p id="gb-pulse" role="status"></p>
+      <form id="gb-unlock" hidden><p>Protected details. Do not screenshot, record or share. Ask management if you are unsure.</p>
+        <label>2FA Auth Code<input required type="password" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" id="gb-code"></label>
+        <button type="submit">View for five minutes</button></form>
+      <div id="gb-private" hidden>
+        <header><h3 id="gb-heading" tabindex="-1">Details</h3><button id="gb-hide" type="button" class="ghost">Hide details</button></header>
+        <div class="gb-filters">
+        <label>Show<select id="gb-subject"><option>Decisions</option><option>At risk</option><option>People</option><option>Devices</option><option>Missions</option><option>Sprints</option><option>Servers</option><option>Rules</option><option>Tools</option><option>Work</option><option>AI activity</option><option>Runners</option><option>Approvals</option></select></label>
+        <label>Mission<select id="gb-mission"></select></label><label>Person<select id="gb-person"></select></label>
+        <label>Find in results<input type="search" maxlength="80" id="gb-search"></label>
+        <button type="button" class="ghost" id="gb-clear">Clear filters</button></div>
+        <p id="gb-found" aria-live="polite"></p><div id="gb-results"></div>
+        <form id="gb-memory" hidden><h3 id="gb-device"></h3><p id="gb-previous"></p>
+        <fieldset id="gb-request"><legend>Percent of memory in use</legend><div class="gb-filters">
+        <label>Resume below<input type="number" id="gb-resume" min="30" max="97" required></label>
+        <label>Warn<input type="number" id="gb-alert" min="30" max="97" required></label>
+        <label>Pause<input type="number" id="gb-pause" min="30" max="97" required></label>
+        <label>Stop<input type="number" id="gb-stop" min="30" max="97" required></label></div></fieldset>
+        <label>Fresh 2FA Auth Code<input type="password" id="gb-confirm" autocomplete="one-time-code" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
+        <button id="gb-submit" value="request">Request changes</button><button id="gb-reject" value="reject">Reject</button>
+        <button type="button" id="gb-close" class="ghost">Close</button></form>
+      </div>
+    </section>
+    <details class="panel gap" id="officer-panel" hidden>
+      <summary>Security Officer / Package history</summary>
+      <p>Restricted to the solo owner or named security personnel. Do not screenshot, record or forward this view. Unauthorized disclosure violates the Rules of Behavior. Ask management before sharing.</p>
+      <p>Observed means that a signed PC reported a version change. It does not identify the person at the keyboard. Times are when Admin received events. No records are inferred for earlier installations.</p>
+      <form id="officer-form">
+        <div class="gb-filters" id="of-query">
+          <label>Period<select id="of-days"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+          <label>Exact username<input id="of-user" maxlength="32" autocomplete="off"></label><label>Package<select id="of-package"><option value="">All packages</option></select></label>
+        </div>
+        <label>Fresh 2FA Auth Code<input id="of-code" type="password" inputmode="numeric" required autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+        <button value="view" id="of-view">Trace packages</button>
+        <button id="of-course" value="course" hidden>Dreamer's University / Private training</button>
+        <button value="directory" id="of-directory" hidden>Manage Security Officers</button>
+        <div id="of-assign" hidden><label>Staff account<select id="of-target"></select></label>
+          <button id="of-grant" value="designate">Grant designation</button></div>
+        <details id="of-export"><summary>Restricted incident export</summary>
+          <p>Contains usernames, event times, device references and package versions. Choose a person or package. Store only in approved encrypted incident storage. Never share through chat or email. Every export is logged.</p>
+          <label><input type="checkbox" id="of-ack"> I am authorized for this investigation and will protect this file.</label>
+          <button value="export">Export restricted JSON</button></details>
+      </form>
+      <p role="status" id="of-status"></p><ol id="of-results"></ol>
+      <button type="button" id="of-hide">Clear protected details</button>
+    </details>
     <section class="panel gap" id="h-work" aria-labelledby="h-work-t"><h2 id="h-work-t">Your work <span class="count" id="h-work-n">0</span></h2>
       <ul class="mini" id="h-hand-list"></ul>
       <ul class="mini" id="h-work-list"></ul>

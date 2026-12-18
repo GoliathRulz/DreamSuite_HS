@@ -13,10 +13,13 @@ import { log } from './audit.mjs';
 import { can } from './roles.mjs';
 import { refuseSecrets } from './guard.mjs';
 const fail = (status, message) => Object.assign(new Error(message), { status });
+import { choices } from './hosting.mjs';
 const limits = {
   name: 60,
   purpose: 300,
   kind: 60,
+  devHost: 6,
+  prodHost: 6,
   stage: 24,
   client: 100,
   customer: 100,
@@ -28,6 +31,7 @@ const limits = {
 };
 // Never interpret client details or rule proposals as paths, HTML or commands.
 export function validatePlan(p) {
+  choices(p);
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail(400, 'Missing Mission plan.');
   for (const [key, v] of Object.entries(p)) {
     if (!Object.hasOwn(limits, key) || typeof v !== 'string' || v.length > limits[key] || /[\p{Cc}\p{Cf}]/u.test(v))

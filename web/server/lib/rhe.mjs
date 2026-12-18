@@ -1,6 +1,7 @@
 // RHE remains fixed. Common Core and Mission additions are revisioned decisions.
 // Flow: propose with evidence, review the exact version, approve or reject with a fresh code.
 // Works with: db.mjs, routes.mjs, link.mjs and the Missions page.
+import * as hosting from './hosting.mjs';
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
@@ -56,6 +57,11 @@ export async function technology(s, a, ip) {
   } else {
     const name = field(a.name, 2, 100).toLowerCase();
     const component = field(a.component, 2, 200);
+    if (
+      name.startsWith('server ') &&
+      (!['server dev/test', 'server prod'].includes(name) || !['aws', 'azure', 'render'].includes(component))
+    )
+      throw fail(400, 'Choose server dev/test or server prod and aws, azure or render.');
     await q('INSERT INTO mission_tech(mission,name,component,author,reason) VALUES($1,$2,$3,$4,$5)', [
       scope,
       name,
@@ -259,6 +265,7 @@ export async function snapshot(device, name) {
     runners,
     receipts,
     review,
+    servers: await hosting.servers(mission?.id),
     mission: mission?.name || '',
     layers,
     tasks,

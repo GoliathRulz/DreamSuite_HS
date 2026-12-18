@@ -1102,6 +1102,7 @@
     $('banner-img').src = 'art-' + look + '.webp';
     $('guide-tip').textContent = tip;
     $('pop-out').hidden = !!POP || !POPS.includes(view);
+    $('move-private').hidden = !!POP || POPS.includes(view);
     $('show-me').hidden = !!POP || !(window.DS_SCREEN_WALKS || {})[view];
     $('stage').scrollTop = 0;
     if (view === 'home') lightLine(true);

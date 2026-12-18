@@ -328,6 +328,8 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.equal(rep.manual[0].by, 'Lee', 'a tick is kept as first recorded');
     assert.equal(rep.badge.ok, true);
     const bdg = await vic.val('web_s508_badge', { id: id5, design: 3 });
+    assert.ok(!bdg.svg.includes(r5.name));
+    assert.equal(JSON.parse(bdg.svg.match(/<metadata>(.*?)<\/metadata>/)[1]).build, 'Verified build');
     assert.ok(bdg.svg.includes(r5.runId) && /not certified/.test(bdg.svg));
     assert.equal((await vic.inv('web_s508_badge', { id: id5, design: 11 })).status, 400);
     await assert.rejects(db.query("UPDATE s508_reports SET verdict = 'pass' WHERE id = $1", [id5]), /never changed/);

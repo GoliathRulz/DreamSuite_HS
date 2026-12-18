@@ -201,6 +201,8 @@ pub(crate) async fn mission_create(
     kind: String,
     choices: Option<initiate::Choices>,
     details: Option<serde_json::Value>,
+    awareness: Option<String>,
+    local_only: Option<bool>,
     code: String,
     v: tauri::State<'_, VaultState>,
 ) -> Result<missions::List, String> {
@@ -222,7 +224,16 @@ pub(crate) async fn mission_create(
         }
     }
     tauri::async_runtime::spawn_blocking(move || {
-        make_mission(&app, &name, &purpose, &repo, &kind, choices, &scope).map(|(_, l)| l)
+        make_mission(
+            &app,
+            &name,
+            &purpose,
+            &repo,
+            &kind,
+            choices,
+            (&scope, awareness.as_deref(), local_only.unwrap_or(false)),
+        )
+        .map(|(_, l)| l)
     })
     .await
     .map_err(|e| format!("the new mission stopped: {e}"))?
@@ -237,13 +248,38 @@ pub(crate) fn make_mission(
     repo: &str,
     kind: &str,
     choices: Option<initiate::Choices>,
-    scope: &str,
+    intake: (&str, Option<&str>, bool),
 ) -> Result<(missions::Card, missions::List), String> {
     {
         let app = app.clone();
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
         let defaults = default_roster(&app)?;
+        let (scope, awareness, local_only) = intake;
+        if local_only && data_dir(&app)?.join(link::FILE).try_exists().unwrap_or(true) {
+            return Err("Use Prototype instead on a paired PC.".into());
+        }
+        let plan: serde_json::Value = serde_json::from_str(scope).map_err(|_| "Invalid Mission scope.")?;
+        if plan["stage"] == "internal prototype" {
+            if !repo.is_empty() {
+                return Err("Prototypes start without a remote repository.".into());
+            }
+            let dir = ws.resolve("projects")?.join(missions::slug(name.trim()));
+            commands::prototype::reserve(&app, &dir, awareness.unwrap_or_default())?;
+        }
         let c = missions::create(&ws, name, purpose, repo, kind)?;
+        if local_only || plan["stage"] == "internal prototype" {
+            let project = missions::dir_of(&ws, &c.id)?;
+            if !project.join(".gitignore").try_exists().unwrap_or(true) {
+                std::fs::write(
+                    project.join(".gitignore"),
+                    include_bytes!("../../starter/gitignore.txt"),
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            if let Err(e) = crew::git(&project, &["init", "-q", "-b", "main"]) {
+                health_note(&app, "gitlite", &format!("Start local history under Missions. {e}"));
+            }
+        }
         let dir = missions::dir_of(&ws, &c.id)?;
         let key = dir.to_string_lossy();
         vault_lock(&app.state::<VaultState>())?
@@ -404,6 +440,7 @@ pub(crate) async fn mission_repo_set(
     unlocked(&lk)?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        commands::prototype::ordinary(&app, &missions::dir_of(&ws, &id)?)?;
         missions::set_repo(&ws, &id, &repo)?;
         mission_sync(&app)
     })
@@ -785,6 +822,7 @@ pub(crate) async fn mission_repo_new(app: tauri::AppHandle, id: String) -> Resul
     let a2 = app.clone();
     let url = tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&a2)?)?;
+        commands::prototype::ordinary(&a2, &missions::dir_of(&ws, &id)?)?;
         missions::repo_new_link(&ws, &id)
     })
     .await

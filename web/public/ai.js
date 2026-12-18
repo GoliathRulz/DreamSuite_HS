@@ -361,9 +361,8 @@
       'No requests in this period.',
     );
     const more = v.activity_total > v.activity.length;
-    $('a-csv').textContent = more
-      ? 'Download the newest ' + v.activity.length + ' of ' + v.activity_total + ' requests as CSV'
-      : 'Download the activity as CSV';
+    $('a-csv').textContent = 'Download displayed activity count only (CSV)';
+    document.documentElement.dataset.safePrint = 'DreamSuite / AI activity count: ' + Number(v.activity_total);
     $('a-log-n').hidden = !more;
     $('a-log-n').textContent = more
       ? 'Showing the newest ' + v.activity.length + ' of ' + v.activity_total + ' requests in this period.'
@@ -372,19 +371,14 @@
   // The Activity rows as a CSV file, made in the browser.
   function csv() {
     if (!last) return;
-    const q = (x) => {
-      const value = String(x ?? '');
-      return '"' + (/^\s*[=+@-]/.test(value) ? "'" : '') + value.replace(/"/g, '""') + '"';
-    };
-    const lines = [['when', 'pc', 'person', 'mission', 'ai', 'action', 'outcome'].join(',')].concat(
-      last.activity
-        .filter((a) => !$('access-pc').value || a.device === $('access-pc').value)
-        .map((a) => [a.at, a.pc, a.person, a.mission, a.agent, a.action, a.outcome].map(q).join(',')),
-    );
+    const lines = [
+      'activity_count',
+      String(last.activity.filter((a) => !$('access-pc').value || a.device === $('access-pc').value).length),
+    ];
     const url = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }));
     const link = el('a');
     link.href = url;
-    link.download = 'ai-activity-' + last.days + 'd.csv';
+    link.download = 'activity-summary.csv';
     document.body.append(link);
     link.click();
     link.remove();

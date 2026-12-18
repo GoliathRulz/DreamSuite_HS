@@ -37,7 +37,7 @@
   }
   // Load only the boarded Mission while the conversation is visible.
   async function refresh() {
-    if (!current || loading || !$('dev').open || !$('dev').getClientRects().length) return;
+    if (document.hidden || !current || loading || !$('dev').open || !$('dev').getClientRects().length) return;
     const id = current.id;
     loading = true;
     try {

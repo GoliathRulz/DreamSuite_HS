@@ -268,24 +268,41 @@
       S.err(String(x));
     }
   }
+  // Suspend recurring reads on hidden pages. Never overlap a refresh with its predecessor.
+  function watch(read, ms) {
+    let running = false;
+    let timer;
+    const tick = async () => {
+      if (running || document.hidden) return;
+      running = true;
+      try {
+        await read();
+      } finally {
+        running = false;
+        if (!document.hidden) timer = setTimeout(tick, ms);
+      }
+    };
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(timer);
+      if (!document.hidden) tick();
+    });
+    tick();
+  }
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('home'));
   S.who
     .then((w) => {
       $('hello').textContent = 'Welcome, ' + w.name;
-      refreshWork();
-      setInterval(refreshWork, 30000);
+      watch(refreshWork, 30000);
       if (S.can(w, 'audit_view')) {
         $('h-health').hidden = false;
-        refreshHealth();
-        setInterval(refreshHealth, 30000);
+        watch(refreshHealth, 30000);
       }
       if (!S.can(w, 'devices_own')) {
         $('member').hidden = false;
         return;
       }
       $('owner').hidden = false;
-      refresh();
-      setInterval(refresh, 10000);
+      watch(refresh, 10000);
     })
     .catch((x) => S.err(String(x)));
 })();

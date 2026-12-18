@@ -42,6 +42,13 @@ export async function exerciseTools({ tower, phone, inv, en, totp, version }) {
   const done = (await view()).devices.find((d) => d.id === device);
   assert.equal(done.job.state, 'verified');
   assert.equal(done.rows.length, catalog.length);
+  await new Promise((r) => setTimeout(r, 30000 - (Date.now() % 30000) + 250));
+  const trace = await inv('web_officer', { action: 'view', days: 1, package: catalog[0].id, code: totp(en.secret, 1) });
+  assert.equal(trace.status, 200, JSON.stringify(trace.json));
+  const history = trace.json.value.rows;
+  assert.ok(history.some((row) => row.event === 'receipt verified' && row.actor && row.owner));
+  assert.ok(history.every((row) => row.package === catalog[0].id && row.deviceRef !== device));
+  assert.equal(JSON.stringify(history).includes(consent), false);
   assert.equal(JSON.stringify(done).includes(consent), false);
   assert.equal((await send(tower, { consent: '' })).status, 200);
   assert.equal((await issue('queue')).status, 409);

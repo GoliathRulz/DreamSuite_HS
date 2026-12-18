@@ -23,8 +23,12 @@ import * as roles from './roles.mjs';
 import * as missions from './missions.mjs';
 import * as work from './work.mjs';
 import * as health from './health.mjs';
+import * as securityOfficer from './security-officer.mjs';
+import * as oversight from './oversight.mjs';
 import * as toolsets from './toolsets.mjs';
 import * as intake from './intake.mjs';
+import { learning } from './learning.mjs';
+import * as prototypes from './prototypes.mjs';
 import * as rhe from './rhe.mjs';
 import * as rules from './rules.mjs';
 import * as chat from './chat.mjs';
@@ -191,7 +195,11 @@ const COMMANDS = {
   web_inventory: async (c, s) => missions.inventory(s),
   // Missions (lib/missions.mjs): the team's record of each project, its people and its devices.
   web_technology: async (c, s, a, ctx) => rhe.technology(s, a, ctx.ip),
+  web_officer: async (c, s, a) => securityOfficer.invoke(s, a, c.data),
+  web_oversight: async (c, s, a, ctx) => oversight.overview(s, a, ctx.ip),
   web_toolsets: async (c, s, a, ctx) => toolsets.manage(s, a, ctx.ip, link.adminVersion()),
+  web_learning: async (c, s, a) => learning(s, a),
+  web_prototypes: async (c, s, a, ctx) => prototypes.manage(s, a, ctx.ip),
   web_intake: async (c, s, a, ctx) => intake.manage(s, a, ctx.ip),
   web_rhe_view: async (c, s, a) => rhe.view(s, a),
   web_rhe_propose: async (c, s, a, ctx) => rhe.propose(s, a, ctx.ip),
@@ -314,8 +322,12 @@ export const ADMIN = [
   'web_switches',
   'web_switch_set',
   'web_inventory',
+  'web_officer',
+  'web_oversight',
   'web_toolsets',
   'web_intake',
+  'web_prototypes',
+  'web_learning',
   'web_rhe_view',
   'web_rhe_propose',
   'web_rhe_decide',

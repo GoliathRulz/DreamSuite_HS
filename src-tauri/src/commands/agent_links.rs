@@ -531,10 +531,9 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
                 .map(|l| (l.outbox.iter().take(100).cloned().collect::<Vec<_>>(), l.uses_at))
         })
         .unwrap_or_default();
-    let rows = audit_file(app)
-        .map(|f| keyhand::audit_read(&f, usize::MAX))
-        .unwrap_or_default();
-    let (uses, newest) = access_batch(rows, since);
+    let (uses, newest) = audit_file(app)
+        .map(|f| access_page(&f, since))
+        .unwrap_or_else(|_| (vec![], since));
     let missions: Vec<serde_json::Value> = lights
         .as_ref()
         .map(|l| {
@@ -584,10 +583,65 @@ pub(crate) fn ai_report(app: &tauri::AppHandle) -> (serde_json::Value, usize, u6
 /// The high bit distinguishes an append-only record cursor from old second-based checkpoints.
 const RECORD: u64 = 1 << 63;
 /// Take the oldest unsent rows first. Preserve distinct decisions made in one second across retries.
+#[cfg(test)]
 fn access_batch(rows: Vec<keyhand::Row>, since: u64) -> (Vec<serde_json::Value>, u64) {
+    access_stream(rows.into_iter().rev().enumerate(), since)
+}
+
+/// A volatile seek hint for this append-only file. Never advances the durable receipt.
+struct Offset {
+    file: std::path::PathBuf,
+    count: usize,
+    bytes: u64,
+}
+
+/// Stream from the last known position. A retry with an older receipt replays from the start.
+fn access_page(path: &std::path::Path, since: u64) -> (Vec<serde_json::Value>, u64) {
+    use std::io::{BufRead, Seek, SeekFrom};
+    static OFFSET: std::sync::Mutex<Option<Offset>> = std::sync::Mutex::new(None);
+    let mut hint = OFFSET.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return (vec![], since);
+    };
+    let mut count = 0;
+    let mut bytes = 0;
+    if let Some(o) = hint.as_ref().filter(|o| {
+        o.file == path && since == RECORD + o.count as u64 && file.metadata().is_ok_and(|m| m.len() >= o.bytes)
+    }) {
+        if file.seek(SeekFrom::Start(o.bytes)).is_err() {
+            return (vec![], since);
+        }
+        count = o.count;
+        bytes = o.bytes;
+    }
+    let mut reader = std::io::BufReader::new(file);
+    let mut line = Vec::new();
+    let rows = std::iter::from_fn(|| loop {
+        line.clear();
+        let n = reader.read_until(b'\n', &mut line).ok()?;
+        if n == 0 || line.last() != Some(&b'\n') {
+            return None;
+        }
+        bytes += n as u64;
+        if let Ok(row) = serde_json::from_slice::<keyhand::Row>(&line) {
+            count += 1;
+            return Some((count - 1, row));
+        }
+    });
+    let page = access_stream(rows, since);
+    *hint = Some(Offset {
+        file: path.to_owned(),
+        count,
+        bytes,
+    });
+    page
+}
+
+/// Keep the original stable numbering while consuming one bounded page.
+fn access_stream(rows: impl Iterator<Item = (usize, keyhand::Row)>, since: u64) -> (Vec<serde_json::Value>, u64) {
     let mut batch = vec![];
     let mut cursor = since;
-    for (i, r) in rows.into_iter().rev().enumerate() {
+    for (i, r) in rows {
         let position = RECORD + i as u64 + 1;
         if position <= since {
             continue;
@@ -619,7 +673,21 @@ fn access_batches_do_not_skip_same_second_or_overflow() {
         .collect();
     let (a, next) = access_batch(rows.clone(), 0);
     let (b, last) = access_batch(rows.clone(), next);
+    let path = std::env::temp_dir().join(format!("ds-replay-{}.jsonl", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    for row in &rows {
+        keyhand::audit(&path, row);
+    }
+    assert_eq!(access_page(&path, 0).0, a);
+    assert_eq!(access_page(&path, next).0, b);
+    assert_eq!(access_page(&path, next).0, b);
+    let (final_page, end) = access_page(&path, last);
+    assert!(access_page(&path, end).0.is_empty());
+    keyhand::audit(&path, &rows[0]);
+    assert_eq!(access_page(&path, end).0.len(), 1);
+    std::fs::remove_file(path).unwrap();
     let (c, _) = access_batch(rows, last);
+    assert_eq!(final_page, c);
     assert_eq!((a.len(), b.len(), c.len()), (100, 100, 3));
     assert_ne!(a[0], b[0]);
     assert!(!a[0].to_string().contains("PRIVATE"));
@@ -630,13 +698,26 @@ pub(crate) fn ai_sent(app: &tauri::AppHandle, events: usize, newest: u64) {
     if let Some(s) = app.try_state::<LinksState>() {
         if let Ok(mut l) = s.lock() {
             let n = events.min(l.outbox.len());
+            if n == 0 && newest <= l.uses_at {
+                return;
+            }
             let last = l.outbox.iter().take(n).map(|e| e.at).max();
             l.outbox.drain(..n);
             l.uses_at = l.uses_at.max(newest);
             let next = l.outbox.first().map(|e| e.at);
-            let mark = (next.or(last.map(|t| t + 1)).unwrap_or(sent_mark(app).0), l.uses_at);
+            let mark = (
+                next.or(last.map(|t| t + 1)).unwrap_or_else(|| sent_mark(app).0),
+                l.uses_at,
+            );
             if let Some(f) = data_file(app, SENT_FILE) {
-                let _ = std::fs::write(f, serde_json::to_vec(&mark).unwrap_or_default());
+                let tmp = f.with_extension(format!("{}.tmp", std::process::id()));
+                if let Ok(mut out) = std::fs::OpenOptions::new().create_new(true).write(true).open(&tmp) {
+                    let ok = serde_json::to_writer(&mut out, &mark).is_ok() && out.sync_all().is_ok();
+                    drop(out);
+                    if !ok || std::fs::rename(&tmp, &f).is_err() {
+                        let _ = std::fs::remove_file(tmp);
+                    }
+                }
             }
         }
     }

@@ -161,8 +161,10 @@ export async function read(s, { chat }) {
   const top = rows.length ? rows[rows.length - 1].id : 0;
   if (top)
     await q(
-      `INSERT INTO chat_reads (chat, account, last_id) VALUES ($1, $2, $3)
-       ON CONFLICT (chat, account) DO UPDATE SET last_id = greatest(chat_reads.last_id, EXCLUDED.last_id)`,
+      `INSERT INTO chat_reads (chat, account, last_id) SELECT $1, $2, $3
+       WHERE NOT EXISTS (SELECT 1 FROM chat_reads WHERE chat=$1 AND account=$2 AND last_id >= $3)
+       ON CONFLICT (chat, account) DO UPDATE SET last_id = EXCLUDED.last_id
+       WHERE chat_reads.last_id < EXCLUDED.last_id`,
       [c.id, s.id, top],
     );
   return {

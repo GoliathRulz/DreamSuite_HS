@@ -665,6 +665,16 @@
     const y = (p) => top + h - (p / 100) * h;
     svg.append(el('line', { class: 'base', x1: left, x2: W, y1: top + h, y2: top + h }));
     const L = v.lines;
+    $('mg-live-lines').textContent =
+      'Resume below ' +
+      L.resume +
+      '%, warn at ' +
+      L.alert +
+      '%, pause at ' +
+      L.pause +
+      '% and stop at ' +
+      L.stop +
+      '%. Change limits in Security.';
     for (const [p, cls] of [
       [L.resume, 'gl gl--good'],
       [L.alert, 'gl gl--warn'],
@@ -702,6 +712,14 @@
       x.textContent = t;
       return x;
     };
+    const groups = v.usage || [];
+    $('mg-usage').replaceChildren(
+      ...(groups.length
+        ? groups.map((g) =>
+            li(g.group + ' / ' + g.mib + ' MiB' + (g.growing ? ' / Sustained growth. Check running work.' : '')),
+          )
+        : [li(v.on ? 'Waiting for the next sample.' : 'Monitoring is off.')]),
+    );
     $('mg-acts').replaceChildren(
       ...(v.actions.length
         ? v.actions.slice(0, 12).map((a) => li(clock(a.at) + ': ' + a.words))

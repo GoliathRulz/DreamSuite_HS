@@ -1308,9 +1308,31 @@
     // holds, never a flip that was not saved.
     $('sec-mg').addEventListener('submit', (e) => e.preventDefault());
     // Shows whether Memory Guard is on.
+    const limits = ['resume', 'alert', 'pause', 'stop'];
+    $('mem-save').onclick = async () => {
+      const code = $('mg-code').value.trim();
+      $('mg-code').value = '';
+      const lines = limits.map((k) => Number($('mem-' + k).value));
+      const say = $('mg-set-say');
+      if (!/^\d{6}$/.test(code)) {
+        say.textContent = 'Enter a fresh 2FA Auth Code.';
+        $('mg-code').focus();
+        return;
+      }
+      try {
+        const state = await invoke('memory_guard_set', { on: true, code, lines });
+        say.textContent = limits.every((k, i) => state.lines[k] === lines[i])
+          ? 'These limits are active.'
+          : 'Request saved for Admin sync. Current limits stay in effect until approved.';
+      } catch (e) {
+        say.textContent = String(e);
+      }
+    };
     const mgShow = async () => {
       try {
-        $('mg-on').checked = !!(await invoke('memory_guard_view')).on;
+        const view = await invoke('memory_guard_view');
+        $('mg-on').checked = !!view.on;
+        if (view.lines) limits.forEach((k) => ($('mem-' + k).value = view.lines[k]));
       } catch {
         /* the switch keeps what it showed */
       }

@@ -100,7 +100,7 @@ fn full_run(record: &serde_json::Value, head: &str, tree: &str) -> bool {
         })
 }
 /// Recheck the live revision after local checks, including a transition from standard to managed.
-pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: bool) -> Result<(), String> {
+pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: &'static str) -> Result<(), String> {
     let held = "Admin policy changed or is unavailable. Sync with Admin before pushing.";
     if stamp.len() != 64 {
         return Err(held.into());
@@ -111,6 +111,7 @@ pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: bool
                 .ok()?
                 .post(format!("{}/api/link/policy", origin.trim_end_matches('/')))
                 .timeout(std::time::Duration::from_secs(8))
+                .header("X-DS-Deploy", deploy)
                 .bearer_auth(stamp)
                 .send()
                 .await
@@ -120,7 +121,7 @@ pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: bool
             let v: serde_json::Value = reply.json().await.ok()?;
             Some(
                 v["valid"] == true
-                    && (!deploy || v["production"] == true)
+                    && (deploy.is_empty() || v["production"] == true)
                     && (!managed || (v["admin"] == env!("CARGO_PKG_VERSION") && v["rulesCurrent"] == true)),
             )
         })
@@ -137,6 +138,7 @@ pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: bool
 
 /// A managed push must have a fresh policy, matching components, a clean tree and full coverage.
 pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>, String> {
+    commands::prototype::ordinary(app, dir)?;
     let Some(cfg) = link::read(&data_dir(app)?) else {
         return Ok(None);
     };
@@ -152,7 +154,7 @@ pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>,
         return Err("Refresh the linked Admin connection before pushing.".into());
     }
     if !managed {
-        confirm(origin, stamp, false, false)?;
+        confirm(origin, stamp, false, "")?;
         return Ok(None);
     }
     if !current || versions != components(app) {
@@ -183,7 +185,7 @@ pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>,
         return Err(held.into());
     }
     keyhand::receipt(dir, &engine::node_path()?)?;
-    confirm(origin, stamp, true, false)?;
+    confirm(origin, stamp, true, "")?;
     Ok(Some(head.trim().to_owned()))
 }
 
@@ -196,7 +198,7 @@ pub(crate) fn publish_gate(app: &tauri::AppHandle, dir: &Path, head: &str) -> Re
 }
 
 /// Check the linked Mission and current technology review before a deployment.
-pub(crate) fn production(app: &tauri::AppHandle) -> Result<(), String> {
+pub(crate) fn production(app: &tauri::AppHandle, action: &'static str) -> Result<(), String> {
     let Some(cfg) = link::read(&data_dir(app)?) else {
         return Ok(());
     };
@@ -208,7 +210,7 @@ pub(crate) fn production(app: &tauri::AppHandle) -> Result<(), String> {
     }
     let (origin, stamp) = l.stamp.clone();
     drop(l);
-    confirm(origin, stamp, false, true).map_err(|_| {
+    confirm(origin, stamp, false, action).map_err(|_| {
         "Production held. Check the linked Mission, current rules and technology decisions in Admin.".into()
     })
 }

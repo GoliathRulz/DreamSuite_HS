@@ -22,6 +22,9 @@ import { get as core } from './core.mjs';
 import { need } from './roles.mjs';
 import * as toolsets from './toolsets.mjs';
 import * as intake from './intake.mjs';
+import * as prototypes from './prototypes.mjs';
+import * as oversight from './oversight.mjs';
+import * as hosting from './hosting.mjs';
 import * as rhe from './rhe.mjs';
 import * as work from './work.mjs';
 import { forAccount } from './waiting.mjs';
@@ -269,7 +272,7 @@ async function signed(req, bytes) {
   );
   if (!took.length) throw fail(401, 'That call was already used.');
   if (!r[0].pqkey && offered !== null) await log(r[0].account, 'device post-quantum key added', true, r[0].name, '');
-  return { id, name: r[0].name, account: r[0].account };
+  return { id, name: r[0].name, account: r[0].account, hybrid: !!pq };
 }
 
 // What a device may say about itself: known fields only, short text, at most 50 Mission names.
@@ -329,13 +332,14 @@ function runnerReady(row, action) {
 }
 
 // Evaluate production eligibility on the server again at dispatch time.
-async function production(id, info) {
+async function production(id, info, action) {
   if (!(await rhe.team())) return true;
   if (info?.app !== adminVersion() || !info.mission) return false;
   const packet = await rhe.snapshot(id, info.mission);
   if (!packet || packet.digest !== info.digest) return false;
   const active = JSON.parse(packet.body);
   return (
+    hosting.authorized(active.servers, action) &&
     !!active.mission &&
     !!active.repoKey &&
     info.repoKey === active.repoKey &&
@@ -365,7 +369,7 @@ async function collect(device, app) {
     if (hold && r.action === 'push_branch') continue;
     const held = codes.get(String(r.id));
     codes.delete(String(r.id));
-    if (r.action.startsWith('deploy_') && !(await production(device, pc.info))) {
+    if (r.action.startsWith('deploy_') && !(await production(device, pc.info, r.action))) {
       await q("UPDATE jobs SET state='waiting' WHERE id=$1 AND state='approved'", [r.id]);
       continue;
     }
@@ -450,6 +454,8 @@ export async function sync(req, ip) {
   // The open Mission's gate results (counts only), for the Portfolio Dashboard.
   if (v.info && typeof v.info === 'object') await gateFromDevice(d, info.mission, v.info.gate);
   // The PC's AI connection lights, events and requests (lib/ai.mjs): fixed words only.
+  if (v.hosting && d.hybrid && info.app === adminVersion() && (await rhe.team()))
+    await hosting.fromDevice(d, info, v.hosting, rhe.repositoryKey);
   if (v.ai && typeof v.ai === 'object') await ai.fromDevice(d, info.app, v.ai);
   // The open Mission's latest Section 508 run, sent once per run and tick count (lib/s508.mjs keeps it as sent).
   if (v.s508 && typeof v.s508 === 'object') await s508.fromDevice(d, info.mission, v.s508);
@@ -491,6 +497,8 @@ export async function sync(req, ip) {
   const current = info.app === adminVersion() && !!policy?.baseline && policy.baseline === info.shared;
   return {
     managed,
+    prototypeStatus: linked && v.prototypeReport ? await prototypes.receive(d.id, v.prototypeReport) : null,
+    memory: linked && info.app === adminVersion() ? await oversight.sync(d, v.memory) : null,
     expected: packet?.digest || '',
     runnerManage: policy?.runnerManage === true,
     runnerAllowed: policy?.runnerAllowed === true,
@@ -640,7 +648,7 @@ export async function ask(s, { id, action }, ip) {
   const d = await mine(s, id);
   if (!Object.hasOwn(ACTIONS, String(action))) throw fail(400, 'That job is not on the list.');
   if (d.info?.pack && !action.endsWith('_runner')) throw fail(409, 'Runner Pack only accepts runner jobs.');
-  if (action.startsWith('deploy_') && !(await production(d.id, d.info)))
+  if (action.startsWith('deploy_') && !(await production(d.id, d.info, action)))
     throw fail(409, 'Production held. Verify Mission assignment, rules and technology decisions.');
   if (action.endsWith('_runner') && !runnerReady(d, action))
     throw fail(409, 'Allow remote start in People and sync a stopped runner on this Admin version.');
@@ -879,7 +887,7 @@ export async function policyCheck(req) {
     valid: !!row,
     rulesCurrent,
     admin: adminVersion(),
-    production: !!row && (await production(row.id, row.info)),
+    production: !!row && (await production(row.id, row.info, req.headers['x-ds-deploy'])),
   };
 }
 

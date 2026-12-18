@@ -144,6 +144,7 @@ pub(crate) async fn link_pair(
     if let Ok(mut l) = app.state::<LinkState>().lock() {
         *l = LinkLive::default();
     }
+    commands::memory_policy::load(&app);
     link_status(app)
 }
 
@@ -180,6 +181,7 @@ pub(crate) async fn link_forget(
     if let Ok(mut l) = app.state::<LinkState>().lock() {
         *l = LinkLive::default();
     }
+    commands::memory_policy::load(&app);
     link_status(app)
 }
 
@@ -196,12 +198,25 @@ pub(crate) fn link_info(app: &tauri::AppHandle) -> (link::Info, String) {
         let st = place::read(&file);
         if let Ok(ws) = workspace::Workspace::open(&root) {
             if let Ok(l) = missions::list(&ws, st.mission.as_deref()) {
-                i.missions = l.missions.iter().take(50).map(|m| m.card.name.clone()).collect();
+                let ordinary = |m: &missions::Card| {
+                    ws.resolve(&format!("projects/{}", m.id))
+                        .is_ok_and(|dir| commands::prototype::ordinary(app, &dir).is_ok())
+                };
+                i.missions = l
+                    .missions
+                    .iter()
+                    .filter(|m| ordinary(&m.card))
+                    .take(50)
+                    .map(|m| m.card.name.clone())
+                    .collect();
                 if let Some(m) = l
                     .current
                     .as_ref()
                     .and_then(|id| l.missions.iter().find(|m| &m.card.id == id))
                 {
+                    if !ordinary(&m.card) {
+                        return (i, card);
+                    }
                     i.mission = m.card.name.clone();
                     card = m.card.id.clone();
                     // Who's on what: the open branch, commits on no remote, on GitHub or not. Names and counts only.
@@ -266,6 +281,26 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
     }
 }
 
+/// Export only fixed server choices from the unlocked Mission plan.
+fn server_choices(app: &tauri::AppHandle, card: &str) -> Option<serde_json::Value> {
+    let dir = mission_dir(app, card).ok()?;
+    let state = app.state::<VaultState>();
+    let mut vault = vault_lock(&state).ok()?;
+    let raw = vault.read_intake(&dir.to_string_lossy())?;
+    let plan: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let mut hosts = serde_json::Map::new();
+    for k in ["devHost", "prodHost"] {
+        if matches!(plan[k].as_str(), Some("aws" | "azure" | "render")) {
+            hosts.insert(k.to_owned(), plan[k].clone());
+        }
+    }
+    if hosts.is_empty() {
+        None
+    } else {
+        Some(hosts.into())
+    }
+}
+
 /// The link's loop, from launch to exit: while linked, unlocked and with the vault open it syncs with the web Admin
 /// (the web holds each sync up to 20 seconds), runs the jobs it hands over and sends their results on the next sync.
 /// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
@@ -277,7 +312,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
     let mut poll_at = 0;
     let mut pause = 5u64;
     let client = loop {
-        match link::client() {
+        match link::hybrid_client() {
             Ok(c) => break c,
             Err(e) => {
                 health_note(&app, "link", &e);
@@ -422,13 +457,41 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
         } else {
             ""
         };
-        let body = serde_json::json!({ "revisionReport":commands::remote_runner::report(&app),"digest":digest,"runner": commands::remote_runner::state(&app), "applied":revision, "shared":shared,"awayHash":ticket.as_ref().map(|t|t.hash()),"info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
-        commands::intake::poll(&app, &mut cfg, &seed).await;
-        commands::toolsets::poll(&mut tools, &app, &mut cfg, &seed).await;
+        let proto_dir = chosen_root(&app)
+            .ok()
+            .and_then(|root| workspace::Workspace::open(&root).ok())
+            .and_then(|ws| ws.project().ok());
+        let prototype = proto_dir
+            .as_ref()
+            .and_then(|p| commands::prototype::report(&app, p).ok().flatten());
+        let mut body = serde_json::json!({ "prototypeReport":prototype,"memory":commands::memory_policy::report(&app,&cfg),"hosting":server_choices(&app,&card),"revisionReport":commands::remote_runner::report(&app),"digest":digest,"runner": commands::remote_runner::state(&app), "applied":revision, "shared":shared,"awayHash":ticket.as_ref().map(|t|t.hash()),"info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
+        if card.is_empty() {
+            for k in [
+                "hosting",
+                "revisionReport",
+                "suggestions",
+                "reviews",
+                "stories",
+                "s508",
+                "brief_have",
+            ] {
+                if let Some(obj) = body.as_object_mut() {
+                    obj.remove(k);
+                }
+            }
+        }
+        commands::intake::poll(&client, &app, &mut cfg, &seed).await;
+        commands::toolsets::poll(&client, &mut tools, &app, &mut cfg, &seed).await;
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
             Ok(rep) => {
+                if rep.linked {
+                    if let Some(p) = &proto_dir {
+                        let _ = commands::prototype::receive(&app, p, &cfg.device, &rep.prototype_status);
+                    }
+                    commands::memory_policy::receive(&app, &cfg, &rep.memory);
+                }
                 let mut snapshot = None;
                 if rep.linked && !rep.expected.is_empty() && !card.is_empty() {
                     snapshot = if digest == rep.expected {
@@ -485,14 +548,16 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     };
                     let n = outbox.len().min(l.outbox.len());
                     l.outbox.drain(..n);
-                    let n = sending.len().min(l.briefs_out.len());
-                    l.briefs_out.drain(..n);
-                    let n = answers.len().min(l.reviews_out.len());
-                    l.reviews_out.drain(..n);
-                    let n = stories.len().min(l.stories_out.len());
-                    l.stories_out.drain(..n);
-                    if let Some((key, _)) = s5.as_ref() {
-                        l.s508_sent = key.clone();
+                    if !card.is_empty() {
+                        let n = sending.len().min(l.briefs_out.len());
+                        l.briefs_out.drain(..n);
+                        let n = answers.len().min(l.reviews_out.len());
+                        l.reviews_out.drain(..n);
+                        let n = stories.len().min(l.stories_out.len());
+                        l.stories_out.drain(..n);
+                        if let Some((key, _)) = s5.as_ref() {
+                            l.s508_sent = key.clone();
+                        }
                     }
                     if let Some(w) = rep.waiting.as_ref() {
                         l.waiting = link::waiting_clean(w);

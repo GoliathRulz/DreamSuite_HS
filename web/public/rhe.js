@@ -17,6 +17,7 @@
     scope.value = selected;
     $('rhe-mode').textContent = data.team ? 'Team review applies.' : 'Solo. The owner can approve their own proposals.';
     $('tech').hidden = !data.team || selected === 'core';
+    $('host-request').hidden = !data.edit;
     $('tech-form').hidden = !data.edit;
     const list = $('tech-list');
     list.replaceChildren();
@@ -38,8 +39,8 @@
           form.append(label);
         }
         for (const [state, title] of [
-          ['approved', 'Approve production'],
-          ['rejected', 'Reject production'],
+          ['approved', t.name.startsWith('server ') ? 'Approve ' + t.name : 'Approve production'],
+          ['rejected', t.name.startsWith('server ') ? 'Reject ' + t.name : 'Reject production'],
           ['removed', 'Confirm removal'],
         ]) {
           if (t.state === state) continue;
@@ -133,19 +134,23 @@
     }
     $('rhe-panel').hidden = false;
   }
-  $('tech-form').onsubmit = async (e) => {
+  $('host-request').onsubmit = $('tech-form').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
     try {
       await S.invoke('web_technology', { scope: scope.value, ...Object.fromEntries(new FormData(f)) });
       f.reset();
       await refresh();
-      status.textContent = 'Trial recorded. Production held.';
+      status.textContent =
+        f.id === 'host-request'
+          ? 'Server request sent for review. No resources created.'
+          : 'Trial recorded. Production held.';
     } catch (x) {
       status.textContent = String(x);
     }
   };
   scope.onchange = () => {
+    $('host-request').reset();
     $('tech-form').reset();
     $('tech').hidden = true;
     $('rhe-new').reset();

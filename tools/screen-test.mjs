@@ -301,6 +301,51 @@ async function sweep(browser, state, size, data, shots) {
   return faults;
 }
 
+// Exercise keyboard placement with one display, a disconnected display and a successful retry.
+async function placement(browser, data) {
+  const page = await browser.newPage();
+  try {
+    await page.route(ORIGIN + '/**', serve);
+    await page.addInitScript(bridge, data);
+    await page.addInitScript(() => {
+      const core = window.__TAURI__.core;
+      const base = core.invoke;
+      window.moves = [];
+      window.count = 1;
+      core.invoke = async (cmd, args) => {
+        if (cmd === 'screens_list')
+          return Array.from({ length: window.count }, (_, index) => ({ index, width: 1920, height: 1080 }));
+        if (cmd === 'main_place') {
+          window.moves.push(args.screen);
+          if (args.screen >= window.count) throw Error('Screen disconnected');
+          return;
+        }
+        return base(cmd, args);
+      };
+    });
+    await page.goto(ORIGIN + '/index.html');
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => document.getElementById('nav-setup').click());
+    const move = page.locator('#move-private');
+    await move.press('Enter', { timeout: 5000 });
+    await page.waitForSelector('#move-screen option', { state: 'attached' });
+    if (!(await page.isDisabled('#move-go'))) throw Error('Move enabled with one display');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window.count = 2));
+    await move.press('Enter');
+    await page.selectOption('#move-screen', '1');
+    await page.evaluate(() => (window.count = 1));
+    await page.press('#move-go', 'Enter');
+    await page.getByText('Error: Screen disconnected', { exact: true }).waitFor({ timeout: 3000 });
+    await page.evaluate(() => (window.count = 2));
+    await page.press('#move-go', 'Enter');
+    await page.waitForSelector('#move-private-dialog', { state: 'hidden', timeout: 3000 });
+    if ((await page.evaluate(() => window.moves.join())) !== '1,1') throw Error('Wrong target display');
+  } finally {
+    await page.close();
+  }
+}
+
 // Opens every pop-out window's page (?pop=<section>) once with the full data and returns its faults.
 async function pops(browser, data) {
   const faults = [];
@@ -620,6 +665,7 @@ async function main() {
   const started = Date.now();
   let faults = [];
   try {
+    await placement(browser, full);
     faults = faults.concat(await runContext(browser, full));
     console.log('Run interaction faults', faults);
     for (const size of SIZES) {

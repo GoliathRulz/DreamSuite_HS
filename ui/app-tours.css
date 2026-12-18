@@ -849,20 +849,11 @@ body.setup-pending:not(.demo) .home__grid > .upd-card {
   cursor: pointer;
 }
 @media print {
-  body.print-key * {
-    visibility: hidden;
+  html body {
+    display: none !important;
   }
-  body.print-key #dt-sf-key,
-  body.print-key #dt-sf-key * {
-    visibility: visible;
-  }
-  body.print-key #dt-sf-key {
-    position: fixed;
-    left: 24px;
-    top: 24px;
-    color: #000;
-    background: #fff;
-    border-color: #000;
+  html::after {
+    content: 'Protected DreamSuite view. Printing is disabled.';
   }
 }
 

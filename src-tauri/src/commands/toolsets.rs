@@ -271,7 +271,13 @@ pub(crate) async fn toolset(
     Ok(json!({"catalog":catalog(),"rows":rows,"allowed":allowed,"linked":cfg.is_some()}))
 }
 /// Poll only from the existing signed, unlocked PC link. No incoming listener and no queued shell commands.
-pub(crate) async fn poll(m: &mut Monitor, app: &tauri::AppHandle, cfg: &mut link::Cfg, seed: &[u8; 32]) {
+pub(crate) async fn poll(
+    client: &reqwest::Client,
+    m: &mut Monitor,
+    app: &tauri::AppHandle,
+    cfg: &mut link::Cfg,
+    seed: &[u8; 32],
+) {
     let consent = token(app, cfg);
     if consent != m.token {
         *m = Monitor {
@@ -296,13 +302,13 @@ pub(crate) async fn poll(m: &mut Monitor, app: &tauri::AppHandle, cfg: &mut link
             }
         }
     }
-    let Ok(client) = link::hybrid_client() else { return };
+
     let slot = if consent.is_empty() { None } else { reserve() };
     let ready = slot.is_some()
         && app.state::<CrewShared>().lock().is_ok_and(|g| g.live.is_none())
         && app.state::<InstallBusy>().lock().is_ok_and(|g| !*g);
     let body = json!({"consent":consent,"report":m.report,"ready":ready});
-    let reply = match link::call::<Value>(&client, cfg, seed, "/api/link/tools", &body).await {
+    let reply = match link::call::<Value>(client, cfg, seed, "/api/link/tools", &body).await {
         Ok(reply) => reply,
         Err(reason) => {
             if reason == "Report does not match a tool plan." {

@@ -22,6 +22,29 @@ export async function exerciseIntake({ inv, tower, phone, en, totp, admin }) {
     assert.equal(result.status, 200, JSON.stringify(result.json));
     return result.json.value;
   };
+  const prototypeReport = { id, description: 'Puzzle controls', revision: '' };
+  const sync = () => tower.call('/api/link/sync', { prototypeReport, info: { app: '2.0.0' }, wait: false });
+  assert.equal((await sync()).json.prototypeStatus.state, 'testing');
+  prototypeReport.revision = 'b'.repeat(64);
+  assert.equal((await sync()).json.prototypeStatus.state, 'requested');
+  const [experiment] = (await inv('web_prototypes', {})).json.value;
+  assert.equal(experiment.description, prototypeReport.description);
+  assert.equal(experiment.device, undefined);
+  assert.equal(
+    (await inv('web_prototypes', { action: 'approve', num: experiment.num, revision: experiment.revision })).status,
+    409,
+  );
+  assert.notEqual(
+    (
+      await inv('web_prototypes', {
+        action: 'architecture',
+        num: experiment.num,
+        revision: experiment.revision,
+        code: '',
+      })
+    ).status,
+    200,
+  );
   assert.equal((await send()).json.state, 'disabled');
   assert.equal((await decide('enable', { expected: false })).enabled, true);
   assert.equal((await send(tower, { ...plan, code: '123456' })).status, 400);

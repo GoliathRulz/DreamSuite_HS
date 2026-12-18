@@ -29,6 +29,7 @@ use dreamsuite_core::memguard;
 use dreamsuite_core::place;
 use dreamsuite_core::pqtls;
 use dreamsuite_core::security;
+mod gitlite;
 mod popout;
 use dreamsuite_core::agentcfg;
 use dreamsuite_core::backup;
@@ -69,10 +70,12 @@ mod commands {
     pub mod intake;
     pub mod keys_and_views;
     pub mod managed;
+    pub mod memory_policy;
     pub mod mission_bay;
     pub mod mission_care;
     pub mod mission_review;
     pub mod pq;
+    pub mod prototype;
     pub mod releases_runner;
     pub mod remote_runner;
     pub mod roster;
@@ -94,6 +97,7 @@ use commands::mission_bay::*;
 use commands::mission_care::*;
 use commands::mission_review::mission_review;
 use commands::pq::*;
+use commands::prototype::prototype_action;
 use commands::releases_runner::*;
 use commands::remote_runner::{runner_choices, runner_route};
 use commands::roster::*;
@@ -945,6 +949,7 @@ pub fn run() {
             mission_repo_set,
             mission_repo_open,
             mission_review,
+            prototype_action,
             mission_repo_new,
             mission_repo_page,
             mission_starter,
@@ -1022,6 +1027,7 @@ pub fn run() {
             playtest_shot,
             logicmap_view,
             popout_open,
+            main_place,
             popout_place,
             popout_back,
             a3d_status,
@@ -1209,6 +1215,8 @@ mod tests {
             assert!(said.reviews.is_empty(), "the answered ask waits no more");
             // the driver asks for a push_branch job and approves it once it sees this device on
             let mut r: link::SyncReply = link::SyncReply {
+                prototype_status: serde_json::Value::Null,
+                memory: serde_json::Value::Null,
                 expected: String::new(),
                 runner_allowed: false,
                 managed: Some(false),

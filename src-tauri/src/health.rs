@@ -23,7 +23,7 @@ pub fn backoff(n: usize) -> Duration {
     Duration::from_secs(if n >= 6 { 60 } else { 1u64 << n })
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct Event {
     pub at: u64,
     pub service: String,
@@ -56,6 +56,7 @@ pub struct ServiceView {
 
 pub struct Health {
     file: Option<PathBuf>,
+    remaining: usize,
     events: VecDeque<Event>,
     services: BTreeMap<String, Service>,
 }
@@ -71,10 +72,20 @@ fn now_s() -> u64 {
 impl Health {
     /// Makes the health tracker, loading recent events from its log file.
     pub fn new(file: Option<PathBuf>) -> Self {
-        let events = file.as_deref().map(read_log).unwrap_or_default();
+        let events: VecDeque<Event> = file
+            .as_deref()
+            .map(|f| {
+                crate::journal::recent::<Event>(f, LOG_KEEP, 1024 * 1024)
+                    .into_iter()
+                    .rev()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let remaining = file.as_deref().map(budget).unwrap_or_default();
         Health {
             file,
             events,
+            remaining,
             services: BTreeMap::new(),
         }
     }
@@ -88,17 +99,17 @@ impl Health {
             what,
         };
         if let Some(f) = &self.file {
-            use std::io::Write;
-            if let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
-                let _ = writeln!(out, "{}", serde_json::to_string(&e).unwrap_or_default());
+            if crate::journal::append(f, &e).is_ok() {
+                if self.remaining == 0 {
+                    self.remaining = rotate(f);
+                } else {
+                    self.remaining -= 1;
+                }
             }
         }
         self.events.push_back(e);
         while self.events.len() > LOG_KEEP {
             self.events.pop_front();
-        }
-        if let Some(f) = &self.file {
-            trim_log(f);
         }
     }
 
@@ -192,41 +203,47 @@ impl Health {
 }
 
 /// Reads the health log file, keeping only the newest events.
-fn read_log(f: &Path) -> VecDeque<Event> {
-    #[derive(serde::Deserialize)]
-    struct E {
-        at: u64,
-        service: String,
-        what: String,
+fn budget(f: &Path) -> usize {
+    use std::io::BufRead;
+    let Ok(file) = std::fs::File::open(f) else {
+        return LOG_KEEP * 2;
+    };
+    let mut input = std::io::BufReader::new(file);
+    for n in 0..LOG_KEEP * 2 {
+        match input.skip_until(b'\n') {
+            Ok(0) => return LOG_KEEP * 2 - n,
+            Ok(_) => (),
+            Err(_) => return 0,
+        }
     }
-    let text = std::fs::read_to_string(f).unwrap_or_default();
-    let mut out: VecDeque<Event> = text
-        .lines()
-        .filter_map(|l| serde_json::from_str::<E>(l).ok())
-        .map(|e| Event {
-            at: e.at,
-            service: e.service,
-            what: e.what,
-        })
-        .collect();
-    while out.len() > LOG_KEEP {
-        out.pop_front();
-    }
-    out
+    0
 }
 
-/// Cuts the health log file down so it never grows without end.
-fn trim_log(f: &Path) {
-    let Ok(text) = std::fs::read_to_string(f) else { return };
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.len() <= LOG_KEEP * 2 {
-        return;
+/// Compact only when the on-disk row budget runs out. Preserve the original on failure.
+fn rotate(f: &Path) -> usize {
+    use std::io::Write;
+    let rows = crate::journal::recent::<Event>(f, LOG_KEEP, 1024 * 1024);
+    if rows.len() != LOG_KEEP {
+        return 0;
     }
-    let keep = lines[lines.len() - LOG_KEEP..].join("\n") + "\n";
     let tmp = f.with_extension("log.tmp");
-    if std::fs::write(&tmp, keep).is_ok() {
-        let _ = std::fs::rename(&tmp, f);
+    let Ok(mut out) = std::fs::OpenOptions::new().create_new(true).write(true).open(&tmp) else {
+        return 0;
+    };
+    let result = (|| -> std::io::Result<()> {
+        for row in rows.iter().rev() {
+            serde_json::to_writer(&mut out, row)?;
+            out.write_all(b"\n")?;
+        }
+        out.sync_all()?;
+        drop(out);
+        std::fs::rename(&tmp, f)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+        return 0;
     }
+    LOG_KEEP
 }
 
 /// Settings kept with a backup: a settings file that no longer reads comes back from the last good copy.
@@ -305,6 +322,24 @@ mod tests {
         let again = Health::new(Some(f));
         assert_eq!(again.events()[0].what, "line one line two");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A torn final row must not consume the first event after restarting.
+    #[test]
+    fn health_recovers_and_rotates_after_a_torn_row() {
+        let f = std::env::temp_dir().join(format!("health-torn-{}.log", std::process::id()));
+        std::fs::write(&f, b"{bad").unwrap();
+        let mut h = Health::new(Some(f.clone()));
+        h.note("admin", "first");
+        assert_eq!(Health::new(Some(f.clone())).events()[0].what, "first");
+        for i in 0..(LOG_KEEP * 3) {
+            h.note("admin", &i.to_string());
+        }
+        let saved = Health::new(Some(f.clone())).events();
+        assert_eq!(saved, h.events());
+        assert_eq!(saved.len(), LOG_KEEP);
+        assert!(std::fs::read_to_string(&f).unwrap().lines().count() <= LOG_KEEP * 2);
+        std::fs::remove_file(f).unwrap();
     }
 
     #[test]

@@ -226,7 +226,13 @@
   }
 
   // Asks for everything on the page (as a background call) and draws it.
+  let reading = false,
+    version = 0;
+  // Apply only the latest relevant response to this view.
   async function refresh() {
+    if (document.hidden || reading) return;
+    const current = version;
+    reading = true;
     try {
       const poll = window.DS_WEB.poll;
       const [f, tix, b, hon] = await Promise.all([
@@ -235,14 +241,17 @@
         poll('web_bells'),
         poll('web_honors_mine'),
       ]);
+      if (document.hidden) return;
       S.err('');
       drawNow(f, tix);
       drawTickets(tix);
       drawWork(f.work);
-      drawBells(b);
+      if (current === version) drawBells(b);
       drawHonors(hon);
     } catch (x) {
       S.err(String(x));
+    } finally {
+      reading = false;
     }
   }
 
@@ -257,13 +266,16 @@
       'Hello, ' + me.name + '. What needs you now, your tickets, your work and your notices, in one place.';
     $('f-read').addEventListener('click', async () => {
       try {
-        drawBells(await S.invoke('web_bells_read', {}));
+        const result = await S.invoke('web_bells_read', {});
+        version++;
+        drawBells(result);
         $('f-bell-t').focus();
       } catch (x) {
         S.err(String(x));
       }
     });
     await refresh();
+    document.addEventListener('visibilitychange', refresh);
     setInterval(refresh, EVERY_MS);
   });
 })();

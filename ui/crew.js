@@ -619,6 +619,8 @@
         const data = await invoke('mission_intake', { id });
         if (!panel.open || id !== mission() || !document.hasFocus()) return;
         for (const [key, title] of Object.entries({
+          devHost: 'DEV/TEST server',
+          prodHost: 'PROD server',
           stage: 'Audience',
           client: 'Client',
           customer: 'End customer',

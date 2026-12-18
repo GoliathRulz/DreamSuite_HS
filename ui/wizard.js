@@ -76,6 +76,7 @@
   }
   // True while a page still has work the owner must finish.
   async function pageLeft(id) {
+    if (window.Solo?.active && window.Solo.optional(id)) return false;
     if (id === 'vault') {
       try {
         const v = await invoke('vault_status');
@@ -151,6 +152,7 @@
   async function drawRail(now) {
     rail.replaceChildren();
     for (const p of PAGES) {
+      if (window.Solo?.active && window.Solo.optional(p.id)) continue;
       const left = await pageLeft(p.id);
       const li = el('li', 'wiz__step' + (p.id === now ? ' is-now' : left ? '' : ' is-done'), p.title);
       if (!left && p.id !== now) li.prepend(el('span', 'wiz__tick', '✓ '));
@@ -329,6 +331,21 @@
     left.forEach((t) => todo.append(el('li', '', t)));
     todo.hidden = !left.length;
     body.append(todo);
+    const solo = el('input');
+    solo.type = 'checkbox';
+    solo.id = 'wiz-solo';
+    const choice = el(
+      'label',
+      'wiz__solo',
+      ' Solo / Localhost only. Build and preview on this PC without Admin, GitHub or a paid server. Cloud AI can still cost money.',
+    );
+    choice.prepend(solo);
+    choice.hidden = true;
+    body.append(choice);
+    window.Solo?.available().then((ok) => {
+      choice.hidden = !ok;
+      solo.checked = ok && window.Solo.active;
+    });
     const c = codeBox();
     // Live progress: the bar fills step by step, the line under it says what runs now (the proof counts its seconds),
     // and each result lands in the list as it comes.
@@ -400,11 +417,21 @@
         const stop = L ? await L('setup-progress', onProgress) : null;
         let r;
         try {
-          r = await invoke('setup_run', { job: await job(false), code });
+          const plan = await job(false);
+          const local = window.Solo?.prototype || (solo.checked && !choice.hidden);
+          if (local) {
+            if (!window.Solo.prototype && !(await window.Solo.available()))
+              throw Error('Check your Admin link before choosing Solo.');
+            plan.runner = 'local';
+          }
+          solo.disabled = true;
+          r = await invoke('setup_run', { job: plan, code });
+          if (local && !r.did.some((x) => !x.ok && x.id !== 'proof')) await window.Solo.remember();
         } catch (err) {
           row.hidden = false;
           throw err;
         } finally {
+          solo.disabled = false;
           if (stop) stop();
         }
         did.replaceChildren();
@@ -439,7 +466,7 @@
         const st = body.querySelector('.wiz__status');
         if (st) st.scrollIntoView({ block: 'nearest' });
         await refresh();
-        if (!bad.length) nextRow('Next: Your Admin');
+        if (!bad.length) nextRow(window.Solo?.active ? 'Next: Your AI helpers' : 'Next: Your Admin');
       }),
     );
     const row = el('div', 'about__actions');
@@ -1124,6 +1151,7 @@
   function donePage() {
     rail.replaceChildren();
     PAGES.forEach((p) => {
+      if (window.Solo?.active && window.Solo.optional(p.id)) return;
       const li = el('li', 'wiz__step is-done', p.title);
       li.prepend(el('span', 'wiz__tick', '✓ '));
       rail.append(li);

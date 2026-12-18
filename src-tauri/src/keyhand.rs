@@ -134,6 +134,7 @@ pub fn intake_scope(v: &serde_json::Value) -> Result<String, String> {
                 24
             }
             "client" | "customer" => 100,
+            "devHost" | "prodHost" if matches!(word, "local" | "aws" | "azure" | "render") => 6,
             "uat" => 150,
             "requirements" | "rules" => 600,
             "checks" => 400,
@@ -278,20 +279,12 @@ pub struct Row {
 
 /// Appends one row to the audit log file, never rewriting older rows.
 pub fn audit(file: &Path, row: &Row) {
-    if let Ok(line) = serde_json::to_string(row) {
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
-            let _ = f.write_all(format!("{line}\n").as_bytes());
-        }
-    }
+    let _ = crate::journal::append(file, row);
 }
 
 /// The newest rows first, at most `limit`.
 pub fn audit_read(file: &Path, limit: usize) -> Vec<Row> {
-    let text = std::fs::read_to_string(file).unwrap_or_default();
-    let mut rows: Vec<Row> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
-    rows.reverse();
-    rows.truncate(limit);
-    rows
+    crate::journal::recent(file, limit, u64::MAX)
 }
 
 // ===== the approvals =====
@@ -778,12 +771,20 @@ pub fn receipt(project: &Path, node: &Path) -> Result<String, String> {
 /// Runs the kit's full local check (harness/bin/precheck.mjs, every suite the change reaches) in the project, with no
 /// key, fixed arguments and the same time limit as an action. Returns the exit code and its output.
 pub fn precheck(project: &Path, node: &Path) -> Result<(i32, String), String> {
+    check_suites(project, node, false)
+}
+
+/// GitLite selects every suite and never sends the report to a server.
+pub fn check_suites(project: &Path, node: &Path, local: bool) -> Result<(i32, String), String> {
     let bin = project.join("harness").join("bin").join("precheck.mjs");
     if !bin.is_file() {
         return Err("the project has no harness/bin/precheck.mjs: run Set it up first".into());
     }
     let mut c = Command::new(node);
     c.arg(bin).current_dir(project);
+    if local {
+        c.args(["--all", "--no-send"]);
+    }
     run_child_as(c, &[], RUN_LIMIT, Some(crate::memguard::Kind::Check))
 }
 

@@ -1,0 +1,161 @@
+/* Governance overview. All metrics remain legible without motion or color.
+   Flow: overview tiles, joined filters, then protected record cards.
+   Works with: home.html and oversight.js. */
+#gov-board {
+  background:
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--lav) 17%, transparent), transparent 55%), var(--panel);
+  overflow-wrap: anywhere;
+}
+#gov-board header,
+.gb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+#gov-board h2,
+#gov-board h3,
+.gb-row p {
+  margin: 0.25rem 0;
+}
+.gb-kicker {
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  color: var(--accent);
+  margin: 0.2rem 0;
+}
+.gb-tiles,
+.gb-filters {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  margin: 1rem 0;
+  align-items: end;
+}
+#gov-board .gb-tile {
+  --tone: var(--teal);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  text-align: left;
+  padding: 1rem;
+  min-height: 7.6rem;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--tone) 15%, var(--bg)), var(--bg));
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, var(--edge));
+  border-radius: 1rem;
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 1px #ffffff45,
+    0 6px 0 -2px var(--edge);
+}
+#gov-board .gb-tile:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 3.6rem;
+  aspect-ratio: 1;
+  top: -0.65rem;
+  right: -0.45rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 24%,
+    #fff,
+    var(--tone) 14%,
+    color-mix(in srgb, var(--tone), var(--bg) 55%) 48%,
+    var(--bg) 73%
+  );
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 32%, transparent);
+  opacity: 0.75;
+}
+#gov-board .gb-tile:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0.6rem;
+  right: -1.5rem;
+  width: 5.5rem;
+  height: 1.1rem;
+  border: 2px solid var(--tone);
+  border-top-color: transparent;
+  border-radius: 100%;
+  transform: rotate(-30deg);
+  opacity: 0.7;
+}
+#gov-board .gb-tile:nth-child(1) {
+  --tone: var(--warn);
+}
+#gov-board .gb-tile:nth-child(2) {
+  --tone: var(--rose);
+}
+#gov-board .gb-tile:nth-child(3n) {
+  --tone: var(--lav);
+}
+#gov-board .gb-tile strong {
+  font-size: 2rem;
+  line-height: 1.2;
+  color: var(--tone);
+  text-shadow: 0 1px 4px var(--bg);
+}
+#gov-board .gb-tile span {
+  align-self: end;
+  background: var(--bg);
+  width: fit-content;
+  border-radius: 0.3rem;
+  padding: 0 0.2rem;
+}
+#gov-board .gb-tile[aria-pressed='true'] {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+#gov-board .gb-tile:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+.gb-row {
+  border-top: 1px solid var(--edge);
+  padding: 1rem 0.2rem;
+}
+.gb-row div {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+#gov-board label,
+#gov-board fieldset {
+  min-width: 0;
+}
+#gov-board input,
+#gov-board select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#gov-board form {
+  border-top: 1px solid var(--edge);
+  padding-top: 1rem;
+}
+@media (max-width: 540px) {
+  .gb-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #gov-board .gb-tile {
+    padding: 0.6rem;
+    min-height: 6.6rem;
+    font-size: 0.9rem;
+  }
+  #gov-board .gb-tile:before,
+  #gov-board .gb-tile:after {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #gov-board .gb-tile {
+    transition: transform 0.2s ease;
+  }
+  #gov-board .gb-tile:hover {
+    transform: perspective(500px) translateY(-3px) rotateX(4deg);
+  }
+}

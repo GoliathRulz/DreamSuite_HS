@@ -209,8 +209,11 @@ pub(crate) fn key_execute(
     a: &keyhand::Action,
     ctx: &keyhand::Ctx,
 ) -> keyhand::Reply {
+    if let Err(text) = commands::prototype::ordinary(app, &ctx.project) {
+        return keyhand::Reply { ok: false, text };
+    }
     if a.id.starts_with("deploy_") {
-        if let Err(text) = commands::managed::production(app) {
+        if let Err(text) = commands::managed::production(app, a.id) {
             key_log(app, agent, a.id, "refused", &text);
             return keyhand::Reply { ok: false, text };
         }
@@ -381,7 +384,7 @@ pub(crate) fn mission_from_ask(app: &tauri::AppHandle, agent: &str, scope: &str)
     let a = &keyhand::MISSION;
     let res = keyhand::mission_parts(scope).and_then(|(name, purpose, kind)| {
         admin_idle(app.state::<AdminState>().inner())?;
-        make_mission(app, &name, &purpose, "", &kind, None, scope)
+        make_mission(app, &name, &purpose, "", &kind, None, (scope, None, false))
     });
     match res.and_then(|(c, _)| {
         let ws = workspace::Workspace::open(&chosen_root(app)?)?;
@@ -1035,8 +1038,18 @@ pub(crate) async fn memory_guard_set(
     v: tauri::State<'_, VaultState>,
     on: bool,
     code: String,
+    lines: Option<[u8; 4]>,
 ) -> Result<memguard::View, String> {
     unlocked(&lk)?;
+    if let Some(next) = lines {
+        vault_job(v, move |v| v.step_up_as(&code, "memory_policy")).await?;
+        unlocked(&lk)?;
+        commands::memory_policy::request(&app, next)?;
+        return Ok(memguard::view());
+    }
+    if !on && commands::memory_policy::paired(&app) {
+        return Err("Memory Guard stays on while paired with Admin.".into());
+    }
     if !on {
         vault_job(v, move |v| v.step_up_as(&code, "memory_guard_off")).await?;
     }
@@ -1069,11 +1082,7 @@ pub(crate) fn memory_watch(app: tauri::AppHandle) {
         );
         return;
     };
-    memguard::set_on(
-        settings_file(&app)
-            .map(|f| place::read(&f).mem_guard != Some(false))
-            .unwrap_or(true),
-    );
+    commands::memory_policy::load(&app);
     let mut memo = memguard::Memo::default();
     let cache_ok = runner::offered();
     loop {
