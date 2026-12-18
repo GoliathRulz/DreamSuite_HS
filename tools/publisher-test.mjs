@@ -47,7 +47,11 @@ ordered(mac, [
 const script = readFileSync('tools/sign-mac.sh', 'utf8');
 ordered(script, [
   'set -euo pipefail',
+  'pkcs12 -in "$private/sign.p12" -noout',
   'security import',
+  'PBE-SHA1-3DES',
+  'security import "$private/import.p12"',
+  'unset APPLE_CERTIFICATE_PASSWORD',
   'codesign',
   'hdiutil create',
   'notarytool submit',
@@ -56,6 +60,7 @@ ordered(script, [
   'spctl',
   'shasum',
 ]);
+assert.doesNotMatch(script, /-nomacver|set -x|-nodes.*>[^&]/);
 // Apple lipo consumes all arguments after -verify_arch as architecture names.
 for (const source of [mac, script]) {
   assert.doesNotMatch(source, /lipo -verify_arch/);

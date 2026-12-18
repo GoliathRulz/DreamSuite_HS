@@ -12,16 +12,33 @@ password=$(openssl rand -hex 32)
 # Discard the temporary certificate and keychain even after a failed submission.
 cleanup() {
   security delete-keychain "$chain" >/dev/null 2>&1 || true
-  rm -f "$private/sign.p12"
+  rm -f "$private/sign.p12" "$private/import.p12" "$private/public.pem"
 }
 trap cleanup EXIT
 printf '%s' "$APPLE_CERTIFICATE" | base64 -D > "$private/sign.p12"
+unset APPLE_CERTIFICATE
+ssl="$(brew --prefix openssl@3)/bin/openssl"
+if ! "$ssl" pkcs12 -in "$private/sign.p12" -noout -passin env:APPLE_CERTIFICATE_PASSWORD; then
+  echo '::error::OpenSSL could not verify the P12. Check the Base64 file and its export password in mac-release. Apple account credentials have not been used.'
+  exit 1
+fi
 security create-keychain -p "$password" "$chain"
 security set-keychain-settings -lut 3600 "$chain"
 security unlock-keychain -p "$password" "$chain"
-security import "$private/sign.p12" -k "$chain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-rm -f "$private/sign.p12"
-unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
+if ! security import "$private/sign.p12" -k "$chain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign; then
+  echo 'P12 verified. Retrying Keychain with temporary compatibility packaging.'
+  # Only the short-lived Keychain import copy uses 3DES. Plaintext travels through an anonymous pipe.
+  export DS_IMPORT_PASSWORD
+  DS_IMPORT_PASSWORD=$("$ssl" rand -hex 32)
+  "$ssl" pkcs12 -in "$private/sign.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nokeys -out "$private/public.pem"
+  "$ssl" pkcs12 -in "$private/sign.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -nocerts -nodes |
+    "$ssl" pkcs12 -export -in "$private/public.pem" -inkey /dev/stdin -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -iter 100000 \
+      -passout env:DS_IMPORT_PASSWORD -out "$private/import.p12"
+  security import "$private/import.p12" -k "$chain" -P "$DS_IMPORT_PASSWORD" -T /usr/bin/codesign
+  unset DS_IMPORT_PASSWORD
+fi
+rm -f "$private/sign.p12" "$private/import.p12" "$private/public.pem"
+unset APPLE_CERTIFICATE_PASSWORD
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$chain" >/dev/null
 security list-keychains -d user -s "$chain"
 identity=$(security find-identity -v -p codesigning "$chain" | awk -v team="($APPLE_TEAM_ID)\"" '/"Developer ID Application: / && $NF==team {print $2}')
