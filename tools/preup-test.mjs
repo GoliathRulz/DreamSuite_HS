@@ -241,6 +241,18 @@ function cardStandIn() {
         if (c === 'optional_view' || c === 'first_run') return { asked: true };
         if (c === 'updates_check') {
           T.checks += 1;
+          if (T.runtime)
+            return [
+              {
+                ...item(),
+                id: 'node',
+                name: 'Node.js (bundled)',
+                newer: true,
+                required: T.runtime === 'security',
+                installed: '26.15.0',
+                latest: '26.15.1',
+              },
+            ];
           return [item()];
         }
         throw 'not mocked ' + c;
@@ -273,6 +285,19 @@ async function cardRefresh(browser) {
     await p.waitForTimeout(3000);
     if ((await p.evaluate(() => window.__T.checks)) <= before) faults.push(name + ': the card did not check again');
     if (await offer()) faults.push(name + ': the card still offers 1.24.1 after it was installed');
+    for (const mode of ['info', 'security']) {
+      await p.evaluate(async (value) => {
+        window.__T.runtime = value;
+        await window.DSApp.loadUpdates();
+      }, mode);
+      const message = await p.locator('#upd-list').textContent();
+      if (!message.includes('DreamSuite uses') || !message.includes('system Node.js'))
+        faults.push('Bundled runtime ownership unclear');
+      if ((await p.locator('#upd-badge').evaluate((el) => el.hidden)) !== (mode === 'info'))
+        faults.push('Incorrect runtime update count');
+      if ((await p.locator('#req-bar').evaluate((el) => el.hidden)) !== (mode === 'info'))
+        faults.push('Incorrect security banner');
+    }
   } catch (e) {
     faults.push(name + ': ' + (e.message || e));
   }

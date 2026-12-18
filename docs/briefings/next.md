@@ -8,6 +8,7 @@ base: ab93956821717bfc512509539728a3d8343eef08
 Prepare desktop signing and keep three encrypted release backups for each selected Mission.
 
 ## What's new
+- DreamSuite includes Node.js 26.15.1. Routine bundled runtime notices no longer count as updates you can install.
 - Open Project initiation on Admin Home to prepare editable phone prompts and find pending approvals.
 - Try Theme Builder in Settings. Preview colors, heading fonts and personal crew portraits before applying.
 - Use the signed-in Client Lobby to save a guided intake, submit it for review and track acceptance.

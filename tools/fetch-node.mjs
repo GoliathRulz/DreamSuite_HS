@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 // The pinned Node.js release and where its binaries are written.
-export const NODE_VERSION = 'v26.15.0';
+export const NODE_VERSION = 'v26.15.1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'src-tauri', 'binaries');
 

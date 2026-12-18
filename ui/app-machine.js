@@ -16,7 +16,7 @@
     app: "Update now checks the owner's signature, installs and restarts the app. Anything running in the app pauses for about a minute. Otherwise it installs by itself when the screen is locked or at the next start.",
     amazing3d: "Install checks the owner's signature and every file first, and keeps your current copy for roll back.",
     rules: "Install checks the owner's signature and every file first, and keeps your current copy for roll back.",
-    node: 'Node.js comes inside the app and updates with it.',
+    node: 'Updating system Node.js does not change this copy.',
     rust: 'Update runs rustup update stable: rustup downloads the newest stable Rust and Cargo from rust-lang.org and checks them.',
   };
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
@@ -170,7 +170,14 @@
         });
         acts.append(go);
       } else if (i.id === 'node') {
-        n.textContent += ' ' + (appOut ? 'Press Update now on the app.' : 'The next app build brings it.');
+        if (!i.required) li.classList.add('upd--info');
+        b.textContent = 'DreamSuite uses its own Node.js' + (i.installed ? ' ' + i.installed : '') + '.';
+        t.replaceChildren(b, document.createTextNode(' Node.js ' + i.latest + ' is available upstream.'));
+        n.textContent += appOut
+          ? ' Check the DreamSuite update for a newer bundled version.'
+          : i.required
+            ? ' A security fix is required. Check for a DreamSuite update.'
+            : ' No action needed. This copy updates with DreamSuite.';
       } else if (i.id === 'app') {
         const now = document.createElement('button');
         now.type = 'button';
@@ -261,7 +268,7 @@
   }
   // The toolbar badge and the "up to date" line follow the list, also when a row is closed.
   function updCount() {
-    const n = $('upd-list').querySelectorAll('.upd:not(.upd--done)').length;
+    const n = $('upd-list').querySelectorAll('.upd:not(.upd--done):not(.upd--info)').length;
     const badge = $('upd-badge');
     badge.hidden = !n;
     badge.textContent = String(n);
