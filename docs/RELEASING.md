@@ -10,6 +10,11 @@ with no one to ask. Read [AGENTS.md](../AGENTS.md), [PLAN.md](PLAN.md), [THREAT-
 Follow [Publisher setup](PUBLISHER-SETUP.md). Run the Windows signing rehearsal on protected main before first
 publication and after provider changes. Only a reviewed release may request publication. Mac verification builds
 both architectures separately. Only the optional protected signing job creates notarized review artifacts.
+After signing, the install jobs each run on a fresh GitHub-hosted Mac without signing credentials.
+They verify the native image and ticket, copy to Applications, detach the disk, check Gatekeeper,
+open a visible window twice with normal quit and remove the app. Require both jobs to pass before
+publishing the exact tested images and SHA256SUMS. This checks startup, not all desktop interactions.
+Do not replace a previously shipped tag or change the Windows updater feed for a Mac-only download.
 Verify installation on a clean device before any public Mac listing.
 
 ## 1. The takeover rule

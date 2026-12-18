@@ -109,3 +109,22 @@ jobs:
           path: verified-mac/
           if-no-files-found: error
           retention-days: 3
+
+  install:
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-mac-downloads
+          path: verified-mac
+      - name: Test the signed download on a fresh Mac without signing credentials
+        run: bash tools/test-mac-install.sh

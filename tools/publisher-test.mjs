@@ -15,6 +15,7 @@ function ordered(text, steps) {
 const win = readFileSync('.github/workflows/build.yml', 'utf8');
 ordered(win, [
   'tauri build --no-bundle',
+  'tools/test-windows-install.ps1',
   'publisher:',
   "github.ref == 'refs/heads/main'",
   'environment: windows-publisher',
@@ -66,4 +67,18 @@ for (const source of [mac, script]) {
   assert.doesNotMatch(source, /lipo -verify_arch/);
   assert.match(source, /lipo "[^"]+" -verify_arch "/);
 }
+// Clean installs run in separate jobs without access to the signing environment.
+ordered(mac, ['install:', 'needs: sign', 'verified-mac-downloads', 'tools/test-mac-install.sh']);
+const install = readFileSync('tools/test-mac-install.sh', 'utf8');
+ordered(install, [
+  'shasum',
+  'stapler validate',
+  'hdiutil attach',
+  'ditto',
+  'hdiutil detach',
+  'codesign --verify',
+  'spctl --assess',
+  'swift ',
+]);
+assert.doesNotMatch(install, /spctl --master-disable|xattr -[cd]|sudo/);
 console.log('Publisher workflow ordering checked');

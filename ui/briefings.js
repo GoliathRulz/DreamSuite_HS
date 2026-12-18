@@ -5,12 +5,12 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-18",
-  "codename": "Next Mission",
+  "codename": "Safe Landing",
   "base": "ab93956821717bfc512509539728a3d8343eef08",
   "sections": {
-   "Summary": "Work on the next release follows Mission Control.",
+   "Summary": "Prepare desktop signing and keep three encrypted release backups for each selected Mission.",
    "What's new": "- Choose Windows or Mac signing guidance when launching a Mission. Open either walkthrough again in Missions.\n- Copy the verified Mac certificate import steps for a protected signing job. The guide never asks for secrets.\n\n- Data keeps three encrypted release exports for the selected Mission and mirrors their verification lists.",
-   "Changes to earlier features": "- Windows publication requires verified publisher signatures and trusted timestamps. Mac signing is a separate rehearsal.",
+   "Changes to earlier features": "- Windows publication requires verified publisher signatures and trusted timestamps. Each signed Mac image must pass a fresh install and two launches on its own architecture.",
    "How it was validated": "- Validation is pending.",
    "Quality check": "- Release checks are pending.",
    "Known issues": "- Live signing requires provider setup. Existing downloads keep their original signatures."

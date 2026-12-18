@@ -37,7 +37,7 @@ jobs:
   windows:
     if: ${{ inputs.build }}
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
         with:
@@ -120,6 +120,10 @@ jobs:
       - name: Test packaging without publisher access
         if: ${{ !inputs.release && !inputs.sign_test }}
         run: npx --no-install tauri bundle --bundles nsis --config "$env:GITHUB_WORKSPACE/src-tauri/publisher.conf.json"
+      - name: Clean install, launch, reopen and uninstall the rehearsal package
+        if: ${{ !inputs.release && !inputs.sign_test }}
+        shell: pwsh
+        run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ inputs.release || inputs.sign_test }}
         with:
