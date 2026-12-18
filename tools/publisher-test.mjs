@@ -15,6 +15,8 @@ function ordered(text, steps) {
 const win = readFileSync('.github/workflows/build.yml', 'utf8');
 ordered(win, [
   'tauri build --no-bundle',
+  'tools/prepare-nsis.mjs',
+  'tools/test-windows-install.ps1',
   'publisher:',
   "github.ref == 'refs/heads/main'",
   'environment: windows-publisher',
@@ -33,6 +35,7 @@ ordered(win, [
 assert.equal(win.match(/timestamp-rfc3161: http:\/\/timestamp.acs.microsoft.com/g)?.length, 2);
 assert.equal(win.match(/timestamp-digest: SHA256/g)?.length, 2);
 assert.doesNotMatch(win, /continue-on-error|Run anyway/);
+assert.equal(win.match(/tauri bundle --no-binary-patching --bundles nsis/g)?.length, 2);
 const mac = readFileSync('.github/workflows/mac-verify.yml', 'utf8');
 ordered(mac, [
   'cargo test',
@@ -66,4 +69,45 @@ for (const source of [mac, script]) {
   assert.doesNotMatch(source, /lipo -verify_arch/);
   assert.match(source, /lipo "[^"]+" -verify_arch "/);
 }
+// Clean installs run in separate jobs without access to the signing environment.
+ordered(mac, ['install:', 'needs: sign', 'verified-mac-downloads', 'tools/test-mac-install.sh']);
+const install = readFileSync('tools/test-mac-install.sh', 'utf8');
+ordered(install, [
+  'shasum',
+  'stapler validate',
+  'hdiutil attach',
+  'ditto',
+  'hdiutil detach',
+  'codesign --verify',
+  'spctl --assess',
+  'swift ',
+]);
+assert.doesNotMatch(install, /spctl --master-disable|xattr -[cd]|sudo/);
+const { prepare } = await import('./prepare-nsis.mjs');
+const input = Buffer.from('before__TAURI_BUNDLE_TYPE_VAR_UNKafter');
+assert.equal(prepare(input).toString(), 'before__TAURI_BUNDLE_TYPE_VAR_NSSafter');
+assert.throws(() => prepare(Buffer.from('missing')));
+assert.throws(() => prepare(Buffer.concat([input, input])));
+assert.throws(() => prepare(prepare(input)));
+assert.match(win, /tools\/check-tower-status.mjs/);
+assert.match(mac, /tools\/check-tower-status.mjs/);
+const { approved } = await import('./check-tower-status.mjs');
+const evidence = {
+  sha: 'test',
+  statuses: [
+    {
+      context: 'DreamSuite/Tower',
+      state: 'success',
+      creator: { login: 'owner' },
+      created_at: new Date().toISOString(),
+    },
+  ],
+};
+assert.ok(approved(evidence, 'test', 'owner'));
+assert.ok(!approved(evidence, 'test', 'other'));
+assert.ok(!approved(evidence, 'different', 'owner'));
+assert.ok(!approved(evidence, 'test', 'owner', Date.now() + 73 * 3600000));
+assert.ok(!approved({ sha: 'test', statuses: [] }, 'test', 'owner'));
+evidence.statuses[0].state = 'failure';
+assert.ok(!approved(evidence, 'test', 'owner'));
 console.log('Publisher workflow ordering checked');

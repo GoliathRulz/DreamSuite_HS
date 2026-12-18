@@ -13,6 +13,7 @@ on:
     branches: [codex/mac-build, codex/advanced-review]
 permissions:
   contents: read
+  statuses: read
 jobs:
   native:
     strategy:
@@ -38,6 +39,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '26'
+      - name: Require exact revision memory, integrity and sync evidence
+        if: ${{ inputs.sign }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/check-tower-status.mjs
       - name: Verify native host and source
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
@@ -109,3 +115,22 @@ jobs:
           path: verified-mac/
           if-no-files-found: error
           retention-days: 3
+
+  install:
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-mac-downloads
+          path: verified-mac
+      - name: Test the signed download on a fresh Mac without signing credentials
+        run: bash tools/test-mac-install.sh

@@ -20,10 +20,16 @@
     StrCpy $R1 "1"
     StrCpy $R2 "1"
     ClearErrors
-    ${GetOptions} $InstallerArgs "/DSKEEP=" $R0
+    ${GetParameters} $R3
+    ${GetOptions} $R3 "/DSKEEP=" $R0
     ${IfNot} ${Errors}
-      StrCpy $R1 $R0 1 0
-      StrCpy $R2 $R0 1 1
+      ${If} $R0 == "00"
+      ${OrIf} $R0 == "01"
+      ${OrIf} $R0 == "10"
+      ${OrIf} $R0 == "11"
+        StrCpy $R1 $R0 1 0
+        StrCpy $R2 $R0 1 1
+      ${EndIf}
     ${ElseIf} $PassiveMode <> 1
     ${AndIfNot} ${Silent}
       MessageBox MB_YESNO|MB_ICONQUESTION "Keep your data?$\r$\n$\r$\nYes keeps your DreamSuite workspace folder (projects, runs, backups) and your encrypted key vault, so a later install picks them up.$\r$\nNo deletes them." IDYES dskeepdata
