@@ -121,6 +121,9 @@
           ? 'Versions match. Full checks required'
           : 'Push held for version mismatch'
         : 'Standard checks',
+      d.pack ? (d.runnerManage ? 'Runner Pack control allowed' : 'Runner Pack control blocked') : '',
+      d.digest ? 'Rules receipt ' + d.digest.slice(0, 12) : 'No rules receipt',
+      'PC runner: ' + (d.runner || 'unknown') + (d.runnerAllowed ? ', remote start allowed' : ', remote start blocked'),
       d.away ? 'Away updates enabled' : 'Away updates unavailable',
       d.installed
         ? 'Approved version reported installed'
@@ -134,6 +137,8 @@
     sel.setAttribute('aria-label', 'Job for ' + d.name);
     sel.dataset.key = 'ask-' + d.id;
     for (const a of actions) {
+      if (a.id.endsWith('_runner') && !d.runnerActions?.includes(a.id)) continue;
+      if (d.pack && !a.id.endsWith('_runner')) continue;
       const o = el('option', null, a.title);
       o.value = a.id;
       if (a.id === 'push_branch' && d.policy && (!d.aligned || !d.confirmed)) o.disabled = true;
@@ -141,6 +146,11 @@
     }
     const ask = el('button', null, 'Ask ' + d.name);
     ask.type = 'submit';
+    if (!sel.options.length) {
+      ask.disabled = true;
+      sel.disabled = true;
+      ask.textContent = 'No available actions';
+    }
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       act('web_job_ask', { id: d.id, action: sel.value });

@@ -62,9 +62,11 @@ mod commands {
     pub mod access;
     pub mod admin_team;
     pub mod agent_links;
+    pub mod client_installs;
     pub mod crypto;
     pub mod data;
     pub mod devices;
+    pub mod intake;
     pub mod keys_and_views;
     pub mod managed;
     pub mod mission_bay;
@@ -72,15 +74,18 @@ mod commands {
     pub mod mission_review;
     pub mod pq;
     pub mod releases_runner;
+    pub mod remote_runner;
     pub mod roster;
     pub mod s508;
     pub mod safety;
+    pub mod toolsets;
     pub mod vault_setup;
     pub mod voice_comms;
 }
 use commands::access::*;
 use commands::admin_team::*;
 use commands::agent_links::*;
+use commands::client_installs::client_install;
 use commands::crypto::*;
 use commands::data::*;
 use commands::devices::*;
@@ -90,9 +95,11 @@ use commands::mission_care::*;
 use commands::mission_review::mission_review;
 use commands::pq::*;
 use commands::releases_runner::*;
+use commands::remote_runner::{runner_choices, runner_route};
 use commands::roster::*;
 use commands::s508::*;
 use commands::safety::*;
+use commands::toolsets::toolset;
 use commands::vault_setup::*;
 use commands::voice_comms::*;
 use dreamsuite_core::watch;
@@ -878,6 +885,8 @@ pub fn run() {
             cleanup_view,
             rollback_list,
             rollback_start,
+            runner_choices,
+            runner_route,
             runner_status,
             runner_setup,
             runner_start,
@@ -930,6 +939,7 @@ pub fn run() {
             mission_bin,
             mission_bin_restore,
             mission_create,
+            mission_intake,
             mission_adopt,
             mission_bring_in,
             mission_repo_set,
@@ -969,6 +979,8 @@ pub fn run() {
             link_forget,
             web_site_open,
             setup_preflight,
+            toolset,
+            client_install,
             setup_fix_git,
             setup_fix_open,
             watch_start,
@@ -989,7 +1001,6 @@ pub fn run() {
             key_asks,
             key_answer,
             key_view,
-            relay_set,
             key_resume,
             key_revoke,
             access_scan,
@@ -1073,6 +1084,7 @@ pub fn run() {
             team_reply,
             crew_view,
             crew_set,
+            crew_template,
             ollama_status,
             crew_model_pull,
             crew_run,
@@ -1197,6 +1209,8 @@ mod tests {
             assert!(said.reviews.is_empty(), "the answered ask waits no more");
             // the driver asks for a push_branch job and approves it once it sees this device on
             let mut r: link::SyncReply = link::SyncReply {
+                expected: String::new(),
+                runner_allowed: false,
                 managed: Some(false),
                 revision: String::new(),
                 stamp: String::new(),

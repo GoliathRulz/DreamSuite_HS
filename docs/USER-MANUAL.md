@@ -845,7 +845,7 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
   the vault with your usual passphrase and 2FA Auth Code (the same authenticator app works), pick the workspace and
   press **Bring the Missions in** in Settings: each Mission is unpacked into `projects/<id>` and checked file by file;
   one that already exists is left alone. Settings that belong to one PC (agent folders, window places, the backup copy
-  folder) are dropped, and phone approvals, line status while locked and the runner restart come back off. Set up
+  folder) are dropped, and line status while locked and the runner restart come back off. Set up
   Windows Hello again on the new PC.
 
 ### Help
@@ -1231,26 +1231,56 @@ client itself. Unreadable files show the last available evidence. Other clients,
 managed policies and earlier activity can be unknown. When sharing is enabled, the linked Admin shows
 device reports under AI connections. Check the timestamp before relying on a report.
 
-**Phone approvals (away from this computer).** In short: turn it on once here, then approve an agent's push, pull
-request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for
-Claude Code, the Claude desktop app, Codex, Gemini CLI, Antigravity CLI and LM Studio.
+**Install or update developer tools.** Open Setup, Developer tools. Choose Arduino CLI for C/C++ sketches,
+Python, Node.js LTS for JavaScript, Go, or the Temurin Java development kit. Leave anything you do not use
+unchecked. Review the version and license, enter a fresh 2FA Auth Code, then press Install or update selected.
+The PC checks the approved Windows package source, exact version, installer address and published hash. It
+reads Windows package registration again after installation. A newer installed version is never forced back.
 
-1. On this computer: Security, Agent keys, **Phone approvals**. Type a 2FA Auth Code in the box first, then press the
-   "Allow approvals relayed through an agent" switch: it saves at once and turns green with On. It is off until you do.
-   Every switch in the app works this way: press it and it saves; one that needs a code takes it from the box beside it.
-2. Work with your agent from anywhere, for example a Claude Code session on this computer driven from your phone.
-3. When the agent asks to push a branch, open a pull request or report a run, DreamSuite answers with a request line:
-   "Request 12: Push a branch to GitHub, branch level-4 of dream-street". Where the agent shows cards, the line appears
-   on a card from DreamSuite first: **Decline** refuses it; **Approve** lets the agent ask you for the code.
-4. Read the request line. If it is what you want, open your authenticator app and type in the chat
-   "approve 12 with 123456". The agent passes it on; DreamSuite runs the action and the agent gets the result.
+**Enterprise Architecture Governance and developer tools.** The PC owner pairs the device, opens Developer
+tools and allows remote management with 2FA. This shares the inventory of the five toolchains plus three
+separately licensed clients (Claude Code, Codex CLI and Antigravity CLI). It never sends paths or console logs.
 
-What keeps it safe: the code works once, for that request only, within 5 minutes, and only if the mission and branch are
-still the ones the request named. Each request takes one try; a wrong code refuses it, and three refusals in a row
-pause the agent. A card alone never approves anything, because some agents can be started so they answer cards by
-themselves. Deploys and test emails reach real people, so they are never approved this way: they wait for you at this
-computer. Every step is in the audit log ("Waiting for code", "Approved by code", "Refused"). A request waiting for a
-phone approval shows here too, where you can only refuse it. Only ever type a code for a request line you just read.
+1. In Admin open Missions, Developer tools. Select the exact PC. Check its last report and the paired device ID.
+2. Review the package terms, select the approved builds, then authorize with a fresh 2FA code. A queued
+   plan expires after 15 minutes. Cancel before pickup to withdraw it. The PC must be awake, unlocked,
+   online, on the same DreamSuite version and have its vault open. Windows may still require local consent.
+3. Refresh to read the receipt. Verified means Windows lists the approved version. Missing means no matching
+   registration was found. Unknown means the check was unavailable. Check a stale or different version on
+   the PC. Do not assume a started plan finished. Inventory refreshes daily while the connection is available.
+4. Test the project separately. Arduino requires a compatible board core and drivers. Verify boards and
+   libraries before use. Keep a backup before changing shared runtimes. Installation does not approve a
+   technology for production or sign in to an AI provider. A new reviewed catalog ships with DreamSuite.
+5. Turn off remote management on the PC with a fresh code to stop future collection and installations.
+   A package already running may finish. Disabling management does not remove installed software.
+
+**Install a client.** In Connections open the installer or choose Setup guide on a row. Select Claude Code,
+Codex CLI or Antigravity CLI. Windows Package Manager uses a fixed package. Read the package terms and enter
+a fresh code inside DreamSuite. Use the official site link for manual setup. Sign in with the provider in a
+new terminal in your Mission folder. Run `claude`, `codex` or `agy`. Return to Connections and select Connect
+with a fresh code. Restart the client, test the connection, then use Prove it from that local session.
+
+**Moving from Gemini CLI.** Choose Antigravity CLI for new Gemini work. Existing users can switch the guide
+without changing settings. The legacy installer uses Google's npm package and requires Node.js LTS. Verify
+Antigravity and check permissions and Crew before you disconnect the older client. Approvals do not transfer.
+
+**Requesting a Mission remotely.** Keep the Tower awake, connected to Admin, and unlocked with the vault open.
+Use a remote client attached to the local agent session. A cloud conversation by itself cannot reach this PC.
+Approval codes belong only in DreamSuite. The agent can request work and describe the outcome.
+
+1. A manager with Mission creation rights opens Admin, Missions, Remote Mission requests and enables the feature
+   with 2FA. This allows proposals across linked PCs. The initial setting is off.
+2. Ask Claude or Codex to request a Mission. Provide a goal, starter, audience, client, customer, acceptance
+   testers, test expectations and proposed rules. For an internal prototype say so. Use organization or team
+   names. Leave unknown information blank for follow-up, or say Not applicable when it genuinely does not apply.
+3. In Admin refresh requests and compare the device, agent and plan. Decline mistakes. A fresh code approves one
+   creation. Turning the setting off cancels uncollected requests. The PC waits up to five minutes.
+4. Check the result on the PC. Collection and successful creation are separate. Confirm the folder exists before
+   retrying. In Crew review the private plan. The default crew applies to future Missions on this PC. Unfilled
+   roles follow the default AI or use automatic assignments. Check people and UAT responsibilities in Admin.
+5. Approval does not release code, approve technology or activate rules. Review proposed rules under Missions.
+   Permissions set directly in other software remain under that software's control. External repository policies
+   and client access settings still matter. An unlinked PC requires a separate local approval in DreamSuite.
 
 **What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
@@ -1484,9 +1514,8 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   only through dreamsuite-keys, ask for a new Mission with request_mission) and its folder. In the Claude app, make a
   Project with the Mission's name and paste the instructions; in Claude Code, Codex or Antigravity CLI, open the folder
   and paste them as the first message. A Mission is like a Claude Project: one goal, its own folder and rules.
-- **An agent asks for a new Mission:** a connected agent can ask with `request_mission` (a name, a purpose and a kind
-  from the starter list). The ask card in the app (or a phone approval, when those are on) shows DreamSuite's own line
-  for it; the Mission is made only after your 2FA Auth Code, and the agent is told its folder.
+- **An agent asks for a new Mission.** A connected agent can use `request_mission` to submit a plan. Review the
+  request in Admin for a linked PC or in DreamSuite for a standalone PC. Keep your code out of chat.
 - **The first visit** to the hangar has the robot walk through it once.
 - **Missions in the side menu:** the Missions group under Home lists every Mission in a bay (the one on board has a
   dot), then Archived and Bin rows. Press a name to board it. Fold the group by its name.

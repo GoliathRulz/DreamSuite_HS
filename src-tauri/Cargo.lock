@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-core"
-version = "1.12.5"
+version = "2.0.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1138,6 +1138,7 @@ dependencies = [
  "minisign-verify",
  "qrcode",
  "reqwest",
+ "rpassword",
  "rustls",
  "rustls-platform-verifier",
  "serde",
@@ -1154,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-hs"
-version = "1.12.5"
+version = "2.0.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1192,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-napi"
-version = "1.12.5"
+version = "2.0.0"
 dependencies = [
  "dreamsuite-core",
  "image",

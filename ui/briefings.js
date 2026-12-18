@@ -5,6 +5,21 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-17",
+  "codename": "Mission Control",
+  "base": "9093de833b484dbb5d1ebddd0393c2f98cc637ed",
+  "sections": {
+   "Summary": "Review requirements across a team and manage a dedicated PC runner.",
+   "What's new": "- Compare Common Core with Mission additions, test evidence and technology decisions in Missions.\n- Manage a linked runner with per-device permission and two-factor authentication.\n- Install reviewed developer tools locally or request exact versions for a consenting PC. Review Windows inventory in Admin.\n- Practice governance decisions in two University courses.",
+   "Changes to earlier features": "- Enter authentication codes only in DreamSuite. Chat approval has been removed. Linked PCs require Admin approval for remote Mission creation.\n- Team production operations require a current policy. Update Admin and linked clients together.",
+   "How it was validated": "- Exercise the permission boundary, review flow, keyboard paths, runner status and device sync.",
+   "Quality check": "- See the published validation report for the tested release and remaining manual checks.",
+   "Known issues": "- A runner needs power and a live connection. Keep external repository protections in place."
+  }
+ },
+ {
+  "file": "v1.12.5.md",
+  "version": "1.12.5",
+  "date": "2026-12-17",
   "codename": "Ready to Launch",
   "base": "7bb01348d2e1c33ec4f1b462dad6b2550a5e5992",
   "sections": {
@@ -12,7 +27,7 @@ window.DS_BRIEFINGS = [
    "What's new": "- In Security opt into Admin approval for automatic updates. Keep the linked PC running and lock DreamSuite.\n- In Admin, People, select the PC, review the signed version and approve or cancel with a fresh code.\n- Choose a reference PC for required shared versions. Require a full passing run on the exact commit.",
    "Changes to earlier features": "- Linked PCs need a fresh Admin policy before a push. Personal PCs without a link keep their standard checks.",
    "How it was validated": "- The device and full-run checks cover stale versions, missing suites, a changed commit and invalid approval.",
-   "Quality check": "- Check the signed release workflow for the build result.",
+   "Quality check": "- The signed release passed. Tower passed 284 Rust tests and the Admin database passed 17 tests.",
    "Known issues": "- First upgrade with the existing updater. A locked PC needs a recent sync and power. After restarting, unlock and sync again to confirm installation. Protect other Git clients at the repository."
   }
  },

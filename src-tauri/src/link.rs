@@ -27,7 +27,8 @@ pub const KEY_NAME: &str = "DREAMSUITE_LINK_KEY";
 /// The file in the app's data folder that says where this device is linked (no secret in it).
 pub const FILE: &str = "web-link.json";
 /// The jobs the web may ask this device for: the app's own key actions that a person approves with a code.
-pub const JOBS: [&str; 6] = [
+pub const JOBS: [&str; 7] = [
+    "restart_runner",
     "push_branch",
     "open_pull_request",
     "deploy_render",
@@ -255,6 +256,10 @@ pub fn waiting_clean(w: &Waiting) -> Waiting {
 /// The web's answer to a sync.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SyncReply {
+    #[serde(default)]
+    pub expected: String,
+    #[serde(default, rename = "runnerAllowed")]
+    pub runner_allowed: bool,
     #[serde(default)]
     pub managed: Option<bool>,
     #[serde(default)]
@@ -598,6 +603,46 @@ fn reach(origin: &str, e: &reqwest::Error) -> String {
     } else {
         format!("cannot reach {origin}: check the address and this PC's internet ({e})")
     }
+}
+
+/// Require hybrid key exchange for every connection to Admin, including pairing.
+pub fn hybrid_client() -> Result<reqwest::Client, String> {
+    use rustls_platform_verifier::BuilderVerifierExt;
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider
+        .kx_groups
+        .retain(|g| g.name() == rustls::NamedGroup::X25519MLKEM768);
+    let tls = rustls::ClientConfig::builder_with_provider(provider.into())
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| e.to_string())?
+        .with_platform_verifier()
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth();
+    reqwest::Client::builder()
+        .tls_backend_preconfigured(tls)
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(35))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Verify a scoped packet before acknowledging the revision to Admin.
+pub async fn context(cfg: &mut Cfg, seed: &[u8; 32], expected: &str) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let v = call::<serde_json::Value>(
+        &hybrid_client()?,
+        cfg,
+        seed,
+        "/api/link/context",
+        &serde_json::json!({}),
+    )
+    .await?;
+    let body = v["body"].as_str().ok_or("Missing Mission context")?;
+    if expected.len() != 64 || hex::encode(Sha256::digest(body.as_bytes())) != expected {
+        return Err("Mission context changed. Sync again.".into());
+    }
+    Ok(body.into())
 }
 
 #[cfg(test)]

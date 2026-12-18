@@ -100,7 +100,7 @@ fn full_run(record: &serde_json::Value, head: &str, tree: &str) -> bool {
         })
 }
 /// Recheck the live revision after local checks, including a transition from standard to managed.
-fn confirm(origin: String, stamp: String, managed: bool) -> Result<(), String> {
+pub(crate) fn confirm(origin: String, stamp: String, managed: bool, deploy: bool) -> Result<(), String> {
     let held = "Admin policy changed or is unavailable. Sync with Admin before pushing.";
     if stamp.len() != 64 {
         return Err(held.into());
@@ -118,7 +118,11 @@ fn confirm(origin: String, stamp: String, managed: bool) -> Result<(), String> {
                 .error_for_status()
                 .ok()?;
             let v: serde_json::Value = reply.json().await.ok()?;
-            Some(v["valid"] == true && (!managed || v["admin"] == env!("CARGO_PKG_VERSION")))
+            Some(
+                v["valid"] == true
+                    && (!deploy || v["production"] == true)
+                    && (!managed || (v["admin"] == env!("CARGO_PKG_VERSION") && v["rulesCurrent"] == true)),
+            )
         })
     })
     .join()
@@ -148,7 +152,7 @@ pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>,
         return Err("Refresh the linked Admin connection before pushing.".into());
     }
     if !managed {
-        confirm(origin, stamp, false)?;
+        confirm(origin, stamp, false, false)?;
         return Ok(None);
     }
     if !current || versions != components(app) {
@@ -179,7 +183,7 @@ pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>,
         return Err(held.into());
     }
     keyhand::receipt(dir, &engine::node_path()?)?;
-    confirm(origin, stamp, true)?;
+    confirm(origin, stamp, true, false)?;
     Ok(Some(head.trim().to_owned()))
 }
 
@@ -191,9 +195,43 @@ pub(crate) fn publish_gate(app: &tauri::AppHandle, dir: &Path, head: &str) -> Re
     Ok(())
 }
 
+/// Check the linked Mission and current technology review before a deployment.
+pub(crate) fn production(app: &tauri::AppHandle) -> Result<(), String> {
+    let Some(cfg) = link::read(&data_dir(app)?) else {
+        return Ok(());
+    };
+    let (_, card) = link_info(app);
+    let state = app.state::<LinkState>();
+    let l = state.lock().map_err(|_| "Device busy")?;
+    if !sync_matches(l.synced.as_ref(), &cfg.device, &card) || l.stamp.0 != cfg.origin {
+        return Err("Sync this device and Mission before deploying.".into());
+    }
+    let (origin, stamp) = l.stamp.clone();
+    drop(l);
+    confirm(origin, stamp, false, true).map_err(|_| {
+        "Production held. Check the linked Mission, current rules and technology decisions in Admin.".into()
+    })
+}
+
+/// Check the latest receipt against this exact device and Mission.
+fn sync_matches(receipt: Option<&(String, String, String, std::time::Instant)>, pc: &str, card: &str) -> bool {
+    receipt.is_some_and(|(device, id, _, at)| device == pc && id == card && at.elapsed().as_secs() < 90)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn solo_sync_may_be_empty_but_must_be_current_and_bound() {
+        let at = std::time::Instant::now();
+        let receipt = ("pc".to_string(), "mission".to_string(), String::new(), at);
+        assert!(sync_matches(Some(&receipt), "pc", "mission"));
+        assert!(!sync_matches(Some(&receipt), "other", "mission"));
+        assert!(!sync_matches(Some(&receipt), "pc", "other"));
+        assert!(!sync_matches(None, "pc", "mission"));
+        let stale = (receipt.0, receipt.1, receipt.2, at - std::time::Duration::from_secs(91));
+        assert!(!sync_matches(Some(&stale), "pc", "mission"));
+    }
     #[test]
     fn require_every_suite_for_the_exact_clean_revision() {
         let mut r = serde_json::json!({"kind":"precheck","result":"pass","scope":{"mode":"all"},"git":{"commit":"a","tree":"b","dirty":false},"suites":[{"s":"compatibility","r":"pass"},{"s":"functional","r":"pass"},{"s":"regression","r":"pass"},{"s":"security","r":"pass"},{"s":"accessibility","r":"pass"}]});

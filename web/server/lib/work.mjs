@@ -11,6 +11,7 @@
 // Works with: lib/db.mjs (work, work_events, mission_briefs), lib/roles.mjs, lib/guard.mjs, lib/audit.mjs,
 // lib/bell.mjs (rings the person given work or offered a handoff), web/public/board.js, web/public/missions.js,
 // web/public/home.js, web/public/flight.js, docs/WEB-EDITION.md.
+import { hold } from './rhe.mjs';
 import crypto from 'node:crypto';
 import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
@@ -201,6 +202,7 @@ export async function board(s, { mission }) {
   for (const i of list) counts[i.state === 'done' ? 'done' : i.stage]++;
   return {
     mission: { id: m.id, name: m.name, repo: m.repo, archived: !!m.archived },
+    review: await hold(m.id),
     edit: await mayOn(s, m, 'work_edit'),
     stages: STAGES,
     people,
@@ -219,6 +221,8 @@ export async function make(s, a, ip) {
   const owner = a.owner ? await person(m, a.owner) : null;
   const dev = a.device ? await device(m, a.device) : null;
   const stage = Object.hasOwn(STAGES, a.stage) ? a.stage : 'dev';
+  if (stage === 'prod' && (await hold(m.id)).length)
+    throw fail(409, 'Production held for technology review in Missions.');
   const id = crypto.randomBytes(12).toString('hex');
   await tx(async (run) => {
     await run(
@@ -294,6 +298,8 @@ export async function set(s, a, ip) {
   if (a.stage !== undefined) {
     if (!Object.hasOwn(STAGES, a.stage)) throw fail(400, 'A stage is Development, Pre-production or Production.');
     if (a.stage !== w.stage) {
+      if (a.stage === 'prod' && (await hold(m.id)).length)
+        throw fail(409, 'Production held for technology review in Missions.');
       next.stage = a.stage;
       lines.push(['stage', 'Moved to ' + STAGES[a.stage]]);
     }

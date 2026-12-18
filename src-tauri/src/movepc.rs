@@ -34,7 +34,7 @@ pub fn pass_ok(pass: &str, again: &str) -> Result<(), String> {
 }
 
 /// Settings that belong to one PC are dropped, and the loosenings are turned back off, so the new PC starts tight:
-/// agent folders, window places, the copy folder, waiting updates, phone approvals, line status while locked and the
+/// agent folders, window places, the copy folder, waiting updates, line status while locked and the
 /// runner restart. The workspace is kept only as a suggestion: the new PC asks again if it is missing.
 pub fn portable(mut s: crate::place::Settings) -> crate::place::Settings {
     s.agent_dirs.clear();
@@ -43,9 +43,9 @@ pub fn portable(mut s: crate::place::Settings) -> crate::place::Settings {
     s.backup_mirror_note.clear();
     s.backup_mirror_at = 0;
     s.app_update_waiting = None;
-    s.relay_ok = false;
     s.line_locked = false;
     s.runner_auto = false;
+    s.tools = None;
     s.mission = None;
     s
 }
@@ -250,14 +250,13 @@ mod tests {
         assert_eq!(crate::backup::list(&ws2, "lab").unwrap().len(), 1);
 
         let s = crate::place::Settings {
-            relay_ok: true,
             line_locked: true,
             runner_auto: true,
             backup_mirror: Some(d.clone()),
             ..Default::default()
         };
         let p = portable(s);
-        assert!(!p.relay_ok && !p.line_locked && !p.runner_auto && p.backup_mirror.is_none());
+        assert!(!p.line_locked && !p.runner_auto && p.backup_mirror.is_none());
         assert!(
             pass_ok("short", "short").is_err()
                 && pass_ok("long enough pass", "long enough pasS").is_err()

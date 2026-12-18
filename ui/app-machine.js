@@ -1053,6 +1053,28 @@
     rsLoad();
   }
   // THE PC RUNNER: its state, and Set up, Start and Stop (runner.rs).
+  $('rp-refresh').onclick = async () => {
+    try {
+      const rows = await invoke('runner_choices');
+      $('rp-target').replaceChildren(
+        new Option('Original kit routing', ''),
+        ...(rows || []).map((r) => new Option(r.name + ' / ' + r.state, r.id)),
+      );
+      $('rp-status').textContent = rows?.length ? 'Select a runner.' : 'No linked runners in this Mission.';
+    } catch (e) {
+      $('rp-status').textContent = String(e);
+    }
+  };
+  $('rp-set').onclick = async () => {
+    const code = $('rp-code').value;
+    $('rp-code').value = '';
+    try {
+      $('rp-status').textContent = await invoke('runner_route', { id: $('rp-target').value, code });
+    } catch (e) {
+      $('rp-status').textContent = String(e);
+    }
+  };
+  // Read the local worker state and supported setup options.
   async function rnLoad() {
     try {
       const i = await invoke('runner_status');

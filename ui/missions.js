@@ -1177,7 +1177,16 @@
       const msg = $('mi-new-msg');
       msg.textContent = 'Launching.';
       try {
+        const code = $('mi-create-code').value;
+        $('mi-create-code').value = '';
         state = await invoke('mission_create', {
+          code,
+          details: Object.fromEntries(
+            ['stage', 'client', 'customer', 'uat', 'requirements', 'stack', 'checks', 'rules'].map((k) => [
+              k,
+              $('mi-' + k).value,
+            ]),
+          ),
           name: $('mi-new-name').value,
           purpose: $('mi-new-purpose').value,
           repo: $('mi-new-repo').value,

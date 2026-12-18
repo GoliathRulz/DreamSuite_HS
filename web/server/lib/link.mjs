@@ -20,6 +20,9 @@ import { q } from './db.mjs';
 import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
 import { need } from './roles.mjs';
+import * as toolsets from './toolsets.mjs';
+import * as intake from './intake.mjs';
+import * as rhe from './rhe.mjs';
 import * as work from './work.mjs';
 import { forAccount } from './waiting.mjs';
 import * as review from './review.mjs';
@@ -37,6 +40,10 @@ export const ACTIONS = {
   send_test_email: 'Send a test email',
   deploy_azure: 'Deploy to Azure',
   deploy_aws: 'Deploy to AWS',
+  pause_runner: 'Pause the idle runner',
+  stop_runner: 'Stop runner now, interrupting active work',
+  update_runner: 'Install the signed Runner Pack update',
+  restart_runner: 'Start the stopped PC runner',
 };
 const PAIR_MS = 10 * 60 * 1000; // a pairing code lasts 10 minutes, one use
 const SKEW_S = 120; // a signed call is good for two minutes either side
@@ -294,10 +301,57 @@ function cleanWork(w) {
 }
 
 // The approved jobs ready for a device, marked sent in the database as they leave; their codes leave memory here.
+function restartReady(row) {
+  return (
+    row?.rollout?.runnerAllowed === true &&
+    ['stopped', 'paused'].includes(row.info?.runner) &&
+    row.info?.app === adminVersion() &&
+    row.seen &&
+    Date.now() - new Date(row.seen).getTime() < ONLINE_MS
+  );
+}
+
+// Each runner operation has a distinct set of safe source states.
+function runnerReady(row, action) {
+  if (action === 'restart_runner') return restartReady(row);
+  if (
+    !row?.info?.pack ||
+    !row.rollout?.runnerManage ||
+    !row.seen ||
+    Date.now() - new Date(row.seen).getTime() >= ONLINE_MS
+  )
+    return false;
+  const state = row.info.runner;
+  if (action === 'update_runner')
+    return ['paused', 'stopped'].includes(state) && vcmp(row.info.app, adminVersion()) === -1;
+  if (action === 'pause_runner') return state === 'running';
+  return action === 'stop_runner' && ['running', 'busy', 'paused'].includes(state);
+}
+
+// Evaluate production eligibility on the server again at dispatch time.
+async function production(id, info) {
+  if (!(await rhe.team())) return true;
+  if (info?.app !== adminVersion() || !info.mission) return false;
+  const packet = await rhe.snapshot(id, info.mission);
+  if (!packet || packet.digest !== info.digest) return false;
+  const active = JSON.parse(packet.body);
+  return (
+    !!active.mission &&
+    !!active.repoKey &&
+    info.repoKey === active.repoKey &&
+    !active.review.length &&
+    !!info.head &&
+    info.head === info.tested &&
+    info.result === 'pass' &&
+    !info.failed?.length
+  );
+}
+
+// Deliver approved work only while the device is still eligible.
 async function collect(device, app) {
   const out = [];
   if (versionState(app) === 'old') return out;
-  const [pc] = await q('SELECT rollout,info FROM devices WHERE id=$1 AND unlinked IS NULL', [device]);
+  const [pc] = await q('SELECT rollout,info,seen FROM devices WHERE id=$1 AND unlinked IS NULL', [device]);
   if (!pc) return out;
   const hold =
     pc.rollout?.managed &&
@@ -311,6 +365,14 @@ async function collect(device, app) {
     if (hold && r.action === 'push_branch') continue;
     const held = codes.get(String(r.id));
     codes.delete(String(r.id));
+    if (r.action.startsWith('deploy_') && !(await production(device, pc.info))) {
+      await q("UPDATE jobs SET state='waiting' WHERE id=$1 AND state='approved'", [r.id]);
+      continue;
+    }
+    if (r.action.endsWith('_runner') && (!runnerReady(pc, r.action) || held?.stamp !== pc.rollout?.stamp)) {
+      await q("UPDATE jobs SET state = 'cancelled', ended = now() WHERE id = $1 AND state = 'approved'", [r.id]);
+      continue;
+    }
     if (!held || Date.now() > held.until) {
       await q("UPDATE jobs SET state = 'waiting' WHERE id = $1 AND state = 'approved'", [r.id]);
       continue;
@@ -340,6 +402,27 @@ export async function sync(req, ip) {
   const info = cleanInfo(v.info);
   const hash = typeof v.awayHash === 'string' && /^[a-f0-9]{64}$/.test(v.awayHash || '') ? v.awayHash : null;
   info.away = !!hash;
+  info.pack = v.pack === true;
+  info.digest = typeof v.digest === 'string' && /^[a-f0-9]{64}$/.test(v.digest) ? v.digest : '';
+  const report = info.pack ? v : v.revisionReport || {};
+  const hashField = (x, n) => (typeof x === 'string' && x.length === n && /^[a-f0-9]+$/.test(x) ? x : '');
+  info.repoKey = hashField(report.repoKey, 64);
+  info.selected = hashField(report.selected, 24);
+  info.head = hashField(report.head, 40);
+  info.tested = hashField(report.tested, 40);
+  info.result = ['pass', 'fail', 'running'].includes(report.result) ? report.result : 'unknown';
+  info.failed = Array.isArray(report.failed)
+    ? report.failed.filter((s) => typeof s === 'string' && /^[a-z0-9_:.-]{1,40}$/i.test(s)).slice(0, 30)
+    : [];
+  if (info.pack) {
+    const assigned = await q(
+      'SELECT m.name,m.repo FROM missions m JOIN mission_devices md ON md.mission=m.id WHERE md.device=$1 AND m.archived IS NULL',
+      [d.id],
+    );
+    const matches = assigned.filter((m) => rhe.repositoryKey(m.repo) && rhe.repositoryKey(m.repo) === info.repoKey);
+    info.mission = matches.length === 1 ? matches[0].name : '';
+  }
+  info.runner = ['running', 'paused', 'busy', 'stopped', 'unavailable'].includes(v.runner) ? v.runner : 'unknown';
   info.applied = typeof v.applied === 'string' && /^[a-f0-9]{24}$/.test(v.applied) ? v.applied : '';
   info.shared = componentSet(v.shared);
   await q(
@@ -404,9 +487,13 @@ export async function sync(req, ip) {
   const [record] = await q('SELECT rollout FROM devices WHERE id=$1 AND unlinked IS NULL', [d.id]);
   const policy = record?.rollout;
   const managed = policy?.managed === true;
+  const packet = await rhe.snapshot(d.id, info.mission);
   const current = info.app === adminVersion() && !!policy?.baseline && policy.baseline === info.shared;
   return {
     managed,
+    expected: packet?.digest || '',
+    runnerManage: policy?.runnerManage === true,
+    runnerAllowed: policy?.runnerAllowed === true,
     revision: policy?.revision || '',
     stamp: policy?.stamp || '',
     current,
@@ -446,6 +533,18 @@ async function unlinkRow(id) {
 // last day.
 function deviceReport(r, admin, now) {
   return {
+    selected: r.info?.selected || '',
+    head: r.info?.head || '',
+    tested: r.info?.tested || '',
+    result: r.info?.result || 'unknown',
+    failed: r.info?.failed || [],
+    pack: r.info?.pack === true,
+    runnerActions: Object.keys(ACTIONS).filter((a) => a.endsWith('_runner') && runnerReady(r, a)),
+    runnerManage: r.rollout?.runnerManage === true,
+    digest: r.info?.digest || '',
+    runner: r.info?.runner || 'unknown',
+    runnerAllowed: r.rollout?.runnerAllowed === true,
+    restartReady: !!restartReady(r),
     baseline: r.rollout?.baseline || '',
     adminVersion: admin,
     policy: r.rollout?.managed === true,
@@ -505,10 +604,10 @@ export async function devices(s) {
 
 // The person's own linked device by id, or a 404.
 async function mine(s, id) {
-  const r = await q('SELECT id, name FROM devices WHERE id = $1 AND account = $2 AND unlinked IS NULL', [
-    String(id || ''),
-    s.id,
-  ]);
+  const r = await q(
+    'SELECT id, name, rollout, info, seen FROM devices WHERE id = $1 AND account = $2 AND unlinked IS NULL',
+    [String(id || ''), s.id],
+  );
   if (!r.length) throw fail(404, 'No linked device by that id.');
   return r[0];
 }
@@ -540,6 +639,11 @@ export async function ask(s, { id, action }, ip) {
   need(s, 'jobs_own');
   const d = await mine(s, id);
   if (!Object.hasOwn(ACTIONS, String(action))) throw fail(400, 'That job is not on the list.');
+  if (d.info?.pack && !action.endsWith('_runner')) throw fail(409, 'Runner Pack only accepts runner jobs.');
+  if (action.startsWith('deploy_') && !(await production(d.id, d.info)))
+    throw fail(409, 'Production held. Verify Mission assignment, rules and technology decisions.');
+  if (action.endsWith('_runner') && !runnerReady(d, action))
+    throw fail(409, 'Allow remote start in People and sync a stopped runner on this Admin version.');
   const open = await q(
     "SELECT count(*)::int AS n FROM jobs WHERE device = $1 AND state IN ('waiting', 'approved', 'sent')",
     [d.id],
@@ -565,6 +669,8 @@ export async function approve(s, { job, code }, ip) {
     [String(job || '0').replace(/\D/g, '') || '0', s.id],
   );
   if (!r.length) throw fail(404, 'That job is not waiting any more.');
+  if (r[0].action.endsWith('_runner') && !runnerReady(r[0], r[0].action))
+    throw fail(409, 'Runner restart is unavailable. Refresh the device report.');
   const report = deviceReport(r[0], adminVersion(), Date.now());
   if (r[0].action === 'push_branch' && report.policy && (!report.confirmed || !report.aligned))
     throw fail(409, 'Update this PC and sync the required policy before approving a push.');
@@ -584,7 +690,7 @@ export async function approve(s, { job, code }, ip) {
       r[0].name + ' is off or not linked right now. The job waits; approve it when the device shows a green light.',
     );
   await q("UPDATE jobs SET state = 'approved' WHERE id = $1 AND state = 'waiting'", [r[0].id]);
-  codes.set(String(r[0].id), { code: c, until: Date.now() + CODE_MS });
+  codes.set(String(r[0].id), { code: c, until: Date.now() + CODE_MS, stamp: r[0].rollout?.stamp });
   setTimeout(() => {
     if (codes.has(String(r[0].id))) {
       codes.delete(String(r[0].id));
@@ -687,14 +793,30 @@ export function componentSet(s) {
 // A manager may select a known current reference PC, or hold pushes until one is available.
 export async function rollout(s, { id, code, operation, reference, target, baseline }, ip) {
   need(s, 'devices_all');
-  if (!['approve', 'cancel', 'enforce', 'release'].includes(operation)) throw fail(400, 'Choose a device action.');
+  if (
+    ![
+      'approve',
+      'cancel',
+      'enforce',
+      'release',
+      'manage_runner',
+      'block_runner',
+      'allow_runner',
+      'deny_runner',
+    ].includes(operation)
+  )
+    throw fail(400, 'Choose a device action.');
   const [device] = await q('SELECT id,name,info,away_until FROM devices WHERE id=$1 AND unlinked IS NULL', [
     String(id),
   ]);
   if (!device) throw fail(404, 'Refresh the device list.');
   const version = adminVersion();
   let change;
-  if (operation === 'approve') {
+  if (operation === 'manage_runner' || operation === 'block_runner') {
+    change = { runnerManage: operation === 'manage_runner', stamp: crypto.randomBytes(32).toString('hex') };
+  } else if (operation === 'allow_runner' || operation === 'deny_runner') {
+    change = { runnerAllowed: operation === 'allow_runner', stamp: crypto.randomBytes(32).toString('hex') };
+  } else if (operation === 'approve') {
     if (
       !(new Date(device.away_until).getTime() > Date.now()) ||
       !device.info?.away ||
@@ -733,6 +855,13 @@ export async function rollout(s, { id, code, operation, reference, target, basel
     device.name + ' / ' + version + ' / ' + (change.baseline || ''),
     ip,
   );
+  if (operation === 'deny_runner') {
+    const removed = await q(
+      "UPDATE jobs SET state='cancelled', ended=now() WHERE device=$1 AND action='restart_runner' AND state IN ('waiting','approved') RETURNING id",
+      [device.id],
+    );
+    for (const job of removed) codes.delete(String(job.id));
+  }
   wake(device.id);
   return { ok: true };
 }
@@ -741,10 +870,39 @@ export async function policyCheck(req) {
   const token = req.headers.authorization || '';
   if (!/^Bearer [a-f0-9]{64}$/.test(token)) return { valid: false };
   const [row] = await q(
-    "SELECT devices.id FROM devices JOIN accounts ON accounts.id=devices.account WHERE rollout->>'stamp'=$1 AND seen>now()-interval '90 seconds' AND unlinked IS NULL AND NOT accounts.disabled",
+    "SELECT devices.id,devices.info FROM devices JOIN accounts ON accounts.id=devices.account WHERE rollout->>'stamp'=$1 AND seen>now()-interval '90 seconds' AND unlinked IS NULL AND NOT accounts.disabled",
     [token.slice(7)],
   );
-  return { valid: !!row, admin: adminVersion() };
+  const packet = row ? await rhe.snapshot(row.id, row.info?.mission) : null;
+  const rulesCurrent = !!row && (packet ? packet.digest === row.info?.digest : !row.info?.pack && !row.info?.digest);
+  return {
+    valid: !!row,
+    rulesCurrent,
+    admin: adminVersion(),
+    production: !!row && (await production(row.id, row.info)),
+  };
+}
+
+// Fetch the scoped policy with a signed device request over the strict hybrid client.
+export async function exchangeTools(req) {
+  const { bytes, v } = await raw(req, 16384);
+  return toolsets.exchange(await signed(req, bytes), v, adminVersion());
+}
+
+// Verify the device signature before handling an intake request.
+export async function intakeRequest(req) {
+  const { bytes, v } = await raw(req, 16384);
+  const d = await signed(req, bytes);
+  return intake.pickup(d, v);
+}
+
+// Return only the linked device's current Mission packet.
+export async function context(req) {
+  const { bytes } = await raw(req, 1024);
+  const d = await signed(req, bytes);
+  const [row] = await q('SELECT info FROM devices WHERE id=$1 AND unlinked IS NULL', [d.id]);
+  if (!row) throw fail(403, 'Device unlinked.');
+  return (await rhe.snapshot(d.id, row.info?.mission)) || { body: '', digest: '' };
 }
 
 // The locked PC can learn only its approved version. The bearer cannot read or change anything else.

@@ -590,6 +590,10 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
         list.devices.map((d) => d.pq),
         [true, false, true],
       );
+      const { exerciseIntake } = await import('./intake.mjs');
+      await exerciseIntake({ inv, tower, phone, en, totp, admin });
+      const { exerciseTools } = await import('./tool-plan.mjs');
+      await exerciseTools({ inv, tower, phone, en, totp, version: list.admin });
       assert.equal((await phone.call('/api/link/unlink', {})).status, 200);
     }
     const { exerciseRollout } = await import('./rollout.mjs');
@@ -1095,6 +1099,8 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const vic = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'viewer' })).link, 'vic');
     const apollo = (await own.val('web_mission_make', { name: 'Apollo' })).missions[0].id;
+    const { governance } = await import('./governance.mjs');
+    await governance({ own, pat, vic, apollo, en, totp });
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
     for (const n of ['lee', 'pat', 'vic'])
       await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });

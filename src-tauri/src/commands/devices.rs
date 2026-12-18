@@ -15,6 +15,11 @@ use crate::*;
 /// waiting to be sent, and the last jobs it ran.
 #[derive(Default)]
 pub(crate) struct LinkLive {
+    pub(crate) intake: Option<commands::intake::Pending>,
+    /// Receipt for a successful sync, including solo accounts without rules.
+    pub(crate) synced: Option<(String, String, String, std::time::Instant)>,
+    pub(crate) context: Option<(String, String, String, std::time::Instant)>,
+    pub(crate) runner_allowed: bool,
     pub(crate) stamp: (String, String),
     pub(crate) policy: Option<(String, std::time::Instant, bool, bool, String)>,
     online: bool,
@@ -224,9 +229,6 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
     if !link::JOBS.contains(&j.action.as_str()) {
         return no("This DreamSuite does not take that job from the web.".into());
     }
-    let Some(a) = keyhand::action(&j.action) else {
-        return no("This DreamSuite does not know that job.".into());
-    };
     if app.state::<LockState>().lock().map(|l| l.is_locked()).unwrap_or(true) {
         return no("The app on this device is locked. Open it, then ask again.".into());
     }
@@ -239,6 +241,19 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
     {
         return no(format!("This device's vault did not take that 2FA Auth Code: {e}"));
     }
+    if j.action == "restart_runner" {
+        return match commands::remote_runner::start(app) {
+            Ok(text) => link::Done {
+                job: j.id.clone(),
+                ok: true,
+                text,
+            },
+            Err(e) => no(e),
+        };
+    }
+    let Some(a) = keyhand::action(&j.action) else {
+        return no("This DreamSuite does not know that job.".into());
+    };
     let ctx = match key_ctx(app) {
         Ok(c) => c,
         Err(e) => return no(e),
@@ -255,6 +270,8 @@ pub(crate) fn link_job(app: &tauri::AppHandle, j: &link::Job) -> link::Done {
 /// (the web holds each sync up to 20 seconds), runs the jobs it hands over and sends their results on the next sync.
 /// Problems wait 5 seconds, doubling to a minute. Locked or vault closed: the link pauses and says so.
 pub(crate) async fn link_loop(app: tauri::AppHandle) {
+    let mut tools = commands::toolsets::Monitor::default();
+    let mut receipt = (String::new(), String::new(), String::new());
     let mut applied = (String::new(), String::new());
     let mut ticket: Option<commands::managed::Ticket> = None;
     let mut poll_at = 0;
@@ -400,16 +417,57 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
         }
         let shared = commands::managed::components(&app);
         let revision = (applied.0 == cfg.device).then_some(&applied.1);
-        let body = serde_json::json!({ "applied":revision, "shared":shared,"awayHash":ticket.as_ref().map(|t|t.hash()),"info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
+        let digest = if receipt.0 == cfg.device && receipt.1 == card {
+            receipt.2.as_str()
+        } else {
+            ""
+        };
+        let body = serde_json::json!({ "revisionReport":commands::remote_runner::report(&app),"digest":digest,"runner": commands::remote_runner::state(&app), "applied":revision, "shared":shared,"awayHash":ticket.as_ref().map(|t|t.hash()),"info": info, "results": outbox, "wait": true, "brief_have": have, "suggestions": sending, "reviews": answers, "stories": stories, "s508": s5_body, "ai": ai });
+        commands::intake::poll(&app, &mut cfg, &seed).await;
+        commands::toolsets::poll(&mut tools, &app, &mut cfg, &seed).await;
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;
         let _ = link::write(&dir, &cfg);
         match r {
             Ok(rep) => {
+                let mut snapshot = None;
+                if rep.linked && !rep.expected.is_empty() && !card.is_empty() {
+                    snapshot = if digest == rep.expected {
+                        app.state::<LinkState>().lock().ok().and_then(|l| {
+                            l.context
+                                .as_ref()
+                                .filter(|(device, id, _, _)| device == &cfg.device && id == &card)
+                                .map(|(_, _, body, _)| body.clone())
+                        })
+                    } else {
+                        let result = link::context(&mut cfg, &seed, &rep.expected).await.ok();
+                        let _ = link::write(&dir, &cfg);
+                        result
+                    };
+                }
+                receipt = (
+                    cfg.device.clone(),
+                    card.clone(),
+                    if snapshot.is_some() {
+                        rep.expected.clone()
+                    } else {
+                        String::new()
+                    },
+                );
                 pause = 5;
                 if ai_n > 0 || ai_at > 0 {
                     ai_sent(&app, ai_n, ai_at);
                 }
                 if let Ok(mut l) = app.state::<LinkState>().lock() {
+                    l.synced = (rep.linked && (rep.expected.is_empty() || snapshot.is_some())).then(|| {
+                        (
+                            cfg.device.clone(),
+                            card.clone(),
+                            rep.expected.clone(),
+                            std::time::Instant::now(),
+                        )
+                    });
+                    l.context = snapshot.map(|s| (cfg.device.clone(), card.clone(), s, std::time::Instant::now()));
+                    l.runner_allowed = rep.linked && rep.runner_allowed;
                     l.stamp = (cfg.origin.clone(), rep.stamp.clone());
                     l.policy = rep.managed.filter(|_| rep.linked).map(|managed| {
                         (

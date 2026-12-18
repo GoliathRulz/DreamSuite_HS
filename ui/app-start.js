@@ -350,16 +350,10 @@
       $('ka-more').textContent = asks.length > 1 ? asks.length - 1 + ' more waiting.' : '';
       $('ka-err').hidden = true;
       $('ka-code').value = '';
-      // A phone approval: the code comes through the agent, so this card can only refuse it.
-      const relay = !!kaNow.relay;
-      $('ka-relay').hidden = !relay;
-      $('ka-code-row').hidden = relay;
-      $('ka-code').required = !relay;
-      ka.querySelector('.keyask__go .go').hidden = relay;
-      if (relay) $('ka-session-row').hidden = true;
+      $('ka-code').required = true;
       if (ka.hidden && window.Narrate) window.Narrate.alert(window.Narrate.LINES.keyAsk, { shown: true });
       ka.hidden = false;
-      if (!relay) $('ka-code').focus();
+      $('ka-code').focus();
     }
     // Answers the shown key ask yes or no, with a code where needed.
     async function kaAnswer(yes) {

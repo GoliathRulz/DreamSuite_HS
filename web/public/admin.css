@@ -1462,3 +1462,27 @@ pre.notes {
   border-radius: 12px;
   padding: 10px 12px;
 }
+
+#intake-panel {
+  overflow-wrap: anywhere;
+}
+#intake-panel input,
+#intake-panel button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+#tool-panel {
+  overflow-wrap: anywhere;
+}
+#tool-panel :is(fieldset, select, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+#tool-rows label {
+  display: block;
+  padding: 0.5rem 0;
+}
+#tool-rows input {
+  width: auto;
+}

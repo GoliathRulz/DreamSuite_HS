@@ -3,7 +3,7 @@
 [package]
 license = "Apache-2.0"
 name = "dreamsuite-core"
-version = "1.12.5"
+version = "2.0.0"
 description = "DreamSuite Harness Studio core: vault, missions, kit engine, keys and checks, without the desktop window"
 edition = "2021"
 rust-version = "1.95"
@@ -49,5 +49,12 @@ windows = { version = "0.62", features = ["ApplicationModel", "Management_Deploy
 
 # Tests only: a runtime for the data connection tests against stand-in servers (tokio is already in the lock file
 # through the desktop app).
+[dependencies.rpassword]
+version="7"
+
+[dependencies.tokio]
+version="1"
+features=["rt","macros","time"]
+
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }

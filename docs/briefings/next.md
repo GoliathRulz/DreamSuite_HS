@@ -1,25 +1,27 @@
 ---
 version: next
 date: 2026-12-17
-codename: Ready to Launch
-base: 7bb01348d2e1c33ec4f1b462dad6b2550a5e5992
+codename: Mission Control
+base: 9093de833b484dbb5d1ebddd0393c2f98cc637ed
 ---
 ## Summary
-Approve an unattended app update for one PC and hold managed pushes for the current versions and test results.
+Review requirements across a team and manage a dedicated PC runner.
 
 ## What's new
-- In Security opt into Admin approval for automatic updates. Keep the linked PC running and lock DreamSuite.
-- In Admin, People, select the PC, review the signed version and approve or cancel with a fresh code.
-- Choose a reference PC for required shared versions. Require a full passing run on the exact commit.
+- Compare Common Core with Mission additions, test evidence and technology decisions in Missions.
+- Manage a linked runner with per-device permission and two-factor authentication.
+- Install reviewed developer tools locally or request exact versions for a consenting PC. Review Windows inventory in Admin.
+- Practice governance decisions in two University courses.
 
 ## Changes to earlier features
-- Linked PCs need a fresh Admin policy before a push. Personal PCs without a link keep their standard checks.
+- Enter authentication codes only in DreamSuite. Chat approval has been removed. Linked PCs require Admin approval for remote Mission creation.
+- Team production operations require a current policy. Update Admin and linked clients together.
 
 ## How it was validated
-- The device and full-run checks cover stale versions, missing suites, a changed commit and invalid approval.
+- Exercise the permission boundary, review flow, keyboard paths, runner status and device sync.
 
 ## Quality check
-- Check the signed release workflow for the build result.
+- See the published validation report for the tested release and remaining manual checks.
 
 ## Known issues
-- First upgrade with the existing updater. A locked PC needs a recent sync and power. After restarting, unlock and sync again to confirm installation. Protect other Git clients at the repository.
+- A runner needs power and a live connection. Keep external repository protections in place.

@@ -167,6 +167,26 @@ pub(crate) async fn mission_pick(
     .map_err(|e| format!("the switch stopped: {e}"))?
 }
 
+/// Display the private intake on demand in the unlocked desktop only.
+#[tauri::command]
+pub(crate) fn mission_intake(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    unlocked(&lk)?;
+    let dir = mission_dir(&app, &id)?;
+    let state = app.state::<VaultState>();
+    let mut vault = vault_lock(&state)?;
+    if !vault.status().open {
+        return Err("Open the vault to view the plan.".into());
+    }
+    let scope = vault
+        .read_intake(&dir.to_string_lossy())
+        .ok_or("No saved plan for this Mission.")?;
+    serde_json::from_str(&scope).map_err(|_| "Cannot read Mission plan".into())
+}
+
 /// Makes a new mission from a name, a purpose and a kind (blank or one of the starter missions, checked against the
 /// fixed list compiled into the app, never used as a path), and switches to it.
 #[tauri::command]
@@ -180,9 +200,21 @@ pub(crate) async fn mission_create(
     repo: String,
     kind: String,
     choices: Option<initiate::Choices>,
+    details: Option<serde_json::Value>,
+    code: String,
+    v: tauri::State<'_, VaultState>,
 ) -> Result<missions::List, String> {
     unlocked(&lk)?;
     admin_idle(a.inner())?;
+    let mut plan = details.unwrap_or_else(|| serde_json::json!({}));
+    if !plan.is_object() {
+        return Err("Check the Mission fields".into());
+    }
+    plan["name"] = name.clone().into();
+    plan["purpose"] = purpose.clone().into();
+    plan["kind"] = kind.clone().into();
+    let scope = keyhand::intake_scope(&plan)?;
+    vault_job(v, move |v| v.step_up_as(&code, "mission_create")).await?;
     if let Some(c) = &choices {
         c.check()?;
         if kind != "dream-street" {
@@ -190,7 +222,7 @@ pub(crate) async fn mission_create(
         }
     }
     tauri::async_runtime::spawn_blocking(move || {
-        make_mission(&app, &name, &purpose, &repo, &kind, choices).map(|(_, l)| l)
+        make_mission(&app, &name, &purpose, &repo, &kind, choices, &scope).map(|(_, l)| l)
     })
     .await
     .map_err(|e| format!("the new mission stopped: {e}"))?
@@ -205,11 +237,21 @@ pub(crate) fn make_mission(
     repo: &str,
     kind: &str,
     choices: Option<initiate::Choices>,
+    scope: &str,
 ) -> Result<(missions::Card, missions::List), String> {
     {
         let app = app.clone();
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let defaults = default_roster(&app)?;
         let c = missions::create(&ws, name, purpose, repo, kind)?;
+        let dir = missions::dir_of(&ws, &c.id)?;
+        let key = dir.to_string_lossy();
+        vault_lock(&app.state::<VaultState>())?
+            .save_intake(&key, scope)
+            .map_err(|e| format!("Folder created. Plan not saved. Check Missions before retrying. {e}"))?;
+        let (file, _) = roster(&app, &dir, &c.crew)?;
+        std::fs::write(file, serde_json::to_vec(&defaults).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("Mission created. Crew could not be saved: {e}"))?;
         // Initiate Setup Project: the answers go into the game; with VR off (or no headset said) the VR page stays out.
         if kind == "dream-street" {
             let dir = missions::dir_of(&ws, &c.id)?;

@@ -531,6 +531,7 @@
       }
       run(code);
     }
+    const addGuide = window.clientGuides($, invoke, agents);
     // Draws the agent connection cards with their lights.
     async function agents() {
       let list;
@@ -565,7 +566,8 @@
           row.dataset.agent = a.id;
           row.dataset.setup = a.status;
           const name = document.createElement('strong');
-          name.textContent = a.title;
+          name.textContent =
+            a.title + (a.id === 'gemini' ? ' (legacy)' : a.id === 'antigravity' ? ' (recommended)' : '');
           const why = document.createElement('span');
           why.className = 'sub';
 
@@ -655,6 +657,7 @@
           const state = document.createElement('strong');
           state.className = 'agent-state';
           btns.append(state, main, prove, test, where);
+          addGuide(btns, a.id);
           row.append(dot, text, btns);
           window.Crew.connection(row, la);
           return row;
@@ -1147,8 +1150,6 @@
       denied: ['Denied', ''],
       reused: ['Used session approval', ''],
       asked: ['Requested', ''],
-      'turned on': ['Phone approvals on', ''],
-      'turned off': ['Phone approvals off', ''],
     };
     document.addEventListener('linetab', (e) => {
       if (e.detail === 'keys') keys();
@@ -1194,7 +1195,6 @@
           return p;
         }),
       );
-      if (!$('relay-on').disabled) $('relay-on').checked = !!kv.relay;
       if (!$('line-on').disabled) $('line-on').checked = !!kv.line_locked;
       if (kv.mail && !$('km-from').value) {
         $('km-from').value = kv.mail[0];
@@ -1222,7 +1222,7 @@
     // code, and the switch shows what the app holds, never a flip that was not saved.
     const codeSwitch = (box, codeId, sayId, cmd, onText, offText) => {
       $(box).addEventListener('submit', (e) => e.preventDefault());
-      const sw = box === 'sec-relay' ? $('relay-on') : $('line-on');
+      const sw = $('line-on');
       sw.addEventListener('change', async () => {
         const want = sw.checked;
         sw.checked = !want;
@@ -1247,15 +1247,6 @@
         }
       });
     };
-    // PHONE APPROVALS (lib.rs relay_set) and LINE STATUS WHILE LOCKED (lib.rs line_lock_set), each with a fresh code.
-    codeSwitch(
-      'sec-relay',
-      'relay-code',
-      'relay-say',
-      'relay_set',
-      'On: agents can carry your code for one request.',
-      'Off: every approval waits for you here.',
-    );
     codeSwitch(
       'sec-line',
       'line-code',

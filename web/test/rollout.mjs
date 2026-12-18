@@ -61,6 +61,33 @@ export async function exerciseRollout({ tower, laptop, inv, list, origin, totp, 
     assert.equal(own[field], (await device())[field], field);
   assert.equal(own.baseline, baseline);
   assert.ok(!JSON.stringify(own).includes(oldReport.stamp));
+  const restart = () => inv('web_job_ask', { id: tower.id, action: 'restart_runner' });
+  const report = (runner) => tower.call('/api/link/sync', { info: { app: list.admin }, runner });
+  await report('stopped');
+  assert.equal((await restart()).status, 409);
+  assert.equal((await change('allow_runner', '123')).status, 400);
+  const toggle = async (operation) => {
+    await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
+    assert.equal((await change(operation, totp(en.secret, 1))).status, 200);
+  };
+  await toggle('allow_runner');
+  await report('running');
+  assert.equal((await restart()).status, 409);
+  await report('stopped');
+  const ask = await restart();
+  assert.equal(ask.status, 200);
+  const job = ask.json.value.devices.find((d) => d.id === tower.id).jobs[0].id;
+  const approve = (code) => inv('web_job_approve', { job, code });
+  assert.equal((await approve('123')).status, 400);
+  assert.equal((await approve('654321')).status, 200);
+  const sent = (await report('stopped')).json;
+  assert.equal(sent.jobs[0].action, 'restart_runner');
+  assert.equal(sent.runnerAllowed, true);
+  assert.equal((await report('running')).json.jobs.length, 0);
+  await toggle('deny_runner');
+  assert.equal((await valid(sent.stamp)).valid, false);
+  assert.equal((await report('stopped')).json.runnerAllowed, false);
+  assert.equal((await restart()).status, 409);
   await tower.call('/api/link/sync', { info: { app: list.admin } });
   assert.deepEqual(await poll(token), { target: '' });
 }

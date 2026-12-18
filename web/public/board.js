@@ -184,6 +184,10 @@
   }
   // Draws one Mission board: summary, columns, done.
   function draw(v) {
+    $('technology-hold').textContent = v.review?.length
+      ? 'Production held for technology review. ' +
+        v.review.map((t) => t.name + ' / ' + t.component + ' / ' + t.state).join('. ')
+      : '';
     $('b-sum').textContent =
       v.mission.name +
       ': ' +

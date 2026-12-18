@@ -169,7 +169,7 @@
       el(
         'p',
         'tl',
-        'In short: answer four quick questions, type one 2FA Auth Code, and the app makes Dream Street, sets up its harness and runs its first test. Each step shows what it did before the next one starts.',
+        'In short: answer four quick questions, approve creation and setup with separate 2FA codes, and the app makes Dream Street, sets up its harness and runs its first test. Each step shows what it did before the next one starts.',
       ),
       el(
         'p',
@@ -548,6 +548,8 @@
     busy(0);
     try {
       const r = await invoke('mission_create', {
+        code,
+        details: { stage: 'internal prototype' },
         name: answers.name,
         purpose: answers.purpose,
         repo: '',
@@ -571,7 +573,7 @@
         'the mission "' + answers.name + '" is in your workspace\'s projects folder, with your answers in its game.',
         [],
         null,
-        () => setup(code),
+        codeAgain,
         null,
       );
     } catch (e) {

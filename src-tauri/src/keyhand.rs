@@ -67,18 +67,13 @@ pub const ACTIONS: [Action; 7] = [
         what: "Two GitHub API calls on the project's own repository: read its latest release, then start its .github/workflows/deploy-aws.yml for that release on the default branch. AWS is reached only by that workflow, signed in with GitHub's OpenID Connect token; no AWS key is on this PC." },
 ];
 
-/// PHONE APPROVALS. The actions an approval relayed through the agent may cover: none that reach live users (deploys,
-/// emails stay at the computer). Off until the owner turns it on in the app with a code.
-pub const RELAYABLE: [&str; 3] = ["push_branch", "open_pull_request", "report_run"];
-
 /// Finds one of the fixed agent actions by its id.
 pub fn action(id: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|a| a.id == id)
 }
 
 /// A NEW MISSION ASKED FOR BY AN AGENT. Not a key action: it is not in ACTIONS, so list_key_actions and run_key_action
-/// never offer it; the agent asks with request_mission. It always needs a code, typed in the app or (phone approvals
-/// on) relayed through the agent for its request number.
+/// never offer it. The owner authenticates in DreamSuite for each Mission.
 pub const MISSION: Action = Action { id: "create_mission", title: "Make a new Mission", key: "", confirm: Confirm::Code,
     what: "Makes a new Mission folder in your workspace with the name, purpose and kind below, and picks it. It touches no other Mission and uses no key." };
 
@@ -117,6 +112,40 @@ pub fn mission_scope(name: &str, purpose: &str, kind: &str) -> Result<String, St
     }
     serde_json::to_string(&serde_json::json!({ "name": name, "purpose": purpose, "kind": kind }))
         .map_err(|e| e.to_string())
+}
+
+/// Validate all optional details before either the bridge or the PC queues them.
+pub fn intake_scope(v: &serde_json::Value) -> Result<String, String> {
+    let obj = v.as_object().ok_or("Expected a Mission plan")?;
+    let get = |k: &str| v[k].as_str().unwrap_or("").trim();
+    let scope = mission_scope(get("name"), get("purpose"), get("kind"))?;
+    let mut plan: serde_json::Value = serde_json::from_str(&scope).map_err(|_| "Invalid Mission plan")?;
+    plan["stage"] = "undecided".into();
+    for (k, value) in obj {
+        let word = value.as_str().ok_or("Use text for Mission details")?;
+        let max = match k.as_str() {
+            "name" | "purpose" | "kind" => continue,
+            "stage"
+                if matches!(
+                    word,
+                    "internal prototype" | "internal project" | "customer project" | "undecided"
+                ) =>
+            {
+                24
+            }
+            "client" | "customer" => 100,
+            "uat" => 150,
+            "requirements" | "rules" => 600,
+            "checks" => 400,
+            "stack" => 160,
+            _ => return Err("Unexpected Mission field or stage. Approve only in DreamSuite.".into()),
+        };
+        if word.chars().any(char::is_control) || word.encode_utf16().count() > max {
+            return Err(format!("Invalid {k} detail"));
+        }
+        plan[k] = word.trim().into();
+    }
+    Ok(plan.to_string())
 }
 
 /// Reads back a checked Mission scope: (name, purpose, kind).
@@ -277,8 +306,6 @@ pub struct Ask {
     pub what: String,
     pub at: u64,
     #[serde(default)]
-    pub relay: bool,
-    #[serde(default)]
     pub scope: String,
 }
 
@@ -367,7 +394,6 @@ impl Gate {
             confirm: a.confirm,
             what: a.what.into(),
             at: now_s(),
-            relay: false,
             scope: String::new(),
         });
         self.waiting.insert(self.next, tx);
@@ -379,55 +405,6 @@ impl Gate {
             a.what = what.into();
             a.scope = scope.into();
         }
-    }
-    /// Records an ask that waits for a code relayed through the agent (no waiter: the agent comes back with the code).
-    /// `scope` is what the request covers (mission folder and branch), checked again before it runs.
-    pub fn open_relay(&mut self, agent: &str, a: &Action, scope: &str) -> u64 {
-        self.next += 1;
-        self.asks.push(Ask {
-            id: self.next,
-            agent: agent.into(),
-            action: a.id.into(),
-            title: a.title.into(),
-            key: a.key.into(),
-            confirm: a.confirm,
-            what: a.what.into(),
-            at: now_s(),
-            relay: true,
-            scope: scope.into(),
-        });
-        self.next
-    }
-    /// Takes a relayed ask for its code: it must be waiting, a relayed one, this agent's, and under 5 minutes old.
-    /// It is removed either way, so one request takes one try with a code and never a second.
-    pub fn take_relay(&mut self, id: u64, agent: &str) -> Result<Ask, String> {
-        let ask = self
-            .asks
-            .iter()
-            .find(|a| a.id == id && a.relay)
-            .cloned()
-            .ok_or("that request is not waiting for a code (it was answered, refused or never made)")?;
-        self.asks.retain(|a| a.id != id);
-        if ask.agent != agent {
-            return Err("that request belongs to another agent".into());
-        }
-        if now_s().saturating_sub(ask.at) > ASK_WAIT.as_secs() {
-            return Err("that request waited more than 5 minutes; ask again".into());
-        }
-        Ok(ask)
-    }
-    /// Counts a refused relay (wrong code, declined card) like a refusal at the computer: the third in a row pauses.
-    pub fn refused(&mut self, agent: &str) {
-        let n = self.refusals.entry(agent.to_string()).or_insert(0);
-        *n += 1;
-        if *n >= PAUSE_AFTER && !self.paused.contains(&agent.to_string()) {
-            self.paused.push(agent.to_string());
-            self.sessions.retain(|(name, _), _| name != agent);
-        }
-    }
-    /// A relayed approval that passed clears the agent's refusals.
-    pub fn passed(&mut self, agent: &str) {
-        self.refusals.remove(agent);
     }
     /// Forgets an ask once it is answered or timed out.
     pub fn drop_ask(&mut self, id: u64) {
@@ -442,11 +419,6 @@ impl Gate {
             .find(|a| a.id == id)
             .cloned()
             .ok_or("that request is no longer waiting")?;
-        if ask.relay && yes {
-            return Err(
-                "this request waits for the code typed in the agent's chat; you can only refuse it here".into(),
-            );
-        }
         let mut handle = [0u8; 16];
         if yes && session && ask.confirm == Confirm::Session {
             getrandom::fill(&mut handle).map_err(|_| "could not identify this grant")?;

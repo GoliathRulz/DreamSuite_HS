@@ -190,6 +190,28 @@
         d.online ? 'Online' : 'Offline at last sync',
         'Installed ' + (d.version || 'unknown'),
         'Admin version ' + d.adminVersion,
+        d.pack ? (d.runnerManage ? 'Runner Pack control allowed' : 'Runner Pack control blocked') : '',
+        d.pack
+          ? 'Used by ' +
+            (devices
+              .filter((p) => p.selected === d.id)
+              .map((p) => p.name)
+              .join(', ') || 'no reported PCs')
+          : d.selected
+            ? 'Runner ' + (devices.find((p) => p.id === d.selected)?.name || 'unavailable')
+            : '',
+        d.head
+          ? 'Reported revision ' +
+            d.head.slice(0, 10) +
+            ' / last check ' +
+            d.result +
+            (d.tested !== d.head ? ' (different revision)' : '') +
+            (d.failed?.length ? ' / failed ' + d.failed.join(', ') : '')
+          : '',
+        d.digest ? 'Rules receipt ' + d.digest.slice(0, 12) : 'No rules receipt',
+        'PC runner: ' +
+          (d.runner || 'unknown') +
+          (d.runnerAllowed ? ', remote start allowed' : ', remote start blocked'),
         d.away ? 'Away updates enabled' : 'Away updates unavailable',
         d.installed
           ? 'Approved version reported installed'
