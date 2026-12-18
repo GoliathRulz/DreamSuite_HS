@@ -10,6 +10,8 @@ Work on the next release follows Mission Control.
 ## What's new
 - Choose Windows or Mac signing guidance when launching a Mission. Open either walkthrough again in Missions.
 
+- Data keeps three encrypted release exports for the selected Mission and mirrors their verification lists.
+
 ## Changes to earlier features
 - Windows publication requires verified publisher signatures and trusted timestamps. Mac signing is a separate rehearsal.
 

@@ -124,7 +124,7 @@
       const li = el('li', 'tech__req');
       const head = el('div', 'tech__head');
       head.append(
-        el('strong', '', when(b.at)),
+        el('strong', '', b.release ? b.release + ' / ' + when(b.at) : when(b.at)),
         el(
           'span',
           'tech__area',
@@ -269,6 +269,7 @@
         ? 'Last copy ' + when(s.mirror_at) + ': ' + s.mirror_note + '.'
         : s.mirror_note ||
           'Pick a folder on a second disk or a USB drive. The copy runs after every backup and stays sealed.';
+      $('dt-sf-releases').textContent = s.releases || 'First check pending.';
       $('dt-sf-weekly').textContent = s.weekly_due
         ? 'due: it runs after the next backup while the vault is open'
         : 'up to date';

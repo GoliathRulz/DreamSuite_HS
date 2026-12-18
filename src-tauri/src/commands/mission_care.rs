@@ -224,6 +224,70 @@ pub(crate) fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// Keep just the selected Mission's last background status, without any paths or errors from Git.
+static RELEASE_STATUS: std::sync::Mutex<Option<(String, &'static str)>> = std::sync::Mutex::new(None);
+
+/// Wait until the owner opens both locks and there is room for one export.
+fn check_release_backup(app: &tauri::AppHandle, id: &str) -> Result<&'static str, String> {
+    if unlocked(&app.state::<LockState>()).is_err()
+        || !app.state::<VaultState>().lock().map_err(|_| "busy")?.status().open
+    {
+        return Ok("Waiting for an unlocked app and open vault.");
+    }
+    let (enabled, held, usage) = memguard::pressure();
+    if enabled && (held || usage.is_none_or(|x| x * 100.0 >= f64::from(memguard::limits()[1]))) {
+        return Ok("Waiting for memory. The next check is automatic.");
+    }
+    let root = chosen_root(app)?;
+    let ws = workspace::Workspace::open(&root)?;
+    let targets = backup::release::targets(&ws, id)?;
+    if targets.is_empty() {
+        return Ok("Waiting for a local GitLite release or version tag.");
+    }
+    let records = backup::list(&ws, id)?;
+    if targets
+        .iter()
+        .all(|(_, sha)| records.iter().any(|e| e.name == format!("release-{sha}.tar.gz.sealed")))
+    {
+        return Ok("Release snapshots up to date.");
+    }
+    disk_floor(app)?;
+    unlocked(&app.state::<LockState>())?;
+    if on_board()? != id || chosen_root(app)? != root {
+        return Err("Mission changed".into());
+    }
+    let key = app
+        .state::<VaultState>()
+        .lock()
+        .map_err(|_| "busy")?
+        .scheduled_backup_key()?;
+    let count = backup::release::capture(&ws, id, &key)?;
+    if count > 0 && chosen_root(app)? == root {
+        after_backup(app, id, &key);
+        health_note(
+            app,
+            "backup",
+            "Encrypted release backup completed. See Data for restore checks.",
+        );
+    }
+    Ok("Release snapshots up to date.")
+}
+
+/// Keep backup work off the UI and the memory monitor, including when Git or a drive is slow.
+pub(crate) fn release_backup_watch(app: tauri::AppHandle) {
+    std::thread::sleep(std::time::Duration::from_secs(30));
+    loop {
+        if let Some(id) = workspace::mission() {
+            let note = check_release_backup(&app, &id)
+                .unwrap_or("Release backup incomplete. Check disk space and Git. Retrying automatically.");
+            if let Ok(mut status) = RELEASE_STATUS.lock() {
+                *status = Some((id, note));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_secs(300));
+    }
+}
+
 /// What the backup safety card shows: the second-drive folder and its last copy, the weekly test and the sheet.
 #[derive(serde::Serialize)]
 pub(crate) struct BackupSafety {
@@ -232,6 +296,7 @@ pub(crate) struct BackupSafety {
     mirror_at: u64,
     weekly_due: Option<String>,
     sheet_at: u64,
+    releases: String,
 }
 
 /// Reads the backup safety state for the Mission on board. Read only, no argument from the page.
@@ -250,6 +315,15 @@ pub(crate) fn backup_safety(app: tauri::AppHandle) -> Result<BackupSafety, Strin
         mirror_at: st.backup_mirror_at,
         weekly_due: due,
         sheet_at: st.backup_sheet_at,
+        releases: RELEASE_STATUS
+            .lock()
+            .ok()
+            .and_then(|s| {
+                s.as_ref()
+                    .filter(|(id, _)| workspace::mission().as_ref() == Some(id))
+                    .map(|(_, msg)| msg.to_string())
+            })
+            .unwrap_or_else(|| "First check pending.".into()),
     })
 }
 

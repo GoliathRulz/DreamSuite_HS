@@ -1733,6 +1733,7 @@ page on github.com. Mission Control and Gate health already show the mission on 
   (prechecks never sent to a console show too, each run once), read only. Counts of runs, passes, fails, gate runs and
   deploys (runner keys counted, never shown), and its runs 25 a page, newest first, filtered by kind, result, where it
   ran, or a search of branch, title, pull request, commit or check name.
+- Automatic release backups keep the three newest distinct release exports for the selected Mission. DreamSuite checks every five minutes while the app and vault are unlocked and memory allows. It uses local GitLite releases and version tags. Fetch remote tags first. These sealed exports omit Git history, uncommitted work and files excluded from Git exports. Check the time and release under Data. Test restore verifies the files. Restore needs a fresh two-factor code and writes a separate copy. Manual and pre-change backups follow their own schedule. Keep a second drive and recovery sheet for disk loss.
 - **Backups:** **Back it up now** copies the mission folder into `backups/<mission-id>/` with a SHA-256 for every file
   (node_modules, target, dist, .harness-local and links left out). A backup is also made by itself before every push,
   every crew job that writes and every roll back. The newest five are kept, plus the newest of each of the last 7 days

@@ -35,8 +35,8 @@ for cpu in arm64 x86_64; do
   bin="$app/Contents/MacOS"
   version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-  lipo -verify_arch "$cpu" "$bin/dreamsuite-hs"
-  lipo -verify_arch "$cpu" "$bin/node"
+  lipo "$bin/dreamsuite-hs" -verify_arch "$cpu"
+  lipo "$bin/node" -verify_arch "$cpu"
   # Preserve upstream Node's entitlements and publisher. Fail closed on a broken sidecar.
   codesign --verify --strict "$bin/node"
   codesign --force --options runtime --timestamp --sign "$identity" "$app"

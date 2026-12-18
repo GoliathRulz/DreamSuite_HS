@@ -11,6 +11,19 @@
 //! Works with: missions.rs (dir_of), workspace.rs (the backups and quarantine folders), lib.rs, ui/data.js.
 
 use crate::workspace::Workspace;
+#[path = "release_backup.rs"]
+pub mod release;
+
+/// Serialize changes to the backup catalog and files within the application.
+static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Never run a second catalog writer after a panic.
+fn writer() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    WRITE
+        .lock()
+        .map_err(|_| "Restart DreamSuite before changing backups.".into())
+}
+
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use serde::{Deserialize, Serialize};
@@ -37,6 +50,8 @@ const CHUNK: usize = 64 * 1024;
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Entry {
     pub name: String,
+    #[serde(default)]
+    pub release: String,
     pub at: u64,
     pub files: usize,
     pub bytes: u64,
@@ -282,14 +297,15 @@ fn stamp(t: u64) -> String {
 /// The mission's backup folder, made when missing.
 fn folder(ws: &Workspace, id: &str) -> Result<PathBuf, String> {
     crate::missions::dir_of(ws, id)?;
-    let d = ws.resolve("backups")?.join(id);
+    let d = crate::under_no_link(&ws.resolve("backups")?, &[id])?;
     fs::create_dir_all(&d).map_err(|e| format!("cannot make the backup folder: {e}"))?;
     Ok(d)
 }
 
 /// Reads a mission's backup record; missing or unreadable means none.
 pub fn list(ws: &Workspace, id: &str) -> Result<Vec<Entry>, String> {
-    let f = folder(ws, id)?.join(RECORD);
+    let dir = folder(ws, id)?;
+    let f = dir.join(RECORD);
     let ok = fs::symlink_metadata(&f)
         .map(|m| m.is_file() && m.len() < 1024 * 1024)
         .unwrap_or(false);
@@ -301,14 +317,18 @@ pub fn list(ws: &Workspace, id: &str) -> Result<Vec<Entry>, String> {
     } else {
         vec![]
     };
-    v.retain(|e| folder(ws, id).map(|d| d.join(&e.name).is_file()).unwrap_or(false));
+    v.retain(|e| {
+        !e.name.contains(['/', '\\', ':'])
+            && !e.name.starts_with('.')
+            && dir.join(&e.name).symlink_metadata().is_ok_and(|m| m.is_file())
+    });
     v.sort_by_key(|b| std::cmp::Reverse(b.at));
     Ok(v)
 }
 
 /// Writes the record through a temp file and a rename.
 fn save(dir: &Path, v: &[Entry]) -> Result<(), String> {
-    let tmp = dir.join(".backups.tmp");
+    let tmp = crate::under_no_link(dir, &[".backups.tmp"])?;
     fs::write(&tmp, serde_json::to_string_pretty(v).map_err(|e| e.to_string())?)
         .map_err(|e| format!("cannot save the backup record: {e}"))?;
     fs::rename(&tmp, dir.join(RECORD)).map_err(|e| format!("cannot save the backup record: {e}"))
@@ -385,6 +405,7 @@ pub fn kept(ats: &[u64], now: u64) -> Vec<bool> {
 /// Makes a dated backup of the mission folder: the files go into a tar.gz and their hashes into a list beside it. Both
 /// are sealed with `key` (the vault's backup key). A failed backup leaves nothing half made. Old ones go by `kept`.
 pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
+    let _guard = writer()?;
     let src = crate::missions::dir_of(ws, id)?;
     let dir = folder(ws, id)?;
     let t = now();
@@ -438,6 +459,7 @@ pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     fs::rename(&part, dir.join(&name)).map_err(|e| format!("cannot move the backup into place: {e}"))?;
     let entry = Entry {
         name: name.clone(),
+        release: String::new(),
         at: t,
         files: files.len(),
         bytes,
@@ -450,15 +472,24 @@ pub fn make(ws: &Workspace, id: &str, key: &[u8; 32]) -> Result<Entry, String> {
     v.retain(|e| e.name != name);
     v.insert(0, entry.clone());
     v.sort_by_key(|b| std::cmp::Reverse(b.at));
-    let keep = kept(&v.iter().map(|e| e.at).collect::<Vec<_>>(), t);
+    let ordinary = v
+        .iter()
+        .filter(|e| e.release.is_empty())
+        .map(|e| e.at)
+        .collect::<Vec<_>>();
+    let mut policy = kept(&ordinary, t).into_iter();
+    let keep = v
+        .iter()
+        .map(|e| !e.release.is_empty() || policy.next().unwrap_or(true))
+        .collect::<Vec<_>>();
     let (stay, gone): (Vec<_>, Vec<_>) = v.into_iter().zip(keep).partition(|(_, k)| *k);
     let v: Vec<Entry> = stay.into_iter().map(|(e, _)| e).collect();
+    save(&dir, &v)?;
     for (old, _) in gone {
         let _ = fs::remove_file(dir.join(&old.name));
         let _ = fs::remove_file(dir.join(format!("{}.sums.json", old.name)));
         let _ = fs::remove_file(dir.join(format!("{}.sums", old.name)));
     }
-    save(&dir, &v)?;
     Ok(entry)
 }
 
@@ -562,6 +593,7 @@ fn unpack_checked(dir: &Path, e: &Entry, key: Option<&[u8; 32]>, dest: &Path) ->
 
 /// Test-restores a backup into a scratch folder, checks every file, removes the folder and records the result.
 pub fn test(ws: &Workspace, id: &str, name: &str, key: Option<&[u8; 32]>) -> Result<Entry, String> {
+    let _guard = writer()?;
     let (dir, entry) = known(ws, id, name)?;
     // A shut vault is not a broken backup: refuse without recording a failed test.
     if entry.sealed && key.is_none() {
@@ -589,6 +621,7 @@ pub fn test(ws: &Workspace, id: &str, name: &str, key: Option<&[u8; 32]>) -> Res
 /// Restores a backup without overwriting anything: into `quarantine/restored/<id>-<time>/`, checked file by file.
 /// Returns the folder, for the owner to copy back what they need.
 pub fn restore(ws: &Workspace, id: &str, name: &str, key: Option<&[u8; 32]>) -> Result<String, String> {
+    let _guard = writer()?;
     let (dir, entry) = known(ws, id, name)?;
     let dest = ws
         .resolve("quarantine")?
@@ -646,34 +679,48 @@ pub fn key_parse(text: &str) -> Result<[u8; 32], String> {
 /// The second-drive copy (vault-loss safety): makes `dest/<id>/` hold exactly the mission's backups and their record,
 /// all still sealed. Files there that are no longer kept are removed; nothing outside `dest/<id>/` is touched.
 pub fn mirror(ws: &Workspace, id: &str, dest: &Path) -> Result<usize, String> {
+    let _guard = writer()?;
     let src = folder(ws, id)?;
     let out = crate::under_no_link(dest, &[id])?;
     fs::create_dir_all(&out).map_err(|e| format!("cannot make the copy folder: {e}"))?;
     let keep: Vec<String> = list(ws, id)?
         .into_iter()
-        .map(|e| e.name)
+        .flat_map(|e| {
+            let suffix = if e.sealed { ".sums" } else { ".sums.json" };
+            [format!("{}{suffix}", e.name), e.name]
+        })
         .chain(std::iter::once(RECORD.to_string()))
         .collect();
     let mut n = 0usize;
     for name in &keep {
         let from = src.join(name);
-        if !from.is_file() {
-            continue;
+        if !from.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            if name == RECORD && keep.len() == 1 {
+                return Ok(0);
+            }
+            return Err("The source backup is incomplete.".into());
         }
-        let to = out.join(name);
+        let to = crate::under_no_link(&out, &[name])?;
         let same = fs::metadata(&to)
             .ok()
             .zip(fs::metadata(&from).ok())
             .is_some_and(|(a, b)| a.len() == b.len())
             && name != RECORD;
         if !same {
-            fs::copy(&from, &to).map_err(|e| format!("cannot copy {name}: {e}"))?;
+            let tmp = crate::under_no_link(&out, &[&format!(".{name}.copy")])?;
+            fs::copy(&from, &tmp).map_err(|e| format!("cannot copy {name}: {e}"))?;
+            fs::rename(&tmp, &to).map_err(|e| format!("cannot finish {name}: {e}"))?;
             n += 1;
         }
     }
     for e in fs::read_dir(&out).map_err(|e| e.to_string())?.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if e.file_type().map(|t| t.is_file()).unwrap_or(false) && !keep.contains(&name) {
+        if e.file_type().map(|t| t.is_file()).unwrap_or(false)
+            && !keep.contains(&name)
+            && [".tar.gz", ".tar.gz.sealed", ".tar.gz.sums.json", ".tar.gz.sealed.sums"]
+                .iter()
+                .any(|ext| name.ends_with(ext))
+        {
             let _ = fs::remove_file(e.path());
         }
     }
@@ -684,6 +731,7 @@ pub fn mirror(ws: &Workspace, id: &str, dest: &Path) -> Result<usize, String> {
 /// backup is unpacked into projects/<id> (which must not exist) and checked file by file, then the three files join
 /// the Mission's backups folder. Nothing is overwritten; a failed check removes what it unpacked.
 pub fn move_in(ws: &Workspace, id: &str, staged: &Path, key: &[u8; 32]) -> Result<usize, String> {
+    let _guard = writer()?;
     if !crate::missions::valid_id(id) {
         return Err("not a Mission id".into());
     }
@@ -889,6 +937,7 @@ mod tests {
             &bk,
             &[Entry {
                 name: name.into(),
+                release: String::new(),
                 at: 1,
                 files: 1,
                 bytes: 2,
@@ -932,6 +981,7 @@ mod tests {
     fn the_weekly_test_comes_due_after_seven_days() {
         let e = |t: u64| Entry {
             name: "b".into(),
+            release: String::new(),
             at: 1,
             files: 1,
             bytes: 1,
@@ -966,6 +1016,12 @@ mod tests {
             .collect();
         assert!(names.contains(&e.name), "{names:?}");
         assert!(names.contains(&RECORD.to_string()));
+        assert!(names.contains(&format!("{}.sums", e.name)));
+        let restored = d.join("from-mirror");
+        assert_eq!(
+            unpack_checked(&out.join("lab"), &e, Some(&key), &restored).unwrap(),
+            e.files
+        );
         assert!(
             !names.iter().any(|n| n == "stale.tar.gz.sealed"),
             "a file no longer kept is removed"

@@ -56,4 +56,9 @@ ordered(script, [
   'spctl',
   'shasum',
 ]);
+// Apple lipo consumes all arguments after -verify_arch as architecture names.
+for (const source of [mac, script]) {
+  assert.doesNotMatch(source, /lipo -verify_arch/);
+  assert.match(source, /lipo "[^"]+" -verify_arch "/);
+}
 console.log('Publisher workflow ordering checked');

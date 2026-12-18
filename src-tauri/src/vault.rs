@@ -752,12 +752,24 @@ impl Vault {
     /// time it is asked for. A random key of its own (not the passphrase key), so a passphrase change or a 2FA
     /// re-enrol keeps old backups readable. Never a command the window can call.
     pub fn backup_key(&mut self) -> Result<Zeroizing<[u8; 32]>, String> {
+        self.backup_key_for(true)
+    }
+
+    /// An automatic release export must never prolong an idle login.
+    pub fn scheduled_backup_key(&mut self) -> Result<Zeroizing<[u8; 32]>, String> {
+        self.backup_key_for(false)
+    }
+
+    /// Access the existing backup key or create it only in an already open vault.
+    fn backup_key_for(&mut self, interactive: bool) -> Result<Zeroizing<[u8; 32]>, String> {
         self.idle_check();
         let o = self
             .open
             .as_mut()
             .ok_or("Open the vault first: backups are sealed with a key kept in it.")?;
-        o.last = Instant::now();
+        if interactive {
+            o.last = Instant::now();
+        }
         if o.data.backup.is_empty() {
             let k = Zeroizing::new(random::<32>()?);
             o.data.backup = hex::encode(k.as_ref());
@@ -981,11 +993,19 @@ mod tests {
     fn the_backup_key_is_made_once_kept_sealed_and_survives_a_passphrase_change() {
         let p = tmp("bkey");
         let mut v = Vault::with_kdf(p.clone(), FAST);
+        assert!(v.scheduled_backup_key().is_err());
         assert!(v.backup_key().is_err(), "no vault, no backup key");
         let e = v.create("correct horse battery", "me").unwrap();
         v.confirm(&code_now(&e.secret, 0)).unwrap();
         let k = v.backup_key().unwrap();
         assert_eq!(*v.backup_key().unwrap(), *k, "made once, then the same");
+        let idle = v.open.as_ref().unwrap().last;
+        assert_eq!(*v.scheduled_backup_key().unwrap(), *k);
+        assert_eq!(
+            v.open.as_ref().unwrap().last,
+            idle,
+            "scheduled checks cannot extend the idle timeout"
+        );
         assert!(
             !std::fs::read_to_string(&p).unwrap().contains(&hex::encode(k.as_ref())),
             "sealed in the file"

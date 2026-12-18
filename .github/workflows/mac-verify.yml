@@ -64,7 +64,7 @@ jobs:
           plutil -lint "$contents/Info.plist"
           for bin in dreamsuite-hs node; do
             test -x "$contents/MacOS/$bin"
-            lipo -verify_arch "${{ matrix.cpu }}" "$contents/MacOS/$bin"
+            lipo "$contents/MacOS/$bin" -verify_arch "${{ matrix.cpu }}"
           done
           test "$("$contents/MacOS/node" -p process.arch)" = "${{ matrix.node }}"
           test -d "$contents/Resources/kit"
