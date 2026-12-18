@@ -14,4 +14,7 @@
 
 ## Before you call it done
 
+Every release requires the current Tower result for memory, data integrity, read-back, screen refresh
+and end-to-end synchronization. A prior version or a partial test pass cannot substitute for this result.
+
 1. Verify writes and replay, screen consistency and memory recovery on this revision (B-1 through B-4).

@@ -13,6 +13,7 @@ on:
     branches: [codex/mac-build, codex/advanced-review]
 permissions:
   contents: read
+  statuses: read
 jobs:
   native:
     strategy:
@@ -38,6 +39,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '26'
+      - name: Require exact revision memory, integrity and sync evidence
+        if: ${{ inputs.sign }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/check-tower-status.mjs
       - name: Verify native host and source
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"

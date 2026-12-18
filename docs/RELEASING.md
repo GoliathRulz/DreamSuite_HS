@@ -7,6 +7,14 @@ with no one to ask. Read [AGENTS.md](../AGENTS.md), [PLAN.md](PLAN.md), [THREAT-
 
 ## Publisher checks before dispatch
 
+Before every Windows publication or signed Mac build, use a clean checkout of the merged revision on the
+owner Tower with the existing isolated PostgreSQL setup and bundled Node. Run `node tools/tower-release.mjs`
+instead of the ordinary queue. It runs the full guarded queue and posts only the result to the commit.
+Missing memory readings, restore, screen, Admin database or live sync evidence and skipped required cases
+block publication. Both workflows reject a stale status after 72 hours or a different revision. Retain
+the detailed logs privately and investigate pressure or growth before releasing. Rehearsals without
+credentials can still run before merge.
+
 Follow [Publisher setup](PUBLISHER-SETUP.md). Run the Windows signing rehearsal on protected main before first
 publication and after provider changes. Only a reviewed release may request publication. Mac verification builds
 both architectures separately. Only the optional protected signing job creates notarized review artifacts.

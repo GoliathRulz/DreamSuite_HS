@@ -290,6 +290,11 @@ The PC keeps prototype status outside the working tree. The main window binds ac
 
 ## Desktop publisher boundaries
 
+The Windows packager sets the unique Tauri NSIS marker before signing, then disables the second patch.
+The rehearsal compares the installed executable with that prepared binary. Release jobs read only the
+owner's Tower status on the exact commit. A missing, failing or expired status stops publication.
+Status is an owner attestation, not protection against a compromised maintainer. No test logs are uploaded.
+
 The Mission walkthrough reads the local prototype badge and passes only a fixed portal name to the unlocked native
 opener. The GitHub settings shortcut uses the Mission's checked repository. The optional post-launch preference
 contains a Mission ID and platform in window session storage. It is consumed once and confers no permission.
