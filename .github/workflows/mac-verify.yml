@@ -1,0 +1,64 @@
+# Verify native Mac builds without credentials or publication.
+# Flow: check source, fetch native Node, test Rust and inspect the packaged application and disk image.
+# Works with: tools/fetch-node.mjs, rust-toolchain.toml and src-tauri/tauri.conf.json.
+name: Mac build verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/mac-build]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            cpu: arm64
+            node: arm64
+          - runner: macos-15-intel
+            cpu: x86_64
+            node: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+      - name: Verify native host and source
+        run: |
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          npm ci
+          npm ci --prefix web
+          node tools/check-code-docs.mjs
+          npm run node:fetch
+          cargo fmt --all --check --manifest-path src-tauri/Cargo.toml
+      - name: Check all Rust targets
+        run: cargo clippy --locked --workspace --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - name: Test native workspace
+        run: cargo test --locked --workspace --manifest-path src-tauri/Cargo.toml
+      - name: Create validation bundles only
+        run: |
+          npx --no-install tauri build --bundles app,dmg --config '{"bundle":{"icon":["icons/icon.icns"],"createUpdaterArtifacts":false}}'
+      - name: Check packaged binaries, bundled kit and disk image
+        run: |
+          set -euo pipefail
+          root=src-tauri/target/release/bundle
+          contents="$root/macos/DreamSuite Harness Studio.app/Contents"
+          plutil -lint "$contents/Info.plist"
+          for bin in dreamsuite-hs node; do
+            test -x "$contents/MacOS/$bin"
+            lipo -verify_arch "${{ matrix.cpu }}" "$contents/MacOS/$bin"
+          done
+          test "$("$contents/MacOS/node" -p process.arch)" = "${{ matrix.node }}"
+          test -d "$contents/Resources/kit"
+          hdiutil verify "$root"/dmg/*.dmg
+          git diff --exit-code -- src-tauri/Cargo.lock
