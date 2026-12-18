@@ -13,6 +13,7 @@ WORKDIR /src
 COPY src-tauri/ src-tauri/
 COPY ui/ ui/
 COPY tools/ tools/
+COPY docs/RELEASE-CORE.md docs/RELEASE-CORE.md
 COPY kit/ kit/
 RUN cargo build --release -p dreamsuite-napi --manifest-path src-tauri/Cargo.toml
 
