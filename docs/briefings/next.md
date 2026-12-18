@@ -9,6 +9,7 @@ Work on the next release follows Mission Control.
 
 ## What's new
 - Choose Windows or Mac signing guidance when launching a Mission. Open either walkthrough again in Missions.
+- Copy the verified Mac certificate import steps for a protected signing job. The guide never asks for secrets.
 
 - Data keeps three encrypted release exports for the selected Mission and mirrors their verification lists.
 

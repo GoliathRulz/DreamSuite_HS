@@ -68,6 +68,40 @@ try {
     'mission_repo_page',
     { id: 'real', page: 'environments' },
   ]);
+  await page.locator('#sign-next').click();
+  assert.match(await step.innerText(), /OpenSSL/);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text) => (window.copied = text) },
+    });
+  });
+  const copy = page.getByRole('button', { name: 'Copy Mac import script' });
+  await copy.click();
+  const script = await page.evaluate(() => window.copied);
+  const release = readFileSync('tools/sign-mac.sh', 'utf8').replaceAll('\r', '');
+  assert.ok(
+    script.includes(release.slice(release.indexOf('[[ "$APPLE_TEAM_ID"'), release.indexOf('mkdir verified-mac'))),
+  );
+  assert.doesNotMatch(script, /DreamSuite Harness Studio|notarytool|gh release|APPLE_PASSWORD/);
+  assert.match(script, /RUNNER_ENVIRONMENT/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: null }));
+  await copy.click();
+  await page.getByText(/Select and copy/).waitFor();
+  assert.equal(
+    await page
+      .locator('#sign-source')
+      .innerText()
+      .then((v) => v.trim()),
+    script.trim(),
+  );
+  await page.locator('#sign-next').click();
+  assert.match(await step.innerText(), /Gatekeeper/);
+  assert.equal(await page.locator('#sign-source').isVisible(), false);
+  await page.locator('#sign-back').click();
+  await page.getByRole('button', { name: 'Windows' }).click();
+  assert.equal(await page.locator('#sign-copy').isVisible(), false);
   await choose('offline', '');
   await page.getByRole('button', { name: 'Windows' }).click();
   await page.locator('#sign-next').click();

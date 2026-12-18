@@ -16,7 +16,8 @@
     macOS: [
       'Open developer.apple.com/account. Check the paid membership and legal name. The Account Holder creates a Developer ID Application certificate for direct downloads. A hosted Mac can build from a Windows project.',
       'On Windows, use OpenSSL to generate an encrypted RSA key and a certificate signing request. Upload only the request to Apple. Pair the downloaded certificate with the private key in a password-protected P12. Back it up securely.',
-      'Create a mac-release environment. Store the base64 P12 as APPLE_CERTIFICATE and its password as APPLE_CERTIFICATE_PASSWORD. Add APPLE_ID, APPLE_TEAM_ID and an app-specific APPLE_PASSWORD. Use a temporary keychain on a hosted Mac. Sign bundled tools and the app with hardened runtime, then sign the disk image.',
+      'Create a mac-release environment. Store the base64 P12 as APPLE_CERTIFICATE and its password as APPLE_CERTIFICATE_PASSWORD. Add APPLE_ID, APPLE_TEAM_ID and an app-specific APPLE_PASSWORD. Require approval and pass secrets only to the reviewed signing step.',
+      'Save the script as tools/mac-import.sh. On a fresh GitHub-hosted Mac, run source tools/mac-import.sh in Bash before signing in the same step. OpenSSL checks the P12 first. If that fails, check the file and export password. If only Keychain fails, a temporary copy retries automatically. Wait for the final result.',
       'Use notarytool to submit the disk image and require Accepted. Staple and validate the ticket. Verify the app with codesign and Gatekeeper. Test a fresh download, upgrade and rollback on Intel and Apple silicon.',
     ],
   };
@@ -73,6 +74,8 @@
     get('back').disabled = index === 0;
     get('next').disabled = index === steps.length - 1;
     get('open').hidden = index !== 2 || !current.repo;
+    get('import').hidden = platform !== 'macOS' || index !== 3;
+    preview(false);
     get('message').textContent = '';
     if (index === 2)
       get('step').textContent += current.repo
@@ -106,6 +109,26 @@
   get('mac').onclick = () => show('macOS', 0);
   get('next').onclick = () => show(platform, index + 1);
   get('back').onclick = () => show(platform, index - 1);
+  // Display only the bundled script. No Mission data or credentials enter the snippet.
+  function preview(visible) {
+    get('source').hidden = !visible;
+    get('preview').setAttribute('aria-expanded', String(visible));
+    get('preview').textContent = visible ? 'Hide script' : 'View script';
+  }
+  get('preview').onclick = () => preview(get('source').hidden);
+  get('copy').onclick = async () => {
+    const token = serial;
+    try {
+      await navigator.clipboard.writeText(get('source').textContent);
+      if (token === serial && !get('import').hidden)
+        get('message').textContent = 'Copied. Review the script before adding it to your signing job.';
+    } catch {
+      if (token !== serial || get('import').hidden) return;
+      preview(true);
+      get('message').textContent = 'Select and copy the script below the buttons.';
+      get('source').focus();
+    }
+  };
   // Open only fixed official destinations through the native allowlist.
   async function openSite(site) {
     const token = serial;

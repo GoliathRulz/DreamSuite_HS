@@ -70,6 +70,46 @@ subject to normal trust and revocation checks. Never revoke a certificate merely
 [GitHub subject formats](https://docs.github.com/en/actions/reference/security/oidc) |
 [Microsoft FAQ](https://learn.microsoft.com/azure/artifact-signing/faq)
 
+## Use the Mac import fix in your own Mission
+
+In **Missions > Sign a Windows or Mac download > macOS**, go to step four. Select **View script**
+to review it, then **Copy Mac import script**. Save as `tools/mac-import.sh` in your project with
+LF line endings. The file contains no credentials. It replaces your old certificate import block.
+Keep your own build, signing, notarization and validation commands.
+
+Use a fresh GitHub-hosted Mac in a dedicated signing job after tests pass. Restrict the
+`mac-release` environment to your reviewed release branch and require approval. Only check out
+trusted code from the reviewed commit. Never run contributions or build hooks with signing secrets.
+Use this step inside that job after checkout and download of the tested app. The example signs
+a single app with pre-signed nested components. Adjust the path and entitlements for your project.
+
+```yaml
+- name: Import and sign the tested app
+  shell: bash
+  env:
+    APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+    APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+    APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+  run: |
+    source tools/mac-import.sh
+    codesign --force --options runtime --timestamp --sign "$identity" "dist/MyApp.app"
+    codesign --verify --deep --strict "dist/MyApp.app"
+```
+
+Use Bash and keep signing in that same step. The script replaces the temporary runner's keychain
+search list and deletes the signing keychain at shell exit. Never use it on a personal or shared Mac.
+Pass Apple ID and the app-specific password only to your separate notarization step.
+
+- **OpenSSL cannot verify the P12**. Check the original with `openssl pkcs12 -in DreamSuite.p12 -noout`
+  locally. Type its export password at the prompt. If it passes, check the matching Base64 file and
+  export password in that repository's environment. Never paste either into chat or workflow logs.
+- **Keychain refuses a verified file**. Wait for the automatic retry. It uses a fresh random password
+  and a temporary 3DES compatibility copy on the runner. The original stays unchanged. If the job still
+  fails, check Developer ID Application, the matching private key and Team ID. Stop before publishing.
+- **Import succeeds**. Finish signing the disk image, require Apple acceptance, staple and verify the
+  ticket, check Gatekeeper and test the downloaded package. A green import alone does not release it.
+  After changing a workflow, start a new run on the corrected commit and approve that run.
+
 ## Mac from a Windows PC
 
 1. Sign in at [Apple Developer](https://developer.apple.com/account/). Confirm active paid membership,
