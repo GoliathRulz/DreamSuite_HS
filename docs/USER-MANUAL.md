@@ -772,6 +772,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 
 | Page | What you do there |
 |---|---|
+| Client Lobby | Start an idea in Guided or Full form, save a draft, review decisions and accept a Mission |
 | Home | See your devices, the jobs waiting for you, versions and the latest results |
 | Your devices | Add a device with a pairing code, ask a device for a job, approve it with that device's 2FA Auth Code, rename or unlink |
 | Jobs and deploys | Read every job of the last 30 days on your devices |
@@ -882,6 +883,19 @@ copy you had stays.
 Whether your key vault is made and open. See section 7.
 
 ### Settings
+
+Open **Theme Builder** to personalize this device. Choose a starting point, change the background,
+panels, accent and heading font or color, then check the live preview. If contrast is too low, darken
+the surfaces or lighten the lettering. The panel check covers the selected colors only.
+
+- Choose a crew role and enter a nickname or pick a PNG. Use a non-sensitive square picture you have
+  permission to use, up to 2 MB and 2048 pixels on each side. DreamSuite stores a small cropped copy
+  on this device. Role titles and AI assignments stay intact. Samantha, the ships and the story stay fixed.
+- Under **Ask your Art Director**, try "deep ocean with gold accents". Use local suggestions or copy
+  the style brief to your chosen AI. Paste its color response into the builder to preview it. Only the
+  four supported color fields are accepted. Leave private information out of the brief.
+- Choose **Apply theme** to keep it. Undo restores the last look during this session. Restore this character
+  clears one role in the preview. Restore DreamSuite resets all personal appearance settings.
 
 The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
 
@@ -1392,6 +1406,59 @@ Approval codes belong only in DreamSuite. The agent can request work and describ
 5. Approval does not release code, approve technology or activate rules. Review proposed rules under Missions.
    Permissions set directly in other software remain under that software's control. External repository policies
    and client access settings still matter. An unlinked PC requires a separate local approval in DreamSuite.
+
+**Phone walkthrough for Codex, Claude Code and LM Studio**
+
+In Admin Home, select Project initiation to prepare phone prompts. Owners, Admins, Mission leads and Power users can choose an agent, enter a Mission name and goal, then generate four editable prompts. Copy one at a time into your verified PC session. Check the two proof words, review the plan, request creation once and verify the result. If the agent cannot confirm support for the audience and hosting fields, update the PC client and reconnect before trying again.
+
+With remote requests enabled on a linked PC, an Owner or Admin with Mission creation rights gets a bell alert and a count on Home. Within five minutes, open Waiting for you and compare the PC, agent and plan. Approve creation once with fresh 2FA inside Admin only. Never send a code through chat. An unlinked PC requires local approval.
+
+**1. Prepare the Tower before leaving**
+
+- Use a trusted, physically secured PC. Keep it on power, online and awake. Open DreamSuite and its vault. Check the intended PC shows online in your own HTTPS Admin. If it is unlinked, arrange local approval on the PC. Do not disable security locks to keep a session open.
+- In Admin, a manager with Mission creation rights opens Missions, then Remote Mission requests. Choose Allow requests with 2FA if it is off. This permits proposals from linked PCs. Every creation still needs a separate decision.
+- In DreamSuite Connections connect the chosen agent with 2FA. Restart the client if needed. Choose Prove it. Ask the local thread to say hello with dreamsuite-keys. Compare the two proof words on the PC and confirm only if they match. Check this before leaving.
+
+**2. Codex on your phone**
+
+- On the computer, open ChatGPT desktop. Under Settings, Connections, Control this Mac or PC, choose Set up or Add. Complete verification. Scan the displayed QR code from your own phone and use the same account and workspace. If already paired, use the existing connection.
+- On iPhone open ChatGPT, then Codex or Remote. Select your Tower by name. Continue the proven local thread or open a local planning thread on that PC. A cloud task or regular chat may have no PC tools. If the option is missing, check workspace policy and availability.
+
+[Official setup guide](https://learn.chatgpt.com/docs/mobile)
+
+**3. Claude Code on your phone**
+
+- On the PC, open Claude Code in a trusted planning folder. In the proven local session enter /remote-control or /rc. Follow its private link on the phone using the same Claude account. Keep the local session running. If offered, scan its QR code.
+- Continue that session in Claude on your phone. Check the folder and confirm dreamsuite-keys is available. An unrelated Claude chat cannot substitute for the local session. If Remote Control is unavailable, use an approved remote desktop connection.
+
+[Official setup guide](https://code.claude.com/docs/en/remote-control)
+
+**4. LM Studio through remote desktop**
+
+- On the PC, connect LM Studio in DreamSuite Connections. Use a model that can call tools. In the LM Studio chat check Program and the enabled dreamsuite-keys tools. If missing, check Install, Edit mcp.json against DreamSuite's manual connection instructions. Restart and prove the connection.
+- Use approved remote desktop access to operate that same PC from your phone. Do not expose a model port to the internet. Confirm say_hello and request_mission are offered. If the model only describes a call, stop. Use Codex or Claude Code if the tools are unavailable.
+
+[Official setup guide](https://lmstudio.ai/docs/app/mcp)
+
+**5. Run the rehearsal**
+
+- Open your own Admin in another phone tab. Ask the agent to identify the connected computer and show the available DreamSuite tools without changing files. Confirm the device independently in Admin. No tools means no request.
+- Plan first. Use organization or team names only. Agree on the Mission name, goal, starter, audience, client, customer, testers, technology, first feature, test expectations, rules and separate DEV/TEST and production hosting choices. Mark unknowns for follow-up.
+
+**First message**
+
+Plan only. Ask me about missing details. Orbit Pairs is an internal prototype for our game team. Use a blank starter, local testing and no public deployment. Match six pairs by keyboard. Our QA team will check focus, mismatches and restart. Propose no tracking and no real player data. Show the plan before requesting anything.
+
+**Only after reviewing the plan**
+
+Use dreamsuite-keys request_mission once for the agreed plan on this PC. Wait for my decision in DreamSuite. Report the result and folder. Do not publish, change another Mission or request a code.
+
+**6. Approve once and check the result**
+
+- When the plan looks right, ask the agent to call request_mission once. Open Admin, Missions, Remote Mission requests, Refresh requests. Compare the PC, agent, plan, hosting and scope before the five-minute deadline. Decline any mismatch.
+- Use a fresh authenticator code in the labeled Admin field for Approve creation once. Never send codes, private links or credentials through chat. Client tool confirmations are separate. Approval covers the starter and harness only.
+- Refresh and check the PC result. Collected means the decision reached the PC. Verify the actual folder and Mission in DreamSuite before retrying. In Crew check default and automatic assignments. Review proposed rules, technology, repository and release separately.
+- Start a new local thread in the new folder if the original thread still points elsewhere. Ask for a read-only summary of the Mission and next test. If disconnected or expired, check the folder and request history before sending another request. Turning off requests cancels uncollected decisions.
 
 **What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its

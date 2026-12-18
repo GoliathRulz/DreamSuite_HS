@@ -550,7 +550,10 @@
       else
         window.Bot.come(
           'cheer',
-          shared.lastDue.map((i) => i.name + ' ' + i.latest).join(', ') + ' ready. Install it from the Updates card.',
+          shared.lastDue.some((i) => i.id === 'node')
+            ? 'Bundled Node.js updates with DreamSuite. See the Updates card for details and any required actions.'
+            : shared.lastDue.map((i) => i.name + ' ' + i.latest).join(', ') +
+                ' ready. Install it from the Updates card.',
           { kind: 'updates', always: true },
         );
       const card = $('upd-list');

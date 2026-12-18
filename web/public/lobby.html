@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Signed-in Client Lobby and review queue.
+     Flow: load the authorized account view before rendering any records.
+     Works with: lobby.js, shell.js, admin.css and lobby.mjs. -->
+<html lang="en" data-assets="/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/mark.svg">
+  <link rel="manifest" href="/web/admin.webmanifest">
+  <meta name="theme-color" content="#0e0a2e">
+  <link rel="stylesheet" href="/samantha.css">
+  <link rel="stylesheet" href="/web/admin.css">
+  <link rel="stylesheet" href="/web/portfolio.css">
+  <script src="/web/bridge.js"></script>
+  <script src="/web/shell.js"></script>
+  <script src="/avalon/avalon.js" defer></script>
+  <script src="/help-pack.js" defer></script>
+  <script src="/voice/lines.js" defer></script>
+  <script src="/persona.js" defer></script>
+  <script src="/webtours.js" defer></script>
+  <script src="/avatar.js" defer></script>
+  <script src="/robot.js" defer></script>
+  <script src="/narrate.js" defer></script>
+  <script src="/web/websam.js" defer></script>
+  <script src="/web/lobby.js" defer></script>
+  <title>Client Lobby | DreamSuite Admin</title>
+</head>
+<body data-page="lobby">
+  <main class="page" id="main" tabindex="-1">
+    <section class="lobby-hero">
+      <img src="/mark.svg" alt="">
+      <div><h1>Client Lobby</h1><p>Bring an idea, track a Mission and review what changed.</p>
+      <button type="button" class="ghost walk" id="walk">Walk me through this page</button></div>
+    </section>
+    <p id="err" class="error" role="alert" hidden></p>
+    <div id="lobby" class="lobby gap" hidden></div>
+  </main>
+</body>
+</html>

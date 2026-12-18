@@ -1,0 +1,172 @@
+/* Personal colors and typography on existing Settings and crew views.
+ Flow: scope selected tokens to the window and an independent preview.
+ Works with: theme.js, app.css and app-tours.css. */
+html.personalized {
+  --panel: var(--tb-panel);
+  --bg: var(--tb-bg);
+  --accent: var(--tb-accent);
+  --teal: var(--tb-accent);
+  background: var(--tb-bg);
+}
+html.personalized .sky {
+  background: transparent;
+}
+html.personalized .view :is(h1, h2, h3) {
+  font-family: var(--tb-font);
+  color: var(--tb-heading);
+}
+#personal-theme {
+  margin: 0 auto 1rem;
+  max-width: 66rem;
+  overflow-wrap: anywhere;
+}
+#personal-theme summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--accent);
+}
+#personal-theme label {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+  min-width: 0;
+}
+#personal-theme :is(input, select, textarea, button) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  box-sizing: border-box;
+}
+#personal-theme :is(input, button, select) {
+  min-height: 42px;
+}
+#personal-theme :focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+.tb-layout {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+}
+.tb-layout > div {
+  min-width: 0;
+}
+.tb-colors,
+#theme-presets,
+.tb-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.3rem), 1fr));
+  gap: 0.5rem;
+}
+#theme-presets button:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  background: var(--chip);
+  width: 0.82rem;
+  height: 0.82rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
+#theme-preview {
+  padding: clamp(1rem, 3vw, 2rem);
+  background:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--tb-accent) 9%, transparent), transparent 65%),
+    var(--tb-bg);
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  color: #f3efff;
+}
+#theme-preview > p:first-child {
+  color: var(--tb-accent);
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  font-weight: 750;
+}
+#theme-preview h3 {
+  font: 700 clamp(1rem, 2vw, 1.6rem) var(--tb-font);
+  color: var(--tb-heading);
+}
+.tb-scene {
+  display: flex;
+  align-items: center;
+  background: var(--tb-panel);
+  gap: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.6rem;
+  flex-wrap: wrap;
+}
+.tb-scene strong {
+  font-size: 1.2rem;
+}
+.tb-scene p {
+  margin: 0.2rem 0;
+  color: #c9c2ea;
+}
+.tb-scene .crew-sprite {
+  cursor: default;
+}
+.crew-sprite.tb-custom {
+  background: none;
+}
+.crew-sprite.tb-custom img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.tb-action {
+  display: inline-block;
+  background: var(--tb-accent);
+  color: #110e31;
+  padding: 0.6rem 1rem;
+  border-radius: 2rem;
+  font-weight: 700;
+}
+#theme-note,
+#theme-status {
+  color: var(--quiet);
+}
+#theme-brief {
+  padding: 1rem 0;
+  border-block: 1px solid var(--edge);
+}
+
+#personal-theme :is(input, select, textarea) {
+  border: 1px solid #958bc0;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 0.55rem;
+  border-radius: 0.6rem;
+  font: inherit;
+}
+#personal-theme :is(input, textarea)::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+#personal-theme input[type='color'] {
+  padding: 0.15rem;
+  cursor: pointer;
+}
+#theme-brief details {
+  margin-top: 0.8rem;
+}
+#theme-suggest {
+  margin-bottom: 0.5rem;
+}
+@media (min-width: 900px) {
+  .tb-colors {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Preserve a finger-sized control even with another Settings panel above the runner. */
+.settings details > summary {
+  min-height: 44px;
+  padding-block: 0.7rem;
+  cursor: pointer;
+}

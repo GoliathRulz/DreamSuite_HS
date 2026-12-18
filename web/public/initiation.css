@@ -1,0 +1,50 @@
+/* Project initiation on the signed-in Missions page.
+ Flow: stack the form beside narrow screens and omit drafts from print.
+ Works with: missions.html, initiation.js and admin.css. */
+#initiate {
+  max-width: 58rem;
+  overflow-wrap: anywhere;
+}
+#initiate summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--teal, #a5fff3);
+  padding: 0.65rem 0;
+}
+#initiate .init-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.6rem;
+}
+#initiate label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0.65rem 0;
+}
+#initiate :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#initiate button {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+#initiate :focus-visible {
+  outline: 3px solid var(--teal, #a5fff3);
+  outline-offset: 3px;
+}
+#initiate .init-route {
+  border-left: 3px solid var(--teal, #a5fff3);
+  padding: 0.75rem 1rem;
+  background: var(--bg, #0e0a2e);
+}
+@media print {
+  #initiate {
+    display: none !important;
+  }
+}

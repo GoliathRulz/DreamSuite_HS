@@ -288,6 +288,16 @@ The public site has no account or write endpoint. Progress is transferred delibe
 
 The PC keeps prototype status outside the working tree. The main window binds actions to the boarded Mission and requests fresh authentication before changes. GitLite stores local references, checks clean revisions and restores on a new branch. The signed awareness message has a separate short description. Conversion requires a checked revision and current device binding. Local administrators, external Git clients and user-supplied build scripts remain outside the application's enforcement boundary. Review files and maintain independent backups.
 
+## Personal appearance
+
+Theme Builder stores display preferences on the device. Use non-sensitive nicknames and artwork.
+Only the nine crew roles accept display customization. Their original duties, assignments, account
+identities, Samantha and station artwork remain fixed. A chosen PNG is bounded before decoding, then
+cropped to 160 pixels and re-encoded as a static WebP. Preferences are readable by the local profile.
+Only an explicit copy includes the typed style direction and selected colors. Suggestions accept a
+fixed set of hex color keys. No remote font requests, scripts, URLs or arbitrary style declarations
+are accepted. Restoring defaults removes saved customizations. Undo lasts only for this session.
+
 ## Desktop publisher boundaries
 
 The Windows packager sets the unique Tauri NSIS marker before signing, then disables the second patch.
@@ -318,3 +328,16 @@ to source. Keep them out of Git. The routine skips remote retrieval, stores no v
 and never extends the vault idle timer. Release tags, revision identifiers and dates are visible in the catalog.
 Only three distinct release exports are retained. Manual recovery points follow separate retention. A local
 administrator can alter or remove local files. Keep a second drive and preserve the recovery sheet separately.
+
+## Client Lobby
+
+Admin scopes each request to the signed-in sender or authorized reviewer. The server binds a new Mission
+to its approved client and checks membership before returning summaries or images. Meeting mode uses a
+read-only client projection. Saved drafts stay out of reviewer lists. Encrypted event revisions preserve
+the submission history. Revision, policy and totals checks reject stale writes. Sharing decisions require
+a fresh factor and apply to one revision. An image decoder cannot identify confidential details in pixels.
+Use synthetic data and human review. The browser can generate local suggestions only on request.
+
+## Project initiation from a phone
+
+The technician form generates editable text in the browser. It does not submit a Mission or authorize an action. Copying places text on the device clipboard, which may sync. Credential pattern checks are incomplete. Never enter credentials, private records or codes. Paired PC sessions may still use a cloud model. The Home count requires the same management rights as intake review and returns no plan contents. Signed PC requests and independent time-limited human approval still apply.

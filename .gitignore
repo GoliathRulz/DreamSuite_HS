@@ -4,3 +4,4 @@ src-tauri/gen/
 src-tauri/binaries/
 *.log
 src-tauri/rustup/rustup-init*
+/review-candidates/

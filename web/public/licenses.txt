@@ -17,7 +17,7 @@ Amazing3D ground surfaces (Poly Haven) and the adapted landscape code (THREE.Ter
 Avalon  |  Apache-2.0  |  this repository  |  texts [1]
 DreamSuite Harness Studio  |  Apache-2.0  |  this repository  |  texts [1] [8]
 Harness Kit play tester notice (Aura Autopilot, ideas only)  |  Apache-2.0  |  this repository  |  texts [9]
-Node.js v26.15.0 (bundled runtime)  |  MIT and the licenses in its file  |  this repository  |  texts [10]
+Node.js v26.15.1 (bundled runtime)  |  MIT and the licenses in its file  |  this repository  |  texts [10]
 Orbitron font  |  OFL-1.1  |  this repository  |  texts [11]
 rustup 1.29.3 (bundled installer)  |  MIT OR Apache-2.0  |  this repository  |  texts [12] [13]
 three.js r187 (ui/vendor/three)  |  MIT  |  this repository  |  texts [5]
@@ -1225,7 +1225,7 @@ The externally maintained libraries used by Node.js are:
 
     COPYRIGHT AND PERMISSION NOTICE
 
-    Copyright © 2016-2025 Unicode, Inc.
+    Copyright © 1991-2026 Unicode, Inc.
 
     NOTICE TO USER: Carefully read the following legal agreement. BY
     DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
@@ -2636,7 +2636,7 @@ The externally maintained libraries used by Node.js are:
 - zlib, located at deps/zlib, is licensed as follows:
   """
     zlib.h -- interface of the 'zlib' general purpose compression library
-    version 1.3.2.1, February xxth, 2026
+    version 1.4, November 4th, 2026
 
     Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
 

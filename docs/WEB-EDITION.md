@@ -22,6 +22,30 @@ His four picks were:
 - a container per Mission run,
 - the same repository.
 
+## Client Lobby
+
+Enable Clients in Admin and issue individual client accounts. Sign in and choose **Client Lobby**.
+Start a Mission Intake Form. Guided asks one question at a time. Switch to Full form without losing work.
+Use Ask Samantha for an example. Hints work without AI. An available on-device browser model can suggest a
+question when asked. It cannot submit or approve anything. Never supply personal records, passwords or keys.
+
+- Describe the change, the people involved, the first useful feature and a way to prove success. Choose
+  Yes or Maybe for an existing tool to suggest an enhancement. Timing and support can be agreed later.
+- Choose **Save draft and exit** before leaving. Continue draft returns to your question. Review and edit
+  answers before **Submit to EA**. Only that final action starts Enterprise Architecture review.
+- Check **Waiting for you** for clarification or acceptance. Hangar means paused. Scrap Yard means closed.
+  EA approval creates a Mission. Track progress, user acceptance testing and reported costs. The team enters
+  cumulative figures manually. Try the agreed checks. Ask for corrections or confirm acceptance. Recording a
+  launch does not deploy software.
+- Before a meeting, open the Mission and prepare What's New with synthetic screenshots and a description.
+  Run `node tools/lobby-test.mjs --edge --shots` for an example. Import the local
+  `review-candidates/whats-new.json` draft to preview sample text and a screenshot. It does not submit.
+  Review every pixel. Admin and the assigned Team Lead approve separately with their own authenticator codes.
+  An Admin can defer sharing, delegate it to the lead, or turn off preapproval for an approved Mission.
+  Changing policy never automatically shares pending items. Replacements start review again.
+- Select the client account and open **Client View** before screen sharing. This read-only view excludes
+  drafts, internal votes and unshared releases. Stop sharing before exiting Client View.
+
 ## Personal course records
 
 Home includes My learning. An existing authenticated user may save a numeric progress code, resume the activity or forget it. The database binds the course, lesson, step and completion flag to the signed-in account. The campus does not receive the account or progress database. Certificates describe self-reported practice only.
@@ -668,3 +692,9 @@ Private training is served from officer-course.json in the Admin data directory.
 servers, static routes and client bundles. Restrict the file to the server identity. Select Private training
 in the Security Officer panel with a new code. A missing course stays unavailable. Training confers no access.
 An already disclosed record cannot be recalled. The software cannot block external cameras.
+
+## Project initiation from a phone
+
+In Admin Home, select Project initiation to prepare phone prompts. Owners, Admins, Mission leads and Power users can choose an agent, enter a Mission name and goal, then generate four editable prompts. Copy one at a time into your verified PC session. Check the two proof words, review the plan, request creation once and verify the result. If the agent cannot confirm support for the audience and hosting fields, update the PC client and reconnect before trying again.
+
+With remote requests enabled on a linked PC, an Owner or Admin with Mission creation rights gets a bell alert and a count on Home. Within five minutes, open Waiting for you and compare the PC, agent and plan. Approve creation once with fresh 2FA inside Admin only. Never send a code through chat. An unlinked PC requires local approval.

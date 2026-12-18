@@ -136,18 +136,23 @@
   // Reuse the main guide's queue, narration, sound and reduced-motion preferences.
   function visit(r, message, kind) {
     if (!r || !window.Bot || !Object.hasOwn(greetings, r.id)) return;
-    window.Bot.come('thumb', r.bot + ': ' + message, {
+    window.Bot.come('thumb', displayName(r) + ': ' + message, {
       specialist: r.id,
       kind: 'crew-' + kind + '-' + r.id,
       always: kind === 'hello' || kind === 'done',
     });
   }
 
+  // Keep the assigned role and AI separate from the display name.
+  function displayName(r) {
+    return window.DSTheme?.name(r.id, r.bot) || r.bot;
+  }
   // Tapping a robot gives a useful next action without changing a pick or submitting a job.
   function portrait(r) {
     const robot = el('button', 'crew-sprite ' + r.id);
     robot.type = 'button';
-    robot.setAttribute('aria-label', 'Meet ' + r.bot + ', ' + r.title);
+    window.DSTheme?.portrait(robot, r.id);
+    robot.setAttribute('aria-label', 'Meet ' + displayName(r) + ', ' + r.title);
     robot.onclick = () => {
       const message =
         greetings[r.id] +
@@ -157,7 +162,7 @@
           : !r.agent
             ? 'Choose a default or pin an AI.'
             : 'Start the item title with ' + shortcut(r.id) + ' on the Team board.');
-      $('crew-msg').textContent = r.bot + ': ' + message;
+      $('crew-msg').textContent = displayName(r) + ': ' + message;
       visit(r, message, 'hello');
     };
     return robot;
@@ -195,7 +200,7 @@
       ...view.roles.map((r) => {
         const card = el('section', 'crew__role card');
         card.append(
-          el('h4', '', (r.bot ? r.bot + ' · ' : '') + r.title),
+          el('h4', '', (r.bot ? displayName(r) + ' · ' : '') + r.title),
           el(
             'strong',
             'crew__status',
@@ -419,7 +424,7 @@
         b.type = 'button';
         b.setAttribute('aria-pressed', 'false');
         b.append(
-          el('span', '', (r.bot ? r.bot + ' · ' : '') + r.title),
+          el('span', '', (r.bot ? displayName(r) + ' · ' : '') + r.title),
           el(
             'small',
             '',
@@ -717,5 +722,8 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
+  document.addEventListener('ds-theme', () => {
+    if (view) draw();
+  });
   window.Crew = { connection, runBox, codeMode, setCode };
 })();

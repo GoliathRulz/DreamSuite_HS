@@ -23,6 +23,8 @@
   <script src="/narrate.js" defer></script>
   <script src="/web/websam.js" defer></script>
   <script src="/web/tools.js" defer></script>
+  <link rel="stylesheet" href="/web/initiation.css">
+  <script src="/web/initiation.js" defer></script>
   <script src="/web/intake.js" defer></script>
   <script src="/web/prototypes.js" defer></script>
   <script src="/web/rhe.js" defer></script>
@@ -37,6 +39,44 @@
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
     <p class="error" id="err" role="alert" hidden></p>
+    <details id="initiate" class="panel gap" hidden>
+      <summary>Project initiation · Start from your phone</summary>
+      <p>Prepare prompts here, then copy them one at a time into the session on your PC. Nothing is submitted from this form. Keep names generic and leave out secrets, personal details and codes.</p>
+      <a href="https://dreamsuitehe.com/university/#course=17" target="_blank" rel="noopener noreferrer">Phone guide, video and practice quiz (opens a new tab)</a>
+      <div class="init-grid">
+        <label>Agent<select id="init-agent"><option>Codex</option><option>Claude Code</option><option>LM Studio</option></select></label>
+        <label>Mission name<input id="init-name" autocomplete="off" required maxlength="60" placeholder="Orbit Pairs"></label>
+        <label>Scope<select id="init-stage"><option>Internal prototype</option><option>Internal project</option><option>Customer project</option><option>Undecided</option></select></label>
+        <label>Starter<select id="init-kind"><option>Blank</option><option>Ask about available starters</option></select></label>
+      </div>
+      <p class="init-route" id="init-route"></p>
+      <label>What should the Mission accomplish?<textarea id="init-purpose" required rows="3" maxlength="300" placeholder="Help players match six pairs using the keyboard."></textarea></label>
+      <details><summary>Optional details for the plan</summary>
+        <div class="init-grid">
+          <label>Client organization<input id="init-client" maxlength="100"></label>
+          <label>Customer or audience<input id="init-customer" maxlength="100"></label>
+          <label>Who will test it?<input id="init-uat" maxlength="150"></label>
+          <label>First feature and success criteria<input id="init-requirements" maxlength="600"></label>
+          <label>Checks to run<input id="init-checks" maxlength="400"></label>
+          <label>Proposed technology<input id="init-stack" maxlength="160"></label>
+          <label>Proposed rules<input id="init-rules" maxlength="600"></label>
+        </div>
+      </details>
+      <p>Use local testing and no public deployment. Codex and Claude may process messages in the cloud. For local inference use a local model without remote tools or cloud fallback.</p>
+      <button id="init-build" type="button">Generate editable prompts</button>
+      <p id="init-status" role="status"></p>
+      <section id="init-output" hidden>
+        <h3>Send one at a time</h3>
+        <p>Regenerating replaces edits. A prompt cannot select or verify a device by itself.</p>
+        <label>1. Check the connection<textarea id="init-proof" rows="4" maxlength="4200"></textarea></label><button type="button" class="ghost" id="init-copy-proof">Copy connection check</button>
+        <label>2. Plan and review<textarea id="init-plan" rows="7" maxlength="4200"></textarea></label><button type="button" class="ghost" id="init-copy-plan">Copy plan</button>
+        <label>3. Request creation once<textarea id="init-submit" rows="4" maxlength="4200"></textarea></label><button type="button" class="ghost" id="init-copy-submit">Copy request</button>
+        <label>4. Verify the result<textarea id="init-verify" rows="4" maxlength="4200"></textarea></label><button type="button" class="ghost" id="init-copy-verify">Copy verification</button>
+      </section>
+      <h3>Who gets the approval?</h3>
+      <p>On a linked PC with remote requests enabled, an Owner or Admin with Mission creation rights gets a bell notification. They have five minutes to verify the device, agent and plan in Missions, Remote Mission requests. Choose Approve creation once with a fresh 2FA code only inside Admin. If anything differs, decline. This covers only the starter and harness. An unlinked PC needs local approval. If the agent asks for a code, stop and update DreamSuite and reconnect the agent.</p>
+      <a href="#intake-panel" id="init-approve" hidden>Review pending requests</a>
+    </details>
     <section class="panel" id="m-make" hidden><h2>Make a Mission</h2>
       <form id="f-make" class="stack"><label>Name<input id="mk-name" maxlength="60" required></label><label>Repository address (optional)<input id="mk-repo" type="url" maxlength="200" placeholder="https://github.com/you/project"></label><fieldset class="dock__kind"><legend>Server plan</legend>
 <label>DEV/TEST <select id="mk-devHost"><option value="local">Local only / decide later</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
@@ -77,6 +117,17 @@
     </section>
     <section class="panel gap" id="intake-panel" hidden>
       <h2>Remote Mission requests</h2>
+      <details>
+        <summary>Start a Mission from your phone</summary>
+        <ol>
+          <li>Keep your trusted PC awake with DreamSuite connected and the vault open. Prove the client in Connections.</li>
+          <li>Choose the PC in ChatGPT under Codex or Remote, continue a local Claude Code session with /rc, or use approved remote desktop access to LM Studio with a model that can call tools.</li>
+          <li>Agree on the goal, audience, starter, hosting and acceptance tests. Ask the proven agent to use dreamsuite-keys request_mission once.</li>
+          <li>Refresh requests here. Verify the PC, agent and scope. Within five minutes approve one creation with a fresh code only in Admin. Decline anything unexpected.</li>
+          <li>Check the actual folder on the PC before retrying. Review Crew and proposed rules separately. Approval covers no deployment.</li>
+        </ol>
+        <p>For the walkthrough and practice quiz, open Dreamer's University, Course 17. Never share a private link or authenticator code in chat.</p>
+      </details>
       <p>Allow linked PCs to request a new local Mission. The PC must be awake, connected and unlocked. Each creation needs separate approval within five minutes. Turning this off cancels uncollected decisions.</p>
       <p>Approval covers the starter and harness only. Rules, technology, repository access and deployment have separate reviews. DreamSuite cannot control permissions granted directly in another app. Never send an authentication code in chat.</p>
       <button id="intake-refresh" type="button">Refresh requests</button>

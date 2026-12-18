@@ -5,7 +5,7 @@ area: Runtime
 kind: bundled
 licence: MIT
 osi: yes
-version: v26.15.0 (bundled with DreamSuite)
+version: v26.15.1 (bundled with DreamSuite)
 hosts: none of its own
 ports: none of its own; a mission's server picks from the mission's port block
 keys: none

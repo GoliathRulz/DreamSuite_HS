@@ -565,6 +565,35 @@ const MIGRATIONS = [
    lesson smallint NOT NULL CHECK(lesson BETWEEN 0 AND 20),
    step smallint NOT NULL CHECK(step BETWEEN 0 AND 7),
    done boolean NOT NULL, PRIMARY KEY(account,course));`,
+  // Client Lobby: sealed revisions and separately published, client-safe Mission summaries.
+  `CREATE TABLE lobby_requests (
+    id text PRIMARY KEY CHECK(id ~ '^[0-9a-f]{24}$'), sender text NOT NULL REFERENCES accounts(id),
+    mission text REFERENCES missions(id) ON DELETE SET NULL, approved_client text REFERENCES clients(id) ON DELETE SET NULL,
+    state text NOT NULL, version integer NOT NULL,
+    changed timestamptz NOT NULL DEFAULT now());
+  CREATE INDEX lobby_sender ON lobby_requests(sender,changed DESC);
+  CREATE INDEX lobby_mission ON lobby_requests(mission);
+  CREATE TABLE lobby_events (
+    request text NOT NULL REFERENCES lobby_requests(id), revision integer NOT NULL, actor text NOT NULL REFERENCES accounts(id),
+    state text NOT NULL, body bytea NOT NULL, made timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(request,revision));
+  CREATE TABLE lobby_updates (
+    id bigserial PRIMARY KEY, mission text NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    actor text NOT NULL REFERENCES accounts(id), kind text NOT NULL, body bytea NOT NULL, image bytea,
+    made timestamptz NOT NULL DEFAULT now());
+  CREATE INDEX lobby_updates_mission ON lobby_updates(mission,kind,id DESC);
+  ALTER TABLE lobby_updates ADD COLUMN previous bigint REFERENCES lobby_updates(id) ON DELETE SET NULL,
+    ADD COLUMN withdrawn boolean NOT NULL DEFAULT false;
+  CREATE TABLE lobby_signoffs (
+    item bigint REFERENCES lobby_updates(id) ON DELETE CASCADE, duty text CHECK(duty IN ('admin','lead')),
+    actor text NOT NULL REFERENCES accounts(id), made timestamptz NOT NULL DEFAULT now(),
+    policy_id bigint NOT NULL, PRIMARY KEY(item,duty,policy_id), UNIQUE(item,actor,policy_id));
+  CREATE TABLE lobby_policies (
+    id bigserial PRIMARY KEY, mission text NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    actor text NOT NULL REFERENCES accounts(id), mode text NOT NULL CHECK(mode IN ('dual','lead','off','defer')),
+    made timestamptz NOT NULL DEFAULT now());
+  ALTER TABLE lobby_updates ADD COLUMN policy bigint REFERENCES lobby_policies(id) ON DELETE SET NULL,
+    ADD COLUMN published timestamptz;
+  CREATE INDEX lobby_policy_mission ON lobby_policies(mission,id DESC);`,
 ];
 
 let pool = null;

@@ -268,7 +268,24 @@
       S.err(String(x));
     }
   }
-  // Suspend recurring reads on hidden pages. Never overlap a refresh with its predecessor.
+  // Count active creation requests without retrieving sensitive Mission plans.
+  async function pendingCreations() {
+    const el = $('remote-pending');
+    try {
+      const { waiting } = await window.DS_WEB.poll('web_intake', { action: 'count' });
+      const label = waiting
+        ? 'Waiting for you · ' +
+          waiting +
+          ' Mission creation ' +
+          (waiting === 1 ? 'request' : 'requests') +
+          ' · Review with 2FA'
+        : 'No pending Mission creation requests';
+      if (el.textContent !== label) el.textContent = label;
+    } catch {
+      el.textContent = 'Mission request count unavailable. Open Missions to check.';
+    }
+  }
+  // Suspend recurring reads on hidden pages and avoid overlaps.
   function watch(read, ms) {
     let running = false;
     let timer;
@@ -292,6 +309,11 @@
   S.who
     .then((w) => {
       $('hello').textContent = 'Welcome, ' + w.name;
+      if (['owner', 'admin', 'lead', 'power'].includes(w.role)) $('initiate-link').hidden = false;
+      if (['owner', 'admin'].includes(w.role) && S.can(w, 'missions_make')) {
+        $('remote-watch').hidden = false;
+        watch(pendingCreations, 15000);
+      }
       watch(refreshWork, 30000);
       if (S.can(w, 'audit_view')) {
         $('h-health').hidden = false;
