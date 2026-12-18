@@ -48,6 +48,7 @@
   <script src="wizard.js" defer></script>
   <script src="lights.js" defer></script>
   <script src="mission-review.js" defer></script>
+  <script src="signing.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -1090,6 +1091,8 @@
           <ul class="tech__reqs">
             <li class="tech__req"><div class="tech__head"><strong>Copy on another drive</strong><span class="tech__area" id="dt-sf-mirror"></span></div>
               <p class="hint" id="dt-sf-mirror-note"></p></li>
+            <li class="tech__req"><div class="tech__head"><strong>Automatic release backups</strong><span class="tech__area" id="dt-sf-releases"></span></div>
+            <p class="hint">Keeps the last three distinct local release exports. Checks this Mission every five minutes while DreamSuite and the vault are unlocked. Local edits and Git history are outside this export.</p></li>
             <li class="tech__req"><div class="tech__head"><strong>Weekly test restore</strong><span class="tech__area" id="dt-sf-weekly"></span></div></li>
             <li class="tech__req"><div class="tech__head"><strong>Recovery sheet</strong><span class="tech__area" id="dt-sf-sheet-at"></span></div>
               <p class="hint">Show the backup key once, then write it down and keep it away from this PC (a drawer, a safe). Anyone with the sheet and a copy of your backups can open them, so never photograph it, save it in a file or paste it in a chat.</p>
@@ -1245,6 +1248,23 @@
               <p role="status" id="gl-status"></p>
             </details>
           </section>
+          <details id="sign-guide" class="card" hidden>
+            <summary>Sign a Windows or Mac download</summary>
+            <p id="sign-status" role="status"></p>
+            <div id="sign-panel" hidden>
+              <button type="button" id="sign-win">Windows</button>
+              <button type="button" id="sign-mac">macOS</button>
+              <div id="sign-steps" hidden>
+                <p id="sign-step" role="status"></p>
+                <button type="button" id="sign-provider"></button>
+                <button type="button" id="sign-instructions">Full instructions</button>
+                <button type="button" id="sign-open">Open GitHub environments</button>
+                <span id="sign-message" role="status"></span>
+                <button type="button" class="ghost" id="sign-back">Back</button>
+                <button type="button" id="sign-next">Next</button>
+              </div>
+            </div>
+          </details>
           <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
             <img src="bot/wave.webp" alt="" width="62" height="62"><h3 id="mi-next-title"></h3>
             <p id="mi-resume" class="hint" role="status" hidden></p>
@@ -1373,6 +1393,14 @@
             <label class="dock__f"><span>Name</span><input id="mi-new-name" maxlength="60" required placeholder="Notes API"></label>
             <label class="dock__f"><span>For</span><input id="mi-new-purpose" maxlength="200" placeholder="A small web API"></label>
             <label class="dock__kind" id="mi-solo-choice" hidden><input type="checkbox" id="mi-solo"> Solo / Localhost only. No Admin or GitHub needed.</label>
+            <label class="dock__f"><span>Download signing guide</span>
+              <select id="mi-sign">
+                <option value="">Later or no desktop download</option>
+                <option value="Windows">Windows with Microsoft</option>
+                <option value="macOS">Mac with Apple</option>
+              </select>
+            </label>
+            <p class="hint dock__kind">Optional after launch. You can review both platforms in Missions. Prototypes stay local.</p>
             <label class="dock__kind"><input type="checkbox" id="mi-prototype"> Prototype / non-production. Try an idea with GitLite on this PC.</label>
             <div id="mi-lite-details" hidden>
               <label>Short description for Admin (optional)<input id="mi-awareness" maxlength="140" placeholder="Trying puzzle controls"></label>

@@ -5,6 +5,13 @@ with no one to ask. Read [AGENTS.md](../AGENTS.md), [PLAN.md](PLAN.md), [THREAT-
 [CODE-STANDARD.md](CODE-STANDARD.md) first, then the private HQ repository's `notes/NEXT-WORK.md` (what to build next) and
 [ART-AND-LOOK.md](ART-AND-LOOK.md) (art and theme rules). Where this page and those differ, those win.
 
+## Publisher checks before dispatch
+
+Follow [Publisher setup](PUBLISHER-SETUP.md). Run the Windows signing rehearsal on protected main before first
+publication and after provider changes. Only a reviewed release may request publication. Mac verification builds
+both architectures separately. Only the optional protected signing job creates notarized review artifacts.
+Verify installation on a clean device before any public Mac listing.
+
 ## 1. The takeover rule
 
 Every major or minor release (x.y.0) ships with everything another agent needs to take over: this page kept true,

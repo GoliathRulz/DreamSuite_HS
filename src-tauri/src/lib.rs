@@ -851,6 +851,8 @@ pub fn run() {
             app.manage(sb);
             let mg = app.handle().clone();
             std::thread::spawn(move || memory_watch(mg));
+            let backup_app = app.handle().clone();
+            std::thread::spawn(move || release_backup_watch(backup_app));
             // The speech engine gives its memory back after 10 minutes with nothing said.
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
@@ -952,6 +954,7 @@ pub fn run() {
             prototype_action,
             mission_repo_new,
             mission_repo_page,
+            signing_site,
             mission_starter,
             mission_purpose_set,
             mission_approve,

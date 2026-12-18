@@ -19,7 +19,7 @@ hosting services can deploy other revisions independently. Local rollback uses t
 
 Agent Team board refusals report only existing reason codes. Kit details, file names and vault contents stay out of connection reports. Owner visits do not create agent failures.
 
-Crew also checks the current user’s registered Windows Codex package for its fixed worker executable. No path comes from the window. The existing sandbox, role limits and approval still apply.
+Crew also checks the current userÃ¢â‚¬â„¢s registered Windows Codex package for its fixed worker executable. No path comes from the window. The existing sandbox, role limits and approval still apply.
 
 AI activity sharing pauses per PC. Resuming sends queued activity. Only active shared Missions grant leader visibility. Conflicting Section 508 report digests cannot contribute manual checks to a stored run.
 
@@ -287,3 +287,29 @@ The public site has no account or write endpoint. Progress is transferred delibe
 ## Local prototypes
 
 The PC keeps prototype status outside the working tree. The main window binds actions to the boarded Mission and requests fresh authentication before changes. GitLite stores local references, checks clean revisions and restores on a new branch. The signed awareness message has a separate short description. Conversion requires a checked revision and current device binding. Local administrators, external Git clients and user-supplied build scripts remain outside the application's enforcement boundary. Review files and maintain independent backups.
+
+## Desktop publisher boundaries
+
+The Mission walkthrough reads the local prototype badge and passes only a fixed portal name to the unlocked native
+opener. The GitHub settings shortcut uses the Mission's checked repository. The optional post-launch preference
+contains a Mission ID and platform in window session storage. It is consumed once and confers no permission.
+Browser links disclose network metadata to the destination only when opened.
+
+Only reviewed main jobs can use publisher credentials. GitHub OIDC binds the Azure trust to the exact repository
+and environment. Grant only profile signing. The Windows gate checks Authenticode, expected identity, timestamp
+and SDK verification before producing updater signatures. Microsoft receives signing requests and timestamp digests.
+The Mac job imports a dedicated Developer ID key into a temporary keychain. Apple's notary service receives each
+disk image. Do not include customer data or secrets in any build. Verify the upstream Node signature independently.
+Workflow artifacts in a public repository are public to signed-in readers. Treat pre-signing inputs as untrusted
+downloads. The release owner reviews the commit before authorizing signing. A compromised build runner or approved
+malicious commit can misuse signing privileges. Suspend signing, investigate provider records and revoke affected
+credentials in that event.
+
+## Release snapshots
+
+While the app and vault are unlocked the PC examines local release refs for the selected Mission.
+Git archives commit trees without checking out code. The sealed export can include secrets already committed
+to source. Keep them out of Git. The routine skips remote retrieval, stores no vault credential in the export,
+and never extends the vault idle timer. Release tags, revision identifiers and dates are visible in the catalog.
+Only three distinct release exports are retained. Manual recovery points follow separate retention. A local
+administrator can alter or remove local files. Keep a second drive and preserve the recovery sheet separately.

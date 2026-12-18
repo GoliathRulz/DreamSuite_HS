@@ -319,6 +319,8 @@ sees it. **Back** returns to the screen and scroll place you came from. The whol
 
 ### Mission Briefing
 
+For a desktop download, choose a signing guide when launching a Mission. Reopen Sign a Windows or Mac download in Missions at any time. Prototypes use GitLite until converted. Windows needs a verified Microsoft Public Trust profile and a trusted timestamp. A Mac release needs a Developer ID Application certificate and Apple notarization. Keep credentials in protected release environments, never in chat or project files. The guide cannot approve a release. Run a signing rehearsal and test the downloaded package before publishing.
+
 ![Mission Briefing: every release as a crew briefing](../ui/help/img/briefing.webp)
 
 Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the
@@ -1731,6 +1733,7 @@ page on github.com. Mission Control and Gate health already show the mission on 
   (prechecks never sent to a console show too, each run once), read only. Counts of runs, passes, fails, gate runs and
   deploys (runner keys counted, never shown), and its runs 25 a page, newest first, filtered by kind, result, where it
   ran, or a search of branch, title, pull request, commit or check name.
+- Automatic release backups keep the three newest distinct release exports for the selected Mission. DreamSuite checks every five minutes while the app and vault are unlocked and memory allows. It uses local GitLite releases and version tags. Fetch remote tags first. These sealed exports omit Git history, uncommitted work and files excluded from Git exports. Check the time and release under Data. Test restore verifies the files. Restore needs a fresh two-factor code and writes a separate copy. Manual and pre-change backups follow their own schedule. Keep a second drive and recovery sheet for disk loss.
 - **Backups:** **Back it up now** copies the mission folder into `backups/<mission-id>/` with a SHA-256 for every file
   (node_modules, target, dist, .harness-local and links left out). A backup is also made by itself before every push,
   every crew job that writes and every roll back. The newest five are kept, plus the newest of each of the last 7 days

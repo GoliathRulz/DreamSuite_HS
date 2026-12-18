@@ -8,10 +8,12 @@ base: ab93956821717bfc512509539728a3d8343eef08
 Work on the next release follows Mission Control.
 
 ## What's new
-- No new features recorded yet.
+- Choose Windows or Mac signing guidance when launching a Mission. Open either walkthrough again in Missions.
+
+- Data keeps three encrypted release exports for the selected Mission and mirrors their verification lists.
 
 ## Changes to earlier features
-- No changes recorded yet.
+- Windows publication requires verified publisher signatures and trusted timestamps. Mac signing is a separate rehearsal.
 
 ## How it was validated
 - Validation is pending.
@@ -20,4 +22,4 @@ Work on the next release follows Mission Control.
 - Release checks are pending.
 
 ## Known issues
-- See the 2.0.0 briefing for existing limitations.
+- Live signing requires provider setup. Existing downloads keep their original signatures.

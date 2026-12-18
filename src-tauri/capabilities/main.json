@@ -79,6 +79,7 @@
     "allow-prototype-action",
     "allow-mission-repo-new",
     "allow-mission-repo-page",
+    "allow-signing-site",
     "allow-mission-starter",
     "allow-mission-purpose-set",
     "allow-mission-approve",
