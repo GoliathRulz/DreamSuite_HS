@@ -4,16 +4,31 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
-  "date": "2026-12-17",
+  "date": "2026-12-18",
+  "codename": "Next Mission",
+  "base": "ab93956821717bfc512509539728a3d8343eef08",
+  "sections": {
+   "Summary": "Work on the next release follows Mission Control.",
+   "What's new": "- No new features recorded yet.",
+   "Changes to earlier features": "- No changes recorded yet.",
+   "How it was validated": "- Validation is pending.",
+   "Quality check": "- Release checks are pending.",
+   "Known issues": "- See the 2.0.0 briefing for existing limitations."
+  }
+ },
+ {
+  "file": "v2.0.0.md",
+  "version": "2.0.0",
+  "date": "2026-12-18",
   "codename": "Mission Control",
   "base": "9093de833b484dbb5d1ebddd0393c2f98cc637ed",
   "sections": {
    "Summary": "Review requirements across a team and manage a dedicated PC runner.",
    "What's new": "- Save University progress and collect practice badges on your own Admin.\n- Keep GitLite releases local, restore on a new branch and review prototypes separately in Admin.\n- Prototype on one PC in Solo / Localhost only. Add Admin and runners later.\n- Move protected sections to another display or open a web Admin module in another tab.\n- Compare Common Core with Mission additions, test evidence and technology decisions in Missions.\n- Manage a linked runner with per-device permission and two-factor authentication.\n- Install reviewed developer tools locally or request exact versions for a consenting PC. Review Windows inventory in Admin.\n- Practice governance decisions in two University courses.\n- See local memory trends including WSL. Review data recovery, refresh and memory checks in Rules.\n- Follow the Flight Path logo from the website to your PC and Admin.",
    "Changes to earlier features": "- Enter authentication codes only in DreamSuite. Chat approval has been removed. Linked PCs require Admin approval for remote Mission creation.\n- Team production operations require a current policy. Update Admin and linked clients together.",
-   "How it was validated": "- Exercise the permission boundary, review flow, keyboard paths, runner status and device sync.",
-   "Quality check": "- See the published validation report for the tested release and remaining manual checks.",
-   "Known issues": "- A runner needs power and a live connection. Keep external repository protections in place."
+   "How it was validated": "- Both Tower runs passed all 31 stages, including keyboard checks, 298 Rust tests and a live desktop and Admin pairing.",
+   "Quality check": "- Windows packaging and both update signatures passed. Manual screen reader and remote phone acceptance remain open.",
+   "Known issues": "- Use the corrected Admin download from the website. The initial tag omitted the core rule document from the Docker build stage. The corrected recipe passed all 31 stages including 30 Admin cases.\n- A runner needs power and a live connection. Keep external repository protections in place."
   }
  },
  {

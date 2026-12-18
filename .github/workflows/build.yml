@@ -55,6 +55,8 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$prev" --jq .sha)
           node tools/briefing-pack.mjs --release "$sha"
       - run: npm ci
+      - name: Enforce the Clean Code standard before packaging
+        run: node tools/check-code-docs.mjs
       # Every screen, empty and full, at the default and smallest window sizes, in Microsoft Edge (the engine of the
       # app's WebView2). No installer is built unless it passes.
       - run: node --test tools/test-memory.test.mjs
