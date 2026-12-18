@@ -1,0 +1,74 @@
+[
+  {
+    "id": "ArduinoSA.CLI",
+    "version": "1.6.0",
+    "sha": "fe89bcfbbfe30a9f179cb6fd0fb4a9ebd2fb6d1f57348d8f7c37e8c16c6118b6",
+    "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.msi",
+    "name": "Arduino CLI (C/C++)",
+    "license": "GPL-3.0",
+    "client": false
+  },
+  {
+    "id": "Python.Python.3.15",
+    "version": "3.15.3",
+    "sha": "fe13ff24929b14629d05df373260205465162c847e940ecd00afe7a30b182403",
+    "url": "https://www.python.org/ftp/python/3.15.3/python-3.15.3-amd64.exe",
+    "name": "Python",
+    "license": "PSF-2.0",
+    "client": false
+  },
+  {
+    "id": "OpenJS.NodeJS.LTS",
+    "version": "26.15.1",
+    "sha": "23756b66f3818ec4a8eeb205eb7088c9559b126444cb1f63351bbe9dce78ff82",
+    "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-x64.msi",
+    "name": "JavaScript (Node.js LTS)",
+    "license": "MIT",
+    "client": false
+  },
+  {
+    "id": "GoLang.Go",
+    "version": "1.27.5",
+    "sha": "aa4ca18ae9a33bf7b2ef598cd761df627b8b20f1eca38b9e45ea57e65fd3d164",
+    "url": "https://go.dev/dl/go1.27.5.windows-amd64.msi",
+    "name": "Go",
+    "license": "BSD-3-Clause",
+    "client": false
+  },
+  {
+    "id": "EclipseAdoptium.Temurin.25.JDK",
+    "version": "25.0.5.102",
+    "sha": "26599896b3fba3e3017c2e823a3fbb286a8a7b8a76f7dd05069e1a731f514513",
+    "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1+2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.msi",
+    "name": "Java (Temurin JDK 25 LTS)",
+    "license": "GPL-2.0 with Classpath Exception",
+    "client": false
+  },
+  {
+    "id": "OpenAI.Codex",
+    "version": "0.177.4",
+    "sha": "f981b85130babc82ad8618d4c132639e082574ce2efbe4ce4b941f44e4628f3b",
+    "url": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-pc-windows-msvc.exe.zip",
+    "name": "Codex CLI",
+    "license": "Apache-2.0",
+    "client": true
+  },
+  {
+    "id": "Anthropic.ClaudeCode",
+    "version": "2.1.351",
+    "sha": "75202132ee12f652d018d711092243bbfce75c36b450b3d705ade897f6196f5a",
+    "url": "https://downloads.claude.ai/claude-code-releases/2.1.351/win32-x64/claude.exe",
+    "name": "Claude Code",
+    "license": "Anthropic terms",
+    "client": true
+  },
+  {
+    "id": "Google.AntigravityCLI",
+    "version": "1.5.32",
+    "sha": "bf14c83056131bbb96e0c33ce2596483664cfe94cd3702744f1644f41280902a",
+    "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-x64/cli_windows_x64.exe",
+    "name": "Antigravity CLI",
+    "license": "Google terms",
+    "client": true
+  }
+]

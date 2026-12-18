@@ -665,6 +665,16 @@
     const y = (p) => top + h - (p / 100) * h;
     svg.append(el('line', { class: 'base', x1: left, x2: W, y1: top + h, y2: top + h }));
     const L = v.lines;
+    $('mg-live-lines').textContent =
+      'Resume below ' +
+      L.resume +
+      '%, warn at ' +
+      L.alert +
+      '%, pause at ' +
+      L.pause +
+      '% and stop at ' +
+      L.stop +
+      '%. Change limits in Security.';
     for (const [p, cls] of [
       [L.resume, 'gl gl--good'],
       [L.alert, 'gl gl--warn'],
@@ -702,6 +712,14 @@
       x.textContent = t;
       return x;
     };
+    const groups = v.usage || [];
+    $('mg-usage').replaceChildren(
+      ...(groups.length
+        ? groups.map((g) =>
+            li(g.group + ' / ' + g.mib + ' MiB' + (g.growing ? ' / Sustained growth. Check running work.' : '')),
+          )
+        : [li(v.on ? 'Waiting for the next sample.' : 'Monitoring is off.')]),
+    );
     $('mg-acts').replaceChildren(
       ...(v.actions.length
         ? v.actions.slice(0, 12).map((a) => li(clock(a.at) + ': ' + a.words))
@@ -1053,6 +1071,28 @@
     rsLoad();
   }
   // THE PC RUNNER: its state, and Set up, Start and Stop (runner.rs).
+  $('rp-refresh').onclick = async () => {
+    try {
+      const rows = await invoke('runner_choices');
+      $('rp-target').replaceChildren(
+        new Option('Original kit routing', ''),
+        ...(rows || []).map((r) => new Option(r.name + ' / ' + r.state, r.id)),
+      );
+      $('rp-status').textContent = rows?.length ? 'Select a runner.' : 'No linked runners in this Mission.';
+    } catch (e) {
+      $('rp-status').textContent = String(e);
+    }
+  };
+  $('rp-set').onclick = async () => {
+    const code = $('rp-code').value;
+    $('rp-code').value = '';
+    try {
+      $('rp-status').textContent = await invoke('runner_route', { id: $('rp-target').value, code });
+    } catch (e) {
+      $('rp-status').textContent = String(e);
+    }
+  };
+  // Read the local worker state and supported setup options.
   async function rnLoad() {
     try {
       const i = await invoke('runner_status');

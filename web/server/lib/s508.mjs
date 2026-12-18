@@ -294,5 +294,17 @@ export async function badge(s, a) {
     ? 'The report could not be verified'
     : (await laterFail(row)) || k.canBadge(r, await ticksOf(row.id));
   if (why) throw fail(409, 'No badge: ' + why + '.');
-  return { svg: k.svg(r, n - 1), file: 's508-badge-' + n + '.svg' };
+  return {
+    svg: k.svg(
+      {
+        name: 'Tested application',
+        build: 'Verified build',
+        started: new Date(r.started).toISOString(),
+        runId: r.runId,
+        sha256: r.sha256,
+      },
+      n - 1,
+    ),
+    file: 's508-badge-' + n + '.svg',
+  };
 }

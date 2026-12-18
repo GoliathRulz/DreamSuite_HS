@@ -62,14 +62,23 @@
     $('j-none').hidden = rows.length > 0;
   }
   // Asks for the jobs again and redraws, unless the person is choosing in a filter.
+  let reading = false;
+  // Apply only the latest relevant response to this view.
   async function refresh() {
+    if (document.hidden || reading) return;
+
     if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
+    reading = true;
     try {
-      last = await window.DS_WEB.poll('web_jobs');
+      const next = await window.DS_WEB.poll('web_jobs');
+      if (document.hidden || document.activeElement?.tagName === 'SELECT') return;
+      last = next;
       S.err('');
       draw();
     } catch (x) {
       S.err(String(x));
+    } finally {
+      reading = false;
     }
   }
   $('j-dev').addEventListener('change', draw);
@@ -82,6 +91,7 @@
         return;
       }
       refresh();
+      document.addEventListener('visibilitychange', refresh);
       setInterval(refresh, 10000);
     })
     .catch((x) => S.err(String(x)));

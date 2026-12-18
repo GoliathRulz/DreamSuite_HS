@@ -31,6 +31,31 @@ pub const PAUSE: f64 = 0.90;
 pub const STOP: f64 = 0.95;
 /// Below this share paused jobs carry on, one each reading, and new jobs may start again.
 pub const RESUME: f64 = 0.80;
+/// Store all four percentages together so a decision cannot mix revisions.
+static LIMITS: Mutex<[u8; 4]> = Mutex::new([80, 85, 90, 95]);
+/// Read the currently enforced thresholds atomically.
+pub fn limits() -> [u8; 4] {
+    LIMITS.lock().map(|x| *x).unwrap_or([80, 85, 90, 95])
+}
+/// Accept strictly increasing percentages with room for emergency recovery.
+pub fn valid(v: [u8; 4]) -> bool {
+    v[0] >= 30 && v[3] <= 97 && v.windows(2).all(|w| w[0] < w[1])
+}
+/// Apply a validated local or approved device policy.
+pub fn configure(v: [u8; 4]) {
+    if valid(v) {
+        if let Ok(mut x) = LIMITS.lock() {
+            *x = v;
+        }
+    }
+}
+/// Convert percentages to shares once per decision.
+fn shares() -> [f64; 4] {
+    match limits() {
+        [80, 85, 90, 95] => [RESUME, ALERT, PAUSE, STOP],
+        v => v.map(|x| f64::from(x) / 100.0),
+    }
+}
 /// How often the guard reads memory.
 pub const EVERY: Duration = Duration::from_secs(30);
 /// The runner's file cache is dropped at most this often (seconds).
@@ -97,11 +122,12 @@ pub enum Act {
 
 /// The level a share of memory is at: "ok", "alert", "pause" or "stop".
 pub fn level(share: f64) -> &'static str {
-    if share >= STOP {
+    let [_, alert, pause, stop] = shares();
+    if share >= stop {
         "stop"
-    } else if share >= PAUSE {
+    } else if share >= pause {
         "pause"
-    } else if share >= ALERT {
+    } else if share >= alert {
         "alert"
     } else {
         "ok"
@@ -111,18 +137,19 @@ pub fn level(share: f64) -> &'static str {
 /// Decides what to do at one reading: pure, so every level is tested without a full machine. At most one job is
 /// paused, resumed or ended per reading, so the guard never overreacts to one spike.
 pub fn plan(share: f64, jobs: &[JobView], memo: &Memo, now_s: u64, cache_ok: bool) -> Vec<Act> {
+    let [resume, alert, pause, stop] = shares();
     let mut out = Vec::new();
-    if share >= PAUSE && !memo.held {
+    if share >= pause && !memo.held {
         out.push(Act::Hold);
     }
-    if share < RESUME && memo.held {
+    if share < resume && memo.held {
         out.push(Act::Release);
     }
     let cache_due = memo
         .last_cache_s
         .map(|t| now_s.saturating_sub(t) >= CACHE_EVERY_S)
         .unwrap_or(true);
-    if share >= ALERT && cache_ok && cache_due {
+    if share >= alert && cache_ok && cache_due {
         out.push(Act::DropCache);
     }
     // Lowest rank first; among equals, the newest.
@@ -132,15 +159,15 @@ pub fn plan(share: f64, jobs: &[JobView], memo: &Memo, now_s: u64, cache_ok: boo
             .min_by(|a, b| a.rank.cmp(&b.rank).then(b.started_s.cmp(&a.started_s)))
             .map(|j| j.id)
     };
-    if share >= STOP {
+    if share >= stop {
         if let Some(id) = first(true).or_else(|| first(false)) {
             out.push(Act::End(id));
         }
-    } else if share >= PAUSE {
+    } else if share >= pause {
         if let Some(id) = first(false) {
             out.push(Act::Pause(id));
         }
-    } else if share < RESUME {
+    } else if share < resume {
         // Highest rank first; among equals, the oldest.
         if let Some(id) = jobs
             .iter()
@@ -250,6 +277,7 @@ pub struct View {
     pub level: &'static str,
     pub share: Option<f64>,
     pub lines: Lines,
+    pub usage: Vec<crate::pressure::Usage>,
     pub readings: Vec<Reading>,
     pub actions: Vec<Note>,
     pub jobs: Vec<JobNow>,
@@ -287,6 +315,7 @@ fn now_s() -> u64 {
 pub fn set_on(on: bool) {
     ON.store(on, Ordering::SeqCst);
     if !on {
+        crate::pressure::reset();
         HELD.store(false, Ordering::SeqCst);
         let all: Vec<Arc<Entry>> = JOBS.lock().map(|g| g.clone()).unwrap_or_default();
         for e in all.iter().filter(|e| e.is_paused()) {
@@ -309,9 +338,10 @@ pub fn may_start() -> Result<(), String> {
             .and_then(|g| g.readings.back().map(|r| r.share))
             .map(|s| format!(" ({}%)", (s * 100.0).round()))
             .unwrap_or_default();
+        let recovery = limits()[0];
         return Err(format!(
             "Memory Guard is holding new jobs: this PC's memory is nearly full{at}. It lets jobs start again by itself \
-             once memory is under 80%. Close a program you do not need to speed that up."
+             once memory is under {recovery}%. Close a program you do not need to speed that up."
         ));
     }
     Ok(())
@@ -360,8 +390,12 @@ pub fn read(sys: &mut sysinfo::System) -> Reading {
     let total = sys.total_memory().max(1) as f64;
     let physical = (sys.used_memory() as f64 / total).clamp(0.0, 1.0);
     let commit = os::commit_share();
+    let at = now_s();
+    if is_on() {
+        crate::pressure::sample(sys, at);
+    }
     Reading {
-        at: now_s(),
+        at,
         share: commit.map(|c| c.max(physical)).unwrap_or(physical),
         physical,
         commit,
@@ -370,14 +404,15 @@ pub fn read(sys: &mut sysinfo::System) -> Reading {
 
 /// The words for one act, with the share as a whole percent.
 fn words(act: &Act, share: f64, what: &str) -> String {
+    let recovery = limits()[0];
     let pct = (share * 100.0).round();
     match act {
-        Act::Hold => format!("Memory is at {pct}%: new jobs wait until it is under 80%."),
+        Act::Hold => format!("Memory is at {pct}%: new jobs wait until it is under {recovery}%."),
         Act::Release => format!("Memory is down to {pct}%: new jobs can start again."),
         Act::DropCache => format!("Memory is at {pct}%: cleared the PC runner's file cache to give memory back."),
         Act::Pause(_) => format!(
             "Memory is at {pct}%. Paused {what} so your PC does not run out. It carries on by itself once memory is \
-             under 80%."
+             under {recovery}%."
         ),
         Act::Resume(_) => format!("Memory is down to {pct}%. {} carries on.", capital(what)),
         Act::End(_) => format!(
@@ -484,6 +519,12 @@ pub fn tick(r: Reading, memo: &mut Memo, cache_ok: bool, cache: &dyn Fn() -> boo
     said
 }
 
+/// Read one sample without copying the chart, audit messages and job list on every sync.
+pub fn pressure() -> (bool, bool, Option<f64>) {
+    let share = SEEN.lock().ok().and_then(|g| g.readings.back().map(|r| r.share));
+    (is_on(), HELD.load(Ordering::SeqCst), share)
+}
+
 /// The chart, the action list and the running jobs, for the This machine tab.
 pub fn view() -> View {
     let (readings, actions) = SEEN
@@ -508,18 +549,19 @@ pub fn view() -> View {
                 .collect()
         })
         .unwrap_or_default();
-    let pct = |x: f64| (x * 100.0).round() as u8;
+    let [resume, alert, pause, stop] = limits();
     View {
         on: is_on(),
         held: HELD.load(Ordering::SeqCst),
         level: share.map(level).unwrap_or("ok"),
         share,
         lines: Lines {
-            alert: pct(ALERT),
-            pause: pct(PAUSE),
-            stop: pct(STOP),
-            resume: pct(RESUME),
+            alert,
+            pause,
+            stop,
+            resume,
         },
+        usage: if is_on() { crate::pressure::view() } else { Vec::new() },
         readings,
         actions,
         jobs,
@@ -681,6 +723,12 @@ mod tests {
     }
 
     /// Each line acts as the kit's guard does, one job per reading.
+    #[test]
+    fn guard_percentages_must_be_ordered() {
+        assert!(valid([70, 75, 80, 90]));
+        assert!(!valid([80, 80, 90, 95]));
+        assert!(!valid([80, 85, 90, 100]));
+    }
     #[test]
     fn each_line_does_its_one_step() {
         let jobs = [job(1, 1, false, 100), job(2, 2, false, 50)];

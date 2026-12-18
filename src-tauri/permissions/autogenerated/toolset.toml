@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toolset"
+description = "Enables the toolset command without any pre-configured scope."
+commands.allow = ["toolset"]
+
+[[permission]]
+identifier = "deny-toolset"
+description = "Denies the toolset command without any pre-configured scope."
+commands.deny = ["toolset"]

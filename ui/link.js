@@ -97,6 +97,6 @@
   });
   refresh();
   setInterval(() => {
-    if (!$('link').closest('[hidden]')) refresh();
+    if (!document.hidden && !$('link').closest('[hidden]')) refresh();
   }, 5000);
 })();

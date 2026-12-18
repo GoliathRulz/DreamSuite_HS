@@ -47,7 +47,8 @@ function stat(text, key) {
 }
 
 // The used bytes and limit from cgroup v2, v1 or the machine, with where they came from. `root` is only for tests.
-export function measure(root = '/sys/fs/cgroup') {
+export function measure(root = process.platform === 'linux' ? '/sys/fs/cgroup' : null) {
+  if (!root) return { used: os.totalmem() - os.freemem(), limit: os.totalmem(), source: 'machine' };
   const v2max = cg(root + '/memory.max');
   const v2cur = cg(root + '/memory.current');
   if (v2max && v2cur && v2max !== 'max' && Number(v2max) < NO_LIMIT) {

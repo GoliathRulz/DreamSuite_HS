@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runner-choices"
+description = "Enables the runner_choices command without any pre-configured scope."
+commands.allow = ["runner_choices"]
+
+[[permission]]
+identifier = "deny-runner-choices"
+description = "Denies the runner_choices command without any pre-configured scope."
+commands.deny = ["runner_choices"]

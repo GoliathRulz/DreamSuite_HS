@@ -57,6 +57,9 @@ node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/help-shap
 Run from the repository root with rustup. The project pins Rust 1.99.0 with Clippy and rustfmt.
 Clippy 1.100.1 overflowed its stack on Windows while checking the core crate. Before changing the pin,
 run the full workspace lint with warnings denied and the complete test suite on Windows.
+Every installer build reports toolchain updates and requires the pinned Clippy check across all targets.
+Review stable Rust, rustfmt and Clippy together on every release. Record the versions and the first
+failure if the candidate cannot replace the pin. Never silence a lint or relax tests to take an update.
 
 Web Admin tests need a throwaway Postgres (never a real database):
 
@@ -137,3 +140,28 @@ never skip, weaken or disable a test to get green; never force push `main`; neve
 guaranteed or unbreakable; never put the key tool on the internet; never open the vault or repair anything silently.
 A change that widens what the app can reach needs a threat model row and, if it is the owner's ask that opens a
 hole, a plain warning and a safer way first.
+
+### Memory-aware Tower queue
+
+Run npm test from the root for the platform, or npm run test:tower for platform plus Admin after
+building the native module and setting DREAMSUITE_TEST_DB to an isolated PostgreSQL test cluster.
+The Admin-only queue is npm run test:admin. Never target a customer database. The test fixture resets
+its schema. Read current pressure with npm run test:memory.
+
+One queue owns the local scheduling slot at a time. The console records each stage and reading.
+On Windows it compares physical memory and commit pressure using the active device settings.
+The queue defers starts at the warning line. At the pause line no new stages start until below the
+recovery threshold. It lets the current stage finish safely unless emergency pressure requires stopping
+its own child tree. A failure remains a failure. Fix the problem and restart validation. Do not lower
+the recovery requirement to make the release pass. Other programs and independent CI launchers are
+outside this scheduler.
+
+## Required data and memory evidence
+
+Apply [release core B-1 through B-4](RELEASE-CORE.md) to each release. Run the guarded Tower suite
+on the final revision against disposable PostgreSQL with the matching native core. Any missing suite,
+skipped required case, stale result or unexplained growth blocks publication. Keep baseline, peak,
+post-recovery and repeated-cycle readings in private validation. Windows queue summaries retain numeric
+peaks only. Summed resident bytes count shared pages more than once. Use physical and commit pressure
+for scheduling. Record the before and after observations separately. Confirm an interrupted append,
+an unchanged read, retry after a lost response and an out-of-order screen refresh in the same run.

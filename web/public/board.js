@@ -14,7 +14,11 @@
   const el = S.el;
   const invoke = S.invoke;
   const ORDER = ['dev', 'preprod', 'prod'];
-  let cur = null;
+  let cur = null,
+    epoch = 0,
+    writing = false,
+    polling = false;
+  const drafts = new Map();
   const err = (t) => S.err(t);
   // A small button with words that runs fn.
   function btn(cls, words, fn) {
@@ -25,13 +29,24 @@
   }
   // Runs one change and redraws from the board it returns, or shows its error.
   async function change(cmd, args) {
+    if (writing) {
+      err('A change is still saving. Please try again when it finishes.');
+      return false;
+    }
+    writing = true;
+    const key = ++epoch;
     err('');
     try {
       const v = await invoke(cmd, args);
+      if (key !== epoch) return false;
       if (v && v.items) draw(v);
       else await load();
+      return true;
     } catch (x) {
       err(String(x));
+      return false;
+    } finally {
+      writing = false;
     }
   }
   // Fills a select with [value, words] pairs, keeping value v picked.
@@ -184,6 +199,10 @@
   }
   // Draws one Mission board: summary, columns, done.
   function draw(v) {
+    $('technology-hold').textContent = v.review?.length
+      ? 'Production held for technology review. ' +
+        v.review.map((t) => t.name + ' / ' + t.component + ' / ' + t.state).join('. ')
+      : '';
     $('b-sum').textContent =
       v.mission.name +
       ': ' +
@@ -244,22 +263,47 @@
   }
   // Loads the picked Mission's board.
   async function load(quiet) {
-    if (!cur) return;
+    if (!cur || (quiet && (document.hidden || polling || writing))) return;
+    const key = ++epoch;
+    if (quiet) polling = true;
     try {
-      draw(await (quiet ? window.DS_WEB.poll : invoke)('web_board', { mission: cur }));
+      const v = await (quiet ? window.DS_WEB.poll : invoke)('web_board', { mission: cur });
+      if (
+        key !== epoch ||
+        (quiet &&
+          (document.hidden ||
+            document.querySelector('#main details[open] form') ||
+            $('f-add').contains(document.activeElement)))
+      )
+        return;
+      draw(v);
+      $('b-brief').hidden = false;
     } catch (x) {
-      if (!quiet) err(String(x));
+      if (!quiet && key === epoch) err(String(x));
+    } finally {
+      if (quiet) polling = false;
     }
   }
   $('f-pick').addEventListener('submit', (e) => e.preventDefault());
   $('b-pick').addEventListener('change', () => {
+    drafts.set(cur, [$('a-title').value, $('a-branch').value]);
     cur = $('b-pick').value;
+    $('f-add').reset();
+    [$('a-title').value, $('a-branch').value] = drafts.get(cur) || ['', ''];
+    $('b-brief').hidden = $('b-add').hidden = true;
+    $('b-cols').replaceChildren();
+    $('b-done').replaceChildren();
+    $('b-done-t').textContent = 'Done';
+    $('technology-hold').textContent = '';
+    $('b-sum').textContent = 'Loading Mission...';
     history.replaceState(null, '', '?m=' + encodeURIComponent(cur));
     load();
   });
   $('f-add').addEventListener('submit', async (e) => {
     e.preventDefault();
-    await change('web_work_make', {
+    const title = $('a-title').value,
+      branch = $('a-branch').value;
+    const saved = await change('web_work_make', {
       mission: cur,
       title: $('a-title').value,
       owner: $('a-owner').value,
@@ -267,7 +311,7 @@
       branch: $('a-branch').value,
       stage: $('a-stage').value,
     });
-    if ($('err').hidden) {
+    if (saved && title === $('a-title').value && branch === $('a-branch').value) {
       $('a-title').value = '';
       $('a-branch').value = '';
     }

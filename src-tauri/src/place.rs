@@ -43,10 +43,6 @@ pub struct Settings {
     /// The test email's from and to addresses (keyhand.rs, Send a test email), typed by the user.
     #[serde(default)]
     pub key_mail: Option<(String, String)>,
-    /// Phone approvals (keyhand.rs RELAYABLE): an agent may carry the owner's 2FA Auth Code for one request. Off unless
-    /// the owner turned it on in the app with a code.
-    #[serde(default)]
-    pub relay_ok: bool,
     /// Line status for agents while the screen is locked. Read only. Off unless the owner turned it on in the app with
     /// a code.
     #[serde(default)]
@@ -55,6 +51,9 @@ pub struct Settings {
     /// runner_start, cleared by runner_stop.
     #[serde(default)]
     pub runner_auto: bool,
+    /// Consent for the named Admin and device only.
+    #[serde(default)]
+    pub tools: Option<(String, String, String)>,
     /// An agent's own settings folder when it is not in the usual place, by agent id. Picked in the OS folder window
     /// and checked by agentcfg::check_dir.
     #[serde(default)]
@@ -85,6 +84,12 @@ pub struct Settings {
     /// Memory Guard (memguard.rs): None means on; the owner can turn it off in Security with a 2FA Auth Code.
     #[serde(default)]
     pub mem_guard: Option<bool>,
+    #[serde(default)]
+    pub local_memory: Option<[u8; 4]>,
+    #[serde(default)]
+    pub managed_memory: Option<(String, String, [u8; 4])>,
+    #[serde(default)]
+    pub memory_request: Option<(String, String, String, [u8; 4])>,
 }
 
 /// The optional parts, by id. Only these ids are ever kept.

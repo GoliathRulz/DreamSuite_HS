@@ -33,6 +33,57 @@ pub(crate) fn roster(
     Ok((file, picks))
 }
 
+/// Only owner-selected workers may become defaults for later Missions.
+fn validated_template(saved: &Roster) -> Result<Roster, String> {
+    for (role, worker) in saved {
+        crew::check_pick(role, worker)?;
+    }
+    Ok(saved.clone())
+}
+
+/// Store only local owner preferences outside all project folders.
+fn template_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("default-crew.json"))
+}
+
+/// Validate before creating a folder so a broken file cannot leave a partial project.
+pub(crate) fn default_roster(app: &tauri::AppHandle) -> Result<Roster, String> {
+    match std::fs::read(template_file(app)?) {
+        Ok(b) => validated_template(
+            &serde_json::from_slice(&b).map_err(|_| "Cannot read the default crew. Reset it in Crew.")?,
+        ),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Roster::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Snapshot the current pins and default worker for future Missions only.
+#[tauri::command]
+pub(crate) fn crew_template(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    id: String,
+    reset: bool,
+) -> Result<(), String> {
+    unlocked(&lk)?;
+    let saved = if reset {
+        Roster::new()
+    } else {
+        let dir = mission_dir(&app, &id)?;
+        let card = missions::card_at(&dir).ok_or("Open a Mission first.")?;
+        validated_template(&roster(&app, &dir, &card.crew)?.1)?
+    };
+    std::fs::write(
+        template_file(&app)?,
+        serde_json::to_vec(&saved).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
+}
+
 /// Prefer a live client over an idle one. A configured bridge alone cannot run a CLI job.
 pub(crate) fn connected_workers(app: &tauri::AppHandle, models: &[&str]) -> Vec<&'static str> {
     let lights = agent_lights(app.clone()).ok();
@@ -138,4 +189,19 @@ pub(crate) async fn crew_model_pull(
 pub(crate) async fn ollama_status(lk: tauri::State<'_, LockState>) -> Result<&'static str, String> {
     unlocked(&lk)?;
     Ok(crew::local_state().await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn new_crew_preserves_explicit_choices_and_automates_empty_roles() {
+        let saved = Roster::from([("build".into(), "codex".into())]);
+        let mut next = validated_template(&saved).unwrap();
+        assert_eq!(crew::resolve(&next, "build", &["claudecode"]), ("codex", false));
+        assert_eq!(crew::resolve(&next, "test", &["claudecode"]), ("claudecode", true));
+        next.clear();
+        assert_eq!(saved.len(), 1);
+        assert!(validated_template(&Roster::from([("build".into(), "unknown".into())])).is_err());
+    }
 }

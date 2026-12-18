@@ -13,7 +13,14 @@
   const el = S.el;
   const KIND = { direct: 'Direct', group: 'Group', mission: 'Mission' };
   let open = null; // the open chat's id
-  let shown = new Set(); // message ids drawn in the open chat
+  let generation = 0,
+    revision = 0,
+    reading = false,
+    sending = false,
+    listing = false,
+    again = false;
+  let listKey;
+  const drafts = new Map();
   // A message's time as the person's own clock shows it.
   const when = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // Draws the list of chats, the open one marked.
@@ -52,10 +59,27 @@
   }
   // Asks for the list of chats and redraws it.
   async function refreshList() {
+    if (document.hidden) return;
+    if (listing) {
+      again = true;
+      return;
+    }
+    listing = true;
     try {
-      drawList(await window.DS_WEB.poll('web_chats'));
+      const list = await window.DS_WEB.poll('web_chats');
+      const key = JSON.stringify([open, list]);
+      if (key !== listKey && !document.hidden) {
+        drawList(list);
+        listKey = key;
+      }
     } catch (x) {
       S.err(String(x));
+    } finally {
+      listing = false;
+      if (again) {
+        again = false;
+        refreshList();
+      }
     }
   }
   // Draws one message row: who, when, the words, and Report for someone else's message.
@@ -82,9 +106,11 @@
     yes.type = no.type = 'button';
     yes.addEventListener('click', async () => {
       try {
+        const current = generation;
         await S.invoke('web_chat_report', { id: m.id });
+        if (current !== generation) return;
+        revision++;
         li.remove();
-        shown.delete(m.id);
         S.err('');
         $('c-text').focus();
       } catch (x) {
@@ -107,59 +133,94 @@
     $('c-sub').textContent = 'Messages are deleted for good ' + v.keep_days + ' days after they are sent.';
     $('c-send').hidden = false;
     $('c-leave').hidden = v.kind !== 'group';
-    if (fresh) {
-      $('c-msgs').replaceChildren();
-      shown = new Set();
-    }
-    const ids = new Set(v.messages.map((m) => m.id));
-    for (const li of [...$('c-msgs').children]) if (!ids.has(li.dataset.id)) li.remove();
+    const scroll = $('c-scroll');
+    const follow = fresh || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 24;
+    const host = $('c-msgs');
+    if (fresh) host.replaceChildren();
+    const ids = new Set(v.messages.map((m) => String(m.id)));
+    for (const li of [...host.children]) if (!ids.has(li.dataset.id)) li.remove();
+    let cursor = host.firstElementChild;
     for (const m of v.messages) {
-      if (shown.has(m.id)) continue;
+      if (cursor?.dataset.id === String(m.id)) {
+        cursor = cursor.nextElementSibling;
+        continue;
+      }
       const li = row(m);
       li.dataset.id = m.id;
-      $('c-msgs').append(li);
-      shown.add(m.id);
+      host.insertBefore(li, cursor);
     }
-    if (!v.messages.length && !$('c-msgs').children.length)
-      $('c-sub').textContent = 'No messages in the last 7 days. Say hello.';
-    $('c-scroll').scrollTop = $('c-scroll').scrollHeight;
+    if (!v.messages.length) $('c-sub').textContent = 'No messages in the last 7 days. Say hello.';
+    if (follow) scroll.scrollTop = scroll.scrollHeight;
   }
-  // Opens one chat and keeps it fresh.
+  // Ignore late answers even when a user returns to the same conversation.
   async function pick(id) {
-    open = id;
+    const current = ++generation;
+    if (open) {
+      if ($('c-text').value) drafts.set(open, $('c-text').value);
+      else drafts.delete(open);
+    }
+    open = null;
+    $('c-send').hidden = $('c-leave').hidden = true;
+    $('c-msgs').replaceChildren();
+    $('c-title').textContent = 'Opening chat...';
+    $('c-sub').textContent = '';
+    $('c-text').value = '';
     try {
-      drawChat(await S.invoke('web_chat_open', { chat: id }), true);
+      const v = await S.invoke('web_chat_open', { chat: id });
+      if (current !== generation) return;
+      open = id;
+      $('c-text').value = drafts.get(id) || '';
+      drafts.delete(id);
+      drawChat(v, true);
       S.err('');
       refreshList();
       $('c-text').focus();
     } catch (x) {
-      S.err(String(x));
+      if (current === generation) {
+        $('c-title').textContent = 'Pick a chat';
+        S.err(String(x));
+      }
     }
   }
-  // Reads the open chat again in the background.
+  // Discard snapshots that predate a send, report or chat change.
   async function refreshChat() {
-    if (!open || document.hidden) return;
+    if (!open || document.hidden || reading || sending) return;
+    const current = generation,
+      version = revision;
+    reading = true;
     try {
-      drawChat(await window.DS_WEB.poll('web_chat_open', { chat: open }), false);
+      const v = await window.DS_WEB.poll('web_chat_open', { chat: open });
+      if (current === generation && version === revision && !document.hidden) drawChat(v, false);
     } catch (x) {
-      S.err(String(x));
+      if (current === generation) S.err(String(x));
+    } finally {
+      reading = false;
     }
   }
   $('c-send').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = $('c-text').value;
-    if (!text.trim() || !open) return;
+    if (!text.trim() || !open || sending) return;
+    const current = generation,
+      chat = open;
+    sending = true;
+    revision++;
     try {
-      const m = await S.invoke('web_chat_send', { chat: open, text });
-      $('c-text').value = '';
+      const m = await S.invoke('web_chat_send', { chat, text });
+      if (current !== generation) {
+        if (drafts.get(chat) === text) drafts.delete(chat);
+        return;
+      }
+      if ($('c-text').value === text) $('c-text').value = '';
       const li = row(m);
       li.dataset.id = m.id;
       $('c-msgs').append(li);
-      shown.add(m.id);
       $('c-scroll').scrollTop = $('c-scroll').scrollHeight;
       S.err('');
     } catch (x) {
       S.err(String(x));
+    } finally {
+      sending = false;
     }
   });
   $('c-text').addEventListener('keydown', (e) => {
@@ -170,7 +231,14 @@
   });
   $('c-leave').addEventListener('click', async () => {
     try {
-      await S.invoke('web_chat_leave', { chat: open });
+      const current = generation,
+        chat = open;
+      await S.invoke('web_chat_leave', { chat });
+      drafts.delete(chat);
+      if (current !== generation) return;
+      generation++;
+      $('c-text').value = '';
+      $('c-leave').hidden = true;
       open = null;
       $('c-msgs').replaceChildren();
       $('c-send').hidden = true;
@@ -271,6 +339,12 @@
       refreshList();
       setInterval(refreshList, 10000);
       setInterval(refreshChat, 5000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          refreshList();
+          refreshChat();
+        }
+      });
       if (S.can(w, 'chat_review')) {
         $('c-rep').hidden = false;
         S.invoke('web_chat_reports').then(drawReports, (x) => S.err(String(x)));

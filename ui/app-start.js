@@ -309,6 +309,41 @@
       if (o) o.remove();
       if (window.Tour) window.Tour.walk(current);
     });
+    const move = $('move-private-dialog'),
+      display = $('move-screen'),
+      moveStatus = $('move-status');
+    $('move-private').onclick = async () => {
+      moveStatus.textContent = 'Checking displays...';
+      display.replaceChildren();
+      $('move-go').disabled = true;
+      move.showModal();
+      try {
+        const screens = await invoke('screens_list');
+        display.replaceChildren(
+          ...screens.map(
+            (s) =>
+              new Option(
+                'Screen ' + (s.index + 1) + (s.primary ? ' (main)' : '') + ' / ' + s.width + ' x ' + s.height,
+                String(s.index),
+              ),
+          ),
+        );
+        $('move-go').disabled = screens.length < 2;
+        moveStatus.textContent = screens.length < 2 ? 'Connect a second display, then reopen this picker.' : '';
+      } catch (err) {
+        moveStatus.textContent = String(err);
+      }
+    };
+    $('move-cancel').onclick = () => move.close();
+    $('move-go').onclick = async () => {
+      if (display.selectedIndex < 0) return;
+      try {
+        await invoke('main_place', { screen: Number(display.value) });
+        move.close();
+      } catch (err) {
+        moveStatus.textContent = String(err);
+      }
+    };
     $('pop-out').addEventListener('click', () => {
       $('pop-err').hidden = true;
       invoke('popout_open', { view: current }).catch((err) => {
@@ -350,16 +385,10 @@
       $('ka-more').textContent = asks.length > 1 ? asks.length - 1 + ' more waiting.' : '';
       $('ka-err').hidden = true;
       $('ka-code').value = '';
-      // A phone approval: the code comes through the agent, so this card can only refuse it.
-      const relay = !!kaNow.relay;
-      $('ka-relay').hidden = !relay;
-      $('ka-code-row').hidden = relay;
-      $('ka-code').required = !relay;
-      ka.querySelector('.keyask__go .go').hidden = relay;
-      if (relay) $('ka-session-row').hidden = true;
+      $('ka-code').required = true;
       if (ka.hidden && window.Narrate) window.Narrate.alert(window.Narrate.LINES.keyAsk, { shown: true });
       ka.hidden = false;
-      if (!relay) $('ka-code').focus();
+      $('ka-code').focus();
     }
     // Answers the shown key ask yes or no, with a code where needed.
     async function kaAnswer(yes) {

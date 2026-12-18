@@ -304,6 +304,15 @@ pub(crate) fn setup_fix_open(app: tauri::AppHandle, which: String) -> Result<(),
     use tauri_plugin_opener::OpenerExt;
     // Fixed pages only: the page names one by id, never sends an address.
     let url = match which.as_str() {
+        "claude"=>"https://claude.com/download",
+        "claudecode"=>"https://code.claude.com/docs/en/setup",
+        "codex"=>"https://developers.openai.com/codex/cli/",
+        "gemini-migration" => "https://antigravity.google/docs/cli/gcli-migration/",
+        "gemini"=>"https://geminicli.com/docs/get-started/installation/",
+        "antigravity"=>"https://antigravity.google/docs/getting-started/",
+        "lmstudio"=>"https://lmstudio.ai/download",
+        "ollama"=>"https://ollama.com/download/windows",
+        "node-lts"=>"https://nodejs.org/en/download",
         "git" => "https://git-scm.com/downloads/win",
         // Pre-filled per GitHub's docs (Managing your personal access tokens): name, description and the three
         // repository permissions the first push needs; the owner still picks the repository and presses Generate.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mission-intake"
+description = "Enables the mission_intake command without any pre-configured scope."
+commands.allow = ["mission_intake"]
+
+[[permission]]
+identifier = "deny-mission-intake"
+description = "Denies the mission_intake command without any pre-configured scope."
+commands.deny = ["mission_intake"]

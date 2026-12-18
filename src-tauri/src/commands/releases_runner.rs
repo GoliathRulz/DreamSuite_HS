@@ -836,6 +836,7 @@ pub(crate) async fn runner_setup_steps(app: &tauri::AppHandle) -> Result<String,
         return Err(format!("GitHub answered {st} setting HARNESS_RUNNER: your GITHUB_TOKEN needs Variables (write). To fix it: on github.com make a short-lived fine-grained token for only {o}/{r} with Contents, Pull requests, Workflows, Administration and Variables each Read and write, save it in Security, Add a key, GITHUB_TOKEN (it replaces the old one), then press Set it up again. Administration and Variables are used only by this setup: afterwards put your everyday key (no Administration) back and delete the short-lived one on GitHub."));
     }
     runner_keep(app)?;
+    commands::remote_runner::remember(app, &o, &r);
     Ok(format!("The runner is set up for {o}/{r} and taking jobs."))
 }
 
@@ -858,22 +859,14 @@ pub(crate) fn runner_keep(_app: &tauri::AppHandle) -> Result<(), String> {
 pub(crate) async fn runner_start(app: tauri::AppHandle, lk: tauri::State<'_, LockState>) -> Result<(), String> {
     unlocked(&lk)?;
     disk_floor(&app)?;
-    runner_private(&app).await?;
+    let (o, r) = runner_private(&app).await?;
     runner_keep(&app)?;
+    commands::remote_runner::remember(&app, &o, &r);
     runner_remember(&app, true);
     Ok(())
 }
 
-/// Remembers whether the owner left the runner on, so a start at sign-in can start it again.
-pub(crate) fn runner_remember(app: &tauri::AppHandle, on: bool) {
-    if let Ok(f) = settings_file(app) {
-        let mut s = place::read(&f);
-        if s.runner_auto != on {
-            s.runner_auto = on;
-            let _ = place::write(&f, &s);
-        }
-    }
-}
+pub(crate) use super::remote_runner::runner_remember;
 
 /// AUTO START: whether the app starts when the user signs in to the computer (the plugin writes the Windows Run key)
 /// and whether the runner comes back with it. No argument; read only.

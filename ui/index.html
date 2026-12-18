@@ -32,13 +32,17 @@
   <script src="badges.js" defer></script>
   <script src="views.js" defer></script>
   <script src="narrate.js" defer></script>
+  <script src="solo.js" defer></script>
+  <script src="gitlite.js" defer></script>
   <script src="app.js" defer></script>
   <script src="app-rules.js" defer></script>
   <script src="app-line.js" defer></script>
   <script src="app-vault.js" defer></script>
+  <script src="toolsets.js" defer></script>
   <script src="app-machine.js" defer></script>
   <script src="app-studio.js" defer></script>
   <script src="app-access.js" defer></script>
+  <script src="client-installs.js" defer></script>
   <script src="app-security.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
@@ -171,6 +175,7 @@
           <p id="view-blurb"></p>
         </div>
         <button type="button" class="banner__pop banner__show" id="show-me" hidden title="Samantha walks you through this screen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>Show me</button>
+        <button type="button" class="banner__pop" id="move-private" hidden>Move to screen</button>
         <button type="button" class="banner__pop" id="pop-out" hidden title="Open this section in a window of its own, to place on any screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pop out</button>
       </div>
       <div class="popbar" id="popbar" hidden>
@@ -281,6 +286,17 @@
         <!-- The demo any time. -->
         <div class="next-act"><p class="next-act__t"><strong>See it first?</strong> Samantha's demo walks every screen with pretend data, so nothing here changes. Setup is still waiting when it ends.</p><button type="button" class="ghost" id="setup-demo">Play the demo</button></div>
         <!-- Rust and Cargo, one tap. -->
+        <details class="card form" id="dev-tools">
+          <summary>Developer tools / Arduino, Python, JavaScript, Go and Java</summary>
+          <p>Choose only what you need. Windows Package Manager installs or updates the selected versions. Installing accepts the package terms and can affect other projects. Rust has a separate installer below.</p>
+          <p role="status" id="dev-message"></p>
+          <fieldset><legend>Open-source toolchains</legend><div id="dev-list" class="form"></div></fieldset>
+          <label>2FA Auth Code<input type="password" autocomplete="one-time-code" inputmode="numeric" maxlength="6" id="dev-code"></label>
+          <div class="row"><button type="button" class="go" id="dev-install">Install or update selected</button><button type="button" class="ghost" id="dev-refresh">Check versions</button></div>
+          <p class="hint">Remote management shares versions of the listed tools, Codex CLI, Claude Code and Antigravity CLI with your Admin. A manager can install these packages with 2FA while this PC is linked and unlocked. The AI clients have separate licenses.</p>
+          <p id="dev-consent"></p>
+          <button type="button" class="ghost" hidden id="dev-toggle">Allow remote management</button>
+        </details>
         <div class="next-act"><p class="next-act__t"><strong>Building in Rust?</strong> One tap installs Rust and Cargo with the official installer the app carries, with a progress bar. Optional.</p><button type="button" class="ghost" id="setup-rust">Install Rust and Cargo</button></div>
         <!-- One next action, picked from where setup stands (built 2026-12-13). -->
         <div class="next-act" id="setup-next" hidden><p class="next-act__t" id="setup-next-t"></p><button type="button" class="go" id="setup-next-b"></button></div>
@@ -331,6 +347,15 @@
         </section>
         <h3 class="steps-h">The steps</h3>
         <ul class="steps" id="steps"></ul>
+        <div id="solo-panel" class="card" hidden>
+          <h3>Solo / Localhost only</h3>
+          <p>Build, check and preview on this PC. No hosted Admin or GitHub account required. Cloud AI and external tools may still connect or charge you.</p>
+          <button type="button" id="solo-mission">Open Missions and preview</button>
+          <details><summary>Add a server and runners later</summary>
+            <p>Keep this folder and its work. Set up Admin, pair this PC with 2FA and link a repository. Choose approved hosting and runners for this Mission. Nothing is deployed by this button.</p>
+            <button type="button" id="solo-upgrade">Open Admin setup</button>
+          </details>
+        </div>
         <p class="hint" id="setup-note">Setup shows a tick in the side menu once every step is done.</p>
         <!-- How it runs on this computer (Node.js encouraged). Everything binds 127.0.0.1. -->
         <form class="local" id="local" aria-labelledby="local-h">
@@ -430,7 +455,7 @@
         <p class="hint" id="mg-say">Memory Guard reads this PC's memory every 30 seconds and pauses or ends DreamSuite's own jobs before memory runs out. It never touches your other programs.</p>
         <figure class="chart">
           <figcaption class="chart__head"><strong>Memory in use, last 2 hours</strong><span id="mg-now"></span></figcaption>
-          <svg id="mg-chart" viewBox="0 0 400 150" role="img" aria-labelledby="mg-t"><title id="mg-t">Memory in use over the last 2 hours, one reading every 30 seconds, with Memory Guard's lines at 80, 85, 90 and 95 percent</title></svg>
+          <svg id="mg-chart" viewBox="0 0 400 150" role="img" aria-labelledby="mg-t"><title id="mg-t">Memory in use over the last 2 hours, one reading every 30 seconds, with the current Memory Guard thresholds</title></svg>
           <span class="legend mg__legend"><span class="key key--mem"></span>Memory in use <span class="key key--line"></span>Memory Guard's lines</span>
         </figure>
         <div class="mg__lists">
@@ -440,7 +465,11 @@
         <details class="mg__table"><summary>The last readings as a table</summary>
           <table><thead><tr><th scope="col">Time</th><th scope="col">Memory in use</th><th scope="col">Physical</th><th scope="col">Commit charge</th></tr></thead><tbody id="mg-rows"></tbody></table>
         </details>
-        <p class="hint">The lines: at 85% it clears the PC runner's file cache; at 90% it pauses one job at a time and holds new ones; at 95% it ends one; under 80% paused jobs carry on by themselves. Turn it on or off in Security.</p>
+        <details><summary>What is using memory?</summary>
+          <p class="hint">Local estimates every 30 seconds. Shared memory can count twice. WSL includes file cache. Growth over five minutes is a reason to check your workload. DreamSuite never stops other applications.</p>
+          <ul id="mg-usage"></ul>
+        </details>
+        <p class="hint" id="mg-live-lines">Default lines: at 85% it clears the PC runner's file cache; at 90% it pauses one job at a time and holds new ones; at 95% it ends one; under 80% paused jobs carry on by themselves. Turn it on or off in Security.</p>
       </section>
       <h3>Each processor core</h3>
       <ol class="cores" id="pc-cores"></ol>
@@ -502,9 +531,17 @@
           </div>
           <form class="keys-mail form" id="sec-mg">
             <p class="tl">In short: Memory Guard pauses or ends DreamSuite's own jobs before this PC runs out of memory. It is on unless you turn it off.</p>
-            <label>2FA Auth Code (only to turn it off)<input id="mg-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <label>2FA Auth Code for changes<input id="mg-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
             <label class="switch"><input type="checkbox" role="switch" id="mg-on" checked> Memory Guard</label>
-            <span class="sub" id="mg-set-say" aria-live="polite"></span>
+            <details><summary>Memory limits for this PC</summary>
+<p>These apply to every Mission on this device. Enter increasing percentages from 30 to 97. Paired devices send changes to Admin. Teams need an independent approval. Keep this app unlocked until it syncs.</p>
+<fieldset><legend>Memory in use (%)</legend>
+<label>Resume below<input type="number" id="mem-resume" min="30" max="97" value="80"></label>
+<label>Warn<input type="number" id="mem-alert" min="30" max="97" value="85"></label>
+<label>Pause<input type="number" id="mem-pause" min="30" max="97" value="90"></label>
+<label>Stop<input type="number" id="mem-stop" min="30" max="97" value="95"></label>
+<button type="button" id="mem-save">Apply or request limits</button></fieldset></details>
+<span class="sub" id="mg-set-say" aria-live="polite"></span>
           </form>
           <p class="tl">In short: scans run by themselves every 6 hours and never change your files.</p>
           <p class="hint">The app scans by itself two minutes after it starts and every 6 hours. Nothing in a scan changes your files. With Patch itself on, a signed Amazing3D or rules update installs by itself (one you put off with Later stays put off), and a signed update of the app installs when the app is locked or at its next start, so it never closes under your hands.</p>
@@ -555,14 +592,7 @@
             <button type="button" class="ghost" id="access-scan">Scan now</button>
             <ul id="access-results"></ul>
           </details>
-          <h3 class="sec-rb__h">Phone approvals</h3>
-          <form class="keys-mail form" id="sec-relay">
-            <p class="tl">In short: away from this computer, approve an agent's push, pull request or run report by giving it your 2FA Auth Code for that one request.</p>
-            <p class="hint">The agent shows DreamSuite's request line (its number, what it does, the branch). Read it, then type "approve &lt;number&gt; with &lt;code&gt;" in the agent's chat. The code works once, for that request only, within 5 minutes, and only if the mission and branch are still the same. Where the agent shows cards, the request appears on a card first, and Decline there refuses it. Deploys and emails are never approved this way: they wait for you here. Three wrong codes pause the agent. Only ever type a code for a request line you just read.</p>
-            <label>2FA Auth Code<input id="relay-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
-            <label class="switch"><input type="checkbox" role="switch" id="relay-on"> Allow approvals relayed through an agent</label>
-            <span class="sub" id="relay-say" aria-live="polite"></span>
-          </form>
+          <p>Approve requests only inside DreamSuite. Never put an authentication code into chat.</p>
           <h3 class="sec-rb__h">Line status while locked</h3>
           <form class="keys-mail form" id="sec-line">
             <p class="tl">In short: away from this computer, ask your agent "how is the line?" and it reads the runs, even while the screen is locked.</p>
@@ -980,6 +1010,31 @@
             <p class="hint">Only agents that run on this computer can use the keys tool. For Claude, that means Claude Code: the Code tab of the Claude desktop app set to Local, Claude Code in a terminal, or a Claude project thread started with Work locally. A regular Claude chat or Cowork runs on Anthropic's servers (on Pro, Max and Ultra plans since October 2026), so it cannot reach DreamSuite here, and neither can claude.ai in a browser or the phone app. You can also push work yourself on Missions (Push this branch).</p>
             <p class="hint">Your agent starts this app's command as an MCP server named dreamsuite-keys. That small copy of the app only passes its requests to this window. Connect each agent below with one press; for Claude Code, or to do it by hand, <strong>How to connect by hand</strong> shows every step. If the vault is closed, the vault box opens right here. If an agent keeps its settings somewhere else (another drive, or a moved settings folder), press <strong>Choose folder</strong> and pick the folder that holds its settings file; the app checks it is that agent's before it writes anything. The agent must read its settings from that folder too.</p>
             <p><code class="keys-cmd" id="sec-keys-cmd"></code></p>
+            <details id="client-guide" class="card form">
+              <summary>Install Claude Code, Codex CLI, Antigravity or legacy Gemini CLI</summary>
+              <label>Choose a client<select id="client-choice"></select></label>
+              <div class="row"><button type="button" id="client-site" class="ghost">Official site</button><button type="button" id="client-node" class="ghost" hidden>Node.js LTS download</button></div>
+              <div id="client-google" hidden>
+                <p>For new Gemini work choose Antigravity CLI. Keep your current Gemini CLI connected until Antigravity passes Prove it. Recheck Crew and permissions before disconnecting your old client.</p>
+                <div class="row">
+                  <button type="button" class="ghost" id="client-migrate">Switch setup to Antigravity CLI</button>
+                  <button type="button" class="ghost" id="client-migration-site">Google migration guide</button>
+                </div>
+              </div>
+              <p id="client-source" class="hint"></p>
+              <div class="row" id="client-auth">
+                <label>Installation 2FA Auth Code<input type="password" id="client-code" maxlength="6" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}"></label>
+                <button type="button" class="go" id="client-install">Install</button>
+              </div>
+              <p role="status" tabindex="-1" id="client-progress"></p>
+              <h4>After installation</h4>
+              <p id="client-after"></p>
+              <ol id="client-connect">
+                <li>Return here after the first sign-in. If the settings folder is missing, reopen DreamSuite or choose the folder.</li>
+                <li>Enter a fresh code below and select Connect on the matching row. If already connected, leave it connected.</li>
+                <li>Restart that client. Test connection checks setup. Use Prove it in the local session to verify the agent. Then open Crew to assign supported workers.</li>
+              </ol>
+            </details>
             <div class="agents__go form">
               <label>2FA Auth Code (for Connect, Disconnect, Reconnect and Choose folder)<input id="ag-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
               <button type="button" class="ghost" id="sec-keys-how">How to connect by hand</button>
@@ -1031,13 +1086,13 @@
         </div>
         <section class="card tech__intro" aria-labelledby="dt-sf-h">
           <div class="launch__head"><h3 id="dt-sf-h">Backup safety</h3><span class="launch__n" id="dt-sf-n"></span></div>
-          <p class="hint"><strong class="tl">In short: keep a sealed copy on another drive, print the backup key once, and the app test-restores the newest backup every week.</strong> If the workspace's drive fails, the copy has your backups. If the vault is ever lost, the key on the sheet still opens them.</p>
+          <p class="hint"><strong class="tl">In short: keep a sealed copy on another drive, store a handwritten backup key securely, and the app test-restores the newest backup every week.</strong> If the workspace's drive fails, the copy has your backups. If the vault is ever lost, the key on the sheet still opens them.</p>
           <ul class="tech__reqs">
             <li class="tech__req"><div class="tech__head"><strong>Copy on another drive</strong><span class="tech__area" id="dt-sf-mirror"></span></div>
               <p class="hint" id="dt-sf-mirror-note"></p></li>
             <li class="tech__req"><div class="tech__head"><strong>Weekly test restore</strong><span class="tech__area" id="dt-sf-weekly"></span></div></li>
             <li class="tech__req"><div class="tech__head"><strong>Recovery sheet</strong><span class="tech__area" id="dt-sf-sheet-at"></span></div>
-              <p class="hint">Show the backup key once, then print it or write it down and keep it away from this PC (a drawer, a safe). Anyone with the sheet and a copy of your backups can open them, so never photograph it, save it in a file or paste it in a chat.</p>
+              <p class="hint">Show the backup key once, then write it down and keep it away from this PC (a drawer, a safe). Anyone with the sheet and a copy of your backups can open them, so never photograph it, save it in a file or paste it in a chat.</p>
               <pre class="dt__key" id="dt-sf-key" hidden></pre></li>
           </ul>
           <div class="row tech__acts">
@@ -1045,7 +1100,7 @@
             <button type="button" class="ghost" id="dt-sf-pick">Pick the copy folder</button>
             <button type="button" class="ghost" id="dt-sf-off">Stop the copy</button>
             <button type="button" class="ghost" id="dt-sf-show">Show the backup key</button>
-            <button type="button" class="ghost" id="dt-sf-print" hidden>Print the sheet</button>
+            <p>Protected view. No screenshots, recording or sharing. Ask management about disclosure.</p>
           </div>
           <details class="dt__typed"><summary>Lost the vault? Restore with the recovery sheet</summary>
             <p class="hint">Pick a backup, type the key from the sheet (dashes and spaces do not matter) and restore. Like every restore it goes into quarantine/restored/ and never over the Mission.</p>
@@ -1165,6 +1220,31 @@
             <p class="hint">Close any editor, terminal or run that has the project open first. The Admin Console must be stopped.</p>
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
+          <section class="card" id="gl-card" aria-labelledby="gl-title" hidden>
+            <h3 id="gl-title">GitLite / local releases</h3>
+            <p id="gl-kind"></p>
+            <details id="gl-detail">
+              <summary>Local checkpoints, checks and rollback</summary>
+              <p>Review files, save a checkpoint and approve its localhost preview under Interface preview. Run checks to record a local release. This never pushes to GitHub or deploys. Project tests and third-party tools can still use the network.</p>
+              <button type="button" id="gl-refresh">Refresh file list and releases</button>
+              <div id="gl-controls" hidden>
+                <p id="gl-step"></p><pre id="gl-files" tabindex="0"></pre>
+                <label>Fresh 2FA code for the next action <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" id="gl-code"></label>
+                <button type="button" id="gl-main" class="go"></button>
+                <div id="gl-history" hidden>
+                  <label>Local releases <select id="gl-pick"></select></label>
+                  <button type="button" id="gl-restore">Restore on a new branch</button>
+                </div>
+                <div id="gl-conversion" hidden>
+                  <label>Awareness description <input id="gl-description" maxlength="140"></label>
+                  <button type="button" id="gl-describe">Save description and restart review</button>
+                  <p>Convert only after a local release. Team prototypes need architecture review and approval by another manager. After conversion, request hosting and technology approvals separately.</p>
+                  <button type="button" id="gl-promote"></button>
+                </div>
+              </div>
+              <p role="status" id="gl-status"></p>
+            </details>
+          </section>
           <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
             <img src="bot/wave.webp" alt="" width="62" height="62"><h3 id="mi-next-title"></h3>
             <p id="mi-resume" class="hint" role="status" hidden></p>
@@ -1292,7 +1372,36 @@
             <p class="hint dock__kind" id="mi-new-kind-hint">Your own project. The AI fills in the start-up docs with you before any code.</p>
             <label class="dock__f"><span>Name</span><input id="mi-new-name" maxlength="60" required placeholder="Notes API"></label>
             <label class="dock__f"><span>For</span><input id="mi-new-purpose" maxlength="200" placeholder="A small web API"></label>
+            <label class="dock__kind" id="mi-solo-choice" hidden><input type="checkbox" id="mi-solo"> Solo / Localhost only. No Admin or GitHub needed.</label>
+            <label class="dock__kind"><input type="checkbox" id="mi-prototype"> Prototype / non-production. Try an idea with GitLite on this PC.</label>
+            <div id="mi-lite-details" hidden>
+              <label>Short description for Admin (optional)<input id="mi-awareness" maxlength="140" placeholder="Trying puzzle controls"></label>
+              <p>On a paired PC the awareness board shows a prototype number, status, update time and this description. Leave out names, customer details, secrets and links.</p>
+              <p role="status" id="mi-awareness-preview"></p>
+            </div>
             <label class="dock__f"><span>GitHub</span><input id="mi-new-repo" maxlength="200" placeholder="owner/name"></label>
+            <fieldset id="mi-hosting" class="dock__kind"><legend>Server plan</legend>
+<label>DEV/TEST <select id="mi-devHost"><option value="local">Local only / decide later</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
+<label>PROD <select id="mi-prodHost"><option value="local">Local only / decide later</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
+<details><summary>Set up hosting securely</summary>
+<p>Start on localhost. For teams, get each environment approved in Admin, Missions, Technology review before creating resources. A paired team PC submits these choices when the project name, repository and assignments match Admin. No charges or credentials.</p>
+<ol><li>Set an individual account passcode and enable MFA at your host. Set a separate DreamSuite screen passcode and vault passphrase. Keep recovery codes offline.</li>
+<li><strong>AWS</strong> Create separate Elastic Beanstalk environments. Require HTTPS, encrypted storage and an environment-specific IAM role. Connect GitHub Actions with OIDC and store application secrets in Secrets Manager.</li>
+<li><strong>Azure</strong> Create separate App Service apps. Enable HTTPS Only and managed identities. Give each identity access only to its own Key Vault secrets. Use GitHub OIDC for deployment.</li>
+<li><strong>Render</strong> Create separate web services with automatic deployment off. Set private environment variables, verify HTTPS and save only the approved production deploy hook in the Mission vault as RENDER_DEPLOY_HOOK.</li>
+<li>Test with sample data first. Verify health, permissions, backups and rollback before production. See Help for the release workflow and key setup.</li></ol></details></fieldset>
+            <details class="dock__kind"><summary>Audience, testing and Mission rules</summary>
+              <p>Use teams or organizations. Leave unknowns blank for follow-up. Enter “Not applicable” when appropriate. No passwords or personal contact details. The plan stays in this PC’s vault.</p>
+              <label>Audience<select id="mi-stage"><option>undecided</option><option>internal prototype</option><option>internal project</option><option>customer project</option></select></label>
+              <label>Client commissioning the work<input id="mi-client" maxlength="100"></label>
+              <label>End customer or audience<input id="mi-customer" maxlength="100"></label>
+              <label>User acceptance testers (UAT)<input id="mi-uat" maxlength="150"></label>
+              <label>Requirements and acceptance criteria<input id="mi-requirements" maxlength="600"></label>
+              <label>Proposed technologies<input id="mi-stack" maxlength="160"></label>
+              <label>Checks to run<input id="mi-checks" maxlength="400"></label>
+              <label>Proposed Mission rules for review<input id="mi-rules" maxlength="600"></label>
+            </details>
+            <label class="dock__f">2FA Auth Code<input type="password" id="mi-create-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
             <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
             <button type="button" class="ghost" id="mi-bi-open">Bring in a project you already have</button>
           </form>
@@ -1351,6 +1460,11 @@
         <div class="card comms crew" role="tabpanel" id="mi-p-crew" aria-labelledby="mi-t-crew" tabindex="0" hidden>
           <div class="launch__head"><h3>Crew</h3><label class="crew__mode switch"><input type="checkbox" id="crew-code" role="switch"> Code mode</label><button type="button" class="ghost ct-train" data-train="m-crew">Train with Samantha</button></div>
           <p class="tl">Choose a default AI once. Pin a specialist only when you want a different choice. Start with the Captain on a Team board item.</p>
+          <details><summary>Default crew for new Missions on this PC</summary>
+            <p>Save the default AI and pinned roles from this Mission. Open roles stay automatic. Existing Missions keep their choices.</p>
+            <button type="button" id="crew-save-template">Use these choices for new Missions</button>
+            <button type="button" id="crew-reset-template">Auto-assign new Missions</button>
+          </details>
           <label>Mission default AI <select id="crew-default"></select></label>
           <p id="crew-count" class="hint"></p>
           <p id="crew-ollama" class="hint" role="status"></p>
@@ -1372,6 +1486,7 @@
           <p class="hint" id="crew-spend-note"></p>
           <h4>Last jobs</h4>
           <ol class="crew__jobs" id="crew-jobs"></ol>
+          <details id="crew-intake"><summary>Private Mission plan and follow-up</summary><dl id="crew-plan"></dl></details>
           <p class="hint" role="status" id="crew-msg"></p>
         </div>
         <div class="card comms" role="tabpanel" id="mi-p-carriers" aria-labelledby="mi-t-carriers" tabindex="0" hidden>
@@ -1495,6 +1610,14 @@
             <p class="error" id="sp-err" role="alert" hidden></p>
           </div>
           <div class="card form" id="rn-card">
+            <details><summary>Use a linked Runner Pack for this Mission</summary>
+              <p>In Admin, add your PC and the runner to the same private Mission. Refresh here, choose the runner and review the local workflow before committing.</p>
+              <button type="button" id="rp-refresh" class="ghost">Refresh linked runners</button>
+              <label>Runner<select id="rp-target"><option value="">Original kit routing</option></select></label>
+              <label>2FA Auth Code<input id="rp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+              <button type="button" id="rp-set" class="ghost">Apply to local workflow</button>
+              <p id="rp-status" role="status"></p>
+            </details>
             <h3>Your PC as the gate's runner</h3>
             <p class="tl">In short: the Mission's gate runs on this PC for free instead of GitHub's paid machines. Private repositories only.</p>
             <p class="hint">The app makes a Linux runner in a WSL distro of its own (DreamSuite-CI, in your workspace's runner folder). It checks Canonical's Ubuntu image and GitHub's runner app against their published fingerprints, and gives GitHub's one-hour registration token to the setup only through its input. Setting it up needs a short-lived GitHub key with Administration and Variables (write) on the repository; the app shows you how when you press Set up, and once it is done you take those permissions away again. A public repository is refused: anyone could open a pull request that runs on your machine.</p>
@@ -2081,7 +2204,6 @@
       <h2 id="ka-h">An agent asks to use a key</h2>
       <p><strong id="ka-agent"></strong> asks to <strong id="ka-title"></strong><span id="ka-key-row">, with your <code id="ka-key"></code> key</span>.</p>
       <p class="hint" id="ka-what"></p>
-      <p class="warn-line" id="ka-relay" hidden>This request waits for your 2FA Auth Code typed in the agent's chat (a phone approval). You can only refuse it here.</p>
       <label id="ka-code-row">2FA Auth Code<input id="ka-code" placeholder="123456" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
       <label class="keyask__session" id="ka-session-row"><input type="checkbox" id="ka-session"> Allow this agent to repeat only this action across eligible Missions for 30 minutes without another code</label>
       <div class="keyask__go"><button type="submit" class="go">Allow once</button><button type="button" class="ghost" id="ka-no">Refuse</button></div>
@@ -2109,5 +2231,13 @@
       </form>
     </div>
   </div>
+  <dialog id="move-private-dialog" class="about" aria-labelledby="move-title">
+    <h2 id="move-title">Move this window</h2>
+    <p>Choose a private screen. Setup, Admin, vault and settings stay in one protected window. You can keep other modules open on another screen.</p>
+    <label>Display<select id="move-screen"></select></label>
+    <p id="move-status" role="status"></p>
+    <button type="button" class="go" id="move-go">Move window</button>
+    <button type="button" class="ghost" id="move-cancel">Cancel</button>
+  </dialog>
 </body>
 </html>

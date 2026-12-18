@@ -1,4 +1,4 @@
-//! Agent key handoff and phone approvals, agent connections and their test, uninstall, the weather card, how a Mission
+//! Agent key handoff and approvals, agent connections and their test, uninstall, the weather card, how a Mission
 //! runs locally, Home's summary, Studio 2's device review, logic map and play tester, drive space, machine health and
 //! rolling an update back.
 //! Flow: the window calls a command; key asks and answers go through keyhand.rs with the vault open, agent setups
@@ -38,29 +38,6 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
     }
     let agent = keyhand::agent_name(&q.agent);
     let gate = app.state::<KeyGate>().inner().clone();
-    // A request declined on the agent's card: refused at once, counted like a refusal at the computer.
-    if q.op == "decline" {
-        let Ok(mut g) = gate.lock() else {
-            return no("the key gate is unavailable".into());
-        };
-        return match g.take_relay(q.id, &agent) {
-            Ok(ask) => {
-                g.refused(&agent);
-                drop(g);
-                key_log(app, &agent, &ask.action, "refused", "declined on the agent's card");
-                use tauri::Emitter;
-                let _ = app.emit("key-ask", 0);
-                keyhand::Reply {
-                    ok: true,
-                    text: "It is refused; nothing ran.".into(),
-                }
-            }
-            Err(e) => no(e),
-        };
-    }
-    if q.op == "relay" {
-        return key_relay(app, &agent, q.id, &q.code);
-    }
     // CONNECTION LIGHTS: an AI asking from another Mission's folder, or not on the boarded Mission's list, stops here.
     if matches!(q.op.as_str(), "run" | "mission" | "data") {
         if let Some(why) = link_stop(app, &q) {
@@ -115,45 +92,6 @@ pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::R
         Ok(c) => c,
         Err(e) => return refuse(&e),
     };
-    // PHONE APPROVALS: when the owner allows them, a relayable action answers at once with a request number; the agent
-    // comes back with the owner's code for it (key_relay). The computer can still refuse it.
-    let relay = place::read(&settings_file(app).unwrap_or_default()).relay_ok && keyhand::RELAYABLE.contains(&a.id);
-    if relay {
-        let branch = keyhand::current_branch(&ctx).unwrap_or_else(|_| "(no branch)".into());
-        let mission = ctx
-            .project
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let scope = format!("{}|{branch}", ctx.project.display());
-        let id = {
-            let Ok(mut g) = gate.lock() else {
-                return no("the key gate is unavailable".into());
-            };
-            if g.paused.contains(&agent) {
-                drop(g);
-                return refuse("this agent is paused after three refusals; resume it in Security, Agent keys");
-            }
-            g.open_relay(&agent, a, &scope)
-        };
-        key_log(
-            app,
-            &agent,
-            a.id,
-            "waiting",
-            &format!("request {id}, for a code relayed through the agent"),
-        );
-        use tauri::Emitter;
-        let _ = app.emit("key-ask", id);
-        return keyhand::Reply {
-            ok: true,
-            text: format!(
-                "{}{id}\nRequest {id}: {}, branch {branch} of {mission}",
-                keyhand::RELAY_MARK,
-                a.title
-            ),
-        };
-    }
     let rx = {
         let Ok(mut g) = gate.lock() else {
             return no("the key gate is unavailable".into());
@@ -271,7 +209,14 @@ pub(crate) fn key_execute(
     a: &keyhand::Action,
     ctx: &keyhand::Ctx,
 ) -> keyhand::Reply {
+    if let Err(text) = commands::prototype::ordinary(app, &ctx.project) {
+        return keyhand::Reply { ok: false, text };
+    }
     if a.id.starts_with("deploy_") {
+        if let Err(text) = commands::managed::production(app, a.id) {
+            key_log(app, agent, a.id, "refused", &text);
+            return keyhand::Reply { ok: false, text };
+        }
         if let Err(text) = crate::commands::mission_review::deployment(app, &ctx.project) {
             key_log(app, agent, a.id, "refused", &text);
             return keyhand::Reply { ok: false, text };
@@ -337,7 +282,7 @@ pub(crate) fn key_execute(
 }
 
 /// A new Mission an agent asked for (request_mission): checked again here, then waiting for the owner's code, typed in
-/// the app on the ask card, or relayed through the agent when phone approvals are on. Nothing is made before that.
+/// the application. The agent can never submit a code.
 pub(crate) fn key_mission(app: &tauri::AppHandle, agent: &str, args: &str) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
     let a = &keyhand::MISSION;
@@ -345,7 +290,10 @@ pub(crate) fn key_mission(app: &tauri::AppHandle, agent: &str, args: &str) -> ke
         key_log(app, agent, a.id, "refused", why);
         no(format!("refused: {why}"))
     };
-    let scope = match keyhand::mission_parts(args).and_then(|(n, p, k)| keyhand::mission_scope(&n, &p, &k)) {
+    let scope = match serde_json::from_str(args)
+        .map_err(|_| "Bad Mission request".to_string())
+        .and_then(|v| keyhand::intake_scope(&v))
+    {
         Ok(s) => s,
         Err(e) => return refuse(&e),
     };
@@ -356,42 +304,47 @@ pub(crate) fn key_mission(app: &tauri::AppHandle, agent: &str, args: &str) -> ke
     if let Some(why) = key_blocked(app) {
         return refuse(&why);
     }
+    let dir = match data_dir(app) {
+        Ok(d) => d,
+        Err(e) => return refuse(&e),
+    };
+    if dir.join(link::FILE).try_exists().unwrap_or(true) {
+        let Some(cfg) = link::read(&dir) else {
+            return refuse("Check this PC pairing in Admin.");
+        };
+        let permitted = app
+            .state::<KeyGate>()
+            .lock()
+            .is_ok_and(|g| !g.paused.iter().any(|p| p == agent));
+        if !permitted {
+            return refuse("Agent paused or unavailable.");
+        }
+        if purpose.is_empty() {
+            return refuse("Describe the Mission purpose before Admin review.");
+        }
+        key_log(app, agent, a.id, "asked", "Admin review");
+        if let Err(e) = commands::intake::review(app, &cfg, agent, &scope) {
+            return refuse(&e);
+        }
+        if let Some(why) = key_blocked(app) {
+            return refuse(&why);
+        }
+        if !app
+            .state::<KeyGate>()
+            .lock()
+            .is_ok_and(|g| !g.paused.iter().any(|p| p == agent))
+        {
+            return refuse("Agent paused.");
+        }
+        return mission_from_ask(app, agent, &scope);
+    }
     let what = format!(
-        "{} Name: {name}. Kind: {kind}. Purpose: {}",
+        "{} Name: {name}. Kind: {kind}. Purpose: {}. Details for review only: {scope}",
         a.what,
         if purpose.is_empty() { "(none given)" } else { &purpose }
     );
     let gate = app.state::<KeyGate>().inner().clone();
     use tauri::Emitter;
-    if place::read(&settings_file(app).unwrap_or_default()).relay_ok {
-        let id = {
-            let Ok(mut g) = gate.lock() else {
-                return no("the key gate is unavailable".into());
-            };
-            if g.paused.iter().any(|p| p == agent) {
-                drop(g);
-                return refuse("this agent is paused after three refusals; resume it in Security, Agent keys");
-            }
-            let id = g.open_relay(agent, a, &scope);
-            g.set_detail(id, &what, &scope);
-            id
-        };
-        key_log(
-            app,
-            agent,
-            a.id,
-            "waiting",
-            &format!("request {id}, for a code relayed through the agent"),
-        );
-        let _ = app.emit("key-ask", id);
-        return keyhand::Reply {
-            ok: true,
-            text: format!(
-                "{}{id}\nRequest {id}: make a new Mission \"{name}\" ({kind})",
-                keyhand::RELAY_MARK
-            ),
-        };
-    }
     let (id, rx) = {
         let Ok(mut g) = gate.lock() else {
             return no("the key gate is unavailable".into());
@@ -431,7 +384,7 @@ pub(crate) fn mission_from_ask(app: &tauri::AppHandle, agent: &str, scope: &str)
     let a = &keyhand::MISSION;
     let res = keyhand::mission_parts(scope).and_then(|(name, purpose, kind)| {
         admin_idle(app.state::<AdminState>().inner())?;
-        make_mission(app, &name, &purpose, "", &kind, None)
+        make_mission(app, &name, &purpose, "", &kind, None, (scope, None, false))
     });
     match res.and_then(|(c, _)| {
         let ws = workspace::Workspace::open(&chosen_root(app)?)?;
@@ -451,116 +404,6 @@ pub(crate) fn mission_from_ask(app: &tauri::AppHandle, agent: &str, scope: &str)
             }
         }
     }
-}
-
-/// A code relayed through the agent for one request: phone approvals on, the request waiting, this agent's, under 5
-/// minutes, still the same mission and branch, and the owner's code right (once). One try per request.
-pub(crate) fn key_relay(app: &tauri::AppHandle, agent: &str, id: u64, code: &str) -> keyhand::Reply {
-    let no = |t: String| keyhand::Reply { ok: false, text: t };
-    if !place::read(&settings_file(app).unwrap_or_default()).relay_ok {
-        return no("refused: phone approvals are off in DreamSuite".into());
-    }
-    let gate = app.state::<KeyGate>().inner().clone();
-    let ask = match gate
-        .lock()
-        .map_err(|_| "the key gate is unavailable".to_string())
-        .and_then(|mut g| g.take_relay(id, agent))
-    {
-        Ok(a) => a,
-        Err(e) => return no(format!("refused: {e}")),
-    };
-    use tauri::Emitter;
-    let _ = app.emit("key-ask", 0);
-    let Some(a) = keyhand::any_action(&ask.action) else {
-        return no("unknown action".into());
-    };
-    let refuse = |why: &str| {
-        if let Ok(mut g) = gate.lock() {
-            g.refused(agent);
-        }
-        key_log(app, agent, a.id, "refused", &format!("request {id} (relayed): {why}"));
-        no(format!("refused: {why}"))
-    };
-    if let Some(why) = key_blocked(app) {
-        return refuse(&why);
-    }
-    if a.id == keyhand::MISSION.id {
-        let checked = app
-            .state::<VaultState>()
-            .lock()
-            .map_err(|_| "the vault is busy".to_string())
-            .and_then(|mut v| v.step_up_as(code, "key_relay"));
-        if let Err(e) = checked {
-            return refuse(&format!("the 2FA Auth Code was not accepted ({e})"));
-        }
-        if let Ok(mut g) = gate.lock() {
-            g.passed(agent);
-        }
-        key_log(
-            app,
-            agent,
-            a.id,
-            "approved",
-            &format!("request {id}, code relayed through the agent"),
-        );
-        return mission_from_ask(app, agent, &ask.scope);
-    }
-    let ctx = match key_ctx(app) {
-        Ok(c) => c,
-        Err(e) => return refuse(&e),
-    };
-    let scope = format!(
-        "{}|{}",
-        ctx.project.display(),
-        keyhand::current_branch(&ctx).unwrap_or_else(|_| "(no branch)".into())
-    );
-    if scope != ask.scope {
-        return refuse("the mission or branch changed since the request was made; ask again");
-    }
-    let checked = app
-        .state::<VaultState>()
-        .lock()
-        .map_err(|_| "the vault is busy".to_string())
-        .and_then(|mut v| v.step_up_as(code, "key_relay"));
-    if let Err(e) = checked {
-        return refuse(&format!("the 2FA Auth Code was not accepted ({e})"));
-    }
-    if let Ok(mut g) = gate.lock() {
-        g.passed(agent);
-    }
-    key_log(
-        app,
-        agent,
-        a.id,
-        "approved",
-        &format!("request {id}, code relayed through the agent"),
-    );
-    key_execute(app, agent, a, &ctx)
-}
-
-/// Turns phone approvals on or off: the app unlocked, the vault open and a fresh code.
-#[tauri::command]
-pub(crate) async fn relay_set(
-    app: tauri::AppHandle,
-    lk: tauri::State<'_, LockState>,
-    v: tauri::State<'_, VaultState>,
-    on: bool,
-    code: String,
-) -> Result<bool, String> {
-    unlocked(&lk)?;
-    vault_job(v, move |v| v.step_up_as(&code, "relay_set")).await?;
-    let f = settings_file(&app)?;
-    let mut s = place::read(&f);
-    s.relay_ok = on;
-    place::write(&f, &s)?;
-    key_log(
-        &app,
-        "the owner",
-        "phone_approvals",
-        if on { "turned on" } else { "turned off" },
-        "in the app, with a code",
-    );
-    Ok(on)
 }
 
 /// Turns line status while locked on or off (agents read the line, read only, while the screen is locked): the app
@@ -663,7 +506,6 @@ pub(crate) struct KeyView {
     audit: Vec<keyhand::Row>,
     mail: Option<(String, String)>,
     mcp_command: String,
-    relay: bool,
     line_locked: bool,
 }
 
@@ -683,7 +525,6 @@ pub(crate) fn key_view(app: tauri::AppHandle, g: tauri::State<'_, KeyGate>) -> R
         audit: keyhand::audit_read(&audit_file(&app)?, 200),
         mail: place::read(&settings_file(&app)?).key_mail,
         mcp_command: format!("\"{exe}\" --mcp"),
-        relay: place::read(&settings_file(&app)?).relay_ok,
         line_locked: place::read(&settings_file(&app)?).line_locked,
     })
 }
@@ -704,8 +545,8 @@ pub(crate) fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
         agentcfg::Agent::Claude,
         agentcfg::Agent::ClaudeCode,
         agentcfg::Agent::Codex,
-        agentcfg::Agent::Gemini,
         agentcfg::Agent::Antigravity,
+        agentcfg::Agent::Gemini,
         agentcfg::Agent::LmStudio,
     ]
     .into_iter()
@@ -1197,8 +1038,18 @@ pub(crate) async fn memory_guard_set(
     v: tauri::State<'_, VaultState>,
     on: bool,
     code: String,
+    lines: Option<[u8; 4]>,
 ) -> Result<memguard::View, String> {
     unlocked(&lk)?;
+    if let Some(next) = lines {
+        vault_job(v, move |v| v.step_up_as(&code, "memory_policy")).await?;
+        unlocked(&lk)?;
+        commands::memory_policy::request(&app, next)?;
+        return Ok(memguard::view());
+    }
+    if !on && commands::memory_policy::paired(&app) {
+        return Err("Memory Guard stays on while paired with Admin.".into());
+    }
     if !on {
         vault_job(v, move |v| v.step_up_as(&code, "memory_guard_off")).await?;
     }
@@ -1231,11 +1082,7 @@ pub(crate) fn memory_watch(app: tauri::AppHandle) {
         );
         return;
     };
-    memguard::set_on(
-        settings_file(&app)
-            .map(|f| place::read(&f).mem_guard != Some(false))
-            .unwrap_or(true),
-    );
+    commands::memory_policy::load(&app);
     let mut memo = memguard::Memo::default();
     let cache_ok = runner::offered();
     loop {

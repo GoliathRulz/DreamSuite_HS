@@ -145,7 +145,21 @@ pub fn read(kit: &Path) -> Result<Rules, String> {
     crate::manifest::verify(kit)?;
     let text = std::fs::read_to_string(kit.join("LESSONS.md"))
         .map_err(|e| format!("cannot read the kit's LESSONS.md: {e}"))?;
-    Ok(parse(&text))
+    Ok(parse(&format!(
+        "{text}\n{}",
+        include_str!("../../docs/RELEASE-CORE.md")
+    )))
+}
+
+/// Core release requirements are present in the shipped Rules view.
+#[test]
+fn release_core_is_visible() {
+    let rules = parse(include_str!("../../docs/RELEASE-CORE.md"));
+    assert_eq!(
+        rules.areas[0].rules.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        vec!["B-1", "B-2", "B-3", "B-4"]
+    );
+    assert_eq!(rules.done_checklist.len(), 1);
 }
 
 /// One rule of the Mission's own, as PROJECT-LESSONS.md holds it.

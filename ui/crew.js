@@ -77,6 +77,8 @@
     try {
       const updated = await invoke('crew_view', { id });
       if (id !== mission()) return;
+      $('crew-intake').open = false;
+      $('crew-plan').replaceChildren();
       view = updated;
       $('crew-msg').textContent = '';
       draw();
@@ -587,6 +589,57 @@
       $('sec-hello').focus();
     };
     $('crew-recheck').onclick = load;
+    for (const reset of [false, true]) {
+      const button = $(reset ? 'crew-reset-template' : 'crew-save-template');
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await invoke('crew_template', { id: mission(), reset });
+          $('crew-msg').textContent = reset
+            ? 'New Missions will auto-assign their crew.'
+            : 'Saved for new Missions on this PC. Unpinned roles follow the default AI or auto-assign.';
+        } catch (e) {
+          $('crew-msg').textContent = String(e);
+        } finally {
+          button.disabled = false;
+        }
+      };
+    }
+    window.addEventListener('blur', () => {
+      $('crew-intake').open = false;
+      $('crew-plan').replaceChildren();
+    });
+    $('crew-intake').ontoggle = async () => {
+      const panel = $('crew-intake');
+      const plan = $('crew-plan');
+      const id = mission();
+      plan.replaceChildren();
+      if (!panel.open) return;
+      try {
+        const data = await invoke('mission_intake', { id });
+        if (!panel.open || id !== mission() || !document.hasFocus()) return;
+        for (const [key, title] of Object.entries({
+          devHost: 'DEV/TEST server',
+          prodHost: 'PROD server',
+          stage: 'Audience',
+          client: 'Client',
+          customer: 'End customer',
+          uat: 'User acceptance testers',
+          requirements: 'Requirements',
+          stack: 'Proposed technology',
+          checks: 'Checks',
+          rules: 'Proposed rules',
+        })) {
+          const dt = document.createElement('dt');
+          dt.textContent = title;
+          const dd = document.createElement('dd');
+          dd.textContent = data[key] || 'Follow up';
+          plan.append(dt, dd);
+        }
+      } catch (e) {
+        plan.textContent = String(e);
+      }
+    };
     $('crew-default').onchange = async (event) => {
       const id = mission();
       const base = event.target;

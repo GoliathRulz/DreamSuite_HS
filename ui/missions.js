@@ -38,6 +38,7 @@
   function draw() {
     const l = state;
     const sw = $('mission-pick');
+    window.GitLite?.select(l.current);
     const tb = $('tb-mission');
     sw.textContent = '';
     const live = l.missions.filter((m) => m.status !== 'archived' || m.id === l.current);
@@ -1167,6 +1168,9 @@
   // Hooks up the picker, the new mission form and the adopt form once the page has loaded.
   function wire() {
     newForm = $('mi-new');
+    window.Solo?.available().then((ok) => {
+      $('mi-solo-choice').hidden = !ok;
+    });
     $('mi-new-kind').addEventListener('change', kindChanged);
     wireBringIn();
     $('mission-pick').addEventListener('change', (e) => {
@@ -1177,14 +1181,52 @@
       const msg = $('mi-new-msg');
       msg.textContent = 'Launching.';
       try {
+        const solo = $('mi-solo').checked;
+        const prototype = $('mi-prototype').checked || $('mi-stage').value === 'internal prototype';
+        if (solo && !(await window.Solo.available()))
+          throw Error('Check Admin pairing before starting a Solo Mission.');
+        const code = $('mi-create-code').value;
+        $('mi-create-code').value = '';
         state = await invoke('mission_create', {
+          code,
+          localOnly: solo,
+          awareness: prototype ? $('mi-awareness').value : null,
+          details: Object.fromEntries(
+            [
+              'devHost',
+              'prodHost',
+              'stage',
+              'client',
+              'customer',
+              'uat',
+              'requirements',
+              'stack',
+              'checks',
+              'rules',
+            ].map((k) => [
+              k,
+              (solo || prototype) && ['devHost', 'prodHost'].includes(k)
+                ? 'local'
+                : prototype && k === 'stage'
+                  ? 'internal prototype'
+                  : $('mi-' + k).value,
+            ]),
+          ),
           name: $('mi-new-name').value,
           purpose: $('mi-new-purpose').value,
-          repo: $('mi-new-repo').value,
+          repo: solo || prototype ? '' : $('mi-new-repo').value,
           kind: $('mi-new-kind').value,
         });
         msg.textContent = '';
+        if (solo) {
+          try {
+            if (!(await window.Solo.remember())) msg.textContent = 'Created. Confirm your setup in the new Mission.';
+          } catch {
+            msg.textContent = 'Created. Select Solo again under Setup.';
+          }
+        }
         newForm.reset();
+        window.Solo?.fields();
         kindChanged();
         draw();
         if (window.Bot) window.Bot.come('cheer', 'Mission launched. Its bay is ready.', { always: true });

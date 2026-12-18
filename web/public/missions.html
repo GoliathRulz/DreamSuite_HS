@@ -22,6 +22,10 @@
   <script src="/robot.js" defer></script>
   <script src="/narrate.js" defer></script>
   <script src="/web/websam.js" defer></script>
+  <script src="/web/tools.js" defer></script>
+  <script src="/web/intake.js" defer></script>
+  <script src="/web/prototypes.js" defer></script>
+  <script src="/web/rhe.js" defer></script>
   <script src="/web/missions.js" defer></script>
   <title>DreamSuite Admin suite: Missions</title>
 </head>
@@ -34,7 +38,16 @@
     </section>
     <p class="error" id="err" role="alert" hidden></p>
     <section class="panel" id="m-make" hidden><h2>Make a Mission</h2>
-      <form id="f-make" class="stack"><label>Name<input id="mk-name" maxlength="60" required></label><label>Repository address (optional)<input id="mk-repo" type="url" maxlength="200" placeholder="https://github.com/you/project"></label><button type="submit">Make it</button></form>
+      <form id="f-make" class="stack"><label>Name<input id="mk-name" maxlength="60" required></label><label>Repository address (optional)<input id="mk-repo" type="url" maxlength="200" placeholder="https://github.com/you/project"></label><fieldset class="dock__kind"><legend>Server plan</legend>
+<label>DEV/TEST <select id="mk-devHost"><option value="local">Local only / decide later</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
+<label>PROD <select id="mk-prodHost"><option value="local">Local only / decide later</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
+<details><summary>Set up hosting securely</summary>
+<p>Start on localhost. For teams, get each environment approved in Admin, Missions, Technology review before creating resources. Only provider names are requested here. No charges or credentials.</p>
+<ol><li>Set an individual account passcode and enable MFA at your host. Set a separate DreamSuite screen passcode and vault passphrase. Keep recovery codes offline.</li>
+<li><strong>AWS</strong> Create separate Elastic Beanstalk environments. Require HTTPS, encrypted storage and an environment-specific IAM role. Connect GitHub Actions with OIDC and store application secrets in Secrets Manager.</li>
+<li><strong>Azure</strong> Create separate App Service apps. Enable HTTPS Only and managed identities. Give each identity access only to its own Key Vault secrets. Use GitHub OIDC for deployment.</li>
+<li><strong>Render</strong> Create separate web services with automatic deployment off. Set private environment variables, verify HTTPS and save only the approved production deploy hook in the Mission vault as RENDER_DEPLOY_HOOK.</li>
+<li>Test with sample data first. Verify health, permissions, backups and rollback before production. AWS and Azure require a reviewed GitHub release workflow. See the PC Help guide.</li></ol></details></fieldset><button type="submit">Make it</button></form>
     </section>
     <section class="panel gap" id="m-list-p" aria-labelledby="m-list-t"><h2 id="m-list-t">Your Missions <span class="count" id="m-n">0</span></h2>
       <div id="m-list" class="cards"></div>
@@ -43,6 +56,69 @@
     <section class="panel gap" id="m-arch-p" hidden><details id="m-arch-d"><summary id="m-arch-t">Archived (0)</summary>
       <p class="hint">Archived Missions are read only. Bring one back to work on it again. The Owner and Admins can delete an archived Mission for good: its people and devices lists, work and briefs go with it. Files on the PCs are not touched.</p>
       <div id="m-arch" class="cards"></div></details></section>
+    <section class="panel gap" hidden id="tool-panel">
+      <h2>Enterprise Architecture Governance / Developer tools</h2>
+      <p>Compare Windows package inventory with reviewed builds. This checks registration and version. Account sign-in, hardware, project compatibility and production approval require separate checks.</p>
+      <label>Paired PC<select id="tool-device"></select></label>
+      <button id="tool-refresh" type="button">Refresh reports</button>
+      <p role="status" id="tool-note"></p><p id="tool-summary"></p>
+      <fieldset><legend>Choose exact versions for this PC</legend><div id="tool-rows"></div></fieldset>
+      <p>Only the selected packages will be offered to this PC for 15 minutes. Installation accepts their license terms. Cancel before pickup. A locked PC or local Windows approval prompt can delay installation.</p>
+      <label>2FA Auth Code<input type="password" id="tool-auth" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label>
+      <button type="button" id="tool-queue">Install or update selected</button>
+      <button type="button" hidden id="tool-cancel">Cancel pending plan</button>
+    </section>
+    <section class="panel gap" id="lite-panel" hidden aria-labelledby="lite-title">
+      <h2 id="lite-title">Prototype awareness</h2>
+      <p>Local experiments only. These are not production Missions. The board shows a short description and conversion status. No repository, staffing or server is created here.</p>
+      <button type="button" id="lite-refresh">Refresh prototypes</button>
+      <p role="status" id="lite-message"></p>
+      <div id="lite-rows"></div>
+    </section>
+    <section class="panel gap" id="intake-panel" hidden>
+      <h2>Remote Mission requests</h2>
+      <p>Allow linked PCs to request a new local Mission. The PC must be awake, connected and unlocked. Each creation needs separate approval within five minutes. Turning this off cancels uncollected decisions.</p>
+      <p>Approval covers the starter and harness only. Rules, technology, repository access and deployment have separate reviews. DreamSuite cannot control permissions granted directly in another app. Never send an authentication code in chat.</p>
+      <button id="intake-refresh" type="button">Refresh requests</button>
+      <p role="status" tabindex="-1" id="intake-message"></p>
+      <div id="intake-list"></div>
+    </section>
+    <section class="panel gap" id="rhe-panel" hidden>
+      <details><summary>RHE + Common Core and Mission rules</summary>
+      <p>Base RHE stays in place. Choose a Mission to see both layers together. A different manager must approve a Common Core proposal. Assigned developers may approve Mission additions. Management can revise or revoke them.</p>
+      <p id="rhe-mode"></p>
+      <label>Rule scope <select id="rhe-scope"></select></label>
+      <section id="tech" hidden><h2>Technology review</h2>
+      <p>Development can continue during review. All production work in this Mission waits until management approves the technology or confirms its removal.</p>
+      <form id="host-request">
+        <h3>Request or change a server</h3>
+        <label>Environment<select name="name"><option value="server dev/test">DEV/TEST</option><option value="server prod">PROD</option></select></label>
+        <label>Provider<select name="component"><option value="aws">AWS</option><option value="azure">Azure</option><option value="render">Render</option></select></label>
+        <label>Account alias, region, resource and recovery plan. No credentials.<textarea required minlength="8" maxlength="600" name="reason"></textarea></label>
+        <button type="submit">Request approval</button>
+        <p>Requesting a change suspends the previous approval. Check the actual target and permissions at the provider. DreamSuite cannot see inside an external workflow.</p>
+      </form>
+      <form id="tech-form">
+        <label>Technology and version <input name="name" required maxlength="100"></label>
+        <label>Affected work <input name="component" maxlength="200" required></label>
+        <label>Purpose and risk <textarea name="reason" required maxlength="600"></textarea></label>
+        <button type="submit">Register trial</button>
+      </form><div id="tech-list"></div></section>
+      <h2 id="rhe-count">Published rules</h2><ul id="rhe-active"></ul>
+      <form id="rhe-new" hidden>
+      <h3>Propose a change</h3>
+      <label>Rule ID, such as UI01 <input name="rule" maxlength="40" required></label>
+      <label>Requirement <textarea name="body" maxlength="1000"></textarea></label>
+      <label id="rhe-revoke"><input type="checkbox" name="retire"> Revoke this rule</label>
+      <label>What failed? <textarea name="failure" required></textarea></label>
+      <label>Regression test and evidence reference <input name="test" required></label>
+      <label>Result before and after the fix <textarea name="result" required></textarea></label>
+      <label>Why is this critical at this scope? <textarea name="reason" required></textarea></label>
+      <button type="submit">Send for review</button></form>
+      <p role="status" id="rhe-status"></p>
+      <h3>Review and history</h3><div id="rhe-history"></div>
+      </details>
+    </section>
   </main>
 </body>
 </html>

@@ -22,6 +22,14 @@ His four picks were:
 - a container per Mission run,
 - the same repository.
 
+## Personal course records
+
+Home includes My learning. An existing authenticated user may save a numeric progress code, resume the activity or forget it. The database binds the course, lesson, step and completion flag to the signed-in account. The campus does not receive the account or progress database. Certificates describe self-reported practice only.
+
+## Prototype awareness
+
+Missions shows a separate board for managers. The signed PC sync supplies an opaque identifier, a short description and a conversion request reference. Review the checked revision with its owner. The architecture reviewer and the approving manager must be different people on a team. Each action requires fresh two-factor authentication. No production Mission, hosting or technology approval is created by that decision.
+
 ## Contents
 
 - [Requirements](#requirements)
@@ -623,3 +631,40 @@ To hold pushes choose a recently synced reference PC on this Admin version. Enfo
 rules and graphics versions, a clean commit and an all-suite pass with no reuse. Require compatibility,
 regression, functional, security and accessibility in the Mission suite list. Resync after a change.
 Remove the requirement explicitly using a new code. Protect external pushes in your Git host.
+
+## Governance and private investigations in 2.0
+
+Admin Home starts with counts only. Sign in with a personal account. Managers with the appropriate
+permissions can select a subject, enter a fresh authenticator code, and use a protected five-minute
+view. Filter by Mission, member reference and keyword. Leads require portfolio access and see only
+assigned Missions. Open the relevant Mission, AI or device page to act. The summary download contains
+counts. Never screenshot protected details or share them outside the authorized team.
+
+### Device memory decisions
+
+Defaults apply across the device. Resume below 80 percent, warn at 85, pause new work at 90 and
+take emergency action at 95. In Security on the PC enter four increasing percentages from 30 to 97.
+The owner of an unpaired PC applies them with a fresh authenticator code. A paired device sends its
+request on its signed sync. The solo owner chooses directly. Teams require a separate decision by
+another authorized manager. In Admin Home select Devices, unlock the details and choose Memory limits.
+Compare the current policy and requested lines. Approve or reject with a fresh code. Wait for confirmation
+from the actual device. Keep the existing limits while a request is waiting. A missing report means unknown.
+
+### Security Officers
+
+A solo owner has investigative access across their linked PCs. With more than one account the Owner
+designates individual active staff under Home, Security Officer, Manage Security Officers. The directory
+and each grant or revocation require fresh 2FA. An Admin role by itself does not confer this access.
+Account role changes and disabling a user clear their designation. Never assign a shared login.
+
+Use a narrow time window and the exact username or package. Admin records first observations and
+changes from participating PCs, plus queued and collected plans and version receipts. The requester
+and the device account can differ. A missing event does not prove absence. Provider logs require separate
+authorization. Restricted JSON requires an explicit warning acknowledgment and fresh code, with one
+user or package selected and a maximum of 500 events. Exports are audited. Store the file only in
+approved encrypted incident storage. Follow your retention and disposal requirements.
+
+Private training is served from officer-course.json in the Admin data directory. Keep it off public
+servers, static routes and client bundles. Restrict the file to the server identity. Select Private training
+in the Security Officer panel with a new code. A missing course stays unavailable. Training confers no access.
+An already disclosed record cannot be recalled. The software cannot block external cameras.

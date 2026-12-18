@@ -78,6 +78,35 @@ each step is and why. The list on the left shows which steps are done.
 
 ![The Setup screen with each step and its state](../ui/help/img/setup.webp)
 
+### Start small with Solo / Localhost only
+
+On an unpaired PC, choose **Solo / Localhost only** in setup or the new Mission form. Give the prototype a name and a goal. Use your authenticator in DreamSuite. The wizard runs local checks and the proof. You can skip GitHub, hosted Admin and a paid server.
+
+Start your project on this PC. Choose **Open Missions and preview**, check the port and press **Open localhost**. Drag the browser to a second screen to compare changes. Localhost means this computer. Updates, external tools and cloud AI can still use the internet and may cost money.
+
+To grow, open **Add a server and runners later** and choose **Open Admin setup**. Pair the PC with two-factor authentication. Keep the Mission folder, link your repository and select approved hosting and runners. Opening setup alone does not publish anything.
+
+Use **Pop out** for a second read-only view. Use **Move to screen** for protected sections. This moves the main window so you still have one place to approve changes. In web Admin, choose **Open this module in another tab** and drag that tab to a different display.
+
+### Keep your place at Dreamer's University
+
+The public campus is guest only. Open **My learning** in a course and copy the progress code. The code contains only a course number, lesson, exercise position and completion flag. It is not a sign-in code.
+
+Sign in to your own Admin with two-factor authentication. Open **My learning** on Home. Paste the progress code and press **Save my progress**. Choose **Resume** to return to the lesson. The two new workshops can reopen at a specific exercise. Other activities restart at the course or lesson.
+
+Completed practice earns a badge and a personal certificate. These self-reported awards grant no system privileges. Use **Forget** to remove a record. Without Admin, you can still practice as a guest.
+
+### GitLite and prototypes
+
+Choose **Prototype** when you create a Mission to try an idea without publishing it. On a paired PC, use the short description to explain the experiment. Leave out names, secrets and customer information. The awareness board shows a prototype number, description, update time and review state.
+
+1. DreamSuite starts local Git history for a new Solo or prototype Mission. Open **GitLite** in the Hangar. Review every file before saving a checkpoint. Keep a backup on another disk.
+2. Start the interface, open localhost and approve this checkpoint. Run **Check and release locally**. DreamSuite runs the configured suites without sending the harness report and checks the receipt. Project scripts may still contact other services.
+3. To recover, save unfinished work. Select the earlier release and choose **Restore on a new branch**. Restart the preview. Your original branch remains available. This does not undo external databases or services.
+4. To convert a prototype, select its latest checked local release. An unpaired owner confirms in the app. A paired owner requests review in Admin. On a team, one manager confirms the architecture review and another approves conversion. Return to GitLite and refresh before converting. Approvals for hosting and technology are separate.
+
+In web Admin, open Missions and **Prototype awareness**. Compare the prototype number and description with the owner before approving. Use a fresh code for each decision. Editing a description starts a new review. Changing a checkpoint requires a new request. External Git commands and independent hosting are outside DreamSuite's controls.
+
 
 - **Updating before setup.** At every start while setup is left, the app first installs the newest signed versions:
   the Amazing3D rules and the common rules (each checked against your signing key, every file), then the app itself,
@@ -505,11 +534,34 @@ What your computer is doing, read every 2 seconds while the section is open: CPU
 the workspace drive. Pink is the harness (this app and every program it started), lavender is the rest. Network has no
 per-program counter, so it shows the whole machine. Nothing here leaves your computer.
 
+**Team overview.** Open Admin Home for decision counts, device risks, people, devices, Missions and
+active sprints. Select a count and enter a fresh authenticator code for five minutes of protected
+details. Combine a subject, person, Mission and search word. Select Clear filters to zoom out.
+Use Hide details when finished. Only totals are available in the overview download.
+A sprint counts for a person when it contains an assigned story. A completed item is an outcome,
+not a measure of individual effort. A missing reading is unknown.
+
+**Adjust one PC.** In Security open Memory limits for this PC. Use increasing whole percentages.
+Enter a fresh code to apply locally or request a change through the paired Admin. In Admin Home choose
+Devices and Memory limits. A solo owner can apply the change. In a team another authorized manager
+must review the request with a fresh code. Until confirmation, check the last reported values.
+The policy covers all Missions on that PC. Paired devices keep the guard on.
+
 **Memory Guard** is under the gauges: memory for the last 2 hours with its lines (80, 85, 90 and 95%), what it did
-and the DreamSuite jobs it watches. At 85% it clears the PC runner's Linux file cache; at 90% it pauses one of those
+and the DreamSuite jobs it watches. By default at 85% it clears the PC runner's Linux file cache; at 90% it pauses one of those
 jobs and holds new ones; at 95% it ends one; under 80% they carry on. It never touches your other programs, and a
-paused job's time limit stands still. It is on unless you turn it off in Security with a 2FA Auth Code. The web Admin
+paused job's time limit stands still. An unpaired owner can turn it off in Security with a 2FA Auth Code. The web Admin
 has its own, shown as Server health on Home for the Owner and Admins.
+
+Open **What is using memory?** to compare local groups every 30 seconds. WSL includes Linux file cache.
+A large group can be healthy. The growth flag means at least 256 MiB gained over five minutes with increases
+on eight of ten readings. Compare with running work and check again after it finishes. Shared pages can count
+more than once. The group list stays on your PC. Save your work before closing another program.
+Avoid restarting WSL during a build. The guard never restarts another distribution.
+
+Every release requires storage recovery, screen refresh and memory checks. In Rules, look for B-1 through B-4.
+If a save is interrupted, check the current Mission and reopen the item before retrying. Confirm the receiving
+device has the change before handing it off. For a Rust build, Clippy checks code quality with the tested compiler.
 
 ![This machine](../ui/help/img/pc.webp)
 
@@ -721,7 +773,7 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
 | Jobs and deploys | Read every job of the last 30 days on your devices |
 | Missions | The projects you are on, with their people and devices; Owner and Admins make and archive them, a Mission lead manages who is on theirs |
 | Who's on what | Every piece of work on a Mission by stage: Development (on a PC, in a branch), Pre-production (on the private GitHub main), Production (live); who owns it, what its PC reports, handoffs waiting |
-| Reports | Who's on what for every Mission you see, ready to print or save as PDF |
+| Reports | View assignments privately. Print only summary counts |
 | Portfolio | Every Mission you see in plain words: health with its reason, sprint burndown, velocity, say/do, cycle time, bugs, UAT, Epic progress and the gate; each chart has a table view; filter by client; print or save as PDF |
 | Clients | Once the Owner switches it on: who each Mission is for, a title and up to 20 fields you define, values sealed on the server and seen only by people who manage clients |
 | Requirements | Once the Owner switches Agile project management on: each Mission's Inbox, ranked Backlog, sprint board with stand-ups, UAT with pass and fail marks, release with drafted notes, Parking lot and Out of scope; team roles (Product Owner, Scrum Master, Developer, Tester, Stakeholder); export CSV or JSON |
@@ -744,6 +796,10 @@ browser. It is not a runner and holds no keys; your PCs do the work. Architectur
   latest commit), then each PC with its Update button.
 - **Roles:** Owner, Admin, Mission lead, Power user, Viewer and Client. You see only the pages your role allows. Account
   data (people, the inventory, roles, the audit log) stays with the Owner and Admins; no switch can open it to the other roles.
+- **Protected information.** Never take a screenshot, record, copy or forward a protected view.
+  Unauthorized disclosure violates the Rules of Behavior. Ask management before sharing information
+  and report accidental disclosure right away. A report contains limited data, but even totals for
+  a small team can identify someone. Share only with authorized people. Keep recovery keys offline.
 - **Rules of Behavior:** everyone reads and accepts them before anything else, and again when the Owner changes them.
   The link is at the bottom of every page.
 - **Lost your authenticator app?** On the sign-in page, use your passphrase and one recovery code to set up a new one.
@@ -845,7 +901,7 @@ The screen lock (section 8), Samantha's speech engine, and **3D and VR**:
   the vault with your usual passphrase and 2FA Auth Code (the same authenticator app works), pick the workspace and
   press **Bring the Missions in** in Settings: each Mission is unpacked into `projects/<id>` and checked file by file;
   one that already exists is left alone. Settings that belong to one PC (agent folders, window places, the backup copy
-  folder) are dropped, and phone approvals, line status while locked and the runner restart come back off. Set up
+  folder) are dropped, and line status while locked and the runner restart come back off. Set up
   Windows Hello again on the new PC.
 
 ### Help
@@ -1231,26 +1287,107 @@ client itself. Unreadable files show the last available evidence. Other clients,
 managed policies and earlier activity can be unknown. When sharing is enabled, the linked Admin shows
 device reports under AI connections. Check the timestamp before relying on a report.
 
-**Phone approvals (away from this computer).** In short: turn it on once here, then approve an agent's push, pull
-request or run report from your phone by giving the agent your 2FA Auth Code for that one request. It works the same for
-Claude Code, the Claude desktop app, Codex, Gemini CLI, Antigravity CLI and LM Studio.
+**Plan a server for a Mission.** Choose DEV/TEST and PROD separately when making the Mission.
+Local only is safe while you decide. Use fake data on localhost first. A server costs money, even when idle.
+Do not create one until you know who can spend, where data may live and when to shut it down.
 
-1. On this computer: Security, Agent keys, **Phone approvals**. Type a 2FA Auth Code in the box first, then press the
-   "Allow approvals relayed through an agent" switch: it saves at once and turns green with On. It is off until you do.
-   Every switch in the app works this way: press it and it saves; one that needs a code takes it from the box beside it.
-2. Work with your agent from anywhere, for example a Claude Code session on this computer driven from your phone.
-3. When the agent asks to push a branch, open a pull request or report a run, DreamSuite answers with a request line:
-   "Request 12: Push a branch to GitHub, branch level-4 of dream-street". Where the agent shows cards, the line appears
-   on a card from DreamSuite first: **Decline** refuses it; **Approve** lets the agent ask you for the code.
-4. Read the request line. If it is what you want, open your authenticator app and type in the chat
-   "approve 12 with 123456". The agent passes it on; DreamSuite runs the action and the agent gets the result.
+1. Teams choose each host in Admin, Missions, Make it. On a paired PC the new Mission form can also
+   request the first choices when the signed-in user and PC are assigned to the same Mission and the
+   name and GitHub repository match. Check Technology review. Existing decisions stay in force.
+2. For a new choice, use the server request under Technology review. Give the account alias, region,
+   resource name, access roles and backup plan. Never put a key, hook URL, passcode or code in the form.
+   Management checks the target and uses a fresh 2FA Auth Code for each decision. Wait for the correct
+   approval before provisioning. Solo owners make their own decisions.
+3. Enable account MFA for each person at the provider and GitHub. Prefer passkeys or security keys.
+   Keep recovery codes offline. In DreamSuite Settings set a unique screen passcode. In Keys and vault
+   set a different vault passphrase and pair your authenticator. Never send a code to an agent.
+4. Use separate accounts or resource groups, databases, identities and keys for test and production.
+   Enforce HTTPS, private database access, encrypted storage and encrypted backups. Check certificate
+   renewal and restore a test backup before switching traffic. Set cost alerts and log access.
 
-What keeps it safe: the code works once, for that request only, within 5 minutes, and only if the mission and branch are
-still the ones the request named. Each request takes one try; a wrong code refuses it, and three refusals in a row
-pause the agent. A card alone never approves anything, because some agents can be started so they answer cards by
-themselves. Deploys and test emails reach real people, so they are never approved this way: they wait for you at this
-computer. Every step is in the audit log ("Waiting for code", "Approved by code", "Refused"). A request waiting for a
-phone approval shows here too, where you can only refuse it. Only ever type a code for a request line you just read.
+**AWS example.** In Elastic Beanstalk create an application and a web server environment. Select the
+approved region and supported runtime. Use a load balancer with an HTTPS listener and an ACM certificate.
+Limit inbound traffic to the load balancer. Grant the instance role access to its own Secrets Manager
+entries only. Use KMS encryption for storage and database backups. Try a health check in DEV/TEST first.
+
+**Azure example.** In App Services create a Web App in the approved resource group. Choose the runtime,
+region and plan. Enable HTTPS Only and a system-assigned managed identity. Give that identity Key Vault
+Secrets User access on its dedicated vault. Use Key Vault references in application settings. Check the
+identity can read its own secret and cannot read production secrets from DEV/TEST.
+
+**GitHub releases for AWS and Azure.** Set up a separate protected GitHub environment for each target.
+Use GitHub as the OpenID Connect issuer. In AWS IAM restrict the role trust to the repository and exact
+environment with the STS audience. In Microsoft Entra create a federated credential for that repository
+and environment and grant access only to that resource group. Avoid long-lived cloud access keys.
+Use a reviewed workflow with id-token write, contents read and a required reviewer for production.
+DreamSuite dispatches deploy-aws.yml or deploy-azure.yml in .github/workflows on the default branch.
+It supplies the latest release tag as the tag input to workflow_dispatch. Verify that tag points to the
+tested commit before deploying. Give the repository token Actions write and Contents read for dispatch.
+Save it as GITHUB_TOKEN in Keys and vault with a fresh code. Never paste a cloud key into the project.
+
+**Render example.** In the dashboard choose New, Web Service. Connect the approved repo and branch.
+Choose a region, runtime, build command and start command. Listen on the assigned PORT. Turn off automatic
+deploys for controlled releases. Set secrets under Environment. Verify the HTTPS health URL and backup
+settings. Save the production service deploy hook as RENDER_DEPLOY_HOOK in Keys and vault. Treat the
+entire URL as a secret. Check the selected service before each use. Regenerate a disclosed hook immediately.
+
+**Before switching traffic.** Verify access and denial, restore, health, logs and rollback in DEV/TEST.
+Record the last good version. Check the target again and test after release. If checks fail, stop traffic
+changes and restore the last working version. Rotate exposed secrets and review access logs.
+Team production actions in DreamSuite require matching provider approval. DreamSuite cannot inspect
+the destination inside a workflow or control independent console changes. Enforce resource permissions
+and release approvals at the provider too. Server selection itself creates no cloud resources.
+
+**Install or update developer tools.** Open Setup, Developer tools. Choose Arduino CLI for C/C++ sketches,
+Python, Node.js LTS for JavaScript, Go, or the Temurin Java development kit. Leave anything you do not use
+unchecked. Review the version and license, enter a fresh 2FA Auth Code, then press Install or update selected.
+The PC checks the approved Windows package source, exact version, installer address and published hash. It
+reads Windows package registration again after installation. A newer installed version is never forced back.
+
+**Enterprise Architecture Governance and developer tools.** The PC owner pairs the device, opens Developer
+tools and allows remote management with 2FA. This shares the inventory of the five toolchains plus three
+separately licensed clients (Claude Code, Codex CLI and Antigravity CLI). It never sends paths or console logs.
+
+1. In Admin open Missions, Developer tools. Select the exact PC. Check its last report and the paired device ID.
+2. Review the package terms, select the approved builds, then authorize with a fresh 2FA code. A queued
+   plan expires after 15 minutes. Cancel before pickup to withdraw it. The PC must be awake, unlocked,
+   online, on the same DreamSuite version and have its vault open. Windows may still require local consent.
+3. Refresh to read the receipt. Verified means Windows lists the approved version. Missing means no matching
+   registration was found. Unknown means the check was unavailable. Check a stale or different version on
+   the PC. Do not assume a started plan finished. Inventory refreshes daily while the connection is available.
+4. Test the project separately. Arduino requires a compatible board core and drivers. Verify boards and
+   libraries before use. Keep a backup before changing shared runtimes. Installation does not approve a
+   technology for production or sign in to an AI provider. A new reviewed catalog ships with DreamSuite.
+5. Turn off remote management on the PC with a fresh code to stop future collection and installations.
+   A package already running may finish. Disabling management does not remove installed software.
+
+**Install a client.** In Connections open the installer or choose Setup guide on a row. Select Claude Code,
+Codex CLI or Antigravity CLI. Windows Package Manager uses a fixed package. Read the package terms and enter
+a fresh code inside DreamSuite. Use the official site link for manual setup. Sign in with the provider in a
+new terminal in your Mission folder. Run `claude`, `codex` or `agy`. Return to Connections and select Connect
+with a fresh code. Restart the client, test the connection, then use Prove it from that local session.
+
+**Moving from Gemini CLI.** Choose Antigravity CLI for new Gemini work. Existing users can switch the guide
+without changing settings. The legacy installer uses Google's npm package and requires Node.js LTS. Verify
+Antigravity and check permissions and Crew before you disconnect the older client. Approvals do not transfer.
+
+**Requesting a Mission remotely.** Keep the Tower awake, connected to Admin, and unlocked with the vault open.
+Use a remote client attached to the local agent session. A cloud conversation by itself cannot reach this PC.
+Approval codes belong only in DreamSuite. The agent can request work and describe the outcome.
+
+1. A manager with Mission creation rights opens Admin, Missions, Remote Mission requests and enables the feature
+   with 2FA. This allows proposals across linked PCs. The initial setting is off.
+2. Ask Claude or Codex to request a Mission. Provide a goal, starter, audience, client, customer, acceptance
+   testers, test expectations and proposed rules. For an internal prototype say so. Use organization or team
+   names. Leave unknown information blank for follow-up, or say Not applicable when it genuinely does not apply.
+3. In Admin refresh requests and compare the device, agent and plan. Decline mistakes. A fresh code approves one
+   creation. Turning the setting off cancels uncollected requests. The PC waits up to five minutes.
+4. Check the result on the PC. Collection and successful creation are separate. Confirm the folder exists before
+   retrying. In Crew review the private plan. The default crew applies to future Missions on this PC. Unfilled
+   roles follow the default AI or use automatic assignments. Check people and UAT responsibilities in Admin.
+5. Approval does not release code, approve technology or activate rules. Review proposed rules under Missions.
+   Permissions set directly in other software remain under that software's control. External repository policies
+   and client access settings still matter. An unlinked PC requires a separate local approval in DreamSuite.
 
 **What keeps the key safe.** The vault opens the one key the action needs, inside the app, for that one run. A program
 that needs it (git, the precheck) gets it only in its own environment for that run; a web call sends it only to its
@@ -1484,9 +1621,8 @@ app writes from it. The id comes from the name (Notes API becomes `notes-api`): 
   only through dreamsuite-keys, ask for a new Mission with request_mission) and its folder. In the Claude app, make a
   Project with the Mission's name and paste the instructions; in Claude Code, Codex or Antigravity CLI, open the folder
   and paste them as the first message. A Mission is like a Claude Project: one goal, its own folder and rules.
-- **An agent asks for a new Mission:** a connected agent can ask with `request_mission` (a name, a purpose and a kind
-  from the starter list). The ask card in the app (or a phone approval, when those are on) shows DreamSuite's own line
-  for it; the Mission is made only after your 2FA Auth Code, and the agent is told its folder.
+- **An agent asks for a new Mission.** A connected agent can use `request_mission` to submit a plan. Review the
+  request in Admin for a linked PC or in DreamSuite for a standalone PC. Keep your code out of chat.
 - **The first visit** to the hangar has the robot walk through it once.
 - **Missions in the side menu:** the Missions group under Home lists every Mission in a bay (the one on board has a
   dot), then Archived and Bin rows. Press a name to board it. Fold the group by its name.

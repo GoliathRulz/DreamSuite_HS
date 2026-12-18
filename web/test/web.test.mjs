@@ -28,6 +28,8 @@ const skip = !DB
     ? 'build the core first: npm run build-core -- --debug'
     : false;
 
+if (skip && process.env.DREAMSUITE_REQUIRE_DB === '1') throw new Error(skip);
+
 // RFC 6238 code for a base32 secret at a step offset from now (the vault accepts one step either side, once each).
 function totp(b32, offset = 0) {
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -590,6 +592,10 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
         list.devices.map((d) => d.pq),
         [true, false, true],
       );
+      const { exerciseIntake } = await import('./intake.mjs');
+      await exerciseIntake({ inv, tower, phone, en, totp, admin });
+      const { exerciseTools } = await import('./tool-plan.mjs');
+      await exerciseTools({ inv, tower, phone, en, totp, version: list.admin });
       assert.equal((await phone.call('/api/link/unlink', {})).status, 200);
     }
     const { exerciseRollout } = await import('./rollout.mjs');
@@ -879,6 +885,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
     );
     await own.state();
     await agree(own.inv);
+    assert.equal((await own.val('web_officer', {})).officer, true);
     // Invites carry a role. The Owner invites an Admin and a Mission lead; the Admin invites a Viewer and a Power user
     // but not another Admin.
     const ad = await join((await own.val('web_invite', { code: totp(en.secret, 0), role: 'admin' })).link, 'ada');
@@ -951,7 +958,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
       400,
       'https only',
     );
-    let ms = await ad.b.val('web_mission_make', { name: 'Apollo', repo: 'https://github.com/example/apollo' });
+    let ms = await (await import('./governance.mjs')).makeHosted(ad.b);
     const apollo = ms.missions[0].id;
     const ids = Object.fromEntries((await ad.b.val('web_directory')).map((p) => [p.name, p.id]));
     assert.equal(
@@ -1011,6 +1018,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
       'the audit log names who changed the role',
     );
     assert.ok(audit.some((r) => r.what === 'switch on' && r.name === 'owner'));
+    await (await import('./governance.mjs')).securityCases(own, ad, en, totp, ids.ada, data);
   } finally {
     await new Promise((r) => srv.close(r));
     fs.rmSync(data, { recursive: true, force: true });
@@ -1095,6 +1103,8 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     await new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
     const vic = await join((await own.val('web_invite', { code: totp(en.secret, 1), role: 'viewer' })).link, 'vic');
     const apollo = (await own.val('web_mission_make', { name: 'Apollo' })).missions[0].id;
+    const { governance } = await import('./governance.mjs');
+    await governance({ own, pat, vic, apollo, en, totp });
     const ids = Object.fromEntries((await own.val('web_directory')).map((p) => [p.name, p.id]));
     for (const n of ['lee', 'pat', 'vic'])
       await own.val('web_mission_person', { mission: apollo, account: ids[n], on: true });
@@ -1205,7 +1215,8 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     const one = await pat.val('web_story_get', { id: s3 });
     assert.ok(one.notes.some((n) => n.kind === 'comment'));
     const csv = (await pat.val('web_reqs_export', { mission: apollo, format: 'csv' })).body;
-    assert.match(csv, /"'=cmd\|calc"/);
+    assert.match((await import('../server/lib/stories.mjs')).cell(one.story.title), /"'=cmd\|calc"/);
+    assert.doesNotMatch(csv, /cmd|calc|Apollo/);
     assert.equal(
       JSON.parse((await pat.val('web_reqs_export', { mission: apollo, format: 'json' })).body).stories.length,
       rq.stories.length,
@@ -1237,6 +1248,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     );
     assert.equal(seen.keep_days, 7);
     assert.equal(await pat.val('web_chat_unread'), 0, 'opening marks it read');
+    await (await import('./governance.mjs')).stableReads(db, pat, apolloChat);
     const raw = (await db.query('SELECT sealed FROM chat_messages')).rows[0].sealed;
     assert.ok(!raw.toString('latin1').includes('build is green'), 'stored sealed, never as text');
     for (const [text, why] of [
@@ -1446,6 +1458,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       400,
       'not archived yet',
     );
+    if (PQ_OK) await (await import('./governance.mjs')).syncHosting(own, apollo, tower, en, totp, pat);
     await own.val('web_mission_set', { id: apollo, archived: true });
     assert.equal(
       (await own.inv('web_mission_delete', { id: apollo, name: 'apollo', code: '123456' })).status,

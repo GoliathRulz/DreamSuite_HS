@@ -564,3 +564,40 @@ details.more > summary:focus-visible {
 .readme .showme {
   margin: 0;
 }
+
+.gov-flow,
+.gov-crew p {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+  flex-wrap: wrap;
+}
+.gov-flow img {
+  width: 96px;
+}
+.gov-flow ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0;
+  list-style-position: inside;
+}
+.gov-flow li {
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  padding: 0.55rem;
+}
+.gov-crew span {
+  display: inline-block;
+  width: 88px;
+  height: 88px;
+  background: url('bot/crew.png') no-repeat;
+  background-size: 300% 300%;
+}
+.gov-crew .gov-test {
+  background-position: 0% 100%;
+}
+.gov-crew .gov-review {
+  background-position: 50% 100%;
+}

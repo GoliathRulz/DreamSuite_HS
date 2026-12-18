@@ -277,10 +277,10 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
     `check:vr` to its checks. You type nothing.
 3. Open the VR test yard: it lists the page `dream-street-vr` and every check the kit plays on its stand-in Quest 3
     and Vision Pro. Run `npm run check:vr` in the mission (or let the next run do it); all must-pass checks should pass.
-4. With a Quest 3 joined to your PC by Meta Horizon Link or Air Link (WebXR needs Link; Mixed Reality Link only shows
-    screens), run `npm run serve`, open http://127.0.0.1:49212/vr.html in Chrome or Edge on the PC and press
-    **Enter VR**. (Not yet tried on a real headset by us: the kit's stand-ins pass, the lenses are yours to check.) The level lies on a table in front of you: point and pull the trigger (or pinch) on a thing to
-    find it. Squeeze to grab and move the table or the menu; the left stick slides it, the right stick turns.
+4. Connect Quest 3 via Meta Horizon Link or Air Link for WebXR. Mixed Reality Link only mirrors screens.
+    Run `npm run serve`. Open http://127.0.0.1:49212/vr.html in Chrome or Edge on PC. Press **Enter VR**.
+    Point and trigger or pinch to find objects. Squeeze to move the table or menu. Left stick slides, right turns.
+    Simulations passed. A real headset remains untested.
 5. Turn VR off again in Settings if you like: the screens hide, nothing is deleted, and the VR parts keep updating.
 
 ## Lesson 12: Spread the studio over your screens (10 minutes)
@@ -295,6 +295,8 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 3. Turn on Amazing3D in **Menu, Optional installs**, then press **Menu, Amazing3D Studio**. Open a second studio window
     from the Amazing3D section and send it to another screen.
 4. Lock the app from the toolbar: every popped window and studio window hides. Open the lock: they come back.
+5. In Setup, try **Move to screen** with two displays. It moves the protected window. In web Admin, choose **Open this module in another tab** and drag the tab to the other screen.
+6. On an unpaired PC, try **Solo / Localhost only** for a practice Mission. Start the app you built and press **Open localhost** in Missions. Compare the preview beside the checks. Add Admin later if you want remote runners.
 
 ## Lesson 13: Your Mission's own rules (10 minutes)
 

@@ -58,7 +58,23 @@ function standIn() {
     },
     window: { getCurrentWindow: () => ({ label: 'main', listen: () => Promise.resolve(() => {}) }) },
     core: {
-      invoke: async (c) => {
+      invoke: async (c, a) => {
+        if (c === 'toolset') {
+          T.tools = a.operation;
+          T.chosen = a.ids;
+          const catalog = ['Arduino', 'Python', 'Go'].map((name) => ({
+            id: name,
+            name,
+            license: 'Open',
+            version: '1.0.0',
+          }));
+          return {
+            linked: true,
+            allowed: a.operation === 'allow',
+            catalog,
+            rows: catalog.map((t) => ({ id: t.id, version: t.version, state: 'verified' })),
+          };
+        }
         T.calls.push(c);
         if (c === 'engine_status') return { running: true, workspace: 'C:\\DreamSuite', steps, kit: '2.28.1' };
         if (c === 'vault_status') return { exists: true, open: true, names: [] };
@@ -111,6 +127,30 @@ async function doItForMe(p) {
 
 // Each page case: its name and what it checks.
 const CASES = [
+  [
+    'optional tools require exact selection and fresh owner approval',
+    async (p, want) => {
+      await p.locator('#dev-tools summary').click({ timeout: 3000 });
+      const boxes = p.locator('#dev-list input');
+      await boxes.first().waitFor({ timeout: 3000 });
+      want((await boxes.count()) === 3, 'available options');
+      want((await p.locator('#dev-list input:checked').count()) === 0, 'nothing preselected');
+      await boxes.first().check();
+      await boxes.last().check();
+      await p.click('#dev-install');
+      want((await p.evaluate(() => window.__T.tools)) === 'view', 'nothing runs without a code');
+      await p.fill('#dev-code', '123456');
+      await p.click('#dev-install');
+      want(
+        (await p.evaluate(() => window.__T.chosen.join(','))) === 'Arduino@1.0.0,Go@1.0.0',
+        'only selected versions',
+      );
+      want((await p.inputValue('#dev-code')) === '', 'code removed');
+      want((await p.innerText('#dev-message')).includes('2 of 2'), 'version receipt');
+      await p.click('#dev-toggle');
+      want((await p.evaluate(() => window.__T.tools)) === 'install', 'no reuse for Admin permission');
+    },
+  ],
   [
     'manual setup holds the proof and calls out optional roles',
     async (p, want) => {

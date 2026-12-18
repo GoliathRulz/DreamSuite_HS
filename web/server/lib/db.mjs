@@ -530,6 +530,41 @@ const MIGRATIONS = [
    CREATE INDEX ai_uses_when ON ai_uses (device, at);`,
   // Per-device policy and a read-only, short-lived update poll capability.
   `ALTER TABLE devices ADD COLUMN rollout jsonb, ADD COLUMN away_hash text, ADD COLUMN away_until timestamptz;`,
+  // Proposed revisions retain evidence and a separate management decision.
+  `CREATE TABLE rhe_rules (
+    id bigserial PRIMARY KEY, scope text NOT NULL, rule text NOT NULL, body text NOT NULL, retire boolean NOT NULL,
+    author text NOT NULL REFERENCES accounts(id), created timestamptz NOT NULL DEFAULT now(), evidence jsonb NOT NULL,
+    base text NOT NULL, state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','rejected')),
+    decided_by text REFERENCES accounts(id), decided timestamptz, reason text
+  );
+  CREATE TABLE mission_tech (
+   id bigserial PRIMARY KEY, mission text NOT NULL REFERENCES missions(id) ON DELETE CASCADE, name text NOT NULL,
+   component text NOT NULL, author text NOT NULL REFERENCES accounts(id), reason text NOT NULL,
+   state text NOT NULL DEFAULT 'review' CHECK(state IN ('review','approved','rejected','removed')), created timestamptz NOT NULL DEFAULT now()
+  );
+  ALTER TABLE devices ADD COLUMN tooling jsonb;
+  CREATE TABLE intake_policy(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),enabled boolean NOT NULL DEFAULT false);
+  INSERT INTO intake_policy DEFAULT VALUES;
+  CREATE TABLE intake_requests(id text PRIMARY KEY,device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,agent text NOT NULL,plan bytea NOT NULL,state text NOT NULL DEFAULT 'waiting',expires timestamptz NOT NULL DEFAULT now()+interval '5 minutes',reviewer text REFERENCES accounts(id),follow_up boolean NOT NULL DEFAULT true);
+  CREATE INDEX rhe_scope ON rhe_rules(scope, rule, id DESC);`,
+  `ALTER TABLE accounts ADD COLUMN officer boolean NOT NULL DEFAULT false;
+   CREATE TABLE package_history(
+    id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(),device text NOT NULL,
+    owner text NOT NULL,actor text,event text NOT NULL,package text NOT NULL,version text NOT NULL);
+   CREATE INDEX package_history_at ON package_history(at DESC,id DESC);
+   ALTER TABLE devices ADD COLUMN guard jsonb;
+   INSERT INTO rules_texts(body) SELECT body FROM rules_texts ORDER BY version DESC LIMIT 1;`,
+  `CREATE TABLE prototype_board(
+  num bigserial PRIMARY KEY, device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  id text NOT NULL, description varchar(140) NOT NULL, revision text NOT NULL, state text NOT NULL,
+  architect text REFERENCES accounts(id), manager text REFERENCES accounts(id), updated timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(device,id));`,
+  `CREATE TABLE course_progress(
+   account text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+   course smallint NOT NULL CHECK(course BETWEEN 1 AND 19 OR course IN (101,201,202)),
+   lesson smallint NOT NULL CHECK(lesson BETWEEN 0 AND 20),
+   step smallint NOT NULL CHECK(step BETWEEN 0 AND 7),
+   done boolean NOT NULL, PRIMARY KEY(account,course));`,
 ];
 
 let pool = null;

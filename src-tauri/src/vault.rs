@@ -67,6 +67,9 @@ struct Data {
     /// The key that seals this workspace's backups (backup.rs), hex; made on the first backup, never shown.
     #[serde(default)]
     backup: String,
+    /// Private Mission details stay outside the repository and agent tools.
+    #[serde(default)]
+    intakes: BTreeMap<String, String>,
     /// THE ADMIN'S OWNER, made by the app: per project folder, the owner's name, password and authenticator secret.
     /// Only here, so signing the Admin in takes the vault open, which takes the owner's 2FA Auth Code plus the
     /// passphrase or Windows Hello. Never a command the window can call.
@@ -404,6 +407,7 @@ impl Vault {
             keys: BTreeMap::new(),
             recovery: kept,
             backup: String::new(),
+            intakes: BTreeMap::new(),
             admins: BTreeMap::new(),
         };
         self.pending = Some(Open {
@@ -779,6 +783,29 @@ impl Vault {
         o.data.admins.get(project).cloned()
     }
 
+    /// Save a private request only while the owner vault is open.
+    pub fn save_intake(&mut self, project: &str, scope: &str) -> Result<(), String> {
+        self.idle_check();
+        let mut o = self.open.take().ok_or("Open the vault to save the Mission plan.")?;
+        let previous = o.data.intakes.insert(project.into(), scope.into());
+        let result = self.save(&o);
+        if result.is_err() {
+            if let Some(old) = previous {
+                o.data.intakes.insert(project.into(), old);
+            } else {
+                o.data.intakes.remove(project);
+            }
+        }
+        self.open = Some(o);
+        result
+    }
+
+    /// Return only the private plan for the selected local project.
+    pub fn read_intake(&mut self, project: &str) -> Option<String> {
+        self.idle_check();
+        self.open.as_ref()?.data.intakes.get(project).cloned()
+    }
+
     /// Keeps (or updates) the Admin owner for a project folder and saves the vault; the vault must be open. Never a
     /// command the window can call.
     pub fn admin_put(&mut self, project: &str, owner: AdminOwner) -> Result<(), String> {
@@ -935,6 +962,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
+    #[test]
+    fn intake_is_private_and_bound_to_a_project() {
+        let p = tmp("requests");
+        let mut v = Vault::with_kdf(p.clone(), FAST);
+        assert!(v.save_intake("project-a", "Customer sample").is_err());
+        let e = v.create("correct horse battery", "me").unwrap();
+        v.confirm(&code_now(&e.secret, 0)).unwrap();
+        v.save_intake("project-a", "Customer sample").unwrap();
+        assert_eq!(v.read_intake("project-a").as_deref(), Some("Customer sample"));
+        assert!(v.read_intake("project-b").is_none());
+        assert!(!std::fs::read_to_string(&p).unwrap().contains("Customer sample"));
+        v.lock();
+        assert!(v.read_intake("project-a").is_none());
+        let _ = std::fs::remove_file(p);
+    }
     #[test]
     fn the_backup_key_is_made_once_kept_sealed_and_survives_a_passphrase_change() {
         let p = tmp("bkey");

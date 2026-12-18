@@ -1,5 +1,5 @@
 //! Tests for keyhand.rs: the connection proof, the fixed action list, approvals and pauses, keys never reaching the
-//! agent, repository and branch checks, the first push, board and relayed requests, the bridge and the --mcp copy.
+//! agent, repository and branch checks, the first push, board and local requests, the bridge and the --mcp copy.
 //! Flow: cargo test runs each case against the module's own functions with throwaway folders it removes after.
 //! Works with: keyhand.rs and keyhand_bridge.rs (the code under test).
 
@@ -29,33 +29,25 @@ fn a_hello_is_kept_once_while_prove_it_waits() {
 #[test]
 fn the_bridge_passes_a_hello_to_the_app() {
     let seen = std::cell::RefCell::new(Vec::new());
-    let ask = |op: &str, a: &str, who: &str, _: u64, _: &str| {
+    let ask = |op: &str, a: &str, who: &str| {
         seen.borrow_mut().push((op.to_string(), a.to_string(), who.to_string()));
         Reply {
             ok: true,
             text: "BLUE COMET".into(),
         }
     };
-    let mut card = |_: &str| None;
     let mut peer = Peer {
         agent: "claude-code".into(),
-        cards: false,
     };
     let call = |h: &str| serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"say_hello","arguments":{"hello":h}}});
     let r = {
-        let mut o = Out {
-            ask: &ask,
-            card: &mut card,
-        };
+        let mut o = Out { ask: &ask };
         mcp_handle(&call(" \n "), &mut peer, &mut o).unwrap()
     };
     assert_eq!(r["result"]["isError"], serde_json::json!(true));
     assert!(seen.borrow().is_empty(), "an empty hello never reaches the app");
     let r = {
-        let mut o = Out {
-            ask: &ask,
-            card: &mut card,
-        };
+        let mut o = Out { ask: &ask };
         mcp_handle(&call("Hello from Claude"), &mut peer, &mut o).unwrap()
     };
     assert_eq!(r["result"]["isError"], serde_json::json!(false));
@@ -417,25 +409,27 @@ fn the_first_push_never_takes_a_secret_looking_file() {
 #[test]
 /// An agent's new Mission ask reaches the app only with a checked name, purpose and kind, as one canonical text.
 fn a_mission_request_is_checked_before_it_reaches_the_app() {
+    let mut plan = serde_json::json!({"name":"Host test","kind":"blank","purpose":"Test hosting","devHost":"aws","prodHost":"render"});
+    assert!(intake_scope(&plan).unwrap().contains("render"));
+    plan["prodHost"] = "https://example.org".into();
+    assert!(intake_scope(&plan).is_err());
     let asked = std::cell::RefCell::new(Vec::<(String, String)>::new());
-    let ask = |op: &str, a: &str, _who: &str, _n: u64, _c: &str| {
+    let ask = |op: &str, a: &str, _who: &str| {
         asked.borrow_mut().push((op.into(), a.into()));
         Reply {
             ok: true,
-            text: format!("{RELAY_MARK}7\nRequest 7: make a new Mission"),
+            text: "Review in DreamSuite".into(),
         }
     };
-    let mut card = |_: &str| -> Option<bool> { None };
     let mut peer = Peer {
         agent: "claude-code".into(),
-        cards: false,
     };
-    let mut o = Out {
-        ask: &ask,
-        card: &mut card,
-    };
+    let mut o = Out { ask: &ask };
     let call = |args: serde_json::Value| serde_json::json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"request_mission","arguments":args}});
     for bad in [
+        serde_json::json!({"name":"Unsafe","kind":"blank","code":"123456"}),
+        serde_json::json!({"name":"Unsafe","kind":"blank","uat":"test\nexecute"}),
+        serde_json::json!({"name":"Unsafe","kind":"blank","stage":"live"}),
         serde_json::json!({"name":"","kind":"blank"}),
         serde_json::json!({"name":"x".repeat(61),"kind":"blank"}),
         serde_json::json!({"name":"Ok","kind":"../etc"}),
@@ -456,7 +450,7 @@ fn a_mission_request_is_checked_before_it_reaches_the_app() {
         .unwrap()
         .as_str()
         .unwrap()
-        .contains("approve_request with request 7"));
+        .contains("Review in DreamSuite"));
     let (op, scope) = asked.borrow()[0].clone();
     assert_eq!(op, "mission");
     assert_eq!(
@@ -471,28 +465,22 @@ fn a_mission_request_is_checked_before_it_reaches_the_app() {
 
 #[test]
 fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
-    let asked = std::cell::RefCell::new(Vec::<(String, String, String, String)>::new());
-    let ask = |op: &str, a: &str, who: &str, _n: u64, code: &str| {
-        asked.borrow_mut().push((op.into(), a.into(), who.into(), code.into()));
+    let asked = std::cell::RefCell::new(Vec::<(String, String, String)>::new());
+    let ask = |op: &str, a: &str, who: &str| {
+        asked.borrow_mut().push((op.into(), a.into(), who.into()));
         Reply {
             ok: true,
             text: "done".into(),
         }
     };
-    let mut card = |_: &str| -> Option<bool> { panic!("no card for a client without them") };
     let mut peer = Peer {
         agent: "an agent".into(),
-        cards: false,
     };
     let init = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code<script>"}}});
-    let mut o = Out {
-        ask: &ask,
-        card: &mut card,
-    };
+    let mut o = Out { ask: &ask };
     let r = mcp_handle(&init, &mut peer, &mut o).unwrap();
     assert_eq!(r.pointer("/result/protocolVersion").unwrap(), "2025-06-18");
     assert_eq!(peer.agent, "claude-codescript");
-    assert!(!peer.cards);
     assert!(mcp_handle(
         &serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
         &mut peer,
@@ -505,7 +493,8 @@ fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
         &mut o,
     )
     .unwrap();
-    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 15);
+    assert_eq!(l.pointer("/result/tools").unwrap().as_array().unwrap().len(), 14);
+    assert!(!tools_json().to_string().contains("approve_request"));
     let bad = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"git push --force"}}}), &mut peer, &mut o).unwrap();
     assert_eq!(bad.pointer("/result/isError").unwrap(), true);
     assert!(asked.borrow().is_empty(), "an unknown action never reaches the app");
@@ -513,108 +502,34 @@ fn mcp_speaks_two_tools_and_takes_only_an_action_id() {
     assert_eq!(good.pointer("/result/isError").unwrap(), false);
     assert_eq!(
         asked.borrow()[0],
-        (
-            "run".into(),
-            "deploy_render".into(),
-            "claude-codescript".into(),
-            String::new()
-        )
+        ("run".into(), "deploy_render".into(), "claude-codescript".into(),)
     );
-    let wrong = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"approve_request","arguments":{"request":4,"code":"12a456"}}}), &mut peer, &mut o).unwrap();
-    assert_eq!(
-        wrong.pointer("/result/isError").unwrap(),
-        true,
-        "a code must be 6 digits"
-    );
-    mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"approve_request","arguments":{"request":4,"code":"123456"}}}), &mut peer, &mut o).unwrap();
-    assert_eq!(
-        asked.borrow()[1],
-        ("relay".into(), "".into(), "claude-codescript".into(), "123456".into())
-    );
-}
-
-#[test]
-fn a_relayed_request_shows_a_card_and_a_decline_refuses_it() {
-    let asked = std::cell::RefCell::new(Vec::<String>::new());
-    let ask = |op: &str, _a: &str, _w: &str, n: u64, _c: &str| {
-        asked.borrow_mut().push(format!("{op} {n}"));
-        if op == "run" {
-            Reply {
-                ok: true,
-                text: format!("{RELAY_MARK}7\nRequest 7: Push a branch to GitHub, branch level-4 of dream-street"),
-            }
-        } else {
-            Reply {
-                ok: true,
-                text: "refused".into(),
-            }
-        }
-    };
-    let shown = std::cell::RefCell::new(String::new());
-    let mut card = |line: &str| {
-        *shown.borrow_mut() = line.to_string();
-        Some(false)
-    };
-    let mut peer = Peer {
-        agent: "codex".into(),
-        cards: false,
-    };
-    let mut o = Out {
-        ask: &ask,
-        card: &mut card,
-    };
-    mcp_handle(
-        &serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"elicitation":{}},"clientInfo":{"name":"codex"}}}),
-        &mut peer,
-        &mut o,
-    );
-    assert!(peer.cards, "an empty elicitation object means form cards");
-    let r = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"push_branch"}}}), &mut peer, &mut o).unwrap();
-    assert!(shown.borrow().contains("Request 7"));
-    assert_eq!(r.pointer("/result/isError").unwrap(), true);
-    assert_eq!(*asked.borrow(), vec!["run 0".to_string(), "decline 7".to_string()]);
-    // Without cards the line goes to the chat and the code is asked for.
-    let mut none = |_: &str| -> Option<bool> { None };
-    let mut peer = Peer {
-        agent: "gemini".into(),
-        cards: false,
-    };
-    let mut o = Out {
-        ask: &ask,
-        card: &mut none,
-    };
-    let r = mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_key_action","arguments":{"action":"push_branch"}}}), &mut peer, &mut o).unwrap();
-    let t = r.pointer("/result/content/0/text").unwrap().as_str().unwrap();
-    assert!(
-        t.starts_with("Request 7: Push a branch") && t.contains("approve_request with request 7"),
-        "{t}"
-    );
-}
-
-#[test]
-fn a_relayed_ask_takes_one_try_from_its_own_agent_only() {
-    let mut g = Gate::default();
-    let a = action("push_branch").unwrap();
-    let id = g.open_relay("claude-code", a, "x");
-    assert!(
-        g.answer(id, true, false).is_err(),
-        "a relayed ask cannot be allowed at the computer"
-    );
-    assert!(g.take_relay(id, "codex").is_err(), "another agent's request");
-    assert!(g.take_relay(id, "claude-code").is_err(), "gone after one try");
-    let id = g.open_relay("claude-code", a, "x");
-    assert_eq!(g.take_relay(id, "claude-code").unwrap().action, "push_branch");
-    for _ in 0..3 {
-        g.refused("claude-code");
+    for code in ["12a456", "123456"] {
+        let rejected=mcp_handle(&serde_json::json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"approve_request","arguments":{"request":4,"code":code}}}),&mut peer,&mut o).unwrap();
+        assert_eq!(rejected.pointer("/error/code").unwrap(), -32602);
+        assert_eq!(asked.borrow().len(), 1);
     }
-    assert!(g.paused.contains(&"claude-code".to_string()));
-    assert!(
-        RELAYABLE.iter().all(|r| action(r).is_some())
-            && !RELAYABLE.contains(&"deploy_render")
-            && !RELAYABLE.contains(&"send_test_email")
-            && !RELAYABLE.contains(&"deploy_azure")
-            && !RELAYABLE.contains(&"deploy_aws")
-    );
+}
+
+#[test]
+fn chat_approval_is_not_an_agent_tool() {
+    assert!(!tools_json().to_string().contains("approve_request"));
+    for agent in ["claude-code", "codex"] {
+        let mut g = Gate::default();
+        for action in ACTIONS.iter().chain(std::iter::once(&MISSION)) {
+            let (id, rx) = g.open_ask(agent, action);
+            assert!(rx.try_recv().is_err());
+            assert!(g.answer(id + 1, true, false).is_err());
+            g.drop_ask(id);
+            assert!(g.answer(id, true, false).is_err());
+        }
+        for _ in 0..3 {
+            let (id, _rx) = g.open_ask(agent, &MISSION);
+            g.answer(id, false, false).unwrap();
+            assert!(g.answer(id, true, false).is_err());
+        }
+        assert!(g.paused.contains(&agent.to_string()));
+    }
 }
 
 #[test]
@@ -640,8 +555,6 @@ fn the_bridge_refuses_a_wrong_token_and_the_audit_appends() {
                 op: "list".into(),
                 action: String::new(),
                 agent: String::new(),
-                id: 0,
-                code: String::new(),
                 link: 0
             })
             .unwrap()
@@ -738,6 +651,23 @@ fn lights_are_green_only_in_the_mission_folder_the_ai_works_in() {
     assert!(!inside(&root.join("alphabet"), &a), "a longer name is not inside");
 }
 
+#[test]
+fn event_reads_skip_damaged_rows_and_follow_replacement() {
+    use super::links::*;
+    let file = std::env::temp_dir().join(format!("ds-event-read-{}.jsonl", std::process::id()));
+    record(&file, &Event::new(1, "codex", "connected", "", ""));
+    std::fs::write(&file, b"invalid").unwrap();
+    record(&file, &Event::new(2, "codex", "connected", "", ""));
+    record(&file, &Event::new(3, "codex", "connected", "", ""));
+    assert!(read(&file, 0).is_empty());
+    assert_eq!(read(&file, 1)[0].at, 3);
+    assert_eq!(read(&file, 4).iter().map(|r| r.at).collect::<Vec<_>>(), vec![3, 2]);
+    let mut large = serde_json::to_vec(&Event::new(4, "codex", "connected", "", "")).unwrap();
+    large.extend_from_slice(&vec![b' '; 9000]);
+    std::fs::write(&file, large).unwrap();
+    assert_eq!(read(&file, 1)[0].at, 4);
+    std::fs::remove_file(file).unwrap();
+}
 #[test]
 fn event_rows_hold_only_fixed_words_and_stay_bounded() {
     use super::links::*;

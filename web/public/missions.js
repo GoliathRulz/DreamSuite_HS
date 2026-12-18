@@ -215,8 +215,14 @@
   }
   $('f-make').addEventListener('submit', async (e) => {
     e.preventDefault();
-    await change('web_mission_make', { name: $('mk-name').value, repo: $('mk-repo').value });
+    await change('web_mission_make', {
+      name: $('mk-name').value,
+      repo: $('mk-repo').value,
+      devHost: $('mk-devHost').value,
+      prodHost: $('mk-prodHost').value,
+    });
     if ($('err').hidden) {
+      $('f-make').reset();
       $('mk-name').value = '';
       $('mk-repo').value = '';
     }

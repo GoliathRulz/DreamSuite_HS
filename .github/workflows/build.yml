@@ -57,6 +57,9 @@ jobs:
       - run: npm ci
       # Every screen, empty and full, at the default and smallest window sizes, in Microsoft Edge (the engine of the
       # app's WebView2). No installer is built unless it passes.
+      - run: node --test tools/test-memory.test.mjs
+      - run: node tools/refresh-test.mjs --edge
+      - run: node tools/oversight-test.mjs --edge
       - run: node tools/screen-test.mjs --browser msedge
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
       - run: node tools/fetch-rustup.mjs --target x86_64-pc-windows-msvc
@@ -76,6 +79,22 @@ jobs:
       # Includes the full run (engine.rs a_real_run_goes_through_the_app_from_setup_to_a_caught_failure): a fresh
       # workspace, Set it up on the hello-harness sample with the Node the app ships, a passing precheck and a caught
       # failure, read back by the Data and Logic map screens. No installer is built unless it passes.
+      - name: Check pinned Clippy and report available stable updates
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          if ($LASTEXITCODE) { exit 1 }
+          cargo clippy --version
+          if ($LASTEXITCODE) { exit 1 }
+          rustup check
+          if ($LASTEXITCODE) { exit 1 }
+          $pin = rustc --version
+          $stable = rustc +stable --version
+          if ($pin -ne $stable) {
+            Write-Output '::warning::Review stable Rust and Clippy together. Validate before changing the compiler pin.'
+          }
+      - name: Require Clippy on every Rust target before packaging
+        run: cargo clippy --locked --workspace --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
       - run: cargo test --workspace --manifest-path src-tauri/Cargo.toml
       # Every build gets its own version, major.minor.<run number>, so the installer replaces an older install instead
       # of stopping at "already installed". A named release uses that version; it must keep the file's major.minor, so
@@ -87,6 +106,19 @@ jobs:
         run: node -e "const f='src-tauri/tauri.conf.json';const c=JSON.parse(require('fs').readFileSync(f,'utf8'));const [a,b]=c.version.split('.');const n=process.env.NAMED||'';if(n&&!(new RegExp('^'+a+'[.]'+b+'[.](0|[1-9][0-9]{0,2})$')).test(n))throw new Error('a named release must be '+a+'.'+b+'.<patch>, got '+n);c.version=n||a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\\n');console.log(c.version)"
       # The updater signature (installer.exe.sig) is made with the owner's key from the repository's secrets; the app
       # checks it against its built-in public key before installing an update of itself.
+      - run: cargo build --release --locked --manifest-path src-tauri/core/Cargo.toml --bin runner-pack
+      - run: npx tauri signer sign src-tauri/target/release/runner-pack.exe
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runner-pack-windows
+          path: |
+            src-tauri/target/release/runner-pack.exe
+            src-tauri/target/release/runner-pack.exe.sig
+          if-no-files-found: error
+          retention-days: 3
       - run: npx tauri build --bundles nsis
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -132,6 +164,10 @@ jobs:
         with:
           name: dreamsuite-windows-unsigned
           path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: runner-pack-windows
+          path: runner
       - name: Publish the release
         env:
           NAMED: ${{ inputs.version }}
@@ -151,6 +187,11 @@ jobs:
           # public key the app carries before anything is published.
           DREAMSUITE_PQ_SIGNING_KEY="$PQ_KEY" DREAMSUITE_PQ_SIGNING_KEY_PASSWORD="$PQ_PASS" node tools/pq-sign.mjs "$asset"
           node tools/pq-sign.mjs --verify src-tauri/keys/release-mldsa65.pub.pem "$asset"
+          pack="runner/DreamSuite-Runner-Pack_${version}_x64.exe"
+          mv runner/runner-pack.exe "$pack"
+          mv runner/runner-pack.exe.sig "$pack.sig"
+          DREAMSUITE_PQ_SIGNING_KEY="$PQ_KEY" DREAMSUITE_PQ_SIGNING_KEY_PASSWORD="$PQ_PASS" node tools/pq-sign.mjs "$pack"
+          node tools/pq-sign.mjs --verify src-tauri/keys/release-mldsa65.pub.pem "$pack"
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           {
@@ -173,7 +214,7 @@ jobs:
           } > notes.md
           # Marked Latest, so the fixed address /releases/latest opens it; the updater feed below stays a prerelease and
           # is never Latest.
-          gh release create "$tag" "$asset" "${asset}.sig" "${asset}.mldsa" --latest --target "$GITHUB_SHA" \
+          gh release create "$tag" "$pack" "$pack.sig" "$pack.mldsa" "$asset" "${asset}.sig" "${asset}.mldsa" --latest --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (${kind})" --notes-file notes.md
           # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
           # its address and its signature (the app refuses it unless the signature matches the owner's key).

@@ -50,6 +50,14 @@ function standIn() {
     core: {
       invoke: async (c, a) => {
         T.calls.push(c);
+        if (c === 'client_install') {
+          T.install = a.agent;
+          return 'Installed in test';
+        }
+        if (c === 'setup_fix_open') {
+          T.site = a.which;
+          return null;
+        }
         if (c === 'ai_share_view')
           return { on: T.share !== false, next: { events: [], uses: [], missions: [], agents: {} } };
         if (c === 'ai_share_set') {
@@ -224,6 +232,48 @@ const LIGHTS = {
 
 // Each case: its name and what it checks.
 const CASES = [
+  [
+    'client installers require a code and show setup for each provider',
+    async (p, want) => {
+      await p.locator('#client-guide summary').click();
+      const google = await p.locator('#client-choice option').allTextContents();
+      want(
+        google.findIndex((x) => x.includes('recommended')) >= 0 &&
+          google.findIndex((x) => x.includes('recommended')) < google.findIndex((x) => x.includes('legacy')),
+        'Google successor is first',
+      );
+      await p.selectOption('#client-choice', 'gemini');
+      await p.fill('#client-code', '123456');
+      await p.locator('#client-migrate').click({ timeout: 3000 });
+      want((await p.inputValue('#client-choice')) === 'antigravity', 'switches the guide to Antigravity');
+      want(!(await p.inputValue('#client-code')), 'authentication cleared after switching');
+      want(
+        !(await p.evaluate(() =>
+          window.__T.calls.some((c) => ['client_install', 'agent_disconnect', 'agent_connect'].includes(c)),
+        )),
+        'no permission or configuration crosses over',
+      );
+      await p.click('#client-migration-site');
+      want((await p.evaluate(() => window.__T.site)) === 'gemini-migration', 'official migration guide');
+
+      for (const id of ['claude', 'claudecode', 'codex', 'gemini', 'antigravity', 'ollama', 'lmstudio']) {
+        await p.selectOption('#client-choice', id);
+        await p.click('#client-site');
+        want((await p.evaluate(() => window.__T.site)) === id, 'site for ' + id);
+        want((await p.innerText('#client-after')).length > 40, 'steps for ' + id);
+        const allowed = ['claudecode', 'codex', 'gemini', 'antigravity'].includes(id);
+        want((await p.isVisible('#client-install')) === allowed, 'installer visibility ' + id);
+        if (!allowed) continue;
+        await p.evaluate(() => (window.__T.install = null));
+        await p.click('#client-install');
+        want(!(await p.evaluate(() => window.__T.install)), 'empty code blocked');
+        await p.fill('#client-code', '123456');
+        await p.click('#client-install');
+        want((await p.evaluate(() => window.__T.install)) === id, 'fixed id ' + id);
+        want(!(await p.inputValue('#client-code')), 'code cleared');
+      }
+    },
+  ],
   [
     'boarded Mission next action',
     async (p, want) => {
