@@ -1409,6 +1409,10 @@ Approval codes belong only in DreamSuite. The agent can request work and describ
 
 **Phone walkthrough for Codex, Claude Code and LM Studio**
 
+In Admin Home, select Project initiation to prepare phone prompts. Owners, Admins, Mission leads and Power users can choose an agent, enter a Mission name and goal, then generate four editable prompts. Copy one at a time into your verified PC session. Check the two proof words, review the plan, request creation once and verify the result. If the agent cannot confirm support for the audience and hosting fields, update the PC client and reconnect before trying again.
+
+With remote requests enabled on a linked PC, an Owner or Admin with Mission creation rights gets a bell alert and a count on Home. Within five minutes, open Waiting for you and compare the PC, agent and plan. Approve creation once with fresh 2FA inside Admin only. Never send a code through chat. An unlinked PC requires local approval.
+
 **1. Prepare the Tower before leaving**
 
 - Use a trusted, physically secured PC. Keep it on power, online and awake. Open DreamSuite and its vault. Check the intended PC shows online in your own HTTPS Admin. If it is unlinked, arrange local approval on the PC. Do not disable security locks to keep a session open.

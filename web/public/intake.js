@@ -43,6 +43,7 @@
       const data = await S.invoke('web_intake', args);
       const box = $('intake-list');
       box.replaceChildren();
+      const initial = $('intake-panel').hidden;
       $('intake-panel').hidden = false;
       const state = data.enabled ? 'On' : 'Off';
       controls(
@@ -89,6 +90,7 @@
         box.append(row);
       }
       say.textContent = 'Remote creation requests are ' + state + '. ' + data.requests.length + ' items to review.';
+      if (initial && location.hash === '#intake-panel') $('intake-panel').scrollIntoView();
       if (args.action) say.focus();
     } catch (e) {
       say.textContent = String(e);
@@ -97,5 +99,12 @@
     }
   }
   $('intake-refresh').onclick = () => load();
-  S.who.then(() => load()).catch(S.err);
+  S.who
+    .then((me) => {
+      if (['owner', 'admin'].includes(me?.role) && S.can(me, 'missions_make')) {
+        $('init-approve').onclick = () => load();
+        return load();
+      }
+    })
+    .catch(S.err);
 })();

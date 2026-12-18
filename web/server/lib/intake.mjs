@@ -75,7 +75,7 @@ export async function pickup(d, v) {
       for (const manager of managers)
         if (can(manager, 'missions_make'))
           await run(
-            "INSERT INTO bells(account,kind,words,link) VALUES($1,'mission','A linked PC requests a new Mission. Review in Missions within five minutes.','/web/missions.html')",
+            "INSERT INTO bells(account,kind,words,link) VALUES($1,'mission','A linked PC requests a new Mission. Review in Missions within five minutes.','/web/missions.html#intake-panel')",
             [manager.id],
           );
     }
@@ -97,6 +97,12 @@ export async function pickup(d, v) {
 export async function manage(s, a, ip) {
   if (!['owner', 'admin'].includes(s.role) || !can(s, 'missions_make')) throw fail(403, 'Mission management required.');
   const action = a.action || 'view';
+  if (action === 'count') {
+    const [count] = await q(
+      "SELECT count(*)::int AS waiting FROM intake_requests r JOIN devices d ON d.id=r.device WHERE r.state='waiting' AND r.expires>now() AND d.unlinked IS NULL",
+    );
+    return count;
+  }
   if (action !== 'view') {
     await tx(async (run) => {
       const [p] = await run('SELECT enabled FROM intake_policy WHERE singleton FOR UPDATE');

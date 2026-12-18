@@ -337,3 +337,7 @@ read-only client projection. Saved drafts stay out of reviewer lists. Encrypted 
 the submission history. Revision, policy and totals checks reject stale writes. Sharing decisions require
 a fresh factor and apply to one revision. An image decoder cannot identify confidential details in pixels.
 Use synthetic data and human review. The browser can generate local suggestions only on request.
+
+## Project initiation from a phone
+
+The technician form generates editable text in the browser. It does not submit a Mission or authorize an action. Copying places text on the device clipboard, which may sync. Credential pattern checks are incomplete. Never enter credentials, private records or codes. Paired PC sessions may still use a cloud model. The Home count requires the same management rights as intake review and returns no plan contents. Signed PC requests and independent time-limited human approval still apply.

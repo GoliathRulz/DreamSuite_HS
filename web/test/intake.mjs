@@ -51,6 +51,11 @@ export async function exerciseIntake({ inv, tower, phone, en, totp, admin }) {
   assert.equal((await send()).json.state, 'waiting');
   assert.equal((await send()).json.state, 'waiting');
   assert.equal((await admin.query("SELECT id FROM bells WHERE kind='mission'")).rows.length, 1);
+  assert.equal(
+    (await admin.query("SELECT link FROM bells WHERE kind='mission'")).rows[0].link,
+    '/web/missions.html#intake-panel',
+  );
+  assert.deepEqual((await inv('web_intake', { action: 'count' })).json.value, { waiting: 1 });
   const view = (await inv('web_intake')).json.value;
   assert.deepEqual(view.requests[0].plan, plan);
   const stored = (await admin.query('SELECT plan FROM intake_requests WHERE id=$1', [id])).rows[0].plan;
@@ -58,6 +63,7 @@ export async function exerciseIntake({ inv, tower, phone, en, totp, admin }) {
   assert.equal((await inv('web_intake', { action: 'approve', id, code: 'bad' })).status, 400);
   assert.equal((await send()).json.state, 'waiting');
   await decide('approve', { id });
+  assert.deepEqual((await inv('web_intake', { action: 'count' })).json.value, { waiting: 0 });
   assert.equal((await send(phone)).status, 409);
   assert.equal((await send(tower, { ...plan, name: 'Other' })).status, 409);
   assert.deepEqual((await send()).json, { state: 'authorized', id });

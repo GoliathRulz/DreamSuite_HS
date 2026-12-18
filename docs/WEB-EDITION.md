@@ -692,3 +692,9 @@ Private training is served from officer-course.json in the Admin data directory.
 servers, static routes and client bundles. Restrict the file to the server identity. Select Private training
 in the Security Officer panel with a new code. A missing course stays unavailable. Training confers no access.
 An already disclosed record cannot be recalled. The software cannot block external cameras.
+
+## Project initiation from a phone
+
+In Admin Home, select Project initiation to prepare phone prompts. Owners, Admins, Mission leads and Power users can choose an agent, enter a Mission name and goal, then generate four editable prompts. Copy one at a time into your verified PC session. Check the two proof words, review the plan, request creation once and verify the result. If the agent cannot confirm support for the audience and hosting fields, update the PC client and reconnect before trying again.
+
+With remote requests enabled on a linked PC, an Owner or Admin with Mission creation rights gets a bell alert and a count on Home. Within five minutes, open Waiting for you and compare the PC, agent and plan. Approve creation once with fresh 2FA inside Admin only. Never send a code through chat. An unlinked PC requires local approval.

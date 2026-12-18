@@ -16,6 +16,7 @@ export async function governance({ own, pat, vic, apollo, en, totp }) {
   assert.deepEqual(await vic.val('web_learning', { action: 'forget', code: 'DU1-18-0-0-0' }), []);
   assert.equal((await own.val('web_intake', {})).enabled, false);
   assert.equal((await vic.inv('web_intake', {})).status, 403);
+  assert.equal((await vic.inv('web_intake', { action: 'count' })).status, 403);
   assert.equal((await pat.inv('web_intake', { action: 'enable' })).status, 403);
   assert.ok((await own.inv('web_intake', { action: 'enable', expected: false, code: 'invalid' })).status >= 400);
   assert.equal((await own.val('web_intake', {})).enabled, false);
