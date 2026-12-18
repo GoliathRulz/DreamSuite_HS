@@ -54,7 +54,7 @@ base64 = "0.22"
 # Signing keys for public releases (signkey.rs), made in the app the same way as tauri-cli 2.13's `signer generate`,
 # which locks minisign 0.10.0 (Ed25519 keys; 0.10.1 makes post-quantum keys by default, which the updater cannot read) ("Careful with updating minisign, often broke our updater signatures"). Also signs with a
 # throwaway key in the install tests.
-minisign = "=0.10.0"
+minisign = "=0.11.0"
 # GitHub's repository secrets are sent sealed to the repository's public key (libsodium sealed box, GitHub's docs).
 # dryoc is a pure Rust libsodium tested against libsodium itself; 2.1 uses curve25519-dalek 5.1 (crypto_box 0.9 is held
 # on dalek 4, which cargo audit flags as RUSTSEC-2026-0620, fixed in 5.1.0).
