@@ -108,6 +108,16 @@ assert.ok(!approved(evidence, 'test', 'other'));
 assert.ok(!approved(evidence, 'different', 'owner'));
 assert.ok(!approved(evidence, 'test', 'owner', Date.now() + 73 * 3600000));
 assert.ok(!approved({ sha: 'test', statuses: [] }, 'test', 'owner'));
+// GitHub's combined status omits the creator. Verify the matching detailed record.
+const { verifiedStatus } = await import('./check-tower-status.mjs');
+const full = { ...evidence.statuses[0], id: 17 };
+const combined = { sha: 'test', statuses: [{ ...full, creator: undefined }] };
+assert.ok(verifiedStatus(combined, [full], 'test', 'owner'));
+assert.ok(!verifiedStatus(combined, [{ ...full, id: 18 }, full], 'test', 'owner'));
+assert.ok(!verifiedStatus(combined, [{ ...full, creator: undefined }], 'test', 'owner'));
+assert.ok(!verifiedStatus(combined, [{ ...full, state: 'pending' }], 'test', 'owner'));
+assert.ok(!verifiedStatus(combined, [full], 'other', 'owner'));
+assert.ok(!verifiedStatus(combined, [], 'test', 'owner'));
 evidence.statuses[0].state = 'failure';
 assert.ok(!approved(evidence, 'test', 'owner'));
 console.log('Publisher workflow ordering checked');
