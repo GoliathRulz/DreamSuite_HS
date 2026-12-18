@@ -19,6 +19,8 @@
   <script src="demo.js" defer></script>
   <script src="popguard.js" defer></script>
   <script src="avatar.js" defer></script>
+  <link rel="stylesheet" href="theme.css">
+  <script src="theme.js" defer></script>
   <script src="robot.js" defer></script>
   <script src="avalon/avalon.js" defer></script>
   <script src="voice/lines.js" defer></script>
@@ -1616,6 +1618,54 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
       </section>
       <section class="view settings" data-view="settings" aria-labelledby="settings-h" hidden>
         <h2 class="sr" id="settings-h">Settings</h2>
+        <details id="personal-theme" class="card">
+          <summary>Theme Builder</summary>
+          <p>Personalize this device. Samantha, the ships, page names and status colors stay the same.</p>
+          <div class="tb-layout">
+            <div>
+              <h3>Choose a starting point</h3>
+              <div id="theme-presets"></div>
+              <div class="tb-colors">
+                <label>Background <input id="theme-bg" type="color"></label>
+                <label>Panels <input id="theme-panel" type="color"></label>
+                <label>Headings <input id="theme-heading" type="color"></label>
+                <label>Accent <input id="theme-accent" type="color"></label>
+              </div>
+              <label>Heading font <select id="theme-font"><option>Orbitron</option><option>System</option><option>Georgia</option><option>Monospace</option></select></label>
+              <h3>Crew portraits</h3>
+              <label>Role <select id="theme-role"></select></label>
+              <label>Nickname <input id="theme-nickname" maxlength="24" autocomplete="off" placeholder="Use original name"></label>
+              <label>Choose a square portrait (PNG, up to 2 MB and 2048 pixels per side)<input type="file" accept="image/png" id="theme-image"></label>
+              <button class="ghost" type="button" id="theme-clear">Restore this character</button>
+            </div>
+            <div>
+              <section id="theme-preview" aria-label="Theme preview">
+                <p>LIVE PREVIEW</p>
+                <h3>Mission control</h3>
+                <div class="tb-scene"><span id="theme-face"></span><div><strong id="theme-name"></strong><p id="theme-job"></p></div></div>
+                <p>Your next review is ready.</p>
+                <span class="tb-action">View report</span>
+              </section>
+              <p role="status" id="theme-status"></p>
+              <details id="theme-brief"><summary>Ask your Art Director</summary>
+                <p>Try ocean, sunset or violet with gold, mint, rose or ice accents. Suggestions use the browser’s local AI if available, otherwise built-in colors.</p>
+                <label>Style direction <input id="theme-idea" maxlength="180" placeholder="Deep ocean with gold details"></label>
+                <button type="button" id="theme-suggest">Suggest colors on this device</button>
+                <details><summary>Use my assigned AI instead</summary>
+                <p>Copy the brief to your Art Director, then paste the reply. The brief contains colors and your style direction only.</p>
+                <button type="button" class="ghost" id="theme-copy">Copy brief</button>
+                <label>Suggested colors (JSON)<textarea id="theme-reply" rows="3" maxlength="500"></textarea></label>
+                <button type="button" class="ghost" id="theme-import">Preview suggestion</button></details>
+              </details>
+              <p id="theme-note" role="status"></p>
+              <div class="tb-buttons">
+                <button type="button" id="theme-apply">Apply theme</button>
+                <button type="button" id="theme-undo" class="ghost">Undo</button>
+                <button type="button" id="theme-reset" class="ghost">Restore DreamSuite</button>
+              </div>
+            </div>
+          </div>
+        </details>
         <!-- Two columns that stack on their own, so a short card never leaves a hole beside a tall one. -->
         <div class="set-cols">
           <div class="set-col">

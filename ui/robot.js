@@ -114,6 +114,7 @@
     if (specialist) {
       const face = document.createElement('span');
       face.className = 'crew-sprite ' + specialist;
+      window.DSTheme?.portrait(face, specialist);
       face.setAttribute('aria-hidden', 'true');
       box.append(face, say, shut);
     } else box.append(f.wrap, say, shut);

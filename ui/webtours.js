@@ -10,6 +10,32 @@ window.DS_WEB_TOUR_END = {
   bot: 'Small button, same tour.',
 };
 window.DS_WEB_TOURS = {
+  lobby: {
+    title: 'Client Lobby',
+    stops: [
+      {
+        spot: null,
+        sam: 'Start with an idea. Describe what happens today and one change that would make your day easier.',
+        bot: 'Use an example with made up details. Keep private information out.',
+      },
+      {
+        spot: 'lobby',
+        sam: 'Guided asks one question at a time. Switch to Full form whenever you like. Save a draft to return later.',
+        bot: 'Only Submit to E A sends your idea for review.',
+      },
+      {
+        spot: 'lobby',
+        sam: 'Check Waiting for you for questions. The team may recommend improving a tool you already have.',
+        bot: 'Hangar means parked for later. Scrap Yard means closed.',
+      },
+      {
+        spot: 'lobby',
+        sam: 'Once approved, follow the Mission here. Try the agreed checks before accepting the work. Ask for changes if you need them.',
+        bot: 'Client View shows only what the selected client can see.',
+        last: true,
+      },
+    ],
+  },
   home: {
     title: 'Home',
     stops: [

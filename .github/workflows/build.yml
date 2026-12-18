@@ -73,6 +73,8 @@ jobs:
       - run: node tools/publisher-test.mjs
       - run: ./tools/verify-publisher-test.ps1
       - run: node tools/signing-test.mjs --edge
+      - run: node tools/lobby-test.mjs --edge --shots
+      - run: node tools/theme-test.mjs --edge
       - run: node tools/refresh-test.mjs --edge
       - run: node tools/oversight-test.mjs --edge
       - run: node tools/screen-test.mjs --browser msedge

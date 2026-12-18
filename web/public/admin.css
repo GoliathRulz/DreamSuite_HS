@@ -3,6 +3,7 @@
    panel styles come from /samantha.css (the app's own); the robot's are copied here from ui/app-guides.css so his
    visits look the same as in the app. Every size is 13px or more; still under reduced motion. Flow: loaded by every
    signed-in page in web/public. Works with: web/public/shell.js, websam.js. */
+@import url('/web/lobby.css');
 @font-face {
   font-family: 'Orbitron';
   src: url('/fonts/Orbitron.ttf') format('truetype');

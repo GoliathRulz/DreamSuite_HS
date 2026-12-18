@@ -40,6 +40,7 @@ import * as portfolio from './portfolio.mjs';
 import * as ai from './ai.mjs';
 import * as s508 from './s508.mjs';
 import * as clients from './clients.mjs';
+import { lobby } from './lobby.mjs';
 import * as honors from './honors.mjs';
 import * as review from './review.mjs';
 
@@ -277,6 +278,7 @@ const COMMANDS = {
   web_s508_report: async (c, s, a) => s508.report(s, a),
   web_s508_badge: async (c, s, a) => s508.badge(s, a),
   // Clients (lib/clients.mjs): the Owner's switch, flex fields, clients and each Mission's client.
+  web_lobby: async (c, s, a, ctx) => lobby(s, a, ctx.ip),
   web_clients: async (c, s) => clients.view(s),
   web_clients_switch: async (c, s, a, ctx) => clients.setSwitch(s, a, ctx.ip),
   web_client_field: async (c, s, a, ctx) => clients.field(s, a, ctx.ip),
@@ -392,6 +394,7 @@ export const ADMIN = [
   'web_s508_list',
   'web_s508_report',
   'web_s508_badge',
+  'web_lobby',
   'web_clients',
   'web_clients_switch',
   'web_client_field',
@@ -554,7 +557,14 @@ async function api(req, res, config, p, ip) {
   if (!http.sameOrigin(req, config))
     return http.json(res, 403, { error: 'This request did not come from the site itself.' });
   // Only a signed-in person's screenshot upload may be larger than the usual 64 KB (a 3 MB picture as base64).
-  const b = await http.body(req, s && p === '/api/invoke/web_ticket_image' ? IMAGE_BODY : undefined);
+  const b = await http.body(
+    req,
+    s &&
+      (p === '/api/invoke/web_ticket_image' ||
+        (p === '/api/invoke/web_lobby' && ['owner', 'admin', 'lead'].includes(s.role)))
+      ? IMAGE_BODY
+      : undefined,
+  );
   const signedIn = (r) => {
     http.cookie(res, config, r.sid);
     return http.json(res, 200, { ok: true, name: r.s.name, role: r.s.role, csrf: r.s.csrf });

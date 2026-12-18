@@ -21,6 +21,7 @@ const tours = load('ui/webtours.js').DS_WEB_TOURS;
 const lines = load('ui/voice/lines.js').SAMANTHA_VOICE.lines;
 const pack = load('ui/help-pack.js').HELP_PACK;
 const PAGES = {
+  lobby: 'lobby.html',
   home: 'home.html',
   devices: 'devices.html',
   jobs: 'jobs.html',

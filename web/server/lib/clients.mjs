@@ -34,6 +34,11 @@ export function start(config) {
   sealer = box(config.data, 'clients.key');
 }
 
+// Use a distinct authenticated namespace for Client Lobby data.
+export function lobbyBox() {
+  return sealer;
+}
+
 // True when the Owner has switched Clients on for this Admin.
 export async function on() {
   const r = await q("SELECT value FROM admin_settings WHERE key = 'clients'");

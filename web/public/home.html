@@ -27,6 +27,7 @@
   <script src="/web/officer.js" defer></script>
   <script src="/web/oversight.js" defer></script>
   <script src="/web/learning.js" defer></script>
+  <script src="/web/lobby.js" defer></script>
   <script src="/web/home.js" defer></script>
   <title>DreamSuite Admin suite: Home</title>
 </head>
@@ -38,6 +39,7 @@
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
     </section>
     <p class="error" id="err" role="alert" hidden></p>
+    <div id="lobby" class="lobby gap" hidden></div>
     <details class="panel gap" id="learning">
       <summary>My learning / Dreamer's University</summary>
       <p>Practice as a guest on the <a href="https://dreamsuitehe.com/university/" target="_blank" rel="noopener noreferrer">University campus</a>. Choose My learning there and copy a progress code. Paste it here to save to your own signed-in account. No account or course record goes to the public site.</p>
@@ -106,7 +108,7 @@
     </section>
     <div class="grid two" id="owner" hidden>
       <section class="panel" id="h-devices" aria-labelledby="h-devices-t"><h2 id="h-devices-t">Your devices <span class="count" id="h-devices-n">0</span></h2><ul class="mini" id="h-devices-list"></ul><p><a href="/web/devices.html">Open Your devices</a></p></section>
-      <section class="panel" id="h-waiting" aria-labelledby="h-waiting-t"><h2 id="h-waiting-t">Waiting for you <span class="count" id="h-waiting-n">0</span></h2><ul class="mini" id="h-waiting-list"></ul></section>
+      <section class="panel" id="h-waiting" aria-labelledby="h-waiting-t"><h2 id="h-waiting-t">Device approvals <span class="count" id="h-waiting-n">0</span></h2><ul class="mini" id="h-waiting-list"></ul></section>
       <section class="panel" id="h-versions" aria-labelledby="h-versions-t"><h2 id="h-versions-t">Versions</h2><div class="botspot"><span id="h-bot"></span><p id="h-vsum">Checking...</p></div><ul class="mini" id="h-versions-list"></ul><p class="hint">To update: each PC with its Update button; this web Admin with Manual Deploy on Render. Web Admin first.</p></section>
       <section class="panel" id="h-recent" aria-labelledby="h-recent-t"><h2 id="h-recent-t">Latest results</h2><ul class="mini" id="h-recent-list"></ul><p><a href="/web/jobs.html">All jobs and deploys</a></p></section>
     </div>
