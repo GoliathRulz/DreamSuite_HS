@@ -798,7 +798,23 @@ pub(crate) async fn mission_repo_open(app: tauri::AppHandle, id: String) -> Resu
         .map_err(|e| format!("could not open the browser: {e}"))
 }
 
-/// Opens one of the four GitHub settings pages (labels, branches, secrets, variables) of a mission's repository.
+/// Open only the official signing portals and the public setup instructions.
+#[tauri::command]
+pub(crate) fn signing_site(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, site: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    unlocked(&lk)?;
+    let url = match site.as_str() {
+        "azure" => "https://portal.azure.com/",
+        "apple" => "https://developer.apple.com/account/",
+        "instructions" => "https://github.com/GoliathRulz/DreamSuite_HS/blob/main/docs/PUBLISHER-SETUP.md",
+        _ => return Err("Unknown signing destination.".into()),
+    };
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("could not open the browser: {e}"))
+}
+
+/// Opens an allowed settings page for the Mission's GitHub repository.
 #[tauri::command]
 pub(crate) async fn mission_repo_page(app: tauri::AppHandle, id: String, page: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;

@@ -995,6 +995,7 @@ pub fn repo_link(ws: &Workspace, id: &str) -> Result<String, String> {
 /// the same four): labels, branches, secrets or variables. A fixed list, so the page can never open another address.
 pub fn repo_page_link(ws: &Workspace, id: &str, page: &str) -> Result<String, String> {
     let tail = match page {
+        "environments" => "/settings/environments",
         "labels" => "/labels",
         "branches" => "/settings/branches",
         "secrets" => "/settings/secrets/actions",

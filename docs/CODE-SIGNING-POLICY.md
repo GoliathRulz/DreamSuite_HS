@@ -1,24 +1,20 @@
 # Code signing policy
 
-**In short:** Windows code signing is in progress. When it is done, only builds made by this repository's GitHub
-Actions from its own source will be signed. The app sends nothing to anyone unless a feature listed below needs it.
+Windows releases require Microsoft Artifact Signing and a trusted timestamp for the app, Runner Pack and installer.
+See [Publisher setup](PUBLISHER-SETUP.md). This applies to new builds through this workflow. Older downloads retain
+their original status. Inspect the publisher and signature in Windows before installing any download.
 
-**Status:** Windows code signing: in progress. Until it is done, Windows may show a warning when you install (choose
-More info, check the name, then Run anyway; the SHA-256 of each installer is in its release notes). Every update is
-checked with DreamSuite's own signature.
-
-In detail: every update is signed with the project's own update key (Ed25519), and a post-quantum release
-key (ML-DSA-65) is being added beside it: see [POST-QUANTUM.md](POST-QUANTUM.md).
+The updater also checks Ed25519. Release assets carry separate ML-DSA-65 signatures. See [POST-QUANTUM.md](POST-QUANTUM.md).
+Mac release candidates require Developer ID signatures, notarization and Gatekeeper verification on both architectures.
 
 ## What will be signed
 
-- Only the Windows installer and app built by `.github/workflows/build.yml` in
+- Only the Windows installer, Runner Pack and app built by `.github/workflows/build.yml` in
   [GoliathRulz/DreamSuite_HS](https://github.com/GoliathRulz/DreamSuite_HS), from source in this repository.
 - Every signing request will be approved by an approver below. Nothing built on a personal computer is signed.
 - Third-party programs shipped beside the app (the Node.js runtime) keep their own publisher's signature or ship
   unsigned; they are not signed as ours. Their licences are in [NOTICE](../NOTICE).
-- The product name in every signed file is "DreamSuite Harness Studio" and the version is the build's version
-  (`x.y.z`, from `package.json`), set by the build.
+- The versioned release files are checked before upload. Third-party runtimes retain their original identities.
 
 ## Team roles
 
@@ -28,7 +24,7 @@ key (ML-DSA-65) is being added beside it: see [POST-QUANTUM.md](POST-QUANTUM.md)
 | Reviewer | [GoliathRulz](https://github.com/GoliathRulz): reviews every change before it reaches `main` |
 | Approver (approves each signing) | [GoliathRulz](https://github.com/GoliathRulz) |
 
-Every member uses two-step (multi-factor) sign in on GitHub and on the signing service, once one is chosen.
+Every member uses two-step (multi-factor) sign in on GitHub and on the signing service.
 
 ## Privacy
 

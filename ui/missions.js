@@ -124,6 +124,7 @@
     drawNav(live, shelved.length, (l.bin || []).length);
     drawLaunch();
     const cur = l.missions.find((m) => m.id === l.current);
+    window.SigningGuide?.select(cur);
     nextAction(cur);
     window.MissionReview(cur);
     if (l.legacy)
@@ -1225,6 +1226,7 @@
             msg.textContent = 'Created. Select Solo again under Setup.';
           }
         }
+        if (!prototype) window.SigningGuide?.plan(state.current, $('mi-sign').value);
         newForm.reset();
         window.Solo?.fields();
         kindChanged();

@@ -9,11 +9,11 @@ window.DS_BRIEFINGS = [
   "base": "ab93956821717bfc512509539728a3d8343eef08",
   "sections": {
    "Summary": "Work on the next release follows Mission Control.",
-   "What's new": "- No new features recorded yet.",
-   "Changes to earlier features": "- No changes recorded yet.",
+   "What's new": "- Choose Windows or Mac signing guidance when launching a Mission. Open either walkthrough again in Missions.",
+   "Changes to earlier features": "- Windows publication requires verified publisher signatures and trusted timestamps. Mac signing is a separate rehearsal.",
    "How it was validated": "- Validation is pending.",
    "Quality check": "- Release checks are pending.",
-   "Known issues": "- See the 2.0.0 briefing for existing limitations."
+   "Known issues": "- Live signing requires provider setup. Existing downloads keep their original signatures."
   }
  },
  {

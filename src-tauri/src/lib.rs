@@ -952,6 +952,7 @@ pub fn run() {
             prototype_action,
             mission_repo_new,
             mission_repo_page,
+            signing_site,
             mission_starter,
             mission_purpose_set,
             mission_approve,

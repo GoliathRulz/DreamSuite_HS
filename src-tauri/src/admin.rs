@@ -548,7 +548,10 @@ pub fn start(node: &Path, kit: &Path, project: &Path, want_port: Option<u16>) ->
         None => free_port()?,
     };
     let mut cmd = Command::new(node);
-    cmd.arg(harness.join("admin").join("server.mjs"))
+    // Node compares its entry path with the resolved module URL, including on macOS /var aliases.
+    let entry = dunce::canonicalize(harness.join("admin").join("server.mjs"))
+        .map_err(|e| format!("cannot resolve the Admin entry: {e}"))?;
+    cmd.arg(entry)
         .current_dir(project)
         .env_clear()
         .stdin(Stdio::null())

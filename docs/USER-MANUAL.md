@@ -319,6 +319,8 @@ sees it. **Back** returns to the screen and scroll place you came from. The whol
 
 ### Mission Briefing
 
+For a desktop download, choose a signing guide when launching a Mission. Reopen Sign a Windows or Mac download in Missions at any time. Prototypes use GitLite until converted. Windows needs a verified Microsoft Public Trust profile and a trusted timestamp. A Mac release needs a Developer ID Application certificate and Apple notarization. Keep credentials in protected release environments, never in chat or project files. The guide cannot approve a release. Run a signing rehearsal and test the downloaded package before publishing.
+
 ![Mission Briefing: every release as a crew briefing](../ui/help/img/briefing.webp)
 
 Every release of the app comes with a briefing (docs/briefings/ in the repository), shown here newest first and on the
