@@ -1094,7 +1094,11 @@
     const code = $('rp-code').value;
     $('rp-code').value = '';
     try {
-      $('rp-status').textContent = await invoke('runner_route', { id: $('rp-target').value, code });
+      $('rp-status').textContent = await invoke('runner_route', {
+        id: $('rp-target').value,
+        code,
+        expectedMission: $('mission-pick').value,
+      });
     } catch (e) {
       $('rp-status').textContent = String(e);
     }
@@ -1112,7 +1116,7 @@
             : !i.distro
               ? ['off', 'Not set up']
               : i.running
-                ? ['ok', 'Taking jobs']
+                ? ['ok', 'PC process running · see Runs for jobs']
                 : ['off', 'Set up, stopped'];
       $('rn-state').dataset.state = st[0];
       $('rn-state').textContent = st[1];

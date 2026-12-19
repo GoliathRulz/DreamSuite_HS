@@ -256,6 +256,10 @@ pub fn waiting_clean(w: &Waiting) -> Waiting {
 /// The web's answer to a sync.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SyncReply {
+    #[serde(default, rename = "s508Receipt")]
+    pub s508_receipt: Option<String>,
+    #[serde(default, rename = "missionLimit")]
+    pub mission_limit: Option<usize>,
     #[serde(default, rename = "prototypeStatus")]
     pub prototype_status: serde_json::Value,
     #[serde(default)]

@@ -28,11 +28,8 @@ try {
 } catch {
   /* no book yet */
 }
-const runs = [];
-for (const r of book.runs) {
-  const c = B.cleanRun(r);
-  if (c.ok) runs.push(c.run);
-}
+const { runs } = globalThis.missionRuns(fs, path, target, B.cleanRun, book.runs);
+found ||= runs.length > 0;
 const t = Date.now();
 const list = B.builds(runs, book.deploys, t);
 const st = B.stats(runs, t);
@@ -86,7 +83,9 @@ const shipped = list
   .filter((b) => b.stages.live.light === 'green')
   .slice(0, 5)
   .map((b) => ({ pr: b.pr, title: String(b.title).slice(0, 120), at: b.stages.live.at || b.at }));
-const active = runs.filter((r) => r.result === 'running' && t - Date.parse(r.started) <= B.STALE_RUNNING_MS).length;
+const active = runs.filter(
+  (r) => r.result === 'running' && Date.parse(r.started) <= t && t - Date.parse(r.started) <= B.STALE_RUNNING_MS,
+).length;
 const inFlight = after.length;
 const fixing = list.filter((b) => b.light === 'red').length;
 const lastLive =

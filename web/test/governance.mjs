@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 
 // Check independent management approval and Mission scoping.
 export async function governance({ own, pat, vic, apollo, en, totp }) {
+  const completed = await vic.val('web_learning', { action: 'save', code: 'DU1-20-0-6-1' });
+  assert.ok(completed.some((item) => item.course === 20 && item.done));
+  await vic.val('web_learning', { action: 'forget', code: 'DU1-20-0-0-0' });
   const saved = await vic.val('web_learning', { action: 'save', code: 'DU1-18-0-3-0' });
   assert.deepEqual(saved, [{ course: 18, lesson: 0, step: 3, done: false }]);
   assert.deepEqual(await own.val('web_learning', {}), []);

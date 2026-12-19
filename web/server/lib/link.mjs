@@ -458,7 +458,7 @@ export async function sync(req, ip) {
     await hosting.fromDevice(d, info, v.hosting, rhe.repositoryKey);
   if (v.ai && typeof v.ai === 'object') await ai.fromDevice(d, info.app, v.ai);
   // The open Mission's latest Section 508 run, sent once per run and tick count (lib/s508.mjs keeps it as sent).
-  if (v.s508 && typeof v.s508 === 'object') await s508.fromDevice(d, info.mission, v.s508);
+  const s508Receipt = v.s508 && typeof v.s508 === 'object' ? await s508.fromDevice(d, info.mission, v.s508) : undefined;
   const said = (await work.fromDevice(d, v.suggestions, ip)).map((x) => ({ title: 'Brief suggestion', ...x }));
   // An agent's answers to AI review asks and its suggested stories, each checked like a person's, at most 3 a sync.
   for (const a of Array.isArray(v.reviews) ? v.reviews.slice(0, 3) : [])
@@ -497,6 +497,8 @@ export async function sync(req, ip) {
   const current = info.app === adminVersion() && !!policy?.baseline && policy.baseline === info.shared;
   return {
     managed,
+    s508Receipt,
+    missionLimit: linked ? await intake.missionLimit() : null,
     prototypeStatus: linked && v.prototypeReport ? await prototypes.receive(d.id, v.prototypeReport) : null,
     memory: linked && info.app === adminVersion() ? await oversight.sync(d, v.memory) : null,
     expected: packet?.digest || '',
@@ -548,6 +550,7 @@ function deviceReport(r, admin, now) {
     failed: r.info?.failed || [],
     pack: r.info?.pack === true,
     runnerActions: Object.keys(ACTIONS).filter((a) => a.endsWith('_runner') && runnerReady(r, a)),
+    runnerShared: !!r.info?.repoKey && r.info?.pack === true && r.rollout?.runnerShare === r.info.repoKey,
     runnerManage: r.rollout?.runnerManage === true,
     digest: r.info?.digest || '',
     runner: r.info?.runner || 'unknown',
@@ -807,6 +810,8 @@ export async function rollout(s, { id, code, operation, reference, target, basel
       'cancel',
       'enforce',
       'release',
+      'share_runner',
+      'private_runner',
       'manage_runner',
       'block_runner',
       'allow_runner',
@@ -820,7 +825,14 @@ export async function rollout(s, { id, code, operation, reference, target, basel
   if (!device) throw fail(404, 'Refresh the device list.');
   const version = adminVersion();
   let change;
-  if (operation === 'manage_runner' || operation === 'block_runner') {
+  if (operation === 'share_runner' || operation === 'private_runner') {
+    if (device.info?.pack !== true || (operation === 'share_runner' && (!device.info.repoKey || !device.info.mission)))
+      throw fail(409, 'Select a Runner Pack assigned to this Mission and repository.');
+    change = {
+      runnerShare: operation === 'share_runner' ? device.info.repoKey : '',
+      stamp: crypto.randomBytes(32).toString('hex'),
+    };
+  } else if (operation === 'manage_runner' || operation === 'block_runner') {
     change = { runnerManage: operation === 'manage_runner', stamp: crypto.randomBytes(32).toString('hex') };
   } else if (operation === 'allow_runner' || operation === 'deny_runner') {
     change = { runnerAllowed: operation === 'allow_runner', stamp: crypto.randomBytes(32).toString('hex') };

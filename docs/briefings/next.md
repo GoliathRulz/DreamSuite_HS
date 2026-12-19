@@ -5,9 +5,17 @@ codename: Safe Landing
 base: ab93956821717bfc512509539728a3d8343eef08
 ---
 ## Summary
-Prepare desktop signing and keep three encrypted release backups for each selected Mission.
+Find a Mission in Bays, deliver agreed work to your crew and follow the results from the PC to Admin.
 
 ## What's new
+- Send agreed contracts to a crew role and read replies on the contract. The owner still accepts completion.
+- Check your Mission under the heading, compare execution locations in Runs and choose a station in Runner Directory.
+- Select a Logic map planet for timing and dependencies. Play tester distinguishes layout checks from gameplay.
+- Local Admin uses the saved Mission owner. Remote setup folds away after pairing.
+- Bays now has its own searchable page. Setup progress, Archives and a configurable active Mission limit keep work organized.
+- Contracts guide decisions. Carriers can request an AI plan and look up pull requests. Locked vaults show an open or browse choice.
+- Bays comes first under Missions. Open local preview can start a temporary static site and opens your browser. Review remains a separate step.
+- Connections shows where to enable dreamsuite-keys with the LM Studio hammer and copies a dedicated test prompt.
 - DreamSuite includes Node.js 26.15.1. Routine bundled runtime notices no longer count as updates you can install.
 - Open Project initiation on Admin Home to prepare editable phone prompts and find pending approvals.
 - Try Theme Builder in Settings. Preview colors, heading fonts and personal crew portraits before applying.
@@ -19,13 +27,15 @@ Prepare desktop signing and keep three encrypted release backups for each select
 
 ## Changes to earlier features
 - Connections clears previous agent choices and shows service-specific guidance when waiting for a hello.
-- Microsoft publisher signing is pending for Windows 2.0.1. Windows may show an unknown publisher warning. Keep Windows protection on. Each signed Mac image must pass a fresh install and two launches on its own architecture.
+- Advanced Code mode exposes local source snapshots, Crew commands and Mission chat. Close the reader to clear it.
+- Web Admin separates address verification, pairing and sync. A missing Section 508 receipt triggers a retry.
+- Windows publisher verification and the two Mac install checks are separate release decisions.
 
 ## How it was validated
-- Tower passed 36 stages including memory recovery, keyboard navigation, database integrity and PC to Admin sync. The Windows rehearsal passed installation, launch, reopen and removal.
+- The PC screen sweep covered keyboard navigation, dialogs and 23 pop-outs. The signed device test opened a sample report in a local test Admin. Check the validation page for release-specific installer results.
 
 ## Quality check
-- Automated accessibility, Clippy, speech and release key checks passed. Full accessibility conformance remains unverified.
+- Automated screen checks, Clippy and the Samantha voice pack passed local tests. Full accessibility conformance remains unverified.
 
 ## Known issues
 - The Windows installer and Runner Pack use separate updater and ML-DSA signatures. These do not establish a Microsoft publisher identity.

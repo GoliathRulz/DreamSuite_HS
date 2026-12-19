@@ -7,6 +7,8 @@
 // when a hello arrives.
 // Works with: ui/app-security.js (proveSteps, gotHello, rowOf), ui/index.html (ag-restart), keyhand.rs (say_hello).
 // Run with npm test.
+import './run-sync-test.mjs';
+import { checkPreview } from './preview-test.mjs';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,8 +66,77 @@ function standIn() {
           if (T.failShare) throw 'Cannot save setting';
           return (T.share = a.on);
         }
+        if (c === 'mission_routes')
+          return {
+            origin: 'sample/lunar',
+            repo: 'sample/lunar',
+            dev: 'local',
+            prod: 'render',
+            host: 'demo.onrender.com',
+            runner: 'stopped',
+          };
+        if (c === 'mission_transactions') return { rows: ['Workflow #19 · success', 'Push · 123abc'], notes: [] };
+        if (c === 'web_site_check')
+          return [a.address, ['DNS', 'HTTPS', 'Server'].map((what) => ({ what, ok: true, say: 'OK' }))];
+        if (c === 'link_status')
+          return {
+            linked: !T.detached,
+            online: true,
+            origin: 'https://admin.example.org',
+            name: 'Example',
+            recent: [],
+          };
+        if (c === 'link_forget') {
+          T.detached = true;
+          return { linked: false };
+        }
+        if (c === 'contract_list') return T.contracts || [];
+        if (c === 'comms_view') return { items: T.reports || [] };
+        if (c === 'contract_send') {
+          T.sent = a.request;
+          T.reports = [
+            {
+              id: 't000000000001',
+              title: 'Contract c123456789abc · Build',
+              from: 'You',
+              to: 'codex',
+              status: 'working',
+              history: [{ who: 'codex', what: 'Checked keyboard navigation' }],
+            },
+          ];
+          return 't000000000001';
+        }
+        if (c === 'carrier_pulls')
+          return [
+            { number: 42, title: 'Keyboard navigation' },
+            { number: 47, title: 'Update checks' },
+          ];
+        if (c === 'carrier_run') {
+          if (a.ask.what === 'plan') T.plan = a.ask;
+          return {
+            next: 'A',
+            carriers: [
+              { name: 'A', prs: [42] },
+              { name: 'B', prs: [47], alone: true },
+            ],
+            prs: [],
+            shared: [],
+          };
+        }
         if (c === 'missions_list' && T.project) return T.project;
-        if (c === 'mission_review') return { port: 3000, host: 'example.org', bypass: false, rev: '123abc' };
+        if (c === 'mission_review') {
+          T.previewAction = a.request.action;
+          if (T.preview && a.request.action === 'local' && T.offline)
+            throw 'Start your project on this local port first.';
+          return {
+            port: 3000,
+            host: 'example.org',
+            bypass: false,
+            rev: '123abc',
+            ...T.preview,
+            seen: a.request.action === 'local',
+          };
+        }
         if (c === 'team_post') {
           T.item = { ...a.post, id: 'm1', from: 'owner', history: [{ by: a.post.to, words: 'I checked the brief.' }] };
           return { item: T.item };
@@ -114,7 +185,7 @@ function standIn() {
           T.saved = a;
           return null;
         }
-        if (c === 'vault_status') return { open: true };
+        if (c === 'vault_status') return T.vault || { open: true, exists: true };
         if (c === 'agent_connect' || c === 'agent_disconnect') return 'Settings saved';
         if (c === 'agent_connect_view' && T.other)
           return [
@@ -283,6 +354,236 @@ const CASES = [
     },
   ],
   [
+    'Vault banner offers a reading path and returns on protected screens',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.vault = { exists: true, open: false };
+        window.dispatchEvent(new Event('focus'));
+      });
+      await p.locator('#vault-work').waitFor({ state: 'visible', timeout: 2500 });
+      await p.click('#vault-read');
+      await p.evaluate(() => document.querySelector('[data-go="missions"]').click());
+      await p.click('#mi-t-contracts');
+      want(
+        (await p.isVisible('#vault-work')) && !(await p.isVisible('#vault-read')),
+        'missing locked contract warning',
+      );
+      await p.evaluate(() => {
+        window.__T.vault.open = true;
+        window.dispatchEvent(new Event('focus'));
+      });
+      await p.locator('#vault-work').waitFor({ state: 'hidden', timeout: 2000 });
+      await p.evaluate(() => {
+        window.__T.vault.open = false;
+        window.dispatchEvent(new Event('focus'));
+      });
+      await p.locator('#vault-work').waitFor({ state: 'visible', timeout: 2000 });
+      await p.click('#vault-work');
+      want(await p.isVisible('#v-pass'), 'unlock form missing');
+    },
+  ],
+  [
+    'Admin linked state hides setup and a deliberate disconnect offers secure pairing',
+    async (p, want) => {
+      await p.evaluate(() => document.querySelector('[data-go="admin"]').click());
+      await p.waitForSelector('#link-on', { timeout: 2500 });
+      want(!(await p.isVisible('#webh-addr')), 'linked setup should be folded');
+      await p.click('#verify-linked', { timeout: 2500 });
+      await p.waitForSelector('#verify-result:has-text("Last successful sync")', { timeout: 2500 });
+      want((await p.innerText('#verify-result')).includes('server health passed'), 'server check missing');
+      await p.click('#link-disconnect', { timeout: 2500 });
+      await p.fill('#link-fcode', '123456');
+      await p.click('#link-forget button');
+      await p.waitForSelector('#link-go:has-text("Reconnect")', { timeout: 2500 });
+      want(
+        (await p.inputValue('#link-addr')).startsWith('https://admin.example.org') &&
+          !(await p.inputValue('#link-fcode')),
+        'reconnect lost origin or retained code',
+      );
+    },
+  ],
+  [
+    'Contracts and Carriers keep decisions scoped and use selected PRs',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.project = {
+          current: 'demo',
+          legacy_items: [],
+          missions: [{ id: 'demo', name: 'Lunar', status: 'active', startup: [] }],
+        };
+        document.querySelector('[data-go="missions"]').click();
+        document.dispatchEvent(new CustomEvent('missions-changed'));
+      });
+      await p.waitForFunction(() => document.getElementById('mission-pick').value === 'demo', null, { timeout: 3000 });
+      await p.click('#mi-t-contracts');
+      await p.waitForSelector('#ct-route:has-text("sample/lunar")', { timeout: 2500 });
+      want((await p.innerText('#ct-route')).includes('Render'), 'host missing');
+      await p.click('#ct-route summary');
+      await p.waitForSelector('#ct-route:has-text("Workflow #19")', { timeout: 2500 });
+      want((await p.innerText('#ct-route')).includes('Push · 123abc'), 'transactions missing');
+      await p.click('#ct-route summary');
+      await p.click('#ct-new-open');
+      want(await p.isVisible('#ct-new .phase'), 'missing decision groups');
+      await p.fill('#ct-code', '123456');
+      await p.click('#ct-new-cancel');
+      want(!(await p.inputValue('#ct-code')), 'cancel retained a verification code');
+      await p.evaluate(() => {
+        window.__T.picked = 'codex';
+        window.__T.contracts = [
+          { id: 'c123456789abc', status: 'agreed', title: 'New page', need: 'Design', history: [] },
+        ];
+      });
+      await p.click('#mi-t-contracts');
+      await p.click('[data-ct="agreed"]');
+      await p.click('.ct-send-open', { timeout: 2500 });
+      await p.selectOption('.ct-worker', 'build');
+      await p.fill('.ct-send-code', '123456');
+      await p.click('.ct-send-now');
+      await p.waitForSelector('.ct-reports:has-text("Checked keyboard navigation")', { timeout: 2500 });
+      want(
+        await p.evaluate(
+          () =>
+            window.__T.sent.agent === 'codex' &&
+            window.__T.sent.role === 'build' &&
+            window.__T.sent.contract.need === 'Design' &&
+            window.__T.sent.id === 'demo',
+        ),
+        'wrong contract routing',
+      );
+      await p.click('#mi-t-carriers');
+      want(await p.isVisible('#cr-ai'), 'missing AI planning request');
+      await p.click('#cr-manual summary', { timeout: 2500 });
+      await p.click('#cr-refresh');
+      await p.fill('#cr-search', 'keyboard');
+      want((await p.locator('.cr-pr').count()) === 1, 'PR title filter failed');
+      await p.locator('.cr-pr input').first().check();
+      await p.fill('#cr-search', '#47');
+      await p.locator('.cr-pr input').last().check();
+      await p.locator('#cr-plan button[type=submit]').click();
+      await p.waitForFunction(() => window.__T.plan, null, { timeout: 2500 });
+      const ask = await p.evaluate(() => window.__T.plan);
+      want(ask.prs.join(',') === '42,47' && ask.alone.join(',') === '47', 'wrong PR order or separate group');
+      want((await p.innerText('#cr-list')).includes('Land separately'), 'missing separate group');
+      await p.click('#cr-ai');
+      want(
+        /Carrier/i.test(await p.inputValue('#ask-title')) &&
+          !(await p.evaluate(() => window.__T.calls.includes('team_post'))),
+        'AI request must be reviewed first',
+      );
+    },
+  ],
+  [
+    'Bays pages, filters and preserves a new Mission draft',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.project = {
+          current: 'orb12',
+          legacy_items: [],
+          missions: Array.from({ length: 13 }, (_, i) => ({
+            id: 'orb' + i,
+            name: 'Orbiter ' + i,
+            status: 'active',
+            purpose: 'Test orbit ' + i,
+            startup: [],
+          })),
+        };
+        document.dispatchEvent(new CustomEvent('missions-changed'));
+      });
+      await p.click('[data-go="bays"]', { timeout: 3500 });
+      await p.waitForFunction(() => document.querySelectorAll('#mi-bays .bay__name').length > 1, null, {
+        timeout: 3500,
+      });
+      const names = p.locator('#mi-bays .bay:not(.bay--open) .bay__name');
+      want(
+        (await names.count()) === 10 && (await names.first().innerText()) === 'Orbiter 12',
+        'active first and ten per page',
+      );
+      want((await p.locator('#mi-list .nav__m').count()) <= 7, 'long sidebar');
+      const welcome = p.getByRole('dialog', { name: 'Welcome to the hangar' });
+      if (await welcome.isVisible()) await welcome.getByRole('button', { name: 'Got it' }).click();
+      await p.locator('#mi-page-next').click({ timeout: 3000 });
+      want((await names.first().innerText()) === 'Orbiter 9', 'wrong second page');
+      await p.fill('#mi-find', 'Orbit 11');
+      want((await names.count()) === 1 && (await names.first().innerText()) === 'Orbiter 11', 'search all purposes');
+      await p.selectOption('#mi-progress', 'ready', { timeout: 2000 });
+      want((await names.count()) === 0, 'setup filter ignored');
+      await p.click('#mi-clear');
+      want((await names.count()) === 10, 'clear all should restore page one');
+      await p.locator('#mi-bays .bay-invite button').click({ timeout: 3000 });
+      await p.fill('#mi-new-name', 'Safe draft');
+      await p.fill('#mi-find', 'No result');
+      want(
+        (await names.count()) === 0 && (await p.inputValue('#mi-new-name')) === 'Safe draft',
+        'lost draft on search',
+      );
+    },
+  ],
+  [
+    'Bays first and a working preview from the active Mission',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.preview = { detected: true, staticSite: true };
+        window.__T.project = {
+          current: 'demo',
+          legacy_items: [],
+          missions: [
+            {
+              id: 'demo',
+              name: 'Lunar',
+              status: 'active',
+              approved: true,
+              purpose: 'Play',
+              startup: [{ id: 'card', done: true }],
+            },
+          ],
+        };
+        document.querySelector('[data-go="missions"]').click();
+        document.dispatchEvent(new CustomEvent('missions-changed'));
+      });
+      await p.waitForFunction(() => document.getElementById('mi-resume').textContent.includes('123abc'), null, {
+        timeout: 4000,
+      });
+      want(
+        await p.evaluate(() => document.getElementById('grp-msn').firstElementChild?.dataset.go === 'bays'),
+        'Bays should come first',
+      );
+      want(!(await p.isVisible('#mi-bays')), 'active Mission contains Bays');
+      await p.click('[data-go="bays"]', { timeout: 3000 });
+      want(
+        (await p.isVisible('#mi-bays progress')) && /Setup.*of/.test(await p.innerText('#mi-bays')),
+        'setup chart and text missing',
+      );
+      want(await p.isVisible('#mi-bays .bay__next'), 'next step missing');
+      want((await p.isVisible('#mi-bays')) && !(await p.isVisible('#mi-next')), 'Bays needs its own page');
+      want(
+        await p.evaluate(() => document.querySelector('[data-view="bays"] .hangar').firstElementChild.id === 'mi-bays'),
+        'Bays must be first on the page',
+      );
+      await p.locator('#grp-msn .nav__m').first().click({ timeout: 3000 });
+      want((await p.isVisible('#mi-next')) && !(await p.isVisible('#mi-bays')), 'Mission row must leave Bays');
+      await p.click('#mi-next-go', { timeout: 3000 });
+      await p.waitForTimeout(100);
+      want(await p.evaluate(() => window.__T.previewAction === 'local'), 'preview button only moved focus');
+      want(
+        (await p.isVisible('#mrev-status')) && /browser/.test(await p.innerText('#mrev-status')),
+        'missing visible feedback',
+      );
+      want(await p.isDisabled('#mrev-approve'), 'approval needs 2FA');
+      await p.evaluate(() => (window.__T.offline = true));
+      await p.click('#mrev-local', { timeout: 3000 });
+      want(/3000/.test(await p.innerText('#mrev-status')), 'show how to recover on that port');
+      await p.fill('#mrev-code', '123456');
+      want(await p.isDisabled('#mrev-approve'), 'failed preview kept approval enabled');
+      await p.setViewportSize({ width: 860, height: 760 });
+      want(
+        await p.locator('#mi-next').evaluate((el) => el.getBoundingClientRect().right <= innerWidth),
+        'active Mission exceeds minimum window width',
+      );
+      await p.fill('#mrev-port', '3222');
+      want(await p.isDisabled('#mrev-local'), 'stale saved port still active');
+    },
+  ],
+  [
     'boarded Mission next action',
     async (p, want) => {
       await p.evaluate(() => {
@@ -411,6 +712,35 @@ const CASES = [
     },
   ],
   [
+    'LM Studio shows the hammer and copies the exact tool call for this chat',
+    async (p, want) => {
+      await p.evaluate(() => {
+        window.__T.other = { id: 'lmstudio', title: 'LM Studio', status: 'on' };
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (t) => {
+              window.copied = t;
+            },
+          },
+        });
+        document.querySelector('[data-go="keys"]').click();
+      });
+      await p
+        .locator('#sec-agents .agent')
+        .filter({ hasText: 'LM Studio' })
+        .getByRole('button', { name: 'Prove it' })
+        .waitFor({ state: 'attached', timeout: 4000 });
+      await open(p, 'LM Studio');
+      const expected =
+        'Call say_hello from dreamsuite-keys with hello set to Hello DreamSuite. Return only the two words the tool gives you. If you cannot call it, say tool unavailable.';
+      want(/hammer.*dreamsuite-keys.*this chat/i.test(await p.innerText('#ag-restart')), 'missing hammer in proof');
+      want((await p.textContent('#ag-restart-steps code')) === expected, 'wrong LM Studio command');
+      await p.click('#ag-restart-steps button');
+      want((await p.evaluate(() => window.copied)) === expected, 'copied a different command');
+    },
+  ],
+  [
     'switching from Claude never leaks choices or a delayed hint to another service',
     async (p, want) => {
       for (const [id, title, status, action] of [
@@ -437,6 +767,11 @@ const CASES = [
         await row.getByRole('button', { name: action, exact: true }).evaluate((b) => b.click());
         await p.waitForFunction(() => !document.getElementById('ag-restart-ok').hidden, null, { timeout: 3500 });
         const v = await look(p);
+        if (id === 'lmstudio')
+          want(
+            v.steps.some((t) => /hammer.*dreamsuite-keys/i.test(t)),
+            'missing hammer on restart',
+          );
         want(
           !v.waysShown && v.ways.length === 0 && !/Claude|Anthropic/.test(await p.innerText('#ag-restart')),
           title + ' inherited Claude instructions',
@@ -693,6 +1028,7 @@ function checkPrompt() {
 // Runs every case and reports.
 async function main() {
   checkPrompt();
+  await checkPreview();
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
   const browser = await chromium.launch();
   const started = Date.now();

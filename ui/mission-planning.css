@@ -1,0 +1,254 @@
+/* Contracts and Carriers use the selected theme and wrap at desktop zoom. */
+
+#vault-notice:not([hidden]) {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #701630;
+  color: #fff;
+  border: 1px solid #ff929e;
+  border-radius: 13px;
+  padding: 0.75rem 1rem;
+}
+#vault-notice div {
+  flex: 1 1 16rem;
+}
+#vault-notice strong {
+  display: block;
+  color: white;
+}
+#vault-notice button {
+  margin: 0;
+  background: #501125;
+  color: white;
+  border: 1px solid white;
+}
+#vault-notice #vault-work {
+  background: white;
+  color: #64132c;
+  font-weight: 700;
+}
+#mi-p-contracts {
+  padding: 22px;
+}
+#mi-p-contracts .cthero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 22px;
+  color: white;
+  background:
+    linear-gradient(105deg, #261556dc, #171341ef),
+    url(art-hangar.webp) center / cover;
+  border: 1px solid #8ff0e44d;
+  border-radius: 16px;
+}
+.cthero div {
+  flex: 1 1 15rem;
+}
+.cthero small,
+#ct-new .phase {
+  color: var(--teal);
+  letter-spacing: 0.17em;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+.cthero h3 {
+  font: 700 25px Orbitron;
+  margin: 5px 0;
+}
+.cthero p {
+  margin: 0;
+}
+.cthero button {
+  font-weight: 700;
+}
+#mi-p-contracts .comms__filters {
+  margin: 18px 0;
+  display: flex;
+  gap: 10px;
+}
+#mi-p-contracts .ct {
+  border: 1px solid #9385dd70;
+  padding: 22px;
+  border-left: 4px solid #f6cb78;
+  border-radius: 16px;
+  background: var(--panel, #17113c);
+}
+.ct__head strong {
+  font-size: 20px;
+}
+.ct__facts {
+  line-height: 1.6;
+}
+#mi-p-contracts #ct-new:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 15px;
+  padding: 24px;
+  border: 1px solid #9980ef80;
+  border-radius: 18px;
+  background: var(--panel, #18133f);
+}
+#mi-p-contracts #ct-new label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+#ct-new input {
+  width: 100%;
+  margin: 0;
+  padding: 11px;
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid #776ea8;
+  border-radius: 9px;
+  background: var(--panel, #100c2e);
+}
+#ct-new .phase,
+#ct-new .row,
+#ct-new .hint {
+  grid-column: 1/-1;
+  margin: 0;
+}
+#ct-new .row {
+  align-items: end;
+}
+#ct-new:not([hidden]) ~ :not(#ct-msg),
+#mi-p-contracts:has(#ct-new:not([hidden])) .comms__filters {
+  display: none;
+}
+
+.cthero small,
+.cr-hero .cr-caption {
+  color: #aafdf3;
+}
+.cthero h3,
+.cr-hero h3 {
+  color: white;
+}
+#mi-p-contracts .comms__filters {
+  flex-wrap: wrap;
+}
+#ct-new label {
+  min-width: 0;
+}
+.cr-row input {
+  max-width: 100%;
+}
+.cr-hero,
+.cr-pilot,
+.cr-row,
+.cr-pr {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.cr-hero,
+.cr-pilot,
+.cr-pack {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.9rem;
+}
+.cr-hero {
+  background:
+    linear-gradient(90deg, #151038bb, #191346ef),
+    url(art-hangar.webp) center/cover;
+  color: white;
+}
+.cr-hero div,
+.cr-pilot div,
+.cr-pr label:first-child {
+  flex: 1 1 18rem;
+}
+.cr-caption {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--teal);
+  text-transform: uppercase;
+}
+.cr-hero h3 {
+  font:
+    700 1.7rem Orbitron,
+    sans-serif;
+  margin: 0.25rem 0;
+}
+.cr-hero p,
+.cr-pilot p,
+.cr-pack p {
+  margin: 0;
+  line-height: 1.55;
+}
+.cr-pilot {
+  background: linear-gradient(115deg, #4a3d8e4d, #579dc523);
+}
+.cr-pilot h4,
+.cr-row h4 {
+  font-size: 1.05rem;
+  margin: 0.25rem 0;
+}
+.cr-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.9rem;
+  margin-top: 0.65rem;
+}
+.cr-pack {
+  border-top: 3px solid var(--teal);
+  background: #100c3022;
+}
+.cr-pack.separate {
+  border-top-color: #ffc671;
+}
+.cr-pack strong {
+  font-size: 1rem;
+}
+.cr-pack p {
+  padding-top: 0.4rem;
+}
+.cr-row {
+  margin: 0.7rem 0;
+}
+.cr-pr {
+  padding: 0.65rem;
+  border-top: 1px solid var(--edge);
+}
+#cr-manual summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 1rem;
+}
+#cr-search {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel, #191538);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  margin-left: 0.5rem;
+  padding: 0.55rem;
+}
+#cr-manual input[type='checkbox'] {
+  accent-color: var(--teal);
+  width: 1.05rem;
+  height: 1.05rem;
+  vertical-align: middle;
+}
+#cr-list {
+  list-style: none;
+  padding: 0;
+}
+#cr-list:empty {
+  display: none;
+}
+#cr-list button {
+  margin-top: 0.5rem;
+}

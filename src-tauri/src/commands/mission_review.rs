@@ -53,6 +53,12 @@ fn revision(dir: &Path) -> Result<String, String> {
     crew::git(dir, &["rev-parse", "--verify", "HEAD"]).map_err(|_| "Commit the project before approving it.".into())
 }
 
+/// Read only a validated public host for the Mission summary.
+pub(crate) fn public_host(app: &tauri::AppHandle, dir: &Path) -> Option<String> {
+    let host = read(app, dir).ok()?.0.host;
+    production(&host).ok().map(|_| host)
+}
+
 /// Bind a setting to this workspace path and Mission.
 fn read(app: &tauri::AppHandle, dir: &Path) -> Result<(Review, PathBuf, bool), String> {
     use sha2::{Digest, Sha256};
@@ -101,6 +107,110 @@ pub(crate) struct Request {
     code: Option<String>,
 }
 
+/// The one bundled preview belongs to its Mission and port. Closing stdin also stops it on app exit.
+struct Preview {
+    project: PathBuf,
+    port: u16,
+    child: std::process::Child,
+}
+static PREVIEW: std::sync::Mutex<Option<Preview>> = std::sync::Mutex::new(None);
+
+/// Reap an expired process before inspecting its owner.
+fn preview_state() -> Result<std::sync::MutexGuard<'static, Option<Preview>>, String> {
+    let mut state = PREVIEW.lock().map_err(|_| "Preview service unavailable.")?;
+    if let Some(p) = state.as_mut() {
+        if p.child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            *state = None;
+        }
+    }
+    Ok(state)
+}
+
+/// Stop only a child started by this app, never a developer's server.
+fn stop_preview(dir: &Path) -> Result<(), String> {
+    let mut state = preview_state()?;
+    if let Some(p) = state.as_mut().filter(|p| p.project == dir) {
+        p.child.kill().map_err(|e| e.to_string())?;
+        p.child.wait().map_err(|e| e.to_string())?;
+        *state = None;
+    }
+    Ok(())
+}
+
+/// Serve an explicit static entry point. Framework projects without one use their own server.
+fn static_root(dir: &Path) -> Option<PathBuf> {
+    ["", "dist", "build", "out", "www", "public", "ui", "web/public"]
+        .iter()
+        .map(|s| dir.join(s))
+        .find(|p| {
+            p.join("index.html").is_file()
+                && p.canonicalize()
+                    .ok()
+                    .zip(dir.canonicalize().ok())
+                    .is_some_and(|(path, base)| path.starts_with(base))
+        })
+}
+
+/// Launch only our embedded module, with a bounded readiness wait and no inherited Node options.
+fn start_preview(dir: &Path, port: u16) -> Result<(), String> {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    let root = static_root(dir).ok_or("Start your project on this local port first.")?;
+    let mut state = preview_state()?;
+    if state.is_some() {
+        return Err("Another DreamSuite preview is open. Stop it in its Mission first.".into());
+    }
+    let mut cmd = Command::new(engine::node_path()?);
+    cmd.current_dir(root)
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    for k in engine::KEEP_ENV {
+        if let Some(v) = std::env::var_os(k) {
+            cmd.env(k, v);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd
+        .args([
+            "--input-type=module",
+            "-e",
+            include_str!("../../engine/preview.mjs"),
+            &port.to_string(),
+        ])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut line = String::new();
+            let _ = BufReader::new(stdout).read_line(&mut line);
+            let _ = tx.send(line);
+        });
+    }
+    if !rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .is_ok_and(|s| s.trim() == "READY")
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!(
+            "Could not start a static preview on port {port}. Check the port or use your development server."
+        ));
+    }
+    *state = Some(Preview {
+        project: dir.to_owned(),
+        port,
+        child,
+    });
+    Ok(())
+}
+
 /// Only the unlocked main window may change review policy or open a checked origin.
 #[tauri::command]
 pub(crate) async fn mission_review(
@@ -133,19 +243,27 @@ pub(crate) async fn mission_review(
             if !host.is_empty() {
                 production(&host)?;
             }
+            stop_preview(&dir)?;
             r = Review {
                 port,
                 host,
                 ..Default::default()
             };
         }
+        "stop" => stop_preview(&dir)?,
         "local" => {
             if r.port < 1024 {
                 return Err("Save a preview port first.".into());
             }
             let addr = std::net::SocketAddr::from(([127, 0, 0, 1], r.port));
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500))
-                .map_err(|_| "Start your project on this local port first.")?;
+            let owned = preview_state()?;
+            if owned.as_ref().is_some_and(|p| p.port == r.port && p.project != dir) {
+                return Err("Another Mission is using this preview port. Choose a different port.".into());
+            }
+            drop(owned);
+            if std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500)).is_err() {
+                start_preview(&dir, r.port)?;
+            }
             app.opener()
                 .open_url(format!("http://127.0.0.1:{}/", r.port), None::<&str>)
                 .map_err(|e| e.to_string())?;
@@ -171,12 +289,12 @@ pub(crate) async fn mission_review(
         }
         _ => return Err("Unknown review action.".into()),
     }
-    if !matches!(action, "view" | "live") {
+    if !matches!(action, "view" | "live" | "stop") {
         std::fs::write(&file, serde_json::to_vec(&r).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         key_log(&app, "you", "mission_review", "done", action);
     }
     Ok(
-        serde_json::json!({"port":r.port,"host":r.host,"bypass":r.bypass,"approved":!r.bypass && permits(&r,&rev),"rev":rev,"detected":detected,"configured":file.exists()}),
+        serde_json::json!({"seen":!rev.is_empty() && r.seen==rev,"staticSite":static_root(&dir).is_some(),"running":preview_state()?.as_ref().is_some_and(|p|p.project==dir),"port":r.port,"host":r.host,"bypass":r.bypass,"approved":!r.bypass && permits(&r,&rev),"rev":rev,"detected":detected,"configured":file.exists()}),
     )
 }
 

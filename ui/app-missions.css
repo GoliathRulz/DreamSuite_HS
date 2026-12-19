@@ -50,6 +50,7 @@
   font-family: 'Segoe UI', sans-serif;
 }
 .hangar {
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   display: grid;
   gap: 16px;
@@ -135,13 +136,32 @@
   gap: 8px;
   align-items: end;
 }
+#mi-page[hidden] {
+  display: none;
+}
+#mi-page {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: center;
+  margin-bottom: 0.8rem;
+}
+#mi-page :is(input, select) {
+  font: inherit;
+  max-width: 100%;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--panel, #171332);
+  border: 1px solid var(--edge);
+  border-radius: 0.6rem;
+}
 .bays {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, 31%)), 1fr));
 }
 .bay {
   position: relative;
@@ -279,7 +299,33 @@
   padding: 4px 10px;
   font-size: 12px;
 }
+.bay__stats {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.55rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.bay__stats progress {
+  width: 100%;
+  height: 0.7rem;
+  accent-color: var(--teal);
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.bay__stats progress::-webkit-progress-bar {
+  background: var(--edge);
+}
+.bay__stats progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #aa92ef, var(--teal));
+}
+.bay__next {
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
 .bay__foot {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -324,6 +370,20 @@
 .dock__row label {
   display: grid;
   gap: 4px;
+}
+#mi-new[hidden],
+.bay-invite[hidden] {
+  display: none;
+}
+.bay-invite {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: start;
+}
+.bay-invite .bay__ship {
+  justify-self: center;
+  object-fit: contain;
 }
 .bay--open {
   border-style: dashed;
@@ -1225,6 +1285,114 @@
 }
 #mrev-body {
   width: 100%;
+}
+
+/* Keep the active Mission compact and preview controls in task order. */
+#mi-next .mission-heading {
+  padding: 1rem 1.35rem;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 12% 85%, color-mix(in srgb, var(--teal) 22%, transparent), transparent 40%),
+    radial-gradient(circle at 80% 0%, #9463ed38, transparent 48%), var(--panel, #151035);
+}
+#mi-craft {
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 13px #61f5e242);
+}
+.mission-id {
+  flex: 1 1 14rem;
+  display: grid;
+  gap: 0.28rem;
+}
+#mi-next .mission-id h3 {
+  font:
+    700 clamp(1.35rem, 2.3vw, 2.1rem) Orbitron,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+.mission-label {
+  color: var(--teal);
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: none;
+}
+#mi-setup-count {
+  font-size: 0.85rem;
+  color: var(--quiet);
+}
+#mi-next .mission-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+#mi-next .mission-heading h3 {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+#mi-next p {
+  margin-block: 0;
+}
+#mi-next :is(input, select, textarea) {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel, #171332);
+  border: 1px solid currentColor;
+  border-radius: 0.55rem;
+  padding: 0.5rem;
+  box-sizing: border-box;
+}
+#mi-next .preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: 1rem;
+  margin-top: 0.8rem;
+}
+#mi-next .preview-grid > section {
+  padding: 1rem;
+  min-width: 0;
+  border-radius: 1rem;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--teal) 4%, transparent);
+}
+#mi-next .preview-grid h4 {
+  color: var(--teal);
+  margin: 0 0 0.6rem;
+}
+#mi-next .preview-grid .row {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-block: 0.8rem;
+}
+#mi-next .preview-grid label {
+  margin: 0.6rem 0;
+  min-width: 0;
+}
+#mi-next .preview-grid button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#mi-next .preview-grid details {
+  border-top: 1px solid var(--edge);
+  padding-top: 0.8rem;
+}
+#mi-next .preview-grid summary {
+  color: var(--teal);
+}
+#mi-next .preview-grid details p {
+  margin-block: 0.7rem;
+}
+#mi-next #mrev-status:not(:empty) {
+  padding: 0.55rem 0.75rem;
+  border-inline-start: 3px solid var(--teal);
+}
+#mi-next #mrev-code {
+  width: 9rem;
 }
 
 #gl-files {

@@ -56,8 +56,8 @@ pub(crate) async fn s508_badge(app: tauri::AppHandle, design: u8) -> Result<serd
 const S508_MAX: u64 = 160 * 1024;
 
 /// The open Mission's latest Section 508 run for the web Admin: the kit's results.json text as written (so the Admin
-/// can check its hash) and the manual ticks for its build, with a key of run id and tick count. None without a run.
-pub(crate) fn s508_out(app: &tauri::AppHandle, card: &str) -> Option<(String, serde_json::Value)> {
+/// can check its hash) and the manual ticks for its build, keyed by Mission and report evidence.
+pub(crate) fn s508_out(app: &tauri::AppHandle, card: &str) -> Option<(String, String, serde_json::Value)> {
     if card.is_empty() {
         return None;
     }
@@ -70,7 +70,8 @@ pub(crate) fn s508_out(app: &tauri::AppHandle, card: &str) -> Option<(String, se
     }
     let text = std::fs::read_to_string(&file).ok()?;
     let r: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let run = r.get("runId")?.as_str()?.to_string();
+    use sha2::{Digest, Sha256};
+    let digest = r.get("sha256")?.as_str()?.to_string();
     let build = r.get("build").and_then(|b| b.as_str()).unwrap_or("").to_string();
     let manual = std::fs::read_to_string(dir.join("s508-manual.json"))
         .ok()
@@ -78,9 +79,9 @@ pub(crate) fn s508_out(app: &tauri::AppHandle, card: &str) -> Option<(String, se
         .and_then(|m| m.get(&build).cloned())
         .filter(|m| m.is_object())
         .unwrap_or_else(|| serde_json::json!({}));
-    let ticked = manual.as_object().map(|o| o.len()).unwrap_or(0);
     Some((
-        format!("{run}:{ticked}"),
+        format!("{card}:{digest}:{:x}", Sha256::digest(manual.to_string())),
+        digest,
         serde_json::json!({ "text": text, "manual": manual }),
     ))
 }

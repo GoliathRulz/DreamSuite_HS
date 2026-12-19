@@ -46,11 +46,34 @@
         ? 'On: the gate runs with your checks (' + (v.config || 'no config yet') + ').'
         : 'Off: nothing runs. Turning it off keeps every file and report.';
     const r = v.run;
+    const summary = $('s5-summary');
+    summary.replaceChildren();
+    const manual = v.manual || [];
+    for (const [title, value] of [
+      ['Future checks', !v.installed ? 'Setup needed' : v.on ? 'Enabled' : 'Off'],
+      [
+        'Last automated test',
+        !r ? 'No report' : r.verdict === 'pass' ? 'Passed' : r.verdict === 'fail' ? 'Failed' : 'Unknown',
+      ],
+      ['Screens tested', r ? r.screens.length : 'Pending'],
+      ['Manual review', r ? manual.filter((item) => item.by).length + ' of ' + manual.length : 'Pending'],
+    ]) {
+      const tile = el('li');
+      tile.append(el('span', value, 'kpi__v'), el('span', title, 'kpi__l'));
+      summary.appendChild(tile);
+    }
+    $('s5-next').textContent = !v.installed
+      ? 'Install the kit in Setup to begin.'
+      : !v.on
+        ? 'Enable the switch below to include accessibility in future checks. Saved results stay visible.'
+        : !v.script
+          ? 'The check:508 script is missing. Review the Mission setup before running checks.'
+          : 'Run npm run check:508 in the Mission folder, then refresh results here. The switch alone does not run a test.';
     $('s5-run').hidden = !r;
     $('s5-none').hidden = !!r;
     if (!r) return;
     $('s5-from').textContent =
-      (r.verdict === 'pass' ? 'Passed' : 'Failed') +
+      (r.verdict === 'pass' ? 'Passed' : r.verdict === 'fail' ? 'Failed' : 'Unknown') +
       ': build ' +
       (r.build || 'not set') +
       ', ' +
@@ -81,7 +104,9 @@
     });
     const rows = $('s5-rows');
     rows.replaceChildren();
-    v.findings.slice(0, 50).forEach((f) => {
+    $('s5-count').textContent =
+      'Showing ' + v.findings.length + ' open items (up to 200). Full report in s508-report/results.json.';
+    v.findings.forEach((f) => {
       const tr = el('tr');
       [f.screen + ' (' + f.size + ')', f.rule + (f.sc ? ' (' + f.sc + ')' : ''), f.what, f.target, f.fix].forEach((t) =>
         tr.appendChild(el('td', t)),
@@ -113,13 +138,23 @@
       ),
     );
   }
-  // Reads the view from the kit.
+  let request = 0;
+  // Read the current Mission and discard stale replies.
   async function load() {
+    const id = ++request;
     $('s5-err').hidden = true;
     try {
-      view = await invoke('s508_view');
+      const result = await invoke('s508_view');
+      if (id !== request) return;
+      view = result;
       draw();
     } catch (err) {
+      if (id !== request) return;
+      $('s5-summary').replaceChildren();
+      $('s5-run').hidden = true;
+      $('s5-none').hidden = true;
+      $('s5-state').textContent = 'Gate status unavailable';
+      $('s5-next').textContent = 'Refresh results to try again.';
       $('s5-err').textContent = String(err);
       $('s5-err').hidden = false;
     }
@@ -184,7 +219,13 @@
     $('s5-make').addEventListener('click', badge);
     $('s5-again').addEventListener('click', load);
     document.addEventListener('linetab', (e) => {
-      if (e.detail === 's508') load();
+      request++;
+      if (e.detail === 's508') {
+        $('s5-summary').replaceChildren();
+        $('s5-run').hidden = true;
+        $('s5-msg').textContent = '';
+        load();
+      }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);

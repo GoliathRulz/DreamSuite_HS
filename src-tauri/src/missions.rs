@@ -338,6 +338,7 @@ fn active() -> String {
 
 #[derive(Serialize, Debug)]
 pub struct List {
+    pub mission_limit: usize,
     pub current: Option<String>,
     /// The `projects` folder still holds a project of its own that is not in a mission yet.
     pub legacy: bool,
@@ -574,6 +575,7 @@ pub fn list(ws: &Workspace, current: Option<&str>) -> Result<List, String> {
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
     Ok(List {
+        mission_limit: DEFAULT_LIMIT,
         current,
         legacy: !legacy.is_empty(),
         legacy_items,
@@ -716,6 +718,25 @@ pub fn release_link(ws: &Workspace, id: &str, tag: &str) -> Result<String, Strin
         return Err("that release is not one of this mission's tags".into());
     }
     Ok(format!("{}/releases/tag/{}", repo_link(ws, id)?, tag))
+}
+
+/// Default number of non-archived Missions per workspace.
+pub const DEFAULT_LIMIT: usize = 21;
+/// Existing work stays usable after a policy decrease. Paused Missions retain a slot.
+pub fn check_capacity<'a>(
+    statuses: impl IntoIterator<Item = &'a str>,
+    limit: usize,
+    prior: Option<&str>,
+) -> Result<(), String> {
+    if prior.is_some_and(|s| s != "archived") {
+        return Ok(());
+    }
+    if statuses.into_iter().filter(|s| *s != "archived").count() >= limit {
+        return Err(format!(
+            "All {limit} active Mission slots are in use. Archive a Mission in Bays or ask Admin to adjust the limit."
+        ));
+    }
+    Ok(())
 }
 
 /// ARCHIVE: sets a Mission's status to active, paused or archived. Nothing is moved or deleted.

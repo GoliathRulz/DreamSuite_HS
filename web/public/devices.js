@@ -130,6 +130,7 @@
           ? 'Versions match. Full checks required'
           : 'Push held for version mismatch'
         : 'Standard checks',
+      d.pack ? (d.runnerShared ? 'Enterprise wide · assigned Mission members' : 'Local only · station owner') : '',
       d.pack ? (d.runnerManage ? 'Runner Pack control allowed' : 'Runner Pack control blocked') : '',
       d.digest ? 'Rules receipt ' + d.digest.slice(0, 12) : 'No rules receipt',
       'PC runner: ' + (d.runner || 'unknown') + (d.runnerAllowed ? ', remote start allowed' : ', remote start blocked'),

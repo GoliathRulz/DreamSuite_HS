@@ -297,7 +297,10 @@ function engineAnswers(now) {
     );
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'notes-app', private: true }));
     const run = (f) => {
-      const src = fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', f), 'utf8');
+      const src =
+        fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', 'shared-runs.mjs'), 'utf8') +
+        '\n' +
+        fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', f), 'utf8');
       const out = execFileSync(process.execPath, ['--input-type=module', '-e', src, path.join(ROOT, 'kit'), dir], {
         maxBuffer: 1 << 26,
       }).toString();

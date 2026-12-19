@@ -15,6 +15,14 @@ fn the_first_push_counts_as_done_only_when_origin_is_the_cards_repository() {
 }
 
 use super::*;
+#[test]
+fn mission_capacity_counts_active_and_paused_but_allows_archive_and_existing_work() {
+    assert!(check_capacity(["active", "paused", "archived"], 2, None).is_err());
+    assert!(check_capacity(["active", "archived"], 2, None).is_ok());
+    assert!(check_capacity(["active", "active", "active"], 2, Some("active")).is_ok());
+    assert!(check_capacity(["active", "active", "archived"], 2, Some("archived")).is_err());
+    assert!(check_capacity(["active"; 21], 21, None).is_err());
+}
 
 #[test]
 /// The new-repository link is github.com/new with the mission's id, purpose and Private, every other byte encoded.

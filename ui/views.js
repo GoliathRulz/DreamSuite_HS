@@ -13,7 +13,13 @@ window.DS_VIEWS = {
     'Start with what needs you. The oldest item has waited longest.',
   ],
   missions: [
-    'Missions',
+    'Active Mission',
+    'Continue work, review your preview and coordinate your crew.',
+    'hangar',
+    'Choose Bays in the left menu to create or switch Missions.',
+  ],
+  bays: [
+    'Bays',
     'Your projects as ships in the hangar: board one and every screen shows it.',
     'hangar',
     'Each mission has its own folder and card. Board a ship to switch every screen to it.',
@@ -112,7 +118,7 @@ window.DS_VIEWS = {
     'Admin',
     "Your project's ActionHub: the Console, Team board, Security, inboxes and more.",
     'aurora',
-    'The first time you open the Admin, make its owner with the setup code shown on this page.',
+    'Unlock your vault for local owner sign-in. Open Web Admin separately for remote work.',
   ],
   play: [
     'Play tester',

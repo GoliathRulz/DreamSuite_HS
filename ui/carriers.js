@@ -20,6 +20,86 @@
   // Reads pull request numbers from a box: any run of digits, in order, each once.
   const nums = (s) => [...new Set((s.match(/\d+/g) || []).map(Number))];
 
+  let pulls = [],
+    page = 1;
+  const separate = new Set();
+  // Keep selection order independent of the title filter.
+  function drawPulls() {
+    const term = $('cr-search').value.trim().toLowerCase();
+    const selected = nums($('cr-prs').value);
+    const shown = pulls.filter((p) => ('#' + p.number + ' ' + p.title).toLowerCase().includes(term));
+    $('cr-found-pr').textContent = shown.length + ' of ' + pulls.length + ' loaded · ' + selected.length + ' selected';
+    $('cr-results').replaceChildren(
+      ...shown.map((p) => {
+        const row = el('div', 'cr-pr');
+        const choice = el('label', '', '#' + p.number + ' ' + p.title + (p.draft ? ' (draft)' : ''));
+        const split = el('label', '', 'Land separately');
+        const main = el('input'),
+          solo = el('input');
+        main.type = solo.type = 'checkbox';
+        solo.setAttribute('aria-label', 'Land #' + p.number + ' separately');
+        main.checked = selected.includes(p.number);
+        solo.checked = separate.has(p.number);
+        choice.prepend(main);
+        split.prepend(solo);
+        row.append(choice, split);
+        const change = () => {
+          if (!main.checked) solo.checked = false;
+          if (solo.checked) separate.add(p.number);
+          else separate.delete(p.number);
+          const order = new Set(nums($('cr-prs').value));
+          if (main.checked) order.add(p.number);
+          else order.delete(p.number);
+          $('cr-prs').value = [...order].join(' ');
+          $('cr-found-pr').textContent = order.size + ' selected';
+        };
+        main.onchange = change;
+        solo.onchange = () => {
+          if (solo.checked) main.checked = true;
+          change();
+        };
+        return row;
+      }),
+    );
+  }
+  // An explicit click reads only the active repository. Never send the result to an agent automatically.
+  async function lookup(more) {
+    const id = mission();
+    $('cr-refresh').disabled = $('cr-more').disabled = true;
+    $('cr-found-pr').textContent = 'Loading open pull requests...';
+    try {
+      const n = more ? page + 1 : 1;
+      const result = await invoke('carrier_pulls', { id, page: n });
+      if (mission() !== id) return;
+      page = n;
+      pulls = [...new Map((more ? pulls : []).concat(result).map((p) => [p.number, p])).values()];
+      $('cr-more').hidden = result.length < 50;
+      drawPulls();
+    } catch (error) {
+      $('cr-found-pr').textContent = String(error);
+    } finally {
+      $('cr-refresh').disabled = $('cr-more').disabled = false;
+    }
+  }
+  // The owner chooses an agent and reviews the request in the existing Team board editor.
+  function askPlanner() {
+    const title = $('ask-title'),
+      body = $('ask-body');
+    if (!mission()) return ($('cr-msg').textContent = 'Choose a Mission in Bays first.');
+    if (title.value || body.value) {
+      $('cr-msg').textContent = 'Finish your existing draft first. It has been kept.';
+      return window.TeamAct.open(true);
+    }
+    const ids = nums($('cr-prs').value);
+    title.value = 'Plan Carriers for ' + $('mission-pick').selectedOptions[0].textContent;
+    body.value =
+      'Review the active Mission and its release rules. Check open pull requests' +
+      (ids.length ? ' in this order: ' + ids.map((n) => '#' + n).join(', ') : '') +
+      '. Exclude drafts and blocked requests. Propose named Carriers in landing order. Explain conflicts, checks and dependencies. Isolate gate changes and these requests: ' +
+      (ids.filter((n) => separate.has(n)).join(', ') || 'none selected') +
+      '. Report on the Team board. Do not change files, merge, approve or deploy.';
+    window.TeamAct.open(true);
+  }
   // Asks the mission's kit for the next carrier name and shows it.
   async function next() {
     if (!mission()) {
@@ -40,20 +120,32 @@
   async function plan(e) {
     e.preventDefault();
     const prs = nums($('cr-prs').value);
-    const alone = nums($('cr-alone').value);
+    const alone = prs.filter((n) => separate.has(n));
+    if (!prs.length) return ($('cr-msg').textContent = 'Select at least one pull request first.');
+    $('cr-list').replaceChildren();
+    $('cr-out').hidden = true;
+    $('cr-plan-state').textContent = 'Checking the selection...';
     $('cr-msg').textContent =
       'Trial merging ' + prs.length + ' pull requests. This fetches their heads; nothing is merged onto a branch.';
     try {
       const p = await invoke('carrier_run', { id: mission(), ask: { what: 'plan', prs, alone } });
       $('cr-msg').textContent = '';
       $('cr-out').hidden = false;
+      $('cr-plan-state').textContent = p.carriers.length + ' groups · ' + prs.length + ' pull requests · Trial only';
       $('cr-list').replaceChildren(
         ...p.carriers.map((c) => {
-          const li = el('li', 'cr' + (c.alone ? ' cr--alone' : ''));
+          const li = el('li', 'cr-pack' + (c.alone ? ' separate' : ''));
           li.append(
-            el('strong', '', c.alone ? 'Alone' : 'Carrier ' + c.name),
+            el('strong', '', c.alone ? 'Land separately' : 'Carrier ' + c.name),
             el('span', '', ' ' + c.prs.map((n) => '#' + n).join(', ')),
           );
+          const use = el('button', 'ghost', 'Use for verification');
+          use.type = 'button';
+          use.onclick = () => {
+            $('cr-vprs').value = c.prs.join(' ');
+            $('cr-branch').focus();
+          };
+          li.append(use);
           if (c.why) li.append(el('p', 'hint', c.why));
           if (c.shares && c.shares.length)
             li.append(
@@ -98,6 +190,7 @@
           { kind: 'carrier', always: true },
         );
     } catch (err) {
+      $('cr-plan-state').textContent = 'Trial failed';
       $('cr-msg').textContent = String(err);
     }
   }
@@ -131,6 +224,14 @@
   // Hooks up the two forms and the tab's first look.
   function wire() {
     if (!$('cr-plan')) return;
+    $('cr-ai').onclick = askPlanner;
+    $('cr-refresh').onclick = () => lookup(false);
+    $('cr-more').onclick = () => lookup(true);
+    $('cr-search').oninput = drawPulls;
+    $('cr-prs').oninput = () => {
+      for (const n of separate) if (!nums($('cr-prs').value).includes(n)) separate.delete(n);
+      drawPulls();
+    };
     $('cr-plan').addEventListener('submit', plan);
     $('cr-verify').addEventListener('submit', verify);
     document.addEventListener('carriers-open', next);

@@ -57,7 +57,11 @@
       root.append(el('p', 'hint', "Reading the mission's books."));
     }
     try {
-      held[section].data = await invoke('console_view', { section });
+      const stamp = (held[section].ticket || 0) + 1;
+      held[section].ticket = stamp;
+      const data = await invoke('console_view', { section });
+      if (held[section].ticket !== stamp) return;
+      held[section].data = data;
       draw(section);
       botSays(section, held[section].data);
     } catch (e) {
@@ -111,6 +115,14 @@
 
   // Loads a screen each time it is opened.
   function wire() {
+    document.addEventListener('runner-labels', () => {
+      const runs = document.getElementById('cv-runs');
+      if (runs.getClientRects().length && !runs.contains(document.activeElement)) draw('runs');
+    });
+    setInterval(() => {
+      const runs = document.getElementById('cv-runs');
+      if (!document.hidden && runs.getClientRects().length && !runs.contains(document.activeElement)) load('runs');
+    }, 60000);
     document.addEventListener('linetab', (e) => {
       if (SECTIONS.includes(e.detail)) load(e.detail);
     });

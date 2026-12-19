@@ -296,9 +296,15 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
       target: '.x',
     };
     const r1 = runOf(1, 'fail', [fault]);
-    await s5.fromDevice(pc, 'apollo', { text: JSON.stringify(r1), manual: {} });
+    for (const name of ['apollo', 'Apollo']) {
+      assert.equal(
+        await s5.fromDevice(pc, name, { text: JSON.stringify(r1), manual: {} }),
+        r1.sha256,
+        'Admin receipts include only stored evidence, including retries',
+      );
+    }
     const bad = Object.assign({}, runOf(2, 'pass', []), { sha256: 'a'.repeat(64) });
-    await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(bad), manual: {} });
+    assert.ok(!(await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(bad), manual: {} })));
     const keyed = runOf(3, 'pass', [Object.assign({}, fault, { tier: 'note', what: 'token=abcdefghijkl' })]);
     await s5.fromDevice(pc, 'Apollo', { text: JSON.stringify(keyed), manual: {} });
     await s5.fromDevice(pc, 'Zeus', { text: JSON.stringify(runOf(4, 'pass', [])), manual: {} });

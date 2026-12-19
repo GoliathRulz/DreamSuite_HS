@@ -10,12 +10,46 @@ use crate::*;
 
 // MISSIONS. See missions.rs. Ids are names checked against the workspace's own mission folders, never paths.
 
+/// Scope cached Admin limits to the pairing that supplied them.
+fn mission_limit(app: &tauri::AppHandle) -> usize {
+    let scoped = settings_file(app)
+        .ok()
+        .and_then(|path| place::read(&path).mission_limit);
+    scoped
+        .filter(|(origin, device, _)| {
+            data_dir(app)
+                .ok()
+                .and_then(|d| link::read(&d))
+                .is_some_and(|cfg| cfg.origin == *origin && cfg.device == *device)
+        })
+        .map(|x| x.2)
+        .filter(|n| (1..=1637).contains(n))
+        .unwrap_or(missions::DEFAULT_LIMIT)
+}
+/// Serialize slot checks through the actual create, import or restore.
+fn slot(
+    app: &tauri::AppHandle,
+    ws: &workspace::Workspace,
+    existing: Option<&str>,
+) -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    static ADMISSION: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let guard = ADMISSION.lock().map_err(|_| "Mission list unavailable.")?;
+    let cards = missions::cards(ws)?;
+    let prior = cards
+        .iter()
+        .find(|m| Some(m.id.as_str()) == existing)
+        .map(|m| m.status.as_str());
+    missions::check_capacity(cards.iter().map(|m| m.status.as_str()), mission_limit(app), prior)?;
+    Ok(guard)
+}
+
 /// Re-reads the pick from settings and keeps it only when that mission is in this workspace.
 pub(crate) fn mission_sync(app: &tauri::AppHandle) -> Result<missions::List, String> {
     let file = settings_file(app)?;
     let s = place::read(&file);
     let ws = workspace::Workspace::open(&chosen_root(app)?)?;
-    let l = missions::list(&ws, s.mission.as_deref())?;
+    let mut l = missions::list(&ws, s.mission.as_deref())?;
+    l.mission_limit = mission_limit(app);
     workspace::set_mission(l.current.clone());
     Ok(l)
 }
@@ -82,6 +116,14 @@ pub(crate) async fn mission_status_set(
     unlocked(&lk)?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let _guard = if status == "archived" {
+            if place::read(&settings_file(&app)?).mission.as_deref() == Some(id.as_str()) {
+                return Err("Switch to another Mission before archiving this one.".into());
+            }
+            None
+        } else {
+            Some(slot(&app, &ws, Some(&id))?)
+        };
         missions::set_status(&ws, &id, &status)?;
         mission_sync(&app)
     })
@@ -157,7 +199,11 @@ pub(crate) async fn mission_pick(
     admin_idle(a.inner())?;
     tauri::async_runtime::spawn_blocking(move || {
         let l = mission_sync(&app)?;
-        if !l.missions.iter().any(|m| m.card.id == id) {
+        if !l
+            .missions
+            .iter()
+            .any(|m| m.card.id == id && m.card.status != "archived")
+        {
             return Err("that mission is not in this workspace".to_string());
         }
         mission_save(&app, &id)?;
@@ -253,6 +299,7 @@ pub(crate) fn make_mission(
     {
         let app = app.clone();
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let _guard = slot(&app, &ws, None)?;
         let defaults = default_roster(&app)?;
         let (scope, awareness, local_only) = intake;
         if local_only && data_dir(&app)?.join(link::FILE).try_exists().unwrap_or(true) {
@@ -331,6 +378,7 @@ pub(crate) async fn mission_adopt(
     admin_idle(a.inner())?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = workspace::Workspace::open(&chosen_root(&app)?)?;
+        let _guard = slot(&app, &ws, None)?;
         let c = missions::adopt(&ws, &name, &purpose, &repo)?;
         mission_save(&app, &c.id)?;
         mission_sync(&app)
@@ -409,6 +457,7 @@ pub(crate) async fn mission_bring_in(
             None => bringin::clone(&gh, stage),
         };
         let card_repo = if src.is_none() { gh.clone() } else { repo.clone() };
+        let _guard = slot(&app, &ws, None)?;
         let (c, added, aside) = missions::bring_in(&ws, &name, &purpose, &card_repo, &fill)?;
         let dir = missions::dir_of(&ws, &c.id)?;
         let mut r = rep.into_inner();

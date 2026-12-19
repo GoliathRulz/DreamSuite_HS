@@ -104,7 +104,10 @@ function playwright() {
 function kitSection(section) {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-screen-'));
   try {
-    const src = fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', 'console-view.mjs'), 'utf8');
+    const src =
+      fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', 'shared-runs.mjs'), 'utf8') +
+      '\n' +
+      fs.readFileSync(path.join(ROOT, 'src-tauri', 'engine', 'console-view.mjs'), 'utf8');
     const out = execFileSync(
       process.execPath,
       ['--input-type=module', '-e', src, path.join(ROOT, 'kit'), empty, section],
@@ -651,6 +654,64 @@ async function runContext(browser, full) {
   await page.close();
   return issues;
 }
+// Exercise the report reader with new, failing and passing Missions.
+async function reportStates(browser, full) {
+  for (const status of ['empty', 'fail', 'pass']) {
+    const data = structuredClone(full);
+    const v = data.s508;
+    if (status === 'empty') Object.assign(v, { on: false, script: false, run: null });
+    if (status === 'pass') {
+      v.run.verdict = 'pass';
+      v.counts.required = 0;
+      v.findings = [];
+    }
+    const page = await browser.newPage();
+    await page.route(ORIGIN + '/**', serve);
+    await page.addInitScript(bridge, data);
+    await page.goto(ORIGIN + '/index.html');
+    await page.locator('.nav__b[data-go="s508"]').evaluate((b) => b.click());
+    await page.waitForSelector(status === 'empty' ? '#s5-none' : '#s5-from');
+    await page.locator('#s5-again').click({ timeout: 3500 });
+    const summary = await page.locator('#s5-summary').innerText({ timeout: 1800 });
+    if (status === 'empty') {
+      if (!summary.includes('No report') || (await page.isVisible('#s5-run')))
+        throw Error('Unrun Mission shows a result');
+    } else {
+      if (!summary.includes('3 of 7') || !summary.includes(status === 'fail' ? 'Failed' : 'Passed'))
+        throw Error('Manual and automatic results disagree');
+      if ((await page.isVisible('#s5-findings')) !== (status === 'fail')) throw Error('Wrong 508 findings visibility');
+      if (status === 'fail' && !(await page.innerText('#s5-rows')).includes('4.5:1'))
+        throw Error('Missing contrast fix');
+    }
+    await page.close();
+  }
+}
+// Check the real shared mode controls and inert source preview across reloads.
+async function codeControls(browser, full) {
+  const p = await browser.newPage({ viewport: { width: 860, height: 560 } });
+  p.setDefaultTimeout(4000);
+  await p.route(ORIGIN + '/**', serve);
+  await p.addInitScript(bridge, full);
+  await p.goto(ORIGIN + '/index.html');
+  await p.check('#advanced-code');
+  if ((await p.inputValue('#mrev-mode')) !== 'code' || !(await p.isChecked('#crew-code')))
+    throw Error('Mode disagrees with Crew or Missions');
+  await p.reload();
+  await p.click('#source-open');
+  await p.setInputFiles('#source-pick', {
+    name: 'demo.js',
+    mimeType: 'text/javascript',
+    buffer: Buffer.from('<img src=x>\nconst x=1;'),
+  });
+  await p.waitForFunction(() => document.getElementById('source-lines').textContent.includes('const x=1;'));
+  if (await p.locator('#source-lines img').count()) throw Error('Source interpreted as markup');
+  await p.click('#source-close');
+  if (await p.textContent('#source-lines')) throw Error('Source retained on close');
+  await p.uncheck('#advanced-code');
+  if ((await p.isVisible('#source-open')) || (await p.inputValue('#mrev-mode')) !== 'guided')
+    throw Error('Guided mode failed');
+  await p.close();
+}
 // Runs the full screen test suite.
 async function main() {
   const o = options(process.argv.slice(2));
@@ -665,6 +726,8 @@ async function main() {
   const started = Date.now();
   let faults = [];
   try {
+    await codeControls(browser, full);
+    await reportStates(browser, full);
     await placement(browser, full);
     faults = faults.concat(await runContext(browser, full));
     console.log('Run interaction faults', faults);

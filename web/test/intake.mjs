@@ -22,8 +22,15 @@ export async function exerciseIntake({ inv, tower, phone, en, totp, admin }) {
     assert.equal(result.status, 200, JSON.stringify(result.json));
     return result.json.value;
   };
+  assert.equal((await inv('web_intake', {})).json.value.missionLimit, 21);
+  assert.equal((await inv('web_intake', { action: 'capacity', limit: 0, expected: 21 })).status, 400);
+  assert.equal((await inv('web_intake', { action: 'capacity', limit: 25, expected: 20 })).status, 409);
+  assert.ok((await inv('web_intake', { action: 'capacity', limit: 25, expected: 21, code: 'invalid' })).status >= 400);
   const prototypeReport = { id, description: 'Puzzle controls', revision: '' };
   const sync = () => tower.call('/api/link/sync', { prototypeReport, info: { app: '2.0.0' }, wait: false });
+  assert.equal((await decide('capacity', { limit: 25, expected: 21 })).missionLimit, 25);
+  assert.equal((await sync()).json.missionLimit, 25);
+  assert.equal((await decide('capacity', { limit: 21, expected: 25 })).missionLimit, 21);
   assert.equal((await sync()).json.prototypeStatus.state, 'testing');
   prototypeReport.revision = 'b'.repeat(64);
   assert.equal((await sync()).json.prototypeStatus.state, 'requested');

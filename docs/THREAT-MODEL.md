@@ -1,5 +1,20 @@
 # Threat model (Phase 0, Phase 1 vault)
 
+## Mission evidence and local review
+
+- A contract may contain private instructions. Share an agreed revision deliberately with the selected role.
+  The board reference is scoped to the Mission and revision. The client name alone cannot establish identity.
+  Report messages provide evidence only. They cannot approve deployment.
+- A source snapshot is local, user selected, bounded and displayed as text. It is excluded from print and cleared
+  on close. Do not open secrets. These controls cannot prevent someone photographing a screen.
+- A sync response can succeed while individual reports fail. Only a matching Section 508 receipt confirms
+  storage. A missing receipt is retried. Report retention, authorizations and human review still apply.
+- The main window has scoped commands for activity, pull request lookup and authenticated contract delivery.
+  Pop-outs cannot query destinations or the Runner Directory, dispatch a contract, change routing or request
+  GitHub activity. Use the main window for these actions.
+- Runner discovery is scoped to eligible devices and repositories. Sharing a Runner Pack changes the execution
+  boundary. Verify the repository and station before approval. A local preview is limited to the loopback host.
+
 Crew assignments are local to the PC and Mission folder. The launcher compares the displayed Mission and
 agent to the current selection and checks the role allowlist. Board replies are untrusted input, never commands.
 Local Qwen advice uses only loopback port 11434, with proxies and redirects disabled and no tokens or tools.

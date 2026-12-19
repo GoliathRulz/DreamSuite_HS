@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="app-guides.css">
   <link rel="stylesheet" href="app-home.css">
   <link rel="stylesheet" href="app-missions.css">
+  <link rel="stylesheet" href="mission-planning.css">
   <link rel="stylesheet" href="app-comms.css">
   <link rel="stylesheet" href="app-tours.css">
   <link rel="stylesheet" href="samantha.css">
@@ -46,11 +47,14 @@
   <script src="app-access.js" defer></script>
   <script src="client-installs.js" defer></script>
   <script src="app-security.js" defer></script>
+  <script src="vault-notice.js" defer></script>
+  <script src="mission-routes.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
   <script src="lights.js" defer></script>
   <script src="mission-review.js" defer></script>
   <script src="signing.js" defer></script>
+  <script src="bay-filter.js" defer></script>
   <script src="missions.js" defer></script>
   <script src="initiate.js" defer></script>
   <script src="comms.js" defer></script>
@@ -126,8 +130,11 @@
       </div>
       <!-- MISSIONS IN THE LEFT BAR: missions.js fills it with every active Mission, then Archived and Bin rows. Hidden in the slim
            menu, where Workspace > Missions stays. -->
-      <button type="button" class="nav__grp nav__msn" aria-expanded="true" aria-controls="grp-msn" data-grp="msn" hidden><span>Missions</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <div class="nav__items nav__msn" id="grp-msn" hidden></div>
+      <button type="button" class="nav__grp nav__msn" aria-expanded="true" aria-controls="grp-msn" data-grp="msn"><span>Missions</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="nav__items" id="grp-msn">
+        <button type="button" class="nav__b" data-go="bays" data-tone="teal" title="Bays"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V9l10-6 10 6v11H2ZM6 20V10h12v10M6 13h12M6 16h12"/></svg></span><span class="nav__l">Bays</span></button>
+        <div id="mi-list" class="nav__msn"></div>
+      </div>
       <button type="button" class="nav__grp" aria-expanded="true" aria-controls="grp-runs" data-grp="runs"><span>Runs</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="nav__items" id="grp-runs">
         <button type="button" class="nav__b" data-go="runs" data-tone="teal" title="Runs"><span class="nav__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 5h16v14H4z"/><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span class="nav__l">Runs</span></button>
@@ -171,16 +178,35 @@
       </div>
     </nav>
     <main class="stage" id="stage">
+      <aside id="vault-notice" hidden aria-labelledby="vault-head">
+        <div role="status"><strong id="vault-head">Vault locked</strong> <span id="vault-note"></span></div>
+        <button type="button" id="vault-work" aria-haspopup="dialog">Open vault for work</button>
+        <button type="button" id="vault-read">Continue read-only</button>
+      </aside>
       <div class="banner" id="banner" data-look="dusk">
         <img class="banner__img" id="banner-img" src="art-dusk.webp" alt="">
         <div class="banner__words">
           <h2 id="view-title">Home</h2>
+          <strong id="view-mission">Checking Mission…</strong>
           <p id="view-blurb"></p>
         </div>
         <button type="button" class="banner__pop banner__show" id="show-me" hidden title="Samantha walks you through this screen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>Show me</button>
         <button type="button" class="banner__pop" id="move-private" hidden>Move to screen</button>
         <button type="button" class="banner__pop" id="pop-out" hidden title="Open this section in a window of its own, to place on any screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pop out</button>
       </div>
+      <div class="row advanced-bar">
+        <label class="switch"><input id="advanced-code" type="checkbox" role="switch">Advanced · Code mode</label>
+        <button type="button" class="ghost" id="source-open" aria-haspopup="dialog" hidden>View source file</button>
+        <span class="hint" id="advanced-hint">Turn on to read local code, view Crew commands and use Mission chat.</span>
+      </div>
+      <dialog id="source-reader" aria-labelledby="source-heading">
+        <h2 id="source-heading">Read local source</h2>
+        <p>Choose a source file from your Mission. This read-only snapshot stays in this window. It does not track running code. Avoid files containing secrets.</p>
+        <label>Source file (up to 512 KB) <input type="file" id="source-pick"></label>
+        <button type="button" class="ghost" id="source-close">Close and clear</button>
+        <p role="status" id="source-info"></p>
+        <pre role="region" id="source-lines" aria-label="Source with line numbers" tabindex="0"></pre>
+      </dialog>
       <div class="popbar" id="popbar" hidden>
         <label>Screen <select id="pop-screen"></select></label>
         <button type="button" class="ghost" id="pop-fill">Fill that screen</button>
@@ -737,6 +763,21 @@
     </section>
       <section class="view cv" data-view="runs" aria-labelledby="h-runs" hidden>
         <h2 class="sr" id="h-runs">Runs</h2>
+        <div class="mission-route" id="runs-route"></div>
+        <button type="button" id="rd-open" aria-expanded="false" aria-controls="rd-panel">Runner Directory</button>
+        <section class="card" id="rd-panel" hidden aria-labelledby="rd-heading">
+          <h3 id="rd-heading">Runner Directory</h3>
+          <p>Use a dedicated station assigned to this Mission and private repository. Admin controls sharing. Changing the route edits the local workflow. Review and commit it before jobs switch.</p>
+          <label>Find a runner <input id="rd-find" type="search" placeholder="Name or status"></label>
+          <button type="button" class="ghost" id="rd-refresh">Refresh directory</button>
+          <ul id="rd-list"></ul>
+          <div class="form row">
+            <label>Runner <select id="rd-target"></select></label>
+            <label>2FA Auth Code <input id="rd-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+            <button type="button" class="go" id="rd-apply">Prepare workflow change</button>
+          </div>
+          <p role="status" id="rd-status"></p>
+        </section>
         <div class="cv__root" id="cv-runs"></div>
       </section>
       <section class="view cv" data-view="line" aria-labelledby="h-line" hidden>
@@ -772,19 +813,23 @@
       <section class="view s508" id="v-s508" data-view="s508" aria-labelledby="h-s508" hidden>
         <h2 class="sr" id="h-s508">Section 508</h2>
         <div class="card">
-          <h3>The gate for this Mission</h3>
+          <h3>Accessibility review</h3>
+          <ul id="s5-summary" class="kpis" aria-label="Latest saved results" aria-live="polite"></ul>
+          <button type="button" class="ghost" id="s5-again">Refresh results</button>
+          <p class="hint" id="s5-next"></p>
           <label class="s5-switch"><input type="checkbox" id="s5-on"> Check this Mission against Section 508 (WCAG 2.0 Level A and AA)</label>
           <p class="sub" id="s5-state"></p>
           <p class="hint">Off to start with. On adds the kit's Section 508 gate to this Mission's checks: every screen it lists, at a desktop and a phone size, scanned with axe-core, walked with the Tab key, checked for motion and captions. It says "tested against", never "certified": no tool can certify Section 508.</p>
         </div>
         <p class="error" id="s5-err" role="alert" hidden></p>
-        <p class="sub" id="s5-msg"></p>
-        <p class="hint" id="s5-none" hidden>No gate run yet. Turn the gate on, then run your checks (or npm run check:508 in the Mission): the latest run shows here.</p>
+        <p class="sub" role="status" id="s5-msg"></p>
+        <p class="hint" id="s5-none" hidden>Your first report will show screens and sizes tested, issues to fix, and a checklist for human review. No result has been recorded yet.</p>
         <div id="s5-run" hidden>
           <p class="sub s5-from" id="s5-from"></p>
           <ul class="kpis" id="s5-kpis"></ul>
           <div id="s5-findings" hidden>
             <h3>What to fix</h3>
+            <p id="s5-count" class="hint"></p>
             <div class="table-wrap"><table class="s5-table">
               <thead><tr><th scope="col">Screen</th><th scope="col">Rule</th><th scope="col">What</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead>
               <tbody id="s5-rows"></tbody>
@@ -804,10 +849,16 @@
           <img id="s5-preview" class="s5-preview" alt="" hidden>
           <ul class="s5-badges" id="s5-badges"></ul>
         </div>
-        <button type="button" class="ghost" id="s5-again">Read it again</button>
+
       </section>
       <section class="view play" data-view="play" aria-labelledby="h-play" hidden>
         <h2 class="sr" id="h-play">Play tester</h2>
+        <section class="card" aria-label="Play test controls"><p id="pt-context" role="status"></p>
+        <p>Start a play test in your trusted Mission folder. An open game alone does not create a report.</p>
+        <code id="pt-command">npm run playtest</code>
+        <button type="button" id="pt-copy">Copy test command</button>
+        <button type="button" id="pt-reload" class="ghost">Refresh reports</button>
+        <button type="button" id="pt-devices" class="ghost">Device review</button></section>
         <p class="hint" id="pt-empty" hidden><strong class="tl">In short: run npm run playtest in your project and its play runs show here.</strong> No play tests yet. The play tester plays your pages in a real browser at phone and computer sizes, picks every move on this computer (no AI, no tokens) and keeps what went wrong and your game's numbers. A project with pages gets it from Set up my project; then run npm run playtest in the project (Playwright's Chromium once: npm i -D playwright, then npx playwright install chromium). Runs show here as they play.</p>
         <p class="error" id="pt-err" role="alert" hidden></p>
         <div id="pt-list" hidden>
@@ -864,7 +915,10 @@
           </div>
           <div class="lm-flat" id="lm-flat-box" hidden><svg id="lm-svg" role="img" aria-label="The suites of the run and how they tie together"></svg></div>
           <div class="lm-detail" id="lm-detail" hidden>
+            <button type="button" id="lm-close" class="ghost">Back to map</button>
             <h3 id="lm-d-title"></h3>
+            <p role="status" id="lm-action"></p>
+            <button type="button" id="lm-history">Open Runs</button>
             <ul class="hint plain" id="lm-d-facts"></ul>
             <h4>Tied to</h4>
             <ul class="hint plain" id="lm-d-links"></ul>
@@ -892,10 +946,10 @@
       <section class="view admin" data-view="admin" aria-labelledby="h-admin" hidden>
         <h2 class="sr" id="h-admin">Admin</h2>
         <div class="home__grid">
-          <div class="card">
-            <h3>Your project's Admin</h3>
-            <p class="tl">In short: the kit's Admin (your ActionHub) opens in its own window, on this computer only.</p>
-            <p class="hint">The kit's own Admin, the ActionHub of your project, opens in a window of its own. It holds the Console (the four lights, the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors, Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.</p>
+          <div class="card admin-pod">
+            <small>01 · ON THIS PC</small>
+            <h3>Mission Admin</h3>
+            <p>Open the local console for this Mission’s Team board, runs and security settings.</p>
             <p><span class="pill" id="adm-state" data-state="busy">Checking</span></p>
             <div class="adm-code" id="adm-code-box" hidden>
               <p>No owner yet. In the Admin window, make the owner with this one-time setup code (good for 60 minutes):</p>
@@ -904,27 +958,58 @@
             <p class="error" id="adm-err" role="alert" hidden></p>
             <div class="lk-acts">
               <button type="button" class="go" id="adm-open">Open the Admin</button>
-              <button type="button" class="ghost" id="adm-stop" hidden>Stop it</button>
+              <button type="button" class="ghost" id="adm-stop" hidden>Stop local Admin</button>
             </div>
           </div>
-          <div class="card">
-            <h3>How it is kept safe</h3>
-            <ul class="hint plain">
-              <li>It runs your project's own copy of the kit, and only when every file there matches the kit this app carries.</li>
-              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it (its own sign-in aside).</li>
-              <li>Its window can only show the Admin: it cannot call the app, and it cannot go to any other address.</li>
-              <li>The app makes its owner sign-in for you (a long random password and its own authenticator secret) and keeps it in your key vault; it signs you in by itself only while the vault is open, so your vault's passphrase and 2FA Auth Code guard the Admin too.</li>
-              <li>It stops when you press Stop it, or when the app closes.</li>
-            </ul>
+          <div class="card admin-pod web-help" id="link">
+            <small>02 · REMOTE ACCESS</small>
+            <h3>Web Admin</h3>
+            <p>Connect this PC to your server to review jobs and approvals away from your desk.</p>
+            <p><span class="vstate" id="link-state" data-state="busy">Checking</span></p>
+            <div id="link-new" hidden>
+              <details id="pair-panel"><summary>Connect to an existing Admin</summary>
+              <ol class="web-help__steps">
+                <li><strong>Make a pairing code.</strong> On your web Admin's <b>Devices</b> page, type your web 2FA Auth Code and press <b>Make a pairing code</b>. It lasts 10 minutes and works once.</li>
+                <li><strong>Fill these in and link.</strong>
+                  <form id="link-form" class="web-help__form">
+                    <div class="web-help__row"><label for="link-addr">Your web Admin's address</label><input id="link-addr" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://admin.yourdomain.com" required></div>
+                    <div class="web-help__row"><label for="link-name">A name for this device</label><input id="link-name" maxlength="40" autocomplete="off" placeholder="Tower" required></div>
+                    <div class="web-help__row"><label for="link-pair">Pairing code</label><input id="link-pair" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ABCD-EF23" required></div>
+                    <div class="web-help__row"><label for="link-code">2FA Auth Code (this DreamSuite's)</label><input id="link-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
+                    <div class="lk-acts"><button type="submit" class="go" id="link-go">Link this device</button></div>
+                  </form></li>
+                <li><strong>See it on the web.</strong> It shows on the Devices page with a green light within a few seconds. Do the same on each PC, laptop or Tower you use.</li>
+              </ol></details>
+            </div>
+            <div id="link-on" hidden>
+              <p class="hint" id="link-where"></p>
+              <button type="button" class="ghost" id="verify-linked">Verify connection</button>
+              <p id="verify-result" role="status"></p>
+              <ul class="web-help__lights" id="link-recent" aria-live="polite"></ul>
+              <button type="button" class="go" id="linked-open">Open web Admin</button>
+              <details id="disconnect-panel">
+                <summary id="link-disconnect">Disconnect this PC</summary>
+                <p>This removes the link. Reconnecting requires a new pairing code and a fresh 2FA code.</p>
+              <form id="link-forget"  class="web-help__form">
+                <div class="web-help__row"><label for="link-fcode">2FA Auth Code</label><input id="link-fcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
+                <div class="lk-acts"><button type="submit" class="ghost">Confirm disconnect</button></div>
+              </form>
+              </details>
+            </div>
+            <p class="hint">The link runs while this app is open and the key vault is open. Jobs come only from a fixed list (push this branch, open a pull request, deploy to Render, Azure or AWS, send a test email) and each one needs this device's 2FA Auth Code, typed on the web. Help, "Several devices, one Admin", has the whole walk-through.</p>
+            <p class="hint" id="link-msg" role="status"></p>
           </div>
-          <div class="card card--wide web-help" id="webh">
-            <h3>Your Admin on the web (optional)</h3>
+          <details class="card card--wide web-help" id="webh">
+            <summary>Set up or troubleshoot a web Admin</summary>
             <p class="tl">In short: your Admin runs on this PC, and that is all you need. To open it from your phone when you are away, put DreamSuite on the web: five steps, each with a button. You need a Render account and a domain name of your own.</p>
             <ol class="web-help__steps">
               <li><strong>Pick its address.</strong> A name on your own domain, such as https://admin.yourdomain.com.
                 <div class="web-help__row"><label for="webh-addr">Your web Admin's address</label><input id="webh-addr" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://admin.yourdomain.com"></div>
+                <button type="button" class="ghost" id="verify-address">Already deployed? Check address</button>
+                <p id="verify-address-result" role="status"></p>
                 <dl class="web-help__vals" id="webh-vals" hidden>
-                  <dt>DREAMSUITE_ORIGIN (for Render)</dt><dd><code id="webh-origin"></code> <button type="button" class="ghost" data-copy="webh-origin">Copy</button></dd>
+                  <dt>Admin address to copy</dt><dd><code id="webh-origin"></code> <button type="button" class="ghost" data-copy="webh-origin">Copy address</button>
+                  <p class="hint">For a new web Admin only. In the next step, find the box named <strong>DREAMSUITE_ORIGIN</strong> on Render. Paste this address into its value field. DreamSuite fills it in here from the address above and removes the final slash. If your Admin is already online, skip deployment and pair this PC.</p></dd>
                   <dt>DNS record (at your domain company)</dt><dd>Type <code>CNAME</code>, Name <code id="webh-name"></code> <button type="button" class="ghost" data-copy="webh-name">Copy</button>, Value: your service's address from Render (it ends in .onrender.com).</dd>
                 </dl></li>
               <li><strong>Start it on Render.</strong> Render makes the DreamSuite server and its database in your own Render account from DreamSuite's blueprint. When it asks for DREAMSUITE_ORIGIN, paste the value from step 1 (Copy above), then press Deploy Blueprint. The first build takes 10 to 20 minutes.
@@ -939,36 +1024,17 @@
             </ol>
             <p class="hint">The web edition is early access: sign-in, People, invites and linking your devices (the card below) work today. Moving this PC's Admin there comes in a next release. Help, "Put DreamSuite on the web", has every step in words, and Samantha can walk you through it.</p>
             <p class="hint" id="webh-msg" role="status"></p>
-          </div>
-          <div class="card card--wide web-help" id="link">
-            <h3>Several devices, one Admin</h3>
-            <p class="tl">In short: link this PC, your laptop and your Tower to your web Admin. Each one dials out to it, so nothing on the internet reaches into your PCs; keys stay in each device's own vault; and from your phone you see every device and approve jobs with that device's 2FA Auth Code.</p>
-            <p><span class="vstate" id="link-state" data-state="busy">Checking</span></p>
-            <div id="link-new" hidden>
-              <ol class="web-help__steps">
-                <li><strong>Make a pairing code.</strong> On your web Admin's <b>Devices</b> page, type your web 2FA Auth Code and press <b>Make a pairing code</b>. It lasts 10 minutes and works once.</li>
-                <li><strong>Fill these in and link.</strong>
-                  <form id="link-form" class="web-help__form">
-                    <div class="web-help__row"><label for="link-addr">Your web Admin's address</label><input id="link-addr" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://admin.yourdomain.com" required></div>
-                    <div class="web-help__row"><label for="link-name">A name for this device</label><input id="link-name" maxlength="40" autocomplete="off" placeholder="Tower" required></div>
-                    <div class="web-help__row"><label for="link-pair">Pairing code</label><input id="link-pair" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ABCD-EF23" required></div>
-                    <div class="web-help__row"><label for="link-code">2FA Auth Code (this DreamSuite's)</label><input id="link-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
-                    <div class="lk-acts"><button type="submit" class="go" id="link-go">Link this device</button></div>
-                  </form></li>
-                <li><strong>See it on the web.</strong> It shows on the Devices page with a green light within a few seconds. Do the same on each PC, laptop or Tower you use.</li>
-              </ol>
-            </div>
-            <div id="link-on" hidden>
-              <p class="hint" id="link-where"></p>
-              <ul class="web-help__lights" id="link-recent" aria-live="polite"></ul>
-              <form id="link-forget" class="web-help__form">
-                <div class="web-help__row"><label for="link-fcode">2FA Auth Code</label><input id="link-fcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
-                <div class="lk-acts"><button type="submit" class="ghost">Unlink this device</button></div>
-              </form>
-            </div>
-            <p class="hint">The link runs while this app is open and the key vault is open. Jobs come only from a fixed list (push this branch, open a pull request, deploy to Render, Azure or AWS, send a test email) and each one needs this device's 2FA Auth Code, typed on the web. Help, "Several devices, one Admin", has the whole walk-through.</p>
-            <p class="hint" id="link-msg" role="status"></p>
-          </div>
+          </details>
+          <details class="card card--wide">
+            <summary>How local Admin protects your Mission</summary>
+            <ul class="hint plain">
+              <li>It runs your project's own copy of the kit, and only when every file there matches the kit this app carries.</li>
+              <li>It listens on this computer only (127.0.0.1), and none of your vault keys pass to it (its own sign-in aside).</li>
+              <li>Its window can only show the Admin: it cannot call the app, and it cannot go to any other address.</li>
+              <li>The app makes its owner sign-in for you (a long random password and its own authenticator secret) and keeps it in your key vault; it signs you in by itself only while the vault is open, so your vault's passphrase and 2FA Auth Code guard the Admin too.</li>
+              <li>It stops when you press Stop local Admin, or when the app closes.</li>
+            </ul>
+          </details>
         </div>
       </section>
       <section class="view cv" data-view="a3d" aria-labelledby="h-a3d" hidden>
@@ -1196,18 +1262,20 @@
           <ul class="tech__reqs" id="tc-reqs"></ul>
         </section>
       </section>
-      <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
-        <h2 class="sr" id="missions-h">Missions</h2>
-        <!-- MISSIONS: each project is a ship docked in its own bay; the robot guides. The tabs add the mission's contracts and its
-             communication board ("a subtab of the missions"), each with a needs-you count. -->
-        <div class="tablist mi-tabs" role="tablist" aria-label="Missions">
-          <button type="button" role="tab" id="mi-t-hangar" aria-controls="mi-p-hangar" aria-selected="true" data-tab="hangar">Hangar</button>
-          <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
-          <button type="button" role="tab" id="mi-t-comms" aria-controls="mi-p-comms" aria-selected="false" tabindex="-1" data-tab="comms">Communication board <span class="tabn" id="mi-n-comms" hidden></span></button>
-          <button type="button" role="tab" id="mi-t-carriers" aria-controls="mi-p-carriers" aria-selected="false" tabindex="-1" data-tab="carriers">Carriers</button>
-          <button type="button" role="tab" id="mi-t-crew" aria-controls="mi-p-crew" aria-selected="false" tabindex="-1" data-tab="crew">Crew</button>
+      <section class="view missions" data-view="bays" aria-labelledby="bays-h" hidden>
+        <h2 class="sr" id="bays-h">Bays</h2>
+        <div id="mi-page" class="row" hidden>
+          <label>Find a Mission <input type="search" id="mi-find" placeholder="Name, purpose or repository"></label>
+          <label>Setup <select id="mi-progress"><option value="">All stages</option><option value="ready">Ready</option><option value="work">Needs setup</option><option value="approval">Needs approval</option></select></label>
+          <label>Project type <select id="mi-kind"><option value="">All types</option></select></label>
+          <label>GitHub <select id="mi-git"><option value="">All</option><option value="linked">Linked</option><option value="local">Unlinked</option></select></label>
+          <button type="button" class="ghost" id="mi-clear">Clear filters</button>
+          <span role="status" id="mi-count"></span>
+          <button type="button" id="mi-page-prev">Previous</button>
+          <button type="button" id="mi-page-next">Next</button>
         </div>
-        <div class="hangar" role="tabpanel" id="mi-p-hangar" aria-labelledby="mi-t-hangar">
+        <div class="hangar">
+          <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
           <div class="hangar__bot" id="mi-bot">
             <span class="hangar__robot" id="mi-robot"></span>
             <div class="hangar__say" role="status" aria-live="polite">
@@ -1225,6 +1293,107 @@
             <p class="hint">Close any editor, terminal or run that has the project open first. The Admin Console must be stopped.</p>
             <div class="row"><button type="submit" id="mi-adopt-go">Dock it as a mission</button><span class="hint" id="mi-adopt-msg" role="status"></span></div>
           </form>
+          <!-- ARCHIVE AND THE BIN: archived Missions leave the bays but stay whole; only an archived one can be deleted, with its name
+               typed and a 2FA Auth Code, into the Bin for 30 days (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->
+          <details class="card mi-shelf" id="mi-arch" hidden>
+            <summary><h3>Archived Missions (<span id="mi-arch-n">0</span>)</h3></summary>
+            <p class="hint">Archived Missions keep their folder, their rules and their GitHub home. Bring one back to dock it in a bay again. A draft you no longer need can be deleted: it waits in the Bin for 30 days first.</p>
+            <label>Find an archived Mission <input type="search" id="mi-archive-search"></label>
+            <ul class="shelf" id="mi-arch-l"></ul>
+          </details>
+          <details class="card mi-shelf" id="mi-bin" hidden>
+            <summary><h3>Bin (<span id="mi-bin-n">0</span>)</h3></summary>
+            <p class="hint">Deleted Missions wait here for 30 days, then DreamSuite removes them for good. Restore puts one back as an archived Mission.</p>
+            <ul class="shelf" id="mi-bin-l"></ul>
+          </details>
+        </div>
+      </section>
+      <section class="view missions" data-view="missions" aria-labelledby="missions-h" hidden>
+        <h2 class="sr" id="missions-h">Missions</h2>
+        <!-- MISSIONS: each project is a ship docked in its own bay; the robot guides. The tabs add the mission's contracts and its
+             communication board ("a subtab of the missions"), each with a needs-you count. -->
+        <div class="tablist mi-tabs" role="tablist" aria-label="Missions">
+          <button type="button" role="tab" id="mi-t-hangar" aria-controls="mi-p-hangar" aria-selected="true" data-tab="hangar">Active Mission</button>
+          <button type="button" role="tab" id="mi-t-contracts" aria-controls="mi-p-contracts" aria-selected="false" tabindex="-1" data-tab="contracts">Contracts <span class="tabn" id="mi-n-contracts" hidden></span></button>
+          <button type="button" role="tab" id="mi-t-comms" aria-controls="mi-p-comms" aria-selected="false" tabindex="-1" data-tab="comms">Communication board <span class="tabn" id="mi-n-comms" hidden></span></button>
+          <button type="button" role="tab" id="mi-t-carriers" aria-controls="mi-p-carriers" aria-selected="false" tabindex="-1" data-tab="carriers">Carriers</button>
+          <button type="button" role="tab" id="mi-t-crew" aria-controls="mi-p-crew" aria-selected="false" tabindex="-1" data-tab="crew">Crew</button>
+        </div>
+        <div class="hangar" role="tabpanel" id="mi-p-hangar" aria-labelledby="mi-t-hangar">
+          <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
+            <div class="mission-heading">
+              <img id="mi-craft" src="mc/pad.webp" alt="" width="165" height="102">
+              <div class="mission-id">
+                <span class="mission-label" id="mi-label">Resume Mission</span>
+                <h3 id="mi-next-title"></h3>
+                <p id="mi-subtitle"></p>
+                <span id="mi-setup-count"></span>
+              </div>
+              <div class="row"><label>Workspace <select id="mrev-mode"><option value="guided">Guided</option><option value="code">Advanced · Code mode</option></select></label></div>
+            </div>
+            <div class="mission-route" id="mi-route"></div>
+            <p id="mi-resume" class="hint" role="status" hidden></p>
+            <p id="mi-next-message"></p>
+            <div class="row">
+              <button type="button" class="go" id="mi-next-go"></button>
+              <button type="button" class="ghost" id="mi-next-ask">Draft a request for AI</button>
+              <button type="button" class="ghost" id="mi-next-check">Check again</button>
+            </div>
+            <div id="mrev-project" hidden>
+              <details id="mrev-dev" hidden open>
+                <summary>Project and AI conversation</summary>
+                <p id="mrev-meta"></p>
+                <label>Agent <select id="mrev-agent"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini CLI</option></select></label>
+                <label>Thread <select id="mrev-thread"><option value="">New question</option></select></label>
+                <div id="mrev-history" role="log" aria-label="Team board conversation" tabindex="0"></div>
+                <form id="mrev-form" class="form">
+                  <label>Message <textarea id="mrev-body" rows="3" required maxlength="1500" placeholder="Ask about this project or follow up on a reply"></textarea></label>
+                  <button class="go" type="submit">Send to board</button>
+                  <span class="hint">Ctrl+Enter sends. Replies appear when your agent checks the board.</span>
+                </form>
+                <p role="status" id="mrev-chat"></p>
+              </details>
+              <details id="mrev-preview">
+                <summary>Interface preview and release review</summary>
+                <div class="preview-grid">
+                  <section aria-labelledby="mrev-open-title">
+                    <h4 id="mrev-open-title">1. Preview on this PC</h4>
+                    <p class="hint" id="mrev-guide"></p>
+                    <div class="row">
+                      <button type="button" class="go" id="mrev-local" disabled>Open local preview</button>
+                      <button type="button" class="ghost" id="mrev-stop" hidden>Stop preview</button>
+                      <button type="button" class="ghost" id="mrev-live" disabled>Open production</button>
+                    </div>
+                    <p id="mrev-status" role="status"></p>
+                    <details id="mrev-links">
+                      <summary>Edit preview links</summary>
+                      <div class="row">
+                        <label>Local port <input id="mrev-port" type="number" min="1024" max="65535" required></label>
+                        <label>Production hostname (optional) <input id="mrev-host" placeholder="example.org" maxlength="253"></label>
+                        <button type="button" class="ghost" id="mrev-save">Save links</button>
+                      </div>
+                      <p class="hint">Changing links resets review and stops the built-in preview. Leave production blank for local work.</p>
+                    </details>
+                    <button type="button" class="ghost" id="mrev-setup">Local server setup</button>
+                  </section>
+                  <section aria-labelledby="mrev-review-title">
+                    <h4 id="mrev-review-title">2. Review this revision</h4>
+                    <p id="mrev-state"></p>
+                    <label>2FA Auth Code <input id="mrev-code" type="password" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+                    <button type="button" id="mrev-approve" disabled>Approve local preview</button>
+                    <details>
+                      <summary>Preview policy and rollback</summary>
+                      <p class="hint">The setting applies to this Mission on this PC. Deployment still needs separate approval. External deployment services are separate.</p>
+                      <button type="button" id="mrev-policy" disabled>Turn off required preview</button>
+                      <p class="hint">Rollback creates a separate revert branch after backup and approval. Production stays unchanged.</p>
+                      <button class="ghost" type="button" id="mrev-rollback">Review local rollback options</button>
+                    </details>
+                  </section>
+                </div>
+              </details>
+            </div>
+            <p class="hint" role="status" id="mi-next-status"></p>
+          </section>
           <section class="card" id="gl-card" aria-labelledby="gl-title" hidden>
             <h3 id="gl-title">GitLite / local releases</h3>
             <p id="gl-kind"></p>
@@ -1318,62 +1487,6 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
                 <button type="button" id="sign-next">Next</button>
               </div>
             </div>
-          </details>
-          <section class="card" id="mi-next" aria-labelledby="mi-next-title" hidden>
-            <img src="bot/wave.webp" alt="" width="62" height="62"><h3 id="mi-next-title"></h3>
-            <p id="mi-resume" class="hint" role="status" hidden></p>
-            <p id="mi-next-message"></p>
-            <div class="row">
-              <button type="button" class="go" id="mi-next-go"></button>
-              <button type="button" class="ghost" id="mi-next-ask">Draft a request for AI</button>
-              <button type="button" class="ghost" id="mi-next-check">Check again</button>
-            </div>
-            <div class="row"><label>Workspace <select id="mrev-mode"><option value="guided">Guided</option><option value="code">Code</option></select></label></div>
-            <div id="mrev-project" hidden>
-              <details id="mrev-dev" hidden open>
-                <summary>Project and AI conversation</summary>
-                <p id="mrev-meta"></p>
-                <label>Agent <select id="mrev-agent"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini CLI</option></select></label>
-                <label>Thread <select id="mrev-thread"><option value="">New question</option></select></label>
-                <div id="mrev-history" role="log" aria-label="Team board conversation" tabindex="0"></div>
-                <form id="mrev-form" class="form">
-                  <label>Message <textarea id="mrev-body" rows="3" required maxlength="1500" placeholder="Ask about this project or follow up on a reply"></textarea></label>
-                  <button class="go" type="submit">Send to board</button>
-                  <span class="hint">Ctrl+Enter sends. Replies appear when your agent checks the board.</span>
-                </form>
-                <p role="status" id="mrev-chat"></p>
-              </details>
-              <details id="mrev-preview">
-                <summary>Interface preview and release review</summary>
-                <p class="hint">Start your app locally first. Check the page in your browser before approving this commit. Save links to enable review for an undetected interface.</p>
-                <label>Local port <input id="mrev-port" type="number" min="1024" max="65535"></label>
-                <label>Production hostname <input id="mrev-host" placeholder="example.org" maxlength="253"></label>
-                <button type="button" class="ghost" id="mrev-save">Save links</button>
-                <p id="mrev-state"></p>
-                <div class="row"><button type="button" class="go" id="mrev-local">Open localhost</button><button type="button" class="ghost" id="mrev-live">Open production</button></div>
-                <label>2FA Auth Code <input id="mrev-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
-                <button type="button" id="mrev-approve">Approve local preview</button>
-                <button type="button" id="mrev-policy">Turn off required preview</button>
-                <p class="hint">Turning this off applies to this Mission on this PC until restored. Deployment still requires its own approval. External deployment services are separate.</p>
-                <p id="mrev-status" role="status"></p>
-              </details>
-              <button class="ghost" type="button" id="mrev-rollback">Review local rollback options</button>
-              <span class="hint">Creates a separate revert branch after a backup and approval. Production stays unchanged.</span>
-            </div>
-            <p class="hint" role="status" id="mi-next-status"></p>
-          </section>
-          <ul class="bays" id="mi-bays" aria-label="Your missions"></ul>
-          <!-- ARCHIVE AND THE BIN: archived Missions leave the bays but stay whole; only an archived one can be deleted, with its name
-               typed and a 2FA Auth Code, into the Bin for 30 days (lib.rs mission_status_set, mission_bin, mission_bin_restore). -->
-          <details class="card mi-shelf" id="mi-arch" hidden>
-            <summary><h3>Archived Missions (<span id="mi-arch-n">0</span>)</h3></summary>
-            <p class="hint">Archived Missions keep their folder, their rules and their GitHub home. Bring one back to dock it in a bay again. A draft you no longer need can be deleted: it waits in the Bin for 30 days first.</p>
-            <ul class="shelf" id="mi-arch-l"></ul>
-          </details>
-          <details class="card mi-shelf" id="mi-bin" hidden>
-            <summary><h3>Bin (<span id="mi-bin-n">0</span>)</h3></summary>
-            <p class="hint">Deleted Missions wait here for 30 days, then DreamSuite removes them for good. Restore puts one back as an archived Mission.</p>
-            <ul class="shelf" id="mi-bin-l"></ul>
           </details>
           <!-- WORK ONLY ON THIS PC: a branch with commits no remote holds, and the owner's own push (lib.rs mission_push_branch, the
                agents' push_branch with the same holds) after a 2FA Auth Code. -->
@@ -1491,24 +1604,34 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
         <!-- CONTRACTS (RHE W-14): work an agent cannot finish without you. Kept in the mission's .dreamsuite/contracts.json; every
              answer needs a 2FA Auth Code and stays in its history. -->
         <div class="card comms" role="tabpanel" id="mi-p-contracts" aria-labelledby="mi-t-contracts" tabindex="0" hidden>
-          <div class="launch__head"><h3>Contracts for <span id="ct-mission">this mission</span></h3><span class="launch__n" id="ct-n"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
-          <p class="tl">In short: work that needs you, a choice, key, approval or account, with what done means.</p>
-          <p class="hint">A contract is work that cannot be built without you: a choice, a key, an approval, an account. It says what you must give, the scope, what done means, the checks and what it waits on. Agents ask on the Team board (below, From your agents); you write the contract here and answer it with a 2FA Auth Code. A flag lights on Missions and Home while one waits, and Windows tells you when the app is minimized or behind another window.</p>
+          <header class="cthero">
+            <img src="bot/wave.webp" width="86" alt="">
+            <div><small><span id="ct-mission">Mission</span> / Contracts</small>
+              <h3 id="ct-n">Contracts</h3>
+              <div class="mission-route" id="ct-route"></div>
+              <p id="ct-summary">A contract records a decision the crew needs from you and how it will check the result.</p>
+            </div>
+            <button type="button" class="go" id="ct-new-open">New contract</button>
+            <button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button>
+          </header>
           <div class="comms__filters" role="group" aria-label="Show">
             <button type="button" class="fchip" data-ct="needs-you" aria-pressed="true">Needs you</button>
             <button type="button" class="fchip" data-ct="agreed" aria-pressed="false">Agreed</button>
             <button type="button" class="fchip" data-ct="done" aria-pressed="false">Done</button>
             <button type="button" class="fchip" data-ct="dropped" aria-pressed="false">Dropped</button>
-            <button type="button" class="ghost" id="ct-new-open">Write a contract</button>
           </div>
           <form class="form ct-new" id="ct-new" hidden>
-            <label>Title<input id="ct-title" maxlength="140" required placeholder="Pick where the API is hosted"></label>
-            <label>What you must give or decide<input id="ct-need" maxlength="600" required placeholder="Choose Render or Fly.io and make the account"></label>
-            <label>Scope<input id="ct-scope" maxlength="600" placeholder="Deploy settings only; no code changes"></label>
-            <label>Done means<input id="ct-done" maxlength="600" placeholder="The service answers on its address"></label>
-            <label>Checks<input id="ct-checks" maxlength="600" placeholder="check:smoke against the live address"></label>
-            <label>Waits on<input id="ct-waits" maxlength="300" placeholder="Your account"></label>
-            <div class="row"><label>2FA Auth Code <input id="ct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Save the contract</button><button type="button" class="ghost" id="ct-new-cancel">Cancel</button></div>
+            <span class="phase">01   The decision</span>
+            <label>Give this decision a name<input id="ct-title" maxlength="140" required placeholder="Choose how a player restarts"></label>
+            <label>What do you need someone to decide?<input id="ct-need" maxlength="600" required placeholder="Keep the score or start at zero?"></label>
+            <span class="phase">02   Scope and outcome</span>
+            <label>What can the crew change?<input id="ct-scope" maxlength="600" placeholder="Only the restart screen"></label>
+            <label>What will success look like?<input id="ct-done" maxlength="600" placeholder="A player can restart without reloading"></label>
+            <span class="phase">03   Verification</span>
+            <label>How will the crew check it?<input id="ct-checks" maxlength="600" placeholder="Try keyboard, mouse and touch"></label>
+            <label>What must happen first?<input id="ct-waits" maxlength="300" placeholder="Optional dependency"></label>
+            <p class="hint">Enter a title and a decision, then verify with 2FA. Keep passwords and keys in the vault.</p>
+            <div class="row"><label>2FA Auth Code <input id="ct-code" type="password"  inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label><button type="submit">Save the contract</button><button type="button" class="ghost" id="ct-new-cancel">Cancel</button></div>
           </form>
           <ol class="ct-list" id="ct-list"></ol>
           <nav class="pager" id="ct-pager" aria-label="Contract pages"></nav>
@@ -1572,22 +1695,27 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
           <p class="hint" role="status" id="crew-msg"></p>
         </div>
         <div class="card comms" role="tabpanel" id="mi-p-carriers" aria-labelledby="mi-t-carriers" tabindex="0" hidden>
-          <div class="launch__head"><h3>Carriers</h3><span class="launch__n" id="cr-next"></span><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></div>
-          <p class="tl">In short: ready pull requests land together as one carrier, conflicts settled first.</p>
-          <p class="hint">Pull requests that are ready land together as one carrier, named in order (Carrier A, B ... Z, then AA). Every conflict is settled when the carrier is made, not when its turn comes; one that changes how the gate runs, or that you mark alone, lands alone. The mission's own kit does the trial merges with git and changes no branch. Then merge the carried heads in order on a carrier branch, run its full precheck, and Verify it here before its label.</p>
-          <form class="form comms__filters" id="cr-plan">
-            <label>Pull requests, in the line's order <input id="cr-prs" maxlength="200" placeholder="12 14 15 18" inputmode="numeric"></label>
-            <label>Alone <input id="cr-alone" maxlength="60" placeholder="14" inputmode="numeric"></label>
-            <button type="submit">Plan carriers</button>
-          </form>
+<header class="cr-hero"><img src="mc/pad.webp" alt="" width="100"><div><span class="cr-caption">Release planning</span><h3>Carriers</h3><span id="cr-next"></span><p>A Carrier is a group of pull requests that travel through release checks together. Plan the group to find conflicts before merging. Changes to the release gate travel separately. Planning changes no branches and publishes nothing.</p></div><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></header>
+<div class="cr-pilot"><div><span class="cr-caption">Recommended</span><h4>Let your AI plan the groups</h4><p>Ask your agent to check readiness, group related changes and explain exceptions. Review its reply on the Team board.</p></div><button type="button" class="go" id="cr-ai">Ask AI to plan</button></div>
+<div class="cr-row"><h4>Carrier plan</h4><span class="hint" id="cr-plan-state">No plan yet</span></div>
+<ol class="cr-groups" id="cr-list"></ol>
+<details id="cr-manual">
+<summary>Choose pull requests yourself</summary>
+<p class="hint">Select changes in landing order. Choose Land separately only when a change needs its own release checks.</p>
+<div class="cr-row"><label>Find a pull request <input type="search" id="cr-search" placeholder="Search by title or number"></label><button type="button" class="ghost" id="cr-refresh">Load open PRs</button><span role="status" id="cr-found-pr"></span></div>
+<div id="cr-results"></div><button type="button" id="cr-more" hidden>Load more PRs</button>
+<form class="form comms__filters" id="cr-plan">
+<label>Selected PRs in order <input id="cr-prs" maxlength="200" placeholder="Select above or type numbers"></label>
+<button type="submit">Run trial checks</button></form></details>
           <div id="cr-out" hidden>
-            <h4>Carriers</h4>
-            <ol class="cr-list" id="cr-list"></ol>
+            <h4>Trial results</h4>
             <div class="cb-top">
               <div><h4>Trial merges onto the default branch</h4><ul class="cr-prs" id="cr-trials"></ul></div>
               <div><h4>Files more than one changes</h4><ul class="cr-prs" id="cr-shared"></ul></div>
             </div>
           </div>
+          <h4>Verify a prepared branch</h4>
+          <p class="hint">After the full precheck, verify that the branch includes the latest default branch and your selected pull requests. Verification never merges or deploys.</p>
           <form class="form comms__filters" id="cr-verify">
             <label>Carrier branch <input id="cr-branch" maxlength="200" placeholder="carrier-b"></label>
             <label>Pull requests it holds <input id="cr-vprs" maxlength="200" placeholder="12 15 18" inputmode="numeric"></label>

@@ -35,7 +35,19 @@ window.DS_SCREEN_WALKS = {
     ],
   },
   missions: {
-    title: 'Missions',
+    title: 'Active Mission',
+    stops: [
+      { spot: 'mi-next', sam: 'Continue work, review your preview and coordinate your crew.', bot: '' },
+      {
+        spot: null,
+        sam: 'Choose Bays in the left menu to create or switch Missions.',
+        bot: 'Press Show me on any screen to walk it again.',
+        last: true,
+      },
+    ],
+  },
+  bays: {
+    title: 'Bays',
     stops: [
       {
         spot: 'mi-bays',

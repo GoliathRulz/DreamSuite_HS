@@ -43,7 +43,20 @@
   }
   // Draws the values made from the typed address, or hides them while it is not a usable address.
   function draw() {
-    origin = tidy($('webh-addr').value);
+    const next = tidy($('webh-addr').value);
+    if (origin !== next) {
+      $('webh-open').disabled = true;
+      $('webh-lights').replaceChildren();
+      $('verify-address-result').textContent = '';
+      say('');
+      if (origin)
+        try {
+          localStorage.removeItem('ds.web.up');
+        } catch {
+          /* storage disabled */
+        }
+    }
+    origin = next;
     $('webh-vals').hidden = !origin;
     if (origin) {
       $('webh-origin').textContent = origin;
@@ -58,16 +71,23 @@
   // Runs the app's check and shows one light per part, green or red, each with its sentence.
   async function check() {
     draw();
+    const address = origin;
+    const result = $('verify-address-result');
     if (!origin) {
+      result.textContent = 'Enter an HTTPS address without a path.';
       say('Type the address first, starting with https:// and with nothing after the name.', true);
       return;
     }
     const b = $('webh-check');
+    if (b.disabled) return;
     b.disabled = true;
+    $('verify-address').disabled = true;
+    result.textContent = 'Checking DNS, HTTPS and DreamSuite…';
     b.textContent = 'Checking...';
     say('');
     try {
       const [o, lights] = await invoke('web_site_check', { address: origin });
+      if (origin !== address || o !== address) return;
       const ul = $('webh-lights');
       ul.replaceChildren();
       lights.forEach((l) => {
@@ -78,34 +98,50 @@
         li.append(s, document.createTextNode(l.say));
         ul.append(li);
       });
-      const all = lights.every((l) => l.ok);
+      const all = lights.length >= 3 && lights.every((l) => l.ok);
+      result.textContent = all
+        ? 'Server reachable. Check Web Admin above for this PC’s pairing and sync.'
+        : lights
+            .filter((l) => !l.ok)
+            .map((l) => l.what + ' · ' + l.say)
+            .join(' ') || 'Incomplete checks.';
+      if (all && !$('link-addr').value) $('link-addr').value = o;
       $('webh-open').disabled = !all;
       try {
         if (all) localStorage.setItem('ds.web.up', '1');
+        else localStorage.removeItem('ds.web.up');
       } catch {
         /* the Home to do stays */
       }
       say(
         all
-          ? 'Your web Admin is up at ' + o + ". Next: make the owner with the setup code from Render's Logs."
+          ? 'Your web Admin is up at ' +
+              o +
+              '. For a new deployment only, create the owner account. Otherwise sign in to your existing Admin.'
           : 'Not up yet. Fix the first red light, then check again.',
         !all,
       );
     } catch (e) {
-      say(String(e), true);
+      if (origin === address) {
+        result.textContent = 'Address check failed. Try again.';
+        $('webh-open').disabled = true;
+        say(String(e), true);
+      }
     } finally {
+      $('verify-address').disabled = false;
       b.disabled = false;
       b.textContent = 'Check my web Admin';
     }
   }
   // Copies the value the button names.
   async function copy(b) {
+    const original = b.textContent;
     const t = $(b.dataset.copy).textContent;
     try {
       await navigator.clipboard.writeText(t);
       b.textContent = 'Copied';
       setTimeout(() => {
-        b.textContent = 'Copy';
+        b.textContent = original;
       }, 1500);
     } catch {
       say('Could not copy: select it and copy by hand.', true);
@@ -128,6 +164,7 @@
         check();
       }
     });
+    $('verify-address').addEventListener('click', check);
     $('webh-check').addEventListener('click', check);
     $('webh-deploy').addEventListener('click', () =>
       invoke('setup_fix_open', { which: 'render-deploy' }).catch((e) => say(String(e), true)),

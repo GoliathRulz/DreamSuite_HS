@@ -19,6 +19,20 @@
     input.required = true;
     field.append(input);
     form.append(field);
+    if (actions.capacity) {
+      const label = S.el('label', null, 'Active Missions per workspace');
+      const limit = S.el('input');
+      Object.assign(limit, {
+        type: 'number',
+        value: String(scope.expected),
+        name: 'limit',
+        min: '1',
+        max: '1637',
+        required: true,
+      });
+      label.append(limit);
+      form.prepend(label);
+    }
     for (const [action, title] of Object.entries(actions)) {
       const button = S.el('button', null, title);
       button.type = 'submit';
@@ -31,6 +45,8 @@
       const action = event.submitter.value;
       const code = input.value;
       input.value = '';
+      if (action === 'capacity')
+        return load({ ...scope, action, code, limit: form.elements.namedItem('limit').valueAsNumber });
       await load({ ...scope, action, code });
     };
     row.append(form);
@@ -52,6 +68,19 @@
         { expected: data.enabled },
         'the enterprise policy',
       );
+      if (Number.isInteger(data.missionLimit)) {
+        const capacity = S.el('article', 'card');
+        capacity.append(
+          S.el('h3', null, 'Mission capacity'),
+          S.el(
+            'p',
+            null,
+            'Default 21 per linked workspace. Active and paused Missions count. Archived Missions do not. Lowering the limit preserves existing work. Linked PCs receive changes at their next sync.',
+          ),
+        );
+        controls(capacity, { capacity: 'Save Mission limit' }, { expected: data.missionLimit }, 'the Mission limit');
+        box.append(capacity);
+      }
       for (const r of data.requests) {
         const row = S.el('article', 'card');
         row.append(S.el('h3', null, r.plan.name), S.el('p', null, r.agent + ' on ' + r.name + ' (' + r.device + ')'));

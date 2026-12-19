@@ -33,40 +33,8 @@ try {
 } catch {
   /* no book yet */
 }
-const runs = [];
-let dropped = 0;
-for (const r of book.runs) {
-  const c = B.cleanRun(r);
-  if (c.ok) runs.push(c.run);
-  else dropped += 1;
-}
-// This machine's own log: the newest 2,000 lines of at most 8 MB; a run the book already holds is counted once.
-const seen = new Set(book.runs.map((r) => r && r.ref).filter(Boolean));
-let local = 0;
-try {
-  const lf = path.join(target, '.harness', 'runs.jsonl');
-  const st = fs.lstatSync(lf);
-  if (st.isFile() && st.size <= 8 * 1024 * 1024) {
-    for (const line of fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean).slice(-2000)) {
-      let r = null;
-      try {
-        r = JSON.parse(line);
-      } catch {
-        dropped += 1;
-        continue;
-      }
-      if (r && r.ref && seen.has(r.ref)) continue;
-      const c = B.cleanRun(r);
-      if (c.ok) {
-        runs.push(c.run);
-        local += 1;
-        found = true;
-      } else dropped += 1;
-    }
-  }
-} catch {
-  /* no local log yet */
-}
+const { runs, dropped, local } = globalThis.missionRuns(fs, path, target, B.cleanRun, book.runs);
+found ||= runs.length > 0;
 runs.sort((a, b) => String(b.started).localeCompare(String(a.started)));
 
 // Counts one field's values across the runs.

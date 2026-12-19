@@ -364,7 +364,11 @@ pub fn setup(
 }
 
 /// Gate health (dashboard): the project's run book counted by the kit's own book.mjs. Read only.
-const GATE_STATS: &str = include_str!("../engine/gate-stats.mjs");
+const GATE_STATS: &str = concat!(
+    include_str!("../engine/shared-runs.mjs"),
+    "\n",
+    include_str!("../engine/gate-stats.mjs")
+);
 
 /// Reads the gate's pass and fail numbers from the kit for the Gate health charts.
 pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json::Value, String> {
@@ -391,7 +395,11 @@ pub fn gate_stats(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_json:
 }
 
 /// The Data page's reader, compiled into the app and run by the bundled Node.js.
-const DATA_VIEW: &str = include_str!("../engine/data-view.mjs");
+const DATA_VIEW: &str = concat!(
+    include_str!("../engine/shared-runs.mjs"),
+    "\n",
+    include_str!("../engine/data-view.mjs")
+);
 
 /// The Data page's query: fixed words for kind, result and place, a short search text and a page number.
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -463,7 +471,11 @@ pub fn data_view(node: &Path, kit: &Path, ws: &Workspace, q: &DataQuery) -> Resu
 }
 
 /// Home's summary reader, compiled into the app and run by the bundled Node.js.
-const HOME_VIEW: &str = include_str!("../engine/home-view.mjs");
+const HOME_VIEW: &str = concat!(
+    include_str!("../engine/shared-runs.mjs"),
+    "\n",
+    include_str!("../engine/home-view.mjs")
+);
 
 /// Home's summary: where the next change after the last one that went live is on the line, and the counts (active
 /// runs, failing changes, changes in flight, what needs the owner), from the run book with the kit's own readers.
@@ -895,7 +907,11 @@ pub fn logicmap_view(node: &Path, kit: &Path, ws: &Workspace) -> Result<serde_js
 }
 
 /// The console screens' reader, compiled into the app and run by the bundled Node.js.
-const CONSOLE_VIEW: &str = include_str!("../engine/console-view.mjs");
+const CONSOLE_VIEW: &str = concat!(
+    include_str!("../engine/shared-runs.mjs"),
+    "\n",
+    include_str!("../engine/console-view.mjs")
+);
 
 /// The sections the app's own Console screens may ask for; anything else is refused before Node starts.
 pub const CONSOLE_SECTIONS: [&str; 9] = [

@@ -60,10 +60,11 @@
         : 'no runs yet. Every precheck and gate run lands here.',
       [
         ['runs', d.total || 0],
+        ['active runs', d.active ?? 'Unknown'],
         ['passed', pass, 'good'],
         ['failed', fail, fail ? 'bad' : ''],
         ['pass rate', pct(pass, pass + fail)],
-        ['only on this PC', d.local || 0],
+        ['from the local log', d.local || 0],
       ],
       [
         select(
@@ -104,6 +105,7 @@
         search('branch, title, PR, commit or check', f.q, (v) => setF('runs', 'q', v)),
       ],
     );
+    root.prepend(window.MissionRoute.breakdown(rows));
     if (rs.length) {
       const days = lastDays(14).map((dd) => ({
         k: dayKey(dd),
@@ -137,7 +139,7 @@
       );
       const byPlace = {};
       rs.forEach((r) => {
-        const k = PLACE[r.place] || r.place || 'unknown';
+        const k = window.MissionRoute.locationOf(r);
         byPlace[k] = byPlace[k] || { p: 0, f: 0, o: 0 };
         byPlace[k][r.result === 'pass' ? 'p' : r.result === 'fail' ? 'f' : 'o'] += 1;
       });
@@ -220,7 +222,7 @@
         (r) => [
           when(r.started),
           r.kind,
-          PLACE[r.place] || r.place,
+          window.MissionRoute.locationOf(r),
           word(r.result, tone(r.result)),
           dur(r.seconds),
           (r.pr ? '#' + r.pr + ' ' : '') + (r.subject || r.branch) + ' (' + r.commit + ')',
@@ -253,10 +255,7 @@
               ['Started', when(r.started)],
               ['Took', dur(r.seconds)],
               ['Kind', r.kind],
-              [
-                'Where',
-                (PLACE[r.place] || r.place) + (r.machine ? ', ' + r.machine : '') + (r.os ? ' (' + r.os + ')' : ''),
-              ],
+              ['Where', window.MissionRoute.locationOf(r) + (r.os ? ' (' + r.os + ')' : '')],
               ['Branch', r.branch],
               ['Commit', r.commit],
               ['Why it ran', r.why],
