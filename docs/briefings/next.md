@@ -1,18 +1,17 @@
 ---
 version: next
 date: 2026-12-19
-codename: Flight Orders
-base: b94b18224f9010b01a1a565b517cf2f7c19f42eb
+codename: Test Flight
+base: 7a25553b9e450e72dd73ea72e2fe0d577872f3f7
 ---
 ## Summary
-Review work from your phone and choose who may help the Captain.
+Pending the next release.
 
 ## What's new
-- Review an open work contract in your paired Admin with a fresh code. Optionally request one local precheck.
-- Authorize the Captain to send a specific agreed revision to selected pinned helpers.
+- Pending the next release.
 
 ## Changes to earlier features
-- Keep weekly percentages consistent across the connector and device reports.
+- Pending the next release.
 
 ## How it was validated
 - Pending the next release.
@@ -21,4 +20,4 @@ Review work from your phone and choose who may help the Captain.
 - Pending the next release.
 
 ## Known issues
-- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only.
+- Microsoft publisher signing remains pending.
