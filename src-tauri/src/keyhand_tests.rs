@@ -243,6 +243,19 @@ fn only_a_real_render_hook_is_taken() {
     }
 }
 
+// The kit already reports percentages. Admin and chat must agree even at one percent.
+#[test]
+fn weekly_units_reach_admin_and_chat() {
+    for rate in [0, 1, 40, 100] {
+        let v = serde_json::json!({"found":true,"runs":5,"week":{"runs":5,"passRate":rate,"passRateUnit":"percent"}});
+        assert!(line_text(&v, "Test").contains(&format!(", {rate}% passed.")));
+        assert_eq!(
+            serde_json::to_value(crate::link::gate_from_home(&v)).unwrap()["passRate"],
+            rate
+        );
+    }
+}
+
 #[test]
 fn the_line_status_reads_short_and_honest() {
     assert_eq!(

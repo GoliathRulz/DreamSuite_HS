@@ -162,6 +162,19 @@ function standIn() {
                 auto: !T.picked,
                 bot: 'Bolt',
               },
+              ...(T.contracts
+                ? [
+                    {
+                      id: 'captain',
+                      title: 'Captain',
+                      agent: 'codex',
+                      auto: false,
+                      agents: ['codex'],
+                      bot: 'Orion',
+                      what: 'Plan',
+                    },
+                  ]
+                : []),
             ],
             agents: [{ id: 'codex', title: 'Codex', found: true }],
             recent: [],
@@ -449,6 +462,20 @@ const CASES = [
             window.__T.sent.id === 'demo',
         ),
         'wrong contract routing',
+      );
+      want(await p.evaluate(() => Object.keys(window.__T.sent.helpers).length === 0), 'Unexpected helper order');
+      await p.click('.ct-send-open');
+      await p.selectOption('.ct-worker', 'captain');
+      const allow = p.getByLabel('Allow Captain to assign helpers');
+      want(!(await allow.isChecked()), 'Helper order must start off');
+      await allow.check();
+      await p.locator('fieldset:has-text("Optional order") div input').check();
+      await p.fill('.ct-send-code', '123456');
+      await p.click('.ct-send-now');
+      await p.waitForFunction(
+        () => window.__T.sent.role === 'captain' && window.__T.sent.helpers.build === 'codex',
+        null,
+        { timeout: 3000 },
       );
       await p.click('#mi-t-carriers');
       want(await p.isVisible('#cr-ai'), 'missing AI planning request');

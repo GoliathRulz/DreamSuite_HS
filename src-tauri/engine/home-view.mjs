@@ -148,7 +148,7 @@ process.stdout.write(
       .filter((n) => n.level !== 'grey')
       .slice(0, 5)
       .map((n) => ({ level: n.level, title: String(n.title).slice(0, 200), act: String(n.act).slice(0, 300) })),
-    week: { runs: st.week.runs, passRate: st.week.passRate },
+    week: { runs: st.week.runs, passRate: st.week.passRate, passRateUnit: 'percent' },
     lastLive,
     focus,
     flights,

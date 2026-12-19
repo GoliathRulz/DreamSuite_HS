@@ -490,6 +490,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                 }
             }
         }
+        commands::contract_review::poll(&client, &app, &mut cfg, &seed).await;
         commands::intake::poll(&client, &app, &mut cfg, &seed).await;
         commands::toolsets::poll(&client, &mut tools, &app, &mut cfg, &seed).await;
         let r = link::call::<link::SyncReply>(&client, &mut cfg, &seed, "/api/link/sync", &body).await;

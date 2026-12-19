@@ -2,6 +2,17 @@
 
 ## Mission evidence and local review
 
+- The PC owner opts in per open contract with local step-up. Only the paired account with Mission
+  management rights can decide the encrypted snapshot in web Admin. A new code, device signatures,
+  revision checks, expiry and an acknowledgement separate acceptance from application. Trust the paired
+  Admin server. Contract text is visible there to the reviewer. Do not include credentials.
+- Offering one precheck is separate and off by default. The local harness runs trusted project code
+  with its reporting credential. Review scripts and dependencies before opting in. A clean commit does
+  not establish the integrity of ignored dependencies. A changed checkout blocks the precheck.
+  No general permission, deployment or push follows. Interrupted execution is not automatically repeated.
+- The optional Captain order binds the approved role list to a local assignment receipt. Only pinned
+  helpers can receive that revision through the board. Existing deliveries are not recalled.
+
 - A contract may contain private instructions. Share an agreed revision deliberately with the selected role.
   The board reference is scoped to the Mission and revision. The client name alone cannot establish identity.
   Report messages provide evidence only. They cannot approve deployment.
@@ -361,9 +372,9 @@ The technician form generates editable text in the browser. It does not submit a
 
 Each dialog ignores delayed proof replies from an earlier dialog. A missing tool cannot identify a chat location. Only matching a real hello is evidence of a connection.
 
-## Windows 2.0.2 publisher notice
+## Windows 2.0.3 publisher notice
 
-While Microsoft setup is pending, the named 2.0.2 release alone can use the explicit pending_202 input on main.
+While Microsoft setup is pending, the named 2.0.3 release alone can use the explicit pending_203 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.

@@ -19,6 +19,7 @@ import { stopAll } from './lib/link.mjs';
 import * as health from './lib/health.mjs';
 import * as rules from './lib/rules.mjs';
 import * as chat from './lib/chat.mjs';
+import * as contracts from './lib/contracts.mjs';
 import * as intake from './lib/intake.mjs';
 import * as clients from './lib/clients.mjs';
 import * as bell from './lib/bell.mjs';
@@ -34,6 +35,7 @@ export async function start(env = process.env) {
   chat.start(c);
   clients.start(c);
   intake.start(c);
+  contracts.start(c);
   bell.start();
   if (await auth.needsOwner()) auth.newSetupCode();
   const onReq = (req, res) => {

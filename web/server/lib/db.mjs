@@ -597,6 +597,9 @@ const MIGRATIONS = [
   // Admit the Admin and Harness Console course without rewriting existing bookmarks.
   `ALTER TABLE course_progress DROP CONSTRAINT course_progress_course_check,
     ADD CONSTRAINT course_progress_course_check CHECK(course BETWEEN 1 AND 20 OR course IN (101,201,202));`,
+  // An approval is pending until its paired PC confirms the matching revision.
+  `CREATE TABLE contract_reviews(id text PRIMARY KEY, device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE, revision text NOT NULL, work bytea NOT NULL, report boolean NOT NULL DEFAULT false, result text, state text NOT NULL DEFAULT 'waiting', expires timestamptz NOT NULL DEFAULT now()+interval '24 hours', reviewer text REFERENCES accounts(id), decided timestamptz);
+  CREATE INDEX contract_device ON contract_reviews(device,expires DESC);`,
 ];
 
 let pool = null;

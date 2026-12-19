@@ -65,6 +65,7 @@ mod commands {
     pub mod agent_links;
     pub mod client_installs;
     pub mod contract_feed;
+    pub mod contract_review;
     pub mod crypto;
     pub mod data;
     pub mod devices;

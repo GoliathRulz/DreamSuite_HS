@@ -139,8 +139,32 @@ fn save(dir: &Path, items: &[Contract]) -> Result<(), String> {
     })
 }
 
+/// Serialize local decisions with the device sync worker.
+static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Hash the normalized fields and decision history without sharing that history.
+pub fn revision(c: &Contract) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(serde_json::to_vec(c).expect("string fields")))
+}
+
+/// Approve only the unchanged contract previously sent to this Admin.
+pub fn approve_revision(dir: &Path, id: &str, expected: &str, marker: &str, now: &str) -> Result<(), String> {
+    let _guard = WRITER.lock().map_err(|_| "Contract writer busy")?;
+    let items = list(dir)?;
+    if items.iter().filter(|c| c.id == id).count() != 1
+        || !items
+            .iter()
+            .any(|c| c.id == id && c.status == "needs-you" && revision(c) == expected)
+    {
+        return Err("Contract changed.".into());
+    }
+    record(dir, items, id, "agreed", marker, now).map(|_| ())
+}
+
 /// Writes a new contract that needs the operator, after checking its words. Returns the new list.
 pub fn add(dir: &Path, d: &Draft, now: &str, id: &str) -> Result<Vec<Contract>, String> {
+    let _guard = WRITER.lock().map_err(|_| "Contract writer busy")?;
     let title = text(&d.title, 140);
     let need = text(&d.need, 600);
     if title.is_empty() {
@@ -181,7 +205,19 @@ pub fn act(dir: &Path, id: &str, to: &str, words: &str, now: &str) -> Result<Vec
     if !STATUSES.contains(&to) {
         return Err("not a contract state".into());
     }
-    let mut items = list(dir)?;
+    let _guard = WRITER.lock().map_err(|_| "Contract writer busy")?;
+    record(dir, list(dir)?, id, to, words, now)
+}
+
+/// Write the exact snapshot checked under the writer lock.
+fn record(
+    dir: &Path,
+    mut items: Vec<Contract>,
+    id: &str,
+    to: &str,
+    words: &str,
+    now: &str,
+) -> Result<Vec<Contract>, String> {
     let c = items
         .iter_mut()
         .find(|c| c.id == id)
@@ -492,6 +528,29 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// The approval is bound to the exact snapshot, including history after reopening.
+    #[test]
+    fn admin_contract_review_is_single_use() {
+        let d = tmp("remote");
+        let draft = Draft {
+            title: "Demo".into(),
+            need: "Confirm".into(),
+            ..Default::default()
+        };
+        let initial = add(&d, &draft, "now", "c1").unwrap();
+        let digest = revision(&initial[0]);
+        let mut changed = initial.clone();
+        changed[0].scope = "Extra".into();
+        save(&d, &changed).unwrap();
+        assert!(approve_revision(&d, "c1", &digest, "admin", "later").is_err());
+        let current = revision(&changed[0]);
+        approve_revision(&d, "c1", &current, "admin", "later").unwrap();
+        assert_eq!(list(&d).unwrap()[0].status, "agreed");
+        assert!(approve_revision(&d, "c1", &current, "admin", "later").is_err());
+        act(&d, "c1", "needs-you", "", "again").unwrap();
+        assert!(approve_revision(&d, "c1", &current, "admin", "later").is_err());
     }
 
     #[test]

@@ -1202,11 +1202,7 @@ pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
                 if status != 200 {
                     return Err("Refresh the Team inbox before replying.".into());
                 }
-                contract_feed::check_reply(app, &board, &party, &parsed["id"])?;
-                let mut r = serde_json::json!({ "words": parsed["words"] });
-                if let Some(s) = parsed["status"].as_str().filter(|s| !s.is_empty()) {
-                    r["status"] = serde_json::json!(s);
-                }
+                let r = contract_feed::reply(app, (port, o, t), &board, &party, &parsed)?;
                 let (st, b) = admin::team_as_agent(
                     port,
                     &key,

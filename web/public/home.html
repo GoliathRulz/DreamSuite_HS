@@ -29,6 +29,7 @@
   <script src="/web/learning.js" defer></script>
   <script src="/web/lobby.js" defer></script>
   <script src="/web/home.js" defer></script>
+  <script src="/web/contract-review.js" defer></script>
   <title>DreamSuite Admin suite: Home</title>
 </head>
 <body data-page="home">
@@ -36,6 +37,13 @@
     <section class="banner">
       <h1 id="hello">Your Admin suite</h1>
       <p id="initiate-link" hidden><a href="/web/missions.html#initiate">Project initiation · Prepare phone prompts</a></p>
+      <section class="panel" id="contract-panel" hidden aria-labelledby="contract-heading">
+        <h2 id="contract-heading">Waiting for you · Work contracts</h2>
+        <p class="hint">From your paired PCs. Keep the PC connected and DreamSuite unlocked until the decision is applied.</p>
+        <button type="button" id="contract-refresh">Refresh contracts</button>
+        <p id="contract-status" role="status" tabindex="-1"></p>
+        <div id="contract-list"></div>
+      </section>
       <p id="remote-watch" hidden><a href="/web/missions.html#intake-panel" id="remote-pending" aria-live="polite">Checking Mission requests</a></p>
       <p>The meeting point for your team and every DreamSuite device. Your PCs do the work with their own keys; you see them, ask them for jobs and approve each one here.</p>
       <button type="button" class="ghost walk" id="walk">Walk me through this page</button>
