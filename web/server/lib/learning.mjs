@@ -18,9 +18,40 @@ export function bookmark(input) {
   if (step > limit || (lesson && step) || (lesson && course >= 101) || (done && step !== limit)) throw invalid();
   return [course, lesson, step, !!done];
 }
+// Only a fixed caption choice can cross the account boundary.
+export function caption(input) {
+  if (
+    input.action !== 'captions' ||
+    Object.keys(input).some((k) => !['action', 'value'].includes(k)) ||
+    !['default', 'off', 'en', 'es', 'zh-Hans', 'zh-Hant', 'ja', 'ko'].includes(input.value)
+  )
+    throw invalid();
+  return input.value;
+}
+// An in-progress course already has a resume link. Recommend something new.
+export function suggestion(items) {
+  const started = new Set(items.map((item) => item.course));
+  return [101, ...Array.from({ length: 22 }, (_, i) => i + 1), 201, 202].find((id) => !started.has(id)) ?? null;
+}
+// Store a preference only on request. Reset removes it completely.
+async function profile(id, a) {
+  if (a.action === 'captions') {
+    const value = caption(a);
+    if (value === 'default') await q('DELETE FROM learning_captions WHERE account=$1', [id]);
+    else
+      await q(
+        'INSERT INTO learning_captions(account,language) VALUES($1,$2) ON CONFLICT(account) DO UPDATE SET language=EXCLUDED.language',
+        [id, value],
+      );
+  } else if (Object.keys(a).length !== 1) throw invalid();
+  const result = await q('SELECT language FROM learning_captions WHERE account=$1', [id]);
+  const items = await q('SELECT course,lesson,step,done FROM course_progress WHERE account=$1 ORDER BY course', [id]);
+  return { items, captions: result[0]?.language ?? 'default', next: suggestion(items) };
+}
 // Personal progress is self-reported. It cannot grant a role or authorize a release.
 export async function learning(s, a) {
   const action = a.action || 'view';
+  if (action === 'captions' || action === 'profile') return profile(s.id, a);
   if (action === 'save') {
     const fields = bookmark(a);
     await q(

@@ -56,8 +56,21 @@
     <div id="lobby" class="lobby gap" hidden></div>
     <details class="panel gap" id="learning">
       <summary>My learning / Dreamer's University</summary>
-      <p>Practice as a guest on the <a href="https://dreamsuitehe.com/university/" target="_blank" rel="noopener noreferrer">University campus</a>. Choose My learning there and copy a progress code. Paste it here to save to your own signed-in account. No account or course record goes to the public site.</p>
+      <p>Practice as a guest on the <a id="learning-campus" href="https://dreamsuitehe.com/university/" target="_blank" rel="noopener noreferrer">University campus</a>. Choose My learning there and copy a progress code. Paste it here to save to your own signed-in account. No account or course record goes to the public site.</p>
       <p>Only course position and completion are saved. Badges and certificates are personal records of practice. They do not confer permissions or verify a qualification.</p>
+      <form id="learning-pref">
+        <label>University captions
+          <select id="learning-language">
+            <option value="default">Use this tab's setting</option><option value="off">Off</option>
+            <option value="en">English</option><option value="es">Español</option>
+            <option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option>
+            <option value="ja">日本語</option><option value="ko">한국어</option>
+          </select>
+        </label>
+        <button type="submit">Save caption setting</button>
+        <p>Saved on this Admin for courses opened here. Select the tab setting and save to remove your preference. The public campus receives no account details.</p>
+      </form>
+      <div id="learning-next"></div>
       <form id="learning-form">
         <label>University progress code <input id="learning-code" maxlength="22" autocomplete="off" required placeholder="DU1-18-0-2-0"></label>
         <button type="submit">Save my progress</button>

@@ -24,3 +24,18 @@ test('only a bounded course position and a completion flag can be saved', () => 
     assert.throws(() => bookmark({ code }));
   assert.throws(() => bookmark({ code: 'DU1-18-0-6-1', account: 'another' }));
 });
+
+test('caption choices exclude identifiers and suggestions use only unstarted courses', async () => {
+  const { caption, suggestion } = await import('../server/lib/learning.mjs');
+  for (const value of ['off', 'en', 'es', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'default'])
+    assert.equal(caption({ action: 'captions', value }), value);
+  for (const value of ['EN', 'fr', null, '', true, {}, ['off']])
+    assert.throws(() => caption({ action: 'captions', value }));
+  assert.throws(() => caption({ action: 'captions', value: 'en', account: 'someone' }));
+  assert.equal(suggestion([]), 101);
+  assert.equal(suggestion([{ course: 101, done: false }]), 1);
+  assert.equal(
+    suggestion([101, 201, 202, ...Array.from({ length: 22 }, (_, i) => i + 1)].map((course) => ({ course }))),
+    null,
+  );
+});
