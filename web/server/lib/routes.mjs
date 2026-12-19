@@ -26,6 +26,7 @@ import * as health from './health.mjs';
 import * as securityOfficer from './security-officer.mjs';
 import * as oversight from './oversight.mjs';
 import * as toolsets from './toolsets.mjs';
+import * as contracts from './contracts.mjs';
 import * as intake from './intake.mjs';
 import { learning } from './learning.mjs';
 import * as prototypes from './prototypes.mjs';
@@ -201,6 +202,7 @@ const COMMANDS = {
   web_toolsets: async (c, s, a, ctx) => toolsets.manage(s, a, ctx.ip, link.adminVersion()),
   web_learning: async (c, s, a) => learning(s, a),
   web_prototypes: async (c, s, a, ctx) => prototypes.manage(s, a, ctx.ip),
+  web_contracts: async (c, s, a, ctx) => contracts.manage(s, a, ctx.ip),
   web_intake: async (c, s, a, ctx) => intake.manage(s, a, ctx.ip),
   web_rhe_view: async (c, s, a) => rhe.view(s, a),
   web_rhe_propose: async (c, s, a, ctx) => rhe.propose(s, a, ctx.ip),
@@ -327,6 +329,7 @@ export const ADMIN = [
   'web_officer',
   'web_oversight',
   'web_toolsets',
+  'web_contracts',
   'web_intake',
   'web_prototypes',
   'web_learning',
@@ -509,6 +512,7 @@ async function api(req, res, config, p, ip) {
     }
     // Limited to the approved public version. Cannot run jobs or read the device record.
     if (p === '/api/link/tools') return http.json(res, 200, await link.exchangeTools(req));
+    if (p === '/api/link/contracts') return http.json(res, 200, await link.contractRequest(req));
     if (p === '/api/link/intake') return http.json(res, 200, await link.intakeRequest(req));
     if (p === '/api/link/context') return http.json(res, 200, await link.context(req));
     if (p === '/api/link/policy') return http.json(res, 200, await link.policyCheck(req));

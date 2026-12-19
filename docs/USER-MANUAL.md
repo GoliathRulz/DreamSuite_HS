@@ -1786,6 +1786,12 @@ the card pins.
 
 ### Contracts and the communication board
 
+For phone review, link your PC to your own web Admin. Open a contract that needs you and choose Send to my web Admin for 2FA review. Enter your PC code only in DreamSuite. Confirm the request appears before you leave. On your phone, sign in to Admin with the account that paired the PC. Open Waiting for you, Work contracts. Check the device, Mission, scope, completion criteria and tests. Use your authenticator app and return to Admin to enter a fresh code. Never send a code in chat. Decline leaves the contract open. Approval waits for your connected, unlocked PC. Refresh until you see Applied on PC. Requests expire after 24 hours. A changed contract needs a new review.
+
+You can also offer one precheck on a trusted, clean commit. To run it, choose Approve and run one precheck in Admin. The PC uses its local reporting key once. Check Runs for the result. Approving the contract alone does not run tests, assign crew, accept completed work or release anything.
+
+To let the Captain assign helpers, open an agreed contract, choose Send to crew, select Captain, then turn on Allow Captain to assign helpers. Select the pinned roles you trust and confirm with a fresh code. The Captain can send this version to those helpers on the Team board. Sending the same order without helpers withdraws future delegation. Existing assignments remain.
+
 **Give an AI a contract.** Agree to the decision. Open **Agreed** and choose **Send to crew**.
 Check the role and assigned AI, then confirm in DreamSuite. The Team board holds a reference to this revision.
 Keep secrets out of all shared fields. Private decision notes stay out of the assignment.

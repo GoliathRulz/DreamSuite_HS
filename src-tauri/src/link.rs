@@ -72,6 +72,18 @@ pub struct Gate {
     pub fixing: u64,
 }
 
+/// Current kits report percentages. Older summaries sent fractions without a unit.
+pub fn weekly_percent(week: &serde_json::Value) -> Option<f64> {
+    let rate = week["passRate"].as_f64()?;
+    let pct = match week.get("passRateUnit") {
+        Some(unit) if unit == "percent" => rate,
+        None if rate <= 1.0 => rate * 100.0,
+        None => rate,
+        _ => return None,
+    };
+    (0.0..=100.0).contains(&pct).then_some(pct)
+}
+
 /// Reads the gate counts from the app's Home summary (engine home-view.mjs), or None before the line has a run.
 pub fn gate_from_home(v: &serde_json::Value) -> Option<Gate> {
     if !v["found"].as_bool().unwrap_or(false) || v["runs"].as_u64().unwrap_or(0) == 0 {
@@ -79,9 +91,7 @@ pub fn gate_from_home(v: &serde_json::Value) -> Option<Gate> {
     }
     Some(Gate {
         runs: v["week"]["runs"].as_u64().unwrap_or(0),
-        pass_rate: v["week"]["passRate"]
-            .as_f64()
-            .map(|r| (r.clamp(0.0, 1.0) * 100.0).round() as u8),
+        pass_rate: weekly_percent(&v["week"]).map(|r| r.round() as u8),
         fixing: v["fixing"].as_u64().unwrap_or(0),
     })
 }

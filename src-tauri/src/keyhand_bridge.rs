@@ -270,11 +270,11 @@ pub fn line_text(v: &serde_json::Value, mission: &str) -> String {
             needs["amber"].as_u64().unwrap_or(0)
         ));
     }
-    if let Some(r) = v["week"]["passRate"].as_f64() {
+    if let Some(r) = crate::link::weekly_percent(&v["week"]) {
         out.push(format!(
             "This week: {} runs, {}% passed.",
             v["week"]["runs"].as_u64().unwrap_or(0),
-            (r * 100.0).round() as i64
+            (r * 10.0).round() / 10.0
         ));
     }
     if let Some(f) = v["flights"].as_array().filter(|a| !a.is_empty()) {

@@ -311,6 +311,29 @@ ol.rec {
   margin: 0;
 }
 
+/* Contract text may include private requirements. Keep the phone form readable and off printouts. */
+#contract-panel {
+  overflow-wrap: anywhere;
+}
+#contract-panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+#contract-panel button {
+  margin: 6px 6px 6px 0;
+  white-space: normal;
+  max-width: 100%;
+}
+#contract-panel input {
+  display: block;
+  max-width: 100%;
+}
+@media print {
+  #contract-panel {
+    display: none !important;
+  }
+}
+
 /* The page: a banner, then panels. */
 .page {
   width: min(1120px, 100%);

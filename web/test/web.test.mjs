@@ -592,6 +592,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
         list.devices.map((d) => d.pq),
         [true, false, true],
       );
+      await (await import('./contracts.mjs')).exerciseContracts({ inv, tower, phone, en, totp });
       const { exerciseIntake } = await import('./intake.mjs');
       await exerciseIntake({ inv, tower, phone, en, totp, admin });
       const { exerciseTools } = await import('./tool-plan.mjs');

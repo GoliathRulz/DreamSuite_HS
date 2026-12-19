@@ -4,6 +4,21 @@ The PC Crew uses the Mission Team board for its work and reports. Robot portrait
 role pins and the optional Ollama models stay on the PC. A Crew shortcut suggests a role only. A person
 still approves each job in the PC app. The course progress migration adds course 20 to the existing range without changing previous progress.
 
+## Work contracts from a phone
+
+Pair the PC with the web account that will review the work. The account must be an Owner or Admin
+with Mission management rights. In the PC Contracts page, select an open contract and send it for
+review with a local authenticator code. Check the device, Mission and contract on Admin Home under
+**Waiting for you · Work contracts**. Use the authenticator on the same phone, switch back to your
+browser and enter the current Admin code there. Keep the PC connected and DreamSuite unlocked.
+A decision expires after 24 hours. Acknowledgement from the PC confirms application.
+
+Only offer one precheck for trusted projects with a clean commit. Check its identifier before selecting
+**Approve and run one precheck**. The project harness can execute code. The reporting credential stays
+local. A missing result after interruption needs investigation in Runs. No automatic retry of key use,
+push, deployment, helper assignment or completion is authorized. A decline leaves the work open.
+Contract text is private. Do not screenshot, print or forward it.
+
 ## Check a linked PC
 
 The local Harness Console opens the selected project. A running console can still require a local owner session.

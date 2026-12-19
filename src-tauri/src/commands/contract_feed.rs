@@ -110,7 +110,14 @@ pub(crate) fn expand(
         .into_iter()
         .find(|c| c.id == id)
         .ok_or("Contract no longer available.")?;
-    item["body"] = json!(details(item, &c, role, worker)?);
+    let mut body = details(item, &c, role, worker)?;
+    if role == "captain" {
+        let helpers = grants(&receipt(app, dir, item)?);
+        for (job, agent) in helpers {
+            body.push_str(&format!("\nOwner order: optionally assign {job} to {agent} by sending reply_message on this item with only /delegate {job}."));
+        }
+    }
+    item["body"] = json!(body);
     Ok(())
 }
 
@@ -137,12 +144,118 @@ pub(crate) fn check_reply(app: &tauri::AppHandle, board: &Value, recipient: &str
     Ok(())
 }
 
+/// Only the exact helper roles and workers named by the owner may receive a copy.
+type Helpers = std::collections::BTreeMap<String, String>;
+
+/// Automatic picks can change during a contract, so only allow pinned helpers.
+fn check_helpers(role: &str, helpers: &Helpers, picks: &Helpers) -> Result<(), String> {
+    for (job, agent) in helpers {
+        if role != "captain" || job == "captain" || picks.get(job) != Some(agent) {
+            return Err("Pin the selected helper on Crew and review this order again.".into());
+        }
+        crew::check_pick(job, agent)?;
+    }
+    Ok(())
+}
+
+/// Older assignments have an empty receipt and grant no delegation.
+fn grants(path: &Path) -> Helpers {
+    std::fs::read(path)
+        .ok()
+        .and_then(|v| serde_json::from_slice(&v).ok())
+        .unwrap_or_default()
+}
+
+/// An optional order can only dispatch a helper on its original Captain item.
+pub(crate) fn reply(
+    app: &tauri::AppHandle,
+    session: (u16, &mut vault::AdminOwner, &str),
+    board: &Value,
+    party: &str,
+    parsed: &Value,
+) -> Result<Value, String> {
+    check_reply(app, board, party, &parsed["id"])?;
+    let mut r = json!({"words":parsed["words"]});
+    if let Some(job) = parsed["words"].as_str().and_then(|s| s.strip_prefix("/delegate ")) {
+        r["words"] = json!(delegate(app, session, board, party, parsed, job)?);
+    }
+    if let Some(status) = parsed["status"].as_str().filter(|s| !s.is_empty()) {
+        r["status"] = json!(status);
+    }
+    Ok(r)
+}
+
+/// The board session serializes owner writes. No extra key, program or execution grant.
+pub(crate) fn delegate(
+    app: &tauri::AppHandle,
+    session: (u16, &mut vault::AdminOwner, &str),
+    board: &Value,
+    recipient: &str,
+    request: &Value,
+    job: &str,
+) -> Result<String, String> {
+    let (port, o, token) = session;
+    let source = board["open"]
+        .as_array()
+        .and_then(|a| a.iter().find(|i| i["id"] == request["id"]))
+        .ok_or("Missing Captain order.")?;
+    let dir = workspace::Workspace::open(&chosen_root(app)?)?.project()?;
+    let mut verified = source.clone();
+    expand(app, &dir, &mut verified, recipient, Some("captain"))?;
+    let thread = source["thread"]
+        .as_str()
+        .and_then(|t| t.strip_prefix("contract/"))
+        .ok_or("Use a Captain contract.")?;
+    let id = thread.split('/').next().ok_or("Missing contract.")?;
+    let helpers = grants(&receipt(app, &dir, source)?);
+    let agent = helpers.get(job).ok_or("This helper is outside the owner's order.")?;
+    let picks = current(app, &dir, job, agent)?;
+    check_helpers("captain", &helpers, &picks)?;
+    let target = party(agent);
+    if !o.agents.contains_key(target) {
+        return Err("The helper needs an enrolled Team account.".into());
+    }
+    let c = comms::list(&dir)?
+        .into_iter()
+        .find(|c| c.id == id)
+        .ok_or("Contract unavailable.")?;
+    let worker = crew::AGENTS
+        .iter()
+        .find(|(a, _, _)| party(a) == recipient)
+        .ok_or("Unknown Captain.")?
+        .0;
+    details(source, &c, "captain", worker)?;
+    let item = assignment_item(&c, job, agent)?;
+    let all = admin::team_get(port, token)?;
+    let existing = all["open"].as_array().and_then(|a| {
+        a.iter()
+            .find(|x| x["thread"] == item["thread"] && x["to"] == target && x["from"] == "owner")
+    });
+    let saved = if let Some(x) = existing {
+        x.clone()
+    } else {
+        admin::team_write(port, token, o, "/api/team/items", json!({"item":item}))?["item"].clone()
+    };
+    if saved["thread"] != item["thread"] || saved["to"] != target || saved["id"].as_str().is_none() {
+        return Err("Check the helper assignment on the board.".into());
+    }
+    std::fs::write(receipt(app, &dir, &saved)?, []).map_err(|_| "Cannot confirm helper delivery.")?;
+    use tauri::Emitter;
+    let _ = app.emit("team-changed", 0);
+    Ok(format!(
+        "Captain assigned {job} to {agent} on {id}. Team item {}.",
+        saved["id"]
+    ))
+}
+
 #[derive(serde::Deserialize)]
 pub(crate) struct Dispatch {
     id: String,
     contract: comms::Contract,
     role: String,
     agent: String,
+    #[serde(default)]
+    helpers: Helpers,
 }
 
 /// Deliver only the exact agreed version displayed at the time of step-up.
@@ -160,6 +273,7 @@ pub(crate) async fn contract_send(
         contract,
         role,
         agent,
+        helpers,
     } = request;
     let dir = mission_dir(&app, &id)?;
     let picks = current(&app, &dir, &role, &agent)?;
@@ -171,6 +285,7 @@ pub(crate) async fn contract_send(
             return Err("The automatic assignment changed. Reopen Send to crew to review the new selection.".into());
         }
     }
+    check_helpers(&role, &helpers, &picks)?;
     let item = assignment_item(&contract, &role, &agent)?;
     vault_job(v, move |v| v.step_up_as(&code, "contract_send")).await?;
     unlocked(&lk)?;
@@ -181,6 +296,12 @@ pub(crate) async fn contract_send(
         let result = with_owner(&app, |port, o, t| {
             if current(&app, &dir, &role, &agent)? != picks {
                 return Err("Crew changed during approval. Review delivery again.".into());
+            }
+            if helpers
+                .values()
+                .any(|a| a != &agent && !o.agents.contains_key(party(a)))
+            {
+                return Err("Enroll each helper on the Team board before granting this order.".into());
             }
             let board = admin::team_get(port, t)?;
             let existing = board["open"].as_array().and_then(|a| {
@@ -211,8 +332,11 @@ pub(crate) async fn contract_send(
             if saved["thread"] != item["thread"] || saved["to"] != target {
                 return Err("The board changed. Check delivery.".into());
             }
-            std::fs::write(receipt(&app, &dir, &saved)?, [])
-                .map_err(|_| "Could not confirm delivery. Retry this assignment.")?;
+            std::fs::write(
+                receipt(&app, &dir, &saved)?,
+                serde_json::to_vec(&helpers).map_err(|e| e.to_string())?,
+            )
+            .map_err(|_| "Could not confirm delivery. Retry this assignment.")?;
             Ok(message.to_owned())
         })?;
         use tauri::Emitter;
@@ -293,6 +417,19 @@ mod tests {
         assert_eq!(comms::list(&dir).unwrap()[0].status, "agreed");
         assert_eq!(comms::board(&dir, now_ms()).unwrap().items[0].status, "ready");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Scope the optional order to named, pinned roles. Empty means no grant.
+    #[test]
+    fn captain_helper_order_requires_pinned_roles() {
+        let picks =
+            std::collections::BTreeMap::from([("art".into(), "codex".into()), ("captain".into(), "codex".into())]);
+        let helpers = std::collections::BTreeMap::from([("art".into(), "codex".into())]);
+        assert!(check_helpers("captain", &helpers, &picks).is_ok());
+        assert!(check_helpers("art", &helpers, &picks).is_err());
+        assert!(check_helpers("captain", &helpers, &Default::default()).is_err());
+        assert!(check_helpers("captain", &picks, &picks).is_err());
+        assert!(check_helpers("art", &Default::default(), &picks).is_ok());
     }
 
     /// Every capable worker can receive a whole contract without owner history.

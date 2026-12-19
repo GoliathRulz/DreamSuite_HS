@@ -179,7 +179,47 @@
           'hint',
           'Share these requirements and checks with the selected AI. Keep secrets out of contracts. Your decision history stays private. You still approve completion.',
         );
-        panel.replaceChildren(note, roleLabel, label, send);
+        const order = el('fieldset');
+        const enable = el('input');
+        enable.type = 'checkbox';
+        const allow = el('label', '', 'Allow Captain to assign helpers');
+        allow.prepend(enable);
+        const options = el('div');
+        const helpers = roles
+          .filter((r) => r.id !== 'captain' && !r.auto)
+          .map((r) => {
+            const check = el('input');
+            check.type = 'checkbox';
+            const name = el('label', '', r.title + ' · ' + r.agent);
+            name.prepend(check);
+            options.append(name);
+            return { r, check };
+          });
+        order.append(
+          el('legend', '', 'Optional order'),
+          allow,
+          el(
+            'p',
+            'hint',
+            'Only selected pinned roles can receive this version. No automatic execution or release. Resend without helpers to withdraw this order. Existing deliveries remain.',
+          ),
+          options,
+        );
+        if (!helpers.length) {
+          enable.disabled = true;
+          options.append(el('p', 'hint', 'Pin a helper on Crew first.'));
+        }
+        options.hidden = helpers.length > 0;
+        order.hidden = true;
+        enable.onchange = () => {
+          options.hidden = !enable.checked;
+        };
+        select.onchange = () => {
+          order.hidden = select.value !== 'captain';
+          enable.checked = false;
+          options.hidden = helpers.length > 0;
+        };
+        panel.replaceChildren(note, roleLabel, order, label, send);
         panel.hidden = false;
         open.textContent = 'Cancel assignment';
         msg.textContent = '';
@@ -190,11 +230,20 @@
             msg.textContent = 'Check the Mission and select a role.';
             return;
           }
+          const grants = Object.fromEntries(
+            helpers
+              .filter((h) => h.check.checked && enable.checked && pick.id === 'captain')
+              .map((h) => [h.r.id, h.r.agent]),
+          );
+          if (enable.checked && !Object.keys(grants).length) {
+            msg.textContent = 'Choose at least one helper or turn off this order.';
+            return;
+          }
           send.disabled = open.disabled = true;
           msg.textContent = 'Opening the local Team board and confirming delivery. This can take a minute.';
           try {
             const pending = invoke('contract_send', {
-              request: { id, contract: c, role: pick.id, agent: pick.agent },
+              request: { id, contract: c, role: pick.id, agent: pick.agent, helpers: grants },
               code: code.value,
             });
             code.value = '';
@@ -322,6 +371,7 @@
       {
         'needs-you': [
           ['agreed', 'Agree'],
+          ['admin-review', 'Send to my web Admin for 2FA review'],
           ['dropped', 'Drop'],
         ],
         agreed: [
@@ -347,6 +397,23 @@
     code.placeholder = '123456';
     const cl = el('label', '', '2FA Auth Code');
     cl.append(code);
+    const offer = el('input');
+    offer.type = 'checkbox';
+    const order = el(
+      'label',
+      '',
+      'Offer one precheck in Admin. Only for trusted, committed code. Runs the project tests once with the local reporting key if you approve that option on your phone.',
+    );
+    order.prepend(offer);
+    if (c.status === 'needs-you')
+      f.append(
+        order,
+        el(
+          'p',
+          'hint',
+          'Away later? Send this open contract to your paired Admin with your PC code. Your requirements and checks are shared for 24 hours. Keep secrets out. Your private notes stay here. Review in Admin Home under Waiting for you. Keep the PC online and unlocked to sync.',
+        ),
+      );
     f.append(wl, cl);
     moves.forEach(([to, label], i) => {
       const b = el('button', i ? 'ghost' : '', label);
@@ -357,13 +424,17 @@
           contracts = await invoke('contract_act', {
             id: mission,
             contract: c.id,
-            to,
-            words: words.value,
+            to: to === 'admin-review' && offer.checked ? 'admin-check' : to,
+            words: to === 'admin-review' ? JSON.stringify(c) : words.value,
             code: code.value,
           });
           if (to === 'agreed') ctShow.add('agreed');
           $('ct-msg').textContent =
-            to === 'agreed' ? 'Agreed. Choose Send to crew to assign the work.' : label + ': saved.';
+            to === 'admin-review'
+              ? 'Queued. Confirm it appears in Admin before leaving.'
+              : to === 'agreed'
+                ? 'Agreed. Choose Send to crew to assign the work.'
+                : label + ': saved.';
           drawContracts();
           flags();
           bot(
@@ -561,6 +632,9 @@
       }),
     );
     if (!$('mi-p-contracts')) return;
+    window.__TAURI__?.event?.listen?.('contract-reviewed', ({ payload }) => {
+      if (payload === mission) loadContracts();
+    });
     window.__TAURI__?.event?.listen?.('team-changed', refreshReports);
     setInterval(() => {
       if (!document.hidden && !$('mi-p-contracts').hidden && $('mi-p-contracts').getClientRects().length)

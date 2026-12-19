@@ -21,6 +21,7 @@ import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
 import { need } from './roles.mjs';
 import * as toolsets from './toolsets.mjs';
+import * as contracts from './contracts.mjs';
 import * as intake from './intake.mjs';
 import * as prototypes from './prototypes.mjs';
 import * as oversight from './oversight.mjs';
@@ -907,6 +908,12 @@ export async function policyCheck(req) {
 export async function exchangeTools(req) {
   const { bytes, v } = await raw(req, 16384);
   return toolsets.exchange(await signed(req, bytes), v, adminVersion());
+}
+
+// Authenticate and check the sequence number before opening a review.
+export async function contractRequest(req) {
+  const { bytes, v } = await raw(req, 16384);
+  return contracts.pickup(await signed(req, bytes), v);
 }
 
 // Verify the device signature before handling an intake request.

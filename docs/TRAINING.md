@@ -179,6 +179,10 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 
 > **In short:** answer a contract, read the communication board summary, then plan and verify a carrier.
 
+![A sample phone review shows the contract scope and the separate choice to run one precheck](../ui/help/img/contract-phone.webp)
+
+**Phone practice with a sample contract.** Use a training PC paired to your own Admin. Send an open contract for review with your PC code. On your phone, open Admin Home, then Waiting for you and Work contracts. Check the PC, Mission and scope. Switch to your authenticator and enter a fresh code in Admin. Decline and check that the work stays open. Submit again and approve the scope alone. Refresh until the PC confirms it. No tests should start. Offering one precheck requires trusted committed code and a separate choice on the approval screen. A pass never authorizes release. Never send a code through chat.
+
 1. Open **Missions**, board a mission, and open **Contracts**. Press **Train with Samantha** for the guided lesson, or
     go on by hand.
 2. Press **Write a contract**: title "Give the deploy hook", what you must give "RENDER_DEPLOY_HOOK in the key vault",
