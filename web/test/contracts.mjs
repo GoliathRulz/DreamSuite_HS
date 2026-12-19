@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 // Exercise real signatures, database transactions and the authenticator.
 export async function exerciseContracts({ inv, tower, phone, en, totp }) {
+  await (await import('./remote-case.mjs')).remoteCase({ tower, inv, en, totp });
   const id = 'e'.repeat(64);
   const revision = 'a'.repeat(64);
   const work = {

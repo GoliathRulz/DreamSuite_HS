@@ -152,6 +152,54 @@
     ];
   }
   // The acceptance criteria, with pass and fail for testers when the story is in UAT.
+  // Open only from a user gesture and leave feedback beside the existing acceptance checks.
+  function labPanel(t) {
+    const box = el('section', 'card');
+    const status = el('p', 'sub', '');
+    status.setAttribute('role', 'status');
+    const open = btn(null, 'Open test build', async () => {
+      const tab = window.open('about:blank', '_blank');
+      if (!tab) {
+        status.textContent = 'Allow a new tab for this page and try again.';
+        return;
+      }
+      tab.opener = null;
+      try {
+        const { url } = await invoke('web_test_build', { id: t.id, build: t.build });
+        tab.location.replace(url);
+        status.textContent = 'Return here to share feedback and mark the checks below.';
+      } catch (x) {
+        tab.close();
+        status.textContent = String(x);
+      }
+    });
+    const label = el('label', null, 'What happened? Leave out personal data and secrets.');
+    const input = el('textarea');
+    input.maxLength = 1200;
+    label.append(input);
+    const send = btn('ghost', 'Send build feedback', async () => {
+      send.disabled = true;
+      try {
+        await invoke('web_test_build', { id: t.id, build: t.build, feedback: input.value });
+        input.value = '';
+        status.textContent = 'Feedback saved on this story.';
+      } catch (x) {
+        status.textContent = String(x);
+      } finally {
+        send.disabled = false;
+      }
+    });
+    box.append(
+      el('h4', null, 'Test Lab · ' + t.build.slice(0, 12)),
+      el('p', null, 'Private 15-minute preview in a new tab. Use sample data only. Return here for the checks.'),
+      open,
+      label,
+      send,
+      status,
+    );
+    return box;
+  }
+  // Show acceptance checks and tester actions for this story.
   function criteria(t) {
     const ul = el('ul', 'crit');
     for (const c of t.criteria) {
@@ -286,6 +334,7 @@
     if (t.details) body.append(el('p', 'details', t.details));
     if (t.out_why) body.append(el('p', 'sub', 'Why it is out: ' + t.out_why));
     if (t.release) body.append(el('p', 'sub', 'Released in ' + t.release));
+    if (t.build) body.append(labPanel(t));
     if (t.criteria.length) body.append(el('h4', null, 'Acceptance criteria'), criteria(t));
     for (const u of t.links) {
       const a = el('a', null, u);

@@ -317,7 +317,7 @@ The PC keeps prototype status outside the working tree. The main window binds ac
 ## Personal appearance
 
 Theme Builder stores display preferences on the device. Use non-sensitive nicknames and artwork.
-Only the nine crew roles accept display customization. Their original duties, assignments, account
+Only the eleven crew roles accept display customization. Their original duties, assignments, account
 identities, Samantha and station artwork remain fixed. A chosen PNG is bounded before decoding, then
 cropped to 160 pixels and re-encoded as a static WebP. Preferences are readable by the local profile.
 Only an explicit copy includes the typed style direction and selected colors. Suggestions accept a
@@ -372,9 +372,37 @@ The technician form generates editable text in the browser. It does not submit a
 
 Each dialog ignores delayed proof replies from an earlier dialog. A missing tool cannot identify a chat location. Only matching a real hello is evidence of a connection.
 
-## Windows 2.0.3 publisher notice
+## Windows 2.0.4 publisher notice
 
-While Microsoft setup is pending, the named 2.0.3 release alone can use the explicit pending_203 input on main.
+While Microsoft setup is pending, the named 2.0.4 release alone can use the explicit pending_204 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
+
+## Private Test Lab
+
+Treat browser builds as untrusted. Only serve an operator-reviewed asset allowlist on a fresh dedicated HTTPS hostname. Reject shared Admin hosts, dynamic code on the server, framing and workers. A one-use 30-second fragment ticket exchanges for a host-only HttpOnly cookie. Each file checks the original live session, explicit tester invitation, role and UAT story. Logout cannot retract delivered bytes. Keep previews synthetic and separate from production. See [Test Lab](TEST-LAB.md).
+
+## Keyless local check
+
+A full paired PC offers one fixed local check with explicit 2FA. A signed offer binds the commit and contract to a random memory-only capability. Admin stores its hash and encrypted labels. Fresh approval, expiry, device checks and atomic pickup limit execution. No vault key or command line comes from Admin. The trusted project scripts still have the OS user's filesystem rights. Revocation cannot retract a claim already delivered. No automatic retries after an uncertain claim.
+
+## Team controls and optional browser notifications
+
+Admin checks current account designations on the server and requires fresh authentication for private policy access and changes. The protected guide stays on the server until authorized. Plan replacement invalidates older requests. Enforce restrictions at review and pickup. Paired clients require a current device-bound response for crew operations. A cached response can lag by up to 90 seconds. External clients, disconnected copies, earlier installations and jobs already running are outside this control. Restrict managed devices to current software before relying on it.
+
+Subscriptions are optional. Browser push providers receive delivery metadata and an encrypted category. Never include usernames, codes, Mission content, device identifiers or approvals in a notice. Seal endpoints on Admin. Allow only fixed provider hosts, never user-selected recipients. Use a private device and unsubscribe before transferring it. Browser notices may be delayed or lost. Admin remains authoritative. Never cache private pages in a service worker.
+
+## Device recovery and inactive links
+
+Admin uses the existing passphrase and one-time recovery procedure for new authenticator enrollment. Staff containment requires explicit confirmation and fresh Admin 2FA. Scope withdrawals to the account and its own devices. Other sessions close in this Admin process. Previously dispatched work, alerts already delivered, independent PC vaults and external services require separate review. A push notification grants no authority.
+
+A jointly approved inactivity schedule blocks signed device calls at the pause deadline. Renewal requires the owning account, pairing permission and fresh Admin 2FA before archive. Renewal never changes the recorded last sync or revives cancelled jobs. Archived links retain history and require a new pairing. Removing a schedule leaves earlier pauses in place until explicit renewal. This schedule measures paired device sync, not staff attendance or authenticator usage.
+
+## Art production and enterprise storage
+
+The optional studio order on crew_run changes only Art director to a branch writer with the Build command, backup, checks, existing 2FA and both role restrictions. Require a chosen, verified kit. This grants Mission write access, not a file-type sandbox. No wider model tool permissions, no automatic transfers. Use only trusted local scripts and assets.
+
+A team administrator explicitly designates production storage. Authorized staff deliberately select assets. Files and coarse image samples are sealed under art.key. Names, hashes and rights are database metadata. Recheck authorization for each block and verify complete hashes. The optional loopback comparison receives names only. It has no sharing authority. Treat client samples and file headers as hints. Scan and inspect before opening any download. Only another administrator can approve enterprise sharing. No data goes to the public Amazing3D repository.
+
+Chroma checks provenance and prepares the variants. Sentinel reviews the security evidence. Admin needs a clean scan of each file before the library can list it. A second scan precedes approval. Incomplete uploads expire after 24 hours. If you see a scanner warning, keep the original local and contact Security. A clean result cannot guarantee safety. Practice with fictional files in University course 22, Private art and crew handoffs.

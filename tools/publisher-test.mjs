@@ -37,11 +37,11 @@ assert.equal(win.match(/timestamp-digest: SHA256/g)?.length, 2);
 assert.doesNotMatch(win, /continue-on-error|Run anyway/);
 assert.equal(win.match(/tauri bundle --no-binary-patching --bundles nsis/g)?.length, 2);
 // The one named release may lack Authenticode, never its updater or release signatures.
-assert.match(win, /pending_203:\s+description:[^\n]+\s+type: boolean\s+default: false/);
+assert.match(win, /pending_204:\s+description:[^\n]+\s+type: boolean\s+default: false/);
 const { pendingPublisher } = await import('./pending-publisher.mjs');
 const allowed = {
-  version: '2.0.3',
-  named: '2.0.3',
+  version: '2.0.4',
+  named: '2.0.4',
   release: 'true',
   test: 'false',
   ref: 'refs/heads/main',
@@ -55,10 +55,13 @@ for (const mismatch of [
   { version: '2.0.2', named: '2.0.2' },
   { version: '2.0.2' },
   { named: '2.0.2' },
-  { version: '2.0.4', named: '2.0.4' },
-  { version: '2.0.4' },
+  { version: '2.0.3', named: '2.0.3' },
+  { version: '2.0.3' },
+  { named: '2.0.3' },
+  { version: '2.0.5', named: '2.0.5' },
+  { version: '2.0.5' },
   { named: '' },
-  { named: '2.0.4' },
+  { named: '2.0.5' },
   { release: 'false' },
   { test: 'true' },
   { ref: 'refs/heads/dev' },
@@ -76,7 +79,7 @@ ordered(win, [
   'tools/pq-sign.mjs "$pack"',
   'gh release create "$tag"',
 ]);
-assert.equal(win.match(/if: \$\{\{ !inputs.pending_203 \}\}/g)?.length, 6);
+assert.equal(win.match(/if: \$\{\{ !inputs.pending_204 \}\}/g)?.length, 6);
 assert.match(win, /Windows publisher signing is pending/);
 const mac = readFileSync('.github/workflows/mac-verify.yml', 'utf8');
 ordered(mac, [

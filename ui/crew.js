@@ -193,6 +193,10 @@
     build: "I'll build the change on its own branch and report the checks.",
     test: "I'll turn your requirements into tests and show you what fails.",
     review: "I'll check the change for risks and missing evidence.",
+    security: "I'll flag missing safeguards, risks, evidence gaps and what to verify next. Human reviewers decide.",
+    performance: "I'll compare memory, CPU and response times under the same workload and flag regressions.",
+    integrity: "I'll check writes, retries and sync receipts for missing records and stale screens.",
+    accessibility: "I'll check complete journeys and separate automated results from manual tests still needed.",
     help: "I'll turn verified changes into Help and training.",
   };
 
@@ -286,6 +290,10 @@
                 : 'This connected worker has a compatible command on this PC. Live tools come first, then idle tools in Crew order.';
         reason.append(el('summary', '', 'Why this AI?'), el('p', '', why));
         card.append(reason);
+        if (r.restricted)
+          card.append(
+            el('p', 'hint', 'Team policy applies. Only permitted agents appear. Request an exception in Admin.'),
+          );
         const row = el('div', 'crew__pick');
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', 'Who does ' + r.title);
@@ -478,6 +486,9 @@
         .split(/\s+/)[0]
         .toLowerCase();
       const requested = ready.find((r) => shortcut(r.id) === ask);
+      const studio = ready.some((r) => r.id === 'art') ? await invoke('a3d_status').catch(() => null) : null;
+      const offer = el('div');
+      let order = null;
       const suggested = requested || (!ask.startsWith('/') && ready.find((r) => r.id === 'captain'));
       let suggestedButton = null;
       const row = el('div', 'ta__row');
@@ -498,6 +509,31 @@
         );
         b.addEventListener('click', () => {
           pick = r;
+          offer.replaceChildren();
+          order = null;
+          if (r.id === 'art') {
+            const eligible =
+              studio?.chosen && studio.version && ['codex', 'claudecode', 'antigravity'].includes(r.agent);
+            if (eligible) {
+              const label = el('label');
+              order = el('input');
+              order.type = 'checkbox';
+              label.append(order, document.createTextNode(' Work in Amazing3D on this branch'));
+              offer.append(
+                label,
+                el(
+                  'p',
+                  'hint',
+                  'Allow this AI to edit Mission files. A backup and harness check are required. Tools depend on your AI and installed kit. Sharing is separate.',
+                ),
+              );
+              order.onchange = () => {
+                cmd.hidden = order.checked || !codeMode();
+                code.value = '';
+              };
+            } else
+              offer.append(el('p', 'hint', 'Advice only. Enable Amazing3D and assign an editing AI for production.'));
+          }
           row.querySelectorAll('.ta__opt').forEach((y) => y.setAttribute('aria-pressed', y === b ? 'true' : 'false'));
           cmd.textContent = r.command;
           cmd.hidden = !codeMode();
@@ -535,6 +571,7 @@
           await invoke('crew_run', {
             item: item.id,
             role: pick.id,
+            studio: pick.id === 'art' && order?.checked === true,
             expectedAgent: pick.agent,
             expectedMission: selectedMission,
             code: code.value.trim(),
@@ -548,7 +585,7 @@
           go.disabled = false;
         }
       });
-      box.append(row, cmd, l, go, out);
+      box.append(row, offer, cmd, l, go, out);
     })();
     return box;
   }

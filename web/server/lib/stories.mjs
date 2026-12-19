@@ -181,7 +181,7 @@ async function storiesOf(mission, me) {
 }
 
 // EVERYONE ON THE MISSION: its Requirements: the stories, sprints, velocity, team and what this person may do.
-export async function view(s, { mission }) {
+export async function view(s, { mission }, lab) {
   const a = await access(s, mission);
   await live(a);
   return {
@@ -195,9 +195,31 @@ export async function view(s, { mission }) {
     may: { edit: a.edit, decide: a.decide, uat: a.uat, manage: a.manage },
     my_team_role: TEAM[a.team] || '',
     team: await team(a.m.id),
-    stories: await storiesOf(a.m.id, s.id),
+    stories: (await storiesOf(a.m.id, s.id)).map((t) => {
+      if (t.place === 'uat' && a.uat && a.team === 'tester' && lab?.describe(s, t.id)) t.build = lab.describe(s, t.id);
+      return t;
+    }),
     sprints: await sprints(a.m.id),
   };
+}
+
+// Recheck the story and explicit tester role on launch and each protected resource.
+export async function testing(s, id) {
+  const { t, a } = await story(s, id);
+  return t.place === 'uat' && a.uat && a.team === 'tester';
+}
+// Issue one private launch or attach feedback to the exact build in the story timeline.
+export async function testBuild(lab, s, { id, build, feedback }, ip) {
+  if (!lab || !(await testing(s, id)) || !build || lab.describe(s, id) !== build)
+    throw fail(403, 'Refresh your Test Lab invitation.');
+  if (feedback !== undefined) {
+    const words = text(feedback, 1200, 'test feedback', true);
+    if (!words) throw fail(400, 'Describe what happened first.');
+    await note(s, { id, words: 'Test Lab ' + build.slice(0, 16) + ' | ' + words }, ip);
+    return true;
+  }
+  await log(s.id, 'Test Lab launch requested', true, id + ' ' + build, ip);
+  return lab.issue(s, id);
 }
 
 // The story by id with the access of this person to its Mission (a 404 when they may not see it).

@@ -375,6 +375,7 @@
           ['dropped', 'Drop'],
         ],
         agreed: [
+          ['prepare-remote', 'Prepare remote work'],
           ['done', 'Mark done'],
           ['needs-you', 'Reopen'],
         ],
@@ -414,6 +415,14 @@
           'Away later? Send this open contract to your paired Admin with your PC code. Your requirements and checks are shared for 24 hours. Keep secrets out. Your private notes stay here. Review in Admin Home under Waiting for you. Keep the PC online and unlocked to sync.',
         ),
       );
+    if (c.status === 'agreed')
+      f.append(
+        el(
+          'p',
+          'hint',
+          'Prepare remote work for one trusted, committed revision with PC 2FA. Confirm Set up in Admin → Devices before locking DreamSuite. Leave the app running. Within 24 hours, authorize one local precheck there or turn it off. The app stays locked. No push, deployment or vault key is included. Restart cancels local access.',
+        ),
+      );
     f.append(wl, cl);
     moves.forEach(([to, label], i) => {
       const b = el('button', i ? 'ghost' : '', label);
@@ -425,16 +434,18 @@
             id: mission,
             contract: c.id,
             to: to === 'admin-review' && offer.checked ? 'admin-check' : to,
-            words: to === 'admin-review' ? JSON.stringify(c) : words.value,
+            words: ['prepare-remote', 'admin-review'].includes(to) ? JSON.stringify(c) : words.value,
             code: code.value,
           });
           if (to === 'agreed') ctShow.add('agreed');
           $('ct-msg').textContent =
-            to === 'admin-review'
-              ? 'Queued. Confirm it appears in Admin before leaving.'
-              : to === 'agreed'
-                ? 'Agreed. Choose Send to crew to assign the work.'
-                : label + ': saved.';
+            to === 'prepare-remote'
+              ? 'Waiting for signed sync. Check this PC in Admin → Devices before you lock it.'
+              : to === 'admin-review'
+                ? 'Queued. Confirm it appears in Admin before leaving.'
+                : to === 'agreed'
+                  ? 'Agreed. Choose Send to crew to assign the work.'
+                  : label + ': saved.';
           drawContracts();
           flags();
           bot(

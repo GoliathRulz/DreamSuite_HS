@@ -779,10 +779,8 @@ test('people, your account and a lost authenticator', { skip }, async () => {
       code: totp(re.secret, 0),
     });
     assert.equal(pc.status, 200, JSON.stringify(pc.json));
-    const nr = await sam.inv('web_recovery_new', { code: totp(re.secret, 1) });
-    assert.equal(nr.json.value.recovery.length, 10);
-    assert.equal((await sam.inv('web_signout_all')).status, 200);
-    assert.equal((await sam.state()).signedIn, false);
+    const { recoveryCase } = await import('./recovery-case.mjs');
+    const nr = await recoveryCase(sam, re, browser, nextWindow, totp);
     await nextWindow();
     assert.equal(
       (await sam.call('/api/signin', { name: 'sam', pass: 'another long passphrase', code: totp(re.secret, 0) }))
@@ -1197,7 +1195,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     assert.equal(byId[s3].place, 'backlog', 'unfinished work goes back to the backlog');
     assert.equal(rq.sprints.velocity, 5);
     assert.ok(rq.stories.some((t) => t.source === 'retro' && t.title === 'Write tests first' && t.place === 'inbox'));
-    // UAT: a fail with a note becomes an Inbox bug; release waits until every criterion passes.
+    await (await import('./lab-case.mjs')).labCase(pat, vic, lee, ids, apollo, s1);
     const [c1, c2] = byId[s1.id].criteria;
     await pat.val('web_uat_mark', { criterion: c1.id, result: 'pass' });
     await pat.val('web_uat_mark', { criterion: c2.id, result: 'fail', note: 'Took 14 seconds on the phone' });

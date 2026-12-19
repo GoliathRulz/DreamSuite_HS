@@ -6,6 +6,8 @@
 // Flow: node server/server.mjs (npm start) -> config.load -> core.load -> db.open + migrate -> roles.load -> listen ->
 // routes.handle.
 // Works with: lib/config.mjs, lib/core.mjs, lib/db.mjs, lib/auth.mjs, lib/routes.mjs, docs/WEB-EDITION.md.
+import { createLab, loadPlans } from './lib/lab.mjs';
+import { testing } from './lib/stories.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -19,6 +21,11 @@ import { stopAll } from './lib/link.mjs';
 import * as health from './lib/health.mjs';
 import * as rules from './lib/rules.mjs';
 import * as chat from './lib/chat.mjs';
+import * as life from './lib/lifecycle.mjs';
+import { scan } from './lib/art-scan.mjs';
+import * as art from './lib/art.mjs';
+import * as phone from './lib/phone.mjs';
+import * as remoteWork from './lib/remote-work.mjs';
 import * as contracts from './lib/contracts.mjs';
 import * as intake from './lib/intake.mjs';
 import * as clients from './lib/clients.mjs';
@@ -36,10 +43,20 @@ export async function start(env = process.env) {
   clients.start(c);
   intake.start(c);
   contracts.start(c);
+  art.start(c, env.DREAMSUITE_ART_MODEL, env.DREAMSUITE_ART_CLAMD === 'local' ? scan : null);
+  remoteWork.start(c);
+  await life.sweep();
+  phone.start(c);
   bell.start();
   if (await auth.needsOwner()) auth.newSetupCode();
+  const lab = createLab(
+    c,
+    loadPlans(env.DREAMSUITE_TEST_LAB),
+    async (s, id) => auth.present(c, s) && (await testing(s, id)),
+  );
+  const runtime = Object.freeze({ ...c, lab });
   const onReq = (req, res) => {
-    handle(req, res, c).catch((e) => {
+    handle(req, res, runtime).catch((e) => {
       console.error('[web] ' + e.message);
       try {
         res.statusCode = 500;
@@ -59,7 +76,15 @@ export async function start(env = process.env) {
   srv.requestTimeout = 30000;
   srv.keepAliveTimeout = 5000;
   health.start(stopAll);
-  const timer = setInterval(() => auth.sweep(c).catch((e) => console.error('[web] sweep: ' + e.message)), 60000);
+  const timer = setInterval(
+    () =>
+      auth
+        .sweep(c)
+        .then(() => life.sweep())
+        .then(() => art.sweep())
+        .catch((e) => console.error('[web] sweep: ' + e.message)),
+    60000,
+  );
   timer.unref();
   await new Promise((resolve) => srv.listen(c.port, c.listen, resolve));
   console.log(
@@ -77,6 +102,7 @@ export async function start(env = process.env) {
     clearInterval(timer);
     health.stop();
     chat.stop();
+    phone.stop();
     bell.stop();
     db.close().catch(() => {});
   });

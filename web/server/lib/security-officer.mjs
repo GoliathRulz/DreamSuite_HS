@@ -1,6 +1,7 @@
 // Explicit designation for incident investigation, separate from management roles.
 // Flow: owner assigns, officer verifies again, searches bounded records and confirms any disclosure.
 // Works with: routes.mjs, db.mjs, toolsets.mjs and web/public/officer.js.
+import { inventory as remoteInventory } from './remote-work.mjs';
 import { createHash } from 'node:crypto';
 import { team } from './rhe.mjs';
 import { q, tx } from './db.mjs';
@@ -80,6 +81,11 @@ export async function invoke(s, a, dir) {
         if (!target || target.officer === a.grant) throw fail(409, 'Refresh the account list.');
         s.vault.stepUp(String(a.code || ''), 'web_security_officer');
         await run('UPDATE accounts SET officer=$2 WHERE id=$1', [target.id, a.grant]);
+        if (!a.grant)
+          await run(
+            "UPDATE ea_requests SET security_by=NULL,security_at=NULL WHERE security_by=$1 AND state='pending'",
+            [target.id],
+          );
         await trace(run, s.id, a.grant ? 'security officer granted' : 'security officer revoked', target.name);
       });
     }
@@ -139,6 +145,10 @@ export async function invoke(s, a, dir) {
       'officer package ' + a.action,
       [days + ' days', user || 'all users', pkg || 'all packages', Math.min(500, rows.length) + ' records'].join(' / '),
     );
-    return { rows: rows.slice(0, 500).map(project), more: rows.length > 500 };
+    return {
+      remote: a.action === 'view' && !pkg && !user ? await remoteInventory(run) : undefined,
+      rows: rows.slice(0, 500).map(project),
+      more: rows.length > 500,
+    };
   });
 }

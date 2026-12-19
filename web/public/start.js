@@ -7,6 +7,17 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const invite = location.pathname.endsWith('/invite.html') || location.hash.length > 20 ? location.hash.slice(1) : '';
+  const routes = {
+    test: 'home.html#phone-panel',
+    contracts: 'home.html#contract-panel',
+    jobs: 'jobs.html',
+    devices: 'devices.html',
+    missions: 'missions.html#intake-panel',
+    policy: 'home.html#policy-panel',
+    bell: 'flight.html',
+  };
+  const alertKey = location.hash.startsWith('#alert-') ? location.hash.slice(7) : '';
+  const afterSignIn = Object.hasOwn(routes, alertKey) ? '/web/' + routes[alertKey] : '/web/home.html';
   let pending = '';
   // Shows one sentence as the error, or hides it.
   const err = (t) => {
@@ -75,7 +86,7 @@
         pass: $('si-pass').value,
         code: $('si-code').value.trim(),
       });
-      location.replace('/web/home.html');
+      location.replace(afterSignIn);
     } catch (x) {
       $('si-code').value = '';
       err(x.message);
@@ -136,7 +147,7 @@
     try {
       await post('/api/enrol/confirm', { pending, code: $('cf-code').value.trim() });
       history.replaceState(null, '', '/web/start.html');
-      location.replace('/web/home.html');
+      location.replace(afterSignIn);
     } catch (x) {
       $('cf-code').value = '';
       err(x.message);
@@ -146,7 +157,7 @@
     .then((r) => r.json())
     .then((st) => {
       if (st.signedIn) {
-        location.replace('/web/home.html');
+        location.replace(afterSignIn);
         return;
       }
       if (invite) {

@@ -28,6 +28,7 @@
   <script src="/web/intake.js" defer></script>
   <script src="/web/prototypes.js" defer></script>
   <script src="/web/rhe.js" defer></script>
+  <script src="/web/art.js" defer></script>
   <script src="/web/missions.js" defer></script>
   <title>DreamSuite Admin suite: Missions</title>
 </head>
@@ -108,6 +109,37 @@
       <button type="button" id="tool-queue">Install or update selected</button>
       <button type="button" hidden id="tool-cancel">Cancel pending plan</button>
     </section>
+    <details id="art-panel" class="panel gap" hidden>
+      <summary>Enterprise art library</summary>
+      <p>Find approved artwork before commissioning more. This library stays on your organization's Admin. Solo work, tests and prototypes stay on your computer.</p>
+      <label>Production Mission<select id="art-mission"></select></label>
+      <div id="art-settings" hidden>
+        <label><input type="checkbox" id="art-auto"> Automatically accept distinct screened images for this Mission only</label>
+        <button id="art-enable">Confirm production library settings</button>
+      </div>
+      <p id="art-ai"></p>
+      <label>Fresh Admin 2FA for settings, submissions or decisions<input id="art-code" type="password" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+      <p id="art-status" role="status"></p>
+      <div id="art-browser">
+        <label>Search artwork<input id="art-search" maxlength="70" type="search"></label>
+        <label>Show<select id="art-filter"><option value="">All visible art</option><option value="review">Asset review queue</option><option value="accepted">Mission library</option><option value="shared">Enterprise library</option></select></label>
+        <button id="art-find">Find artwork</button>
+        <details><summary>Submit production artwork</summary>
+          <p>Only select finished work you have authority to store. Remove personal data and embedded location information. Files transfer after you submit. The three GLB versions must be self-contained.</p>
+          <label>Asset name<input id="art-name" maxlength="70"></label>
+          <label>Source, license and permitted uses<input id="art-rights" maxlength="200"></label>
+          <label>Original PNG, JPG, WebP or GLB<input type="file" accept=".png,.jpg,.jpeg,.webp,.glb" id="art-original"></label>
+          <div id="art-variants" hidden>
+            <label>PC version<input type="file" accept=".glb" id="art-pc"></label>
+            <label>Phone version<input type="file" accept=".glb" id="art-phone"></label>
+          </div>
+          <label><input type="checkbox" id="art-ready"> I confirm this is approved production work for the selected Mission.</label>
+          <button id="art-send">Check for duplicates and submit</button>
+        </details>
+        <div id="art-results" class="cards"></div>
+        <button id="art-back" hidden>Previous assets</button><button id="art-more" hidden>Next assets</button>
+      </div>
+    </details>
     <section class="panel gap" id="lite-panel" hidden aria-labelledby="lite-title">
       <h2 id="lite-title">Prototype awareness</h2>
       <p>Local experiments only. These are not production Missions. The board shows a short description and conversion status. No repository, staffing or server is created here.</p>
@@ -137,6 +169,11 @@
     <section class="panel gap" id="rhe-panel" hidden>
       <details><summary>RHE + Common Core and Mission rules</summary>
       <p>Base RHE stays in place. Choose a Mission to see both layers together. A different manager must approve a Common Core proposal. Assigned developers may approve Mission additions. Management can revise or revoke them.</p>
+      <details><summary>Teach a crew member a lesson</summary>
+        <p>Choose Mission for this project or Common Core for enterprise sharing. Start the rule ID with CREW-ALL- or use a role such as CREW-SECURITY- or CREW-ACCESSIBILITY-. Add a short name, for example CREW-ACCESSIBILITY-FOCUS.</p>
+        <p>Write a reusable check in 600 characters or fewer. Keep names, logs, secrets, customer data and code out. Use the evidence fields below for a harmless example and a regression test. The rule text may reach the selected AI provider.</p>
+        <p>Common Core review comes first. Separate EA and Security approvals control distribution to linked devices. Each job uses up to four recent matching lessons. Retiring a lesson removes it on the next sync.</p>
+      </details>
       <p id="rhe-mode"></p>
       <label>Rule scope <select id="rhe-scope"></select></label>
       <section id="tech" hidden><h2>Technology review</h2>

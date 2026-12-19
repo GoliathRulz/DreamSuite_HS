@@ -729,3 +729,51 @@ An already disclosed record cannot be recalled. The software cannot block extern
 In Admin Home, select Project initiation to prepare phone prompts. Owners, Admins, Mission leads and Power users can choose an agent, enter a Mission name and goal, then generate four editable prompts. Copy one at a time into your verified PC session. Check the two proof words, review the plan, request creation once and verify the result. If the agent cannot confirm support for the audience and hosting fields, update the PC client and reconnect before trying again.
 
 With remote requests enabled on a linked PC, an Owner or Admin with Mission creation rights gets a bell alert and a count on Home. Within five minutes, open Waiting for you and compare the PC, agent and plan. Approve creation once with fresh 2FA inside Admin only. Never send a code through chat. An unlinked PC requires local approval.
+
+## Authorize work while DreamSuite is locked
+
+Use a paired full PC with DreamSuite screen lock configured. On an agreed contract choose **Prepare remote work** with a fresh PC code. Only use a clean, trusted commit. Project tests run as your operating system user. Review the tests and dependencies first. Leave DreamSuite running on the same Mission.
+
+In **Admin > Devices**, find the PC and wait for **Set up** and a recent contact. Lock DreamSuite. Within 24 hours, check the device, Mission, contract and commit on your phone. Choose **Authorize work** with a new Admin code. A single local precheck can start within 15 minutes while the app is locked and idle. The vault stays closed. No reporting key, push or deployment is included.
+
+Use **Turn off remote authorization** with fresh 2FA before pickup to cancel. A claimed job may already be running. If contact stops, check the PC before relying on a result. Restarting clears the PC permission. To repeat, prepare a new order locally. Security Officers can check device states in their protected view. A Runner Pack cannot accept this order.
+
+## Private Test Lab
+
+A Mission Tester invited to a specific browser build can open it from **Requirements > UAT**. Expand the story, check the build and choose **Open test build**. Use sample data. Send feedback on the original tab. Mark each criterion separately. A failed check with a note creates an Inbox bug. Acceptance and production release are separate. Ask your administrator to configure the private preview host first.
+
+## Phone notifications
+
+Open your organization's HTTPS Admin on a private phone. On iPhone or iPad, use Share, Add to Home Screen, then launch the saved app. In Home, open **Phone notifications**. Enter a fresh code in Admin, choose **Enable and send test alert**, and allow notifications. Check that the test arrives. The browser's push service handles delivery and timing. Admin stores the subscription encrypted on your organization's server. No project text or codes belong on the lock screen.
+
+Tap a notice, sign in if asked and review the current queue. Check the Mission and device before entering a new code for a decision. A notification never grants permission. If the item is gone, check its status instead of submitting it again. For missed alerts check browser permission and Focus settings, then check Admin directly. Use **Turn off on this phone** before changing hands.
+
+## If a team rule blocks your work
+
+On Admin Home, choose **Team policies and exceptions**, then **Request an exception**. Select the action and, for a crew role, the agent. Give a short reason without confidential details. Type a fresh code into Admin and choose **Request one hour**. Two independent reviewers must sign. An exception never replaces normal safety checks, account privileges or authentication. Check with your team if access is still unavailable.
+
+## Lost phone or new authenticator
+
+On a trusted computer, open your own Admin sign-in page. Choose **Lost or replacing your phone? Set up a new authenticator**. Enter your account name, passphrase and one unused Admin recovery code. Scan the new QR code with the replacement authenticator, save the replacement recovery codes offline and confirm the new code. The old authenticator, old recovery codes and previous sessions stop working. Never paste codes into chat. A PC vault has its own recovery process.
+
+If your phone is missing, also open **Admin Home > Phone notifications and lost phone > Lost phone? Secure my account**. Confirm with a fresh Admin code. This keeps this browser session and paired computers, removes your phone alerts and unused pairing codes, signs out your other Admin sessions and withdraws outstanding device work. Check Devices and your contract history for work already dispatched. This cannot erase a phone, recall a delivered alert or stop work already running. Review activity, change a possibly exposed passphrase and enable alerts again only on trusted phones.
+
+## Renew an inactive computer
+
+When your team enables inactivity rules, Admin Devices shows the next pause or archive date. Paired PCs and runners stay active through successful sync. The suggested schedule pauses after 30 idle days and archives at 90 total days. Look for a reminder during the final week. Before a pause, sync the PC. After a pause, choose **Renew device** with fresh Admin 2FA. Review any cancelled work before requesting it again. After archive, use **Add a device** and a new pairing code. Your account and project files remain intact.
+
+On a device card, **What changed? Check crew lessons** compares its latest report with the current rules. A confirmed match shows the rules reached that computer. It cannot tell you whether an AI followed them.
+
+## Chroma and the private art library
+
+Search **Admin > Missions > Enterprise art library** before making a new piece. Shared means approved for your organization. Review its source and usage rights before downloading. A download records retrieval for the selected Mission. It does not prove usage or savings. Keep your common assets separate.
+
+On your PC, enable Amazing3D. Choose an editing AI for Art director and use **Run with the crew** on your Team board item. Select **Work in Amazing3D on this branch** and confirm with a fresh code. This gives the worker the same Mission editing capabilities as Build. Only use a trusted Mission and tools. Local chat-only models can advise. Your client's sandbox, installed scripts and Blender determine which actions can run. Inspect the result in Amazing3D. Check the original, PC and phone models separately, including motion and performance. Keep each set and its usage rights in the local model library.
+
+Only an administrator can enable storage for an established production Mission. Solo work, experiments and prototypes stay local. Upload is deliberate. Select only final files you have rights to store. Remove embedded private details. Submit an image or three distinct self-contained GLBs with a fresh code. Exact matches stop before transfer. Similar images, uncertain matches, missing AI reviews and model sets require review. Optional automatic acceptance applies only to distinct screened images in this Mission. A different administrator verifies quality and rights before approving enterprise reuse. Withdrawal stops new retrievals. Prior downloads remain with their recipients.
+
+Set DREAMSUITE_ART_MODEL to qwen3.5:2b or qwen3.5:4b only with an installed local Ollama on the Admin host. Only names from the visible catalog are compared. No image bytes go to the model. The visual check compares coarse 8 by 8 samples. It can miss edits or flag unrelated work. Check actual results and rights yourself. Keep art.key securely with the other Admin data keys, separate from the database backup. Losing it prevents recovery.
+
+Chroma checks provenance and prepares the variants. Sentinel reviews the security evidence. Admin needs a clean scan of each file before the library can list it. A second scan precedes approval. Incomplete uploads expire after 24 hours. If you see a scanner warning, keep the original local and contact Security. A clean result cannot guarantee safety. Practice with fictional files in University course 22, Private art and crew handoffs.
+
+For production artwork, run an updated ClamAV daemon isolated on the Admin host, reachable only over loopback on port 3310. Set DREAMSUITE_ART_CLAMD to local and restart Admin. Configure streaming and scanning limits for the largest accepted file (128 MB), alert on exceeded limits and maintain signature updates. Keep this port private. Verify the scanner in staging before enabling a Mission. Unsupported hosts must leave submissions disabled. The scanner covers art library files. This is not a general endpoint protection service.

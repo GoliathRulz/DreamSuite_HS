@@ -128,6 +128,23 @@
           ' events' +
           (result.more ? ' / narrow your search for more' : '') +
           '. Hidden after two minutes.';
+        for (const r of result.remote || []) {
+          const entry = document.createElement('li');
+          entry.textContent = [
+            'Remote work',
+            r.name,
+            r.state,
+            r.mission || '',
+            r.head?.slice(0, 12),
+            r.approver ? 'Approved by ' + r.approver : '',
+            r.expires ? 'Expires ' + new Date(r.expires).toLocaleString() : '',
+            r.seen ? 'Last contact ' + new Date(r.seen).toLocaleString() : '',
+            !r.fresh && ['claimed', 'ready', 'approved'].includes(r.state) ? 'Current state unknown' : '',
+          ]
+            .filter(Boolean)
+            .join(' / ');
+          $('results').append(entry);
+        }
         for (const r of result.rows) {
           const item = document.createElement('li');
           item.textContent = [

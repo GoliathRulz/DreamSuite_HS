@@ -6,6 +6,80 @@ use crate::*;
 /// A local roster keeps a pick from dirtying a clean project. Existing per-role picks migrate on first save.
 pub(crate) type Roster = std::collections::BTreeMap<String, String>;
 
+/// Last verified response is bound to one linked Admin and device.
+static TEAM: std::sync::Mutex<Option<(String, String, link::CrewPolicy)>> = std::sync::Mutex::new(None);
+
+/// Never accept a long lease, including after an incorrect local clock change.
+pub(crate) fn receive_policy(cfg: &link::Cfg, policy: Option<link::CrewPolicy>) {
+    if let Ok(mut slot) = TEAM.lock() {
+        *slot = policy.map(|p| (cfg.origin.clone(), cfg.device.clone(), p));
+    }
+}
+
+/// A paired workstation needs a current response. An unpaired Solo PC stays local.
+pub(crate) fn policy(app: &tauri::AppHandle) -> Result<RoleLimits, String> {
+    let Some(cfg) = link::read(&data_dir(app)?) else {
+        return Ok(Default::default());
+    };
+    let error = "Connect to the current Admin and sync team rules before starting crew work.";
+    let guard = TEAM.lock().map_err(|_| error)?;
+    let (origin, device, p) = guard.as_ref().ok_or(error)?;
+    let remaining = p.until.saturating_sub(link::now() * 1000);
+    if origin != &cfg.origin || device != &cfg.device || !(1000..=92000).contains(&remaining) {
+        return Err(error.into());
+    }
+    Ok(RoleLimits { rules: p.rules.clone() })
+}
+
+/// Local evaluator for a synced crew policy.
+#[derive(Default)]
+pub(crate) struct RoleLimits {
+    pub(crate) rules: std::collections::BTreeMap<String, Vec<String>>,
+}
+impl RoleLimits {
+    /// A policy can only narrow existing crew capabilities.
+    pub(crate) fn check(&self, id: &str, worker: &str) -> Result<(), String> {
+        if !worker.is_empty()
+            && self
+                .rules
+                .get(id)
+                .is_some_and(|allowed| !allowed.iter().any(|a| a == worker))
+        {
+            return Err("Team policy restricts this assignment. Request an exception in Admin.".to_string());
+        }
+        crew::check_pick(id, worker)
+    }
+    /// Ignore unavailable defaults without granting a new permission to the worker.
+    pub(crate) fn resolve<'a>(&self, picks: &'a Roster, id: &str, ready: &[&'a str]) -> (&'a str, bool) {
+        let explicit = crew::assignment(picks, id);
+        if !explicit.0.is_empty() && self.check(id, explicit.0).is_ok() {
+            return explicit;
+        }
+        if !self.rules.contains_key(id) {
+            return crew::resolve(picks, id, ready);
+        }
+        let eligible = ready
+            .iter()
+            .copied()
+            .filter(|w| self.check(id, w).is_ok())
+            .collect::<Vec<_>>();
+        let picked = crew::resolve(&Roster::new(), id, &eligible).0.to_owned();
+        (eligible.into_iter().find(|w| *w == picked).unwrap_or(""), true)
+    }
+}
+
+/// Verify restrictive rules cannot expand local capabilities.
+#[test]
+fn team_rule_restricts_pins_and_keeps_writer_checks() {
+    let mut p = RoleLimits::default();
+    p.rules.insert("review".into(), vec!["codex".into()]);
+    let pins = Roster::from([("review".into(), "lmstudio".into())]);
+    assert!(p.check("review", "lmstudio").is_err());
+    assert_eq!(p.resolve(&pins, "review", &["lmstudio", "codex"]), ("codex", true));
+    assert_eq!(p.resolve(&pins, "review", &["lmstudio"]), ("", true));
+    assert!(p.check("build", "lmstudio").is_err());
+}
+
 /// Bind assignments to a workspace and Mission without trusting paths provided by the page.
 pub(crate) fn roster(
     app: &tauri::AppHandle,
@@ -121,10 +195,11 @@ pub(crate) async fn crew_view(
     let (_, picks) = roster(&app, &dir, &card.crew)?;
     let models = crew::ollama_models().await;
     let ready = connected_workers(&app, models.as_deref().unwrap_or_default());
+    let rules = policy(&app)?;
     let roles: Vec<serde_json::Value> = crew::ROLES.iter().map(|r| {
-        let (pick,auto)=crew::resolve(&picks,r.id,&ready);
+        let (pick,auto)=rules.resolve(&picks,r.id,&ready);
         let blocked=crew::check_pick(r.id,pick).is_err();
-        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "agents": r.agents, "bot":r.bot, "auto":auto,"blocked":blocked,"agent": pick, "command": if blocked || pick.is_empty() { String::new() } else { crew::shown(pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
+        serde_json::json!({ "id": r.id, "title": r.title, "writes": r.writes, "what": r.what, "minutes": r.minutes, "restricted":rules.rules.contains_key(r.id),"agents": r.agents.iter().filter(|a|rules.check(r.id,a).is_ok()).collect::<Vec<_>>(), "bot":r.bot, "auto":auto,"blocked":blocked,"agent": pick, "command": if blocked || pick.is_empty() { String::new() } else { crew::shown(pick, r.writes, r.minutes, crew::rust_mission(&dir)) } })
     }).collect();
     unlocked(&lk)?;
     let agents: Vec<serde_json::Value> = crew::AGENTS
@@ -153,7 +228,7 @@ pub(crate) fn crew_set(
     agent: String,
 ) -> Result<serde_json::Value, String> {
     unlocked(&lk)?;
-    crew::check_pick(&role, &agent)?;
+    policy(&app)?.check(&role, &agent)?;
     let dir = mission_dir(&app, &id)?;
     let card = missions::card_at(&dir).ok_or("Open a Mission first.")?;
     let (file, mut picks) = roster(&app, &dir, &card.crew)?;
@@ -189,6 +264,35 @@ pub(crate) async fn crew_model_pull(
 pub(crate) async fn ollama_status(lk: tauri::State<'_, LockState>) -> Result<&'static str, String> {
     unlocked(&lk)?;
     Ok(crew::local_state().await)
+}
+
+/// Restrict Amazing3D file edits to explicit production jobs with both art and build rights.
+pub(crate) async fn job_role(
+    app: &tauri::AppHandle,
+    r: &'static crew::Role,
+    agent: &str,
+    studio: Option<bool>,
+) -> Result<&'static crew::Role, String> {
+    policy(app)?.check(r.id, agent)?;
+    if studio != Some(true) {
+        return Ok(r);
+    }
+    let enabled = place::read(&settings_file(app)?)
+        .optional
+        .iter()
+        .any(|o| o == "amazing3d");
+    let role = crew::production(r.id, agent, enabled)?;
+    let kit = kit_dir(app)?;
+    let checked = tauri::async_runtime::spawn_blocking(move || manifest::verify(&kit))
+        .await
+        .map_err(|_| "Amazing3D check interrupted")??;
+    if checked.amazing3d.is_none() {
+        return Err("Install the verified Amazing3D kit first.".into());
+    }
+    let rules = policy(app)?;
+    rules.check("art", agent)?;
+    rules.check("build", agent)?;
+    Ok(role)
 }
 
 #[cfg(test)]
