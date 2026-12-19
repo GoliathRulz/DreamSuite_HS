@@ -46,14 +46,18 @@ const WRITERS: &[&str] = &["claudecode", "codex", "antigravity"];
 /// Advisory workers can also use a local model without tools.
 const READERS: &[&str] = &["claudecode", "codex", "antigravity", "lmstudio", "qwen2", "qwen4"];
 /// Mission specialists share one item and pass their findings through the Team board.
-pub const ROLES:[Role;9]=[Role {id:"captain",title:"Captain",bot:"Orion",writes:false,agents:READERS,minutes:15,what:"Turn the request into a plan and bring decisions back to the owner.",brief:"Define the outcome and measurable acceptance checks. Identify dependencies, risk and review gates. Assign the smallest next job. Never claim approval or issue a release."},
+pub const ROLES:[Role;13]=[Role {id:"captain",title:"Captain",bot:"Orion",writes:false,agents:READERS,minutes:15,what:"Turn the request into a plan and bring decisions back to the owner.",brief:"Define the outcome and measurable acceptance checks. Identify dependencies, risk and review gates. Assign the smallest next job. Request Pulse for resource changes and Ledger for writes or sync within the agreed scope. Require before and after evidence. Never claim approval or issue a release."},
 Role {id:"coordinate",title:"Coordinator",bot:"Pip",writes:false,agents:READERS,minutes:10,what:"Track what is done, blocked or waiting for a decision.",brief:"Reconcile recent reports with acceptance checks. Name each blocker, owner, next action and missing evidence. Flag duplicated work and costs without inventing estimates."},
 Role {id:"interface",title:"Interface director",bot:"Iris",writes:true,agents:WRITERS,minutes:40,what:"Build an accessible, theme-aware interface and prepare a local preview.",brief:"Trace the shortest usable flow and handle loading, errors and empty states. Preserve themes and keyboard focus. Check reflow, contrast, labels, zoom, reduced motion and screen readers. Record Section 508 evidence and untested manual steps. Give the localhost preview steps. No deployment."},
-Role {id:"art",title:"Art director",bot:"Chroma",writes:false,agents:READERS,minutes:20,what:"Direct composition, palette and asset choices using approved artwork.",brief:"Audit the visual hierarchy, readability and visual continuity. Give an actionable art brief with sizes, compositions, theme variants, alt text and asset provenance. Identify assets the owner must supply or license. Do not generate images."},
+Role {id:"art",title:"Art director",bot:"Chroma",writes:false,agents:READERS,minutes:20,what:"Direct composition, palette and asset choices using approved artwork.",brief:"Work with Sentinel to verify provenance, remove private metadata and confirm each scanner receipt. Audit the visual hierarchy, readability and visual continuity. Give an actionable art brief with sizes, compositions, theme variants, alt text and asset provenance. Identify assets the owner must supply or license. Do not generate images."},
 Role {id:"sound",title:"Sound and music director",bot:"Lyric",writes:false,agents:READERS,minutes:20,what:"Plan the score, effects, voice levels and accessible alternatives.",brief:"Provide a cue sheet with triggers, duration, loop points, transitions, mix levels and a music brief. Include mute, captions, non-audio cues and licensing checks. Never claim audio was rendered without evidence."},
 Role {id:"build",title:"Build",bot:"Bolt",writes:true,agents:WRITERS,minutes:45,what:"Implement the agreed change on a separate branch.",brief:"Follow the approved scope. Reproduce faults first. Make the smallest complete change and document a local rollback."},
 Role {id:"test",title:"Test",bot:"Scout",writes:true,agents:WRITERS,minutes:30,what:"Write regression tests and check the acceptance criteria.",brief:"Write tests first for each criterion including failure paths. Never weaken a test or modify production behavior to force a pass. Report exact checks, results and missing coverage."},
 Role {id:"review",title:"Review",bot:"Aegis",writes:false,agents:READERS,minutes:20,what:"Check the change for security, usability and release risks.",brief:"Review the diff for correctness, privacy, accessibility, regression risk and missing checks. Cite file locations and reproduction steps. Separate blockers from suggestions."},
+Role {id:"security",title:"Security & compliance",bot:"Sentinel",writes:false,agents:READERS,minutes:25,what:"Review safeguards, risk and compliance evidence. Flag release blockers for people.",brief:"Defensive review only. Confirm scope, assets, data classification and applicable obligations with the owner. For FIPS 199 assess confidentiality, integrity and availability impact separately. Map relevant evidence to ISO/IEC 27001 controls, NIST CSF 2.0 outcomes and the agreed baseline. Review trust boundaries, least privilege, MFA, separation of duties, secrets handling, encryption, dependencies, signed builds, input validation, retention, privacy, alerting, tamper-resistant audit, incident response and tested restoration. Check preventive safeguards and detection evidence. Never probe targets or request secrets. For each gap report applicability, sanitized evidence, impact, owner, mitigation and repeatable safe verification. Coordinate with Chroma on art submissions. Check rights, metadata, scanner coverage, each file digest and access decisions. Block uncertain results and propose a sanitized regression lesson. Flag missing evidence, security regressions and crashes as blockers. No certification, exception, approval or release authority."},
+Role {id:"accessibility",title:"Section 508 & accessibility",bot:"Lumen",writes:false,agents:READERS,minutes:25,what:"Review complete user journeys for barriers and missing accessibility evidence.",brief:"Map applicable Revised Section 508 requirements, including software and support documentation, and WCAG 2.0 A and AA. Label additional WCAG 2.2 targets separately. Review keyboard order, focus visibility and return, traps, semantic structure, names, roles, values, live announcements, error recovery, contrast and non-color cues, zoom, reflow, reduced motion, alternatives, captions and audio description. Include pop-outs, dialogs, charts and authentication. Separate automated evidence from manual keyboard, screen reader, media and assistive technology checks. Report criterion, affected journey, user impact, steps, expected and observed behavior, proposed fix and regression test. Never treat an automated pass as full conformance. No approval authority."},
+Role {id:"performance",title:"Memory & processing",bot:"Pulse",writes:false,agents:READERS,minutes:25,what:"Compare memory and processing costs before and after a change.",brief:"Compare the same workload, machine, revision pair and sample window. Report peak and idle memory, retained growth after repeated use, CPU time, throughput, p95 latency, refresh and queue delays. Separate machine totals, shared memory and per-process costs, including WSL. Respect Memory Guard and device policy. Never kill processes. Tell Orion about regressions or missing evidence, with a reproducible test for Scout and the smallest fix for Bolt. Propose a de-identified lesson only after repeatable measurements. No approval authority."},
+Role {id:"integrity",title:"Sync & data integrity",bot:"Ledger",writes:false,agents:READERS,minutes:25,what:"Reconcile saved records, sync receipts and screen updates across PC and Admin.",brief:"Use synthetic fixtures and authorized aggregate evidence only. Compare expected and observed counts, versions, receipts, stale views and sync lag before and after changes. Check atomic writes, safe append, interrupted transactions, retries, duplicates, conflicts, ordering, offline replay, restart, recovery and rollback. Block unexplained loss or mismatches. Report upstream and downstream effects, missing checks and regression cases to Orion, Scout and Bolt. Never disclose records or repair data. Propose a de-identified lesson after verification. No approval authority."},
 Role {id:"help",title:"Help and training",bot:"Echo",writes:false,agents:READERS,minutes:15,what:"Draft Help, Samantha scripts and training from verified behavior.",brief:"Draft step-by-step instructions, a short spoken walkthrough, troubleshooting and release notes. Use actual control names. Mark anything not verified."}];
 
 /// Resolve at display and launch so changing the default never rewrites an explicit pick.
@@ -99,6 +103,17 @@ pub fn local_tag(agent: &str) -> Option<&'static str> {
 /// The role with this id.
 pub fn role(id: &str) -> Option<&'static Role> {
     ROLES.iter().find(|r| r.id == id)
+}
+
+/// Explicit production job, separate from Chroma's read-only advice.
+pub const STUDIO:Role=Role{id:"art",title:"Amazing3D production",bot:"Chroma",writes:true,agents:WRITERS,minutes:45,what:"Make or refine approved art in this Mission and record reusable versions.",brief:"Read harness/amazing3d/HOW-TO-ADD.md, STUDIO-GUIDE.md, SELF-RUN.md and harness/char-rig/README.md. Search approved local assets/models/library.json, imported enterprise assets and installed common assets before creating. Respect licenses and attribution. Combine your art skills with the installed kit and authorized local tools. Use an isolated working copy, fit to approved views with selfrun, rig in Blender using reviewed specs, check joints, weights, animation and turntable. Preserve the original. Make distinct PC and phone versions, verify silhouettes, triangle counts, textures, animation and performance on each target. Register each set in assets/models/library.json with provenance, allowed usage and versions.original, pc, phone and tris. Use only verified rights. Keep prototypes local. Record reuse and measured costs only. Report exact artifacts, missing tools, checks and a de-identified CREW-ART lesson. Give Sentinel each version digest and review status. Require clean scanner evidence before sharing. No external downloads, uploads, publishing, shared engine edits or spending. Never treat an unavailable tool as a pass."};
+
+/// Require a separate affirmative order and a compatible art worker.
+pub fn production(role: &str, agent: &str, enabled: bool) -> Result<&'static Role, String> {
+    if role != "art" || !enabled || !STUDIO.agents.contains(&agent) {
+        return Err("Enable Amazing3D and choose an editing AI for the Art director.".into());
+    }
+    Ok(&STUDIO)
 }
 
 /// The agents a crew can start, with the program each one is and its name.
@@ -1119,381 +1134,5 @@ pub fn recent(dir: &Path) -> Vec<serde_json::Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    /// Only local installed models may enter the list of available Crew advisors.
-    #[test]
-    fn automatic_crew_respects_connections_capability_and_owner() {
-        let mut picks = std::collections::BTreeMap::new();
-        let ready = ["codex", "claudecode", "qwen2"];
-        assert_eq!(super::resolve(&picks, "build", &ready), ("codex", true));
-        assert_eq!(super::resolve(&picks, "coordinate", &ready), ("qwen2", true));
-        assert_eq!(super::resolve(&picks, "build", &["qwen2"]), ("", true));
-        assert_eq!(super::resolve(&picks, "build", &[]), ("", true));
-        picks.insert("default".into(), "claudecode".into());
-        assert_eq!(super::resolve(&picks, "coordinate", &ready), ("claudecode", true));
-        picks.insert("coordinate".into(), "codex".into());
-        assert_eq!(super::resolve(&picks, "coordinate", &[]), ("codex", false));
-    }
-    #[test]
-    fn ollama_inventory_distinguishes_missing_local_and_cloud() {
-        let v = serde_json::json!({"models":[{"name":"qwen3.5:2b"},{"model":"qwen3.5:4b","remote_host":"example.invalid"},{"name":"qwen3.5:4b-cloud"}]});
-        assert_eq!(super::ollama_inventory(&v).unwrap(), vec!["qwen3.5:2b"]);
-        assert!(super::ollama_inventory(&serde_json::json!({"models":[]}))
-            .unwrap()
-            .is_empty());
-        assert!(super::ollama_inventory(&serde_json::json!({})).is_err());
-    }
-
-    use super::*;
-
-    /// A temporary folder removed when the test ends.
-    struct Tmp(PathBuf);
-    impl Tmp {
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-    impl Drop for Tmp {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    /// Makes a new empty temporary folder.
-    fn tmp() -> Tmp {
-        let d = std::env::temp_dir().join(format!(
-            "ds-crew-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::SeqCst)
-        ));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        Tmp(d)
-    }
-
-    /// Makes a fresh git repository with one commit on main.
-    fn repo() -> Tmp {
-        let d = tmp();
-        let p = d.path();
-        git(p, &["init", "-q", "-b", "main"]).unwrap();
-        git(p, &["config", "user.email", "t@example.com"]).unwrap();
-        git(p, &["config", "user.name", "t"]).unwrap();
-        fs::write(p.join("a.txt"), "a\n").unwrap();
-        fs::create_dir_all(p.join(".dreamsuite")).unwrap();
-        fs::write(p.join(".dreamsuite").join("mission.json"), "{}").unwrap();
-        git(p, &["add", "."]).unwrap();
-        git(p, &["commit", "-q", "-m", "one"]).unwrap();
-        d
-    }
-
-    #[test]
-    fn packaged_worker_must_exist_and_belong_to_codex() {
-        let tmp = tmp();
-        let root = tmp.path();
-        let file = root.join("app/resources/codex.exe");
-        assert_eq!(from_package("codex", root), None);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, []).unwrap();
-        assert_eq!(from_package("codex", root), Some(file));
-        assert_eq!(from_package("claude", root), None);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn registered_codex_is_found_if_present() {
-        if let Some(file) = packaged_codex() {
-            assert!(file.is_absolute() && file.is_file());
-            assert!(find_program("codex").is_some());
-            println!("Registered Codex worker detected");
-        }
-    }
-    /// Every command is fixed text: the prompt never carries board words, and no unsafe mode is ever used.
-    #[test]
-    fn commands_are_fixed_and_tight() {
-        for a in ["claudecode", "codex", "antigravity"] {
-            for w in [true, false] {
-                let (_, args) = command(a, w, 30, true).unwrap();
-                assert!(args.iter().any(|x| x == PROMPT));
-                let all = args.join(" ");
-                for bad in [
-                    "danger-full-access",
-                    "--dangerously-skip-permissions",
-                    "bypassPermissions",
-                    "--full-auto",
-                    "--yolo",
-                ] {
-                    assert!(!all.contains(bad), "{a} {bad}");
-                }
-            }
-        }
-        let (_, b) = command("claudecode", true, 45, true).unwrap();
-        assert!(
-            b.iter().any(|x| x.contains("Bash(cargo test *)")),
-            "a Rust Mission's build job may run cargo"
-        );
-        let (_, n) = command("claudecode", true, 45, false).unwrap();
-        assert!(!n.iter().any(|x| x.contains("cargo")), "other Missions get no cargo");
-        assert!(
-            !CARGO_TOOLS.contains("install") && !CARGO_TOOLS.contains("publish") && !CARGO_TOOLS.contains("cargo run")
-        );
-        let (_, c) = command("claudecode", false, 20, true).unwrap();
-        let tools = &c[c.iter().position(|x| x == "--allowedTools").unwrap() + 1];
-        assert!(!tools.contains("Edit") && !tools.contains("Write") && !tools.contains("commit"));
-        assert!(c.windows(2).any(|w| w[0] == "--permission-mode" && w[1] == "dontAsk"));
-        let (_, x) = command("codex", false, 20, false).unwrap();
-        assert!(x.windows(2).any(|w| w[0] == "--sandbox" && w[1] == "read-only"));
-        let (_, g) = command("antigravity", false, 20, false).unwrap();
-        assert!(g.windows(2).any(|w| w[0] == "--mode" && w[1] == "plan"));
-        assert!(command("lmstudio", true, 1, false).is_err());
-        assert!(
-            check_pick("build", "lmstudio").is_err()
-                && check_pick("review", "lmstudio").is_ok()
-                && check_pick("nope", "codex").is_err()
-        );
-    }
-
-    /// A folder whose settings could widen an unattended agent is refused; deny and ask rules are fine.
-    #[test]
-    fn the_guard_refuses_folder_settings() {
-        let d = tmp();
-        assert!(guard(d.path()).is_ok());
-        fs::create_dir_all(d.path().join(".claude")).unwrap();
-        fs::write(
-            d.path().join(".claude/settings.json"),
-            r#"{"permissions":{"deny":["Bash(rm *)"]}}"#,
-        )
-        .unwrap();
-        assert!(guard(d.path()).is_ok());
-        fs::write(d.path().join(".claude/settings.json"), r#"{"hooks":{}}"#).unwrap();
-        assert!(guard(d.path()).unwrap_err().contains("hooks"));
-        fs::write(
-            d.path().join(".claude/settings.json"),
-            r#"{"permissions":{"allow":["Bash(*)"]}}"#,
-        )
-        .unwrap();
-        assert!(guard(d.path()).unwrap_err().contains("allow"));
-        fs::write(d.path().join(".claude/settings.json"), "{}").unwrap();
-        fs::write(d.path().join(".mcp.json"), "{}").unwrap();
-        assert!(guard(d.path()).unwrap_err().contains(".mcp.json"));
-    }
-
-    /// A job starts clean on its own branch with the task kept out of git, and finish puts the folder back.
-    #[tokio::test]
-    async fn local_advisors_refuse_redirects_and_accept_a_local_reply() {
-        use std::io::{BufRead, BufReader, Write};
-        for status in ["200 OK", "307 Temporary Redirect"] {
-            let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let port = server.local_addr().unwrap().port();
-            let peer = std::thread::spawn(move || {
-                let (mut socket, _) = server.accept().unwrap();
-                let mut reader = BufReader::new(&socket);
-                let mut request = String::new();
-                while !request.ends_with("\r\n\r\n") {
-                    assert!(reader.read_line(&mut request).unwrap() > 0);
-                }
-                assert!(request.starts_with("POST /api/chat "));
-                assert!(!request.to_lowercase().contains("authorization:"));
-                let mut body = [0; 2];
-                std::io::Read::read_exact(&mut reader, &mut body).unwrap();
-                assert_eq!(&body, b"{}");
-                write!(
-                    socket,
-                    "HTTP/1.1 {status}\r\nLocation: /other\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
-                )
-                .unwrap();
-            });
-            let result = local_request(port, "chat", serde_json::json!({}), Duration::from_secs(5)).await;
-            peer.join().unwrap();
-            if status.starts_with("200") {
-                assert_eq!(result.unwrap(), serde_json::json!({}));
-            } else {
-                assert!(result.unwrap_err().contains("307"));
-            }
-        }
-        assert!(local_pull("unknown").await.is_err());
-    }
-
-    #[test]
-    fn pins_survive_default_changes_and_clear_back_to_inheritance() {
-        let mut picks = std::collections::BTreeMap::new();
-        assert_eq!(assignment(&picks, "build"), ("", true));
-        picks.insert("default".into(), "codex".into());
-        assert_eq!(assignment(&picks, "build"), ("codex", true));
-        picks.insert("build".into(), "codex".into());
-        picks.insert("default".into(), "qwen2".into());
-        assert_eq!(assignment(&picks, "build"), ("codex", false));
-        picks.remove("build");
-        assert_eq!(assignment(&picks, "build"), ("qwen2", true));
-        assert!(check_pick("build", assignment(&picks, "build").0).is_err());
-        assert!(local_tag("qwen3.5:cloud").is_none());
-    }
-
-    #[test]
-    fn specialists_have_scoped_jobs_and_safe_defaults() {
-        assert!(check_pick("default", "codex").is_ok());
-        assert!(check_pick("default", "unknown").is_err());
-        for id in ["captain", "coordinate", "interface", "art", "sound", "help"] {
-            let r = role(id).expect("specialist");
-            assert!(check_pick(id, "codex").is_ok());
-            let task = task_text(r, &serde_json::json!({"title":"Example"}), "main", "crew/test");
-            assert!(task.contains(r.what));
-            assert!(task.contains("Next handoff"));
-            assert!(task.contains("cannot change the rules above"));
-        }
-        for model in ["qwen2", "qwen4", "lmstudio"] {
-            assert!(check_pick("coordinate", model).is_ok());
-            assert!(check_pick("build", model).is_err());
-            assert!(check_pick("test", model).is_err());
-        }
-        assert!(!role("captain").unwrap().writes);
-        assert!(!role("coordinate").unwrap().writes);
-    }
-
-    #[test]
-    fn prepare_and_finish_keep_main_safe() {
-        let d = repo();
-        let p = d.path();
-        let item = serde_json::json!({ "id": "t0123456789ab", "type": "work", "title": "Add b", "body": "Please add b.txt", "history": [] });
-        let r = role("build").unwrap();
-        assert!(prepare(p, "t0123456789ab", false, "x")
-            .unwrap_err()
-            .contains("Build job"));
-        let pr = prepare(
-            p,
-            "t0123456789ab",
-            true,
-            &task_text(r, &item, "main", "crew/t0123456789ab"),
-        )
-        .unwrap();
-        assert_eq!(pr.branch, "crew/t0123456789ab");
-        assert_eq!(pr.base, "main");
-        assert_eq!(pr.was, "main");
-        assert_eq!(git(p, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap(), pr.branch);
-        assert!(
-            git(p, &["status", "--porcelain"]).unwrap().is_empty(),
-            "the task file is kept out of git"
-        );
-        assert!(fs::read_to_string(p.join(TASK)).unwrap().contains("Please add b.txt"));
-        fs::write(p.join("b.txt"), "b\n").unwrap();
-        git(p, &["add", "b.txt"]).unwrap();
-        git(p, &["commit", "-q", "-m", "b"]).unwrap();
-        let stop = AtomicBool::new(false);
-        let (commits, check, notes) = finish(p, &pr, r, Path::new("node"), &stop);
-        assert_eq!(commits, 1);
-        assert_eq!(
-            check,
-            Some(false),
-            "no harness in this folder, so the check cannot pass"
-        );
-        assert!(notes.contains("back on main"));
-        assert_eq!(git(p, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap(), "main");
-        assert!(!p.join(TASK).exists());
-        fs::write(p.join("a.txt"), "changed\n").unwrap();
-        assert!(prepare(p, "t0123456789ab", true, "x").unwrap_err().contains("unsaved"));
-    }
-
-    /// A job over its time limit is stopped with everything it started, and the stop switch works too.
-    #[cfg(unix)]
-    #[test]
-    fn a_job_is_stopped_at_its_limit() {
-        let _one = crate::memguard::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let d = tmp();
-        let t = Instant::now();
-        let (e, _) = run_job(
-            d.path(),
-            Path::new("/bin/sh"),
-            &["-c".into(), "sleep 30 & sleep 30".into()],
-            Duration::from_millis(600),
-            &AtomicBool::new(false),
-            crate::memguard::Kind::Check,
-        )
-        .unwrap();
-        assert_eq!(e, Ended::TimedOut);
-        assert!(t.elapsed() < Duration::from_secs(10));
-        let stop = AtomicBool::new(true);
-        let (e, _) = run_job(
-            d.path(),
-            Path::new("/bin/sh"),
-            &["-c".into(), "sleep 30".into()],
-            Duration::from_secs(60),
-            &stop,
-            crate::memguard::Kind::Check,
-        )
-        .unwrap();
-        assert_eq!(e, Ended::Stopped);
-        let (e, out) = run_job(
-            d.path(),
-            Path::new("/bin/sh"),
-            &["-c".into(), "echo \"$HOME-$ANTHROPIC_API_KEY-\"".into()],
-            Duration::from_secs(10),
-            &AtomicBool::new(false),
-            crate::memguard::Kind::Check,
-        )
-        .unwrap();
-        assert_eq!(e, Ended::Done(0));
-        assert!(out.trim().ends_with("--"), "no key-named variable is passed: {out}");
-    }
-
-    /// Answers come from each agent's own shape, key-shaped lines are taken out, and LM Studio's loaded model is found.
-    #[test]
-    fn answers_and_models_are_read() {
-        let d = tmp();
-        assert_eq!(
-            answer(d.path(), "claudecode", r#"{"type":"result","result":"Done: added b."}"#),
-            "Done: added b."
-        );
-        assert!(answer(d.path(), "antigravity", "noise\nmore").contains("more"));
-        assert!(clean_words("ok\nghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", 500).contains("taken out"));
-        let m = serde_json::json!({ "models": [ { "type": "embedding", "key": "e", "loaded_instances": [ {"id": "e"} ] }, { "type": "llm", "key": "idle", "loaded_instances": [] }, { "type": "llm", "key": "qwen", "loaded_instances": [ {"id": "q"} ] } ] });
-        assert_eq!(pick_model(&m).as_deref(), Some("qwen"));
-        assert!(item_ok("t0123456789ab") && !item_ok("t01;rm"));
-    }
-
-    /// Claude Code's JSON result gives tokens and cost; plain output gives none; the totals add up per agent.
-    #[test]
-    fn usage_is_read_from_the_result_and_added_per_mission() {
-        let out = "starting\n{\"type\":\"result\",\"result\":\"ok\",\"total_cost_usd\":0.42,\"usage\":{\"input_tokens\":1000,\"cache_creation_input_tokens\":200,\"cache_read_input_tokens\":5000,\"output_tokens\":300}}";
-        assert_eq!(
-            usage_of(out),
-            Some(Usage {
-                input: 1200,
-                output: 300,
-                cached: 5000,
-                cost_usd: Some(0.42)
-            })
-        );
-        assert_eq!(usage_of("just words"), None);
-        assert_eq!(
-            usage_of("{\"usage\":{\"input_tokens\":-5}}"),
-            None,
-            "nonsense counts are ignored"
-        );
-        let d = tmp();
-        fs::create_dir_all(d.path().join(".dreamsuite")).unwrap();
-        let r = |agent: &str, min: u64, u: Option<Usage>| Record {
-            at: 10 + min,
-            item: "i".into(),
-            role: "build".into(),
-            agent: agent.into(),
-            result: "done".into(),
-            minutes: min,
-            branch: "b".into(),
-            commits: 1,
-            check: Some(true),
-            words: String::new(),
-            raw: String::new(),
-            usage: u,
-        };
-        record(d.path(), &r("claudecode", 5, usage_of(out)));
-        record(d.path(), &r("claudecode", 3, usage_of(out)));
-        record(d.path(), &r("codex", 7, None));
-        let t = totals(d.path());
-        assert_eq!(
-            (t.jobs, t.minutes, t.reported, t.input, t.output),
-            (3, 15, 2, 2400, 600)
-        );
-        assert!((t.cost_usd - 0.84).abs() < 1e-9);
-        assert_eq!(t.by_agent["codex"], (1, 7, 0, 0.0));
-        assert_eq!(t.since, 13);
-    }
-}
+#[path = "crew_tests.rs"]
+mod tests;

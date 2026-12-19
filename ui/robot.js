@@ -199,9 +199,21 @@
         const len = 0.05 + Math.random() * 0.08;
         const o = ctx.createOscillator();
         o.type = Math.random() < 0.7 ? 'sine' : 'triangle';
-        const pitch = ['captain', 'coordinate', 'interface', 'art', 'sound', 'build', 'test', 'review', 'help'].indexOf(
-          specialist,
-        );
+        const pitch = [
+          'captain',
+          'coordinate',
+          'interface',
+          'art',
+          'sound',
+          'build',
+          'test',
+          'review',
+          'help',
+          'security',
+          'accessibility',
+          'performance',
+          'integrity',
+        ].indexOf(specialist);
         const base =
           pitch >= 0
             ? (350 + 42 * pitch) * (1 + i * 0.25)

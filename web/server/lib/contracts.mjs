@@ -5,6 +5,7 @@ import { tx, q } from './db.mjs';
 import { box } from './sealbox.mjs';
 import { log } from './audit.mjs';
 import { can } from './roles.mjs';
+import { requireAllowed } from './policy.mjs';
 import { refuseSecrets } from './guard.mjs';
 let sealer;
 // Separate the key from database backups.
@@ -45,6 +46,7 @@ export async function pickup(d, { id, revision, work, receipt, result }) {
   const context = binding(d.id, id, revision);
   const plain = receipt ? null : snapshot(work);
   return tx(async (run) => {
+    if (!receipt) await requireAllowed(run, d.account, 'remote-contract');
     const [device] = await run(
       "SELECT id FROM devices WHERE id=$1 AND account=$2 AND unlinked IS NULL AND pqkey IS NOT NULL AND info->>'pack' IS DISTINCT FROM 'true' FOR UPDATE",
       [d.id, d.account],
@@ -69,6 +71,7 @@ export async function pickup(d, { id, revision, work, receipt, result }) {
     )
       throw fail(409, 'Different contract or device.');
     let state = row.state;
+    if (!receipt && state === 'approved' && row.report) await requireAllowed(run, d.account, 'remote-work');
     if (receipt === 'applied' && state === 'approved') state = 'applied';
     else if (row.expired && ['waiting', 'approved'].includes(state)) state = 'expired';
     else if (receipt === 'stale' && ['waiting', 'approved'].includes(state)) state = 'stale';
@@ -97,6 +100,8 @@ export async function manage(s, a, ip) {
       );
       if (!row || !sealer.open(binding(row.device, row.id, row.revision), row.work))
         throw fail(409, 'Refresh this request.');
+      if (a.action !== 'decline') await requireAllowed(run, s.id, 'remote-contract');
+      if (a.action === 'approve-check') await requireAllowed(run, s.id, 'remote-work');
       const report = a.action === 'approve-check';
       if (
         report &&

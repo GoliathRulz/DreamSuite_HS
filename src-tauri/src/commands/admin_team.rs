@@ -512,6 +512,7 @@ pub(crate) fn crew_stop(cs: tauri::State<'_, CrewShared>) -> Result<(), String> 
 /// Runs one Team board item with the Mission's agent for that role (the Mission on board), after a fresh 2FA Auth Code.
 /// Returns once the job has started; the job reports on the board item and the app sends crew-changed as it moves.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn crew_run(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
@@ -519,6 +520,7 @@ pub(crate) async fn crew_run(
     role: String,
     expected_agent: String,
     expected_mission: String,
+    studio: Option<bool>,
     code: String,
 ) -> Result<crew::Live, String> {
     unlocked(&lk)?;
@@ -536,14 +538,15 @@ pub(crate) async fn crew_run(
     let dir = ws.project()?;
     let card = missions::card_at(&dir).ok_or("board a Mission first: the crew works in the Mission on board")?;
     let (_, picks) = roster(&app, &dir, &card.crew)?;
-    let ready = if crew::assignment(&picks, r.id).0.is_empty() {
+    let rules = commands::roster::policy(&app)?;
+    let ready = if rules.rules.contains_key(r.id) || crew::assignment(&picks, r.id).0.is_empty() {
         let models = crew::ollama_models().await.unwrap_or_default();
         unlocked(&lk)?;
         connected_workers(&app, &models)
     } else {
         Vec::new()
     };
-    let (picked, _) = crew::resolve(&picks, r.id, &ready);
+    let (picked, _) = rules.resolve(&picks, r.id, &ready);
     if picked != expected_agent || card.id != expected_mission {
         return Err("Mission or AI changed. Reopen the item to review your assignment.".into());
     }
@@ -553,7 +556,8 @@ pub(crate) async fn crew_run(
             r.title
         )
     })?;
-    crew::check_pick(r.id, &agent)?;
+    let r = commands::roster::job_role(&app, r, &agent, studio).await?;
+    unlocked(&lk)?;
     let program = if agent == "lmstudio" || crew::local_tag(&agent).is_some() {
         None
     } else {
@@ -625,7 +629,11 @@ pub(crate) async fn crew_run(
         }
     }
     let base_now = crew::base_branch(&dir).unwrap_or_else(|_| "main".into());
-    let task = crew::task_text(r, &it, &base_now, &crew::branch_for(&item));
+    let task = format!(
+        "{}{}",
+        contract_feed::guidance(&app, &card.id, r.id),
+        crew::task_text(r, &it, &base_now, &crew::branch_for(&item))
+    );
     let prep = {
         let d = dir.clone();
         let i = item.clone();

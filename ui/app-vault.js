@@ -227,7 +227,7 @@
         : 'This vault has no recovery codes yet. Make some now, so a lost authenticator app never locks you out.';
       vQuick();
     } else if (st.exists) {
-      vState('bad', 'Shut');
+      vState('bad', 'Locked');
       if (!['v-reenrol', 'v-forget', 'v-enrol'].some((p) => !$(p).hidden)) vPane('v-unlock');
       vQuick();
     } else {

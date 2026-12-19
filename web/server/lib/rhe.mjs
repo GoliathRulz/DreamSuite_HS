@@ -146,6 +146,17 @@ export async function propose(s, a, ip) {
   const rule = field(a.rule, 2, 40).toUpperCase();
   if (!/^[A-Z][A-Z0-9_-]+$/.test(rule)) throw fail(400, 'Use letters, digits, underscores or dashes for the ID.');
   const retire = a.retire === true;
+  if (rule.startsWith('CREW-') && !retire) {
+    if (
+      !/^CREW-(ALL|CAPTAIN|COORDINATE|INTERFACE|ART|SOUND|BUILD|TEST|REVIEW|HELP|SECURITY|ACCESSIBILITY|PERFORMANCE|INTEGRITY)-[A-Z0-9_-]+$/.test(
+        rule,
+      )
+    )
+      throw fail(400, 'Choose a crew role or ALL, then a short rule name.');
+    const lesson = field(a.body, 8, 600);
+    if (/https?:|@|[\\/]|\b\d{1,3}(?:\.\d{1,3}){3}\b/i.test(lesson))
+      throw fail(400, 'Remove links, paths, addresses and identifiers before sharing.');
+  }
   const old = (await effective(scope)).find((r) => r.rule === rule && r.scope === scope);
   if (retire && (!old || old.retire)) throw fail(409, 'Select a published rule to revoke.');
   if (retire && !management(s)) throw fail(403, 'Management must propose revocation.');
@@ -200,6 +211,19 @@ export async function decide(s, { id, approve, reason, code, verified }, ip) {
       s.id,
       note,
     ]);
+    if (approve && r.scope === 'core' && r.rule.startsWith('CREW-')) {
+      await run(
+        "UPDATE ea_requests SET state='superseded' WHERE kind='lesson' AND body->>'rule'=$1 AND state IN ('pending','approved')",
+        [r.rule],
+      );
+      if (!r.retire)
+        await run("INSERT INTO ea_requests(id,version,kind,author,reason,body) VALUES($1,-1,'lesson',$2,$3,$4)", [
+          crypto.randomUUID(),
+          r.author,
+          'Check scope and remove any private details before enterprise distribution.',
+          { rule: r.rule, text: r.body, revision: String(r.id), evidence: r.evidence },
+        ]);
+    }
     return r.scope;
   });
   await log(s.id, 'rule decision', true, scope + ' / ' + id + ' / ' + (approve ? 'approved' : 'rejected'), ip);
@@ -246,7 +270,13 @@ export async function snapshot(device, name) {
     'SELECT m.id,m.name,m.repo FROM missions m JOIN mission_devices md ON md.mission=m.id WHERE md.device=$1 AND lower(m.name)=lower($2) AND m.archived IS NULL',
     [device, name || ''],
   );
-  const layers = (await effective(mission?.id || 'core')).filter((r) => !r.retire);
+  const current = (await effective(mission?.id || 'core')).filter((r) => !r.retire);
+  const shared = (r) => r.scope === 'core' && r.rule.startsWith('CREW-');
+  const published = current.some(shared)
+    ? await q("SELECT body->>'revision' AS revision FROM ea_requests WHERE kind='lesson' AND state='approved'")
+    : [];
+  const allowed = new Set(published.map((r) => r.revision));
+  const layers = current.filter((r) => !shared(r) || allowed.has(r.version));
   if (!layers.length && !mission) return null;
   const tasks = mission
     ? await q(

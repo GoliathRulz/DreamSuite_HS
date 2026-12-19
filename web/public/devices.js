@@ -99,6 +99,117 @@
     }
     return li;
   }
+  // Distinguish a prepared PC from a specific time-limited order.
+  function remote(d) {
+    const r = d.remote || { state: 'off' };
+    const box = el('section', 'card');
+    const prepared = ['ready', 'approved'].includes(r.state);
+    const labels = {
+      off: 'Off',
+      ready: 'Set up · No work authorized',
+      approved: 'Authorized · Waiting for pickup',
+      claimed: 'Claimed · Awaiting result',
+      passed: 'Completed · Passed',
+      failed: 'Completed · Failed',
+      stale: 'Changed · Prepare again',
+      expired: 'Expired',
+    };
+    box.append(el('h4', null, 'Remote work · ' + labels[r.state]));
+    if (r.id) {
+      if (r.mission) box.append(el('p', null, r.mission + ' / ' + r.title + ' · ' + r.head.slice(0, 12)));
+      box.append(
+        el(
+          'p',
+          'hint',
+          r.seen
+            ? 'Last contact ' +
+                new Date(r.seen).toLocaleString() +
+                (!r.fresh && (prepared || r.state === 'claimed') ? ' · Current state unknown' : '')
+            : 'Waiting for first contact',
+        ),
+      );
+    }
+    if (!prepared) {
+      box.append(
+        el(
+          'p',
+          'hint',
+          r.state === 'claimed'
+            ? 'This job has already been picked up. No second start is permitted.'
+            : 'On the PC, open an agreed contract and select Prepare remote work.',
+        ),
+      );
+      return box;
+    }
+    box.append(
+      el(
+        'p',
+        null,
+        'One local precheck only. No vault access, push or deployment. ' +
+          (r.state === 'ready' ? 'Approval lasts up to 15 minutes. ' : '') +
+          'Expires by ' +
+          new Date(r.expires).toLocaleString(),
+      ),
+    );
+    const { l, i } = codeBox('Fresh Admin code for ' + d.name);
+    i.type = 'password';
+    box.append(l);
+    for (const action of r.state === 'ready' && r.fresh ? ['authorize', 'off'] : ['off']) {
+      const b = el(
+        'button',
+        action === 'off' ? 'ghost' : '',
+        action === 'off' ? 'Turn off remote authorization' : 'Authorize work',
+      );
+      b.type = 'button';
+      b.onclick = () => {
+        if (!/^\d{6}$/.test(i.value)) {
+          i.focus();
+          err('Enter a fresh six-digit code.');
+          return;
+        }
+        const code = i.value;
+        i.value = '';
+        act('web_remote_work', { action, id: r.id, device: d.id, head: r.head, revision: r.revision, code });
+      };
+      box.append(b);
+    }
+    return box;
+  }
+  // Keep the dated report visible across routine device redraws.
+  let ticket = 0;
+  // Compare the displayed device against its expected crew rules.
+  async function lessons(d) {
+    const request = ++ticket;
+    const panel = $('lesson-report');
+    panel.hidden = false;
+    panel.textContent = 'Checking ' + d.name;
+    panel.focus();
+    try {
+      const data = await invoke('web_lesson_receipt', { device: d.id });
+      if (request !== ticket) return;
+      const close = el('button', null, 'Close report');
+      close.onclick = () => {
+        panel.hidden = true;
+        ticket++;
+      };
+      panel.replaceChildren(
+        el('h3', null, d.name + ' · ' + data.state),
+        close,
+        el(
+          'p',
+          'hint',
+          'Last sync ' +
+            (data.seen ? new Date(data.seen).toLocaleString() : 'unknown') +
+            '. Confirmed means the PC reported the current rule set. It does not prove a model used it. Up to four recent matching lessons guide each job.',
+        ),
+      );
+      panel.append(el('p', null, data.lessons.length ? 'Expected crew lessons' : 'No crew lessons assigned'));
+      for (const item of data.lessons)
+        panel.append(el('p', null, item.role + ' · ' + item.rule + ' · revision ' + item.revision));
+    } catch (e) {
+      if (request === ticket) panel.textContent = String(e);
+    }
+  }
   // One device card: light, name, what it says it is doing, job asker, jobs, rename and unlink.
   function card(d) {
     const c = el('article', 'card dev');
@@ -108,6 +219,40 @@
       document.createTextNode(' ' + d.name),
     );
     c.append(h);
+    if (d.inactivity) {
+      const { paused, due } = d.inactivity;
+      c.append(
+        el(
+          'p',
+          'hint',
+          (paused ? 'Paused. Renew with fresh Admin 2FA. ' : '') +
+            (due
+              ? (paused ? 'Archive' : 'Pause') +
+                ' if still inactive on ' +
+                new Date(due).toLocaleDateString() +
+                '. Archived computers need a new pairing code.'
+              : ''),
+        ),
+      );
+      if (paused) {
+        const f = el('form'),
+          auth = codeBox('Admin 2FA code for ' + d.name);
+        auth.i.type = 'password';
+        auth.i.dataset.key = 'renew-' + d.id;
+        f.append(auth.l, el('button', null, 'Renew device'));
+        f.onsubmit = (e) => {
+          e.preventDefault();
+          const code = auth.i.value;
+          f.reset();
+          act('web_device_renew', { device: d.id, code });
+        };
+        c.append(f);
+        return c;
+      }
+    }
+    const reportButton = el('button', null, 'What changed? Check crew lessons');
+    reportButton.onclick = () => lessons(d);
+    c.append(reportButton, remote(d));
     const i = d.info || {};
     h.append(window.Suite.vtag(d.version, d.vstate));
     const bits = [
@@ -246,6 +391,10 @@
   }
   // Redraws the whole device list from the answer.
   function draw(v) {
+    $('idle-archive').hidden = !v.archived?.length;
+    $('idle-list').replaceChildren(
+      ...(v.archived || []).map((x) => el('li', null, x.name + ' · ' + new Date(x.unlinked).toLocaleDateString())),
+    );
     notice(v);
     $('dev-n').textContent = String(v.devices.length);
     actions = v.actions || actions;

@@ -112,6 +112,14 @@ export async function session(config, sid, touch = true) {
   return s;
 }
 
+// Preview reads never extend the Admin idle timer.
+export function present(config, s) {
+  return (
+    Date.now() - s.seen <= config.idleMs &&
+    Date.now() - s.created <= config.maxMs &&
+    Array.from(sessions.values()).includes(s)
+  );
+}
 // Closes one session: its vault locks and its row is marked ended.
 async function end(h, why) {
   const s = sessions.get(h);
@@ -436,6 +444,14 @@ export async function recoveryNew(s, { code }, ip) {
   const codes = s.vault.newRecovery(String(code || ''));
   await log(s.id, 'recovery codes made', true, '', ip);
   return { recovery: codes };
+}
+
+// Keep only the trusted session used for recovery.
+export async function closeOthers(s, sid) {
+  const keep = hash(sid);
+  const others = [...sessions].filter(([h, x]) => x.id === s.id && h !== keep);
+  await Promise.all(others.map(([h]) => end(h, 'lost phone')));
+  return others.length;
 }
 
 // A new passphrase for the signed-in person: the current one and a fresh code; their other sessions are closed.

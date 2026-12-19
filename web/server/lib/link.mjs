@@ -19,8 +19,10 @@ import crypto from 'node:crypto';
 import { q } from './db.mjs';
 import { log } from './audit.mjs';
 import { get as core } from './core.mjs';
+import * as life from './lifecycle.mjs';
 import { need } from './roles.mjs';
 import * as toolsets from './toolsets.mjs';
+import * as remoteWork from './remote-work.mjs';
 import * as contracts from './contracts.mjs';
 import * as intake from './intake.mjs';
 import * as prototypes from './prototypes.mjs';
@@ -28,6 +30,7 @@ import * as oversight from './oversight.mjs';
 import * as hosting from './hosting.mjs';
 import * as rhe from './rhe.mjs';
 import * as work from './work.mjs';
+import { resolve as resolvePolicy, requireAllowed, decide } from './policy.mjs';
 import { forAccount } from './waiting.mjs';
 import * as review from './review.mjs';
 import { fromAgent } from './stories.mjs';
@@ -189,6 +192,7 @@ function pqVerify(pq, text, sig) {
 // EACH PERSON (devices_own): makes a pairing code with a fresh 2FA Auth Code: 8 characters, 10 minutes, one use.
 export async function pairMake(config, s, code, ip) {
   need(s, 'devices_own');
+  await requireAllowed(q, s.id, 'pairing');
   s.vault.stepUp(String(code || ''), 'web_pair_make');
   // Each character drawn evenly from the 31 (randomInt has no modulo bias).
   const c = Array.from({ length: 8 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
@@ -225,6 +229,7 @@ export async function pair(config, req, ip, gate, failed) {
   }
   const id = crypto.randomBytes(12).toString('hex');
   try {
+    await requireAllowed(q, used[0].made_by, 'pairing');
     await q('INSERT INTO devices (id, account, name, pubkey, pqkey) VALUES ($1, $2, $3, $4, $5)', [
       id,
       used[0].made_by,
@@ -268,10 +273,10 @@ async function signed(req, bytes) {
     if (!pqVerify(pq, text, req.headers['x-ds-sig-pq'])) throw fail(401, 'not signed');
   }
   const took = await q(
-    'UPDATE devices SET seq = $2, pqkey = COALESCE(pqkey, $3) WHERE id = $1 AND seq < $2 AND (pqkey IS NULL OR pqkey = $4) RETURNING id',
+    `UPDATE devices SET seq = $2, pqkey = COALESCE(pqkey, $3) WHERE id = $1 AND unlinked IS NULL AND ${life.activeLink} AND seq < $2 AND (pqkey IS NULL OR pqkey = $4) RETURNING id`,
     [id, seq, r[0].pqkey ? null : offered, pq],
   );
-  if (!took.length) throw fail(401, 'That call was already used.');
+  if (!took.length) throw fail(401, 'That call was already used. Check Devices for a paused link.');
   if (!r[0].pqkey && offered !== null) await log(r[0].account, 'device post-quantum key added', true, r[0].name, '');
   return { id, name: r[0].name, account: r[0].account, hybrid: !!pq };
 }
@@ -356,8 +361,8 @@ async function production(id, info, action) {
 async function collect(device, app) {
   const out = [];
   if (versionState(app) === 'old') return out;
-  const [pc] = await q('SELECT rollout,info,seen FROM devices WHERE id=$1 AND unlinked IS NULL', [device]);
-  if (!pc) return out;
+  const [pc] = await q('SELECT rollout,info,seen,account FROM devices WHERE id=$1 AND unlinked IS NULL', [device]);
+  if (!pc || !decide((await resolvePolicy(pc.account)).rules, 'remote-jobs')) return out;
   const hold =
     pc.rollout?.managed &&
     (pc.info?.applied !== pc.rollout.revision ||
@@ -516,6 +521,7 @@ export async function sync(req, ip) {
     brief,
     said,
     waiting,
+    crewPolicy: linked ? await resolvePolicy(d.account) : null,
     reviews,
   };
 }
@@ -573,9 +579,11 @@ function deviceReport(r, admin, now) {
 // Keep each person's device view consistent with Admin inventory.
 export async function devices(s) {
   need(s, 'devices_own');
+  const idle = await life.settings();
+  const remote = await remoteWork.inventory(q, s.id);
   await q("UPDATE jobs SET state = 'expired', ended = now() WHERE state = 'waiting' AND expires < now()");
   const rows = await q(
-    'SELECT id, name, created, seen, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
+    'SELECT id, name, created, seen, paused, renewed, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE account = $1 AND unlinked IS NULL ORDER BY created',
     [s.id],
   );
   const jobs = await q(
@@ -588,9 +596,15 @@ export async function devices(s) {
     actions: Object.entries(ACTIONS).map(([id, title]) => ({ id, title })),
     admin,
     minimum: LINK_MIN,
+    archived: await q(
+      'SELECT name,unlinked FROM devices WHERE account=$1 AND archived_idle ORDER BY unlinked DESC LIMIT 50',
+      [s.id],
+    ),
     devices: rows.map((r) => ({
       id: r.id,
       name: r.name,
+      remote: remote.find((item) => item.device === r.id),
+      inactivity: life.status(r, idle),
       linked: r.created,
       seen: r.seen,
       online: !!r.seen && now - new Date(r.seen).getTime() < ONLINE_MS,
@@ -649,7 +663,10 @@ export async function unlink(s, { id, code }, ip) {
 // their approval.
 export async function ask(s, { id, action }, ip) {
   need(s, 'jobs_own');
+  await requireAllowed(q, s.id, 'remote-jobs');
   const d = await mine(s, id);
+  if (!(await q(`SELECT 1 FROM devices WHERE id=$1 AND unlinked IS NULL AND ${life.activeLink}`, [d.id])).length)
+    throw fail(409, 'Renew this device first.');
   if (!Object.hasOwn(ACTIONS, String(action))) throw fail(400, 'That job is not on the list.');
   if (d.info?.pack && !action.endsWith('_runner')) throw fail(409, 'Runner Pack only accepts runner jobs.');
   if (action.startsWith('deploy_') && !(await production(d.id, d.info, action)))
@@ -673,6 +690,7 @@ export async function ask(s, { id, action }, ip) {
 // the code is short-lived, so it waits in memory only, for 90 seconds, and the device checks it against its own vault.
 export async function approve(s, { job, code }, ip) {
   need(s, 'jobs_own');
+  await requireAllowed(q, s.id, 'remote-jobs');
   const c = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(c))
     throw fail(400, "Type the 6-digit 2FA Auth Code from that device's DreamSuite entry in your authenticator app.");
@@ -770,14 +788,16 @@ export async function unlinkAny(s, { id, code }, ip) {
 // Every linked device of every person, for the inventory (the caller checks people_view): name, version, light, last
 // seen and the Missions it reports.
 export async function allDevices() {
+  const idle = await life.settings();
   const rows = await q(
-    'SELECT id, account, name, created, seen, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE unlinked IS NULL ORDER BY created',
+    'SELECT id, account, name, created, seen, paused, renewed, info, rollout, away_until, pqkey IS NOT NULL AS pq FROM devices WHERE unlinked IS NULL ORDER BY created',
   );
   const now = Date.now();
   const admin = adminVersion();
   return rows.map((r) => ({
     id: r.id,
     account: r.account,
+    inactivity: life.status(r, idle),
     name: r.name,
     linked: r.created,
     seen: r.seen,
@@ -910,6 +930,11 @@ export async function exchangeTools(req) {
   return toolsets.exchange(await signed(req, bytes), v, adminVersion());
 }
 
+// Authenticate the paired PC before it can offer one local precheck.
+export async function remoteOffer(req) {
+  const { bytes, v } = await raw(req, 4096);
+  return remoteWork.register(await signed(req, bytes), v);
+}
 // Authenticate and check the sequence number before opening a review.
 export async function contractRequest(req) {
   const { bytes, v } = await raw(req, 16384);

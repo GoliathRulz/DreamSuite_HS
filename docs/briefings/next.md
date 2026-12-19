@@ -1,18 +1,23 @@
 ---
 version: next
 date: 2026-12-19
-codename: Flight Orders
-base: b94b18224f9010b01a1a565b517cf2f7c19f42eb
+codename: Test Flight
+base: 7a25553b9e450e72dd73ea72e2fe0d577872f3f7
 ---
 ## Summary
-Review work from your phone and choose who may help the Captain.
+Review private builds, share verified crew lessons and protect remote work.
 
 ## What's new
-- Review an open work contract in your paired Admin with a fresh code. Optionally request one local precheck.
-- Authorize the Captain to send a specific agreed revision to selected pinned helpers.
+- Assign Pulse and Ledger to review resource use, data integrity and sync.
+- Give Chroma a separate Amazing3D editing order. Screen private production assets for enterprise reuse.
+- Secure a lost phone from Admin, replace an authenticator and renew an inactive computer with fresh 2FA.
+- Ask Security and Enterprise Architecture to review optional team restrictions and inactive device deadlines.
+- Check which guidance reached each computer and assign security and accessibility reviewers.
+- Opt in to phone alerts. Review work in Admin and use Test Lab for private acceptance testing.
+- Practice private asset decisions and safe recovery in University course 22.
 
 ## Changes to earlier features
-- Keep weekly percentages consistent across the connector and device reports.
+- Confirm the paired computer and review the evidence before acting on a phone alert.
 
 ## How it was validated
 - Pending the next release.

@@ -1118,6 +1118,22 @@ body.setup-pending:not(.demo) .home__grid > .upd-card {
 .crew-sprite.review {
   background-position: 50% 100%;
 }
+.crew-sprite.performance {
+  background: transparent url('bot/pulse.png') center/contain no-repeat;
+}
+.crew-sprite.integrity {
+  background: transparent url('bot/ledger.png') center/contain no-repeat;
+}
+.crew-sprite.security {
+  background-image: url('bot/sentinel.png');
+  background-size: contain;
+  background-position: center;
+}
+.crew-sprite.accessibility {
+  background-image: url('bot/lumen.png');
+  background-size: contain;
+  background-position: center;
+}
 .crew-sprite.help {
   background-position: 100% 100%;
 }

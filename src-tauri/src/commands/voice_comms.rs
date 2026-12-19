@@ -663,6 +663,11 @@ pub(crate) async fn contract_act(
     code: String,
 ) -> Result<Vec<comms::Contract>, String> {
     unlocked(&lk)?;
+    if to == "prepare-remote" {
+        vault_job(v, move |v| v.step_up_as(&code, "prepare_remote")).await?;
+        unlocked(&lk)?;
+        return commands::contract_review::prepare(&app, &id, &contract, &words);
+    }
     if to == "admin-review" || to == "admin-check" {
         vault_job(v, move |v| v.step_up_as(&code, "contract_review")).await?;
         unlocked(&lk)?;

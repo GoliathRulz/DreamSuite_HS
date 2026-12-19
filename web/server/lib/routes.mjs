@@ -26,6 +26,12 @@ import * as health from './health.mjs';
 import * as securityOfficer from './security-officer.mjs';
 import * as oversight from './oversight.mjs';
 import * as toolsets from './toolsets.mjs';
+import * as life from './lifecycle.mjs';
+import * as recovery from './recovery.mjs';
+import * as art from './art.mjs';
+import * as phone from './phone.mjs';
+import * as policy from './policy.mjs';
+import * as remoteWork from './remote-work.mjs';
 import * as contracts from './contracts.mjs';
 import * as intake from './intake.mjs';
 import { learning } from './learning.mjs';
@@ -34,6 +40,7 @@ import * as rhe from './rhe.mjs';
 import * as rules from './rules.mjs';
 import * as chat from './chat.mjs';
 import * as agile from './agile.mjs';
+import { serveLab } from './lab.mjs';
 import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
@@ -146,6 +153,10 @@ const COMMANDS = {
   web_pair_make: async (c, s, a, ctx) => link.pairMake(c, s, a.code, ctx.ip),
   web_devices: async (c, s) => link.devices(s),
   web_device_rename: async (c, s, a, ctx) => link.rename(s, a, ctx.ip),
+  web_device_renew: async (c, s, a) => {
+    await life.renew(s, a);
+    return link.devices(s);
+  },
   web_device_unlink: async (c, s, a, ctx) => link.unlink(s, a, ctx.ip),
   web_job_ask: async (c, s, a, ctx) => link.ask(s, a, ctx.ip),
   web_job_approve: async (c, s, a, ctx) => link.approve(s, a, ctx.ip),
@@ -202,6 +213,18 @@ const COMMANDS = {
   web_toolsets: async (c, s, a, ctx) => toolsets.manage(s, a, ctx.ip, link.adminVersion()),
   web_learning: async (c, s, a) => learning(s, a),
   web_prototypes: async (c, s, a, ctx) => prototypes.manage(s, a, ctx.ip),
+  web_lost_phone: async (c, s, a, ctx) => {
+    const result = await recovery.contain(s, a);
+    return { ...result, sessions: await auth.closeOthers(s, ctx.sid) };
+  },
+  web_lesson_receipt: async (c, s, a) => recovery.lessonStatus(s, a),
+  web_art: async (c, s, a) => art.manage(s, a),
+  web_phone: async (c, s, a) => phone.manage(s, a),
+  web_policy: async (c, s, a) => policy.manage(s, a, c.data),
+  web_remote_work: async (c, s, a, ctx) => {
+    await remoteWork.decide(s, a, ctx.ip);
+    return link.devices(s);
+  },
   web_contracts: async (c, s, a, ctx) => contracts.manage(s, a, ctx.ip),
   web_intake: async (c, s, a, ctx) => intake.manage(s, a, ctx.ip),
   web_rhe_view: async (c, s, a) => rhe.view(s, a),
@@ -235,7 +258,8 @@ const COMMANDS = {
   web_sprint_make: async (c, s, a, ctx) => agile.sprintMake(s, a, ctx.ip),
   web_sprint_set: async (c, s, a, ctx) => agile.sprintSet(s, a, ctx.ip),
   web_standup: async (c, s, a, ctx) => agile.standup(s, a, ctx.ip),
-  web_reqs: async (c, s, a) => stories.view(s, a),
+  web_reqs: async (c, s, a) => stories.view(s, a, c.lab),
+  web_test_build: async (c, s, a, ctx) => stories.testBuild(c.lab, s, a, ctx.ip),
   web_story_make: async (c, s, a, ctx) => stories.make(s, a, ctx.ip),
   web_story_set: async (c, s, a, ctx) => stories.set(s, a, ctx.ip),
   web_story_move: async (c, s, a, ctx) => stories.move(s, a, ctx.ip),
@@ -329,6 +353,12 @@ export const ADMIN = [
   'web_officer',
   'web_oversight',
   'web_toolsets',
+  'web_lost_phone',
+  'web_lesson_receipt',
+  'web_art',
+  'web_phone',
+  'web_policy',
+  'web_remote_work',
   'web_contracts',
   'web_intake',
   'web_prototypes',
@@ -371,6 +401,7 @@ export const ADMIN = [
   'web_story_get',
   'web_story_note',
   'web_story_merge',
+  'web_test_build',
   'web_uat_mark',
   'web_reqs_release',
   'web_reqs_export',
@@ -415,6 +446,7 @@ export const ADMIN = [
   'web_pair_make',
   'web_devices',
   'web_device_rename',
+  'web_device_renew',
   'web_device_unlink',
   'web_rollout',
   'web_device_unlink_any',
@@ -477,6 +509,20 @@ export function shared(sub) {
 
 // Answers one request: the API first, then files.
 export async function handle(req, res, config) {
+  if (config.lab?.hosts.has(req.headers.host)) {
+    try {
+      return await serveLab(req, res, config.lab);
+    } catch {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+  }
+  if (config.lab?.hosts.size && req.headers.host !== config.host) {
+    res.writeHead(421);
+    res.end();
+    return;
+  }
   http.headers(res, config);
   const url = new URL(req.url, config.origin);
   const p = url.pathname;
@@ -512,6 +558,9 @@ async function api(req, res, config, p, ip) {
     }
     // Limited to the approved public version. Cannot run jobs or read the device record.
     if (p === '/api/link/tools') return http.json(res, 200, await link.exchangeTools(req));
+    if (p === '/api/link/work-offer') return http.json(res, 200, await link.remoteOffer(req));
+    if (p === '/api/link/work-contact')
+      return http.json(res, 200, await remoteWork.contact(await http.body(req, 2048)));
     if (p === '/api/link/contracts') return http.json(res, 200, await link.contractRequest(req));
     if (p === '/api/link/intake') return http.json(res, 200, await link.intakeRequest(req));
     if (p === '/api/link/context') return http.json(res, 200, await link.context(req));
@@ -560,14 +609,16 @@ async function api(req, res, config, p, ip) {
   if (req.method !== 'POST') return http.json(res, 405, { error: 'not allowed' });
   if (!http.sameOrigin(req, config))
     return http.json(res, 403, { error: 'This request did not come from the site itself.' });
-  // Only a signed-in person's screenshot upload may be larger than the usual 64 KB (a 3 MB picture as base64).
+  // Allow bounded media requests only for signed-in users.
   const b = await http.body(
     req,
-    s &&
-      (p === '/api/invoke/web_ticket_image' ||
-        (p === '/api/invoke/web_lobby' && ['owner', 'admin', 'lead'].includes(s.role)))
-      ? IMAGE_BODY
-      : undefined,
+    s && p === '/api/invoke/web_art'
+      ? 280 * 1024
+      : s &&
+          (p === '/api/invoke/web_ticket_image' ||
+            (p === '/api/invoke/web_lobby' && ['owner', 'admin', 'lead'].includes(s.role)))
+        ? IMAGE_BODY
+        : undefined,
   );
   const signedIn = (r) => {
     http.cookie(res, config, r.sid);

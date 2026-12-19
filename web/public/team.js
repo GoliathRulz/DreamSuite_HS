@@ -153,7 +153,7 @@
             null,
             d.name +
               ' (' +
-              (d.online ? 'on' : 'off') +
+              (d.inactivity?.paused ? 'paused' : d.online ? 'on' : 'off') +
               ', ' +
               (d.version ? 'DreamSuite ' + d.version : 'version not known') +
               ', seen ' +
@@ -187,7 +187,12 @@
       $('roll-base').hidden = $('roll-action').value !== 'enforce';
       $('roll-info').textContent = [
         d.name,
-        d.online ? 'Online' : 'Offline at last sync',
+        d.inactivity?.paused ? 'Paused. Owner must renew with Admin 2FA' : d.online ? 'Online' : 'Offline at last sync',
+        d.inactivity?.due
+          ? (d.inactivity.paused ? 'Archive' : 'Pause') +
+            ' if inactive on ' +
+            new Date(d.inactivity.due).toLocaleDateString()
+          : '',
         'Installed ' + (d.version || 'unknown'),
         'Admin version ' + d.adminVersion,
         d.pack ? (d.runnerShared ? 'Enterprise wide · assigned Mission members' : 'Local only · station owner') : '',

@@ -1,6 +1,7 @@
 // Remote Mission requests originate only from signed, paired PCs.
 // Flow: management enables intake, reviews one immutable request and authorizes one pickup.
 // Works with: link.mjs, routes.mjs and the Admin Missions page.
+import { requireAllowed } from './policy.mjs';
 import { box } from './sealbox.mjs';
 let sealer;
 // Keep client details encrypted separately from the database, bound to this device and request.
@@ -58,6 +59,7 @@ export async function pickup(d, v) {
   )
     throw fail(400, 'Invalid Mission request.');
   return tx(async (run) => {
+    await requireAllowed(run, d.account, 'remote-intake');
     const [policy] = await run('SELECT enabled FROM intake_policy WHERE singleton FOR UPDATE');
     if (!policy.enabled) return { state: 'disabled' };
     const [device] = await run(
@@ -131,10 +133,11 @@ export async function manage(s, a, ip) {
         const follow = action === 'reviewed';
         if (!follow && !p.enabled) throw fail(409, 'Remote creation is disabled.');
         const [r] = await run(
-          "SELECT r.* FROM intake_requests r JOIN devices d ON d.id=r.device WHERE r.id=$1 AND d.unlinked IS NULL AND (( $2 AND r.state='collected' AND r.follow_up) OR (NOT $2 AND r.state='waiting' AND r.expires>now())) FOR UPDATE",
+          "SELECT r.*,d.account FROM intake_requests r JOIN devices d ON d.id=r.device WHERE r.id=$1 AND d.unlinked IS NULL AND (( $2 AND r.state='collected' AND r.follow_up) OR (NOT $2 AND r.state='waiting' AND r.expires>now())) FOR UPDATE",
           [a.id, follow],
         );
         if (!r) throw fail(409, 'Request unavailable or expired.');
+        if (action === 'approve') await requireAllowed(run, r.account, 'remote-intake');
         s.vault.stepUp(String(a.code || ''), 'web_intake');
         if (follow) await run('UPDATE intake_requests SET follow_up=false WHERE id=$1', [a.id]);
         else

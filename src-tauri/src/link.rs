@@ -263,6 +263,13 @@ pub fn waiting_clean(w: &Waiting) -> Waiting {
     }
 }
 
+/// Approved role limits. Only meaningful within the device's current sync lease.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct CrewPolicy {
+    pub rules: std::collections::BTreeMap<String, Vec<String>>,
+    pub until: u64,
+}
+
 /// The web's answer to a sync.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SyncReply {
@@ -297,6 +304,8 @@ pub struct SyncReply {
     pub said: Vec<Said>,
     #[serde(default)]
     pub waiting: Option<Waiting>,
+    #[serde(default, rename = "crewPolicy")]
+    pub crew_policy: Option<CrewPolicy>,
     #[serde(default)]
     pub reviews: Vec<ReviewAsk>,
 }

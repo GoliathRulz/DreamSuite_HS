@@ -36,6 +36,8 @@
     <p class="error" id="err" role="alert" hidden></p>
     <div id="owner" hidden>
       <section class="panel"><h2>Linked devices <span class="count" id="dev-n">0</span></h2>
+        <details id="idle-archive" hidden><summary>Recently archived devices</summary><p>Last 50 inactive links. Use Add a device with a new code to reconnect.</p><ul id="idle-list"></ul></details>
+        <section id="lesson-report" class="panel" tabindex="-1" hidden></section>
         <div id="list" class="cards" aria-live="polite"></div>
         <p class="empty" id="none" hidden>No devices yet. Add your first one below.</p>
       </section>

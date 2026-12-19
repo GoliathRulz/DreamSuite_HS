@@ -356,6 +356,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
             ticket = None;
         }
         let Some(seed) = seed.map(zeroize::Zeroizing::new) else {
+            commands::contract_review::remote(&app, &client, &mut cfg, None).await;
             if locked && link::now() >= poll_at {
                 poll_at = link::now() + 90;
                 if let Some(t) = &ticket {
@@ -490,6 +491,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                 }
             }
         }
+        commands::contract_review::remote(&app, &client, &mut cfg, Some(&seed)).await;
         commands::contract_review::poll(&client, &app, &mut cfg, &seed).await;
         commands::intake::poll(&client, &app, &mut cfg, &seed).await;
         commands::toolsets::poll(&client, &mut tools, &app, &mut cfg, &seed).await;
@@ -501,6 +503,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                     if let Some(p) = &proto_dir {
                         let _ = commands::prototype::receive(&app, p, &cfg.device, &rep.prototype_status);
                     }
+                    commands::roster::receive_policy(&cfg, rep.crew_policy.clone());
                     commands::memory_policy::receive(&app, &cfg, &rep.memory);
                     if let Some(limit) = rep.mission_limit.filter(|n| (1..=1637).contains(n)) {
                         if let Ok(path) = settings_file(&app) {

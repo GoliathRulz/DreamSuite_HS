@@ -25,6 +25,8 @@
     'Solo Local Only',
     'Choosing a programming language',
     'DreamSuite Admin and the Harness Console',
+    'User Acceptance Testing with Test Lab',
+    'Private art and crew handoffs',
   ];
   const badges = {
     orbit: 'Orbit Scout',

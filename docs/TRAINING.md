@@ -181,6 +181,10 @@ In the commands below, `D:\DreamSuite-training` is where you unzipped the reposi
 
 ![A sample phone review shows the contract scope and the separate choice to run one precheck](../ui/help/img/contract-phone.webp)
 
+**Practice a locked check.** Prepare remote work for a trusted, agreed training contract. Confirm Set up in Devices. Lock DreamSuite. Turn off remote authorization before pickup. Verify Off and no new run. Prepare again and authorize one check. Compare the result with the PC and ask a Security Officer to verify the decision.
+
+**Practice UAT.** In Test Lab, open an invited sample game. Record one failed check with a note. Find the bug, retest the next build and verify the outcome.
+
 **Phone practice with a sample contract.** Use a training PC paired to your own Admin. Send an open contract for review with your PC code. On your phone, open Admin Home, then Waiting for you and Work contracts. Check the PC, Mission and scope. Switch to your authenticator and enter a fresh code in Admin. Decline and check that the work stays open. Submit again and approve the scope alone. Refresh until the PC confirms it. No tests should start. Offering one precheck requires trusted committed code and a separate choice on the approval screen. A pass never authorizes release. Never send a code through chat.
 
 1. Open **Missions**, board a mission, and open **Contracts**. Press **Train with Samantha** for the guided lesson, or

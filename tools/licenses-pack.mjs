@@ -150,7 +150,11 @@ function render(sections) {
       const ids = [];
       for (const f of p.files) {
         if (!fs.existsSync(f)) throw new Error('license file missing: ' + path.relative(ROOT, f));
-        const t = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').trim();
+        const t = fs
+          .readFileSync(f, 'utf8')
+          .replace(/\r\n/g, '\n')
+          .replace(/[ \t]+$/gm, '')
+          .trim();
         const h = crypto.createHash('sha256').update(t).digest('hex');
         if (!texts.has(h)) texts.set(h, { n: texts.size + 1, t });
         ids.push('[' + texts.get(h).n + ']');
@@ -159,7 +163,11 @@ function render(sections) {
         const base = p.name.split(' ')[0];
         const up = path.join(ROOT, 'licenses', 'upstream', (UPSTREAM_SAME[base] || base) + '-LICENSE');
         if (fs.existsSync(up)) {
-          const t = fs.readFileSync(up, 'utf8').replace(/\r\n/g, '\n').trim();
+          const t = fs
+            .readFileSync(up, 'utf8')
+            .replace(/\r\n/g, '\n')
+            .replace(/[ \t]+$/gm, '')
+            .trim();
           const h = crypto.createHash('sha256').update(t).digest('hex');
           if (!texts.has(h)) texts.set(h, { n: texts.size + 1, t });
           ids.push('[' + texts.get(h).n + '] (from its source repository)');

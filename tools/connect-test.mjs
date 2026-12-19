@@ -147,6 +147,7 @@ function standIn() {
         }
         if (c === 'console_view' && a.section === 'team') return { items: T.item ? [T.item] : [] };
 
+        if (c === 'a3d_status') return { chosen: !!T.studio, version: '1.4.0' };
         if (c === 'crew_view')
           return {
             default: T.defaultAI || '',
@@ -162,6 +163,18 @@ function standIn() {
                 auto: !T.picked,
                 bot: 'Bolt',
               },
+              ...(T.studio
+                ? [
+                    {
+                      id: 'art',
+                      title: 'Art director',
+                      agent: 'codex',
+                      agents: ['codex'],
+                      bot: 'Chroma',
+                      what: 'Design',
+                    },
+                  ]
+                : []),
               ...(T.contracts
                 ? [
                     {
@@ -391,6 +404,10 @@ const CASES = [
         window.dispatchEvent(new Event('focus'));
       });
       await p.locator('#vault-work').waitFor({ state: 'visible', timeout: 2000 });
+      want((await p.textContent('#sb-vault')) === 'Vault: locked', 'stale vault footer after expiry');
+      for (const id of ['#vault-state', '#keys-vault-state']) {
+        want((await p.textContent(id)) === 'Status: Locked', 'stale vault status on ' + id);
+      }
       await p.click('#vault-work');
       want(await p.isVisible('#v-pass'), 'unlock form missing');
     },
@@ -713,6 +730,25 @@ const CASES = [
         'job did not bind the agent and Mission',
       );
       want(await p.locator('#crew-work').isVisible(), 'no way to start work');
+      want(!started?.studio, 'Build inherited art privileges');
+      await p.evaluate(() => {
+        window.__T.studio = true;
+        const item = window.Crew.runBox({ id: 't1123456789ab', title: '/art fit goose', status: 'new' });
+        item.id = 'art-fixture';
+        document.getElementById('crew-roles').before(item);
+      });
+      const art = p.locator('#art-fixture');
+      const allow = art.getByLabel(/Work in Amazing3D/);
+      await allow.waitFor({ timeout: 3000 });
+      want(!(await allow.isChecked()), 'art should start in advisory mode');
+      await allow.check();
+      await art.locator('input[inputmode=numeric]').fill('123456');
+      await art.locator('.go').click();
+      const work = await p.evaluate(() => window.__T.crewJob);
+      want(
+        work?.studio === true && work.role === 'art' && work.expectedAgent === 'codex',
+        'missing explicit art authorization',
+      );
       await p.locator('#crew-work').evaluate((b) => b.click());
       want(await p.locator('[data-view="team"]').isVisible(), 'board did not open');
     },

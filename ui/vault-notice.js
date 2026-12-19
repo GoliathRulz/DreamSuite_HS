@@ -26,6 +26,12 @@
   function update(value) {
     version++;
     status = { open: !!value.open, exists: !!value.exists || !!value.open };
+    const words = status.open ? 'Open' : status.exists ? 'Locked' : 'Not made yet';
+    $('sb-vault').textContent = 'Vault: ' + words.toLowerCase();
+    for (const id of ['vault-state', 'keys-vault-state']) {
+      $(id).textContent = 'Status: ' + words;
+      $(id).dataset.state = status.open ? 'ok' : status.exists ? 'bad' : 'busy';
+    }
     if (status.open) reading = false;
     render();
   }
@@ -54,4 +60,6 @@
   document.addEventListener('vault-state-changed', (e) => update(e.detail));
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('focus', refresh);
+  // Catch idle expiry even when the user stays on one tab.
+  setInterval(refresh, 60000);
 })();

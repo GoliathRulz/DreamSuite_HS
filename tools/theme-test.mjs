@@ -33,7 +33,26 @@ try {
   }
   await open();
   const q = (id) => page.locator('#theme-' + id);
-  assert.equal(await q('role').locator('option').count(), 9);
+  assert.deepEqual(
+    await q('role')
+      .locator('option')
+      .evaluateAll((options) => options.map((option) => option.value).sort()),
+    [
+      'accessibility',
+      'art',
+      'build',
+      'captain',
+      'coordinate',
+      'help',
+      'integrity',
+      'interface',
+      'performance',
+      'review',
+      'security',
+      'sound',
+      'test',
+    ],
+  );
   await q('role').selectOption('art');
   await q('nickname').fill('Samantha');
   assert.ok(await q('apply').isDisabled());

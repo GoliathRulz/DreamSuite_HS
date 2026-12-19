@@ -8,6 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/web/policy.css">
   <link rel="manifest" href="/web/admin.webmanifest">
   <meta name="theme-color" content="#0e0a2e">
   <link rel="stylesheet" href="/samantha.css">
@@ -30,6 +31,9 @@
   <script src="/web/lobby.js" defer></script>
   <script src="/web/home.js" defer></script>
   <script src="/web/contract-review.js" defer></script>
+  <link rel="manifest" href="/web/admin-manifest.json">
+  <script src="/web/policy.js" defer></script>
+  <script src="/web/phone.js" defer></script>
   <title>DreamSuite Admin suite: Home</title>
 </head>
 <body data-page="home">
@@ -88,6 +92,29 @@
         <button type="button" id="gb-close" class="ghost">Close</button></form>
       </div>
     </section>
+    <details class="panel gap" id="phone-panel" hidden>
+      <summary>Phone notifications and lost phone</summary>
+      <p>On iPhone, add Admin to your Home Screen and open it there. Use a private device. Your browser provider delivers a generic alert. Open Admin to review and sign in again if needed. Alerts never approve work.</p>
+      <p id="phone-status" role="status"></p>
+      <form id="phone-enable" hidden><label>Fresh 2FA code<input id="phone-code" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><button>Enable and send test alert</button></form>
+      <button id="phone-remove" hidden>Turn off on this phone</button>
+      <details><summary>Lost phone? Secure my account</summary>
+        <p>Use a trusted computer. If you lost your authenticator, use the sign-in recovery option with your passphrase and one unused recovery code first. Save the replacement codes offline.</p>
+        <p>Keep this session and paired PCs. Sign out your other Admin sessions, remove all your phone alerts, invalidate unused pairing codes and cancel outstanding device jobs, remote authorizations, intake and contract requests for your devices or reviewed by you. Work already delivered may continue.</p>
+        <form id="phone-recover"><label><input type="checkbox" required> I understand what will be cancelled</label><label>Fresh Admin 2FA code<input id="phone-fresh" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label><button>Secure my account</button></form>
+        <p id="phone-result" role="status"></p>
+      </details>
+    </details>
+    <details class="panel gap" id="policy-panel" hidden>
+      <summary>Team policies and exceptions</summary>
+      <p>Exceptions cover one action for your account for up to one hour. EA and Security must both agree. Keep private information out of the reason.</p>
+      <p id="policy-status" role="status"></p>
+      <label>Fresh 2FA code for each action<input id="policy-code" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+      <button id="policy-open" hidden>Review policies</button>
+      <button id="policy-clear">Clear private view</button>
+      <div id="policy-work"></div>
+      <details><summary>Request an exception</summary><div id="policy-ex"></div></details>
+    </details>
     <details class="panel gap" id="officer-panel" hidden>
       <summary>Security Officer / Package history</summary>
       <p>Restricted to the solo owner or named security personnel. Do not screenshot, record or forward this view. Unauthorized disclosure violates the Rules of Behavior. Ask management before sharing.</p>

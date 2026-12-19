@@ -440,11 +440,22 @@ proof. Every agent board request is in Security, Agent keys.
    choice when the default changes. **Use default** removes the pin. New choices stay on this PC.
 2. **Pick a specialist.** Tap a robot for a tip. The crew shares the helper robot sound and volume settings.
    Orion the Captain plans, Pip coordinates, Iris designs interfaces, Chroma directs
-   art and Lyric plans sound. Bolt builds, Scout tests, Aegis reviews and Echo drafts Help. Creative directors
-   prepare briefs. They cannot buy services, render media or publish on your behalf.
+   art and Lyric plans sound. Bolt builds, Scout tests, Aegis reviews and Echo drafts Help.
+   Sentinel reviews safeguards and compliance evidence. Lumen checks Section 508 accessibility.
+   Pulse checks memory and CPU measurements. Ledger reconciles writes, retries, receipts and screens.
+   Pick an AI separately for each. They cannot approve work or certify compliance.
+   Chroma needs a separate production order for Amazing3D. No publishing or spending is included.
 3. **Run a job.** Start the item title with /plan, /status, /interface, /art, /sound, /build, /test,
-   /review or /teach to suggest a role. Confirm the AI and role, enter your fresh code and press Run.
+   /review, /security, /accessibility, /performance, /integrity or /teach to suggest a role. Confirm the AI and role, enter your fresh code and press Run.
    One job at a time works on the item's own branch in a clean Mission. Review needs an existing branch.
+   For a recurring problem, propose a short lesson in Admin under Missions and RHE.
+   Choose Mission for local guidance or Common Core for the organization.
+   Use CREW-ALL-FOCUS for everyone or CREW-ACCESSIBILITY-FOCUS for Lumen. Use CREW-PERFORMANCE-PEAK for Pulse or CREW-INTEGRITY-RETRY for Ledger.
+   Include a failing example, a regression check and the verified result.
+   Keep private details out. The approved text can go to the selected AI provider.
+   Shared lessons require separate EA and Security sign-offs before distribution.
+   A fresh sync brings up to four recent matching lessons into a job.
+   This changes the examples a robot sees. It does not retrain the model.
 4. **Follow the handoff.** Read the result and next action on that same item. The next specialist gets
    recent replies. You approve each job. Interface, Build and Test can edit and run the harness. Other
    roles advise only. The Crew tab shows time limits and Stop. Local model replies may take time to stop.
@@ -2066,3 +2077,39 @@ Built on the Harness Kit and Reactive Harness Engineering (Apache 2.0). RHE was 
 (Apache 2.0) from github.com/GoliathRulz/Amazing3D. Samantha's voice: Kokoro 82M (Apache 2.0); the optional speech engine
 also uses ONNX Runtime (MIT) and eSpeak NG (GPL-3.0-or-later) through phonemizer (Apache 2.0). The landscape banners and Samantha's look, poses and portrait were made for
 this app with Google's Gemini image model at the owner's request; the app itself makes no pictures.
+
+## Authorize work while DreamSuite is locked
+
+Use a paired full PC with DreamSuite screen lock configured. On an agreed contract choose **Prepare remote work** with a fresh PC code. Only use a clean, trusted commit. Project tests run as your operating system user. Review the tests and dependencies first. Leave DreamSuite running on the same Mission.
+
+In **Admin > Devices**, find the PC and wait for **Set up** and a recent contact. Lock DreamSuite. Within 24 hours, check the device, Mission, contract and commit on your phone. Choose **Authorize work** with a new Admin code. A single local precheck can start within 15 minutes while the app is locked and idle. The vault stays closed. No reporting key, push or deployment is included.
+
+Use **Turn off remote authorization** with fresh 2FA before pickup to cancel. A claimed job may already be running. If contact stops, check the PC before relying on a result. Restarting clears the PC permission. To repeat, prepare a new order locally. Security Officers can check device states in their protected view. A Runner Pack cannot accept this order.
+
+## Private Test Lab
+
+A Mission Tester invited to a specific browser build can open it from **Requirements > UAT**. Expand the story, check the build and choose **Open test build**. Use sample data. Send feedback on the original tab. Mark each criterion separately. A failed check with a note creates an Inbox bug. Acceptance and production release are separate. Ask your administrator to configure the private preview host first.
+
+## Lost phone or new authenticator
+
+On a trusted computer, open your own Admin sign-in page. Choose **Lost or replacing your phone? Set up a new authenticator**. Enter your account name, passphrase and one unused Admin recovery code. Scan the new QR code with the replacement authenticator, save the replacement recovery codes offline and confirm the new code. The old authenticator, old recovery codes and previous sessions stop working. Never paste codes into chat. A PC vault has its own recovery process.
+
+If your phone is missing, also open **Admin Home > Phone notifications and lost phone > Lost phone? Secure my account**. Confirm with a fresh Admin code. This keeps this browser session and paired computers, removes your phone alerts and unused pairing codes, signs out your other Admin sessions and withdraws outstanding device work. Check Devices and your contract history for work already dispatched. This cannot erase a phone, recall a delivered alert or stop work already running. Review activity, change a possibly exposed passphrase and enable alerts again only on trusted phones.
+
+## Renew an inactive computer
+
+When your team enables inactivity rules, Admin Devices shows the next pause or archive date. Paired PCs and runners stay active through successful sync. The suggested schedule pauses after 30 idle days and archives at 90 total days. Look for a reminder during the final week. Before a pause, sync the PC. After a pause, choose **Renew device** with fresh Admin 2FA. Review any cancelled work before requesting it again. After archive, use **Add a device** and a new pairing code. Your account and project files remain intact.
+
+On a device card, **What changed? Check crew lessons** compares its latest report with the current rules. A confirmed match shows the rules reached that computer. It cannot tell you whether an AI followed them.
+
+## Chroma and the private art library
+
+Search **Admin > Missions > Enterprise art library** before making a new piece. Shared means approved for your organization. Review its source and usage rights before downloading. A download records retrieval for the selected Mission. It does not prove usage or savings. Keep your common assets separate.
+
+On your PC, enable Amazing3D. Choose an editing AI for Art director and use **Run with the crew** on your Team board item. Select **Work in Amazing3D on this branch** and confirm with a fresh code. This gives the worker the same Mission editing capabilities as Build. Only use a trusted Mission and tools. Local chat-only models can advise. Your client's sandbox, installed scripts and Blender determine which actions can run. Inspect the result in Amazing3D. Check the original, PC and phone models separately, including motion and performance. Keep each set and its usage rights in the local model library.
+
+![Enterprise art library with a sample shuttle and the submission controls](../ui/help/img/private-art.webp)
+
+Only an administrator can enable storage for an established production Mission. Solo work, experiments and prototypes stay local. Upload is deliberate. Select only final files you have rights to store. Remove embedded private details. Submit an image or three distinct self-contained GLBs with a fresh code. Exact matches stop before transfer. Similar images, uncertain matches, missing AI reviews and model sets require review. Optional automatic acceptance applies only to distinct screened images in this Mission. A different administrator verifies quality and rights before approving enterprise reuse. Withdrawal stops new retrievals. Prior downloads remain with their recipients.
+
+Chroma checks provenance and prepares the variants. Sentinel reviews the security evidence. Admin needs a clean scan of each file before the library can list it. A second scan precedes approval. Incomplete uploads expire after 24 hours. If you see a scanner warning, keep the original local and contact Security. A clean result cannot guarantee safety. Practice with fictional files in University course 22, Private art and crew handoffs.

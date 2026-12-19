@@ -600,6 +600,32 @@ const MIGRATIONS = [
   // An approval is pending until its paired PC confirms the matching revision.
   `CREATE TABLE contract_reviews(id text PRIMARY KEY, device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE, revision text NOT NULL, work bytea NOT NULL, report boolean NOT NULL DEFAULT false, result text, state text NOT NULL DEFAULT 'waiting', expires timestamptz NOT NULL DEFAULT now()+interval '24 hours', reviewer text REFERENCES accounts(id), decided timestamptz);
   CREATE INDEX contract_device ON contract_reviews(device,expires DESC);`,
+  // Add private Test Lab practice to account-scoped learning progress.
+  `ALTER TABLE course_progress DROP CONSTRAINT course_progress_course_check,
+    ADD CONSTRAINT course_progress_course_check CHECK(course BETWEEN 1 AND 21 OR course IN (101,201,202));`,
+  // Bind a single local precheck to one device and one signed offer.
+  `CREATE TABLE remote_work(id text PRIMARY KEY,device text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  revision text NOT NULL,proof text NOT NULL UNIQUE,head text NOT NULL,labels bytea NOT NULL,
+  created timestamptz NOT NULL DEFAULT now(),changed timestamptz NOT NULL DEFAULT now(),seen timestamptz,
+  expires timestamptz NOT NULL DEFAULT now()+interval '24 hours',state text NOT NULL DEFAULT 'ready',
+  reviewer text REFERENCES accounts(id),decided timestamptz);
+  CREATE INDEX remote_work_device ON remote_work(device,created DESC);`,
+  // A disabled baseline, immutable proposals and per-account subscriptions.
+  `ALTER TABLE accounts ADD COLUMN ea boolean NOT NULL DEFAULT false;
+ CREATE TABLE ea_active(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),version integer NOT NULL DEFAULT 0,plan jsonb NOT NULL DEFAULT '{"groups":[],"rules":[]}');
+  INSERT INTO ea_active DEFAULT VALUES;
+  CREATE TABLE ea_requests(id uuid PRIMARY KEY,version integer NOT NULL,kind text NOT NULL,author text NOT NULL REFERENCES accounts(id),reason text NOT NULL,body jsonb NOT NULL,state text NOT NULL DEFAULT 'pending',created timestamptz DEFAULT now(),reviewer text REFERENCES accounts(id),decided timestamptz,expires timestamptz);
+  ALTER TABLE ea_requests ADD COLUMN ea_by text REFERENCES accounts(id), ADD COLUMN ea_at timestamptz, ADD COLUMN security_by text REFERENCES accounts(id), ADD COLUMN security_at timestamptz;
+ CREATE INDEX ea_by_version ON ea_requests(version,state,author);
+  CREATE TABLE phone_subscriptions(id text PRIMARY KEY,account text REFERENCES accounts(id) ON DELETE CASCADE,secret bytea NOT NULL,stamp text NOT NULL DEFAULT '',checked timestamptz,created timestamptz DEFAULT now());
+  CREATE INDEX phone_owner ON phone_subscriptions(account);`,
+  `ALTER TABLE devices ADD COLUMN paused timestamptz, ADD COLUMN renewed timestamptz, ADD COLUMN idle_warning timestamptz, ADD COLUMN archived_idle boolean NOT NULL DEFAULT false;`,
+  `CREATE TABLE art_spaces(mission text PRIMARY KEY REFERENCES missions(id) ON DELETE CASCADE, automatic boolean NOT NULL DEFAULT false);
+CREATE TABLE art_sets(id uuid PRIMARY KEY,mission text REFERENCES art_spaces(mission) ON DELETE CASCADE,author text REFERENCES accounts(id),name text NOT NULL,rights text NOT NULL,parts jsonb NOT NULL,preview bytea,state text NOT NULL DEFAULT 'upload',created timestamptz DEFAULT now(),digest text,reason text NOT NULL DEFAULT '',reviewer text REFERENCES accounts(id));
+CREATE INDEX art_library ON art_sets(mission,state,created);
+CREATE UNIQUE INDEX art_unique ON art_sets(mission,digest) WHERE state IN ('review','accepted','shared');
+CREATE TABLE art_chunks(asset uuid REFERENCES art_sets(id) ON DELETE CASCADE,part text,seq int,content bytea NOT NULL,PRIMARY KEY(asset,part,seq));`,
+  `ALTER TABLE course_progress DROP CONSTRAINT course_progress_course_check, ADD CONSTRAINT course_progress_course_check CHECK(course BETWEEN 1 AND 22 OR course IN (101,201,202));`,
 ];
 
 let pool = null;

@@ -13,6 +13,10 @@
     build: ['Build', 'Bolt'],
     test: ['Test', 'Scout'],
     review: ['Review', 'Aegis'],
+    security: ['Security & compliance', 'Sentinel'],
+    performance: ['Memory & processing', 'Pulse'],
+    integrity: ['Sync & data integrity', 'Ledger'],
+    accessibility: ['Section 508 & accessibility', 'Lumen'],
     help: ['Help and training', 'Echo'],
   };
   const colors = ['bg', 'panel', 'heading', 'accent'];
