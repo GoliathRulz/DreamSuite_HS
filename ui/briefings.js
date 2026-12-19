@@ -5,14 +5,29 @@ window.DS_BRIEFINGS = [
   "file": "next.md",
   "version": "next",
   "date": "2026-12-19",
+  "codename": "Test Flight",
+  "base": "7a25553b9e450e72dd73ea72e2fe0d577872f3f7",
+  "sections": {
+   "Summary": "Pending the next release.",
+   "What's new": "- Pending the next release.",
+   "Changes to earlier features": "- Pending the next release.",
+   "How it was validated": "- Pending the next release.",
+   "Quality check": "- Pending the next release.",
+   "Known issues": "- Microsoft publisher signing remains pending."
+  }
+ },
+ {
+  "file": "v2.0.3.md",
+  "version": "2.0.3",
+  "date": "2026-12-19",
   "codename": "Flight Orders",
   "base": "b94b18224f9010b01a1a565b517cf2f7c19f42eb",
   "sections": {
    "Summary": "Review work from your phone and choose who may help the Captain.",
    "What's new": "- Review an open work contract in your paired Admin with a fresh code. Optionally request one local precheck.\n- Authorize the Captain to send a specific agreed revision to selected pinned helpers.",
    "Changes to earlier features": "- Keep weekly percentages consistent across the connector and device reports.",
-   "How it was validated": "- Pending the next release.",
-   "Quality check": "- Pending the next release.",
+   "How it was validated": "- All 37 Tower stages passed, including 32 isolated Admin tests and a signed device synchronization check.",
+   "Quality check": "- The Windows installer passed the release workflow. The desktop updater installed 2.0.3 and reconnected to an existing Mission.",
    "Known issues": "- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only."
   }
  },
