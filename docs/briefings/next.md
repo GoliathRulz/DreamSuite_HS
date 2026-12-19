@@ -18,13 +18,14 @@ Prepare desktop signing and keep three encrypted release backups for each select
 - Data keeps three encrypted release exports for the selected Mission and mirrors their verification lists.
 
 ## Changes to earlier features
-- Windows publication requires verified publisher signatures and trusted timestamps. Each signed Mac image must pass a fresh install and two launches on its own architecture.
+- Connections clears previous agent choices and shows service-specific guidance when waiting for a hello.
+- Microsoft publisher signing is pending for Windows 2.0.1. Windows may show an unknown publisher warning. Keep Windows protection on. Each signed Mac image must pass a fresh install and two launches on its own architecture.
 
 ## How it was validated
-- Validation is pending.
+- Tower passed 36 stages including memory recovery, keyboard navigation, database integrity and PC to Admin sync. The Windows rehearsal passed installation, launch, reopen and removal.
 
 ## Quality check
-- Release checks are pending.
+- Automated accessibility, Clippy, speech and release key checks passed. Full accessibility conformance remains unverified.
 
 ## Known issues
-- Live signing requires provider setup. Existing downloads keep their original signatures.
+- The Windows installer and Runner Pack use separate updater and ML-DSA signatures. These do not establish a Microsoft publisher identity.

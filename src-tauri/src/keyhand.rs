@@ -1071,7 +1071,7 @@ pub fn hello_clean(t: &str) -> String {
 
 /// The line a user gives their agent to prove the connection; the page shows the same words (ui/app-security.js).
 pub const HELLO_LINE: &str =
-    "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this chat isn't running on my PC.";
+    "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words.";
 
 /// A claude-cli:// link that opens Claude Code in a new terminal in `dir` with `prompt` typed but not sent
 /// (code.claude.com/docs/en/deep-links: `cwd` must be absolute, not a network path, with no `..` and no control

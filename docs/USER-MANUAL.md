@@ -1201,8 +1201,11 @@ AI** (or **Prove it** on a row). For Claude, pick where you use it and follow on
   **Folders**. In the project, press **+** and choose **Work locally** (**Work in a local folder** in the desktop app),
   then paste the line. A laptop icon at the top of the thread means it runs on this PC.
 
-The line is: "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this
-chat isn't running on my PC." If the agent asks to allow dreamsuite-keys, allow it. The agent's hello appears in
+**LM Studio.** Open Program in the right sidebar. Check that dreamsuite-keys is enabled for this chat.
+Select a model that supports tools and start a new chat. Press Prove it next to LM Studio in DreamSuite.
+If the model reports a missing tool, check its tools and permissions. That message cannot tell you where the model runs.
+
+The line is: "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words." If the agent asks, allow the hello call only. The agent's hello appears in
 DreamSuite with the agent's name and two proof words, such as BLUE COMET, which the agent also shows in its chat.
 Press **They match** and the light turns green on the row of the agent that actually answered. Press **They don't
 match** if the words differ: another program spoke first, and nothing changes. A hello runs nothing, uses no key and
