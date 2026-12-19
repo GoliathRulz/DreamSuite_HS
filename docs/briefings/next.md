@@ -21,4 +21,4 @@ Review work from your phone and choose who may help the Captain.
 - Pending the next release.
 
 ## Known issues
-- Microsoft publisher signing remains pending. The 2.0.2 exception applies to that version only.
+- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only.

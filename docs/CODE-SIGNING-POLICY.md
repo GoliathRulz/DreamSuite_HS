@@ -1,6 +1,6 @@
 # Code signing policy
 
-Except for Windows 2.0.2, Windows releases require Microsoft Artifact Signing and a trusted timestamp for the app, Runner Pack and installer.
+Except for Windows 2.0.3, Windows releases require Microsoft Artifact Signing and a trusted timestamp for the app, Runner Pack and installer.
 See [Publisher setup](PUBLISHER-SETUP.md). This applies to new builds through this workflow. Older downloads retain
 their original status. Inspect the publisher and signature in Windows before installing any download.
 
@@ -46,9 +46,9 @@ Every service sees your computer's IP address, as any website would. Keys stay i
 computer and are never sent anywhere but the one service they belong to. The full list of hosts and why each is
 allowed is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
-## Windows 2.0.2 publisher notice
+## Windows 2.0.3 publisher notice
 
-While Microsoft setup is pending, the named 2.0.2 release alone can use the explicit pending_202 input on main.
+While Microsoft setup is pending, the named 2.0.3 release alone can use the explicit pending_203 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.

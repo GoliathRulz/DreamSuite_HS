@@ -13,7 +13,7 @@ window.DS_BRIEFINGS = [
    "Changes to earlier features": "- Keep weekly percentages consistent across the connector and device reports.",
    "How it was validated": "- Pending the next release.",
    "Quality check": "- Pending the next release.",
-   "Known issues": "- Microsoft publisher signing remains pending. The 2.0.2 exception applies to that version only."
+   "Known issues": "- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only."
   }
  },
  {
