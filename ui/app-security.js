@@ -685,7 +685,7 @@
       ],
       lmstudio: [
         'Quit LM Studio fully (its icon by the clock, then Quit).',
-        "Open LM Studio again. If the tool is off, turn on dreamsuite-keys in the chat's tools.",
+        'Open LM Studio again. In the right sidebar, open Program. Enable dreamsuite-keys and use a new chat with a model that supports tools.',
       ],
     };
     // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
@@ -700,17 +700,24 @@
         else if (more) li.textContent = text + ': ' + more;
       };
     }
+    // Reset shared controls and invalidate callbacks from the previous dialog.
+    let dialogId = 0;
+    // Hide agent-specific controls before showing another service.
+    function resetDialog() {
+      $('ag-flow').replaceChildren();
+      $('ag-ways').replaceChildren();
+      for (const id of ['ag-ways', 'ag-cloud-note', 'ag-restart-box', 'ag-flow-end', 'ag-restart-ok', 'ag-match'])
+        $(id).hidden = true;
+      $('ag-restart-later').textContent = 'Close';
+      return ++dialogId;
+    }
     // Runs Connect, Disconnect or Test for one agent with its robot flow.
     async function flow(a, cmd, args) {
       const d = $('ag-restart');
       const connect = cmd === 'agent_connect';
       const verb = connect ? (a.status === 'bad' ? 'Reconnecting' : 'Connecting') : 'Disconnecting';
       $('ag-restart-h').textContent = verb + ' ' + a.title;
-      $('ag-flow').replaceChildren();
-      $('ag-restart-box').hidden = true;
-      $('ag-flow-end').hidden = true;
-      $('ag-restart-ok').hidden = true;
-      $('ag-restart-later').textContent = 'Close';
+      const current = resetDialog();
       const bot = window.Bot ? window.Bot.sit($('ag-bot'), 'wrench', 84) : null;
       const pose = (p) => {
         if (bot && window.Bot) window.Bot.setPose(bot.img, p);
@@ -726,6 +733,7 @@
       try {
         said = await invoke(cmd, args);
       } catch (err) {
+        if (current !== dialogId) return;
         const e = String(err);
         const codeBad = /match|code|vault|wrong tries/i.test(e) && !/settings file|JSON|TOML|installed/i.test(e);
         if (codeBad) {
@@ -749,6 +757,7 @@
       proofSet(a.id, null);
       agents();
       pose('thumb');
+      if (current !== dialogId || !d.open) return;
       const s3 = flowStep('Ready: restart ' + a.title);
       $('ag-restart-say').textContent = a.title + ' reads its settings only when it starts, so restart it now:';
       $('ag-restart-steps').replaceChildren(
@@ -778,9 +787,11 @@
         const s4 = flowStep('Testing the connection');
         try {
           const t = await invoke('agent_test', { agent: a.id });
+          if (current !== dialogId || !d.open) return;
           s4('ok', t);
           agentSaid[a.id] = ['1', t];
         } catch (err) {
+          if (current !== dialogId) return;
           s4('bad', String(err));
           agentSaid[a.id] = ['0', String(err)];
           pose('idle');
@@ -820,21 +831,16 @@
     function proveFlow(a) {
       const d = $('ag-restart');
       $('ag-restart-h').textContent = a ? 'Proving ' + a.title : 'Say hello to your AI';
-      $('ag-flow').replaceChildren();
-      $('ag-restart-box').hidden = true;
-      $('ag-flow-end').hidden = true;
-      $('ag-restart-ok').hidden = true;
-      $('ag-restart-later').textContent = 'Close';
+      resetDialog();
       const bot = window.Bot ? window.Bot.sit($('ag-bot'), 'wrench', 84) : null;
       d.showModal();
       proveSteps(a, (p) => {
         if (bot && window.Bot) window.Bot.setPose(bot.img, p);
       });
     }
-    // The line the user gives their agent: it says which tool to use, so an agent that cannot reach DreamSuite says so
-    // instead of guessing.
+    // Missing tools cannot establish where a chat runs.
     const HELLO_LINE =
-      "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. If you don't have that tool, tell me this chat isn't running on my PC.";
+      'Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words.';
     // Where a user talks to Claude, each with its own steps (Claude's own button names, code.claude.com/docs/en/desktop
     // and /claude-projects). A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC.
     const CLAUDE_WAYS = [
@@ -892,6 +898,7 @@
     // it and two proof words the agent shows in its chat too. The user presses They match, and only then is the light
     // green, on the row of the agent that actually answered.
     async function proveSteps(a, pose) {
+      const current = dialogId;
       pose('scan');
       const title = a ? a.title : 'your AI';
       const s5 = flowStep('Waiting for ' + title + ' to say hello');
@@ -901,6 +908,7 @@
         s5('bad', String(err));
         return;
       }
+      if (current !== dialogId || !$('ag-restart').open) return;
       const claudeish = !a || a.id === 'claudecode' || a.id === 'claude';
       $('ag-restart-say').textContent = claudeish
         ? 'DreamSuite works with Claude when Claude is running on this PC. Where do you want to use it?'
@@ -987,13 +995,14 @@
       const t0 = Date.now();
       let hinted = false;
       const tick = async () => {
-        if (!d.open) return;
+        if (!d.open || current !== dialogId) return;
         let st;
         try {
           st = await invoke('agent_proof_status');
         } catch {
           st = null;
         }
+        if (!d.open || current !== dialogId) return;
         const seen = st && st[1];
         if (seen) {
           gotHello(a, seen, s5, pose);
@@ -1001,8 +1010,14 @@
         }
         if (!hinted && Date.now() - t0 > 30000) {
           hinted = true;
-          $('ag-flow-end').textContent =
-            "Nothing yet. Check three things: is Claude set to Local (not Cloud)? Did you start a new session after pressing Connect? Is dreamsuite-keys allowed? A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC. Still waiting.";
+          $('ag-flow-end').textContent = !claudeish
+            ? 'Still waiting for ' +
+              title +
+              '. ' +
+              (a.id === 'lmstudio'
+                ? 'Open Program, enable dreamsuite-keys and use a model with tool support in a new chat.'
+                : 'Start a new session on this PC and check that dreamsuite-keys is enabled.')
+            : "Nothing yet. Check three things: is Claude set to Local (not Cloud)? Did you start a new session after pressing Connect? Is dreamsuite-keys allowed? A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC. Still waiting.";
           $('ag-flow-end').dataset.ok = '0';
           $('ag-flow-end').hidden = false;
         }
@@ -1011,7 +1026,7 @@
           pose('idle');
           $('ag-restart-box').hidden = true;
           $('ag-flow-end').textContent =
-            'Not proven: no hello reached DreamSuite. Check the agent runs on this PC, started after Connect, and lists dreamsuite-keys (in Claude Code or Gemini CLI, type /mcp). Then press Prove it again.';
+            'Not proven: no hello reached DreamSuite. Check the agent runs on this PC, started after Connect, and lists the say_hello tool under dreamsuite-keys. Then press Prove it again.';
           $('ag-flow-end').dataset.ok = '0';
           $('ag-flow-end').hidden = false;
           $('ag-restart-later').textContent = 'Close';

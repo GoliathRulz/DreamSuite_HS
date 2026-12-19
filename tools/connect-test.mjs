@@ -114,6 +114,14 @@ function standIn() {
           T.saved = a;
           return null;
         }
+        if (c === 'vault_status') return { open: true };
+        if (c === 'agent_connect' || c === 'agent_disconnect') return 'Settings saved';
+        if (c === 'agent_connect_view' && T.other)
+          return [
+            row('claude', 'Claude desktop app chat'),
+            row('codex', 'Codex'),
+            { ...row(T.other.id, T.other.title), status: T.other.status },
+          ];
         if (c === 'agent_connect_view')
           return [
             row('claude', 'Claude desktop app chat'),
@@ -403,6 +411,57 @@ const CASES = [
     },
   ],
   [
+    'switching from Claude never leaks choices or a delayed hint to another service',
+    async (p, want) => {
+      for (const [id, title, status, action] of [
+        ['lmstudio', 'LM Studio', 'off', 'Connect'],
+        ['gemini', 'Gemini CLI', 'bad', 'Reconnect'],
+        ['antigravity', 'Antigravity CLI', 'on', 'Disconnect'],
+        ['codex', 'Codex', 'off', 'Connect'],
+      ]) {
+        await p.evaluate(
+          (other) => {
+            window.__T.other = other;
+          },
+          { id, title, status },
+        );
+        await open(p, 'Claude desktop');
+        want((await look(p)).waysShown, 'expected Claude choices first');
+        await p.click('#ag-restart-later');
+        await p.evaluate(() => document.querySelector('[data-go="keys"]').click());
+        const row = p.locator('#sec-agents .agent').filter({ hasText: title });
+        await row.getByRole('button', { name: action, exact: true }).waitFor({ state: 'attached', timeout: 4000 });
+        await p.evaluate(() => {
+          document.getElementById('ag-code').value = '123456';
+        });
+        await row.getByRole('button', { name: action, exact: true }).evaluate((b) => b.click());
+        await p.waitForFunction(() => !document.getElementById('ag-restart-ok').hidden, null, { timeout: 3500 });
+        const v = await look(p);
+        want(
+          !v.waysShown && v.ways.length === 0 && !/Claude|Anthropic/.test(await p.innerText('#ag-restart')),
+          title + ' inherited Claude instructions',
+        );
+        want((await p.innerText('#ag-restart-h')).includes(title), 'wrong title ' + title);
+        await p.click('#ag-restart-later');
+        await p.evaluate(() => {
+          window.__T.other = null;
+          document.querySelector('[data-go="keys"]').click();
+        });
+        await p.waitForFunction(
+          () => document.getElementById('sec-agents').innerText.includes('Claude Code (desktop'),
+          null,
+          { timeout: 4000 },
+        );
+      }
+      await open(p, 'Codex');
+      await p.clock.runFor(32000);
+      want((await look(p)).end.includes('Still waiting for Codex'), 'missing Codex reminder');
+      await p.waitForTimeout(150);
+      want(!/Claude|Anthropic/.test(await p.innerText('#ag-restart')), 'wrong delayed hint for Codex');
+    },
+    true,
+  ],
+  [
     'the three Claude choices each show their own steps and the hello line',
     async (p, want) => {
       await open(p, null);
@@ -618,8 +677,22 @@ const CASES = [
   ],
 ];
 
+// The prompt is also used when opening a local CLI from the PC.
+function checkPrompt() {
+  const prompt = fs
+    .readFileSync(path.join(UI, 'app-security.js'), 'utf8')
+    .match(/const HELLO_LINE =\s*['"]([^'"]+)['"]/)?.[1];
+  if (
+    !prompt?.includes('say_hello') ||
+    prompt.includes("isn't running") ||
+    !fs.readFileSync(path.join(ROOT, 'src-tauri/src/keyhand.rs'), 'utf8').includes(prompt)
+  )
+    throw Error('Missing or inconsistent local tool guidance');
+}
+
 // Runs every case and reports.
 async function main() {
+  checkPrompt();
   const { chromium } = createRequire(path.join(ROOT, 'package.json'))('playwright');
   const browser = await chromium.launch();
   const started = Date.now();

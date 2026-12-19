@@ -36,6 +36,41 @@ assert.equal(win.match(/timestamp-rfc3161: http:\/\/timestamp.acs.microsoft.com/
 assert.equal(win.match(/timestamp-digest: SHA256/g)?.length, 2);
 assert.doesNotMatch(win, /continue-on-error|Run anyway/);
 assert.equal(win.match(/tauri bundle --no-binary-patching --bundles nsis/g)?.length, 2);
+// The one named release may lack Authenticode, never its updater or release signatures.
+assert.match(win, /pending_201:\s+description:[^\n]+\s+type: boolean\s+default: false/);
+const { pendingPublisher } = await import('./pending-publisher.mjs');
+const allowed = {
+  version: '2.0.1',
+  named: '2.0.1',
+  release: 'true',
+  test: 'false',
+  ref: 'refs/heads/main',
+  configured: false,
+};
+assert.ok(pendingPublisher(allowed));
+for (const mismatch of [
+  { version: '2.0.2' },
+  { named: '' },
+  { named: '2.0.2' },
+  { release: 'false' },
+  { test: 'true' },
+  { ref: 'refs/heads/dev' },
+  { configured: true },
+]) {
+  assert.equal(pendingPublisher({ ...allowed, ...mismatch }), false);
+}
+ordered(win, [
+  'environment: windows-publisher',
+  'tools/pending-publisher.mjs',
+  'Azure/login@',
+  'verify-publisher.ps1 -Stage final',
+  'tools/test-windows-install.ps1',
+  'tauri signer sign',
+  'tools/pq-sign.mjs "$pack"',
+  'gh release create "$tag"',
+]);
+assert.equal(win.match(/if: \$\{\{ !inputs.pending_201 \}\}/g)?.length, 6);
+assert.match(win, /Windows publisher signing is pending/);
 const mac = readFileSync('.github/workflows/mac-verify.yml', 'utf8');
 ordered(mac, [
   'cargo test',

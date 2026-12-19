@@ -341,3 +341,14 @@ Use synthetic data and human review. The browser can generate local suggestions 
 ## Project initiation from a phone
 
 The technician form generates editable text in the browser. It does not submit a Mission or authorize an action. Copying places text on the device clipboard, which may sync. Credential pattern checks are incomplete. Never enter credentials, private records or codes. Paired PC sessions may still use a cloud model. The Home count requires the same management rights as intake review and returns no plan contents. Signed PC requests and independent time-limited human approval still apply.
+
+## Connection dialog isolation
+
+Each dialog ignores delayed proof replies from an earlier dialog. A missing tool cannot identify a chat location. Only matching a real hello is evidence of a connection.
+
+## Windows 2.0.1 publisher notice
+
+While Microsoft setup is pending, the named 2.0.1 release alone can use the explicit pending_201 input on main.
+The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
+Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
+the public validation page. A configured provider, a different version or a signing failure cannot select this path.
