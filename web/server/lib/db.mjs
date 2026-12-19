@@ -594,6 +594,9 @@ const MIGRATIONS = [
   ALTER TABLE lobby_updates ADD COLUMN policy bigint REFERENCES lobby_policies(id) ON DELETE SET NULL,
     ADD COLUMN published timestamptz;
   CREATE INDEX lobby_policy_mission ON lobby_policies(mission,id DESC);`,
+  // Admit the Admin and Harness Console course without rewriting existing bookmarks.
+  `ALTER TABLE course_progress DROP CONSTRAINT course_progress_course_check,
+    ADD CONSTRAINT course_progress_course_check CHECK(course BETWEEN 1 AND 20 OR course IN (101,201,202));`,
 ];
 
 let pool = null;

@@ -40,7 +40,9 @@ pub(crate) struct LinkLive {
     gate_at: u64,
     /// The Mission card those counts belong to (a Mission switch reads them again at once).
     gate_card: String,
-    /// The Section 508 run (run id and tick count) last sent for the open Mission, so each is sent once.
+    /// Last Section 508 evidence confirmed by the paired Admin.
+    pub(crate) s508_waiting: String,
+    pub(crate) s508_retry: u64,
     pub(crate) s508_sent: String,
 }
 
@@ -77,6 +79,7 @@ pub(crate) fn link_status(app: tauri::AppHandle) -> Result<serde_json::Value, St
         "name": cfg.as_ref().map(|c| c.name.clone()),
         "online": cfg.is_some() && l.online,
         "last_ok": l.last_ok,
+        "reportPending": !l.s508_waiting.is_empty(),
         "error": l.error,
         "recent": l.recent,
         "jobs": link::JOBS,
@@ -420,18 +423,25 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
             })
             .unwrap_or_default();
         let have = link::brief_read(&dir, &card).map(|b| b.version).unwrap_or_default();
-        // The open Mission's latest Section 508 run, once per run id and tick count.
+        // Bind the receipt to this pairing and Mission. Back off when Admin cannot confirm it.
         let (a4, c4) = (app.clone(), card.clone());
         let s5 = tauri::async_runtime::spawn_blocking(move || s508_out(&a4, &c4))
             .await
             .unwrap_or(None)
-            .filter(|(key, _)| {
-                app.state::<LinkState>()
-                    .lock()
-                    .map(|l| &l.s508_sent != key)
-                    .unwrap_or(false)
-            });
-        let s5_body = s5.as_ref().map(|(_, v)| v.clone()).unwrap_or(serde_json::Value::Null);
+            .map(|(key, digest, v)| (format!("{}:{}:{key}", cfg.device, info.mission), digest, v));
+        let s5 = if let Ok(mut l) = app.state::<LinkState>().lock() {
+            if s5.as_ref().map(|r| r.0.as_str()) != Some(l.s508_waiting.as_str()) {
+                l.s508_waiting.clear();
+                l.s508_retry = 0;
+            }
+            s5.filter(|(key, _, _)| l.s508_sent != *key && link::now() >= l.s508_retry)
+        } else {
+            None
+        };
+        let s5_body = s5
+            .as_ref()
+            .map(|(_, _, v)| v.clone())
+            .unwrap_or(serde_json::Value::Null);
         // The AI connection lights, events and requests (agent_links.rs ai_report): no key, code, message or path.
         let a5 = app.clone();
         // Nothing about AI connections goes when the user turned sharing off (Security, AI reports to the web Admin).
@@ -491,6 +501,16 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                         let _ = commands::prototype::receive(&app, p, &cfg.device, &rep.prototype_status);
                     }
                     commands::memory_policy::receive(&app, &cfg, &rep.memory);
+                    if let Some(limit) = rep.mission_limit.filter(|n| (1..=1637).contains(n)) {
+                        if let Ok(path) = settings_file(&app) {
+                            let mut s = place::read(&path);
+                            let next = Some((cfg.origin.clone(), cfg.device.clone(), limit));
+                            if s.mission_limit != next {
+                                s.mission_limit = next;
+                                let _ = place::write(&path, &s);
+                            }
+                        }
+                    }
                 }
                 let mut snapshot = None;
                 if rep.linked && !rep.expected.is_empty() && !card.is_empty() {
@@ -555,8 +575,15 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                         l.reviews_out.drain(..n);
                         let n = stories.len().min(l.stories_out.len());
                         l.stories_out.drain(..n);
-                        if let Some((key, _)) = s5.as_ref() {
-                            l.s508_sent = key.clone();
+                        if let Some((key, digest, _)) = s5.as_ref() {
+                            if rep.s508_receipt.as_ref() == Some(digest) {
+                                l.s508_sent = key.clone();
+                                l.s508_waiting.clear();
+                                l.s508_retry = 0;
+                            } else {
+                                l.s508_waiting = key.clone();
+                                l.s508_retry = link::now() + 300;
+                            }
                         }
                     }
                     if let Some(w) = rep.waiting.as_ref() {

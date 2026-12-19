@@ -1,15 +1,12 @@
 // The window's main script, part 7: the Security section: services and the health log, the three scans, agent
 // connections and their proof, self-patching and rolling an update back. Text is set with textContent only (never
 // HTML); key values never come back from the app.
-// Flow: go() in app.js opens Security; health_view and security_view are read and drawn; a scan runs only on a
-// button press and its result is drawn when it ends.
+// Flow: go() reads health_view and security_view. A button starts each scan and shows its result.
 // Works with: ui/app.js (the shared helpers), ui/badges.js, src-tauri/src/security.rs and lib.rs (the commands).
 (function () {
   'use strict';
-  // What this part reads from the parts before it.
   const { $, bars, botSum, feed3d, invoke, openVault, pager, shared, shortDay, store, vdlg } = window.DSApp;
-  // SECURITY. health_view: services and the health log; security_view / security_scan: the three scans (security.rs).
-  // Text only; every number comes from the app.
+  // Set up security checks, connections and update controls.
   function wireSec() {
     const SEV = [
       ['ch', 'Critical or high', (a) => a.severity === 'critical' || a.severity === 'high'],
@@ -665,6 +662,8 @@
       );
     }
     // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
+    const LM_TOOLS =
+      'Click the hammer next to the sliders at the top of the right sidebar. In Program, turn on dreamsuite-keys for this chat.';
     const RESTART = {
       claude: [
         'Quit Claude fully: in its window open the menu at the top left, then File, then Exit. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press End task. Closing the window is not enough.',
@@ -685,7 +684,7 @@
       ],
       lmstudio: [
         'Quit LM Studio fully (its icon by the clock, then Quit).',
-        'Open LM Studio again. In the right sidebar, open Program. Enable dreamsuite-keys and use a new chat with a model that supports tools.',
+        'Reopen LM Studio. Start a new chat with a model that supports tools. ' + LM_TOOLS,
       ],
     };
     // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
@@ -838,11 +837,9 @@
         if (bot && window.Bot) window.Bot.setPose(bot.img, p);
       });
     }
-    // Missing tools cannot establish where a chat runs.
     const HELLO_LINE =
       'Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words.';
-    // Where a user talks to Claude, each with its own steps (Claude's own button names, code.claude.com/docs/en/desktop
-    // and /claude-projects). A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC.
+    // Local Claude paths from code.claude.com/docs/en/desktop and /claude-projects.
     const CLAUDE_WAYS = [
       {
         id: 'open',
@@ -914,18 +911,22 @@
         ? 'DreamSuite works with Claude when Claude is running on this PC. Where do you want to use it?'
         : 'Last step, the real proof: in ' + a.title + ' on this PC (a new session started after Connect):';
       const steps = $('ag-restart-steps');
+      const hello =
+        a?.id === 'lmstudio'
+          ? 'Call say_hello from dreamsuite-keys with hello set to Hello DreamSuite. Return only the two words the tool gives you. If you cannot call it, say tool unavailable.'
+          : HELLO_LINE;
       const lineLi = () => {
         const li = document.createElement('li');
         const pre = document.createElement('code');
         pre.className = 'ag-proof__line';
-        pre.textContent = HELLO_LINE;
+        pre.textContent = hello;
         const cp = document.createElement('button');
         cp.type = 'button';
         cp.className = 'ghost';
         cp.textContent = 'Copy';
         cp.addEventListener('click', () => {
           try {
-            navigator.clipboard.writeText(HELLO_LINE);
+            navigator.clipboard.writeText(hello);
             cp.textContent = 'Copied';
           } catch {
             /* select by hand */
@@ -947,6 +948,7 @@
               'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
             ];
         const items = list.map(plain);
+        if (a?.id === 'lmstudio') items.unshift(plain(LM_TOOLS));
         if (way && way.open) {
           const li = document.createElement('li');
           const go = document.createElement('button');
@@ -1015,7 +1017,7 @@
               title +
               '. ' +
               (a.id === 'lmstudio'
-                ? 'Open Program, enable dreamsuite-keys and use a model with tool support in a new chat.'
+                ? LM_TOOLS + ' Send the line again in the same chat.'
                 : 'Start a new session on this PC and check that dreamsuite-keys is enabled.')
             : "Nothing yet. Check three things: is Claude set to Local (not Cloud)? Did you start a new session after pressing Connect? Is dreamsuite-keys allowed? A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC. Still waiting.";
           $('ag-flow-end').dataset.ok = '0';

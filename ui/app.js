@@ -233,6 +233,9 @@
   }
   // Hooks up Home's buttons, tips and refresh timer.
   function wireHome() {
+    setInterval(() => {
+      if (current === 'home' && !document.hidden) loadHome();
+    }, 60000);
     if (POP) {
       document.addEventListener('linetab', (e) => {
         if (e.detail === 'home') loadHome();
@@ -240,9 +243,7 @@
       return;
     }
     loadHome();
-    setInterval(() => {
-      if (current === 'home' && !document.hidden) loadHome();
-    }, 60000);
+
     document.addEventListener('linetab', (e) => {
       if (e.detail === 'run') window.DSApp.drawRun();
       if (e.detail === 'home') {
@@ -435,8 +436,27 @@
       if (f) {
         const lab = document.createElement('span');
         lab.className = 'mc__label';
-        lab.textContent = (f.pr ? '#' + f.pr + ' ' : '') + f.title;
-        lab.title = lab.textContent + ': ' + (stage ? stage[1] : f.at) + ', ' + (MC_WORDS[f.word] || f.word);
+        const status =
+          f.light === 'red' || f.word === 'fail'
+            ? 'Failed'
+            : f.word === 'live'
+              ? 'Done'
+              : f.word === 'quiet' || f.word === 'waits'
+                ? 'Waiting'
+                : ['pass', 'not-live', 'not-told'].includes(f.word)
+                  ? 'Completed'
+                  : f.word === 'running' && ['precheck', 'gate', 'smoke'].includes(f.at)
+                    ? 'Validating'
+                    : 'Working';
+        lab.dataset.status = status;
+        lab.textContent = status;
+        lab.title =
+          (f.pr ? '#' + f.pr + ' ' : '') +
+          f.title +
+          ': ' +
+          (stage ? stage[1] : f.at) +
+          ', ' +
+          (MC_WORDS[f.word] || f.word);
         ship.append(lab);
         const li = document.createElement('li');
         li.textContent = lab.title;
@@ -1159,7 +1179,7 @@
       card.remove();
     });
     card.append(p, yes, no, never);
-    document.body.append(card);
+    $('banner').after(card);
   }
   // Shows the studio when setup is done, else the setup screen.
   function showStudio(on) {

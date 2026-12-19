@@ -776,6 +776,62 @@ pub(crate) async fn comms_view(
         .map_err(|e| format!("the board read stopped: {e}"))?
 }
 
+/// Read a page of open pull requests only for the boarded Mission. Keep the vault token and response bodies native.
+#[tauri::command]
+pub(crate) async fn carrier_pulls(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    id: String,
+    page: u16,
+) -> Result<Vec<serde_json::Value>, String> {
+    unlocked(&lk)?;
+    if on_board()? != id || page == 0 {
+        return Err("Choose the active Mission first.".into());
+    }
+    let repo = missions::card_at(&mission_dir(&app, &id)?)
+        .and_then(|c| c.repo)
+        .and_then(|r| missions::repo_of(&r))
+        .ok_or("Link this Mission to GitHub in Bays first.")?;
+    let mut request = updates::client()?.get(format!(
+        "https://api.github.com/repos/{repo}/pulls?state=open&per_page=50&page={page}"
+    ));
+    if let Some(key) = app
+        .state::<VaultState>()
+        .lock()
+        .ok()
+        .and_then(|mut v| v.with_key("GITHUB_TOKEN", |k| zeroize::Zeroizing::new(k.to_string())))
+    {
+        request = request.bearer_auth(key.as_str());
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Could not reach GitHub. Check the connection and retry.")?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "GitHub returned {}. Check the repository link and pull request read access in the vault.",
+            response.status()
+        ));
+    }
+    let bytes = response.bytes().await.map_err(|_| "Could not read GitHub's answer.")?;
+    #[derive(serde::Deserialize)]
+    struct Pull {
+        number: u32,
+        title: String,
+        draft: Option<bool>,
+    }
+    let list: Vec<Pull> = serde_json::from_slice(&bytes).map_err(|_| "Unexpected pull request list.")?;
+    unlocked(&lk)?;
+    if on_board()? != id {
+        return Err("Mission changed. Reload pull requests.".into());
+    }
+    Ok(list
+        .into_iter()
+        .take(50)
+        .map(|p| serde_json::json!({"number":p.number,"title":p.title,"draft":p.draft.unwrap_or(false)}))
+        .collect())
+}
+
 /// Plans, verifies or names a carrier for a mission's pull requests with the mission's own kit (P-43). Reads git only.
 #[tauri::command]
 pub(crate) async fn carrier_run(

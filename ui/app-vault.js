@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   // What this part reads from the parts before it.
-  const { $, check, current, invoke, prefillAuto, reduced, setupNext, shared } = window.DSApp;
+  const { $, check, invoke, prefillAuto, reduced, setupNext, shared } = window.DSApp;
   // THE KEY VAULT (Phase 1). Three panes by state: make one, open it, or use it. Fields that held a secret are cleared
   // as soon as a step ends, whether it worked or not.
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -174,6 +174,9 @@
   }
   // Draws the vault screen for its state: none, shut or open.
   function drawVault(st) {
+    document.dispatchEvent(
+      new CustomEvent('vault-state-changed', { detail: { open: !!st.open, exists: !!st.exists } }),
+    );
     $('v-shut').hidden = !st.open;
     // Back to setup's next step once the vault it waited for is open (usability review: return to the pending step).
     // Move the workspace did nothing with the vault shut. The popup now opens the vault on top and carries on here once
@@ -186,7 +189,7 @@
     }
     if (st.open && shared.setupWaitsVault) {
       shared.setupWaitsVault = false;
-      if (current === 'setup') {
+      if (window.DSApp.current === 'setup') {
         $('a-vault-note').hidden = true;
         setupNext(shared.lastSteps, false, true);
       }

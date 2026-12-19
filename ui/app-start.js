@@ -171,6 +171,13 @@
     if (view === 'rel') loadReleases();
     if (view === 'rules') loadRules();
     if (view === 'gate') loadGate();
+    try {
+      const list = await invoke('missions_list');
+      const mission = list.missions?.find((m) => m.id === list.current);
+      window.MissionRoute.select(list.current, mission?.name);
+    } catch {
+      window.MissionRoute.select('', '');
+    }
     go(view);
     $('popbar').hidden = false;
     const sel = $('pop-screen');

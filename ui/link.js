@@ -22,28 +22,85 @@
     const s = Math.max(0, Math.round(Date.now() / 1000 - t));
     return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t * 1000).toLocaleString();
   }
+  let linkedOrigin = '';
+  // Check the paired server independently of the optional setup form.
+  $('verify-linked').onclick = async () => {
+    const address = linkedOrigin;
+    const result = $('verify-result');
+    const b = $('verify-linked');
+    b.disabled = true;
+    result.textContent = 'Checking the address, secure connection and PC sync…';
+    try {
+      const [site, lights] = await invoke('web_site_check', { address });
+      const status = await invoke('link_status');
+      if (linkedOrigin !== address) return;
+      draw(status);
+      if (!status.linked || status.origin !== address || site !== address) {
+        result.textContent = 'Connection changed. Check again.';
+        return;
+      }
+      const failed = lights.filter((l) => !l.ok);
+      result.textContent =
+        (failed.length
+          ? failed.map((l) => l.what + ' · ' + l.say).join(' ')
+          : lights.length >= 3
+            ? 'DNS, HTTPS and server health passed.'
+            : 'Server checks incomplete.') +
+        ' Paired. ' +
+        (status.online ? 'Online. ' : 'Waiting to reconnect. ') +
+        'Last successful sync · ' +
+        ago(status.last_ok) +
+        '. Check individual reports in Admin.';
+    } catch {
+      result.textContent = 'Verification unavailable. Check your network and unlock the vault, then retry.';
+    } finally {
+      b.disabled = false;
+    }
+  };
+  $('linked-open').onclick = () => {
+    if (linkedOrigin) invoke('link_admin_open').catch((e) => say(String(e)));
+  };
+  $('disconnect-panel').ontoggle = () => {
+    if (!$('disconnect-panel').open) $('link-fcode').value = '';
+  };
   // Draws the card from the app's link status.
   function draw(st) {
     const tag = $('link-state');
     $('link-new').hidden = st.linked;
     $('link-on').hidden = !st.linked;
+    if (linkedOrigin !== st.origin || !st.linked) $('verify-result').textContent = '';
     if (!st.linked) {
+      if (linkedOrigin) {
+        $('link-addr').value = linkedOrigin;
+        $('link-go').textContent = 'Reconnect this PC';
+        $('pair-panel').open = true;
+        $('disconnect-panel').open = false;
+        linkedOrigin = '';
+      }
       tag.dataset.state = 'busy';
       tag.textContent = 'Not linked';
       if (!$('link-addr').value) $('link-addr').value = localStorage.getItem('ds.web.addr') || '';
       return;
     }
+    if (!linkedOrigin) {
+      $('webh').open = false;
+      $('pair-panel').open = false;
+    }
+    linkedOrigin = st.origin;
     tag.dataset.state = st.online ? 'ok' : 'bad';
-    tag.textContent = st.online ? 'Linked and on' : 'Linked, not connected now';
+    tag.textContent = st.online ? 'Linked and on' : 'Linked · waiting to reconnect. Keep the vault open.';
     $('link-where').textContent =
       'This device is "' +
       st.name +
       '" on ' +
       st.origin +
-      '. Last got through: ' +
+      '. Last successful sync · ' +
       ago(st.last_ok) +
       '.' +
-      (st.error ? ' ' + st.error : '');
+      (st.error ? ' ' + st.error : '') +
+      (st.reportPending
+        ? ' Section 508 receipt pending. Check the Mission name and your membership in Admin. This PC will retry in five minutes.'
+        : '');
     $('link-recent').replaceChildren(
       ...(st.recent || []).map((r) => {
         const li = document.createElement('li');
@@ -90,7 +147,7 @@
     $('link-fcode').value = '';
     try {
       draw(await invoke('link_forget', { code }));
-      say('Unlinked. Pair again any time with a new code from the Devices page.');
+      say('Disconnected. Reconnect with a new code from Devices.');
     } catch (x) {
       say(String(x));
     }

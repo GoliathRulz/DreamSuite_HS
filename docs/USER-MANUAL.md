@@ -82,7 +82,11 @@ each step is and why. The list on the left shows which steps are done.
 
 On an unpaired PC, choose **Solo / Localhost only** in setup or the new Mission form. Give the prototype a name and a goal. Use your authenticator in DreamSuite. The wizard runs local checks and the proof. You can skip GitHub, hosted Admin and a paid server.
 
-Start your project on this PC. Choose **Open Missions and preview**, check the port and press **Open localhost**. Drag the browser to a second screen to compare changes. Localhost means this computer. Updates, external tools and cloud AI can still use the internet and may cost money.
+Choose **Open Missions and preview**. Choose **Bays** under Missions in the side menu. Open the active Mission and choose **Open local preview** or expand **Interface preview and release review** and press **Open localhost**.
+
+DreamSuite opens the saved local port in your browser. If nothing is running there and a static index page is available, DreamSuite starts a temporary server on this PC. Choose **Stop preview** to close it. It also stops after 15 idle minutes or when the app exits. If your project needs a framework or a backend, start its development server first. **Local server setup** shows the choices. Use **Edit preview links** to save the correct port and optional production hostname.
+
+You can look before committing. To approve, commit the changes, open that clean revision again, check the page and enter your code in DreamSuite. Approval does not publish anything. Drag the browser to a second screen to compare changes. Localhost means this computer. Updates, external tools and cloud AI can still use the internet and may cost money.
 
 To grow, open **Add a server and runners later** and choose **Open Admin setup**. Pair the PC with two-factor authentication. Keep the Mission folder, link your repository and select approved hosting and runners. Opening setup alone does not publish anything.
 
@@ -348,6 +352,21 @@ made-up numbers.
 
 ### Runs, The line, Suites and Speed
 
+Check the Mission under the page title first. The card and Contracts show its GitHub origin, selected repository,
+hosting plan and recorded website. A plan does not confirm a deployment. Expand **Activity** for recent GitHub
+workflows, repository events and recorded local actions. Private repositories need an unlocked vault and read access.
+
+**Execution share** measures the matching run records, up to 400. A GitHub workflow can run on this PC or a team
+station. A local precheck is separate from a self-hosted runner. Unidentified machines stay separate. **Active runs**
+counts current reports marked running for up to three hours. Home and Runs check again each minute while visible.
+A ship can be working, validating, completed, waiting or failed. Done means the live result was reported.
+
+**Runner Directory** lists eligible dedicated stations. A station owner can use a Local only Runner Pack.
+In web Admin, an authorized manager can choose Enterprise wide with two-factor verification. This shares the station
+with assigned members of the same Mission and private repository. A standard PC runner stays local.
+Refresh the directory, choose a running station and confirm the local workflow edit with your authenticator.
+Review and commit it. Check the next run to see where the job actually ran. Restore kit routing to undo the selection.
+
 ![Runs (sample data)](../ui/help/img/runs.webp)
 
 ![The line (sample data)](../ui/help/img/line.webp)
@@ -441,7 +460,9 @@ downloads, pick Qwen3.5 2B for routine coordination or 4B for longer briefs. Ins
 fresh code. Downloads need several GB. Ollama receives the board brief and a diff excerpt for Review.
 LM Studio gets the task and branch diff. Only run trusted local servers. Pin a coding agent for edits.
 
-**Code mode** (switch on the Crew tab) shows the exact command each pick runs and each job's raw output; off, it is
+Use **Advanced · Code mode** below the screen title. **View source file** opens a read-only snapshot of a
+local source file you select. Close it to clear the text. Reopen the file after changes. This is not a live debugger.
+On Missions, Code mode opens the conversation tools. The same switch on the Crew tab shows the exact command each pick runs and each job's raw output; off, it is
 plain words. Each agent runs with its tightest documented settings, nothing from the board reaches a command line,
 and a Mission with a `.mcp.json` or hooks in `.claude/settings.json` is refused until you remove them.
 
@@ -571,6 +592,10 @@ device has the change before handing it off. For a Rust build, Clippy checks cod
 
 ### Play tester
 
+Opening a game alone does not generate a gameplay report. Device review shows layout checks. In Play tester,
+choose **Copy test command** and run it in the trusted Mission folder. For a game-specific script use
+`npm run playtest:game`. Select **Refresh reports**. Read Problems even if exploration finished successfully.
+
 Your game played on this computer by the kit's play tester: it opens your pages in a real browser at phone and
 computer sizes, presses every control it can reach, picks every move here with no AI and no key, and keeps what went
 wrong and your game's own numbers (coins, health, a score: whatever your project's play script reads). A project with
@@ -584,6 +609,10 @@ found, every move it made and the screens it found. **3D view** shows each numbe
 small chart per number with exact values. The app only reads the play tester's reports; it starts no run itself.
 
 ### Logic map
+
+Pick a planet to inspect its state, timing, last result, branch, revision and dependencies. The orbital station
+marks the selected suite. Moving ships indicate active checks. A docked ship has no current work in flight.
+Choose **Open Runs** to investigate a failure. The table offers keyboard access to the same suites.
 
 > **In short:** Your checks as a live map: each suite a node, coloured by its state, linked to the suites it feeds.
 
@@ -674,11 +703,12 @@ Your project's ActionHub: the kit's own Admin, opened in a window of its own. It
 the runs, the runner keys), the Team board between you and your AI agents, Security, Server health, Page errors,
 Accounts, Invite codes, the Contact, Help desk and Feedback inboxes, AI roles, the Reactor and Amazing3D.
 
-1. Open **Admin** and press **Open the Admin**. Your project must be set up first (Setup).
-2. The first time, the page shows a **one-time setup code** (good for 60 minutes). In the Admin window, make the owner
-   with it: a name, a password and your authenticator app.
-3. Sign in to the Admin with that password and a code whenever you open it.
-4. **Stop it** stops the Admin; it also stops when the app closes.
+1. Open the key vault and choose **Open the Admin**. DreamSuite signs in with the Mission owner it created.
+2. If the owner was created by hand, use that local owner account. Your web account is separate.
+3. **Stop local Admin** stops the local server. Closing DreamSuite stops it too.
+4. Use **Web Admin** for remote work. Setup stays folded once linked. A dropped link retries while the vault is open.
+5. **Disconnect this PC** removes the link after two-factor verification. To reconnect, use a fresh pairing code
+   from Devices and a new authenticator code. Never paste passwords or codes into an AI session.
 
 It runs only when your project's copy of the kit matches the kit this app carries, file for file, listens on this
 computer only, and its window cannot call the app or go to any other address. If your project has another kit
@@ -691,7 +721,10 @@ card **Your Admin on the web** puts DreamSuite on the web in five steps, each wi
 and a domain name of your own.
 
 1. **Pick its address**, such as `https://admin.yourdomain.com`. The card makes the two values you need, each with
-   **Copy**: DREAMSUITE_ORIGIN (for Render) and the DNS record's name.
+   **Copy address** puts the Admin URL on your clipboard. For a new Render deployment, paste that address into
+   the value box for DREAMSUITE_ORIGIN. For an existing server use **Already deployed? Check address** instead.
+   After pairing, **Verify connection** checks the server and shows the last successful PC sync. Confirm the
+   expected Mission and run in Admin too. A server can respond even when a particular report is missing.
 2. **Start it on Render**: **Open Render's Deploy page**, paste DREAMSUITE_ORIGIN when asked, Deploy Blueprint
    (10 to 20 minutes the first time). The blueprint uses Render's smallest paid plans and never updates by itself.
 3. **Add the domain**: in Render, Settings, Custom Domains, Add Custom Domain, Save; at your domain company a CNAME
@@ -1201,11 +1234,17 @@ AI** (or **Prove it** on a row). For Claude, pick where you use it and follow on
   **Folders**. In the project, press **+** and choose **Work locally** (**Work in a local folder** in the desktop app),
   then paste the line. A laptop icon at the top of the thread means it runs on this PC.
 
-**LM Studio.** Open Program in the right sidebar. Check that dreamsuite-keys is enabled for this chat.
-Select a model that supports tools and start a new chat. Press Prove it next to LM Studio in DreamSuite.
+**LM Studio.** Restart LM Studio and start a new chat with a model that supports tools.
+Click the hammer next to the sliders at the top of the right sidebar. In Program, turn on dreamsuite-keys for this chat.
+In DreamSuite, choose **Prove it** on the LM Studio row. Copy this line into that same chat.
+
+"Call say_hello from dreamsuite-keys with hello set to Hello DreamSuite. Return only the two words the tool gives you. If you cannot call it, say tool unavailable."
+
+Allow only the hello call. Check both words against DreamSuite before pressing **They match**.
+
 If the model reports a missing tool, check its tools and permissions. That message cannot tell you where the model runs.
 
-The line is: "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words." If the agent asks, allow the hello call only. The agent's hello appears in
+For other clients, the line is: "Tell DreamSuite hello, using the dreamsuite-keys tool on my PC. Call say_hello with hello set to Hello DreamSuite. Return only the two proof words from the tool. If unavailable, say tool unavailable. Never guess the words." If the agent asks, allow the hello call only. The agent's hello appears in
 DreamSuite with the agent's name and two proof words, such as BLUE COMET, which the agent also shows in its chat.
 Press **They match** and the light turns green on the row of the agent that actually answered. Press **They don't
 match** if the words differ: another program spoke first, and nothing changes. A hello runs nothing, uses no key and
@@ -1438,7 +1477,7 @@ With remote requests enabled on a linked PC, an Owner or Admin with Mission crea
 
 **4. LM Studio through remote desktop**
 
-- On the PC, connect LM Studio in DreamSuite Connections. Use a model that can call tools. In the LM Studio chat check Program and the enabled dreamsuite-keys tools. If missing, check Install, Edit mcp.json against DreamSuite's manual connection instructions. Restart and prove the connection.
+- On the PC, connect LM Studio in DreamSuite Connections. Restart LM Studio. Start a new chat with a model that can call tools. Click the hammer next to the sliders at the top of the right sidebar. In Program, turn on dreamsuite-keys for this chat. If missing, check Install, Edit mcp.json against DreamSuite's manual connection instructions. Use Prove it and compare both words in DreamSuite.
 - Use approved remote desktop access to operate that same PC from your phone. Do not expose a model port to the internet. Confirm say_hello and request_mission are offered. If the model only describes a call, stop. Use Codex or Claude Code if the tools are unavailable.
 
 [Official setup guide](https://lmstudio.ai/docs/app/mcp)
@@ -1625,13 +1664,15 @@ The app works only inside the workspace: any path that leaves it, or passes thro
 
 > **In short:** One mission is one project with its own folder, ship and GitHub repository; launch one from the open bay or start from a starter.
 
-Each project is a mission, shown as a ship in its own bay in the **Missions** hangar (Workspace in the side menu). A
+Each project is a mission, shown as a ship in its own bay under **Missions**, **Bays** in the side menu. A
 mission has its own folder, `projects/<id>`, with its card in `.dreamsuite/mission.json` and a `MISSION.md` page the
 app writes from it. The id comes from the name (Notes API becomes `notes-api`): lower case letters, digits and dashes.
 
-- **Switch:** the mission picker in the toolbar shows the mission every screen is on. **Board** another ship, or pick it
+- **Switch:** the mission picker in the toolbar shows the mission every screen is on. Choose **Switch Mission** on a ship, or pick it
   in the toolbar, and every screen switches. Stop the Admin Console first: it runs on one mission at a time.
-- **New:** in the open bay pick how it starts (**Blank**, or a starter mission: **Hello Harness**, one function and
+- **Find work** by name, ID, purpose or repository. Combine setup, project type and GitHub filters. Clear filters returns to page one. The active Mission appears first. Each page shows up to ten matching Missions. The setup bar counts checklist steps, not development progress.
+- **Capacity** defaults to 21 per workspace including paused work. Search Archived Missions and choose Bring back to restore a slot when room is available. In Admin, open Missions, Remote Mission requests, Mission capacity. An Owner or Admin with Mission creation rights can change the limit using 2FA. Linked PCs keep the last synced limit when offline. Lowering it preserves current work. Archive a different Mission before adding or restoring one if at capacity.
+- **New:** choose Create a Mission in the open bay and pick how it starts (**Blank**, or a starter mission: **Hello Harness**, one function and
   its tests; **Captain's Log**, a private journal app with a small server on this computer only; **Asteroid Run**, a
   space dodge game whose rules are tested apart from its drawing; **Dream Street**, a hidden object game in a busy
   space base, night street or deep sea, with Samantha and the robot hiding in every level, whose lesson is one game working on
@@ -1745,14 +1786,25 @@ the card pins.
 
 ### Contracts and the communication board
 
+**Give an AI a contract.** Agree to the decision. Open **Agreed** and choose **Send to crew**.
+Check the role and assigned AI, then confirm in DreamSuite. The Team board holds a reference to this revision.
+Keep secrets out of all shared fields. Private decision notes stay out of the assignment.
+Ask the assigned client to use `check_messages` and report progress and evidence with `reply_message`.
+In LM Studio, turn on dreamsuite-keys under the hammer first. The model must support tool calls.
+For a local model without tools, use **Run with the crew** on the Team board with its assigned role.
+Check the replies on the contract. Ready means the agent is asking for review. Only you can mark the contract done.
+Reopen and agree again before sending a changed revision. If delivery fails, refresh and retry the same assignment.
+
 > **In short:** Contracts are work that needs you; flags and Windows notifications tell you when; the board shows how your agents work together.
 
-The Missions screen has four tabs: **Hangar** (the ships), **Contracts**, **Communication board** and **Carriers**. A number on a tab,
+At startup choose **Open vault for work** or **Continue read-only**. The red banner reminds you to unlock the vault before protected actions. Reading does not grant any new permissions. Use the vault dialog for authentication and never paste codes into chat.
+
+The five tabs are **Active Mission**, **Contracts**, **Communication board**, **Carriers** and **Crew**. A number on a tab,
 on Missions in the side menu and in the window title says how many things wait on you.
 
 **Contracts** are work that cannot be built without you: a choice, a key, an approval or an account. Each says what you
 must give or decide, the scope, what done means, the checks and what it waits on, and lives in the mission's
-`.dreamsuite/contracts.json`. **Write a contract** to add one; **Agree** (with your answer), **Mark done**, **Drop** or
+`.dreamsuite/contracts.json`. Choose **New contract**. Give the decision a name and describe what someone must decide. Add scope, success criteria, checks and dependencies if known. Keep credentials in the vault. Save with 2FA; **Agree** (with your answer), **Mark done**, **Drop** or
 **Reopen** it. Every save needs a 2FA Auth Code and adds a line to its history, which is never rewritten. Under it,
 **From your agents** lists Team board items that wait on you; answer those on the Team board screen or in the Admin.
 
@@ -1769,13 +1821,11 @@ status, who, kind and Waiting on you narrow the list; it shows 20 a page and ref
 
 ### Carriers
 
-The fourth Missions tab, **Carriers**, groups ready pull requests into carriers named in order (Carrier A, B ... Z,
-then AA), with every conflict settled when the carrier is made. Type the pull requests in the line's order (and any that
-must go **Alone**) and press **Plan carriers**: the mission's own kit fetches their heads and trial-merges them with git,
-changing no branch. Each carrier shows as one pack; under it are the trial merge of each pull request onto the default
-branch and the files more than one of them change. A pull request that changes how the gate runs lands alone. Merge the
-carried heads in order on a carrier branch, run its full precheck, then type the branch and its pull requests under
-**Verify**: TIGHT means the newest default branch and every carried head are inside it with no conflict markers.
+A Carrier is a group of pull requests that travel through release checks together. Plan the group to find conflicts before merging. Changes to the release gate travel separately. Planning changes no branches and publishes nothing.
+
+Choose **Ask AI to plan**. Review the draft, choose your agent and send it through the Team board. Ask the agent to identify blocked or draft changes, recommend groups and explain exceptions. Its reply is advice. Use the kit to check the proposed order.
+
+Open **Choose pull requests yourself** and select **Load open PRs**. Search by number or title. Use **Load more PRs** to search beyond the loaded results. Select changes in order. **Land separately** puts a change in a group of its own. Run trial checks to see the Carrier list and shared files. Resolve conflicts, build the branch and run the full precheck. Choose **Use for verification** on the group, enter the branch and choose **Verify**. TIGHT means the newest default branch and every carried head are inside it with no conflict markers.
 
 ### The five measures
 
@@ -1953,6 +2003,9 @@ against, never certified: no tool can certify Section 508.
 - **Turn it on:** board the Mission, open **Section 508** under Quality and tick the switch. The app adds the gate to
   the Mission's checks (the device review's screens when there are some) and never writes over your files. The Mission
   needs `npm i -D playwright axe-core` and `npx playwright install chromium` once. Off keeps every file and report.
+- **Run a check:** the switch schedules future checks. To test now, run `npm run check:508` in the Mission folder
+  after setup, then select **Refresh results**. No report means there is no saved result. Match the build and date
+  before relying on a previous pass. The summary separates automatic tests from manual review.
 - **After a run:** the screen shows passed or failed, what to fix, and how many fixes went to your AI and how many wait
   for a person (`s508-report/fix-contract.md`).
 - **The manual list:** seven checks only a person can make, such as a real screen reader pass. Type your name and press

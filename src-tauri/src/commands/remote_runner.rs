@@ -4,6 +4,18 @@
 
 use crate::*;
 
+/// Whether the keep-awake child is still running.
+pub(crate) fn runner_running() -> bool {
+    RUNNER_CHILD
+        .lock()
+        .ok()
+        .map(|mut g| match g.as_mut() {
+            Some(c) => matches!(c.try_wait(), Ok(None)),
+            None => false,
+        })
+        .unwrap_or(false)
+}
+
 /// Only a previously enrolled, stopped runner can accept a remote start.
 fn eligible(allowed: bool, running: bool, registered: bool) -> bool {
     allowed && !running && registered
@@ -38,7 +50,7 @@ pub(crate) fn remember(app: &tauri::AppHandle, owner: &str, repo: &str) {
 }
 
 /// Check the local binding without waking the runner.
-fn registered(app: &tauri::AppHandle, owner: &str, repo: &str) -> bool {
+pub(crate) fn registered(app: &tauri::AppHandle, owner: &str, repo: &str) -> bool {
     let Ok(dir) = data_dir(app) else { return false };
     let url = format!("https://github.com/{owner}/{repo}").to_ascii_lowercase();
     std::fs::read_to_string(dir.join("local-runner.sha256")).is_ok_and(|s| s == manifest::sha256_hex(url.as_bytes()))
@@ -149,15 +161,24 @@ pub(crate) fn runner_choices(app: tauri::AppHandle) -> Result<serde_json::Value,
 
 /// Change a single standard workflow locally for review before commit.
 #[tauri::command]
-pub(crate) async fn runner_route(app: tauri::AppHandle, id: String, code: String) -> Result<String, String> {
+pub(crate) async fn runner_route(
+    app: tauri::AppHandle,
+    id: String,
+    code: String,
+    expected_mission: String,
+) -> Result<String, String> {
     unlocked(&app.state::<LockState>())?;
+    if on_board()? != expected_mission {
+        return Err("Refresh the active Mission.".into());
+    }
     let (o, r) = runner_private(&app).await?;
     let key = manifest::sha256_hex(format!("{o}/{r}").to_ascii_lowercase().as_bytes());
     if !id.is_empty()
         && (!link::valid_device(&id)
-            || !runner_choices(app.clone())?
-                .as_array()
-                .is_some_and(|rows| rows.iter().any(|row| row["id"] == id && row["repoKey"] == key)))
+            || !runner_choices(app.clone())?.as_array().is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row["id"] == id && row["repoKey"] == key && row["state"] == "running")
+            }))
     {
         return Err("Runner does not match this repository.".into());
     }
@@ -165,7 +186,7 @@ pub(crate) async fn runner_route(app: tauri::AppHandle, id: String, code: String
     let f = dreamsuite_core::under_no_link(&dir, &[".github", "workflows", "harness.yml"])?;
     let body = std::fs::read_to_string(&f).map_err(|_| "Install the Mission workflow first.")?;
     let lines: Vec<_> = body.lines().filter(|s| route(s).is_some()).collect();
-    if lines.len() != 1 || runner_repo(&app)? != (o, r) {
+    if on_board()? != expected_mission || lines.len() != 1 || runner_repo(&app)? != (o, r) {
         return Err("Custom workflow or changed Mission. Review manually.".into());
     }
     let next = if id.is_empty() {

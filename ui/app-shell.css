@@ -14,6 +14,7 @@ body.shell {
   height: 100vh;
   overflow: hidden;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
 }
 .toolbar {
@@ -482,8 +483,11 @@ body.nav-slim .nav__top {
 }
 
 .views {
-  flex: 1 1 auto;
-  min-height: 0;
+  /* Keep the guide after the full page, even on a shorter display. */
+  flex: 1 0 auto;
+}
+.stage > .guide {
+  flex: none;
 }
 .view {
   animation: viewin 0.25s ease;
@@ -661,8 +665,8 @@ body.nav-slim .nav__top {
 }
 
 .guide {
-  position: sticky;
-  bottom: 0;
+  /* Reserve space for the tip. Only a guide explicitly moved by its user floats. */
+  position: relative;
   align-self: flex-end;
   display: flex;
   align-items: flex-end;

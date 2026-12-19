@@ -55,13 +55,15 @@
             <p role="status" id="roll-info"></p>
             <label>Action <select id="roll-action">
               <option value="manage_runner">Allow pause, stop and update</option><option value="block_runner">Block pause, stop and update</option>
+              <option value="private_runner">Local only · station owner</option>
+              <option value="share_runner">Enterprise wide · assigned Mission members</option>
               <option value="allow_runner">Allow remote runner start</option>
               <option value="deny_runner">Block remote runner start</option>
               <option value="approve">Approve this signed update</option><option value="cancel">Cancel update approval</option>
               <option value="enforce">Require current versions and all tests</option><option value="release">Remove the enterprise push requirement</option>
             </select></label>
             <label id="roll-base" hidden>Reference PC <select id="roll-ref"></select></label>
-            <p class="hint">Remote runner start is off by default. Allow it only for a trusted PC. In My Devices the owner can start a stopped runner with a fresh PC vault code. Keep DreamSuite unlocked with the vault open.</p>
+            <p class="hint">Runner Packs default to Local only. Enterprise wide shares a station with assigned PCs on the same Mission and private repository. A new route takes effect after the workflow change is reviewed and committed. Remote runner start is off by default. Allow it only for a trusted PC. In My Devices the owner can start a stopped runner with a fresh PC vault code. Keep DreamSuite unlocked with the vault open.</p>
             <p class="hint">Managed pushes need the Admin version, matching kit, rules and graphics versions and a clean full test run. Include compatibility, regression, functional, security and accessibility suites. Configure repository protections for pushes outside DreamSuite.</p>
             <label>2FA Auth Code <input id="roll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
             <button type="submit">Apply to this PC</button>

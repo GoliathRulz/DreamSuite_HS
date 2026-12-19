@@ -93,6 +93,11 @@ export async function pickup(d, v) {
     return { state: used.length ? 'authorized' : 'expired', id: v.id };
   });
 }
+// Linked clients cache this setting for offline use. An unset policy allows 21 live projects.
+export async function missionLimit(run = q) {
+  const [setting] = await run("SELECT value FROM admin_settings WHERE key='mission_limit'");
+  return setting?.value ?? 21;
+}
 // Only a manager with Mission creation rights may see or decide these requests.
 export async function manage(s, a, ip) {
   if (!['owner', 'admin'].includes(s.role) || !can(s, 'missions_make')) throw fail(403, 'Mission management required.');
@@ -106,7 +111,16 @@ export async function manage(s, a, ip) {
   if (action !== 'view') {
     await tx(async (run) => {
       const [p] = await run('SELECT enabled FROM intake_policy WHERE singleton FOR UPDATE');
-      if (['enable', 'disable'].includes(action)) {
+      if (action === 'capacity') {
+        if (!Number.isInteger(a.limit) || a.limit < 1 || a.limit > 1637)
+          throw fail(400, 'Choose 1 to 1637 active Missions.');
+        if (a.expected !== (await missionLimit(run))) throw fail(409, 'Refresh the current Mission limit.');
+        s.vault.stepUp(String(a.code || ''), 'web_intake');
+        await run(
+          "INSERT INTO admin_settings(key,value,set_by) VALUES ('mission_limit',to_jsonb($1::int),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,set_by=excluded.set_by,set_at=now()",
+          [a.limit, s.id],
+        );
+      } else if (['enable', 'disable'].includes(action)) {
         if (typeof a.expected !== 'boolean' || p.enabled !== a.expected) throw fail(409, 'Refresh the current policy.');
         s.vault.stepUp(String(a.code || ''), 'web_intake');
         await run('UPDATE intake_policy SET enabled=$1 WHERE singleton', [action === 'enable']);
@@ -131,7 +145,13 @@ export async function manage(s, a, ip) {
           ]);
       }
     });
-    await log(s.id, 'Mission intake ' + action, true, String(a.id || '').slice(0, 64), ip);
+    await log(
+      s.id,
+      'Mission intake ' + action,
+      true,
+      action === 'capacity' ? String(a.expected) + ' to ' + String(a.limit) : String(a.id || '').slice(0, 64),
+      ip,
+    );
   }
   const [policy] = await q('SELECT enabled FROM intake_policy WHERE singleton');
   const requests = await q(
@@ -139,6 +159,7 @@ export async function manage(s, a, ip) {
   );
   return {
     ...policy,
+    missionLimit: await missionLimit(),
     requests: requests.map((r) => {
       const plain = sealer.open(binding(r.device, r.id, r.agent), r.plan);
       if (!plain) throw fail(409, 'Cannot verify the request. Check the Admin data key.');

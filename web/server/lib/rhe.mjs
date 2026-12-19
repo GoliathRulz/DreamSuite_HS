@@ -205,6 +205,35 @@ export async function decide(s, { id, approve, reason, code, verified }, ip) {
   await log(s.id, 'rule decision', true, scope + ' / ' + id + ' / ' + (approve ? 'approved' : 'rejected'), ip);
   return view(s, { scope });
 }
+// Only the assigned account can use a private station. Sharing stays bound to this repository.
+export function runnerDirectory(group, device, repoKey) {
+  const viewer = group.find((p) => p.id === device);
+  if (!viewer) return { receipts: [], runners: [] };
+  const shared = (p) => !!repoKey && p.rollout?.runnerShare === repoKey;
+  const eligible = (p, station) => p.account === station.account || shared(station);
+  const stations = group.filter((p) => p.info.pack && (viewer.info.pack ? p.id === device : eligible(viewer, p)));
+  const receipts = group
+    .filter((p) => !p.info.pack && (!viewer.info.pack || eligible(p, viewer)))
+    .map(({ id, name, info }) => ({
+      id,
+      name,
+      head: info.head,
+      tested: info.tested,
+      result: info.result,
+      failed: info.failed,
+      selected: stations.some((x) => x.id === info.selected) ? info.selected : '',
+    }));
+  const runners = stations.map((p) => ({
+    id: p.id,
+    name: p.name,
+    repoKey,
+    shared: shared(p),
+    state: p.fresh ? p.info.runner : 'offline',
+    usedBy: receipts.filter((x) => x.selected === p.id).map((x) => x.name),
+  }));
+  return { receipts, runners };
+}
+
 // Compare only canonical GitHub repository identities, never credentials or checkout paths.
 export function repositoryKey(repo) {
   const match = /^(?:https:\/\/github\.com\/)?([a-z0-9_.-]+\/[a-z0-9_.-]+?)\/?$/i.exec(String(repo || '').trim());
@@ -233,33 +262,14 @@ export async function snapshot(device, name) {
   const peers =
     mission && repoKey
       ? await q(
-          'SELECT d.id,d.name,d.info FROM devices d JOIN mission_devices md ON md.device=d.id JOIN accounts a ON a.id=d.account WHERE md.mission=$1 AND d.unlinked IS NULL AND NOT a.disabled ORDER BY d.id',
+          'SELECT d.id,d.account,d.name,d.info,d.rollout,(d.seen>now()-make_interval(secs=>90)) AS fresh FROM devices d JOIN mission_devices md ON md.device=d.id JOIN accounts a ON a.id=d.account WHERE md.mission=$1 AND d.unlinked IS NULL AND NOT a.disabled ORDER BY d.id',
           [mission.id],
         )
       : [];
   const group = peers.filter(
     (p) => p.info?.repoKey === repoKey && p.info.mission?.toLowerCase() === mission.name.toLowerCase(),
   );
-  const receipts = group
-    .filter((p) => !p.info.pack)
-    .map(({ id, name, info }) => ({
-      id,
-      name,
-      head: info.head,
-      tested: info.tested,
-      result: info.result,
-      failed: info.failed,
-      selected: info.selected,
-    }));
-  const runners = group
-    .filter((p) => p.info.pack)
-    .map(({ id, name, info }) => ({
-      id,
-      name,
-      repoKey,
-      state: info.runner,
-      usedBy: receipts.filter((p) => p.selected === id).map((p) => p.name),
-    }));
+  const { receipts, runners } = runnerDirectory(group, device, repoKey);
   const body = JSON.stringify({
     repoKey,
     runners,

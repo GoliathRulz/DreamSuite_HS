@@ -190,6 +190,7 @@
         d.online ? 'Online' : 'Offline at last sync',
         'Installed ' + (d.version || 'unknown'),
         'Admin version ' + d.adminVersion,
+        d.pack ? (d.runnerShared ? 'Enterprise wide · assigned Mission members' : 'Local only · station owner') : '',
         d.pack ? (d.runnerManage ? 'Runner Pack control allowed' : 'Runner Pack control blocked') : '',
         d.pack
           ? 'Used by ' +

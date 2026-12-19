@@ -34,6 +34,126 @@
     else window.Bot.setPose(robot.img, pose);
   }
 
+  // Filter only the cards. Keep the draft and Mission editor intact.
+  function drawBays(live, l) {
+    const bays = $('mi-bays');
+    const rows = window.bayFilter(live, l.mission_limit || 21, () => drawBays(live, l));
+    const full = live.length >= (l.mission_limit || 21);
+    bays.textContent = '';
+    rows.forEach((m) => {
+      const i = live.indexOf(m);
+      const on = m.id === l.current;
+      const li = el('li', 'bay' + (on ? ' bay--on' : ''));
+      const top = el('div', 'bay__top');
+      top.append(el('span', 'bay__n', 'BAY ' + String(i + 1).padStart(2, '0')), el('span', 'bay__id', m.id));
+      const img = el('img', 'bay__ship');
+      img.src = shipOf(m.id);
+      img.alt = '';
+      const name = el('h3', 'bay__name', m.name);
+      const purpose = el('p', 'bay__purpose', m.purpose || 'No purpose written yet.');
+      const repo = repoRow(m);
+      const foot = el('div', 'bay__foot');
+      if (on) top.lastElementChild.textContent = 'On board';
+      const done = (m.startup || []).filter((x) => x.done).length;
+      const all = (m.startup || []).length;
+      const stats = el('div', 'bay__stats');
+      const next = (m.startup || []).find((step) => !step.done);
+      stats.append(el('strong', '', all ? 'Setup · ' + done + ' of ' + all + ' steps' : 'Setup checklist unavailable'));
+      if (all) {
+        const meter = el('progress');
+        meter.max = all;
+        meter.value = done;
+        meter.setAttribute('aria-label', m.name + ' setup');
+        stats.append(meter);
+      }
+      stats.append(
+        el(
+          'span',
+          'bay__next',
+          next
+            ? 'Next · ' + (next.title || next.why || 'Review checklist')
+            : !all
+              ? 'Open the checklist for details.'
+              : m.approved
+                ? 'Setup complete · Approved'
+                : 'Next · Start-up approval',
+        ),
+      );
+      const sb = el(
+        'button',
+        'ghost bay__start' + (done === all ? ' bay__start--ok' : ''),
+        on ? 'Open Mission' : 'Switch Mission',
+      );
+      sb.type = 'button';
+      sb.title = (on ? 'Open ' : 'Switch to ') + m.name;
+      sb.addEventListener('click', () => {
+        if (!on) return pick(m.id, m.name);
+        focus = m.id;
+        window.DS.go('missions');
+        document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'hangar' }));
+        drawLaunch();
+        $('mi-next').scrollIntoView({ block: 'nearest' });
+      });
+      foot.append(sb);
+      if (window.Bot) {
+        const cb = el('button', 'ghost', 'Start Claude');
+        cb.type = 'button';
+        cb.title = 'How to start Claude (or another AI helper) on this Mission';
+        cb.addEventListener('click', () => window.Bot.guide('claude-start', claudeGuide(m)));
+        foot.append(cb);
+      }
+      if (!on) {
+        const ar = el('button', 'ghost', 'Archive');
+        ar.type = 'button';
+        ar.setAttribute('aria-label', 'Archive ' + m.name);
+        ar.title = 'Move it to Archived Missions; its folder and GitHub home stay whole';
+        ar.addEventListener('click', () => setStatus(m, 'archived'));
+        foot.append(ar);
+      }
+      const route = el('div', 'bay-route hint');
+      window.MissionRoute.display(route, m.id);
+      li.append(top, img, name, purpose, stats, route, repo);
+      if (window.Lights) window.Lights.bay(li, m);
+      li.append(foot);
+      bays.append(li);
+    });
+    // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships.
+    const open = el('li', 'bay bay--open');
+    const top = el('div', 'bay__top');
+    top.append(el('span', 'bay__n', 'BAY ' + String(live.length + 1).padStart(2, '0')), el('span', 'bay__id', 'open'));
+    if (full) {
+      open.append(top, el('p', 'hint', 'No free slots. Archive another Mission or ask Admin to raise the limit.'));
+      bays.append(open);
+      return;
+    }
+    const launch = el('button', 'go', 'Create a Mission');
+    launch.type = 'button';
+    launch.setAttribute('aria-controls', 'mi-new');
+    newForm.hidden = !!live.length && newForm.hidden;
+    launch.hidden = !newForm.hidden;
+    launch.onclick = () => {
+      newForm.hidden = false;
+      launch.hidden = true;
+      $('mi-new-kind').focus();
+    };
+    const pad = el('img', 'bay__ship');
+    pad.src = 'mc/pad.webp';
+    pad.alt = '';
+    const invitation = el('div', 'bay-invite');
+    invitation.append(
+      pad,
+      el('h3', 'bay__name', 'Launch a new Mission'),
+      el('p', 'bay__purpose', 'Start from scratch, try a prototype or choose a starter.'),
+      launch,
+    );
+    invitation.hidden = !newForm.hidden;
+    launch.addEventListener('click', () => {
+      invitation.hidden = true;
+    });
+    open.append(top, invitation, newForm);
+    bays.append(open);
+  }
+
   // Draws the hangar bays, the toolbar picker and the launch checklist.
   function draw() {
     const l = state;
@@ -54,71 +174,13 @@
       sw.prepend(o);
     }
     sw.value = l.current || '';
+    window.MissionRoute.select(l.current, sw.selectedOptions[0]?.textContent);
     tb.hidden = l.missions.length === 0;
     $('mi-adopt').hidden = !l.legacy;
     $('mi-loose').textContent = l.legacy_items.join(', ') + (l.legacy_items.length >= 8 ? ' and more' : '');
-    const bays = $('mi-bays');
-    bays.textContent = '';
-    live.forEach((m, i) => {
-      const on = m.id === l.current;
-      const li = el('li', 'bay' + (on ? ' bay--on' : ''));
-      const top = el('div', 'bay__top');
-      top.append(el('span', 'bay__n', 'BAY ' + String(i + 1).padStart(2, '0')), el('span', 'bay__id', m.id));
-      const img = el('img', 'bay__ship');
-      img.src = shipOf(m.id);
-      img.alt = '';
-      const name = el('h3', 'bay__name', m.name);
-      const purpose = el('p', 'bay__purpose', m.purpose || 'No purpose written yet.');
-      const repo = repoRow(m);
-      const foot = el('div', 'bay__foot');
-      foot.append(el('span', 'bay__status', m.status));
-      const done = (m.startup || []).filter((x) => x.done).length;
-      const all = (m.startup || []).length;
-      const sb = el(
-        'button',
-        'ghost bay__start' + (done === all ? ' bay__start--ok' : ''),
-        done === all ? 'Launched' : 'Start-up ' + done + '/' + all,
-      );
-      sb.type = 'button';
-      sb.title = 'Show its launch checklist';
-      sb.addEventListener('click', () => {
-        focus = m.id;
-        drawLaunch();
-        $('mi-launch').scrollIntoView({ block: 'nearest' });
-      });
-      foot.append(sb);
-      if (window.Bot) {
-        const cb = el('button', 'ghost', 'Start Claude');
-        cb.type = 'button';
-        cb.title = 'How to start Claude (or another AI helper) on this Mission';
-        cb.addEventListener('click', () => window.Bot.guide('claude-start', claudeGuide(m)));
-        foot.append(cb);
-      }
-      if (on) foot.append(el('span', 'bay__here', 'On board'));
-      else {
-        const b = el('button', 'ghost', 'Board');
-        b.type = 'button';
-        b.setAttribute('aria-label', 'Board ' + m.name);
-        b.addEventListener('click', () => pick(m.id, m.name));
-        foot.append(b);
-        const ar = el('button', 'ghost', 'Archive');
-        ar.type = 'button';
-        ar.setAttribute('aria-label', 'Archive ' + m.name);
-        ar.title = 'Move it to Archived Missions; its folder and GitHub home stay whole';
-        ar.addEventListener('click', () => setStatus(m, 'archived'));
-        foot.append(ar);
-      }
-      li.append(top, img, name, purpose, repo);
-      if (window.Lights) window.Lights.bay(li, m);
-      li.append(foot);
-      bays.append(li);
-    });
-    // The open bay is the last tile, so the grid never leaves a hole beside an odd number of ships.
-    const open = el('li', 'bay bay--open');
-    const top = el('div', 'bay__top');
-    top.append(el('span', 'bay__n', 'BAY ' + String(live.length + 1).padStart(2, '0')), el('span', 'bay__id', 'open'));
-    open.append(top, newForm);
-    bays.append(open);
+    live.sort((a, b) => Number(b.id === l.current) - Number(a.id === l.current));
+    drawBays(live, l);
+    drawShelf(shelved);
     drawShelf(shelved);
     drawBin(l.bin || []);
     drawNav(live, shelved.length, (l.bin || []).length);
@@ -132,8 +194,7 @@
         'wrench',
         'Your project is parked loose in the hangar. Give it a name and I will dock it in a bay of its own.',
       );
-    else if (!live.length)
-      say('wave', 'The hangar is empty. Launch your first mission below and I will get its bay ready.');
+    else if (!live.length) say('wave', 'Launch your first Mission in the open bay.');
     else if (cur)
       say(
         'thumb',
@@ -169,7 +230,7 @@
   // Fills the side menu's Missions group: every Mission in a bay (the one on board marked), then Archived and Bin rows
   // that open their shelf on the Missions screen.
   function drawNav(live, archived, binned) {
-    const box = $('grp-msn');
+    const box = $('mi-list');
     if (!box) return;
     box.textContent = '';
     const row = (text, cls, run, label) => {
@@ -181,103 +242,114 @@
       return b;
     };
     const open = (shelf) => () => {
-      if (window.DS) window.DS.go('missions');
+      if (window.DS) window.DS.go('bays');
       const d = $(shelf);
       if (d) {
         d.open = true;
         setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 60);
       }
     };
-    live.forEach((m) => {
+    live.slice(0, 6).forEach((m) => {
       const b = row(
         m.name,
         '',
         () => {
           if (m.id === state.current) {
+            focus = m.id;
             if (window.DS) window.DS.go('missions');
+            document.dispatchEvent(new CustomEvent('mi-tab', { detail: 'hangar' }));
           } else pick(m.id, m.name);
         },
         m.id === state.current ? m.name + ' (on board)' : 'Board ' + m.name,
       );
       if (m.id === state.current) b.setAttribute('aria-current', 'true');
     });
+    if (live.length > 6)
+      row('All Missions (' + live.length + ')', 'nav__m--sub', () => {
+        $('mi-clear').click();
+        window.DS.go('bays');
+        $('mi-find').focus();
+      });
     if (archived) row('Archived (' + archived + ')', 'nav__m--sub', open('mi-arch'), 'Open Archived Missions');
     if (binned) row('Bin (' + binned + ')', 'nav__m--sub', open('mi-bin'), 'Open the Bin');
-    const any = live.length + archived + binned > 0;
-    document.querySelectorAll('.nav__msn').forEach((x) => {
-      if (x.id === 'grp-msn') x.hidden = !any || x.previousElementSibling.getAttribute('aria-expanded') === 'false';
-      else x.hidden = !any;
-    });
   }
 
   // Draws Archived Missions: Bring back, and Delete draft behind its name typed exactly and a 2FA Auth Code.
   function drawShelf(list) {
     $('mi-arch').hidden = !list.length;
     $('mi-arch-n').textContent = String(list.length);
+    const find = $('mi-archive-search');
+    find.oninput = () => drawShelf(list);
     const ul = $('mi-arch-l');
     ul.textContent = '';
-    list.forEach((m) => {
-      const li = el('li');
-      li.append(el('span', 'shelf__name', m.name), el('span', 'hint', m.id));
-      const back = el('button', 'ghost', 'Bring back');
-      back.type = 'button';
-      back.setAttribute('aria-label', 'Bring back ' + m.name);
-      back.addEventListener('click', () => setStatus(m, 'active'));
-      const del = el('button', 'ghost', 'Delete draft');
-      del.type = 'button';
-      del.setAttribute('aria-label', 'Delete ' + m.name);
-      del.setAttribute('aria-expanded', 'false');
-      const f = el('form', 'form shelf__form');
-      f.hidden = true;
-      const nl = el('label', '', 'Type its name to delete it ');
-      const ni = el('input');
-      ni.autocomplete = 'off';
-      ni.placeholder = m.name;
-      nl.append(ni);
-      const cl = el('label', '', '2FA Auth Code ');
-      const ci = el('input');
-      ci.inputMode = 'numeric';
-      ci.autocomplete = 'one-time-code';
-      ci.maxLength = 6;
-      ci.placeholder = '123456';
-      cl.append(ci);
-      const go = el('button', '', 'Move to the Bin');
-      go.type = 'submit';
-      const msg = el('span', 'hint');
-      msg.setAttribute('role', 'status');
-      f.append(nl, cl, go, msg);
-      del.addEventListener('click', () => {
-        f.hidden = !f.hidden;
-        del.setAttribute('aria-expanded', String(!f.hidden));
-        if (!f.hidden) ni.focus();
+    list
+      .filter((m) =>
+        [m.name, m.id, m.repo, m.purpose].join(' ').toLowerCase().includes(find.value.trim().toLowerCase()),
+      )
+      .forEach((m) => {
+        const li = el('li');
+        li.append(el('span', 'shelf__name', m.name), el('span', 'hint', m.id));
+        const back = el('button', 'ghost', 'Bring back');
+        back.type = 'button';
+        back.disabled = state.missions.length - list.length >= (state.mission_limit || 21);
+        if (back.disabled) li.append(el('span', 'hint', 'Archive another Mission to free a slot.'));
+        back.setAttribute('aria-label', 'Bring back ' + m.name);
+        back.addEventListener('click', () => setStatus(m, 'active'));
+        const del = el('button', 'ghost', 'Delete draft');
+        del.type = 'button';
+        del.setAttribute('aria-label', 'Delete ' + m.name);
+        del.setAttribute('aria-expanded', 'false');
+        const f = el('form', 'form shelf__form');
+        f.hidden = true;
+        const nl = el('label', '', 'Type its name to delete it ');
+        const ni = el('input');
+        ni.autocomplete = 'off';
+        ni.placeholder = m.name;
+        nl.append(ni);
+        const cl = el('label', '', '2FA Auth Code ');
+        const ci = el('input');
+        ci.inputMode = 'numeric';
+        ci.autocomplete = 'one-time-code';
+        ci.maxLength = 6;
+        ci.placeholder = '123456';
+        cl.append(ci);
+        const go = el('button', '', 'Move to the Bin');
+        go.type = 'submit';
+        const msg = el('span', 'hint');
+        msg.setAttribute('role', 'status');
+        f.append(nl, cl, go, msg);
+        del.addEventListener('click', () => {
+          f.hidden = !f.hidden;
+          del.setAttribute('aria-expanded', String(!f.hidden));
+          if (!f.hidden) ni.focus();
+        });
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (ni.value.trim() !== m.name) {
+            msg.textContent = 'Type the name exactly: ' + m.name + '.';
+            ni.focus();
+            return;
+          }
+          if (!/^[0-9]{6}$/.test(ci.value.trim())) {
+            msg.textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app.';
+            ci.focus();
+            return;
+          }
+          go.disabled = true;
+          msg.textContent = 'Checking for work not on GitHub, then moving it to the Bin.';
+          try {
+            state = await invoke('mission_bin', { id: m.id, name: ni.value.trim(), code: ci.value.trim() });
+            draw();
+            say('wrench', m.name + ' is in the Bin for 30 days. Restore it from there if you change your mind.');
+          } catch (err) {
+            ci.value = '';
+            go.disabled = false;
+            msg.textContent = String(err);
+          }
+        });
+        li.append(back, del, f);
+        ul.append(li);
       });
-      f.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (ni.value.trim() !== m.name) {
-          msg.textContent = 'Type the name exactly: ' + m.name + '.';
-          ni.focus();
-          return;
-        }
-        if (!/^[0-9]{6}$/.test(ci.value.trim())) {
-          msg.textContent = 'Type the 6-digit 2FA Auth Code from your authenticator app.';
-          ci.focus();
-          return;
-        }
-        go.disabled = true;
-        msg.textContent = 'Checking for work not on GitHub, then moving it to the Bin.';
-        try {
-          state = await invoke('mission_bin', { id: m.id, name: ni.value.trim(), code: ci.value.trim() });
-          draw();
-          say('wrench', m.name + ' is in the Bin for 30 days. Restore it from there if you change your mind.');
-        } catch (err) {
-          ci.value = '';
-          go.disabled = false;
-          msg.textContent = String(err);
-        }
-      });
-      li.append(back, del, f);
-      ul.append(li);
-    });
   }
 
   // Draws the Bin: each deleted Mission, the day it goes for good, and Restore.
@@ -622,7 +694,7 @@
   // Keep one next action for the current Mission.
   function nextAction(m) {
     const card = $('mi-next');
-    card.hidden = !!state.legacy;
+    card.hidden = false;
     const steps = m?.startup || [];
     const next = steps.find((s) => !s.done);
     const action = $('mi-next-go');
@@ -630,15 +702,13 @@
     const status = $('mi-next-status');
     status.textContent = '';
     const ready = m?.approved && steps.length && !next;
-    $('mi-next-title').textContent = m
-      ? 'Resume Mission / ' +
-        m.name +
-        ' / ' +
-        steps.filter((s) => s.done).length +
-        ' of ' +
-        steps.length +
-        ' start-up steps'
-      : 'Create your first Mission';
+    $('mi-craft').src = m ? shipOf(m.id) : 'mc/pad.webp';
+    $('mi-label').textContent = m ? 'Resume Mission' : 'Mission Control';
+    $('mi-next-title').textContent = m ? m.name : 'Create your first Mission';
+    $('mi-subtitle').textContent = m?.purpose || '';
+    $('mi-setup-count').textContent = steps.length
+      ? steps.filter((s) => s.done).length + ' of ' + steps.length + ' start-up steps complete'
+      : '';
     $('mi-next-message').textContent = !m
       ? 'Start with an example, an empty project or an existing folder.'
       : next?.why ||
@@ -666,7 +736,13 @@
       ? ['Choose a starting point', 'mi-new-kind']
       : choices[next?.id] || ['View checklist', 'mi-launch-h'];
     action.textContent = ready ? 'View runs' : label;
-    action.onclick = () => (ready ? window.DS.go('runs') : visit(id));
+    action.onclick = () => {
+      if (!m) {
+        window.DS.go('bays');
+        visit(state.legacy ? 'mi-adopt-name' : 'mi-new-kind');
+      } else if (ready) window.DS.go('runs');
+      else visit(id);
+    };
     if (resumeWatch) resumeWatch.disconnect();
     const resume = $('mi-resume');
     resume.hidden = !m;
@@ -678,19 +754,23 @@
         if (state.current !== m.id || action.onclick !== original) return;
         const key = 'ds.resume.' + m.id;
         const rev = r.rev?.slice(0, 10) || '';
-        const facts = [rev ? 'Current revision ' + rev + '.' : 'No committed revision found.'];
+        const facts = [rev ? 'Current revision ' + rev + '.' : 'No clean revision to approve yet.'];
         const pending = (r.detected || r.host || r.configured) && !r.bypass && !r.approved;
         if (pending) facts.push('Local preview needs review.');
         else if (r.approved) facts.push('Local preview approved.');
         else if (r.bypass) facts.push('Preview bypass is on.');
         if (!m.approved && steps.some((s) => s.id === 'approved' && !s.done)) facts.push('Start-up approval pending.');
         if (pending && ready) {
-          action.textContent = 'Review local preview';
+          action.textContent = r.port ? 'Open local preview' : 'Set preview port';
           action.onclick = () => {
             $('mrev-preview').open = true;
+            if (!r.port) $('mrev-links').open = true;
             visit(r.port ? 'mrev-local' : 'mrev-port');
+            if (r.port) window.MissionReview.open(m.id);
           };
-          $('mi-next-message').textContent = 'Check the local interface before approving this revision.';
+          $('mi-next-message').textContent = rev
+            ? 'Open the page in your browser and check this revision.'
+            : 'Preview now. Commit your changes before approval.';
         }
         const record = () => {
           if (!resume.offsetParent || document.hidden || m.id !== state.current) return false;
@@ -1123,6 +1203,11 @@
     say('scan', 'Boarding ' + (name || id) + '.');
     try {
       state = await invoke('mission_pick', { id });
+      try {
+        sessionStorage.setItem('ds.lastView', 'missions');
+      } catch {
+        /* Home remains available. */
+      }
       location.reload();
     } catch (e) {
       say('scan', String(e));
@@ -1169,6 +1254,7 @@
   // Hooks up the picker, the new mission form and the adopt form once the page has loaded.
   function wire() {
     newForm = $('mi-new');
+    newForm.hidden = true;
     window.Solo?.available().then((ok) => {
       $('mi-solo-choice').hidden = !ok;
     });
@@ -1324,7 +1410,7 @@
       if (window.SamStage && window.SamStage.train) window.SamStage.train('m-mtrain');
     });
     document.addEventListener('linetab', (e) => {
-      if (e.detail === 'missions') load();
+      if (e.detail === 'missions' || e.detail === 'bays') load();
     });
     // Set it up can make the first mission itself; the toolbar picker reloads when it does.
     document.addEventListener('missions-changed', load);

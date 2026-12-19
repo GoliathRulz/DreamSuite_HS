@@ -11,10 +11,10 @@ export function bookmark(input) {
     input.code.length > 22
   )
     throw invalid();
-  const match = /^DU1-([1-9]|1[0-9]|101|201|202)-(0|[1-9]|1[0-9]|20)-([0-7])-([01])$/.exec(input.code);
+  const match = /^DU1-([1-9]|1[0-9]|20|101|201|202)-(0|[1-9]|1[0-9]|20)-([0-7])-([01])$/.exec(input.code);
   if (!match || match[0] !== input.code) throw invalid();
   const [course, lesson, step, done] = match.slice(1).map(Number);
-  const limit = course === 18 ? 6 : course === 19 ? 7 : 0;
+  const limit = course === 18 || course === 20 ? 6 : course === 19 ? 7 : 0;
   if (step > limit || (lesson && step) || (lesson && course >= 101) || (done && step !== limit)) throw invalid();
   return [course, lesson, step, !!done];
 }

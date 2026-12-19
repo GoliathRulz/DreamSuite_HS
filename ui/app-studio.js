@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   // What this part reads from the parts before it.
-  const { $, botSum, current, invoke, shared, store } = window.DSApp;
+  const { $, botSum, invoke, shared, store } = window.DSApp;
   // THE ADMIN (Studio 2, step 1): the kit's own Admin for the workspace's project, in a window of its own.
   function admDraw(st) {
     const p = $('adm-state');
@@ -29,6 +29,25 @@
     $('adm-code-box').hidden = !st.setup_code;
     $('adm-code').textContent = st.setup_code || '';
   }
+  // Convert resolved palette values to six plain colors without passing arbitrary style text.
+  function consolePalette() {
+    const style = getComputedStyle(document.body);
+    const context = document.createElement('canvas').getContext('2d');
+    return ['bg', 'panel', 'ink', 'quiet', 'teal', 'edge'].map((key) => {
+      context.fillStyle = '#191340';
+      context.fillStyle = style.getPropertyValue('--' + key).trim();
+      const value = context.fillStyle;
+      if (value.startsWith('#')) return value;
+      return (
+        '#' +
+        value
+          .match(/\d+/g)
+          .slice(0, 3)
+          .map((v) => Number(v).toString(16).padStart(2, '0'))
+          .join('')
+      );
+    });
+  }
   // Reads the Admin Console's state and draws its card.
   async function admRead() {
     try {
@@ -45,13 +64,17 @@
       p.dataset.state = 'busy';
       p.textContent = 'Starting';
       try {
-        await invoke('admin_open');
+        $('adm-open').disabled = true;
+        $('adm-state').textContent = 'Signing in with the Mission owner in your vault…';
+        const info = await invoke('admin_open', { colors: consolePalette() });
+        admDraw(info);
+        if (!info.reason) $('adm-state').textContent = 'Local owner session opened';
       } catch (err) {
         $('adm-err').textContent = String(err);
         $('adm-err').hidden = false;
+      } finally {
+        $('adm-open').disabled = false;
       }
-      admRead();
-      setTimeout(admRead, 1500);
     });
     $('adm-stop').addEventListener('click', async () => {
       try {
@@ -522,10 +545,14 @@
     ptDraw(r);
     ptList();
     if (changed || !quiet) ptPictures(r);
-    if (r.state === 'playing' && current === 'play') ptTimer = setTimeout(() => ptRead(true), 2000);
+    if (r.state === 'playing' && window.DSApp.current === 'play') {
+      clearTimeout(ptTimer);
+      ptTimer = setTimeout(() => ptRead(true), 2000);
+    }
   }
   // Reads the play tester's runs and draws them.
   async function ptRead(quiet) {
+    clearTimeout(ptTimer);
     $('pt-err').hidden = true;
     try {
       pt = await invoke('playtest_view');
@@ -534,11 +561,20 @@
       $('pt-err').hidden = false;
       return;
     }
+    $('pt-context').textContent =
+      (pt.gameCheck
+        ? 'Game-specific test available. '
+        : pt.configured
+          ? 'Standard play test available. '
+          : 'Set up the play tester in this Mission. ') +
+      (pt.deviceChecks ? pt.deviceChecks + ' device checks are available separately under Device review. ' : '') +
+      (pt.found ? pt.runs.length + ' gameplay reports.' : 'No gameplay report yet.');
+    $('pt-command').textContent = pt.gameCheck ? 'npm run playtest:game' : 'npm run playtest';
     $('pt-empty').hidden = pt.found;
     $('pt-list').hidden = !pt.found;
     if (!pt.found) {
       $('pt-run').hidden = true;
-      if (current === 'play') ptTimer = setTimeout(() => ptRead(true), 5000);
+      if (window.DSApp.current === 'play') ptTimer = setTimeout(() => ptRead(true), 5000);
       return;
     }
     for (const [id, key, all] of [
@@ -563,11 +599,22 @@
         ),
       1200,
     );
+    if (window.DSApp.current === 'play') ptTimer = setTimeout(() => ptRead(true), 60000);
     const pick = ptOpen && quiet ? ptOpen : pt.latest || pt.runs[0];
     if (pick) ptShow(pick.game, pick.runId, quiet);
   }
   // Hooks up the play tester's filters and buttons.
   function wirePlay() {
+    $('pt-reload').onclick = () => ptRead(false);
+    $('pt-devices').onclick = () => window.DS.go('devices');
+    $('pt-copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($('pt-command').textContent);
+        $('pt-context').textContent = 'Copied. Run it in your trusted Mission folder.';
+      } catch {
+        $('pt-context').textContent = 'Select the command below and copy it.';
+      }
+    };
     ['pt-game', 'pt-verdict'].forEach((id) =>
       $(id).addEventListener('change', () => {
         ptAt = 0;
@@ -772,6 +819,7 @@
     $('lm-3d').setAttribute('aria-pressed', String(!shared.lmFlat));
     $('lm-flat').setAttribute('aria-pressed', String(shared.lmFlat));
     $('lm-3d-box').hidden = shared.lmFlat;
+    if (lmPick) lmDetail();
     $('lm-flat-box').hidden = !shared.lmFlat;
     $('lm-full').hidden = shared.lmFlat;
     if (shared.lmFlat) {
@@ -821,13 +869,27 @@
     const n = lmPick && lm.nodes.find((x) => x.id === lmPick);
     $('lm-detail').hidden = !n;
     if (!n) return;
+    const box = shared.lmFlat ? $('lm-flat-box') : $('lm-3d-box');
+    if ($('lm-detail').parentElement !== box) box.append($('lm-detail'));
     $('lm-d-title').textContent = n.id;
+    $('lm-action').textContent =
+      n.state === 'running'
+        ? 'In flight · checking now. Results update every two seconds.'
+        : n.state === 'fail'
+          ? 'Failed · open Runs to inspect the failed check.'
+          : n.state === 'pass'
+            ? 'Passed · review its dependencies below.'
+            : n.state === 'kept'
+              ? 'Kept · unchanged work reused the previous result.'
+              : 'Docked · ' + lmSt(n)[1] + '. Check the last result and dependencies.';
     const f = $('lm-d-facts');
     f.replaceChildren();
     [
       ['State', lmSt(n)[1]],
       ['Seconds', n.sec != null ? n.sec : 'not yet'],
-      ['Why it runs', n.why || (n.inRun ? '' : 'not picked this run')],
+      ['Why it runs', n.why || (n.inRun ? 'Selected for this run' : 'not picked this run')],
+      ['Revision', lm.run?.commit?.slice(0, 8) || 'Not reported'],
+      ['Branch', lm.run?.branch || 'Not reported'],
       [
         'Last result here',
         n.last ? n.last.result + ', ' + (n.last.at ? new Date(n.last.at).toLocaleString() : '') : 'none recorded',
@@ -997,7 +1059,7 @@
     $('lm-empty').hidden = lm.found;
     $('lm-on').hidden = !lm.found;
     if (!lm.found) {
-      if (current === 'map') lmTimer = setTimeout(lmRead, 5000);
+      if (window.DSApp.current === 'map') lmTimer = setTimeout(lmRead, 5000);
       return;
     }
     lmTop();
@@ -1017,10 +1079,15 @@
         ),
       1200,
     );
-    if (lm.run && lm.run.state === 'running' && current === 'map') lmTimer = setTimeout(lmRead, 2000);
+    if (window.DSApp.current === 'map') lmTimer = setTimeout(lmRead, lm.run?.state === 'running' ? 2000 : 60000);
   }
   // Hooks up the logic map's filter and refresh.
   function wireMap() {
+    $('lm-close').onclick = () => {
+      lmChoose(null);
+      $('lm-canvas').focus();
+    };
+    $('lm-history').onclick = () => window.DS.go('runs');
     $('lm-only').addEventListener('change', () => {
       lmAt = 0;
       lmDraw();

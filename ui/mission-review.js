@@ -126,37 +126,118 @@
       $('body').focus();
     }
   };
+  let pending = false,
+    generation = 0;
+  // Never let an edited address silently open the previous destination.
+  function edited() {
+    return policy && (Number($('port').value) !== policy.port || $('host').value.trim() !== policy.host);
+  }
+  // Explain each prerequisite before asking for a code.
+  function controls() {
+    const r = policy;
+    const locked = pending || !r || edited();
+    const verified = /^\d{6}$/.test($('code').value);
+    $('local').disabled = !!locked || !r.port;
+    $('live').disabled = !!locked || !r.host;
+    $('save').disabled = pending || !r || !edited();
+    $('approve').disabled = !!locked || !r.rev || !r.seen || r.approved || r.bypass || !verified;
+    $('policy').disabled = !!locked || (!r.bypass && !verified);
+    $('stop').hidden = !r?.running;
+    for (const key of ['host', 'port', 'code', 'stop']) $(key).disabled = pending;
+    if (!r) return;
+    $('state').textContent = r.bypass
+      ? 'Required preview is off. Restore it below to review a revision.'
+      : r.approved
+        ? 'Approved for ' + r.rev.slice(0, 10) + '.'
+        : !r.rev
+          ? 'You can preview now. Commit changes and open the clean revision before approval.'
+          : !r.seen
+            ? 'Open the local preview for ' + r.rev.slice(0, 10) + ' before approval.'
+            : 'Check the page for ' + r.rev.slice(0, 10) + ', then enter your 6-digit code to approve.';
+    $('policy').textContent = r.bypass ? 'Require preview again' : 'Turn off required preview';
+    $('guide').textContent = !r.port
+      ? 'Save a local port below.'
+      : r.staticSite
+        ? 'Use your running server or start a temporary static page on this PC. It stops after 15 idle minutes.'
+        : 'Start your development server on 127.0.0.1:' + r.port + ', then open the preview.';
+    $('local').textContent = r.port ? 'Open localhost:' + r.port : 'Open local preview';
+    $('live').textContent = r.host ? 'Open ' + r.host : 'Open production';
+  }
+  $('code').oninput = controls;
+  $('port').oninput = $('host').oninput = () => {
+    controls();
+    $('status').textContent = edited() ? 'Save your links before opening the new address.' : '';
+  };
+  $('setup').onclick = () => {
+    window.DS.go('setup');
+    requestAnimationFrame(() => {
+      const form = document.getElementById('local');
+      form.tabIndex = -1;
+      form.focus();
+      form.scrollIntoView({ block: 'center' });
+    });
+  };
   // The native side owns the saved addresses, approval and bypass.
   async function review(action) {
-    if (!current) return;
-    const id = current.id;
-    const code = $('code').value;
-    $('code').value = '';
+    if (!current || pending) return;
+    const mission = current,
+      token = generation;
     const status = $('status');
+    if (action === 'local' && edited()) {
+      $('links').open = true;
+      status.textContent = 'Save your preview links first.';
+      $('save').focus();
+      return;
+    }
+    if (action === 'save' && !$('port').reportValidity()) return;
+    const code = ['approve', 'bypass'].includes(action) ? $('code').value : '';
+    $('code').value = '';
+    pending = true;
+    controls();
+    status.textContent =
+      action === 'local' ? 'Checking the local port and opening your browser...' : 'Checking preview settings...';
     try {
       const r = await invoke('mission_review', {
-        request: { mission: id, action, port: Number($('port').value) || null, host: $('host').value, code },
+        request: { mission: mission.id, action, port: Number($('port').value) || null, host: $('host').value, code },
       });
-      if (current?.id !== id) return;
+      if (current?.id !== mission.id || token !== generation) return;
       policy = r;
       $('port').value = r.port || '';
       $('host').value = r.host;
-      $('state').textContent =
-        (r.bypass ? 'Preview bypassed' : r.approved ? 'Preview approved' : 'Preview required for interface projects') +
-        ' · ' +
-        (r.rev ? r.rev.slice(0, 10) : 'Commit changes before approval');
-      $('policy').textContent = r.bypass ? 'Require preview again' : 'Turn off required preview';
-      $('local').disabled = !r.port;
-      $('live').disabled = !r.host;
-      $('local').textContent = r.port ? 'Open localhost:' + r.port : 'Open localhost';
-      $('live').textContent = r.host ? 'Open ' + r.host : 'Open production';
-      status.textContent =
-        action === 'view' ? '' : action === 'local' ? 'Check the page in the browser before approving.' : 'Done.';
+      if (!r.port) $('links').open = true;
+      status.textContent = {
+        view: '',
+        local: 'Opened 127.0.0.1:' + r.port + ' in your browser. Check the page before approval.',
+        stop: 'Temporary preview stopped.',
+        save: 'Links saved. Open the local preview to review this version.',
+        live: 'Opened production in your browser.',
+        approve: 'Local preview approved.',
+        bypass: 'Preview requirement turned off.',
+        require: 'Preview required again.',
+      }[action];
+      if (['approve', 'bypass', 'require', 'save'].includes(action)) document.getElementById('mi-next-check').click();
     } catch (e) {
-      if (current?.id === id) status.textContent = String(e);
+      if (token !== generation) return;
+      status.textContent =
+        action === 'local'
+          ? 'Could not open port ' +
+            $('port').value +
+            '. ' +
+            String(e) +
+            ' Check Local server setup or change the port below.'
+          : String(e);
+      if (action === 'local') {
+        if (policy) policy.seen = false;
+        $('links').open = true;
+      }
+    } finally {
+      if (token === generation) {
+        pending = false;
+        controls();
+      }
     }
   }
-  for (const action of ['save', 'local', 'live', 'approve']) $(action).onclick = () => review(action);
+  for (const action of ['save', 'local', 'live', 'approve', 'stop']) $(action).onclick = () => review(action);
   $('policy').onclick = () => review(policy?.bypass ? 'require' : 'bypass');
   $('rollback').onclick = () => {
     window.DS.go('data');
@@ -171,6 +252,12 @@
     current = m;
     $('project').hidden = !m;
     if (changed) {
+      generation++;
+      pending = false;
+      policy = null;
+      $('status').textContent = '';
+      $('links').open = false;
+      $('preview').open = false;
       $('history').textContent = '';
       items = [];
     }
@@ -195,6 +282,9 @@
       review('view');
     }
     displayMode();
+  };
+  window.MissionReview.open = (id) => {
+    if (current?.id === id) review('local');
   };
   setInterval(refresh, 10000);
 })();

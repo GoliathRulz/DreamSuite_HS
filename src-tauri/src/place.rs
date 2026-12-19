@@ -89,6 +89,8 @@ pub struct Settings {
     #[serde(default)]
     pub managed_memory: Option<(String, String, [u8; 4])>,
     #[serde(default)]
+    pub mission_limit: Option<(String, String, usize)>,
+    #[serde(default)]
     pub memory_request: Option<(String, String, String, [u8; 4])>,
 }
 

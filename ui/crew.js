@@ -37,8 +37,71 @@
     } catch {
       /* stays as it was */
     }
+    showCode(on);
     draw();
     document.dispatchEvent(new CustomEvent('codemode', { detail: on }));
+  }
+  // Reflect one choice across the header and both Mission controls.
+  function showCode(on) {
+    $('advanced-code').checked = $('crew-code').checked = on;
+    $('source-open').hidden = !on;
+    $('advanced-hint').textContent = on
+      ? 'Crew shows commands and job output. Missions includes chat.'
+      : 'Turn on to read local code, view Crew commands and use Mission chat.';
+    if (!on) $('source-reader').close();
+  }
+  // Only display user-picked source as text, forgetting it on close or navigation.
+  function setupReader() {
+    const dlg = $('source-reader'),
+      file = $('source-pick'),
+      box = $('source-lines'),
+      info = $('source-info');
+    let seq = 0;
+    showCode(codeMode());
+    $('advanced-code').onchange = (e) => setCode(e.target.checked);
+    $('source-open').onclick = () => dlg.showModal();
+    $('source-close').onclick = () => {
+      dlg.onclose();
+      dlg.close();
+    };
+    dlg.onclose = () => {
+      seq++;
+      file.value = '';
+      box.textContent = info.textContent = '';
+    };
+    document.addEventListener('linetab', () => dlg.close());
+    $('mission-pick').addEventListener('change', () => dlg.close());
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'ds.codemode') {
+        showCode(codeMode());
+        draw();
+        document.dispatchEvent(new CustomEvent('codemode', { detail: codeMode() }));
+      }
+    });
+    file.onchange = async () => {
+      const id = ++seq,
+        f = file.files[0];
+      box.textContent = info.textContent = '';
+      if (!f) return;
+      if (
+        f.size > 524288 ||
+        !/[.](?:[cm]?js|jsx|tsx?|rs|py|java|cpp|c|h|cs|swift|go|html|css|ino|sql|rb|php|vue|kt|sh|ps1)$/i.test(f.name)
+      ) {
+        info.textContent = 'Choose a supported source file such as .js, .rs or .py under 512 KB.';
+        return;
+      }
+      try {
+        const text = await f.text();
+        if (seq !== id || !dlg.open) return;
+        if (text.includes('\0')) throw Error('binary');
+        const lines = text.split(/\r?\n/);
+        info.textContent = lines.length + ' lines · read only';
+        box.textContent = lines.map((line, i) => String(i + 1).padStart(5) + '  ' + line).join('\n');
+        box.scrollTop = 0;
+      } catch {
+        if (seq === id) info.textContent = 'Unable to read that file as text.';
+      }
+    };
   }
   // The Mission on board, from the toolbar picker.
   function mission() {
@@ -561,6 +624,7 @@
 
   // Connect Crew controls and refresh visible status rows.
   function wire() {
+    setupReader();
     document.addEventListener('ollama-refresh', localStatus);
     $('ag-check-local').onclick = localStatus;
     document.addEventListener('lights-update', (e) => {

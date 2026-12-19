@@ -64,6 +64,7 @@ mod commands {
     pub mod admin_team;
     pub mod agent_links;
     pub mod client_installs;
+    pub mod contract_feed;
     pub mod crypto;
     pub mod data;
     pub mod devices;
@@ -74,6 +75,7 @@ mod commands {
     pub mod mission_bay;
     pub mod mission_care;
     pub mod mission_review;
+    pub mod mission_routes;
     pub mod pq;
     pub mod prototype;
     pub mod releases_runner;
@@ -89,6 +91,7 @@ use commands::access::*;
 use commands::admin_team::*;
 use commands::agent_links::*;
 use commands::client_installs::client_install;
+use commands::contract_feed::{self, contract_send};
 use commands::crypto::*;
 use commands::data::*;
 use commands::devices::*;
@@ -96,6 +99,7 @@ use commands::keys_and_views::*;
 use commands::mission_bay::*;
 use commands::mission_care::*;
 use commands::mission_review::mission_review;
+use commands::mission_routes::{mission_routes, mission_transactions};
 use commands::pq::*;
 use commands::prototype::prototype_action;
 use commands::releases_runner::*;
@@ -951,6 +955,8 @@ pub fn run() {
             mission_repo_set,
             mission_repo_open,
             mission_review,
+            mission_routes,
+            mission_transactions,
             prototype_action,
             mission_repo_new,
             mission_repo_page,
@@ -1104,11 +1110,13 @@ pub fn run() {
             contract_list,
             contract_add,
             contract_act,
+            contract_send,
             rule_note_list,
             rule_note_add,
             rule_note_act,
             comms_view,
             carrier_run,
+            carrier_pulls,
             speech_status,
             speech_install,
             speech_remove,
@@ -1165,16 +1173,18 @@ mod tests {
                 vault: true,
                 ..Default::default()
             };
+            let report: serde_json::Value = serde_json::from_str(&std::env::var("DS_LINK_REPORT").unwrap()).unwrap();
             let r: link::SyncReply = link::call(
                 &c,
                 &mut cfg,
                 &seed,
                 "/api/link/sync",
-                &serde_json::json!({ "info": info }),
+                &serde_json::json!({ "info": info, "s508":{"text":report.to_string(),"manual":{}} }),
             )
             .await
             .unwrap();
             assert!(r.linked);
+            assert_eq!(r.s508_receipt.as_deref(), report["sha256"].as_str());
             // the driver left one AI review ask on dream-street: it arrives cleaned, and an answer that cites its
             // tickets and a suggested story go back in one sync, each answered in `said`
             let asks = link::reviews_clean(&r.reviews);
@@ -1217,24 +1227,13 @@ mod tests {
             );
             assert!(said.reviews.is_empty(), "the answered ask waits no more");
             // the driver asks for a push_branch job and approves it once it sees this device on
-            let mut r: link::SyncReply = link::SyncReply {
-                prototype_status: serde_json::Value::Null,
-                memory: serde_json::Value::Null,
-                expected: String::new(),
-                runner_allowed: false,
-                managed: Some(false),
-                revision: String::new(),
-                stamp: String::new(),
-                current: false,
-                linked: true,
-                jobs: vec![],
-                name: String::new(),
-                brief: None,
-                said: vec![],
-                waiting: None,
-                reviews: vec![],
-            };
+            // A job can arrive with the initial report or review reply. Retain every delivery and check for duplicates.
+            let mut r = r;
+            r.jobs.extend(said.jobs);
             for _ in 0..3 {
+                if !r.jobs.is_empty() {
+                    break;
+                }
                 r = link::call(
                     &c,
                     &mut cfg,
@@ -1244,11 +1243,13 @@ mod tests {
                 )
                 .await
                 .unwrap();
-                if !r.jobs.is_empty() {
-                    break;
-                }
             }
             assert_eq!(r.jobs.len(), 1, "the approved job arrived");
+            let again: link::SyncReply =
+                link::call(&c, &mut cfg, &seed, "/api/link/sync", &serde_json::json!({"info":info}))
+                    .await
+                    .unwrap();
+            assert!(again.jobs.is_empty(), "the same job was delivered again");
             assert_eq!(r.jobs[0].action, "push_branch");
             assert!(link::JOBS.contains(&r.jobs[0].action.as_str()));
             let done = link::Done {

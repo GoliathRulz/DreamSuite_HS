@@ -12,6 +12,7 @@
 // Works with: lib.rs (console_view), engine.rs, kit/console/{book,speed,flow}.mjs, kit/admin/{team,channels}.mjs,
 //   kit/bin/reactor.mjs, kit/amazing3d/desk.mjs, kit/vr/checks.mjs, ui/console.js.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -46,41 +47,13 @@ function config() {
 async function book() {
   const B = await kitMod('console/book.mjs');
   const raw = readJson('.harness-console/console.json');
-  const runs = [];
-  let dropped = 0;
-  for (const r of raw && Array.isArray(raw.runs) ? raw.runs : []) {
-    const c = B.cleanRun(r);
-    if (c.ok)
-      runs.push(Object.assign(c.run, { id: typeof r.id === 'string' ? r.id.slice(0, 40) : r.ref || c.run.started }));
-    else dropped += 1;
-  }
-  // This machine's own log (.harness/runs.jsonl, every precheck writes a line even with no console): the newest
-  // 2,000 lines of at most 8 MB, a run the book already holds counted once, as the Data page reads it.
-  const seen = new Set((raw && Array.isArray(raw.runs) ? raw.runs : []).map((r) => r && r.ref).filter(Boolean));
-  let local = 0;
-  try {
-    const lf = path.join(target, '.harness', 'runs.jsonl');
-    const st = fs.lstatSync(lf);
-    if (st.isFile() && st.size <= 8 * 1024 * 1024) {
-      for (const line of fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean).slice(-2000)) {
-        let r = null;
-        try {
-          r = JSON.parse(line);
-        } catch {
-          dropped += 1;
-          continue;
-        }
-        if (r && r.ref && seen.has(r.ref)) continue;
-        const c = B.cleanRun(r);
-        if (c.ok) {
-          runs.push(Object.assign(c.run, { id: 'local-' + (r.ref || c.run.started) }));
-          local += 1;
-        } else dropped += 1;
-      }
-    }
-  } catch {
-    /* no local log yet */
-  }
+  const { runs, local, dropped } = globalThis.missionRuns(
+    fs,
+    path,
+    target,
+    B.cleanRun,
+    Array.isArray(raw?.runs) ? raw.runs : [],
+  );
   return {
     B,
     found: !!raw || local > 0,
@@ -93,7 +66,10 @@ async function book() {
 
 // Every run, newest first, each with its suites (the last lines only for the failed ones) for the detail drawer.
 async function runsSection() {
-  const { found, runs, dropped, local } = await book();
+  const { B, found, runs, dropped, local } = await book();
+  const active = runs.filter(
+    (r) => r.result === 'running' && Date.parse(r.started) <= now && now - Date.parse(r.started) <= B.STALE_RUNNING_MS,
+  ).length;
   const list = runs
     .slice()
     .sort((a, b) => String(b.started).localeCompare(String(a.started)))
@@ -110,7 +86,8 @@ async function runsSection() {
       subject: r.git.subject || '',
       pr: r.git.pr || null,
       commit: r.git.commit.slice(0, 7),
-      machine: r.where.machine || '',
+      here: r.place === 'local' && r.where.machine === os.hostname().slice(0, 60),
+      machine: r.where.machine || r.github?.runner || '',
       os: r.where.os || '',
       github: r.github ? { run: r.github.run, attempt: r.github.attempt, repo: r.github.repo } : null,
       suites: r.suites.map((s) =>
@@ -122,7 +99,7 @@ async function runsSection() {
         ),
       ),
     }));
-  return { found, total: runs.length, local, dropped, runs: list };
+  return { found, active, total: runs.length, local, dropped, runs: list };
 }
 
 // Every suite over the last 30 days: how often it ran and failed, its usual and slowest time, flaky and let through.

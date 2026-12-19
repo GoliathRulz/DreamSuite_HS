@@ -119,7 +119,7 @@ export async function fromDevice(device, missionName, s) {
       WHERE p.account = $1 AND lower(m.name) = lower($2) AND m.archived IS NULL`,
     [device.account, String(missionName)],
   );
-  if (!m.length) return;
+  if (m.length !== 1) return;
   let r;
   try {
     r = check(s.text);
@@ -146,7 +146,9 @@ export async function fromDevice(device, missionName, s) {
     await log(device.account, 'section 508 report refused', false, 'Report identity conflicts with stored evidence');
     return;
   }
-  for (const t of cleanTicks(s.manual))
+  const ticks = cleanTicks(s.manual);
+  if (ticks.length !== Object.keys(s.manual || {}).length) return;
+  for (const t of ticks)
     await q('INSERT INTO s508_ticks (report, item, by_name, at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [
       id,
       t.n,
@@ -161,6 +163,16 @@ export async function fromDevice(device, missionName, s) {
       [mission, REPORTS_KEPT],
     );
   }
+  // A retry must match the retained report and every manual sign-off.
+  const saved = await q(
+    'SELECT r.id,t.item,t.by_name,t.at FROM s508_reports r LEFT JOIN s508_ticks t ON t.report=r.id WHERE r.id=$1',
+    [id],
+  );
+  if (
+    saved.length &&
+    ticks.every((t) => saved.some((v) => v.item === t.n && v.by_name === t.by && new Date(v.at).toISOString() === t.at))
+  )
+    return r.sha256;
 }
 
 // True when this person sees every Mission's reports.

@@ -2,7 +2,23 @@
 
 The PC Crew uses the Mission Team board for its work and reports. Robot portraits, default AI choices,
 role pins and the optional Ollama models stay on the PC. A Crew shortcut suggests a role only. A person
-still approves each job in the PC app. This release adds no Admin database migration.
+still approves each job in the PC app. The course progress migration adds course 20 to the existing range without changing previous progress.
+
+## Check a linked PC
+
+The local Harness Console opens the selected project. A running console can still require a local owner session.
+For remote access use Web Admin. Pair with a one-use code and PC authentication. Verify connection checks the
+address, HTTPS and server health separately from the device's last successful sync. Recheck after changing the
+address. A confirmed sync alone does not establish that every report was accepted.
+
+Open Section 508 in Admin and match Mission, build, run ID and device to the PC report. Admin returns a receipt
+only for a retained report with matching evidence. A missing acknowledgement leaves the report pending for retry
+after five minutes. Check both versions, membership and Mission name. An archived Mission cannot accept reports.
+Keep the Mission open for sync. Disconnect removes this PC's link. Reconnection requires fresh pairing.
+
+A Runner Pack is local by default. In Devices a manager can share it for eligible members of the assigned
+repository. Use Runs and Runner Directory on the PC to select a running station. Verify its identity on a
+subsequent run. A workflow selection does not prove which computer processed a previous job.
 
 AI activity reports can be paused on each PC in Keys and vault. Resuming sends waiting reports. Connection hours include sleep. An agent refused by the Team board because the app is locked, the vault is closed or the kit differs has a failed attempt. These refusals do not add a dropped connection.
 

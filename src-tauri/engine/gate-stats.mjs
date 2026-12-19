@@ -51,13 +51,8 @@ try {
 } catch {
   cfg = {};
 }
-const runs = [];
-let dropped = 0;
-for (const r of raw) {
-  const c = cleanRun(r);
-  if (c.ok) runs.push(c.run);
-  else dropped++;
-}
+const { runs, dropped } = globalThis.missionRuns(fs, path, target, cleanRun, raw);
+found ||= runs.length > 0;
 const now = Date.now();
 const s = stats(runs, now);
 const median = (xs) => {

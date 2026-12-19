@@ -12,17 +12,7 @@ pub(crate) static RUNNER_CHILD: std::sync::Mutex<Option<std::process::Child>> = 
 /// One runner setup at a time.
 pub(crate) static RUNNER_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether the keep-awake child is still running.
-pub(crate) fn runner_running() -> bool {
-    RUNNER_CHILD
-        .lock()
-        .ok()
-        .map(|mut g| match g.as_mut() {
-            Some(c) => matches!(c.try_wait(), Ok(None)),
-            None => false,
-        })
-        .unwrap_or(false)
-}
+pub(crate) use super::remote_runner::runner_running;
 
 /// The Mission on board's github.com repository, from its origin remote.
 pub(crate) fn runner_repo(app: &tauri::AppHandle) -> Result<(String, String), String> {
@@ -691,6 +681,13 @@ pub(crate) async fn runner_setup(
         return Err("the runner is already being set up".into());
     }
     let r = runner_setup_steps(&app).await;
+    key_log(
+        &app,
+        "PC",
+        "runner_setup",
+        if r.is_ok() { "completed" } else { "failed" },
+        "",
+    );
     RUNNER_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
     match &r {
         Ok(m) => health_note(&app, "runner", m),
@@ -863,6 +860,7 @@ pub(crate) async fn runner_start(app: tauri::AppHandle, lk: tauri::State<'_, Loc
     runner_keep(&app)?;
     commands::remote_runner::remember(&app, &o, &r);
     runner_remember(&app, true);
+    key_log(&app, "PC", "runner_start", "requested", "");
     Ok(())
 }
 
@@ -958,6 +956,7 @@ pub(crate) async fn autostart_resume(app: tauri::AppHandle) {
 #[tauri::command]
 pub(crate) async fn runner_stop(app: tauri::AppHandle) -> Result<(), String> {
     runner_remember(&app, false);
+    key_log(&app, "PC", "runner_stop", "requested", "");
     if let Ok(mut g) = RUNNER_CHILD.lock() {
         if let Some(mut c) = g.take() {
             let _ = c.kill();

@@ -72,10 +72,14 @@ pub(crate) async fn admin_open(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
     a: tauri::State<'_, AdminState>,
+    colors: Option<Vec<String>>,
 ) -> Result<AdminInfo, String> {
     unlocked(&lk)?;
+    if !vault_lock(&app.state::<VaultState>())?.status().open {
+        return Err("Unlock the key vault first. DreamSuite uses the local Mission owner saved there.".into());
+    }
     let port = admin_ensure(&app, a.inner()).await?;
-    admin_window(app, port).await
+    admin_window(app, port, colors).await
 }
 
 /// Makes the project's Admin owner now (setup wizard): the app unlocked and the vault open; starts the Admin when it
@@ -581,11 +585,12 @@ pub(crate) async fn crew_run(
     let board = tauri::async_runtime::spawn_blocking(move || with_owner(&app2, |port, _, t| admin::team_get(port, t)))
         .await
         .map_err(|e| format!("the board read stopped: {e}"))??;
-    let it = board["open"]
+    let mut it = board["open"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["id"].as_str() == Some(item.as_str())))
         .cloned()
         .ok_or("that item is not open on the Team board")?;
+    contract_feed::expand(&app, &dir, &mut it, contract_feed::party(&agent), Some(r.id))?;
     let title: String = it["title"].as_str().unwrap_or("").chars().take(80).collect();
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let live = crew::Live {
@@ -1185,13 +1190,19 @@ pub(crate) fn key_board(app: &tauri::AppHandle, agent: &str, op: &str, scope: &s
         };
         match op {
             "inbox" => {
-                let (st, b) = admin::team_as_agent(port, &key, "/api/team", None)?;
+                let (st, mut b) = admin::team_as_agent(port, &key, "/api/team", None)?;
                 if st != 200 {
                     return Err(format!("the Admin did not show the board ({st})"));
                 }
+                contract_feed::inbox(app, &mut b, &party)?;
                 Ok(inbox_text(&b, &party))
             }
             "reply" => {
+                let (status, board) = admin::team_as_agent(port, &key, "/api/team", None)?;
+                if status != 200 {
+                    return Err("Refresh the Team inbox before replying.".into());
+                }
+                contract_feed::check_reply(app, &board, &party, &parsed["id"])?;
                 let mut r = serde_json::json!({ "words": parsed["words"] });
                 if let Some(s) = parsed["status"].as_str().filter(|s| !s.is_empty()) {
                     r["status"] = serde_json::json!(s);
@@ -1328,8 +1339,31 @@ pub(crate) async fn admin_ensure(app: &tauri::AppHandle, a: &AdminState) -> Resu
     Ok(port)
 }
 
+/// Apply only six verified colors to the local console. Neither scripts nor URLs cross from the page.
+fn console_theme(colors: Option<Vec<String>>) -> String {
+    let palette = colors
+        .filter(|v| {
+            v.len() == 6
+                && v.iter()
+                    .all(|s| s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+        .unwrap_or_else(|| {
+            ["#0e0a2e", "#191340", "#f3efff", "#c9c2ea", "#8ff0e4", "#8176b7"]
+                .map(String::from)
+                .to_vec()
+        });
+    let values = serde_json::to_string(&palette).unwrap_or_default();
+    format!(
+        r#"document.addEventListener('DOMContentLoaded',()=>{{const colors={values};['ink','panel','text','muted','signal','line'].forEach((name,i)=>document.documentElement.style.setProperty('--'+name,colors[i]));}},{{once:true}});"#
+    )
+}
+
 /// Opens the Admin window on its port, signed in by the app's owner where the vault holds one.
-pub(crate) async fn admin_window(app: tauri::AppHandle, port: u16) -> Result<AdminInfo, String> {
+pub(crate) async fn admin_window(
+    app: tauri::AppHandle,
+    port: u16,
+    colors: Option<Vec<String>>,
+) -> Result<AdminInfo, String> {
     let url = format!("http://127.0.0.1:{port}/");
     if let Some(w) = app.get_webview_window("admin") {
         let _ = w.close();
@@ -1339,15 +1373,20 @@ pub(crate) async fn admin_window(app: tauri::AppHandle, port: u16) -> Result<Adm
     let a2 = app.clone();
     let token = tauri::async_runtime::spawn_blocking(move || admin_owner_auto(&a2, port))
         .await
-        .map_err(|e| format!("the Admin sign-in stopped: {e}"))?;
+        .map_err(|e| format!("the Admin sign-in stopped: {e}"))??;
+    unlocked(&app.state::<LockState>())?;
+    if !vault_lock(&app.state::<VaultState>())?.status().open {
+        return Err("Unlock the key vault to open local Admin.".into());
+    }
     let target: tauri::Url = url.parse().map_err(|e| format!("bad Admin address: {e}"))?;
-    let first = if token.as_ref().map(|t| t.is_some()).unwrap_or(false) {
+    let first = if token.is_some() {
         tauri::WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?)
     } else {
         tauri::WebviewUrl::External(target.clone())
     };
     let w = tauri::WebviewWindowBuilder::new(&app, "admin", first)
-        .title("DreamSuite Admin")
+        .title("DreamSuite · Local Mission Admin")
+        .initialization_script(console_theme(colors))
         .inner_size(1280.0, 860.0)
         .on_navigation(move |u| {
             u.as_str() == "about:blank"
@@ -1355,21 +1394,26 @@ pub(crate) async fn admin_window(app: tauri::AppHandle, port: u16) -> Result<Adm
         })
         .build()
         .map_err(|e| format!("could not open the Admin window: {e}"))?;
-    if let Ok(Some(t)) = &token {
+    if let Some(t) = &token {
         let c = tauri::webview::Cookie::build(("hc_session", t.clone()))
             .domain("127.0.0.1")
             .path("/")
             .http_only(true)
             .same_site(tauri::webview::cookie::SameSite::Strict)
             .build();
-        let _ = w.set_cookie(c);
+        if w.set_cookie(c).is_err()
+            || !w.cookies_for_url(target.clone()).is_ok_and(|jar| {
+                jar.iter()
+                    .any(|entry| entry.name() == "hc_session" && entry.value() == t)
+            })
+        {
+            let _ = w.close();
+            return Err("The local Admin window could not receive the signed session. Close it and try Open the Admin again. Do not enter your web password.".into());
+        }
         w.navigate(target)
             .map_err(|e| format!("could not open the Admin: {e}"))?;
     }
-    let reason = match token {
-        Err(e) => Some(format!("Opened without signing in for you: {e}")),
-        _ => None,
-    };
+    let reason=token.is_none().then(||"This Mission already has a local owner outside this vault. Use that owner's sign-in in the local window. Web Admin credentials are separate.".to_string());
     Ok(AdminInfo {
         running: true,
         ready: true,
@@ -1420,8 +1464,7 @@ pub(crate) fn admin_owner_auto(app: &tauri::AppHandle, port: u16) -> Result<Opti
         owner = Some(made);
     }
     let Some(mut o) = owner else { return Ok(None) };
-    let (token, step) = admin::sign_in(port, &o)?;
-    o.last = step;
+    let token = admin::owner_session(port, &mut o)?;
     app.state::<VaultState>()
         .lock()
         .map_err(|_| "the vault is busy".to_string())?

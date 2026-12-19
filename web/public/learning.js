@@ -24,6 +24,7 @@
     'A Mission from your phone',
     'Solo Local Only',
     'Choosing a programming language',
+    'DreamSuite Admin and the Harness Console',
   ];
   const badges = {
     orbit: 'Orbit Scout',

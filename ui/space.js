@@ -335,6 +335,41 @@ function shipModel(dot, color) {
   return g;
 }
 
+// Orbital relay with docking lights, pressurized hub, solar panels and a service shuttle.
+function relay(dot) {
+  const hub = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xc6d9ff, metalness: 0.48, roughness: 0.35 });
+  const light = new THREE.MeshBasicMaterial({ color: 0x71faff });
+  const panel = new THREE.MeshStandardMaterial({ color: 0x384799, emissive: 0x17154a });
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.058, 8, 48), metal);
+  wheel.rotation.x = 1.18;
+  hub.add(wheel);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.012, 6, 48), light);
+  halo.rotation.x = 1.18;
+  halo.position.y = 0.045;
+  hub.add(halo);
+  hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.135, 0.44, 12), metal));
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.032, 0.25), panel);
+    wing.position.x = 0.57 * side;
+    hub.add(wing);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.038, 0.036), metal);
+    beam.position.x = 0.37 * side;
+    hub.add(beam);
+    for (const offset of [-0.13, 0, 0.13]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.04, 0.258), light);
+      strip.position.x = wing.position.x + offset;
+      hub.add(strip);
+    }
+  }
+  const dock = shipModel(dot, 0xffd795);
+  dock.scale.setScalar(1.45);
+  dock.position.set(0.23, 0.19, 0.27);
+  hub.add(dock);
+  hub.userData.dock = dock;
+  return hub;
+}
+
 // Frees a three.js object's geometry, materials and textures.
 function disposeTree(o) {
   o.traverse((c) => {
@@ -570,6 +605,8 @@ export async function cosmos(
     ring = null;
   const sys = new THREE.Group();
   world.add(sys);
+  const station = relay(dot);
+  world.add(station);
   const ringGeo = new THREE.TorusGeometry(1, 0.02, 8, 80);
 
   // Rebuilds the planets, lanes and ships for new nodes and links.
@@ -675,13 +712,29 @@ export async function cosmos(
       );
       sys.add(line);
       lanes.push({ line, from: l.from, to: l.to, feed });
-      const n = feed ? 2 : ships.length < 40 ? 1 : 0;
+      const n = feed && planets.get(l.to).userData.state === 'running' ? 1 : 0;
       for (let k = 0; k < n && ships.length < 80; k++) {
         const s = shipModel(dot, feed ? 0x6fb6ff : 0xb59cff);
         s.scale.setScalar(feed ? 1 : 0.8);
         sys.add(s);
         ships.push({ s, curve, t: rand(), v: (feed ? 0.0022 : 0.0011) * (0.7 + rand() * 0.6) });
       }
+    }
+    for (const planet of planets.values()) {
+      if (planet.userData.state !== 'running' || ships.length >= 80) continue;
+      const radius = planet.userData.size;
+      const point = (x, y, z) => planet.position.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(radius));
+      const curve = new THREE.CatmullRomCurve3([
+        point(-1.3, 0.2, 0),
+        point(-0.4, 0.7, 1.5),
+        point(1.25, 1, 1.1),
+        point(1.65, 0.94, -0.55),
+      ]);
+      const s = shipModel(dot, 0x89fff7);
+      s.scale.setScalar(1.6 * radius);
+      s.position.copy(curve.getPointAt(0.55));
+      sys.add(s);
+      ships.push({ s, curve, t: 0.55, v: 0.003 });
     }
     select(pickId, true);
   }
@@ -706,6 +759,7 @@ export async function cosmos(
       ring.material.dispose();
       ring = null;
     }
+    station.visible = !!pickId;
     if (!pickId) {
       if (!quiet) {
         aim.set(0, 0, 0);
@@ -714,6 +768,9 @@ export async function cosmos(
       return;
     }
     const p = planets.get(pickId);
+    station.position.copy(p.position).add(new THREE.Vector3(1.65, 0.94, -0.55).multiplyScalar(p.userData.size));
+    station.scale.setScalar(p.userData.size * 0.88);
+    station.userData.dock.visible = p.userData.state !== 'running';
     ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
     ring.scale.setScalar(p.userData.size * 2.3);
     p.add(ring);
@@ -919,6 +976,7 @@ export async function cosmos(
         }
         if (u.stateRing) u.stateRing.rotation.z += u.state === 'running' ? 0.03 : 0.004;
       }
+      if (station.visible) station.rotation.y += 0.004;
       for (const sh of ships) {
         sh.t += sh.v;
         if (sh.t > 1) sh.t -= 1;
@@ -1020,6 +1078,7 @@ export async function cosmos(
   canvas.addEventListener('dblclick', dbl);
   canvas.addEventListener('keydown', key);
 
+  let signature = JSON.stringify([nodes, links]);
   build(nodes, links);
   // fit the whole system in view once (the wheel changes it after)
   let far = 4;
@@ -1033,6 +1092,9 @@ export async function cosmos(
 
   return {
     update(ns, ls) {
+      const next = JSON.stringify([ns, ls]);
+      if (next === signature) return;
+      signature = next;
       build(ns, ls);
     },
     select(id) {

@@ -89,6 +89,140 @@
     document.title = (needs.total ? '(' + needs.total + ') ' : '') + document.title.replace(/^\(\d+\) /, '');
   }
 
+  // Read the PC board again without destroying drafts or moving keyboard focus.
+  let sequence = 0;
+  // Ignore late reports after a Mission switch.
+  async function refreshReports() {
+    const id = mission;
+    const ticket = ++sequence;
+    if (!id || tab !== 'contracts') return;
+    let snapshot;
+    try {
+      snapshot = await invoke('comms_view', { id });
+    } catch {
+      snapshot = null;
+    }
+    if (ticket !== sequence || id !== current() || tab !== 'contracts') return;
+    board = snapshot;
+    drawAsks();
+    document.querySelectorAll('.ct-reports').forEach(renderReports);
+  }
+
+  // The board owns replies. No second writable copy of the contract or the progress log.
+  function renderReports(box) {
+    const rows = (board?.items || []).filter(
+      (i) => i.from === 'You' && i.title.startsWith('Contract ' + box.dataset.id + ' · '),
+    );
+    const content = rows.map((row) => [row.title, row.to, row.status, row.history]);
+    const signature = JSON.stringify(content);
+    if (box.dataset.version === signature) return;
+    box.dataset.version = signature;
+    box.replaceChildren(
+      ...rows.map((row) => {
+        const report = el('div', 'ct__hist');
+        report.append(el('strong', '', row.title.split(' · ')[1] + ' · ' + row.to + ' · ' + row.status));
+        for (const line of row.history || []) report.append(el('p', 'hint', line.who + ' · ' + line.what));
+        return report;
+      }),
+    );
+  }
+
+  // Show the effective worker before authorizing a single agreed revision.
+  function handoff(c) {
+    const id = mission;
+    const section = el('div');
+    const reports = el('div', 'ct-reports');
+    reports.dataset.id = c.id;
+    reports.setAttribute('aria-live', 'polite');
+    section.append(reports);
+    renderReports(reports);
+    if (c.status !== 'agreed') return section;
+    const open = el('button', 'ghost ct-send-open', 'Send to crew');
+    open.type = 'button';
+    const panel = el('div', 'form ct__act');
+    const msg = el('p', 'hint');
+    msg.setAttribute('role', 'status');
+    section.append(open, panel, msg);
+    panel.hidden = true;
+    open.onclick = async () => {
+      if (!panel.hidden) {
+        panel.hidden = true;
+        panel.replaceChildren();
+        open.textContent = 'Send to crew';
+        return;
+      }
+      open.disabled = true;
+      msg.textContent = 'Checking the assigned crew…';
+      try {
+        const crew = await invoke('crew_view', { id });
+        if (id !== current()) return;
+        const roles = crew.roles.filter((r) => r.agent && !r.blocked);
+        if (!roles.length) throw new Error('Choose a worker on the Crew tab first.');
+        const select = el('select', 'ct-worker');
+        const roleLabel = el('label', '', 'Role and AI');
+        roleLabel.append(select);
+        select.add(new Option('Choose a role', ''));
+        for (const r of roles) {
+          const worker = crew.agents.find((a) => a.id === r.agent);
+          select.add(new Option(r.title + ' · ' + (worker?.title || r.agent) + (r.auto ? ' (auto)' : ''), r.id));
+        }
+        const code = el('input', 'ct-send-code');
+        code.inputMode = 'numeric';
+        code.maxLength = 6;
+        code.autocomplete = 'one-time-code';
+        const label = el('label', '', '2FA Auth Code');
+        label.append(code);
+        const send = el('button', 'go ct-send-now', 'Send assignment');
+        send.type = 'button';
+        const note = el(
+          'p',
+          'hint',
+          'Share these requirements and checks with the selected AI. Keep secrets out of contracts. Your decision history stays private. You still approve completion.',
+        );
+        panel.replaceChildren(note, roleLabel, label, send);
+        panel.hidden = false;
+        open.textContent = 'Cancel assignment';
+        msg.textContent = '';
+        select.focus();
+        send.onclick = async () => {
+          const pick = roles.find((r) => r.id === select.value);
+          if (!pick || id !== current()) {
+            msg.textContent = 'Check the Mission and select a role.';
+            return;
+          }
+          send.disabled = open.disabled = true;
+          msg.textContent = 'Opening the local Team board and confirming delivery. This can take a minute.';
+          try {
+            const pending = invoke('contract_send', {
+              request: { id, contract: c, role: pick.id, agent: pick.agent },
+              code: code.value,
+            });
+            code.value = '';
+            const receipt = await pending;
+            panel.hidden = true;
+            panel.replaceChildren();
+            open.textContent = 'Send to crew';
+            msg.textContent =
+              'Queued ' +
+              receipt +
+              '. Ask your connected AI to check_messages and reply_message, or use Run with the crew on the Team board.';
+            await refreshReports();
+          } catch (e) {
+            msg.textContent = String(e);
+          } finally {
+            send.disabled = open.disabled = false;
+            code.value = '';
+          }
+        };
+      } catch (e) {
+        msg.textContent = String(e);
+      } finally {
+        open.disabled = false;
+      }
+    };
+    return section;
+  }
+
   // Loads the contracts of the mission on board and draws them.
   async function loadContracts() {
     mission = current();
@@ -101,18 +235,17 @@
       return;
     }
     try {
-      contracts = await invoke('contract_list', { id: mission });
+      const id = mission;
+      const list = await invoke('contract_list', { id });
+      if (id !== current() || id !== mission) return;
+      contracts = list;
     } catch (e) {
       contracts = [];
       $('ct-msg').textContent = String(e);
     }
+    board = null;
     drawContracts();
-    try {
-      board = await invoke('comms_view', { id: mission });
-    } catch {
-      board = null;
-    }
-    drawAsks();
+    await refreshReports();
   }
 
   // Draws the contract list for the chosen states, newest first, one page at a time.
@@ -123,7 +256,11 @@
       b.replaceChildren(document.createTextNode(STATE_SAYS[b.dataset.ct]), el('span', '', String(n)));
     });
     const open = contracts.filter((c) => c.status === 'needs-you').length;
-    $('ct-n').textContent = open ? open + ' need' + (open === 1 ? 's' : '') + ' you' : 'Nothing waiting';
+    $('ct-n').textContent =
+      open === 1 ? 'One decision needs you' : open ? open + ' decisions need you' : 'No decisions waiting';
+    $('ct-summary').textContent = open
+      ? 'Review the request and the checks your crew will run once you decide.'
+      : 'A contract records a decision the crew needs from you and how it will check the result.';
     const list = contracts
       .filter((c) => ctShow.has(c.status))
       .slice()
@@ -173,7 +310,7 @@
           hl.append(el('li', '', when(h.at) + ': ' + h.what + (h.words ? ', "' + h.words + '"' : ''))),
         );
         hist.append(hl);
-        li.append(head, dl, actForm(c), hist);
+        li.append(head, dl, handoff(c), actForm(c), hist);
         return li;
       }),
     );
@@ -224,7 +361,9 @@
             words: words.value,
             code: code.value,
           });
-          $('ct-msg').textContent = label + ': saved.';
+          if (to === 'agreed') ctShow.add('agreed');
+          $('ct-msg').textContent =
+            to === 'agreed' ? 'Agreed. Choose Send to crew to assign the work.' : label + ': saved.';
           drawContracts();
           flags();
           bot(
@@ -401,6 +540,7 @@
     try {
       contracts = await invoke('contract_add', { id: mission, draft, code: $('ct-code').value });
       $('ct-new').reset();
+      $('ct-new-open').hidden = false;
       $('ct-new').hidden = true;
       $('ct-msg').textContent = 'Contract saved. It waits for your answer under Needs you.';
       ctShow.add('needs-you');
@@ -421,6 +561,11 @@
       }),
     );
     if (!$('mi-p-contracts')) return;
+    window.__TAURI__?.event?.listen?.('team-changed', refreshReports);
+    setInterval(() => {
+      if (!document.hidden && !$('mi-p-contracts').hidden && $('mi-p-contracts').getClientRects().length)
+        refreshReports();
+    }, 15000);
     const tabs = [...document.querySelectorAll('.mi-tabs [role="tab"]')];
     tabs.forEach((b, i) => {
       b.addEventListener('click', () => setTab(b.dataset.tab));
@@ -442,10 +587,17 @@
     );
     $('ct-new-open').addEventListener('click', () => {
       $('ct-new').hidden = false;
+      $('ct-new-open').hidden = true;
+      $('ct-n').textContent = 'New contract';
+      $('ct-summary').textContent = 'Describe one decision so your crew knows when it can proceed.';
       $('ct-title').focus();
     });
     $('ct-new-cancel').addEventListener('click', () => {
       $('ct-new').hidden = true;
+      $('ct-code').value = '';
+      $('ct-new-open').hidden = false;
+      drawContracts();
+      $('ct-new-open').focus();
     });
     $('ct-new').addEventListener('submit', addContract);
     $('cb-admin').addEventListener('click', openAdmin);

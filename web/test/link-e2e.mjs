@@ -96,6 +96,19 @@ try {
   const t2 = await inv('web_ticket_file', { mission: ds, title: 'Sign in freezes on tablet' });
   await inv('web_review_ask', { mission: ds, kind: 'brief', tickets: [t1.id, t2.id], title: 'Freezes' });
   const pc = await inv('web_pair_make', { code: totp(en.secret, 0) });
+  const report = {
+    runId: '20261216100001-abc121',
+    verdict: 'pass',
+    name: 'dream-street',
+    build: 'b42',
+    started: '2026-12-16T10:01:00Z',
+    screens: ['start'],
+    sizes: ['desktop', 'phone'],
+    optional: [],
+    helpful: [],
+    findings: [],
+  };
+  report.sha256 = (await import('../server/lib/s508.mjs')).hashOf(report);
   const rust = spawn(
     'cargo',
     [
@@ -110,7 +123,10 @@ try {
       '--ignored',
       '--nocapture',
     ],
-    { env: { ...process.env, DS_LINK_ORIGIN: origin, DS_LINK_CODE: pc.code }, stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      env: { ...process.env, DS_LINK_ORIGIN: origin, DS_LINK_REPORT: JSON.stringify(report), DS_LINK_CODE: pc.code },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
   );
   let out = '';
   rust.stdout.on('data', (d) => {
@@ -140,6 +156,26 @@ try {
   assert.match(audit, /device job done/);
   assert.match(audit, /ai review answered/);
   assert.match(audit, /story suggested by agent/);
+  const saved = (await inv('web_s508_list')).reports.find((item) => item.runId === report.runId);
+  assert.equal(saved.missionName, 'dream-street');
+  assert.equal(saved.verdict, 'pass');
+  // Follow this same signed device report into the authenticated Admin table and details.
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext();
+    const at = cookie.indexOf('=');
+    await context.addCookies([{ name: cookie.slice(0, at), value: cookie.slice(at + 1), url: origin }]);
+    const page = await context.newPage();
+    await page.goto(origin + '/web/s508.html');
+    const row = page.locator('#s5-rows tr').filter({ hasText: report.runId });
+    await row.waitFor({ timeout: 10000 });
+    assert.match(await row.innerText(), /b42/);
+    await row.getByRole('button').press('Enter');
+    await page.locator('#s5-r-t').filter({ hasText: 'dream-street, build b42' }).waitFor({ timeout: 10000 });
+  } finally {
+    await browser.close();
+  }
   const rv = await inv('web_review', { mission: ds });
   assert.equal(rv.asks[0].state, 'answered');
   assert.equal(rv.asks[0].device, 'Tower');
