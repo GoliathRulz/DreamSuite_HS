@@ -2013,6 +2013,10 @@ Samantha shows it in her chat, says its name, then reads what that area of secur
 
 ## 11b. Section 508: checking your Mission
 
+![The Section 508 screen with its gate switch](../ui/help/img/s508.webp)
+
+AccessMaster is a separate web accessibility lab. Open Section 508 and expand AccessMaster. Copy the address into your browser. Try the sample or download the local client. Keep reports private and confirm suggested fixes by hand. Your Mission gate still runs separately.
+
 Section 508 is the US rule that federal technology must be usable by people with disabilities; it points at WCAG 2.0
 Level A and AA. DreamSuite checks a Mission against it with the Harness Kit's Section 508 gate. It says tested
 against, never certified: no tool can certify Section 508.

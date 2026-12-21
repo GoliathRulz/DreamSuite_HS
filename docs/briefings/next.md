@@ -1,23 +1,21 @@
 ---
 version: next
-date: 2026-12-19
-codename: Test Flight
-base: 7a25553b9e450e72dd73ea72e2fe0d577872f3f7
+date: 2026-12-21
+codename: Clear Signal
+base: 33af4bdc3092fb82887a8959fc58c9a96b6222af
 ---
 ## Summary
-Review private builds, share verified crew lessons and protect remote work.
+Review accessibility on demand and keep Mission edits in sync.
 
 ## What's new
-- Assign Pulse and Ledger to review resource use, data integrity and sync.
-- Give Chroma a separate Amazing3D editing order. Screen private production assets for enterprise reuse.
-- Secure a lost phone from Admin, replace an authenticator and renew an inactive computer with fresh 2FA.
-- Ask Security and Enterprise Architecture to review optional team restrictions and inactive device deadlines.
-- Check which guidance reached each computer and assign security and accessibility reviewers.
-- Opt in to phone alerts. Review work in Admin and use Test Lab for private acceptance testing.
-- Practice private asset decisions and safe recovery in University course 22.
+- Find the AccessMaster web audit workbook from Section 508.
+- Review a local report, compare earlier results and prepare a request for a coding agent.
 
 ## Changes to earlier features
-- Confirm the paired computer and review the evidence before acting on a phone alert.
+- The Windows updater requires a second signature before installing.
+- Admin protects concurrent edits to briefs and keeps the draft available after a conflict.
+- Role switches, help tickets and guidance fit smaller screens.
+- Admins need membership to edit Mission work. Client reports focus on progress.
 
 ## How it was validated
 - Pending the next release.
@@ -26,4 +24,4 @@ Review private builds, share verified crew lessons and protect remote work.
 - Pending the next release.
 
 ## Known issues
-- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only.
+- Accessibility decisions require human review. Microsoft publisher signing is pending.
