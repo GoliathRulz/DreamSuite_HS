@@ -423,6 +423,11 @@
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('ai'));
   S.who.then((me) => {
     if (!me) return;
+    if (!S.can(me, 'ai_view')) {
+      for (const panel of document.querySelectorAll('main .panel')) panel.hidden = true;
+      S.err('Your role does not allow this page.');
+      return;
+    }
     $('access-refresh').addEventListener('click', load);
     $('access-pc').addEventListener('change', () => {
       if (last) {

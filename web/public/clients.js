@@ -202,6 +202,12 @@
   S.who
     .then(async (me) => {
       if (!me) return;
+      if (!S.can(me, 'clients_manage')) {
+        for (const panel of document.querySelectorAll('main .panel')) panel.hidden = true;
+        S.err('Your role does not allow this page.');
+        return;
+      }
+      $('c-sw-p').hidden = false;
       $('c-sw').addEventListener('click', () => change('web_clients_switch', { on: !(view && view.on) }));
       try {
         draw(await S.invoke('web_clients'));

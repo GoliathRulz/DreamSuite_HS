@@ -544,7 +544,9 @@
       }
       card.remove();
     });
-    document.body.append(card);
+    const banner = document.querySelector('main .banner');
+    if (banner) banner.after(card);
+    else (document.querySelector('main') || document.body).prepend(card);
   }
   // Samantha talks to me (ui/narrate.js): on Alerts and where I am she names the page, on Guide me she adds its first
   // walk line.

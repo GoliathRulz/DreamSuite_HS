@@ -3,6 +3,18 @@
    notices, the Crew Honors board and badges, and the AI review's groups and asks. Every size is 13px or more;
    phone first. Flow: loaded by desk.html and flight.html after admin.css.
    Works with: web/public/desk.js, desk-crew.js, flight.js. */
+#d-body > *,
+#f-file,
+#f-file > *,
+#f-file input,
+#f-file select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#f-file {
+  grid-template-columns: minmax(0, 1fr);
+}
 .filters {
   display: flex;
   flex-wrap: wrap;

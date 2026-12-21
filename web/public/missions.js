@@ -60,6 +60,12 @@
       const h = el('h3', null, m.name + (m.archived ? ' (archived)' : ''));
       h.id = 'm-' + m.id;
       card.append(h);
+      if (v.summary) {
+        const progress = el('a', null, 'View Mission progress');
+        progress.href = '/web/report.html#r-' + encodeURIComponent(m.id);
+        card.append(progress);
+        return card;
+      }
       const links = el('p');
       const bl = el('a', null, 'Brief');
       bl.href = '/web/brief.html?m=' + encodeURIComponent(m.id);

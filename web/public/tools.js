@@ -113,5 +113,9 @@
   $('tool-refresh').onclick = () => refresh();
   $('tool-queue').onclick = () => refresh('queue');
   $('tool-cancel').onclick = () => refresh('cancel');
-  S.who.then(() => refresh()).catch(S.err);
+  S.who
+    .then((me) => {
+      if (['owner', 'admin'].includes(me?.role) && S.can(me, 'devices_all')) return refresh();
+    })
+    .catch(S.err);
 })();

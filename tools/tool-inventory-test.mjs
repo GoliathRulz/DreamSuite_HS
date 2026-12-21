@@ -46,7 +46,8 @@ try {
               },
             ],
           }),
-          who: Promise.resolve(),
+          who: Promise.resolve({ role: 'admin' }),
+          can: (_, perm) => perm === 'devices_all',
           el: (tag, c, t) => {
             const a = document.createElement(tag);
             a.className = c || '';

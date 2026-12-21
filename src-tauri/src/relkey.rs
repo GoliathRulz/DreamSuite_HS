@@ -8,8 +8,8 @@
 /// The first line of every signed text, so a release signature can never be taken for any other DreamSuite signature.
 pub const SIGN_LABEL: &str = "dreamsuite-release-mldsa65/1";
 
-/// The publisher's release public key (made 2026-12-16 checked; SHA-256 of its DER begins 1e17e09ba1a62816). Shipping
-/// it comes one release before the updater requires the second signature, so every installed app already holds it.
+/// The publisher's release public key (made 2026-12-16 checked; SHA-256 of its DER begins 1e17e09ba1a62816).
+/// This pin is independent of the update feed. Earlier builds shipped it without enforcing the second signature.
 pub const RELEASE_PUBLIC_PEM: &str = include_str!("../keys/release-mldsa65.pub.pem");
 
 /// The DER header of an ML-DSA-65 public key (SubjectPublicKeyInfo, OID 2.16.840.1.101.3.4.3.18) before its 1,952
@@ -51,6 +51,24 @@ pub fn verify(public: &str, name: &str, bytes: &[u8], sig: &str) -> bool {
     crate::link::pq_verify(public, &signed_text(name, &h), sig)
 }
 
+/// Bind the claimed Windows version to the publisher's signed installer name and downloaded bytes.
+pub fn check_update(version: &str, bytes: &[u8], feed: &serde_json::Value) -> Result<(), String> {
+    let key = public_from_pem(RELEASE_PUBLIC_PEM)?;
+    if matches_update(&key, version, bytes, feed) {
+        Ok(())
+    } else {
+        Err("The second update signature is missing or invalid. Nothing was installed.".into())
+    }
+}
+
+/// The same sidecar checked during release is carried in the platform entry of latest.json.
+fn matches_update(key: &str, version: &str, bytes: &[u8], feed: &serde_json::Value) -> bool {
+    let name = format!("DreamSuite-Harness-Studio_{version}_x64-setup.exe");
+    feed.pointer("/platforms/windows-x86_64/mldsa")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|sig| sig.len() < 8192 && verify(key, &name, bytes, sig))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +104,14 @@ mod tests {
         use sha2::Digest;
         let h = hex::encode(sha2::Sha256::digest(b"bytes"));
         let sig = crate::link::pq_sign(&seed, &signed_text("a.exe", &h)).unwrap();
+        let name = "DreamSuite-Harness-Studio_2.0.5_x64-setup.exe";
+        let proof = crate::link::pq_sign(&seed, &signed_text(name, &h)).unwrap();
+        let feed = serde_json::json!({"platforms":{"windows-x86_64":{"mldsa":proof}}});
+        assert!(matches_update(&pk, "2.0.5", b"bytes", &feed));
+        assert!(!matches_update(&pk, "2.0.6", b"bytes", &feed));
+        assert!(!matches_update(&pk, "2.0.5", b"changed", &feed));
+        assert!(!matches_update(&pk, "2.0.5", b"bytes", &serde_json::Value::Null));
+        assert!(check_update("2.0.5", b"bytes", &feed).is_err());
         assert!(verify(&pk, "a.exe", b"bytes", &sig));
         assert!(!verify(&pk, "a.exe", b"other", &sig));
         assert!(!verify(&pk, "b.exe", b"bytes", &sig));

@@ -48,7 +48,7 @@ export function sameOrigin(req, config) {
   return req.headers.origin === config.origin;
 }
 
-// The caller's address: the proxy's X-Forwarded-For first hop only when a trusted proxy is in front.
+// The caller's address: the proxy's X-Forwarded-For last hop only when a trusted proxy is in front.
 export function addr(req, config) {
   if (config.proxy) {
     const f = String(req.headers['x-forwarded-for'] || '')

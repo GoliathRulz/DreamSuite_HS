@@ -126,6 +126,7 @@ const TRIES_FILE: &str = "vault-tries.json";
 pub const CODE_RECORD: &str = "2fa-record.jsonl";
 
 pub struct Vault {
+    persist_wait: bool,
     path: PathBuf,
     kdf: Kdf,
     open: Option<Open>,
@@ -297,6 +298,7 @@ impl Vault {
             .unwrap_or((0, 0));
         let left = until.saturating_sub(now_ms()).min(300_000);
         Vault {
+            persist_wait: true,
             path,
             kdf,
             open: None,
@@ -306,8 +308,24 @@ impl Vault {
         }
     }
 
+    /// Admin reserves attempts in PostgreSQL. Never share desktop wait files across web accounts.
+    pub fn for_admin(path: PathBuf) -> Self {
+        Self {
+            path,
+            kdf: KDF,
+            open: None,
+            pending: None,
+            fails: 0,
+            wait_until: None,
+            persist_wait: false,
+        }
+    }
+
     /// Keeps the wrong-try count and the end of its wait beside the vault file; none left after a right try.
     fn tries_save(&self) {
+        if !self.persist_wait {
+            return;
+        }
         let f = self.path.with_file_name(TRIES_FILE);
         if self.fails == 0 {
             let _ = std::fs::remove_file(f);
@@ -1094,6 +1112,20 @@ mod tests {
             w.unlock("correct horse battery", &code_now(&e.secret, 1)).is_err(),
             "changed settings do not open"
         );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn admin_waits_do_not_lock_other_accounts_or_change_desktop_state() {
+        let p = tmp("webwait");
+        let mut first = Vault::for_admin(p.clone());
+        for _ in 0..3 {
+            first.failed();
+        }
+        assert!(first.waiting() > 0);
+        let second = Vault::for_admin(p.with_file_name("other.json"));
+        assert_eq!(second.waiting(), 0);
+        assert!(!p.with_file_name(TRIES_FILE).exists());
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 

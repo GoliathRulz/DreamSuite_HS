@@ -76,5 +76,9 @@
     }
   }
   $('refresh').onclick = () => load();
-  window.Suite.who.then(() => load()).catch(window.Suite.err);
+  window.Suite.who
+    .then((me) => {
+      if (['owner', 'admin'].includes(me?.role) && window.Suite.can(me, 'missions_make')) return load();
+    })
+    .catch(window.Suite.err);
 })();

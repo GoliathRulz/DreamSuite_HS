@@ -339,6 +339,7 @@ jobs:
           DREAMSUITE_PQ_SIGNING_KEY="$PQ_KEY" DREAMSUITE_PQ_SIGNING_KEY_PASSWORD="$PQ_PASS" node tools/pq-sign.mjs "$pack"
           node tools/pq-sign.mjs --verify src-tauri/keys/release-mldsa65.pub.pem "$pack"
           sum=$(sha256sum "$asset" | cut -d' ' -f1)
+          (cd out && sha256sum "$(basename "$asset")") > "$asset.sha256"
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           {
             # The release's briefing first (docs/briefings/next.md without its header), then the build facts.
@@ -365,12 +366,12 @@ jobs:
           } > notes.md
           # Marked Latest, so the fixed address /releases/latest opens it; the updater feed below stays a prerelease and
           # is never Latest.
-          gh release create "$tag" "$pack" "$pack.sig" "$pack.mldsa" "$asset" "${asset}.sig" "${asset}.mldsa" --latest --target "$GITHUB_SHA" \
+          gh release create "$tag" "$pack" "$pack.sig" "$pack.mldsa" "$asset" "${asset}.sig" "${asset}.mldsa" "$asset.sha256" --latest --target "$GITHUB_SHA" \
             --title "DreamSuite Harness Studio ${version} (${kind})" --notes-file notes.md
           # The app's own updater reads one fixed file, latest.json on the release tagged "updater": the newest build,
           # its address and its signature (the app refuses it unless the signature matches the owner's key).
           url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/$(basename "$asset")"
-          node -e "const fs=require('fs');fs.writeFileSync('out/latest.json',JSON.stringify({version:process.argv[1],notes:'DreamSuite Harness Studio '+process.argv[1],pub_date:new Date().toISOString(),platforms:{'windows-x86_64':{signature:fs.readFileSync(process.argv[3],'utf8').trim(),url:process.argv[2]}}},null,2))" "$version" "$url" "${asset}.sig"
+          node -e "const fs=require('fs');fs.writeFileSync('out/latest.json',JSON.stringify({version:process.argv[1],notes:'DreamSuite Harness Studio '+process.argv[1],pub_date:new Date().toISOString(),platforms:{'windows-x86_64':{signature:fs.readFileSync(process.argv[3],'utf8').trim(),mldsa:fs.readFileSync(process.argv[4],'utf8').trim(),url:process.argv[2]}}},null,2))" "$version" "$url" "${asset}.sig" "$asset.mldsa"
           if ! gh release view updater >/dev/null 2>&1; then
             gh release create updater --prerelease --target "$GITHUB_SHA" --title "DreamSuite updater feed" \
               --notes "The app's self-update feed: latest.json names the newest build and carries its signature. Not an installer."

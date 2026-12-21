@@ -4,6 +4,7 @@
 // (npm run build-core -- --debug); without them it says so and skips.
 // Flow: node --test test/ -> start() on a free port -> fetch like a browser would.
 // Works with: web/server/server.mjs and lib/*, src-tauri/napi.
+import { briefHistory, concurrentWrites, separateSources } from './audit-regression.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -227,6 +228,14 @@ test('the web edition, end to end', { skip }, async () => {
       ).json.error,
       'That did not match.',
     );
+    // Check atomic slot accounting without doing expensive password work in parallel.
+    const budget = await Promise.all(
+      Array.from({ length: 8 }, () => call('/api/signin', { method: 'POST', body: { name: 'budget' } })),
+    );
+    assert.equal(budget.filter((x) => x.status === 401).length, 5);
+    assert.equal(budget.filter((x) => x.status === 429).length, 3);
+    assert.equal((await call('/api/signin', { method: 'POST', body: { name: 'different' } })).status, 401);
+    await separateSources(path.join(data, 'vaults'), () => totp(en2.secret, 1));
     cookie = ownerCookie;
     const audit = await call('/api/invoke/web_audit', { method: 'POST', body: {}, csrf });
     assert.ok(audit.json.value.some((r) => r.what === 'sign-in' && !r.ok));
@@ -1390,26 +1399,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
       (await lee.inv('web_brief_save', { mission: apollo, body: '-----BEGIN OPENSSH PRIVATE KEY-----\nabc' })).status,
       400,
     );
-    let br = await lee.val('web_brief_save', {
-      mission: apollo,
-      body: 'Apollo is a sign-in service.\nFor small teams.',
-      note: 'first',
-    });
-    assert.equal(br.current.body, 'Apollo is a sign-in service.\nFor small teams.');
-    br = await pat.val('web_brief_suggest', {
-      mission: apollo,
-      body: 'Apollo is a sign-in service with passkeys.',
-      note: 'passkeys',
-    });
-    assert.equal(br.suggestions.length, 1);
-    assert.equal(br.edit, false);
-    br = await lee.val('web_brief_answer', { id: br.suggestions[0].id, accept: true });
-    assert.equal(br.current.body, 'Apollo is a sign-in service with passkeys.');
-    assert.equal(br.versions.length, 2, 'the old version is kept');
-    assert.equal(
-      (await vic.val('web_brief_version', { id: br.versions[1].id })).body,
-      'Apollo is a sign-in service.\nFor small teams.',
-    );
+    let br = await briefHistory(lee, pat, vic, apollo);
     // A linked PC gets the brief for its open Mission, then only the version once it has it.
     s = await tower.call('/api/link/sync', { info: { app: '1.4.0', mission: 'Apollo' } });
     assert.equal(s.json.brief.body, 'Apollo is a sign-in service with passkeys.');
@@ -1441,6 +1431,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
     assert.equal(br.current.body, 'Apollo is a sign-in service with passkeys.', 'nothing changes before a yes');
     br = await lee.val('web_brief_answer', { id: br.suggestions[0].id, accept: false });
     assert.equal(br.suggestions.length, 0);
+    await concurrentWrites({ lee, pat, apollo, db, br, ids });
     // A person not on the Mission sees none of it.
     const audit = JSON.stringify(await own.val('web_audit'));
     assert.match(audit, /brief suggestion declined/);

@@ -284,8 +284,12 @@ every change. The stages:
 | Pre-production | Merged to the private GitHub main |
 | Production | Live |
 
-Anyone on the Mission reads its board; people with the `work_edit` switch (Mission leads and Power users by default)
-add work, move it, change owner, device or branch, hand it off and mark it done. Owner and Admins can on every Mission.
+Staff on the Mission read its board; people with the `work_edit` switch (Mission leads and Power users by default)
+add work, move it, change owner, device or branch, hand it off and mark it done. The Owner can edit all Missions.
+Admins can inspect all boards but must join a Mission before editing its work. Clients receive progress totals
+without internal work history, branches, repositories, device details or rosters. They retain their UAT tools.
+A brief save or suggestion acceptance checks the version you saw. If another editor saved first, copy your draft,
+reload the brief and compare the two versions before submitting again.
 
 **Handoffs.** Offer an item to someone on the Mission with why it moves and the phase still owed. Nothing changes until
 they press Accept (they own it then) or Turn down. The person who offered can take it back. Handoffs waiting on you show
@@ -394,18 +398,17 @@ loosened to make it fit. Every row is in [THREAT-MODEL.md](THREAT-MODEL.md).
 - **HTTPS only.** Plain HTTP is refused except on localhost. HSTS is sent on HTTPS.
 - **No open sign-up.** The owner is made with the console's setup code; everyone else needs an invite.
 - **Passphrase and 2FA for everyone.** Sign-in opens the person's vault with the desktop core's own code.
-- **Wrong tries are slowed.** After 5 wrong tries for a name or an address, there is a wait of 30 seconds, doubling up
-  to 15 minutes. The count is kept in PostgreSQL, so a restart does not reset it. Every refusal reads the same,
-  whether the name exists or not.
+- **Sign-in limits.** A fixed 30-second window admits five attempts per name and source pair and up to 20
+  per source. A refused attempt does not extend the window. A successful sign-in clears the pair.
+  Attempts across sources slow down for a busy name without locking that name globally. PostgreSQL reserves
+  capacity before password verification. Missing and disabled names incur the same Argon2id work.
 - **Sessions.** The cookie is HttpOnly and SameSite=Strict, and on HTTPS it is Secure with the `__Host-` prefix. Only its
   SHA-256 is stored. A session closes after 30 quiet minutes or 12 hours, and its vault locks. A page's own background
   refresh does not count as you being there, so an open tab never keeps a session open. Two minutes before, the page
   warns you with **Stay signed in**. Open vaults live only in the server's memory, so a restart signs everyone out.
-- **Caller addresses on Render.** Render puts Cloudflare in front of every web service, so the last X-Forwarded-For
-  hop (the only one a caller cannot forge) is a Cloudflare edge, not the person. The wait after 5 wrong tries for an
-  address therefore covers everyone on that edge; the wait per name still holds for each account. Cloudflare's own
-  headers (CF-Connecting-IP) are not used, because Cloudflare's documentation says they are not to be trusted for rate
-  limits unless the Cloudflare-to-server connection is authenticated.
+- **Caller addresses on Render.** With a trusted proxy configured, the server reads the last forwarded hop.
+  Confirm the proxy overwrites or appends the correct address. An edge or office gateway can share a source
+  budget across users. Compare authorized audit entries from two independent networks before tuning limits.
 - **Changes need proof.** Every change needs the session's CSRF token and the site's own Origin header.
 - **A fixed command list.** The pages reach the core only through a fixed list of commands. A page never sends a
   path, a program or a flag, and a JSON body is capped at 64 KB.

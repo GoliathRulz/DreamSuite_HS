@@ -12,8 +12,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { q } from './db.mjs';
-import { vaultFor, validId } from './core.mjs';
+import { q, tx } from './db.mjs';
+import { get, vaultFor, validId } from './core.mjs';
 import { log } from './audit.mjs';
 import { need, mayHandle, ROLES, GIVEN } from './roles.mjs';
 
@@ -148,27 +148,57 @@ export async function sweep(config) {
   for (const [id, p] of pending) if (now > p.until) pending.delete(id);
 }
 
+// Reserve before password work. A short, fixed window cannot be extended by rejected attempts.
+// Separate names behind one proxy share a wider source budget. Cross-source pressure adds delay only.
+async function reserve(ip, name, purpose = 'signin') {
+  const pair = 'login-pair:' + hash(JSON.stringify([purpose, ip, name]));
+  const source = 'login-source:' + hash(ip);
+  const target = 'login-target:' + hash(name);
+  const take = async (run, key, limit) => {
+    const rows = await run(
+      `INSERT INTO tries (who,fails,until) VALUES ($1,1,now()+interval '30 seconds')
+      ON CONFLICT (who) DO UPDATE SET
+        fails = CASE WHEN tries.until <= now() THEN 1 ELSE tries.fails+1 END,
+        until = CASE WHEN tries.until <= now() THEN excluded.until ELSE tries.until END
+      WHERE tries.until <= now() OR tries.fails < $2 RETURNING fails`,
+      [key, limit],
+    );
+    if (!rows.length) throw Object.assign(new Error('Too many tries. Wait 30 seconds.'), { status: 429 });
+    return rows[0].fails;
+  };
+  // Roll back the source reservation when a blocked pair retries on a shared network.
+  const count = await tx(async (run) => {
+    await take(run, source, 20);
+    await take(run, pair, 5);
+    return take(run, target, 2147483647);
+  });
+  if (count > 5) await new Promise((resolve) => setTimeout(resolve, Math.min(3000, (count - 5) * 500)));
+  if (crypto.randomInt(32) === 0)
+    await q("DELETE FROM tries WHERE who LIKE 'login-%' AND until < now() - interval '5 minutes'");
+  return pair;
+}
+
 // Signs in: name, passphrase and 2FA Auth Code open that person's vault. Every refusal reads the same.
 export async function signIn(config, { name, pass, code }, ip) {
-  await gate('ip:' + ip);
-  await gate('name:' + String(name).slice(0, 32));
+  const pair = await reserve(ip, typeof name === 'string' ? name.slice(0, 32) : '');
   const bad = async (why) => {
-    await failed('ip:' + ip);
-    await failed('name:' + String(name).slice(0, 32));
     await log('', 'sign-in', false, why, ip);
     throw Object.assign(new Error('That did not match.'), { status: 401 });
   };
-  if (!nameOk(name) || typeof pass !== 'string' || !/^[0-9]{6}$/.test(String(code))) return bad('bad form');
+  if (typeof name !== 'string' || !nameOk(name) || typeof pass !== 'string' || !/^[0-9]{6}$/.test(String(code)))
+    return bad('bad form');
   const r = await q('SELECT id, name, role, disabled FROM accounts WHERE name = $1', [name]);
-  if (!r.length || r[0].disabled) return bad('no such account');
+  if (!r.length || r[0].disabled) {
+    get().dummyPassword(pass);
+    return bad('no such account');
+  }
   const vault = vaultFor(config, r[0].id);
   try {
     vault.unlock(pass, String(code));
   } catch (e) {
     return bad(e.message);
   }
-  await passed('ip:' + ip);
-  await passed('name:' + name);
+  await passed(pair);
   await log(r[0].id, 'sign-in', true, '', ip);
   return begin(r[0], vault, ip);
 }
@@ -242,7 +272,7 @@ export async function confirm(config, { pending: pid, code }, ip) {
       throw Object.assign(new Error('That did not match.'), { status: 401 });
     }
     await endAccount(p.id, 'authenticator set up again');
-    await passed('name:' + p.name);
+    await passed(p.pair);
     await log(p.id, 'authenticator set up again', true, p.name, ip);
     return begin({ id: p.id, name: p.name, role: p.role }, p.vault, ip);
   }
@@ -316,18 +346,24 @@ export async function endRole(role, why) {
 // Lost authenticator, step 1: name, passphrase and one unused recovery code start a new authenticator set-up for that
 // vault (new secret and new recovery codes, shown once). Step 2 is confirm(). Every refusal reads the same.
 export async function recoverStart(config, { name, pass, recovery }, ip) {
-  await gate('ip:' + ip);
-  await gate('name:' + String(name).slice(0, 32));
+  const pair = await reserve(ip, typeof name === 'string' ? name.slice(0, 32) : '', 'recovery');
   const bad = async (why) => {
-    await failed('ip:' + ip);
-    await failed('name:' + String(name).slice(0, 32));
     await log('', 'authenticator reset', false, why, ip);
     throw Object.assign(new Error('That did not match.'), { status: 401 });
   };
-  if (!nameOk(name) || typeof pass !== 'string' || typeof recovery !== 'string' || recovery.length > 40)
+  if (
+    typeof name !== 'string' ||
+    !nameOk(name) ||
+    typeof pass !== 'string' ||
+    typeof recovery !== 'string' ||
+    recovery.length > 40
+  )
     return bad('bad form');
   const r = await q('SELECT id, name, role, disabled FROM accounts WHERE name = $1', [name]);
-  if (!r.length || r[0].disabled) return bad('no such account');
+  if (!r.length || r[0].disabled) {
+    get().dummyPassword(pass);
+    return bad('no such account');
+  }
   const vault = vaultFor(config, r[0].id);
   let en;
   try {
@@ -338,6 +374,7 @@ export async function recoverStart(config, { name, pass, recovery }, ip) {
   const pid = token();
   pending.set(pid, {
     kind: 'recover',
+    pair,
     role: r[0].role,
     id: r[0].id,
     name: r[0].name,

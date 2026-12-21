@@ -1179,6 +1179,20 @@ textarea:focus-visible,
   gap: 8px;
   align-items: center;
 }
+/* Place the offer in the reading order on phones, clear of the floating launcher. */
+@media (max-width: 600px) {
+  .walkoffer {
+    position: static;
+    max-width: 100%;
+    margin: 12px 0;
+  }
+}
+#sw-rows input[type='checkbox'] {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  margin: 4px;
+}
 .walkoffer p {
   flex-basis: 100%;
   margin: 0;
