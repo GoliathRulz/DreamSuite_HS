@@ -13,6 +13,8 @@
   const invoke = S.invoke;
   const mission = new URLSearchParams(location.search).get('m') || '';
   let mode = 'edit';
+  let base = null;
+  let original = '';
   const err = (t) => S.err(t);
   // Shows a short confirmation line, or clears it.
   const ok = (t) => {
@@ -32,7 +34,10 @@
     err('');
     ok('');
     try {
-      draw(await invoke(cmd, args));
+      const updated = await invoke(cmd, args);
+      if (cmd === 'web_brief_save' && $('br-body').value === args.body && updated.current?.body === args.body.trim())
+        original = args.body;
+      draw(updated);
       ok(said);
     } catch (x) {
       err(String(x));
@@ -63,7 +68,7 @@
             btn(null, 'Accept: make this the brief', () =>
               change(
                 'web_brief_answer',
-                { id: x.id, accept: true },
+                { id: x.id, accept: true, base: v.current?.id ?? null },
                 'Accepted. It is the current brief now; the old one is kept.',
               ),
             ),
@@ -78,7 +83,11 @@
     $('br-edit-p').hidden = !(v.edit || v.suggest) || v.mission.archived;
     $('br-edit-t').textContent = v.edit ? 'Edit the brief' : 'Suggest a change';
     $('br-save').textContent = v.edit ? 'Save a new version' : 'Send the suggestion';
-    if (!$('br-body').value) $('br-body').value = v.current ? v.current.body : '';
+    if ($('br-body').value === original || $('br-body').value === v.current?.body) {
+      base = v.current?.id ?? null;
+      original = v.current?.body ?? '';
+      $('br-body').value = original;
+    }
     $('br-ver-t').textContent = 'Versions (' + v.versions.length + ')';
     $('br-ver').replaceChildren(
       ...v.versions.map((x) => {
@@ -103,7 +112,7 @@
   }
   $('f-edit').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const args = { mission, body: $('br-body').value, note: $('br-note').value };
+    const args = { mission, base, body: $('br-body').value, note: $('br-note').value };
     if (mode === 'edit')
       await change('web_brief_save', args, 'Saved. This is the current brief now; the old one is kept.');
     else await change('web_brief_suggest', args, 'Sent. It waits for a yes from someone who edits the brief.');

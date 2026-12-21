@@ -133,11 +133,12 @@ async function event(run, story, who, words) {
 }
 
 // The stories of a Mission with their criteria and UAT marks (each criterion: passes, fails, this person's mark).
-async function storiesOf(mission, me) {
+async function storiesOf(mission, s) {
+  const me = s.id;
   const rows = await q(
     `SELECT t.*, a.name AS owner_name, sp.name AS sprint_name FROM stories t
        LEFT JOIN accounts a ON a.id = t.owner LEFT JOIN sprints sp ON sp.id = t.sprint
-      WHERE t.mission = $1 ORDER BY t.place, t.rank, t.made`,
+      WHERE t.mission = $1 ORDER BY t.place, t.rank, t.made, t.id`,
     [mission],
   );
   const crit = await q(
@@ -165,14 +166,14 @@ async function storiesOf(mission, me) {
     details: r.details,
     points: r.points,
     priority: r.priority,
-    owner: r.owner,
-    owner_name: r.owner_name || '',
+    owner: s.role === 'client' ? null : r.owner,
+    owner_name: s.role === 'client' ? '' : r.owner_name || '',
     place: r.place,
     col: r.col,
     sprint: r.sprint,
     sprint_name: r.sprint_name || '',
     out_why: r.out_why,
-    links: r.links,
+    links: s.role === 'client' ? [] : r.links,
     release: r.release,
     source: r.source,
     changed: r.changed,
@@ -194,8 +195,8 @@ export async function view(s, { mission }, lab) {
     },
     may: { edit: a.edit, decide: a.decide, uat: a.uat, manage: a.manage },
     my_team_role: TEAM[a.team] || '',
-    team: await team(a.m.id),
-    stories: (await storiesOf(a.m.id, s.id)).map((t) => {
+    team: s.role === 'client' ? [] : await team(a.m.id),
+    stories: (await storiesOf(a.m.id, s)).map((t) => {
       if (t.place === 'uat' && a.uat && a.team === 'tester' && lab?.describe(s, t.id)) t.build = lab.describe(s, t.id);
       return t;
     }),
@@ -270,6 +271,7 @@ export async function make(s, a, ip) {
   const parent = await parentOk(ac.m.id, id, a.parent);
   const owner = await ownerOk(ac.m.id, a.owner);
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [ac.m.id]);
     const rank = (
       await run('SELECT coalesce(max(rank), 0) + 1 AS r FROM stories WHERE mission = $1 AND place = $2', [
         ac.m.id,
@@ -338,7 +340,7 @@ export async function set(s, a, ip) {
     await event(run, t.id, s.id, s.name + ' edited it' + (f.criteria ? ' (acceptance criteria changed)' : ''));
   });
   await log(s.id, 'story edited', true, ac.m.name, ip);
-  return storiesOf(ac.m.id, s.id).then((l) => l.find((x) => x.id === t.id));
+  return storiesOf(ac.m.id, s).then((l) => l.find((x) => x.id === t.id));
 }
 
 // What a story still lacks to enter a sprint (the built-in Definition of Ready for a Story: who wants it and why, at
@@ -398,6 +400,10 @@ export async function move(s, { id, place, why, sprint, col }, ip) {
     words = s.name + ' moved it to ' + PLACES[to] + (to === 'out' ? ': ' + set2.out_why : '');
   }
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [a.m.id]);
+    const [latest] = await run('SELECT rank,place FROM stories WHERE id=$1', [t.id]);
+    if (!latest || latest.place !== t.place) throw fail(409, 'Story moved. Reload the board.');
+    t.rank = latest.rank;
     const rank =
       to !== t.place
         ? (
@@ -426,6 +432,10 @@ export async function rank(s, { id, dir }, ip) {
   const d = String(dir || '');
   if (!['up', 'down', 'top'].includes(d)) throw fail(400, 'Move it up, down or to the top.');
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [a.m.id]);
+    const [latest] = await run('SELECT rank,place FROM stories WHERE id=$1', [t.id]);
+    if (!latest || latest.place !== t.place) throw fail(409, 'Story moved. Reload the board.');
+    t.rank = latest.rank;
     if (d === 'top') {
       const r = (
         await run("SELECT coalesce(min(rank), 0) - 1 AS r FROM stories WHERE mission = $1 AND place = 'backlog'", [
@@ -459,10 +469,13 @@ export async function get(s, { id }) {
     [t.id],
   );
   const kids = await q('SELECT id, kind, title, place FROM stories WHERE parent = $1 ORDER BY made', [t.id]);
-  const all = await storiesOf(a.m.id, s.id);
+  const all = await storiesOf(a.m.id, s);
   return {
     story: all.find((x) => x.id === t.id),
-    notes: notes.map((n) => ({ at: n.at, kind: n.kind, who: n.name || 'Someone who left', words: n.words })),
+    notes:
+      s.role === 'client'
+        ? []
+        : notes.map((n) => ({ at: n.at, kind: n.kind, who: n.name || 'Someone who left', words: n.words })),
     children: kids.map((k) => ({ id: k.id, kind: KINDS[k.kind], title: k.title, place: PLACES[k.place] })),
     dupes: t.place === 'out' || t.place === 'released' ? [] : await dupes(a.m.id, t.id, t.title, t.i_want),
   };
@@ -518,6 +531,7 @@ export async function uatMark(s, { criterion, result, note: n }, ip) {
   if (!['pass', 'fail'].includes(r)) throw fail(400, 'Mark it pass or fail.');
   const w = text(n, 300, 'UAT note');
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [a.m.id]);
     await run(
       `INSERT INTO story_uat (criterion, account, result, note) VALUES ($1, $2, $3, $4)
        ON CONFLICT (criterion, account) DO UPDATE SET result = EXCLUDED.result, note = EXCLUDED.note, at = now()`,
@@ -527,8 +541,8 @@ export async function uatMark(s, { criterion, result, note: n }, ip) {
     if (r === 'fail' && w) {
       const bug = newId();
       await run(
-        `INSERT INTO stories (id, mission, kind, parent, title, details, source, made_by)
-         VALUES ($1, $2, 'bug', $3, $4, $5, 'uat', $6)`,
+        `INSERT INTO stories (id, mission, kind, parent, title, details, source, made_by,rank)
+         VALUES ($1, $2, 'bug', $3, $4, $5, 'uat', $6,(SELECT coalesce(max(rank),0)+1 FROM stories WHERE mission=$2 AND place='inbox'))`,
         [
           bug,
           a.m.id,
@@ -593,7 +607,7 @@ export function cell(v) {
 export async function exportAll(s, { mission, format }, ip) {
   const a = await access(s, mission);
   await live(a);
-  const list = await storiesOf(a.m.id, s.id);
+  const list = await storiesOf(a.m.id, s);
   const stories = list.map((t) => ({
     kind: KINDS[t.kind],
     place: PLACES[t.place],
@@ -656,6 +670,7 @@ export async function fromAgent(device, missionName, a, ip) {
         .slice(0, 60) || 'agent';
     const id = newId();
     await tx(async (run) => {
+      await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [ac.m.id]);
       const rank = (
         await run("SELECT coalesce(max(rank), 0) + 1 AS r FROM stories WHERE mission = $1 AND place = 'inbox'", [
           ac.m.id,

@@ -657,7 +657,8 @@ async function api(req, res, config, p, ip) {
     return http.json(res, 200, { value: (await fn(config, s, b, { req, res, sid, ip })) ?? null });
   } catch (e) {
     if (e.rules) return http.json(res, 403, { error: e.message, rules: true });
-    if (e.status) throw e;
+    // Validation messages from the native bridge are public. Driver diagnostics are private.
+    if (e.status || e.code !== 'GenericFailure') throw e;
     return http.json(res, 400, { error: e.message });
   }
 }

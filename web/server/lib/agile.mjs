@@ -250,6 +250,9 @@ export async function sprintSet(s, { id, state, review, retro, actions }, ip) {
   const rt = text(retro, 4000, 'retrospective', true);
   const acts = (Array.isArray(actions) ? actions : []).slice(0, 20).map((x) => text(x, 120, 'retrospective action'));
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [a.m.id]);
+    const [current] = await run('SELECT state FROM sprints WHERE id=$1 FOR UPDATE', [sp[0].id]);
+    if (!current || current.state === 'closed') throw fail(409, 'This sprint has already closed.');
     const done = await run(
       "SELECT coalesce(sum(coalesce(points, 0)), 0)::int AS n FROM stories WHERE sprint = $1 AND place = 'sprint' AND col = 'done'",
       [sp[0].id],
@@ -262,7 +265,10 @@ export async function sprintSet(s, { id, state, review, retro, actions }, ip) {
       [sp[0].id],
     );
     await run(
-      "UPDATE stories SET place = 'backlog', col = 'todo', sprint = NULL, rank = $2 - 1, changed = now() WHERE sprint = $1 AND place = 'sprint'",
+      `WITH returning_stories AS (
+      SELECT id,row_number() OVER(ORDER BY rank DESC,made DESC,id DESC) AS n FROM stories WHERE sprint=$1 AND place='sprint')
+      UPDATE stories s SET place='backlog',col='todo',sprint=NULL,rank=$2::double precision - r.n,changed=now()
+      FROM returning_stories r WHERE s.id=r.id`,
       [sp[0].id, top],
     );
     await run(
@@ -271,7 +277,7 @@ export async function sprintSet(s, { id, state, review, retro, actions }, ip) {
     );
     for (const t of acts.filter(Boolean))
       await run(
-        "INSERT INTO stories (id, mission, kind, title, source, made_by, details) VALUES ($1, $2, 'task', $3, 'retro', $4, $5)",
+        "INSERT INTO stories (id, mission, kind, title, source, made_by, details,rank) VALUES ($1, $2, 'task', $3, 'retro', $4, $5,(SELECT coalesce(max(rank),0)+1 FROM stories WHERE mission=$2 AND place='inbox'))",
         [newId(), a.m.id, t, s.id, 'From the retrospective of ' + sp[0].name + '.'],
       );
   });

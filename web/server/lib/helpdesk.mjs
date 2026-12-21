@@ -142,7 +142,12 @@ export async function desk(s, { mission }) {
   return {
     mission: { id: p.a.m.id, name: p.a.m.name, archived: !!p.a.m.archived },
     may: { file: p.file, triage: p.triage, see_all: p.see, story: p.a.decide && (await agileOn()) && p.a.m.agile },
-    areas: areas.map((x) => ({ id: x.id, name: x.name, owner: x.owner, owner_name: x.owner_name || '' })),
+    areas: areas.map((x) => ({
+      id: x.id,
+      name: x.name,
+      owner: s.role === 'client' ? null : x.owner,
+      owner_name: s.role === 'client' ? '' : x.owner_name || '',
+    })),
     team: team.map((x) => ({ id: x.id, name: x.name })),
     statuses: STATUS,
     kinds: KIND,
@@ -397,6 +402,9 @@ export async function toStory(s, { id }, ip) {
   if (!OPEN.includes(t.status)) throw fail(400, 'Only an open ticket becomes a story.');
   const sid = newId();
   await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [t.mission]);
+    const [ticket] = await run('SELECT story,status FROM tickets WHERE id=$1 FOR UPDATE', [t.id]);
+    if (!ticket || ticket.story || !OPEN.includes(ticket.status)) throw fail(409, 'Ticket changed. Reload the desk.');
     await run(
       `INSERT INTO stories (id, mission, kind, title, details, source, made_by, rank)
        VALUES ($1, $2, $3, $4, $5, 'desk', $6, (SELECT coalesce(max(rank), 0) + 1 FROM stories WHERE mission = $2 AND place = 'inbox'))`,

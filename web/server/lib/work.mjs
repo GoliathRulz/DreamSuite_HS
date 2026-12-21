@@ -80,6 +80,7 @@ function body(t) {
 const seesAll = (s) => can(s, 'missions_make') || can(s, 'people_view');
 // The Mission by id when this person may see it (on it, or sees all), else a 404.
 async function visible(s, id) {
+  if (s.role === 'client') throw fail(403, 'Use the Mission progress report for client updates.');
   const m = await q('SELECT id, name, repo, archived FROM missions WHERE id = $1', [String(id || '')]);
   if (!m.length) throw fail(404, 'No Mission by that id.');
   if (
@@ -89,10 +90,10 @@ async function visible(s, id) {
     throw fail(404, 'No Mission by that id.');
   return m[0];
 }
-// True when the person is on the Mission (or may make Missions) and holds the switch; archived Missions are read only.
+// Work edits require membership except for the Owner. Archived Missions are read only.
 async function mayOn(s, m, perm) {
   if (m.archived || !can(s, perm)) return false;
-  if (can(s, 'missions_make')) return true;
+  if (s.role === 'owner' || (perm !== 'work_edit' && can(s, 'missions_make'))) return true;
   return (await q('SELECT 1 FROM mission_people WHERE mission = $1 AND account = $2', [m.id, s.id])).length > 0;
 }
 // Throws a 403 unless mayOn.
@@ -431,6 +432,7 @@ export async function answer(s, { id, accept }, ip) {
 
 // This person's open work and the handoffs waiting on them, for Home.
 export async function mine(s) {
+  if (s.role === 'client') return { mine: [], waiting: [] };
   const ids = (
     await q(
       `SELECT DISTINCT w.mission FROM work w JOIN missions m ON m.id = w.mission
@@ -449,12 +451,13 @@ export async function mine(s) {
 
 // WHO'S ON WHAT, every Mission this person sees (open Missions): items by stage, for the screen and for print.
 export async function report(s) {
-  const ms = seesAll(s)
-    ? await q('SELECT id, name, repo FROM missions WHERE archived IS NULL ORDER BY name')
-    : await q(
-        'SELECT m.id, m.name, m.repo FROM missions m JOIN mission_people p ON p.mission = m.id WHERE p.account = $1 AND m.archived IS NULL ORDER BY m.name',
-        [s.id],
-      );
+  const ms =
+    s.role !== 'client' && seesAll(s)
+      ? await q('SELECT id, name, repo FROM missions WHERE archived IS NULL ORDER BY name')
+      : await q(
+          'SELECT m.id, m.name, m.repo FROM missions m JOIN mission_people p ON p.mission = m.id WHERE p.account = $1 AND m.archived IS NULL ORDER BY m.name',
+          [s.id],
+        );
   const all = await items(
     ms.map((m) => m.id),
     s,
@@ -467,6 +470,7 @@ export async function report(s) {
       const mine2 = all.filter((i) => i.mission === m.id);
       const counts = { dev: 0, preprod: 0, prod: 0, done: 0 };
       for (const i of mine2) counts[i.state === 'done' ? 'done' : i.stage]++;
+      if (s.role === 'client') return { id: m.id, name: m.name, repo: '', counts, items: [], summary: true };
       return { id: m.id, name: m.name, repo: m.repo, counts, items: mine2.filter((i) => i.state === 'open') };
     }),
   };
@@ -478,7 +482,7 @@ export async function brief(s, { mission }) {
   const rows = await q(
     `SELECT b.id, b.body, b.note, b.source, b.state, b.made, b.decided, a.name AS by_name, d.name AS dev_name, x.name AS decided_name
     FROM mission_briefs b LEFT JOIN accounts a ON a.id = b.by_account LEFT JOIN devices d ON d.id = b.by_device LEFT JOIN accounts x ON x.id = b.decided_by
-    WHERE b.mission = $1 ORDER BY b.id DESC LIMIT 60`,
+    WHERE b.mission = $1 ORDER BY (b.state = 'current') DESC, b.id DESC LIMIT 60`,
     [m.id],
   );
   const by = (r) =>
@@ -526,13 +530,22 @@ export async function briefVersion(s, { id }) {
   return { id: String(r[0].id), body: r[0].body, note: r[0].note, at: r[0].made };
 }
 
+// Serialize decisions with saves, including first publication when no brief row exists yet.
+async function lockBrief(run, mission, base) {
+  await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [mission]);
+  const rows = await run("SELECT id::text AS id FROM mission_briefs WHERE mission=$1 AND state='current'", [mission]);
+  if ((rows[0]?.id ?? null) !== (base ?? null))
+    throw fail(409, 'Someone saved a newer brief. Copy your draft, reload, then compare before saving.');
+}
+
 // Makes a new current version written by a person (brief_edit). The old one is kept.
-export async function briefSave(s, { mission, body: b, note }, ip) {
+export async function briefSave(s, { mission, body: b, note, base }, ip) {
   const m = await visible(s, mission);
   await needOn(s, m, 'brief_edit', 'editing the brief');
   const text = body(b);
   const n = words(note, 200, 'note');
   await tx(async (run) => {
+    await lockBrief(run, m.id, base);
     await run("UPDATE mission_briefs SET state = 'old' WHERE mission = $1 AND state = 'current'", [m.id]);
     await run(
       "INSERT INTO mission_briefs (mission, body, note, source, by_account, state, decided_by, decided) VALUES ($1, $2, $3, 'person', $4, 'current', $4, now())",
@@ -566,7 +579,7 @@ async function room(mission) {
 }
 
 // Says yes (it becomes the current version, the old one kept) or no to a waiting suggestion (brief_edit).
-export async function briefAnswer(s, { id, accept }, ip) {
+export async function briefAnswer(s, { id, accept, base }, ip) {
   const r = await q("SELECT id, mission, source FROM mission_briefs WHERE id = $1 AND state = 'suggested'", [
     String(id || '').replace(/\D/g, '') || '0',
   ]);
@@ -574,6 +587,9 @@ export async function briefAnswer(s, { id, accept }, ip) {
   const m = await visible(s, r[0].mission);
   await needOn(s, m, 'brief_edit', 'answering brief suggestions');
   await tx(async (run) => {
+    if (accept) await lockBrief(run, m.id, base);
+    const waiting = await run("SELECT id FROM mission_briefs WHERE id=$1 AND state='suggested' FOR UPDATE", [r[0].id]);
+    if (!waiting.length) throw fail(409, 'This suggestion was already answered. Reload the brief.');
     if (accept) {
       await run("UPDATE mission_briefs SET state = 'old' WHERE mission = $1 AND state = 'current'", [m.id]);
       await run("UPDATE mission_briefs SET state = 'current', decided_by = $2, decided = now() WHERE id = $1", [

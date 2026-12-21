@@ -14,7 +14,7 @@
 // Flow: routes.mjs web_review*, link.mjs sync() calls asksFor() and answer().
 // Works with: lib/helpdesk.mjs, lib/words.mjs, lib/chatguard.mjs (redact), lib/agile.mjs, lib/bell.mjs,
 // lib/db.mjs (reviews), src-tauri/src/keyhand_bridge.rs (review_asks, answer_review), web/public/desk.js.
-import { q } from './db.mjs';
+import { q, tx } from './db.mjs';
 import { log } from './audit.mjs';
 import { access, newId, text, on as agileOn } from './agile.mjs';
 import { can } from './roles.mjs';
@@ -165,30 +165,36 @@ export async function decide(s, { id, decision, question }, ip) {
   if (!['planned', 'explore', 'parked'].includes(d)) throw fail(400, 'Pick Plan it, Explore deeper or Park it.');
   if (d !== 'parked' && x.state !== 'answered') throw fail(400, 'Only an answered ask can be planned or explored.');
   if (!['waiting', 'answered'].includes(x.state)) throw fail(400, 'This ask is decided already.');
-  if (d === 'planned') {
-    if (!(await agileOn()) || !p.a.m.agile) throw fail(400, 'Switch Requirements on for this Mission first.');
-    await q(
-      `INSERT INTO stories (id, mission, kind, title, details, source, made_by, rank)
+  if (d === 'planned' && (!(await agileOn()) || !p.a.m.agile))
+    throw fail(400, 'Switch Requirements on for this Mission first.');
+  await tx(async (run) => {
+    await run('SELECT id FROM missions WHERE id=$1 FOR UPDATE', [x.mission]);
+    const [current] = await run('SELECT state FROM reviews WHERE id=$1 FOR UPDATE', [x.id]);
+    if (!current || current.state !== x.state) throw fail(409, 'Review changed. Reload it.');
+    if (d === 'planned') {
+      await run(
+        `INSERT INTO stories (id, mission, kind, title, details, source, made_by, rank)
        VALUES ($1, $2, 'feature', $3, $4, 'review', $5,
                (SELECT coalesce(max(rank), 0) + 1 FROM stories WHERE mission = $2 AND place = 'inbox'))`,
-      [
-        newId(),
-        x.mission,
-        x.title,
-        ('From the AI review (' + (x.agent || 'agent') + '), checked by ' + s.name + '.\n\n' + x.body).slice(0, 4000),
-        s.id,
-      ],
-    );
-  }
-  if (d === 'explore') {
-    const qn = text(question, 600, 'question');
-    if (!qn) throw fail(400, 'Say what to explore deeper.');
-    await q(
-      'INSERT INTO reviews (id, mission, kind, title, note, tickets, asked_by, parent) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [newId(), x.mission, x.kind, x.title, qn, x.tickets, s.id, x.id],
-    );
-  }
-  await q('UPDATE reviews SET state = $2, decided_by = $3, decided_at = now() WHERE id = $1', [x.id, d, s.id]);
+        [
+          newId(),
+          x.mission,
+          x.title,
+          ('From the AI review (' + (x.agent || 'agent') + '), checked by ' + s.name + '.\n\n' + x.body).slice(0, 4000),
+          s.id,
+        ],
+      );
+    }
+    if (d === 'explore') {
+      const qn = text(question, 600, 'question');
+      if (!qn) throw fail(400, 'Say what to explore deeper.');
+      await run(
+        'INSERT INTO reviews (id, mission, kind, title, note, tickets, asked_by, parent) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [newId(), x.mission, x.kind, x.title, qn, x.tickets, s.id, x.id],
+      );
+    }
+    await run('UPDATE reviews SET state = $2, decided_by = $3, decided_at = now() WHERE id = $1', [x.id, d, s.id]);
+  });
   await log(s.id, 'ai review decided', true, p.a.m.name + ': ' + STATES[d], ip);
   if (x.asked_by && x.asked_by !== s.id)
     await ring(

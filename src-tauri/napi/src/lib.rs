@@ -21,6 +21,13 @@ fn val<T: serde::Serialize>(v: &T) -> Result<serde_json::Value> {
     serde_json::to_value(v).map_err(|e| js(e.to_string()))
 }
 
+/// Match an account vault's password cost for an unavailable account without opening any vault.
+#[napi]
+pub fn dummy_password(pass: String) -> Result<()> {
+    let _key = vault::derive(&pass, &[0; 16], vault::KDF).map_err(js)?;
+    Ok(())
+}
+
 /// The core's version, the same as the desktop app's.
 #[napi]
 pub fn core_version() -> String {
@@ -151,7 +158,7 @@ impl Vault {
     #[napi(constructor)]
     pub fn new(path: String) -> Self {
         Self {
-            inner: vault::Vault::new(PathBuf::from(path)),
+            inner: vault::Vault::for_admin(PathBuf::from(path)),
         }
     }
 

@@ -949,6 +949,9 @@ pub(crate) async fn approved_update(
             health_note(app, "updates", &format!("app {v} not installed: {e}"));
             e
         })?;
+        dreamsuite_core::relkey::check_update(&v, &bytes, &update.raw_json).inspect_err(|e| {
+            health_note(app, "updates", &format!("app {v} not installed: {e}"));
+        })?;
         app_step(
             app,
             &format!("Installing DreamSuite {v}; the app restarts by itself"),

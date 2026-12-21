@@ -52,7 +52,8 @@ try {
       },
     };
     window.Suite = {
-      who: Promise.resolve(),
+      who: Promise.resolve({ role: 'admin' }),
+      can: (_, perm) => perm === 'missions_make',
       invoke: async (cmd, args) => {
         if (cmd !== 'web_prototypes') throw Error('Wrong route');
         if (args.action) window.decision = args;

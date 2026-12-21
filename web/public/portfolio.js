@@ -341,6 +341,11 @@
   $('walk').addEventListener('click', () => window.WebSam && window.WebSam.walk('portfolio'));
   S.who.then((me) => {
     if (!me) return;
+    if (!S.can(me, 'portfolio_view')) {
+      for (const panel of document.querySelectorAll('main .panel')) panel.hidden = true;
+      S.err('Your role does not allow this page.');
+      return;
+    }
     $('p-client').addEventListener('change', load);
     $('f-client').addEventListener('submit', (e) => e.preventDefault());
     $('p-print').addEventListener('click', () => window.print());

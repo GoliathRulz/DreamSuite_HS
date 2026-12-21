@@ -53,13 +53,30 @@ async function onMission(s, id) {
 
 // The Missions this person may see, each with its people (name and role words) and its devices (name and whose).
 export async function list(s) {
-  const all = seesAll(s);
+  const all = s.role !== 'client' && seesAll(s);
   const ms = all
     ? await q('SELECT id, name, repo, made, archived FROM missions ORDER BY archived IS NOT NULL, name')
     : await q(
         'SELECT m.id, m.name, m.repo, m.made, m.archived FROM missions m JOIN mission_people p ON p.mission = m.id WHERE p.account = $1 ORDER BY m.archived IS NOT NULL, m.name',
         [s.id],
       );
+  if (s.role === 'client')
+    return {
+      summary: true,
+      make: false,
+      my_devices: [],
+      missions: ms.map((m) => ({
+        id: m.id,
+        name: m.name,
+        archived: !!m.archived,
+        on: true,
+        manage: false,
+        client: '',
+        repo: '',
+        people: [],
+        devices: [],
+      })),
+    };
   const ids = ms.map((m) => m.id);
   const people = ids.length
     ? await q(

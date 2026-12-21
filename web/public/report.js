@@ -43,6 +43,7 @@
             ORDER.map((k) => m.counts[k] + ' in ' + v.stages[k]).join(', ') + ', ' + m.counts.done + ' done.',
           ),
         );
+        if (m.summary) return sec;
         if (!m.items.length) {
           sec.append(el('p', 'empty', 'No open work.'));
           return sec;
