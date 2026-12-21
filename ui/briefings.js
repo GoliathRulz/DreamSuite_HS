@@ -4,6 +4,21 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
+  "date": "2026-12-21",
+  "codename": "Clear Signal",
+  "base": "33af4bdc3092fb82887a8959fc58c9a96b6222af",
+  "sections": {
+   "Summary": "Review accessibility on demand and keep Mission edits in sync.",
+   "What's new": "- Find the AccessMaster web audit workbook from Section 508.\n- Review a local report, compare earlier results and prepare a request for a coding agent.",
+   "Changes to earlier features": "- The Windows updater requires a second signature before installing.\n- Admin protects concurrent edits to briefs and keeps the draft available after a conflict.\n- Role switches, help tickets and guidance fit smaller screens.\n- Admins need membership to edit Mission work. Client reports focus on progress.",
+   "How it was validated": "- Pending the next release.",
+   "Quality check": "- Pending the next release.",
+   "Known issues": "- Accessibility decisions require human review. Microsoft publisher signing is pending."
+  }
+ },
+ {
+  "file": "v2.0.4.md",
+  "version": "2.0.4",
   "date": "2026-12-19",
   "codename": "Test Flight",
   "base": "7a25553b9e450e72dd73ea72e2fe0d577872f3f7",
@@ -11,9 +26,9 @@ window.DS_BRIEFINGS = [
    "Summary": "Review private builds, share verified crew lessons and protect remote work.",
    "What's new": "- Assign Pulse and Ledger to review resource use, data integrity and sync.\n- Give Chroma a separate Amazing3D editing order. Screen private production assets for enterprise reuse.\n- Secure a lost phone from Admin, replace an authenticator and renew an inactive computer with fresh 2FA.\n- Ask Security and Enterprise Architecture to review optional team restrictions and inactive device deadlines.\n- Check which guidance reached each computer and assign security and accessibility reviewers.\n- Opt in to phone alerts. Review work in Admin and use Test Lab for private acceptance testing.\n- Practice private asset decisions and safe recovery in University course 22.",
    "Changes to earlier features": "- Confirm the paired computer and review the evidence before acting on a phone alert.",
-   "How it was validated": "- Pending the next release.",
-   "Quality check": "- Pending the next release.",
-   "Known issues": "- Microsoft publisher signing remains pending. The 2.0.3 exception applies to that version only."
+   "How it was validated": "- See the published release validation for desktop, Admin and University checks.",
+   "Quality check": "- The follow-up cross-check and its limitations are recorded on the validation page.",
+   "Known issues": "- Microsoft publisher signing remains pending. The release used a version-specific exception and both update signatures."
   }
  },
  {
