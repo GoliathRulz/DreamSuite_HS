@@ -372,9 +372,9 @@ The technician form generates editable text in the browser. It does not submit a
 
 Each dialog ignores delayed proof replies from an earlier dialog. A missing tool cannot identify a chat location. Only matching a real hello is evidence of a connection.
 
-## Windows 2.0.6 publisher notice
+## Windows 2.0.7 publisher notice
 
-While Microsoft setup is pending, the named 2.0.6 release alone can use the explicit pending_206 input on main.
+While Microsoft setup is pending, the named 2.0.7 release alone can use the explicit pending_207 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
@@ -415,3 +415,17 @@ can still exhaust a source budget. Keep request limits at the trusted edge. A pr
 Keep the client-facing report aggregate only. Serialize story ordering and brief decisions by Mission. Reject stale
 brief versions and keep unexpected database diagnostics off the wire. Require both installer signatures for Windows
 self-updates. Verify the signed filename derived from the advertised version as well as the downloaded bytes.
+
+## Mission onboarding in parallel
+
+Only the main window can request this trial. The native picker chooses the source and evidence.
+Treat instruction files as untrusted hints. Never run scripts, Git filters or agent instructions
+during comparison. A practice copy has no Git metadata and is not a sandbox. Use a clean
+checkout without credentials and review scripts before running them in an isolated environment.
+A matching digest establishes byte equality only. The operator attests to the inputs, run
+identity and passing results. The local clock and application data assume a trusted PC account.
+App data contains the project path, role choices and comparison evidence. It stores no raw reports.
+New roles restart the evidence window. Promotion requires fresh evidence, the current revision,
+the Mission name, current policy checks and a fresh second factor. No timer switches projects,
+enables deployment or disables the existing process. Review Git configuration on the imported
+copy before using it. Normal release and deployment approvals continue to apply.

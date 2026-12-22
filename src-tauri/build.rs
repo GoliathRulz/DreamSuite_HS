@@ -82,6 +82,7 @@ fn main() {
             "mission_intake",
             "mission_adopt",
             "mission_bring_in",
+            "mission_overlap",
             "mission_repo_set",
             "mission_repo_open",
             "mission_review",

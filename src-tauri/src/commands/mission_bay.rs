@@ -27,7 +27,7 @@ fn mission_limit(app: &tauri::AppHandle) -> usize {
         .unwrap_or(missions::DEFAULT_LIMIT)
 }
 /// Serialize slot checks through the actual create, import or restore.
-fn slot(
+pub(crate) fn slot(
     app: &tauri::AppHandle,
     ws: &workspace::Workspace,
     existing: Option<&str>,

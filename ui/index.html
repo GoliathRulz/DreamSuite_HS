@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="app-home.css">
   <link rel="stylesheet" href="app-missions.css">
   <link rel="stylesheet" href="mission-planning.css">
+  <link rel="stylesheet" href="overlap.css">
   <link rel="stylesheet" href="app-comms.css">
   <link rel="stylesheet" href="app-tours.css">
   <link rel="stylesheet" href="samantha.css">
@@ -49,6 +50,7 @@
   <script src="app-security.js" defer></script>
   <script src="vault-notice.js" defer></script>
   <script src="mission-routes.js" defer></script>
+  <script src="overlap.js" defer></script>
   <script src="app-start.js" defer></script>
   <script src="wizard.js" defer></script>
   <script src="lights.js" defer></script>
@@ -1270,6 +1272,7 @@
       </section>
       <section class="view missions" data-view="bays" aria-labelledby="bays-h" hidden>
         <h2 class="sr" id="bays-h">Bays</h2>
+        <div class="row"><button type="button" class="ghost" id="parallel-open">Existing project · Compare for seven days</button></div>
         <div id="mi-page" class="row" hidden>
           <label>Find a Mission <input type="search" id="mi-find" placeholder="Name, purpose or repository"></label>
           <label>Setup <select id="mi-progress"><option value="">All stages</option><option value="ready">Ready</option><option value="work">Needs setup</option><option value="approval">Needs approval</option></select></label>
@@ -1604,7 +1607,8 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
             </details>
             <label class="dock__f">2FA Auth Code<input type="password" id="mi-create-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
             <div class="row"><button type="submit">Launch it</button><span class="hint" id="mi-new-msg" role="status"></span></div>
-            <button type="button" class="ghost" id="mi-bi-open">Bring in a project you already have</button>
+            <button type="button" class="ghost" id="parallel-start">Try a seven-day comparison first</button>
+            <button type="button" class="ghost" id="mi-bi-open">Import a copy immediately</button>
           </form>
         </div>
         <!-- CONTRACTS (RHE W-14): work an agent cannot finish without you. Kept in the mission's .dreamsuite/contracts.json; every
@@ -2027,6 +2031,14 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
   <!-- BRING IN A PROJECT (bringin.rs): a project the owner already has becomes a Mission. A folder is copied (the folder
        dialog opens in the app, so this page never sends a path) or a GitHub repository is cloned; the original never
        changes. Then the report and the messages for the old chat and the new AI. -->
+  <dialog id="parallel" class="about" aria-labelledby="parallel-title">
+    <div class="row"><img src="mc/ship1.webp" alt="" width="72"><h2 id="parallel-title">Parallel flight</h2>
+      <button class="ghost" id="parallel-close" type="button">Close</button></div>
+    <div class="row"><button class="ghost" id="parallel-read" type="button">Read with Samantha</button>
+      <button class="ghost" type="button" id="parallel-help">Ask Orion</button></div>
+    <div id="parallel-body"></div>
+    <p id="parallel-note" role="status"></p>
+  </dialog>
   <dialog class="about bi" id="bi-dlg" aria-labelledby="bi-h">
     <div class="about__head"><h2 id="bi-h">Bring in a project you already have</h2></div>
     <p class="tl">In short: DreamSuite copies your project into a new Mission, checks it, and gives you the messages for your AI. Your original stays exactly as it is.</p>
