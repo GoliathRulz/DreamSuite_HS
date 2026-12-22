@@ -46,9 +46,9 @@ Every service sees your computer's IP address, as any website would. Keys stay i
 computer and are never sent anywhere but the one service they belong to. The full list of hosts and why each is
 allowed is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
-## Windows 2.0.4 publisher notice
+## Windows 2.0.6 publisher notice
 
-While Microsoft setup is pending, the named 2.0.4 release alone can use the explicit pending_204 input on main.
+While Microsoft setup is pending, the named 2.0.6 release alone can use the explicit pending_206 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
