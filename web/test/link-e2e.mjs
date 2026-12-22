@@ -4,7 +4,7 @@
 // Rust test (which answers the ask and suggests a story), and meanwhile asks the paired
 // "Tower" for a push_branch job and approves it; at the end it checks the job's result landed and the device is gone.
 // Run: DREAMSUITE_TEST_DB=postgresql://... node test/link-e2e.mjs (from web/). Not part of npm test: it builds Rust.
-// Flow: start() -> setup + confirm -> web_pair_make -> cargo test -- --ignored (env DS_LINK_ORIGIN, DS_LINK_CODE) ->
+// Flow: build device -> start() -> setup + confirm -> web_pair_make -> cargo test with the test pairing code ->
 // poll web_devices -> web_job_ask + web_job_approve -> check web_devices and the audit log.
 // Works with: web/server/server.mjs, web/server/lib/link.mjs, src-tauri/src/lib.rs (tests), src-tauri/src/link.rs.
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 // This folder and the throwaway test database; the test stops when none is given.
@@ -35,6 +35,20 @@ function totp(b32, offset = 0) {
   const o = h[h.length - 1] & 15;
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
+
+// Build before starting Admin so compilation consumes neither the pairing code lifetime nor the sync deadline.
+const deviceTest = [
+  'test',
+  '--manifest-path',
+  path.join(HERE, '..', '..', 'src-tauri', 'Cargo.toml'),
+  '-p',
+  'dreamsuite-hs',
+  '--lib',
+  'the_link_against_a_running_web_admin',
+];
+const build = spawnSync('cargo', [...deviceTest, '--no-run'], { stdio: 'inherit' });
+if (build.error) throw build.error;
+assert.equal(build.status, 0, 'build the Rust device before pairing');
 
 const pg = (await import('pg')).default;
 const admin = new pg.Client({ connectionString: DB });
@@ -109,25 +123,10 @@ try {
     findings: [],
   };
   report.sha256 = (await import('../server/lib/s508.mjs')).hashOf(report);
-  const rust = spawn(
-    'cargo',
-    [
-      'test',
-      '--manifest-path',
-      path.join(HERE, '..', '..', 'src-tauri', 'Cargo.toml'),
-      '-p',
-      'dreamsuite-hs',
-      '--lib',
-      'the_link_against_a_running_web_admin',
-      '--',
-      '--ignored',
-      '--nocapture',
-    ],
-    {
-      env: { ...process.env, DS_LINK_ORIGIN: origin, DS_LINK_REPORT: JSON.stringify(report), DS_LINK_CODE: pc.code },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
+  const rust = spawn('cargo', [...deviceTest, '--', '--ignored', '--nocapture'], {
+    env: { ...process.env, DS_LINK_ORIGIN: origin, DS_LINK_REPORT: JSON.stringify(report), DS_LINK_CODE: pc.code },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   let out = '';
   rust.stdout.on('data', (d) => {
     out += d;
@@ -135,11 +134,17 @@ try {
   rust.stderr.on('data', (d) => {
     out += d;
   });
-  const ended = new Promise((r) => rust.on('close', r));
+  let stopped = false;
+  const ended = new Promise((resolve) => {
+    rust.on('close', (code) => {
+      stopped = true;
+      resolve(code);
+    });
+  });
   // waits for the Rust side's Tower to show up on, then asks for a job and approves it with a made-up 6-digit code
   // (the device side here is the test, which takes any code; the app itself checks it against its vault)
   let tower = null;
-  for (let i = 0; i < 600 && !tower; i++) {
+  for (let i = 0; i < 600 && !tower && !stopped; i++) {
     await new Promise((r) => setTimeout(r, 500));
     tower = (await inv('web_devices')).devices.find((d) => d.name === 'Tower' && d.online);
   }

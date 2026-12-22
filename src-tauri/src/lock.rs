@@ -53,6 +53,9 @@ struct File {
     fails: u32,
     #[serde(default)]
     wait_until: u64,
+    // Old clients use the rounded-up seconds. New clients preserve the exact boundary.
+    #[serde(default)]
+    wait_until_ms: u64,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -70,14 +73,27 @@ pub struct Lock {
     path: PathBuf,
     kdf: Kdf,
     locked: bool,
+    #[cfg(test)]
+    fixed_ms: Option<u64>,
 }
 
-/// The current time in seconds since 1970, for waits after wrong tries.
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+impl File {
+    /// Keep second-only files readable, including records rewritten by an older app.
+    fn seconds_left(&self, now_ms: u64) -> u64 {
+        let end = if self.wait_until_ms.div_ceil(1000) == self.wait_until {
+            self.wait_until_ms
+        } else {
+            self.wait_until.saturating_mul(1000)
+        };
+        end.saturating_sub(now_ms).div_ceil(1000)
+    }
+
+    /// Reset both versions together after a successful unlock.
+    fn clear_attempts(&mut self) {
+        self.fails = 0;
+        self.wait_until = 0;
+        self.wait_until_ms = 0;
+    }
 }
 
 /// Stretches a PIN or passcode with Argon2id so the file never holds it.
@@ -129,7 +145,25 @@ impl Lock {
     /// Makes a lock handle with chosen Argon2id settings, locked if a lock file exists.
     fn with_kdf_raw(path: PathBuf, kdf: Kdf) -> Self {
         let locked = path.exists();
-        Lock { path, kdf, locked }
+        Lock {
+            path,
+            kdf,
+            locked,
+            #[cfg(test)]
+            fixed_ms: None,
+        }
+    }
+
+    /// Use epoch milliseconds so a restart keeps the remaining fraction of a second.
+    fn now_ms(&self) -> u64 {
+        #[cfg(test)]
+        if let Some(ms) = self.fixed_ms {
+            return ms;
+        }
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
     }
     #[cfg(test)]
     fn fast(path: PathBuf) -> Self {
@@ -159,7 +193,7 @@ impl Lock {
             kind: f.as_ref().map(|f| f.kind.clone()),
             locked: self.locked && f.is_some(),
             idle_min: IDLE_MIN,
-            wait_s: f.map(|f| f.wait_until.saturating_sub(now())).unwrap_or(0),
+            wait_s: f.map(|f| f.seconds_left(self.now_ms())).unwrap_or(0),
         }
     }
 
@@ -185,7 +219,7 @@ impl Lock {
     /// Opens the lock with the PIN or passcode. Wrong tries count on disk.
     pub fn open_with_secret(&mut self, secret: &str) -> Result<(), String> {
         let mut f = self.read().ok_or("No lock is set up.")?;
-        let wait = f.wait_until.saturating_sub(now());
+        let wait = f.seconds_left(self.now_ms());
         if wait > 0 {
             return Err(format!("Too many wrong tries. Try again in {wait} s."));
         }
@@ -196,8 +230,7 @@ impl Lock {
         let want = hex::decode(&f.hash).map_err(|_| "the lock file is damaged")?;
         let got = hash(secret, &salt, f.kdf)?;
         if same(got.as_ref(), &want) {
-            f.fails = 0;
-            f.wait_until = 0;
+            f.clear_attempts();
             self.write(&f)?;
             self.locked = false;
             Ok(())
@@ -207,10 +240,11 @@ impl Lock {
     }
 
     fn failed(&self, f: &mut File) -> String {
-        f.fails += 1;
+        f.fails = f.fails.saturating_add(1);
         let msg = if f.fails >= 3 {
             let secs = (1u64 << (f.fails - 3).min(9)).min(300);
-            f.wait_until = now() + secs;
+            f.wait_until_ms = self.now_ms().saturating_add(secs * 1000);
+            f.wait_until = f.wait_until_ms.div_ceil(1000);
             format!("That did not match. Try again in {secs} s.")
         } else {
             "That did not match.".to_string()
@@ -228,7 +262,7 @@ impl Lock {
     }
 
     pub fn wait(&self) -> Result<(), String> {
-        let w = self.read().map(|f| f.wait_until.saturating_sub(now())).unwrap_or(0);
+        let w = self.read().map(|f| f.seconds_left(self.now_ms())).unwrap_or(0);
         if w > 0 {
             Err(format!("Too many wrong tries. Try again in {w} s."))
         } else {
@@ -239,8 +273,7 @@ impl Lock {
     /// Opened another way (authenticator code or vault passphrase, checked by the caller).
     pub fn open_checked(&mut self) -> Result<(), String> {
         if let Some(mut f) = self.read() {
-            f.fails = 0;
-            f.wait_until = 0;
+            f.clear_attempts();
             self.write(&f)?;
         }
         self.locked = false;
@@ -261,6 +294,7 @@ impl Lock {
             hash: hex::encode(h.as_ref()),
             fails: 0,
             wait_until: 0,
+            wait_until_ms: 0,
         })?;
         self.locked = false;
         Ok(())
@@ -327,16 +361,53 @@ mod tests {
     fn wrong_tries_wait_and_survive_a_restart() {
         let p = tmp("wait");
         let mut l = Lock::fast(p.clone());
+        l.fixed_ms = Some(10_999);
         l.set("pass", "a dreamy passcode").unwrap();
         l.lock_now();
         for _ in 0..3 {
-            let _ = l.open_with_secret("wrong one!");
+            assert!(l.open_with_secret("wrong one!").is_err());
         }
         let e = l.open_with_secret("a dreamy passcode").unwrap_err();
         assert!(e.contains("Try again"), "{e}");
         let mut l2 = Lock::fast(p.clone());
-        assert!(l2.status().wait_s > 0);
-        assert!(l2.open_with_secret("a dreamy passcode").is_err());
+        assert_eq!(l.read().unwrap().wait_until, 12);
+        for ms in [11_000, 11_998] {
+            l2.fixed_ms = Some(ms);
+            assert_eq!(l2.status().wait_s, 1);
+            assert!(l2.wait().is_err());
+            assert!(l2.open_with_secret("a dreamy passcode").is_err());
+            assert_eq!(l2.read().unwrap().fails, 3);
+        }
+        l2.fixed_ms = Some(11_999);
+        assert_eq!(l2.status().wait_s, 0);
+        l2.open_with_secret("a dreamy passcode").unwrap();
+        assert_eq!(l2.read().unwrap().wait_until_ms, 0);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn second_only_deadlines_survive_upgrade_and_keep_backoff() {
+        let p = tmp("legacy");
+        let mut l = Lock::fast(p.clone());
+        l.set("pass", "a dreamy passcode").unwrap();
+        l.lock_now();
+        let mut raw = serde_json::to_value(l.read().unwrap()).unwrap();
+        raw.as_object_mut().unwrap().remove("wait_until_ms");
+        raw["wait_until"] = 21.into();
+        raw["fails"] = 3.into();
+        std::fs::write(&p, serde_json::to_vec(&raw).unwrap()).unwrap();
+        l.fixed_ms = Some(20_999);
+        assert_eq!(l.status().wait_s, 1);
+        assert!(l.wait().is_err());
+        l.fixed_ms = Some(21_000);
+        l.wait().unwrap();
+        assert!(l.open_with_secret("wrong one!").is_err());
+        assert_eq!(l.status().wait_s, 2);
+        l.fixed_ms = Some(23_000);
+        l.wait().unwrap();
+        l.open_checked().unwrap();
+        assert_eq!(l.read().unwrap().fails, 0);
+        assert_eq!(l.read().unwrap().wait_until_ms, 0);
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
