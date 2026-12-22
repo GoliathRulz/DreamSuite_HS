@@ -104,9 +104,10 @@ async function run(browser, name, body) {
     await p.waitForFunction(() => [...document.querySelectorAll('.step-go')].some((b) => b.offsetParent), null, {
       timeout: 15000,
     });
-    // The update-before-setup box answers at once here; a person closes it before the steps, so the test does too.
-    await p.waitForTimeout(500);
-    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    // Wait for startup to finish and dismiss the wizard the same way an owner does.
+    const wizard = p.locator('#wiz-dlg');
+    await wizard.getByRole('button', { name: 'Close for now', exact: true }).click({ timeout: 15000 });
+    await wizard.waitFor({ state: 'hidden' });
     await body(p, want);
   } catch (e) {
     faults.push(name + ': ' + (e.message || e));
