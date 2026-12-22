@@ -1,0 +1,93 @@
+/* Existing project onboarding. Flow: Bays opens the native modal, steps stack on a phone.
+   Works with: overlap.js and index.html. */
+#parallel {
+  width: min(54rem, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #7feee0;
+  border-radius: 1.4rem;
+  background: radial-gradient(ellipse at 92% 0%, #3e326f, transparent 50%), #161238;
+  color: #fbfaff;
+  overflow-wrap: anywhere;
+}
+#parallel::backdrop {
+  background: #080520c9;
+}
+#parallel h2,
+#parallel h3 {
+  color: #fff;
+  margin-block: 0.5rem;
+}
+#parallel :focus-visible {
+  outline: 3px solid #ffda78;
+  outline-offset: 3px;
+}
+#parallel button {
+  min-height: 44px;
+  margin: 0.4rem 0.6rem 0.4rem 0;
+  white-space: normal;
+}
+#parallel label {
+  display: block;
+  min-width: 0;
+  margin-block: 0.65rem;
+}
+#parallel input:not([type='checkbox']),
+#parallel select {
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+  margin-top: 0.35rem;
+  min-height: 44px;
+  border: 1px solid #aca2ec;
+  border-radius: 0.55rem;
+  background: #100c30;
+  color: white;
+  padding: 0.55rem;
+}
+#parallel input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+}
+.parallel-grid,
+.parallel-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.4rem 1rem;
+}
+.parallel-steps {
+  list-style: none;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.parallel-steps li {
+  border-top: 3px solid #9588bd;
+  padding-top: 0.45rem;
+}
+.parallel-steps [aria-current],
+.parallel-score,
+#parallel-note {
+  font-weight: 700;
+  color: #88ffef;
+  border-color: currentColor;
+}
+#parallel progress {
+  width: 100%;
+  accent-color: #74f3e5;
+}
+#parallel-note {
+  position: sticky;
+  bottom: 0;
+  background: #161238;
+  padding: 0.65rem;
+}
+#parallel-note:empty {
+  display: none;
+}
+@media (forced-colors: active) {
+  .parallel-steps [aria-current] {
+    border: 3px solid Highlight;
+  }
+}

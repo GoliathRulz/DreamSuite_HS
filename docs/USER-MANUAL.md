@@ -1768,6 +1768,25 @@ until it comes in through the new-tech path (Catalogue, below). Every change sho
 into the card and `MISSION.md`. A starter mission reads its stack from its files when launched; a blank one waits for
 you, and the launch checklist's first step stays open until it has a stack.
 
+#### Parallel flight: compare an existing project
+
+Open **Bays**, then **Existing project**. Pick a local checkout. If the project is on GitHub, use a clean clone. Keep the original workflow in charge.
+
+DreamSuite reads your project locally. It looks for the origin repository, agent instructions, build files and automation. It never runs project scripts during comparison. Use a trusted checkout without links or existing DreamSuite state. Only one trial is active per workspace.
+
+**Map crew.** Look for the jobs each agent actually does. Confirm suggestions against your handoff notes. Empty roles follow your normal Crew defaults. Review conflicting roles manually. An agent must be connected and permitted for that job. Changing saved roles restarts the comparison.
+
+**Compare.** Need a test folder? Make a new practice copy in your workspace. It omits Git history and remotes. Review project settings and scripts before running anything. Copies stay on this device until you remove them.
+
+Use the same revision, inputs and checks in both environments. Compare a stable output like a sorted test summary. Keep timestamps and personal data out. Run the proposed process separately with publishing disabled. Never copy production credentials into a test setup.
+
+Only compare two passing runs. Save each result as a separate new file outside the checkout. Check that the source has not changed. Choose **Compare two files** and pick the original first. DreamSuite compares the bytes locally. It cannot tell if a test covered the right behavior. Investigate any difference before trying again.
+
+**Decide.** Seven days never trigger a switch by themselves. Extend if you need more evidence. Keep the previous workflow available for rollback. Record a match each day for seven consecutive days. A difference or missing day breaks the streak. The latest match must be within a day. Recheck after the deadline if necessary.
+
+Type the Mission name and a fresh two-factor code on this device to authorize a new copy. If the source changed, submit fresh evidence. Select the new Mission in Bays and verify the repository, roles and checks. Normal team policies and release approvals still apply. Coordinate stopping old jobs with their owner. To reverse course, stop new work and archive the copy. Reconcile later edits before returning to the original. Decline to leave the old workflow in place.
+
+
 ### Catalogue
 
 > **In short:** The tech every mission may use; new tech comes in only by asking, three checks and your approval.

@@ -73,6 +73,7 @@
     "allow-mission-create", "allow-mission-intake",
     "allow-mission-adopt",
     "allow-mission-bring-in",
+    "allow-mission-overlap",
     "allow-mission-repo-set",
     "allow-mission-repo-open",
     "allow-mission-review",

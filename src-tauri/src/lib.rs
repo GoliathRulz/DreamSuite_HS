@@ -77,6 +77,7 @@ mod commands {
     pub mod mission_care;
     pub mod mission_review;
     pub mod mission_routes;
+    pub mod overlap;
     pub mod pq;
     pub mod prototype;
     pub mod releases_runner;
@@ -101,6 +102,7 @@ use commands::mission_bay::*;
 use commands::mission_care::*;
 use commands::mission_review::mission_review;
 use commands::mission_routes::{mission_routes, mission_transactions};
+use commands::overlap::*;
 use commands::pq::*;
 use commands::prototype::prototype_action;
 use commands::releases_runner::*;
@@ -953,6 +955,7 @@ pub fn run() {
             mission_intake,
             mission_adopt,
             mission_bring_in,
+            mission_overlap,
             mission_repo_set,
             mission_repo_open,
             mission_review,

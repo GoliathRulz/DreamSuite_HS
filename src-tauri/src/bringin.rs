@@ -127,19 +127,18 @@ pub fn check_source(src: &Path, ws_root: &Path) -> Result<PathBuf, String> {
 /// Walks a folder for the copy: every file and folder to make, what was left out and the links skipped. Refuses a
 /// project over the limits before anything is copied.
 #[allow(clippy::type_complexity)]
-fn plan(src: &Path) -> Result<(Vec<PathBuf>, Vec<(PathBuf, u64)>, Vec<String>, u64), String> {
+pub fn plan(src: &Path) -> Result<(Vec<PathBuf>, Vec<(PathBuf, u64)>, Vec<String>, u64), String> {
     let (mut dirs_out, mut files, mut left, mut links) = (Vec::new(), Vec::new(), Vec::new(), 0u64);
     let mut total = 0u64;
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
         let here = src.join(&rel);
         let rd = fs::read_dir(&here).map_err(|e| format!("cannot read {}: {e}", here.display()))?;
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
+        for entry in rd {
+            let e = entry.map_err(|_| "Cannot read a project entry. Check permissions and retry.")?;
+            let name = e.file_name().into_string().map_err(|_| "Use Unicode file names.")?;
             let r = rel.join(&name);
-            let Ok(m) = fs::symlink_metadata(e.path()) else {
-                continue;
-            };
+            let m = fs::symlink_metadata(e.path()).map_err(|_| "Project changed or is unreadable. Retry.")?;
             if m.file_type().is_symlink() {
                 links += 1;
             } else if m.is_dir() {
@@ -233,6 +232,11 @@ fn uncommitted(dir: &Path) -> bool {
 /// Reads the brought-in Mission (never runs anything in it) and fills the rest of the report.
 pub fn scan(dir: &Path, r: &mut Report) {
     r.uncommitted = uncommitted(dir);
+    scan_files(dir, r);
+}
+
+/// Inspect files without invoking Git or any filters configured by the project.
+pub fn scan_files(dir: &Path, r: &mut Report) {
     r.had_architecture |= dir.join("ARCHITECTURE.md").is_file();
     let mut stack = vec![PathBuf::new()];
     let mut read = 0usize;

@@ -1,23 +1,26 @@
 ---
 version: next
 date: 2026-12-22
-codename: Steady Signal
-base: 45b42ed562a33e8481e5cadc14ae618d4cf44786
+codename: Parallel Flight
+base: 60af5bfb2dca7d2f0811f463d403e8786c7a6fa2
 ---
 ## Summary
-The screen lock now keeps the full retry delay, even across a restart.
+Compare an existing workflow with a proposed Mission for a week while your current process stays in charge.
 
 ## What's new
-- The countdown shows the time left until you can try your passcode again.
+- From Bays, choose Parallel flight. Review the checkout, map existing agents to crew roles and compare two passing reports each day.
+- After seven days and seven consecutive matching days, authorize a new Mission with a fresh Auth Code, extend the trial or decline.
 
 ## Changes to earlier features
-- Existing screen locks keep their saved retry deadlines. No setup change is needed.
+- Direct import remains available. A trial leaves the source, active Mission and release settings alone.
 
 ## How it was validated
-- Tests check the last millisecond of a wait, restarting, older lock files and resetting the delay after a successful unlock.
+- Tests cover simulated dates, mismatches, role restrictions, private history and unchanged source files.
+- The wizard is checked at phone and desktop widths with keyboard controls and automated accessibility checks.
 
 ## Quality check
-- Setup tests use Close for now. The pairing test builds its desktop client before requesting a code.
+- Samantha reads the steps and Orion offers guidance. The approval code stays out of narration.
 
 ## Known issues
+- One trial per workspace. Run both workflows yourself and select stable outputs. Equal files cannot prove the checks were adequate.
 - Windows may show an unknown publisher warning while Microsoft publisher signing is pending.

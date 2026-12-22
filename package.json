@@ -1,7 +1,7 @@
 {
   "name": "dreamsuite-hs",
   "private": true,
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "DreamSuite Harness Studio: the Harness Kit as one secure desktop app",
   "license": "Apache-2.0",
   "type": "module",
@@ -14,7 +14,7 @@
     "test:tower": "node tools/test-queue.mjs tower",
     "test:admin": "node tools/test-queue.mjs admin",
     "test:memory": "node tools/test-queue.mjs status",
-    "test:stages": "node --test tools/test-memory.test.mjs && node tools/check-versions.mjs && node tools/voice-test.mjs && npm run lint && node tools/check-web-admin.mjs && node tools/tool-inventory-test.mjs && node tools/oversight-test.mjs && node tools/refresh-test.mjs && node tools/gitlite-test.mjs && node tools/signing-test.mjs && node tools/lobby-test.mjs && node tools/theme-test.mjs && node tools/initiation-test.mjs && node tools/publisher-test.mjs && node tools/policy-panel-test.mjs && node tools/phone-fit-test.mjs && node tools/admin-mobile-test.mjs && node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/sam3d-pack.mjs && node tools/licenses-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/help-shape.mjs && node tools/wizard-test.mjs && node tools/preup-test.mjs && node tools/connect-test.mjs && node tools/contract-review-test.mjs && node tools/setup-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
+    "test:stages": "node --test tools/test-memory.test.mjs && node tools/check-versions.mjs && node tools/voice-test.mjs && npm run lint && node tools/check-web-admin.mjs && node tools/tool-inventory-test.mjs && node tools/oversight-test.mjs && node tools/refresh-test.mjs && node tools/gitlite-test.mjs && node tools/signing-test.mjs && node tools/lobby-test.mjs && node tools/theme-test.mjs && node tools/initiation-test.mjs && node tools/publisher-test.mjs && node tools/policy-panel-test.mjs && node tools/phone-fit-test.mjs && node tools/admin-mobile-test.mjs && node tools/briefing-pack.mjs && node tools/starters-pack.mjs && node tools/demo-pack.mjs && node tools/sam3d-pack.mjs && node tools/licenses-pack.mjs && node tools/check-code-docs.mjs && node tools/screen-test.mjs && node tools/sam3d-test.mjs && node tools/lessons-test.mjs && node tools/help-shape.mjs && node tools/wizard-test.mjs && node tools/preup-test.mjs && node tools/connect-test.mjs && node tools/contract-review-test.mjs && node tools/setup-test.mjs && node tools/overlap-test.mjs && cargo test --workspace --manifest-path src-tauri/Cargo.toml",
     "briefings": "node tools/briefing-pack.mjs --write",
     "check:code-docs": "node tools/check-code-docs.mjs",
     "icons": "tauri icon icon-source.svg",
