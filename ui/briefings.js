@@ -4,6 +4,21 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
+  "date": "2026-12-22",
+  "codename": "Steady Signal",
+  "base": "45b42ed562a33e8481e5cadc14ae618d4cf44786",
+  "sections": {
+   "Summary": "The screen lock now keeps the full retry delay, even across a restart.",
+   "What's new": "- The countdown shows the time left until you can try your passcode again.",
+   "Changes to earlier features": "- Existing screen locks keep their saved retry deadlines. No setup change is needed.",
+   "How it was validated": "- Tests check the last millisecond of a wait, restarting, older lock files and resetting the delay after a successful unlock.",
+   "Quality check": "- Setup tests use Close for now. The pairing test builds its desktop client before requesting a code.",
+   "Known issues": "- Windows may show an unknown publisher warning while Microsoft publisher signing is pending."
+  }
+ },
+ {
+  "file": "v2.0.5.md",
+  "version": "2.0.5",
   "date": "2026-12-21",
   "codename": "Clear Signal",
   "base": "33af4bdc3092fb82887a8959fc58c9a96b6222af",
@@ -11,8 +26,8 @@ window.DS_BRIEFINGS = [
    "Summary": "Review accessibility on demand and keep Mission edits in sync.",
    "What's new": "- Find the AccessMaster web audit workbook from Section 508.\n- Review a local report, compare earlier results and prepare a request for a coding agent.",
    "Changes to earlier features": "- The Windows updater requires a second signature before installing.\n- Admin protects concurrent edits to briefs and keeps the draft available after a conflict.\n- Role switches, help tickets and guidance fit smaller screens.\n- Admins need membership to edit Mission work. Client reports focus on progress.",
-   "How it was validated": "- Pending the next release.",
-   "Quality check": "- Pending the next release.",
+   "How it was validated": "- All 39 Tower stages passed, including 41 Admin tests and desktop pairing, sync and job reporting.",
+   "Quality check": "- Windows release checks passed. Both Mac versions passed signing, notarization and clean install tests.",
    "Known issues": "- Accessibility decisions require human review. Microsoft publisher signing is pending."
   }
  },

@@ -7,8 +7,8 @@ on:
         description: Publish the installer as the Latest GitHub release (then keeps only the newest two releases)
         type: boolean
         default: true
-      pending_205:
-        description: Publish 2.0.5 only with an unknown publisher notice and both updater signatures
+      pending_206:
+        description: Publish 2.0.6 only with an unknown publisher notice and both updater signatures
         type: boolean
         default: false
       sign_test:
@@ -175,8 +175,8 @@ jobs:
         with:
           name: publisher-input
           path: src-tauri
-      - name: Validate the explicit 2.0.5 publisher exception
-        if: ${{ inputs.pending_205 }}
+      - name: Validate the explicit 2.0.6 publisher exception
+        if: ${{ inputs.pending_206 }}
         env:
           NAMED: ${{ inputs.version }}
           RELEASE: ${{ inputs.release }}
@@ -186,7 +186,7 @@ jobs:
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
         run: node tools/pending-publisher.mjs
       - name: Check release inputs before requesting Azure access
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
         shell: pwsh
         run: |
           if ($env:SIGN_ENDPOINT -cnotmatch '^https://[a-z0-9-]+\.codesigning\.azure\.net/?$') { throw 'Check SIGN_ENDPOINT' }
@@ -200,13 +200,13 @@ jobs:
       - run: node tools/fetch-node.mjs --target x86_64-pc-windows-msvc
       - run: node tools/fetch-rustup.mjs --target x86_64-pc-windows-msvc
       - uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Sign only DreamSuite PC and Runner
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
         uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ env.SIGN_ENDPOINT }}
@@ -220,7 +220,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
       - run: ./tools/verify-publisher.ps1 -Stage binaries
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
       - name: Package the verified executable without rebuilding it
         run: npx --no-install tauri bundle --no-binary-patching --bundles nsis --config "$env:GITHUB_WORKSPACE/src-tauri/publisher.conf.json"
       - name: Identify exactly one installer
@@ -231,7 +231,7 @@ jobs:
           if ($files.Count -ne 1) { throw 'Expected a single NSIS installer' }
           "path=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
       - name: Sign the final installer
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
         uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ env.SIGN_ENDPOINT }}
@@ -243,7 +243,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
       - run: ./tools/verify-publisher.ps1 -Stage final
-        if: ${{ !inputs.pending_205 }}
+        if: ${{ !inputs.pending_206 }}
       - name: Test the final installer on a clean hosted PC
         run: ./tools/test-windows-install.ps1
       - name: Sign the exact tested bytes with the updater key
@@ -315,7 +315,7 @@ jobs:
           path: runner
       - name: Publish the release
         env:
-          PENDING_205: ${{ inputs.pending_205 }}
+          PENDING_206: ${{ inputs.pending_206 }}
           NAMED: ${{ inputs.version }}
           PQ_KEY: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY }}
           PQ_PASS: ${{ secrets.DREAMSUITE_PQ_SIGNING_KEY_PASSWORD }}
@@ -355,8 +355,8 @@ jobs:
             echo
             echo "SHA-256 of the installer: ${sum}"
             echo
-            if [[ "$PENDING_205" == true ]]; then
-              [[ "$version" == 2.0.5 ]] || exit 1
+            if [[ "$PENDING_206" == true ]]; then
+              [[ "$version" == 2.0.6 ]] || exit 1
               echo "Windows publisher signing is pending. SmartScreen may show Unknown publisher for the installer or Runner Pack. Keep Windows protections on. Verify at https://dreamsuitehe.com/validation.html#signing before installing."
             else
               echo "The installer and Runner Pack have verified Windows publisher signatures and trusted timestamps. See the code signing policy, ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/CODE-SIGNING-POLICY.md"

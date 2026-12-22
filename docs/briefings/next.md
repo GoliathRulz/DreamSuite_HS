@@ -1,27 +1,23 @@
 ---
 version: next
-date: 2026-12-21
-codename: Clear Signal
-base: 33af4bdc3092fb82887a8959fc58c9a96b6222af
+date: 2026-12-22
+codename: Steady Signal
+base: 45b42ed562a33e8481e5cadc14ae618d4cf44786
 ---
 ## Summary
-Review accessibility on demand and keep Mission edits in sync.
+The screen lock now keeps the full retry delay, even across a restart.
 
 ## What's new
-- Find the AccessMaster web audit workbook from Section 508.
-- Review a local report, compare earlier results and prepare a request for a coding agent.
+- The countdown shows the time left until you can try your passcode again.
 
 ## Changes to earlier features
-- The Windows updater requires a second signature before installing.
-- Admin protects concurrent edits to briefs and keeps the draft available after a conflict.
-- Role switches, help tickets and guidance fit smaller screens.
-- Admins need membership to edit Mission work. Client reports focus on progress.
+- Existing screen locks keep their saved retry deadlines. No setup change is needed.
 
 ## How it was validated
-- Pending the next release.
+- Tests check the last millisecond of a wait, restarting, older lock files and resetting the delay after a successful unlock.
 
 ## Quality check
-- Pending the next release.
+- Setup tests use Close for now. The pairing test builds its desktop client before requesting a code.
 
 ## Known issues
-- Accessibility decisions require human review. Microsoft publisher signing is pending.
+- Windows may show an unknown publisher warning while Microsoft publisher signing is pending.
