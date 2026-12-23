@@ -1,4 +1,4 @@
-// Limit the temporary publisher exception to the reviewed 2.0.7 Windows release.
+// Limit the temporary publisher exception to the reviewed 2.0.8 Windows release.
 // Flow: reject mismatched versions, non-release jobs and configured publisher environments.
 // Works with: build.yml, publisher-test.mjs and the protected windows-publisher environment.
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 // Both source and dispatch must name the same approved patch.
 export function pendingPublisher({ version, named, release, test, ref, configured }) {
   return (
-    version === '2.0.7' &&
+    version === '2.0.8' &&
     named === version &&
     release === 'true' &&
     test === 'false' &&
@@ -43,6 +43,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     throw Error('Publisher exception refused. Use the regular signing process.');
   }
   console.log(
-    '::warning::Windows publisher signing is pending for 2.0.7. Both independent release signatures remain mandatory.',
+    '::warning::Windows publisher signing is pending for 2.0.8. Both independent release signatures remain mandatory.',
   );
 }
