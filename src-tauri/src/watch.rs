@@ -252,7 +252,7 @@ pub fn record(dir: &Path, w: &Watch) -> Result<(), String> {
 
 /// The Mission's last finished watches, newest first (at most 10).
 pub fn recent(dir: &Path) -> Vec<Watch> {
-    let t = std::fs::read_to_string(dir.join(".dreamsuite").join("deploy-watch.jsonl")).unwrap_or_default();
+    let t = crate::recent_log::recent(dir, true, 10).unwrap_or_default();
     t.lines()
         .rev()
         .take(10)

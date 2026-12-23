@@ -100,6 +100,7 @@
     home = v;
     homeTiles(v);
     missionDraw(v);
+    if (v.active > 0) document.dispatchEvent(new CustomEvent('validation-active', { detail: v.active }));
     botStatus();
     window.DSApp.drawNeeds();
     pubLoad();
@@ -311,7 +312,7 @@
     const flights = (v && v.flights) || [];
     const W = Math.max(520, Math.round(box.getBoundingClientRect().width) || 900);
     const n = Math.max(1, flights.length);
-    const H = Math.max(250, 104 + n * 56);
+    const H = Math.max(250, 104 + n * 74);
     const top = 62;
     const lane = (i) => (n === 1 ? (top + H) / 2 : top + 18 + i * ((H - top - 66) / (n - 1)));
     // A private Mission that publishes gets Deep Space after the station: the stages squeeze left.
@@ -319,15 +320,7 @@
     const fxOf = (f) => (deep ? f * 0.8 : f);
     const sx = deep ? Math.min(Math.round(W * 0.8), W - 196) : W - 92;
     const sy = (top + H) / 2 + 4;
-    const key =
-      W +
-      '|' +
-      flights.map((f) => f.pr + f.at + f.light).join(',') +
-      '|' +
-      (v && v.main ? v.main.build : '') +
-      '|' +
-      pubOn +
-      (pubLast ? pubLast.version : '');
+    const key = JSON.stringify([W, flights, v?.main, v?.traffic, pubOn, pubLast?.version]);
     const fresh = key !== mcKey;
     mcKey = key;
     if (!fresh) return;
@@ -417,6 +410,19 @@
       dv.textContent = pubLast ? pubLast.version : 'not yet';
       svg.append(dv);
     }
+    const traffic = $('mc-traffic');
+    const live = flights.filter((f) => f.word === 'running').length;
+    const count = v?.traffic ?? flights.length;
+    traffic.textContent = count
+      ? live +
+        ' validating · ' +
+        flights.filter((f) => f.light === 'red').length +
+        ' need attention · ' +
+        flights.length +
+        ' of ' +
+        count +
+        ' lanes shown'
+      : 'No recorded activity in flight';
     box.replaceChildren(svg);
     // The ships, as images over the scene so they can float and fly.
     const ol = $('mc-text');
@@ -449,7 +455,7 @@
                     ? 'Validating'
                     : 'Working';
         lab.dataset.status = status;
-        lab.textContent = status;
+        lab.textContent = (f.pr ? '#' + f.pr + ' · ' : '') + status;
         lab.title =
           (f.pr ? '#' + f.pr + ' ' : '') +
           f.title +

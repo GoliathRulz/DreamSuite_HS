@@ -101,11 +101,11 @@ fn snapshot(dir: &Path) -> Result<String, String> {
     if links > 0 || files.is_empty() {
         return Err("Use a nonempty checkout without links or junctions.".into());
     }
-    files.sort();
+    files.sort_unstable();
     let mut hash = Sha256::new();
     for (rel, size) in files {
         let name = rel.to_str().ok_or("Use Unicode file names.")?;
-        if keyhand::looks_secret(name.replace('\\', "/").as_str()) {
+        if keyhand::looks_secret(rel.file_name().and_then(|p| p.to_str()).unwrap_or(name)) {
             return Err("Use a clean checkout without key files or private environment files.".into());
         }
         if rel.starts_with(".dreamsuite") {

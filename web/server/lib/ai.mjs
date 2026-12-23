@@ -27,6 +27,7 @@ export const REASONS = [
   'bad_setting',
   'wrong_project',
   'unlisted',
+  'check_failed',
   'no_answer',
 ];
 const LIGHTS = ['grey', 'yellow', 'green'];
@@ -48,6 +49,7 @@ export const REASON_WORDS = {
   bad_setting: 'the AI setting needs a fix',
   wrong_project: 'the AI worked in another Mission',
   unlisted: 'the AI is not on the Mission list',
+  check_failed: 'setup check failed (follow the recovery steps in Connections)',
   no_answer: 'no answer (the AI stopped without closing)',
   '': 'no reason given',
 };
@@ -480,16 +482,18 @@ export async function view(s, { days } = {}) {
         });
     }
     for (const f of r.failed)
-      if (['old_kit', 'bad_setting', 'wrong_project', 'unlisted'].includes(f.reason) && f.count >= 1)
+      if (['old_kit', 'bad_setting', 'wrong_project', 'unlisted', 'check_failed'].includes(f.reason) && f.count >= 1)
         improve.push({
           kind: f.reason,
           words: `${r.agent_name} on ${r.pc} was stopped ${f.count} time${f.count === 1 ? '' : 's'}: ${f.words}.`,
           fix:
-            f.reason === 'old_kit'
-              ? 'Setup: Update the kit'
-              : f.reason === 'bad_setting'
-                ? 'Keys and vault: Reconnect'
-                : 'Missions: Works with',
+            f.reason === 'check_failed'
+              ? 'On this PC open Connections, follow the repair steps, test again and confirm a hello in that chat.'
+              : f.reason === 'old_kit'
+                ? 'Setup: Update the kit'
+                : f.reason === 'bad_setting'
+                  ? 'Keys and vault: Reconnect'
+                  : 'Missions: Works with',
         });
   }
   if (oc.failed >= 3 && oc.failed > oc.done)

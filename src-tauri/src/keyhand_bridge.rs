@@ -133,40 +133,11 @@ pub(crate) fn ask_app(op: &str, action: &str, agent: &str) -> Reply {
             text: "cannot find DreamSuite's data folder".into(),
         };
     };
-    let Ok(b) = std::fs::read(&f)
-        .map_err(|_| ())
-        .and_then(|b| serde_json::from_slice::<BridgeFile>(&b).map_err(|_| ()))
-    else {
-        return Reply {
-            ok: false,
-            text: "DreamSuite Harness Studio is not running: open it, then ask again".into(),
-        };
-    };
-    let go = || -> Result<Reply, String> {
-        let mut s = std::net::TcpStream::connect(("127.0.0.1", b.port))
-            .map_err(|_| "DreamSuite Harness Studio is not running: open it, then ask again".to_string())?;
-        s.set_read_timeout(Some(if op == "link_beat" {
-            Duration::from_secs(4)
-        } else {
-            ASK_WAIT + RUN_LIMIT + Duration::from_secs(30)
-        }))
-        .map_err(|e| e.to_string())?;
-        let q = Req {
-            token: b.token.clone(),
-            op: op.into(),
-            action: action.into(),
-            agent: agent.into(),
-            link: links::link_number(),
-        };
-        writeln!(s, "{}", serde_json::to_string(&q).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        let mut line = String::new();
-        BufReader::new(s.take(1024 * 1024))
-            .read_line(&mut line)
-            .map_err(|e| e.to_string())?;
-        serde_json::from_str(&line).map_err(|_| "DreamSuite gave no answer".to_string())
-    };
-    go().unwrap_or_else(|e| Reply { ok: false, text: e })
+    recovery::send(&f, op, action, agent, std::thread::sleep)
 }
+
+#[path = "bridge_recovery.rs"]
+mod recovery;
 
 // ===== the --mcp copy: MCP over stdin/stdout, one JSON-RPC message a line =====
 /// Starts the note list_key_actions adds when the running app did not answer.
@@ -572,12 +543,25 @@ pub fn mcp_main() -> i32 {
             }
         }
     };
-    let ask = ask_app;
+    let health = Arc::new(Mutex::new((0u64, Instant::now())));
     // CONNECTION LIGHTS (keyhand_link.rs): the folder this AI works in, its heartbeat thread, and whether it is open.
     let folder = Arc::new(Mutex::new(links::own_folder()));
     let mut roots = false;
     let mut opened = false;
     while let Some(msg) = read() {
+        if let Ok(mut h) = health.lock() {
+            if recovery::confirms(&msg, h.0) {
+                h.1 = Instant::now();
+            }
+        }
+        if msg.get("method").is_none()
+            && msg
+                .get("id")
+                .and_then(|v| v.as_str())
+                .is_some_and(|v| v.starts_with("ds-health-"))
+        {
+            continue;
+        }
         let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
         if method == "initialize" {
             roots = msg.pointer("/params/capabilities/roots").is_some();
@@ -592,10 +576,34 @@ pub fn mcp_main() -> i32 {
                 let _ = writeln!(o, "{req}").and_then(|_| o.flush());
             }
             let (f2, who) = (folder.clone(), peer.agent.clone());
-            std::thread::spawn(move || loop {
-                std::thread::sleep(links::beat_delay(connected));
-                let f = f2.lock().map(|f| f.clone()).unwrap_or_default();
-                connected = ask_app("link_beat", &f, &who).ok;
+            let health = health.clone();
+            std::thread::spawn(move || {
+                let mut last_probe = Instant::now();
+                loop {
+                    std::thread::sleep(links::beat_delay(connected));
+                    if last_probe.elapsed() >= links::BEAT_EVERY {
+                        let sequence = {
+                            let Ok(mut h) = health.lock() else { return };
+                            h.0 += 1;
+                            h.0
+                        };
+                        let mut output = std::io::stdout().lock();
+                        if writeln!(output, "{}", recovery::probe(sequence))
+                            .and_then(|_| output.flush())
+                            .is_err()
+                        {
+                            return;
+                        }
+                        last_probe = Instant::now();
+                    }
+                    let responsive = health.lock().is_ok_and(|h| h.1.elapsed() < links::BEAT_EVERY * 2);
+                    if responsive {
+                        let f = f2.lock().map(|f| f.clone()).unwrap_or_default();
+                        connected = ask_app("link_beat", &f, &who).ok;
+                    } else {
+                        connected = true;
+                    }
+                }
             });
         }
         // The answer to our roots/list: the folder the AI's client says it works in, when Claude Code did not say.
@@ -612,6 +620,22 @@ pub fn mcp_main() -> i32 {
             continue;
         }
         let r = {
+            // Reassert the client folder before work, including the first call after an app restart.
+            let ask = |op: &str, action: &str, agent: &str| {
+                if op != "list" {
+                    let Ok(f) = folder.lock().map(|f| f.clone()) else {
+                        return Reply {
+                            ok: false,
+                            text: "Mission folder unavailable".into(),
+                        };
+                    };
+                    let beat = ask_app("link_beat", &f, agent);
+                    if !beat.ok {
+                        return beat;
+                    }
+                }
+                ask_app(op, action, agent)
+            };
             let mut o = Out { ask: &ask };
             mcp_handle(&msg, &mut peer, &mut o)
         };

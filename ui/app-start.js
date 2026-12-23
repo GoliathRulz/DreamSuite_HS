@@ -181,10 +181,17 @@
     go(view);
     $('popbar').hidden = false;
     const sel = $('pop-screen');
+    let readingScreens = false;
+    let screenKey;
     // Lists the screens for the pop out window picker.
     async function screens() {
+      if (document.hidden || readingScreens) return;
+      readingScreens = true;
       try {
         const list = await invoke('screens_list');
+        const key = JSON.stringify(list);
+        if (key === screenKey || document.hidden) return;
+        screenKey = key;
         const was = sel.value;
         sel.replaceChildren(
           ...list.map(
@@ -198,8 +205,11 @@
         if ([...sel.options].some((o) => o.value === was)) sel.value = was;
       } catch (err) {
         $('pop-msg').textContent = String(err);
+      } finally {
+        readingScreens = false;
       }
     }
+    document.addEventListener('visibilitychange', screens);
     screens();
     setInterval(screens, 10000); // a headset's screens come and go
     $('pop-fill').addEventListener('click', () => {
@@ -485,6 +495,7 @@
         loadUpdates();
       }
     });
+    document.addEventListener('visibilitychange', loadDrive);
     setInterval(loadDrive, 30000);
     $('enter').addEventListener('click', () => showStudio(true));
     $('enter-preview').addEventListener('click', () => showStudio(true));

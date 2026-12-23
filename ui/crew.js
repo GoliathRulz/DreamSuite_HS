@@ -591,38 +591,97 @@
   }
 
   // Wires the tab, the switch and the job events.
-  // Refresh just the wording and light, keeping focus on the current action.
-  function connection(row, agent) {
-    const setup = row.dataset.setup;
-    const live = setup === 'on' && !!agent?.live;
-    row.querySelector('.agent-state').textContent =
-      setup === 'bad'
-        ? 'Needs repair'
-        : setup !== 'on'
-          ? 'Not connected'
-          : !agent
-            ? 'Activity unknown'
-            : live
-              ? 'Connected (active)'
-              : 'Connected (not active)';
-    row.querySelector('.agent__dot').dataset.s = live ? 'on' : setup === 'off' ? 'off' : 'wait';
+  // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
+  const LM_TOOLS =
+    'Click the hammer next to the sliders at the top of the right sidebar. In Program, turn on dreamsuite-keys for this chat.';
+  const RESTART = {
+    claude: [
+      'Quit Claude fully: in its window open the menu at the top left, then File, then Exit. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press End task. Closing the window is not enough.',
+      'Open Claude again from the Start menu.',
+    ],
+    claudecode: [
+      'Close every Claude Code session that is running (type /exit, or close its terminal).',
+      'Start claude again in your mission folder. Type /mcp: dreamsuite-keys should be listed.',
+    ],
+    codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
+    gemini: [
+      'Close every Gemini CLI session that is running (type /quit, or close its terminal).',
+      'Start gemini again. Type /mcp: dreamsuite-keys should be listed.',
+    ],
+    antigravity: [
+      'Close every Antigravity CLI session that is running (type /quit, or close its terminal), and the Antigravity app if it is open.',
+      'Start agy again.',
+    ],
+    lmstudio: [
+      'Quit LM Studio fully (its icon by the clock, then Quit).',
+      'Reopen LM Studio. Start a new chat with a model that supports tools. ' + LM_TOOLS,
+    ],
+  };
+  // Walk through the shortest recovery for the actual provider without changing permissions.
+  function repairSteps(row, setup, live, failed) {
+    const agent = row.dataset.agent;
+    const start = {
+      claude: 'Open Claude desktop on this PC. For a Code tab, select Local and use the Claude Code row.',
+      claudecode: 'Open Claude Code in your Mission folder. In the desktop Code tab choose Local.',
+      codex: 'Resume the Mission in Codex on this PC. In MCP settings check that dreamsuite-keys is enabled.',
+      gemini: 'Open Gemini CLI in your Mission folder. Type /mcp and check for dreamsuite-keys.',
+      antigravity: 'Open Antigravity in the Mission folder and check that dreamsuite-keys is enabled.',
+      lmstudio: 'Open a tool-capable chat in LM Studio. ' + LM_TOOLS,
+    };
     let fix = row.querySelector('.agent-fix');
     if (!fix) {
       fix = el('details', 'agent-fix sub');
-      fix.append(el('summary', '', 'Fix connection'), el('p', '', ''));
+      fix.append(el('summary', '', 'Fix connection'), el('ol'));
       row.querySelector('.agent__text').append(fix);
     }
-    fix.hidden = live;
-    fix.lastChild.textContent =
+    fix.hidden = false;
+    const key = [agent, setup, live, failed].join('/');
+    if (fix.dataset.mode === key) return;
+    fix.dataset.mode = key;
+    fix.open = failed || setup === 'bad';
+    fix.firstChild.textContent = failed
+      ? 'Connection check failed. Follow these steps'
+      : live
+        ? 'Chat says “Transport closed”?'
+        : 'Fix connection';
+    const steps = [];
+    if (setup !== 'on') {
+      steps.push('Install and open the client once. Use Choose folder only if its settings are missing.');
+      steps.push('Enter a fresh 2FA code in DreamSuite and select ' + (setup === 'bad' ? 'Reconnect.' : 'Connect.'));
+    }
+    steps.push(start[agent] || 'Open the client on this PC and enable dreamsuite-keys.');
+    steps.push(
+      'If the chat still cannot reach DreamSuite, save your work. Quit just that client completely, then reopen it and resume this Mission.',
+    );
+    steps.push(
+      'Select Test connection to check setup. Select Prove it and match the two words in this chat to confirm both directions.',
+    );
+    steps.push(
+      'If a request was interrupted, check Runs and the Team board before resending it. If the test still fails, share the agent name and time with Help desk. Never share a code or key.',
+    );
+    fix.lastChild.replaceChildren(...steps.map((s) => el('li', '', s)));
+  }
+  // Refresh just the wording and light, keeping focus on the current action.
+  function connection(row, agent) {
+    const setup = row.dataset.setup;
+    const failed = row.dataset.check === '0';
+    const live = setup === 'on' && !!agent?.live && !failed;
+    row.querySelector('.agent-state').textContent =
       setup === 'bad'
-        ? 'Use Reconnect with a fresh code, then restart the client.'
-        : setup === 'off'
-          ? 'If installed in another folder, choose that folder. Then use Connect and restart the client.'
-          : !agent
-            ? 'Check again after unlocking DreamSuite.'
-            : row.dataset.agent === 'claude'
-              ? 'For a local Mission, use the Claude Code tab set to Local. Desktop chat has its own connection.'
-              : 'Idle is normal when the client is closed. Open it in this Mission. If it stays idle, restart the client and use Prove it. Test connection checks settings only.';
+        ? 'Needs repair'
+        : failed
+          ? 'Check failed'
+          : setup !== 'on'
+            ? 'Not connected'
+            : !agent
+              ? 'Activity unknown'
+              : live
+                ? 'Connected (active)'
+                : row.dataset.verified === 'yes'
+                  ? 'Ready · paused'
+                  : 'Connected (not active)';
+    row.querySelector('.agent__dot').dataset.s = live ? 'on' : setup === 'off' ? 'off' : 'wait';
+    repairSteps(row, setup, live, failed);
     let work = row.querySelector('.agent-work');
     if (!work) {
       work = document.createElement('div');
@@ -826,5 +885,5 @@
   document.addEventListener('ds-theme', () => {
     if (view) draw();
   });
-  window.Crew = { connection, runBox, codeMode, setCode };
+  window.Crew = { RESTART, LM_TOOLS, connection, runBox, codeMode, setCode };
 })();

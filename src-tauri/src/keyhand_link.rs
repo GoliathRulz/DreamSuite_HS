@@ -34,12 +34,13 @@ pub const OUTBOX_MAX: usize = 500;
 /// The events a row may hold.
 pub const EVENTS: [&str; 5] = ["connected", "closed", "lost", "back", "failed"];
 /// The reasons a row may hold; an empty reason is allowed.
-pub const REASONS: [&str; 8] = [
+pub const REASONS: [&str; 9] = [
     "app_closed",
     "locked",
     "vault_closed",
     "old_kit",
     "bad_setting",
+    "check_failed",
     "wrong_project",
     "unlisted",
     "no_answer",
@@ -114,7 +115,7 @@ pub fn handler_exe(reg: &str) -> Option<String> {
 /// The AI row id for the name an MCP client gives (clientInfo.name): the same mapping as the window's rowOf.
 pub fn agent_id(client: &str) -> &'static str {
     let c = client.to_lowercase();
-    if c.contains("claude-code") || c.contains("claude code") {
+    if c.contains("claude-code") || c.contains("claude code") || c.contains("claudecode") {
         "claudecode"
     } else if c.contains("codex") {
         "codex"

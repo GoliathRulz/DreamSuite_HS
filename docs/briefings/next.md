@@ -8,6 +8,8 @@ base: 60af5bfb2dca7d2f0811f463d403e8786c7a6fa2
 Compare an existing workflow with a proposed Mission for a week while your current process stays in charge.
 
 ## What's new
+- Connections checks the local agent link and shows recovery steps for each client. A lost reply never triggers an automatic repeat of the action.
+- Validation reports group checks by area. Open a mapped component from a result on its clean tested revision.
 - From Bays, choose Parallel flight. Review the checkout, map existing agents to crew roles and compare two passing reports each day.
 - After seven days and seven consecutive matching days, authorize a new Mission with a fresh Auth Code, extend the trial or decline.
 

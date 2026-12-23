@@ -484,6 +484,8 @@
     // CONNECT BUTTONS: a light per agent (grey not set up, green connected, red broken with the
     // reason), one button that reads Connect, Disconnect or Reconnect, and Test connection with its result underneath.
     const agentSaid = {};
+    // Track connection checks separately from unrelated vault and folder messages.
+    const checks = new Map();
     // The vault must be open (the 2FA secret lives in it). Closed: the vault box opens on this screen; once it is open
     // the user types the NEXT code (a code is never accepted twice) and presses the button again. No screen change.
     let afterVault = null;
@@ -562,6 +564,8 @@
           dot.setAttribute('aria-hidden', 'true');
           row.dataset.agent = a.id;
           row.dataset.setup = a.status;
+          row.dataset.verified = proven ? 'yes' : 'no';
+          row.dataset.check = a.status === 'on' ? checks.get(a.id) || '' : '';
           const name = document.createElement('strong');
           name.textContent =
             a.title + (a.id === 'gemini' ? ' (legacy)' : a.id === 'antigravity' ? ' (recommended)' : '');
@@ -632,7 +636,9 @@
             }
             try {
               agentSaid[a.id] = ['1', await invoke(cmd, args)];
+              checks.set(a.id, '1');
             } catch (err) {
+              checks.set(a.id, '0');
               agentSaid[a.id] = ['0', String(err)];
             }
             agents();
@@ -661,32 +667,6 @@
         }),
       );
     }
-    // The restart popup: how to restart that agent fully, then Confirm runs Test connection (after Connect).
-    const LM_TOOLS =
-      'Click the hammer next to the sliders at the top of the right sidebar. In Program, turn on dreamsuite-keys for this chat.';
-    const RESTART = {
-      claude: [
-        'Quit Claude fully: in its window open the menu at the top left, then File, then Exit. If there is no Exit, open Task Manager (Ctrl+Shift+Esc), right-click Claude under Apps and press End task. Closing the window is not enough.',
-        'Open Claude again from the Start menu.',
-      ],
-      claudecode: [
-        'Close every Claude Code session that is running (type /exit, or close its terminal).',
-        'Start claude again in your mission folder. Type /mcp: dreamsuite-keys should be listed.',
-      ],
-      codex: ['Close every Codex window or terminal session that is running.', 'Start Codex again.'],
-      gemini: [
-        'Close every Gemini CLI session that is running (type /quit, or close its terminal).',
-        'Start gemini again. Type /mcp: dreamsuite-keys should be listed.',
-      ],
-      antigravity: [
-        'Close every Antigravity CLI session that is running (type /quit, or close its terminal), and the Antigravity app if it is open.',
-        'Start agy again.',
-      ],
-      lmstudio: [
-        'Quit LM Studio fully (its icon by the clock, then Quit).',
-        'Reopen LM Studio. Start a new chat with a model that supports tools. ' + LM_TOOLS,
-      ],
-    };
     // The status box: each step working, done or failed, the robot posing along, then "restart it" and Confirm.
     function flowStep(text) {
       const li = document.createElement('li');
@@ -753,6 +733,7 @@
       s1('ok');
       s2('ok');
       agentSaid[a.id] = ['1', said];
+      checks.delete(a.id);
       proofSet(a.id, null);
       agents();
       pose('thumb');
@@ -760,7 +741,7 @@
       const s3 = flowStep('Ready: restart ' + a.title);
       $('ag-restart-say').textContent = a.title + ' reads its settings only when it starts, so restart it now:';
       $('ag-restart-steps').replaceChildren(
-        ...(RESTART[a.id] || []).concat('Come back here and press the button below.').map((t) => {
+        ...(window.Crew.RESTART[a.id] || []).concat('Come back here and press the button below.').map((t) => {
           const li = document.createElement('li');
           li.textContent = t;
           return li;
@@ -788,13 +769,18 @@
           const t = await invoke('agent_test', { agent: a.id });
           if (current !== dialogId || !d.open) return;
           s4('ok', t);
+          checks.set(a.id, '1');
           agentSaid[a.id] = ['1', t];
         } catch (err) {
           if (current !== dialogId) return;
           s4('bad', String(err));
+          checks.set(a.id, '0');
           agentSaid[a.id] = ['0', String(err)];
           pose('idle');
-          $('ag-flow-end').textContent = 'The test did not pass. Check what it says, then press Test connection again.';
+          $('ag-flow-end').textContent =
+            'Test failed. Close this window for the recovery steps under ' +
+            a.title +
+            '. Retry Test connection, then select Prove it.';
           $('ag-flow-end').dataset.ok = '0';
           $('ag-flow-end').hidden = false;
           $('ag-restart-later').textContent = 'Close';
@@ -948,7 +934,7 @@
               'Come back here: the hello appears by itself. Check that the two words match, and press They match.',
             ];
         const items = list.map(plain);
-        if (a?.id === 'lmstudio') items.unshift(plain(LM_TOOLS));
+        if (a?.id === 'lmstudio') items.unshift(plain(window.Crew.LM_TOOLS));
         if (way && way.open) {
           const li = document.createElement('li');
           const go = document.createElement('button');
@@ -1017,7 +1003,7 @@
               title +
               '. ' +
               (a.id === 'lmstudio'
-                ? LM_TOOLS + ' Send the line again in the same chat.'
+                ? window.Crew.LM_TOOLS + ' Send the line again in the same chat.'
                 : 'Start a new session on this PC and check that dreamsuite-keys is enabled.')
             : "Nothing yet. Check three things: is Claude set to Local (not Cloud)? Did you start a new session after pressing Connect? Is dreamsuite-keys allowed? A regular Claude chat or Cowork runs on Anthropic's servers and cannot reach this PC. Still waiting.";
           $('ag-flow-end').dataset.ok = '0';
@@ -1028,7 +1014,7 @@
           pose('idle');
           $('ag-restart-box').hidden = true;
           $('ag-flow-end').textContent =
-            'Not proven: no hello reached DreamSuite. Check the agent runs on this PC, started after Connect, and lists the say_hello tool under dreamsuite-keys. Then press Prove it again.';
+            'Not proven: no hello reached DreamSuite. Save your work, restart this agent on the PC, enable dreamsuite-keys, then select Prove it. Check Runs before repeating any interrupted work.';
           $('ag-flow-end').dataset.ok = '0';
           $('ag-flow-end').hidden = false;
           $('ag-restart-later').textContent = 'Close';
@@ -1056,7 +1042,11 @@
           'Claude Code answered from a local session. Matching these words proves the Code row. Desktop chat is separate.';
       $('ag-match').hidden = false;
       $('ag-match-yes').onclick = () => {
-        if (row) proofSet(row, seen);
+        if (row) {
+          checks.delete(row);
+          delete agentSaid[row];
+          proofSet(row, seen);
+        }
         $('ag-match').hidden = true;
         $('ag-flow-end').textContent = row
           ? 'Connected and proven: ' +

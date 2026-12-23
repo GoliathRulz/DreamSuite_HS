@@ -55,8 +55,8 @@ window.DS_VIEWS = {
     'Press Do it for me on a step, or answer the four questions and let the app do them all.',
   ],
   gate: [
-    'Gate health',
-    'How often a change passes the gate, and how long it takes.',
+    'Validation reports',
+    'Review evidence, corrections and gate health for the current Mission.',
     'sea',
     'The slowest checks are listed under the charts. Speeding up the top one helps most.',
   ],

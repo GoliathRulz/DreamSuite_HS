@@ -57,13 +57,29 @@ const focus = pick
   ? Object.assign({ pr: pick.pr, title: String(pick.title).slice(0, 120), since: pick.at }, station(pick))
   : null;
 
-// MISSION CONTROL: every change in flight (after the newest live one), oldest first, at most 6, each at its furthest
-// station; and the main build: the project's name and the commit of the newest deploy the book holds.
-const flights = after
-  .slice()
-  .reverse()
-  .slice(0, 6)
-  .map((b) => Object.assign({ pr: b.pr, title: String(b.title).slice(0, 120), since: b.at }, station(b)));
+// Each current run gets its own ship, including simultaneous jobs on the same PR.
+// Completed changes share the remaining visual slots. Keep the full counts even when paging.
+const running = runs.filter((r) => {
+  const started = Date.parse(r.started);
+  return r.result === 'running' && started <= t && t - started <= B.STALE_RUNNING_MS;
+});
+const currentIds = new Set(running.map((r) => r.id));
+const flights = running.map((r) => ({
+  pr: r.git?.pr || null,
+  title: String(r.git?.subject || r.kind || 'Active check').slice(0, 120),
+  since: r.started,
+  at: r.kind === 'precheck' ? 'precheck' : r.kind === 'smoke' ? 'smoke' : r.kind === 'main' ? 'merge' : 'gate',
+  word: 'running',
+  light: 'amber',
+  checkCount: r.suites?.length || 0,
+}));
+for (const b of after.slice().reverse()) {
+  if (!b.runs.some((id) => currentIds.has(id)))
+    flights.push({ pr: b.pr, title: String(b.title).slice(0, 120), since: b.at, ...station(b) });
+}
+const active = running.length;
+const traffic = flights.length;
+flights.length = Math.min(traffic, 60);
 let name = path.basename(path.resolve(target));
 try {
   const pj = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
@@ -83,9 +99,6 @@ const shipped = list
   .filter((b) => b.stages.live.light === 'green')
   .slice(0, 5)
   .map((b) => ({ pr: b.pr, title: String(b.title).slice(0, 120), at: b.stages.live.at || b.at }));
-const active = runs.filter(
-  (r) => r.result === 'running' && Date.parse(r.started) <= t && t - Date.parse(r.started) <= B.STALE_RUNNING_MS,
-).length;
 const inFlight = after.length;
 const fixing = list.filter((b) => b.light === 'red').length;
 const lastLive =
@@ -152,6 +165,7 @@ process.stdout.write(
     lastLive,
     focus,
     flights,
+    traffic,
     main,
     shipped,
     lastFail,

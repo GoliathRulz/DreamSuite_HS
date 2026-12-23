@@ -1167,6 +1167,24 @@ Agent keys.
 **HARNESS_KEY**: open the Admin, sign in, Console, Runner keys, make a key (it asks for an authenticator code) and copy
 it at once.
 
+### Recover a paused agent or a closed transport
+
+**Ready · paused** means the setup is present and a previous hello matched. Open the agent in your Mission.
+**Connected (active)** means a client is in touch. Other chats in that client can still be disconnected.
+**Test connection** checks the saved setup. **Prove it** checks the actual chat. Use the second check before resuming sensitive work.
+
+1. Open DreamSuite and your agent on the same PC. A running connector retries the local link after a restart.
+   A closed agent must start first. DreamSuite cannot reopen a pipe that the client has closed.
+2. In Connections, expand the help on the affected row. In LM Studio, use the hammer to enable dreamsuite-keys.
+   For Claude Code choose Local. For a command line client, open the Mission folder.
+3. If the chat still reports Transport closed, save your work, quit that client completely and reopen it.
+   Run Test connection, then Prove it in that chat. Match both words in DreamSuite.
+4. Check Runs and the Team board before repeating a request with no reply. A lost reply can mean the work already ran.
+   If the test still fails, tell Help desk the client name, time and failing step. Keep credentials out of chat.
+
+Ollama uses a separate local service. Start the service and select Check Ollama. A model can be idle and available.
+A deliberate Disconnect requires Connect again. Reconnection grants no new permissions.
+
 ## 7b. Letting your agents use your keys
 
 > **In short:** Agents ask for one of five fixed actions, you allow it with a code, and the app uses the key so they never see it.

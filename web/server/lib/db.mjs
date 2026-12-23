@@ -626,6 +626,7 @@ CREATE INDEX art_library ON art_sets(mission,state,created);
 CREATE UNIQUE INDEX art_unique ON art_sets(mission,digest) WHERE state IN ('review','accepted','shared');
 CREATE TABLE art_chunks(asset uuid REFERENCES art_sets(id) ON DELETE CASCADE,part text,seq int,content bytea NOT NULL,PRIMARY KEY(asset,part,seq));`,
   `ALTER TABLE course_progress DROP CONSTRAINT course_progress_course_check, ADD CONSTRAINT course_progress_course_check CHECK(course BETWEEN 1 AND 22 OR course IN (101,201,202));`,
+  `ALTER TABLE missions ADD COLUMN product_label text NOT NULL DEFAULT '', ADD COLUMN office_label text NOT NULL DEFAULT '';`,
 ];
 
 let pool = null;

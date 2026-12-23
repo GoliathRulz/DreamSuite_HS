@@ -429,3 +429,12 @@ New roles restart the evidence window. Promotion requires fresh evidence, the cu
 the Mission name, current policy checks and a fresh second factor. No timer switches projects,
 enables deployment or disables the existing process. Review Git configuration on the imported
 copy before using it. Normal release and deployment approvals continue to apply.
+
+## Agent recovery and review evidence
+
+A connector can outlive the app or lose the client while its own process still runs.
+A new loopback socket uses the current startup token. Retry only before sending. Never replay a write
+on a missing response. A ping is a liveness signal, never an authorization. Limit event reasons to fixed
+categories. Keep agent queries, credentials and folders out of recovery records.
+Component navigation is limited to local HTML on the configured preview port for the matching clean revision.
+Preview content is untrusted. Opening a link cannot approve a release. Output requires step-up and uses fixed fields.

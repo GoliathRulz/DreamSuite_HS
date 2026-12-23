@@ -207,6 +207,25 @@ test('the Portfolio Dashboard and Clients', { skip }, async () => {
     assert.match(ap.why, /only 75% of this week's gate runs passed/);
     assert.equal(pf.missions.find((m) => m.name === 'Zeus').gate, null);
 
+    // A late report must not overwrite newer evidence, even from another linked device.
+    const checkedAt = Math.floor(Date.now() / 1000);
+    for (const offset of [0, -90]) {
+      await gateFromDevice({ account: ids.lee }, 'Apollo', {
+        runs: 12,
+        passRate: 75,
+        fixing: 2,
+        validation: {
+          checkedAt: checkedAt + offset,
+          current: true,
+          complete: true,
+          areas: { security: offset ? 'passed' : 'failed' },
+        },
+      });
+    }
+    const fresh = (await own.val('web_portfolio', {})).missions.find((m) => m.name === 'Apollo').validation;
+    assert.equal(fresh.areas.security, 'failed');
+    assert.equal(fresh.complete, false);
+    assert.equal(fresh.checkedAt, checkedAt);
     // CLIENTS: off by default; only the Owner switches it; account switch, so a lead never manages it.
     assert.equal((await own.val('web_whoami')).clients, false);
     assert.equal((await own.inv('web_client_save', { title: 'Acme' })).status, 404);

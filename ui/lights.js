@@ -194,7 +194,13 @@
       if (go) go.click();
     });
     refresh();
-    setInterval(refresh, 60000);
+    setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 60000);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
     if (listen) listen('agent-link', refresh);
   }
   window.Lights = {

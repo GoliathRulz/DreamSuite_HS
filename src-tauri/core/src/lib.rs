@@ -5,6 +5,7 @@
 //! Flow: src/lib.rs (desktop) and web/core-napi (web) call the modules below; the modules call each other as crate::x.
 //! Works with: src-tauri/src/*.rs (the modules), src-tauri/Cargo.toml (the workspace), web/ (the web edition).
 
+pub mod recent_log;
 use std::path::{Path, PathBuf};
 
 /// The src-tauri folder, for tests that read the kit, the samples or the bundled binaries beside it.

@@ -322,6 +322,113 @@
     sel.value = v.client || '';
   }
 
+  let dashboard;
+  // Show a count and denominator for each check without confusing unavailable reports with passes.
+  function validation(v) {
+    dashboard = v;
+    const grid = $('validation-grid');
+    grid.replaceChildren();
+    const by = $('validation-by').value;
+    const groups = new Map();
+    for (const m of v.missions) {
+      const label = by === 'all' ? 'All visible Missions' : m[by] || 'Unassigned';
+      const key = JSON.stringify([m.clientId || '', label]);
+      const group = by === 'all' ? label : by === 'client' ? m.clientId || label : key;
+      if (!groups.has(group))
+        groups.set(group, {
+          label: by === 'product' || by === 'office' ? [m.client, label].filter(Boolean).join(' / ') : label,
+          rows: [],
+        });
+      groups.get(group).rows.push(m);
+    }
+    for (const { label, rows } of groups.values()) {
+      const d = el('details', 'panel');
+      d.open = by === 'all';
+      const total = rows.length;
+      const done = rows.filter((m) => m.validation?.complete).length;
+      d.append(el('summary', '', label + ' · ' + done + ' of ' + total + ' complete'));
+      const list = el('ul', 'tiles');
+      for (const key of v.validationKeys || []) {
+        const n = rows.filter((m) => m.validation?.current && m.validation.areas[key] === 'passed').length;
+        const item = el('li', '', '' + key.replaceAll('-', ' ') + ' · ' + n + '/' + total);
+        const meter = el('progress', '');
+        meter.max = total;
+        meter.value = n;
+        meter.setAttribute('aria-label', key);
+        item.append(meter);
+        list.append(item);
+      }
+      d.append(list);
+      for (const m of rows) {
+        const r = m.validation;
+        const status = !r
+          ? 'No report'
+          : !r.current
+            ? 'Stale or uncommitted'
+            : r.complete
+              ? 'All checked'
+              : 'Review needed';
+        const detail = el('details', '');
+        detail.append(el('summary', '', m.name + ' · ' + status));
+        if (r) {
+          detail.append(el('p', 'hint', 'Checked ' + new Date(r.checkedAt * 1000).toLocaleString()));
+          for (const [k, state] of Object.entries(r.areas)) detail.append(el('p', '', k + ' · ' + state));
+        }
+        if (v.canGroup) {
+          const product = el('input', ''),
+            office = el('input', '');
+          product.value = m.product;
+          office.value = m.office;
+          const save = el('button', 'ghost', 'Save with 2FA');
+          save.type = 'button';
+          for (const [n, field] of [
+            ['Product', product],
+            ['Program office', office],
+          ]) {
+            field.maxLength = 60;
+            const l = el('label', '', n);
+            l.append(field);
+            detail.append(l);
+          }
+          save.onclick = () => authorize('group', { mission: m.id, product: product.value, office: office.value });
+          detail.append(save);
+        }
+        d.append(detail);
+      }
+      grid.append(d);
+    }
+  }
+  // Only audited and freshly recomputed totals are exposed to the browser print dialog.
+  async function authorize(action, extra = {}) {
+    const code = $('portfolio-code').value;
+    $('portfolio-code').value = '';
+    try {
+      const result = await S.invoke('web_portfolio_output', {
+        action,
+        ...extra,
+        client: $('p-client').value || '',
+        code,
+      });
+      if (action === 'group') {
+        await load();
+        return;
+      }
+      const text = [
+        'DreamSuite / Mission validation',
+        'Missions checked in full: ' + result.complete + ' / ' + result.total,
+      ];
+      for (const [key, count] of Object.entries(result.counts)) text.push(key + '   ' + count + ' / ' + result.total);
+      text.push('Device reports only. Missing or stale checks are excluded from pass counts.');
+      document.documentElement.dataset.safePrint = text.join('\n');
+      try {
+        window.print();
+      } finally {
+        delete document.documentElement.dataset.safePrint;
+      }
+    } catch (e) {
+      S.err(String(e));
+    }
+  }
   // Asks the server for the dashboard and draws it.
   function load() {
     const client = $('p-client').value || '';
@@ -331,7 +438,7 @@
         drawClients(v);
         $('p-at').textContent = 'Worked out ' + new Date(v.at).toLocaleString() + '.';
         $('p-list').replaceChildren(...v.missions.map(drawMission));
-        document.documentElement.dataset.safePrint = 'DreamSuite / Portfolio Mission count: ' + v.missions.length;
+        validation(v);
         $('p-none').hidden = v.missions.length > 0;
       },
       (x) => S.err(String(x)),
@@ -348,7 +455,12 @@
     }
     $('p-client').addEventListener('change', load);
     $('f-client').addEventListener('submit', (e) => e.preventDefault());
-    $('p-print').addEventListener('click', () => window.print());
+    $('validation-by').onchange = () => {
+      if (dashboard) validation(dashboard);
+    };
+    $('p-print').onclick = () => authorize('print');
+    $('p-pdf').onclick = () => authorize('pdf');
+    $('p-refresh').onclick = load;
     load();
   });
 })();

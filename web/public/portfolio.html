@@ -40,7 +40,17 @@
       <ul class="tiles" id="p-tiles"></ul>
       <form id="f-client" class="inline" hidden><label>Client<select id="p-client"></select></label></form>
       <p class="hint" id="p-at"></p>
-      <p class="row"><button type="button" class="ghost" id="p-print">Print summary counts only</button></p>
+      <section aria-labelledby="validation-heading">
+        <h2 id="validation-heading">Validation across Missions</h2>
+        <p>Latest linked PC reports for open Missions. Reports older than 20 minutes need a refresh. Results are automated evidence, not certification.</p>
+        <label>Group by<select id="validation-by"><option value="all">Enterprise</option><option value="office">Program office</option><option value="product">Product</option><option value="client">Client</option></select></label>
+        <button type="button" class="ghost" id="p-refresh">Refresh</button>
+        <div id="validation-grid"></div>
+        <p>Enter a fresh code for each group edit or output. Only counts for the current client filter can be printed. Output requests are logged.</p>
+        <label>Fresh 2FA Auth Code<input type="password" id="portfolio-code" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+        <p class="row"><button type="button" class="ghost" id="p-print">Print summary counts only</button>
+        <button type="button" class="ghost" id="p-pdf">Save as PDF in print dialog</button></p>
+      </section>
     </section>
     <div id="p-list"></div>
     <p class="empty" id="p-none" hidden>No open Missions to show yet.</p>

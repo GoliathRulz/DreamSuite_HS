@@ -9,6 +9,7 @@
 // Flow: routes.mjs web_portfolio -> view(s, { client }) -> missionsFor -> one roll-up per Mission -> totals.
 // Works with: lib/db.mjs (missions, stories, sprints, story_uat, tickets), lib/roles.mjs, lib/agile.mjs (on),
 // lib/clients.mjs (on, titleOf), lib/link.mjs (gate reports), web/public/portfolio.js, docs/WEB-EDITION.md.
+import { normalize, aggregate } from './validation.mjs';
 import { q } from './db.mjs';
 import { can, need } from './roles.mjs';
 import { on as agileOn } from './agile.mjs';
@@ -42,7 +43,7 @@ async function missionsFor(s, client) {
     where += ' AND m.client = $' + args.length;
   }
   return q(
-    'SELECT m.id, m.name, m.agile, m.helpdesk, m.client, m.gate, m.gate_at FROM missions m WHERE ' +
+    'SELECT m.id, m.name, m.agile, m.helpdesk, m.client, m.product_label, m.office_label, m.gate, m.gate_at FROM missions m WHERE ' +
       where +
       ' ORDER BY m.name',
     args,
@@ -191,6 +192,10 @@ async function rollUp(m, agile) {
     reasons.risk.push(open.urgent + ' top-priority bug' + (open.urgent === 1 ? ' is' : 's are') + ' open');
   // The latest gate results a linked PC on this Mission reported (counts only).
   const g = m.gate && typeof m.gate === 'object' ? m.gate : null;
+  r.product = m.product_label || '';
+  r.office = m.office_label || '';
+  r.clientId = m.client || '';
+  r.validation = normalize(g?.validation);
   r.gate = g ? { runs: g.runs ?? 0, passRate: g.passRate ?? null, fixing: g.fixing ?? 0, at: m.gate_at } : null;
   if (r.gate && r.gate.passRate !== null && r.gate.runs >= 5 && r.gate.passRate < 80)
     reasons.risk.push('only ' + r.gate.passRate + "% of this week's gate runs passed");
@@ -230,6 +235,8 @@ export async function view(s, { client } = {}) {
     totals: { missions: rows.length, on: count('on'), risk: count('risk'), off: count('off'), none: count('none') },
     clients: clientsOn ? list.map((c) => ({ id: c.id, title: c.title })) : null,
     client: clientsOn && client ? String(client) : '',
+    validationKeys: Object.keys(aggregate([]).counts),
+    canGroup: ['owner', 'admin'].includes(s.role),
     missions: rows,
   };
 }
@@ -243,10 +250,12 @@ export async function gateFromDevice(device, missionName, g) {
     runs: n(g.runs, 100000),
     passRate: g.passRate === null || g.passRate === undefined ? null : n(g.passRate, 100),
     fixing: n(g.fixing, 10000),
+    validation: normalize(g.validation),
   };
   await q(
     `UPDATE missions m SET gate = $3, gate_at = now() FROM mission_people p
-      WHERE p.mission = m.id AND p.account = $1 AND lower(m.name) = lower($2) AND m.archived IS NULL`,
-    [device.account, String(missionName), JSON.stringify(clean)],
+      WHERE p.mission = m.id AND p.account = $1 AND lower(m.name) = lower($2) AND m.archived IS NULL AND ($4::bigint IS NULL OR COALESCE((m.gate->'validation'->>'checkedAt')::bigint,0) <= $4)
+      AND 1=(SELECT count(*) FROM missions x JOIN mission_people y ON y.mission=x.id WHERE y.account=$1 AND lower(x.name)=lower($2) AND x.archived IS NULL)`,
+    [device.account, String(missionName), JSON.stringify(clean), clean.validation?.checkedAt ?? null],
   );
 }

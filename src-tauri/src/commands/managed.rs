@@ -87,7 +87,7 @@ pub(crate) fn idle(app: &tauri::AppHandle) -> bool {
         && agent_lights(app.clone()).is_ok_and(|l| l.agents.iter().all(|a| a.live == 0))
 }
 /// Reject selected checks, cached results, accepted failures and evidence for another revision.
-fn full_run(record: &serde_json::Value, head: &str, tree: &str) -> bool {
+pub(crate) fn full_run(record: &serde_json::Value, head: &str, tree: &str) -> bool {
     let required = ["compatibility", "regression", "functional", "security", "accessibility"];
     record["kind"] == "precheck"
         && record["result"] == "pass"
@@ -175,7 +175,7 @@ pub(crate) fn gate(app: &tauri::AppHandle, dir: &Path) -> Result<Option<String>,
         return Err("Commit changes before running all checks.".into());
     }
     let held="Run all checks without reuse on this commit, including compatibility, regression, functional, security and accessibility.";
-    let log = std::fs::read_to_string(dir.join(".harness/runs.jsonl")).map_err(|_| held)?;
+    let log = dreamsuite_core::recent_log::recent(dir, false, 1).map_err(|_| held)?;
     let record = log.lines().rev().find(|s| !s.trim().is_empty()).ok_or(held)?;
     if !full_run(
         &serde_json::from_str(record).map_err(|_| held)?,

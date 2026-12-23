@@ -16,6 +16,24 @@ pub(crate) fn key_gate(g: &KeyGate) -> Result<std::sync::MutexGuard<'_, keyhand:
     g.lock().map_err(|_| "the key gate is unavailable".to_string())
 }
 
+/// A deliberate disconnect survives both processes restarting. Only a new verified Connect clears it.
+fn paused_file(app: &tauri::AppHandle, agent: agentcfg::Agent) -> Result<PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|d| d.join(format!("agent-{}.paused", agent.id())))
+        .map_err(|_| "Cannot read connection settings.".to_owned())
+}
+
+/// Never present an intentionally paused provider as live, including a failed config edit.
+pub(crate) fn provider_state(app: &tauri::AppHandle, agent: agentcfg::Agent, exe: &str) -> agentcfg::State {
+    let mut s = agentcfg::state(agent, exe);
+    if !paused_file(app, agent).is_ok_and(|path| matches!(path.try_exists(), Ok(false))) {
+        s.status = "off";
+        s.reason = "Disconnected on this PC. Choose Connect to enable it again.".into();
+    }
+    s
+}
+
 /// The append-only audit log of every agent key action.
 pub(crate) fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
@@ -27,6 +45,14 @@ pub(crate) fn audit_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 /// One request from an agent, through the bridge. Runs on the bridge's own thread.
 pub(crate) fn key_request(app: &tauri::AppHandle, q: keyhand::Req) -> keyhand::Reply {
     let no = |t: String| keyhand::Reply { ok: false, text: t };
+    // Keep list available to the harmless setup probe and allow a previous session to close.
+    if !matches!(q.op.as_str(), "list" | "link_close") {
+        if let Some(provider) = agentcfg::Agent::from_id(keyhand::links::agent_id(&q.agent)) {
+            if !paused_file(app, provider).is_ok_and(|path| matches!(path.try_exists(), Ok(false))) {
+                return no("Disconnected on this PC. Open Connections and choose Connect to resume.".into());
+            }
+        }
+    }
     if q.op == "link_beat" || q.op == "link_close" {
         return key_link(app, &q);
     }
@@ -539,7 +565,7 @@ pub(crate) fn app_exe() -> Result<String, String> {
 /// Connect buttons: for each of the four agents, whether it looks installed and already has dreamsuite-keys. No
 /// argument.
 #[tauri::command]
-pub(crate) fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
+pub(crate) fn agent_connect_view(app: tauri::AppHandle) -> Result<Vec<agentcfg::State>, String> {
     let exe = app_exe()?;
     Ok([
         agentcfg::Agent::Claude,
@@ -550,7 +576,7 @@ pub(crate) fn agent_connect_view() -> Result<Vec<agentcfg::State>, String> {
         agentcfg::Agent::LmStudio,
     ]
     .into_iter()
-    .map(|a| agentcfg::state(a, &exe))
+    .map(|a| provider_state(&app, a, &exe))
     .collect())
 }
 
@@ -571,6 +597,11 @@ pub(crate) async fn agent_connect(
     let result = tauri::async_runtime::spawn_blocking(move || agentcfg::connect(a, &exe))
         .await
         .map_err(|e| format!("the step stopped: {e}"))??;
+    if let Err(err) = std::fs::remove_file(paused_file(&app, a)?) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            return Err("Connection remains paused. Check access to DreamSuite settings and retry Connect.".into());
+        }
+    }
     commands::access::schedule(&app);
     Ok(result)
 }
@@ -587,9 +618,12 @@ pub(crate) async fn agent_disconnect(
     unlocked(&lk)?;
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
     vault_job(v, move |v| v.step_up_as(&code, "agent_disconnect")).await?;
+    std::fs::write(paused_file(&app, a)?, b"paused")
+        .map_err(|_| "Cannot save the disconnect. Check access to DreamSuite settings.")?;
     let result = tauri::async_runtime::spawn_blocking(move || agentcfg::disconnect(a))
         .await
-        .map_err(|e| format!("the step stopped: {e}"))??;
+        .map_err(|e| format!("the step stopped: {e}"))
+        .and_then(|r| r);
     let state = app.state::<KeyGate>();
     let mut gate = key_gate(&state)?;
     let ids: Vec<_> = gate
@@ -604,7 +638,7 @@ pub(crate) async fn agent_disconnect(
         key_log(&app, &row.agent, &row.action, "revoked", "Agent disconnected");
     }
     commands::access::schedule(&app);
-    Ok(result)
+    result
 }
 
 /// Choose folder: the OS folder window picks where one agent keeps its settings; agentcfg::check_dir accepts only that
@@ -657,12 +691,17 @@ pub(crate) async fn agent_folder_reset(
 
 /// Test connection for one agent (agentcfg::test). Reads only; runs only this app's own path.
 #[tauri::command]
-pub(crate) async fn agent_test(agent: String) -> Result<String, String> {
+pub(crate) async fn agent_test(app: tauri::AppHandle, agent: String) -> Result<String, String> {
     let a = agentcfg::Agent::from_id(&agent).ok_or("unknown agent")?;
     let exe = app_exe()?;
-    tauri::async_runtime::spawn_blocking(move || agentcfg::test(a, &exe))
+    let result = tauri::async_runtime::spawn_blocking(move || agentcfg::test(a, &exe))
         .await
-        .map_err(|e| format!("the test stopped: {e}"))?
+        .map_err(|_| "The connection check stopped. Reopen the agent and test again.".to_string())
+        .and_then(|r| r);
+    if result.is_err() {
+        link_failed(&app, &agent, "check_failed");
+    }
+    result
 }
 
 /// What Menu, Uninstall will remove: the workspace path it would delete, whether a vault exists, the uninstaller found.
