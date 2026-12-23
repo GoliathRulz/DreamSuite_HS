@@ -186,9 +186,9 @@ peaks only. Summed resident bytes count shared pages more than once. Use physica
 for scheduling. Record the before and after observations separately. Confirm an interrupted append,
 an unchanged read, retry after a lost response and an out-of-order screen refresh in the same run.
 
-## Windows 2.0.7 publisher notice
+## Windows 2.0.8 publisher notice
 
-While Microsoft setup is pending, the named 2.0.7 release alone can use the explicit pending_207 input on main.
+While Microsoft setup is pending, the named 2.0.8 release alone can use the explicit pending_208 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
