@@ -458,6 +458,19 @@ const CASES = [
       await p.click('#ct-route summary');
       await p.click('#ct-new-open');
       want(await p.isVisible('#ct-new .phase'), 'missing decision groups');
+      const vrHidden = await p.evaluate(() => document.body.classList.contains('novr'));
+      if (vrHidden) want(!(await p.isVisible('#ct-orbit')), 'VR shortcut visible while off');
+      await p.evaluate(() => document.body.classList.remove('novr'));
+      await p.fill('#ct-title', 'Keep my draft');
+      await p.fill('#ct-code', '123456');
+      await p.click('#ct-orbit');
+      want((await p.inputValue('#ct-title')) === 'Keep my draft', 'VR overwrote the draft');
+      want((await p.inputValue('#ct-checks')).includes('vr-lab/checks.json'), 'missing VR checks');
+      want(!(await p.inputValue('#ct-code')), 'VR draft retained a verification code');
+      await p.evaluate((hidden) => {
+        document.getElementById('ct-new').reset();
+        document.body.classList.toggle('novr', hidden);
+      }, vrHidden);
       await p.fill('#ct-code', '123456');
       await p.click('#ct-new-cancel');
       want(!(await p.inputValue('#ct-code')), 'cancel retained a verification code');

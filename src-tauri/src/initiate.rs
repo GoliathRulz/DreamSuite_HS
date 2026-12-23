@@ -93,7 +93,7 @@ pub fn write_choices(dir: &Path, c: &Choices) -> Result<(), String> {
 /// (filled with the mission's name) and turns vr on in its choices. Changes nothing else.
 pub fn add_vr(dir: &Path, fill: impl Fn(&str) -> String) -> Result<Vec<String>, String> {
     if !is_dream_street(dir) {
-        return Err("this mission is not Dream Street, so it has no VR view to add; the VR test yard wires any page with an Enter VR button by itself".into());
+        return Err("Open VR test yard to add Orbit Lab or check an existing WebXR page".into());
     }
     let list = crate::starters_gen::STARTERS
         .iter()
@@ -123,6 +123,82 @@ pub fn add_vr(dir: &Path, fill: impl Fn(&str) -> String) -> Result<Vec<String>, 
         added.push("src/mission.js (vr on)".into());
     }
     Ok(added)
+}
+
+/// Report missing or preserved configuration separately from successful file creation.
+pub fn wire_vr(node: &Path, kit: &Path, dir: &Path, added: &mut Vec<String>) {
+    if let Ok(w) = crate::engine::wire(node, kit, dir, true) {
+        match w["vr"]["state"].as_str() {
+            Some("no-kit") => added.push("Install the Harness Kit in Setup before testing".into()),
+            Some("there") => added
+                .push("Existing VR configuration preserved. Check its page list before relying on the suite".into()),
+            Some("wired") => (),
+            _ => added.push("Automatic setup incomplete. Check harness.vr.json and the VR test yard".into()),
+        }
+        added.extend(
+            w["did"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|d| d.as_str().map(str::to_string)),
+        );
+    } else {
+        added.push("Automatic setup failed. Review the kit in Setup before testing".into());
+    }
+}
+
+/// Install the standalone lab only on explicit request. Never reuse an existing directory or link.
+pub fn add_lab(dir: &Path) -> Result<Vec<String>, String> {
+    use std::io::Write;
+    // Fixed, compiled resources. No path, source or template comes from the webview.
+    const FILES: [(&str, &str); 9] = [
+        ("games.js", include_str!("../vr-lab/games.js")),
+        ("relay.html", include_str!("../vr-lab/relay.html")),
+        ("dock.html", include_str!("../vr-lab/dock.html")),
+        ("layout.js", include_str!("../vr-lab/layout.js")),
+        ("lab.js", include_str!("../vr-lab/lab.js")),
+        ("lab.css", include_str!("../vr-lab/lab.css")),
+        ("checks.json", include_str!("../vr-lab/checks.json")),
+        ("RULES.md", include_str!("../vr-lab/RULES.md")),
+        ("index.html", include_str!("../vr-lab/index.html")),
+    ];
+    let lab = dir.join("vr-lab");
+    std::fs::create_dir(&lab).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            "vr-lab already exists. Review that folder before trying again. Nothing was replaced.".to_string()
+        }
+        _ => "Cannot create vr-lab. Check the Mission folder permissions.".to_string(),
+    })?;
+    for (name, text) in FILES {
+        std::fs::File::create_new(lab.join(name))
+            .and_then(|mut file| file.write_all(text.as_bytes()))
+            .map_err(|_| format!("Stopped at {name}. Review the incomplete vr-lab folder before retrying."))?;
+    }
+    Ok(vec![
+        "Created vr-lab/index.html. Review vr-lab/RULES.md with your crew".into()
+    ])
+}
+
+#[cfg(test)]
+#[test]
+fn lab_preserves_existing_mission_and_rejects_collisions() {
+    let root = std::env::temp_dir().join(format!(
+        "ds-lab-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("harness.vr.json"), "custom").unwrap();
+    add_lab(&root).unwrap();
+    let index = root.join("vr-lab/index.html");
+    assert!(std::fs::read_to_string(&index).unwrap().contains("enter-vr"));
+    std::fs::write(&index, "hand edit").unwrap();
+    assert!(add_lab(&root).is_err());
+    assert_eq!(std::fs::read_to_string(index).unwrap(), "hand edit");
+    assert_eq!(std::fs::read_to_string(root.join("harness.vr.json")).unwrap(), "custom");
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// One step of the first test run, from a fixed list (the page names the step, never a command).

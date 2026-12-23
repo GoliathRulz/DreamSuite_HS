@@ -13,7 +13,7 @@
     ['code', 'Code review', ['code-review']],
     ['access', 'Accessibility', ['accessibility']],
     ['ux', 'Usability', ['usability']],
-    ['tests', 'Testing', ['functional', 'integration', 'regression', 'compatibility']],
+    ['tests', 'Testing', ['functional', 'integration', 'regression', 'compatibility', 'vr']],
     ['speed', 'Performance', ['memory', 'cpu', 'performance', 'memory-optimization', 'cpu-optimization']],
     ['data', 'Data integrity', ['data-integrity', 'sync']],
     ['security', 'Security', ['security']],

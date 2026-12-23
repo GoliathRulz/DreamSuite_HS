@@ -56,7 +56,11 @@ for (const m of main.matchAll(/<section id="([a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/se
     id: m[1],
     title: h ? text(h[1]) : m[1],
     text: text(body),
-    keywords: words.split(' ').filter(Boolean),
+    keywords: (
+      words + (m[1] === 'u-vr-is-optional' ? ' orbit lab webxr signal relay docking school headset vr test yard' : '')
+    )
+      .split(' ')
+      .filter(Boolean),
     ref: m[1],
   };
   if (pics.length) entry.pics = pics;

@@ -733,7 +733,7 @@
       ],
       [
         'Turn it on',
-        'Press Turn VR on. If the mission on board is Dream Street, the app also adds its VR view (vr.html) and wires it into the checks. You can turn VR off again in Settings; nothing is deleted.',
+        'Press Turn VR on. If the mission on board is Dream Street, the app also adds its VR view (vr.html) and wires it into the checks. For any Mission, open VR test yard to create a separate Orbit Lab. Turning VR off in Settings keeps your files.',
       ],
     ];
     // Draws the wizard's current page.
@@ -791,6 +791,44 @@
     for (const id of ['vr-add', 'menu-vr-add']) {
       const b = $(id);
       if (b) b.addEventListener('click', vrAdd);
+    }
+    // Bind confirmation to the Mission shown. Switching Missions invalidates the request in Rust.
+    const review = $('lab-review');
+    const create = $('lab-create');
+    const status = $('lab-result');
+    if (review && create && status) {
+      review.onclick = async () => {
+        review.disabled = true;
+        create.hidden = true;
+        try {
+          const list = await invoke('missions_list');
+          const mission = list.missions.find((item) => item.id === list.current);
+          if (!mission) throw new Error('Select a Mission in Bays first.');
+          status.textContent = 'Create vr-lab in ' + mission.name + '? Existing folders will never be replaced.';
+          create.hidden = false;
+          create.onclick = async () => {
+            create.disabled = review.disabled = true;
+            status.textContent = 'Creating the room and checking the Mission setup...';
+            try {
+              const results = await invoke('mission_vr_add', { labMission: mission.id });
+              status.textContent =
+                results.join('. ') +
+                '. From the Mission root run node harness/vr/run.mjs --config vr-lab/checks.json once the kit is installed.';
+            } catch (error) {
+              status.textContent = String(error);
+            } finally {
+              create.hidden = true;
+              create.disabled = review.disabled = false;
+              review.focus();
+            }
+          };
+          create.focus();
+        } catch (error) {
+          status.textContent = String(error);
+        } finally {
+          review.disabled = false;
+        }
+      };
     }
     const off = $('vr-off');
     if (off)

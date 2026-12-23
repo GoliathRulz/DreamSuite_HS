@@ -25,7 +25,7 @@ const admin = [
   ['node', 'test/link-e2e.mjs'],
 ];
 const selection = process.argv[2] || 'platform';
-if (!['platform', 'admin', 'tower', 'status'].includes(selection)) throw new Error('Unknown suite');
+if (!['platform', 'admin', 'tower', 'vr', 'status'].includes(selection)) throw new Error('Unknown suite');
 if (['admin', 'tower'].includes(selection) && !process.env.DREAMSUITE_TEST_DB)
   throw new Error('Supply an isolated DREAMSUITE_TEST_DB for Admin tests.');
 // Print timestamped summaries without credentials or environment variables.
@@ -151,7 +151,18 @@ if (selection === 'status') await check('Memory');
 else {
   const slot = await acquire();
   try {
-    const stages = selection === 'admin' ? admin : selection === 'tower' ? [...platform, ...admin] : platform;
+    const stages =
+      selection === 'vr'
+        ? [
+            ['node', 'tools/vr-lab-test.mjs'],
+            ['cargo', 'test', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'dreamsuite-core', 'initiate::'],
+            ['node', 'kit/vr/run.mjs', '--config', 'src-tauri/vr-lab/checks.json'],
+          ]
+        : selection === 'admin'
+          ? admin
+          : selection === 'tower'
+            ? [...platform, ...admin]
+            : platform;
     for (const [i, args] of stages.entries()) await run(args, i + 1 + '/' + stages.length);
   } finally {
     try {

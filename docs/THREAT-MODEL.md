@@ -1,5 +1,12 @@
 # Threat model (Phase 0, Phase 1 vault)
 
+## Optional WebXR lab
+
+The unlocked VR yard confirms the current Mission ID before creating a fixed vr-lab directory.
+Only compiled files are created, exclusively. An existing folder or link blocks creation.
+The existing kit wiring step remains separate. No agent code, shell input or remote server is accepted.
+
+
 ## Mission evidence and local review
 
 - The PC owner opts in per open contract with local step-up. Only the paired account with Mission

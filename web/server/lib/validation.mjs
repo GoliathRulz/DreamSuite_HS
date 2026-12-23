@@ -33,19 +33,31 @@ export function normalize(value, now = Date.now()) {
   const areas = Object.fromEntries(
     keys.map((k) => [k, stale ? 'stale' : states.includes(value.areas?.[k]) ? value.areas[k] : 'missing']),
   );
-  const complete = value.complete === true && value.current === true && keys.every((k) => areas[k] === 'passed');
+  if (Object.hasOwn(value.areas || {}, 'vr')) {
+    areas.vr = stale ? 'stale' : states.includes(value.areas.vr) ? value.areas.vr : 'missing';
+  }
+  const complete =
+    (!areas.vr || areas.vr === 'passed') &&
+    value.complete === true &&
+    value.current === true &&
+    keys.every((k) => areas[k] === 'passed');
   return { areas, complete, checkedAt: value.checkedAt, current: !stale && value.current === true };
 }
 // Counts only, including unreported Missions in the denominator.
 export function aggregate(rows) {
   const counts = Object.fromEntries(keys.map((key) => [key, 0]));
+  const vr = { reported: 0, passed: 0 };
   let complete = 0;
   for (const row of rows) {
     const r = row.validation;
+    if (r?.areas?.vr) {
+      vr.reported++;
+      if (r.current && r.areas.vr === 'passed') vr.passed++;
+    }
     if (r?.complete) complete++;
     for (const key of keys) if (r?.current && r.areas[key] === 'passed') counts[key]++;
   }
-  return { total: rows.length, complete, counts };
+  return { total: rows.length, complete, counts, vr };
 }
 // Short internal grouping labels. Never include them in any export.
 function label(raw) {
