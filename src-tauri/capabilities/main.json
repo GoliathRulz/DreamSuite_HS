@@ -74,6 +74,7 @@
     "allow-mission-adopt",
     "allow-mission-bring-in",
     "allow-mission-overlap",
+    "allow-validation-report",
     "allow-mission-repo-set",
     "allow-mission-repo-open",
     "allow-mission-review",

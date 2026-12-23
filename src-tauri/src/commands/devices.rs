@@ -56,7 +56,10 @@ fn gate_report(app: &tauri::AppHandle) -> Option<link::Gate> {
     let root = chosen_root(app).ok()?;
     let node = engine::node_path().ok()?;
     let ws = workspace::Workspace::open(&root).ok()?;
-    link::gate_from_home(&engine::home_view(&node, &kit, &ws).ok()?)
+    let dir = ws.project().ok()?;
+    let mut counts = link::gate_from_home(&engine::home_view(&node, &kit, &ws).ok()?).unwrap_or_default();
+    counts.validation = commands::validation::rollup(&dir);
+    (ws.project().ok()? == dir).then_some(counts)
 }
 pub(crate) type LinkState = std::sync::Arc<std::sync::Mutex<LinkLive>>;
 
@@ -390,7 +393,7 @@ pub(crate) async fn link_loop(app: tauri::AppHandle) {
                 .await
                 .unwrap_or(None);
             if let Ok(mut l) = app.state::<LinkState>().lock() {
-                l.gate = g;
+                l.gate = g.filter(|_| workspace::mission().as_deref() == Some(card.as_str()));
                 l.gate_at = link::now();
                 l.gate_card = card.clone();
             }

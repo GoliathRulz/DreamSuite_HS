@@ -1,0 +1,70 @@
+/* Mission validation and private, single-use print summary.
+   Flow: category controls, results, redacted output. Works with validation.js and index.html. */
+#validation-reports {
+  overflow-wrap: anywhere;
+  background: linear-gradient(120deg, #211a4b, #11102a);
+  color: #f9f8ff;
+}
+#review-panel .row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0.9rem 0;
+}
+#review-panel :is(button, input, select, label) {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+#review-panel button {
+  min-height: 40px;
+}
+#review-tabs button[aria-pressed='true'] {
+  background: #98f9ed;
+  color: #161133;
+  font-weight: 800;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.6rem;
+  list-style: none;
+  padding: 0;
+}
+.review-grid li,
+#review-content details {
+  padding: 0.85rem;
+  border: 1px solid #7971aa;
+  border-radius: 0.8rem;
+  background: #19153b;
+}
+.review-grid strong {
+  display: block;
+  text-transform: capitalize;
+}
+.review-good {
+  color: #7cf2cc;
+}
+.review-open {
+  color: #ffdc88;
+}
+#review-content summary {
+  cursor: pointer;
+}
+#review-content details {
+  margin-block: 0.4rem;
+}
+@media print {
+  html:has(#gate:not([hidden])) body,
+  html[data-validation-print] body {
+    display: none !important;
+  }
+  html[data-validation-print]::after {
+    content: attr(data-validation-print);
+    display: block;
+    white-space: pre-wrap;
+    font: 12pt/1.5 system-ui;
+    color: black;
+    background: white;
+  }
+}

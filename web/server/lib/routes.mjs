@@ -44,6 +44,7 @@ import { serveLab } from './lab.mjs';
 import * as stories from './stories.mjs';
 import * as helpdesk from './helpdesk.mjs';
 import * as bell from './bell.mjs';
+import * as validation from './validation.mjs';
 import * as portfolio from './portfolio.mjs';
 import * as ai from './ai.mjs';
 import * as s508 from './s508.mjs';
@@ -296,6 +297,7 @@ const COMMANDS = {
   web_review_decide: async (c, s, a, ctx) => review.decide(s, a, ctx.ip),
   web_review_switch: async (c, s, a, ctx) => review.setSwitch(s, a, ctx.ip),
   // The Portfolio Dashboard (lib/portfolio.mjs): every Mission this person may see, rolled up in plain words.
+  web_portfolio_output: async (c, s, a, ctx) => validation.output(s, a, ctx.ip, portfolio.view),
   web_portfolio: async (c, s, a) => portfolio.view(s, a),
   // AI connections and use (lib/ai.mjs): what linked PCs report, rolled up for leaders.
   web_ai: async (c, s, a) => ai.view(s, a),
@@ -424,6 +426,7 @@ export const ADMIN = [
   'web_review_decide',
   'web_review_switch',
   'web_portfolio',
+  'web_portfolio_output',
   'web_ai',
   'web_s508_list',
   'web_s508_report',

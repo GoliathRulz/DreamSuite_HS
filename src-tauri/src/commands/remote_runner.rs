@@ -125,7 +125,7 @@ pub(crate) fn report(app: &tauri::AppHandle) -> serde_json::Value {
     let key = manifest::sha256_hex(format!("{o}/{r}").to_ascii_lowercase().as_bytes());
     let workflow = std::fs::read_to_string(dir.join(".github/workflows/harness.yml")).unwrap_or_default();
     let head = crew::git(&dir, &["rev-parse", "HEAD"]).unwrap_or_default();
-    let row = std::fs::read_to_string(dir.join(".harness/runs.jsonl"))
+    let row = dreamsuite_core::recent_log::recent(&dir, false, 1)
         .ok()
         .and_then(|s| {
             s.lines()

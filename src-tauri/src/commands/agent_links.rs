@@ -369,8 +369,8 @@ pub(crate) fn agent_lights(app: tauri::AppHandle) -> Result<Lights, String> {
     let mut agents = vec![];
     let mut set_up = std::collections::BTreeMap::new();
     for a in AGENTS {
-        let s = agentcfg::state(a, &exe);
-        let live = l.of(a.id());
+        let s = provider_state(&app, a, &exe);
+        let live = if s.status == "on" { l.of(a.id()) } else { Vec::new() };
         set_up.insert(a.id(), s.status == "on");
         let mut ms: Vec<String> = live
             .iter()

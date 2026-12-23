@@ -980,8 +980,11 @@
   }
   const pct = (a, b) => (b > 0 ? (a / b) * 100 : 0);
   const LEVEL = { ok: 'Plenty free', low: 'Under 10% free', critical: 'Under 5% free' };
+  let readingDrive = false;
   // Drive storage in the header: the bar is the share LEFT, teal when fine, yellow under 10% free, red under 5%.
   async function loadDrive() {
+    if (document.hidden || readingDrive) return;
+    readingDrive = true;
     const box = $('drivebar');
     try {
       const d = await invoke('drive_space');
@@ -1005,6 +1008,8 @@
       box.title = 'The drive your workspace is on (' + d.workspace + '). Yellow under 10% free, red under 5%.';
     } catch {
       box.hidden = true;
+    } finally {
+      readingDrive = false;
     }
   }
 

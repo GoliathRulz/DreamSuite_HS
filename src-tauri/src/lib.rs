@@ -86,6 +86,7 @@ mod commands {
     pub mod s508;
     pub mod safety;
     pub mod toolsets;
+    pub mod validation;
     pub mod vault_setup;
     pub mod voice_comms;
 }
@@ -111,6 +112,7 @@ use commands::roster::*;
 use commands::s508::*;
 use commands::safety::*;
 use commands::toolsets::toolset;
+use commands::validation::*;
 use commands::vault_setup::*;
 use commands::voice_comms::*;
 use dreamsuite_core::watch;
@@ -956,6 +958,7 @@ pub fn run() {
             mission_adopt,
             mission_bring_in,
             mission_overlap,
+            validation_report,
             mission_repo_set,
             mission_repo_open,
             mission_review,

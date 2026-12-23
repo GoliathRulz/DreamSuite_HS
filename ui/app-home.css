@@ -617,6 +617,14 @@ details.vault__set summary {
   margin-left: auto;
 }
 /* A space scene behind it, dimmed in the middle so the ships and words read. */
+.mc-track {
+  max-block-size: min(62vh, 46rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.mc-track .mc__scene {
+  min-width: 520px;
+}
 .mc__scene {
   position: relative;
   margin: 10px 0 6px;

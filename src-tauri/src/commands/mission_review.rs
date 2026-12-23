@@ -100,6 +100,8 @@ pub(crate) fn deployment(app: &tauri::AppHandle, dir: &Path) -> Result<(), Strin
 
 #[derive(Deserialize)]
 pub(crate) struct Request {
+    suite: Option<String>,
+    sha: Option<String>,
     mission: String,
     action: String,
     port: Option<u16>,
@@ -211,6 +213,36 @@ fn start_preview(dir: &Path, port: u16) -> Result<(), String> {
     Ok(())
 }
 
+/// Resolve a reviewed suite through the project's own committed mapping, never a URL from the UI.
+fn target(dir: &Path, suite: &str, sha: &str, current: &str) -> Result<String, String> {
+    let unavailable = "No component linked to this check. Add a local page in validation-targets.json and retest.";
+    if sha != current || sha.len() != 40 || !sha.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("Open the exact clean tested revision first.".into());
+    }
+    let map = crew::git(dir, &["show", &format!("{sha}:validation-targets.json")]).map_err(|_| unavailable)?;
+    if map.len() > 65536 {
+        return Err("Review the component map size.".into());
+    }
+    let obj: serde_json::Value = serde_json::from_str(&map).map_err(|_| unavailable)?;
+    let rel = obj.get(suite).and_then(|v| v.as_str()).ok_or(unavailable)?;
+    let (page, anchor) = rel.split_once('#').unwrap_or((rel, ""));
+    if rel.len() > 180
+        || !page.ends_with(".html")
+        || !anchor.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+        || !page.split('/').all(|p| {
+            !p.is_empty() && !p.starts_with('.') && p.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+        })
+    {
+        return Err("Use a local HTML path with an optional section ID.".into());
+    }
+    let root = static_root(dir).ok_or(unavailable)?;
+    let actual = under_no_link(&root, &page.split('/').collect::<Vec<_>>())?;
+    if !actual.is_file() {
+        return Err(unavailable.into());
+    }
+    Ok(format!("/{rel}"))
+}
+
 /// Only the unlocked main window may change review policy or open a checked origin.
 #[tauri::command]
 pub(crate) async fn mission_review(
@@ -251,7 +283,17 @@ pub(crate) async fn mission_review(
             };
         }
         "stop" => stop_preview(&dir)?,
-        "local" => {
+        "local" | "target" => {
+            let path = if action == "target" {
+                target(
+                    &dir,
+                    request.suite.as_deref().unwrap_or_default(),
+                    request.sha.as_deref().unwrap_or_default(),
+                    &rev,
+                )?
+            } else {
+                "/".to_string()
+            };
             if r.port < 1024 {
                 return Err("Save a preview port first.".into());
             }
@@ -265,9 +307,11 @@ pub(crate) async fn mission_review(
                 start_preview(&dir, r.port)?;
             }
             app.opener()
-                .open_url(format!("http://127.0.0.1:{}/", r.port), None::<&str>)
+                .open_url(format!("http://127.0.0.1:{}{}", r.port, path), None::<&str>)
                 .map_err(|e| e.to_string())?;
-            r.seen = rev.clone();
+            if action == "local" {
+                r.seen = rev.clone();
+            }
         }
         "live" => app
             .opener()

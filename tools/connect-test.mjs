@@ -203,6 +203,10 @@ function standIn() {
           return;
         }
         if (c === 'ollama_status') return 'empty';
+        if (c === 'agent_test') {
+          if (T.checkFails) throw 'Simulated connection loss';
+          return 'Setup checked successfully';
+        }
         if (c === 'agent_lights') {
           if (!T.lights) throw 'no lights yet';
           return T.lights;
@@ -1019,6 +1023,22 @@ const CASES = [
       );
       const idle = p.locator('#sec-agents [data-agent="codex"]');
       want((await idle.innerText()).includes('Fix connection'), 'no connection guidance');
+      await p.evaluate(() => {
+        window.__T.checkFails = true;
+      });
+      await idle.getByText('Test connection', { exact: true }).click();
+      await idle.getByText('Check failed', { exact: true }).waitFor({ timeout: 2500 });
+      want(await idle.locator('.agent-fix[open]').isVisible(), 'failed check hides recovery');
+      want((await idle.innerText()).includes('before resending'), 'missing duplicate warning');
+      await p.evaluate(() => {
+        window.__T.checkFails = false;
+      });
+      await idle.getByText('Test connection', { exact: true }).click();
+      await idle.getByText('Setup checked successfully', { exact: true }).waitFor({ timeout: 2500 });
+      want(
+        (await idle.locator('.agent-state').innerText()).includes('not active'),
+        'settings mistaken for a live agent',
+      );
       want(dots['Codex'] === 'wait', 'Codex (set up, closed) is not yellow: ' + JSON.stringify(dots));
       await p.evaluate(() => {
         window.__T.lights = Object.assign({}, window.__T.lights, {

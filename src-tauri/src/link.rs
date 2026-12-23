@@ -70,6 +70,8 @@ pub struct Gate {
     #[serde(rename = "passRate")]
     pub pass_rate: Option<u8>,
     pub fixing: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validation: Option<serde_json::Value>,
 }
 
 /// Current kits report percentages. Older summaries sent fractions without a unit.
@@ -92,6 +94,7 @@ pub fn gate_from_home(v: &serde_json::Value) -> Option<Gate> {
     Some(Gate {
         runs: v["week"]["runs"].as_u64().unwrap_or(0),
         pass_rate: weekly_percent(&v["week"]).map(|r| r.round() as u8),
+        validation: None,
         fixing: v["fixing"].as_u64().unwrap_or(0),
     })
 }
@@ -823,7 +826,8 @@ mod tests {
             Gate {
                 runs: 12,
                 pass_rate: Some(75),
-                fixing: 2
+                fixing: 2,
+                validation: None
             }
         );
         let j = serde_json::to_value(&g).unwrap();
