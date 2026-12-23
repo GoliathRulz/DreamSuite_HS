@@ -670,6 +670,25 @@
         drawContracts();
       }),
     );
+    // Draft only. The existing contract workflow handles approval, permissions and assignment.
+    $('ct-orbit')?.addEventListener('click', () => {
+      const fields = {
+        title: 'Orbit Lab interaction review',
+        need: 'Which Mission action should work in VR? Captain, confirm the task and record the existing non-VR baseline before editing.',
+        scope:
+          'Read vr-lab/RULES.md. Adapt one action in vr-lab only. Builder handles input and session lifecycle. Art director checks scale, seams and reach. No uploads or new dependencies.',
+        done: 'Keyboard, touch, controller and pinch reach the same outcome. Accessibility checks non-colour cues and focus. Security reviews permissions. A person confirms comfort on each real device.',
+        checks:
+          'Run node vr-lab/layout.js and node harness/vr/run.mjs --config vr-lab/checks.json. QA records per-device results, skips, fixes, retests and outstanding hardware work. Never publish from this contract.',
+        waits: 'Confirm scope and kit installation. Preserve current work and existing VR settings.',
+      };
+      for (const [name, value] of Object.entries(fields)) {
+        const input = $('ct-' + name);
+        if (!input.value.trim()) input.value = value;
+      }
+      $('ct-code').value = '';
+      $('ct-need').focus();
+    });
     $('ct-new-open').addEventListener('click', () => {
       $('ct-new').hidden = false;
       $('ct-new-open').hidden = true;

@@ -25,9 +25,19 @@ const AREAS: &[(&str, &str)] = &[
     ("cpu-optimization", "CPU optimization"),
 ];
 
+/// Include the optional simulation in the same evidence and export paths as the base checks.
+fn report_labels(vr: bool) -> Vec<(&'static str, &'static str)> {
+    let mut labels = AREAS.to_vec();
+    if vr {
+        labels.push(("vr", "VR simulation"));
+    }
+    labels
+}
+
 /// Accept explicit suite identifiers, never infer success from free text.
 fn area(name: &str) -> &str {
     match name {
+        "check:vr" => "vr",
         "508" | "s508" | "section-508" => "accessibility",
         "functionality" => "functional",
         "synchronization" => "sync",
@@ -37,7 +47,7 @@ fn area(name: &str) -> &str {
 }
 
 /// Fail closed on stale, partial, reused, waived, missing and inconsistent evidence.
-fn summarize(run: &Value, head: &str, tree: &str, clean: bool) -> Value {
+fn summarize(run: &Value, head: &str, tree: &str, clean: bool, configured_vr: bool) -> Value {
     let rows = run["suites"].as_array().map(Vec::as_slice).unwrap_or_default();
     let current = clean
         && !head.is_empty()
@@ -47,7 +57,12 @@ fn summarize(run: &Value, head: &str, tree: &str, clean: bool) -> Value {
         && run["git"]["dirty"] == false;
     let mut states = BTreeMap::new();
     let mut passed = 0;
-    for &(key, _) in AREAS {
+    let vr = configured_vr
+        || rows
+            .iter()
+            .any(|row| matches!(row["s"].as_str(), Some("check:vr" | "vr")));
+    let labels = report_labels(vr);
+    for &(key, _) in &labels {
         let mut state = "missing";
         for row in rows.iter().filter(|s| area(s["s"].as_str().unwrap_or("")) == key) {
             if row["r"] == "fail" {
@@ -72,8 +87,8 @@ fn summarize(run: &Value, head: &str, tree: &str, clean: bool) -> Value {
     let covered = scope.as_array().is_some_and(|p| {
         !p.is_empty() && p.len() == rows.len() && p.iter().all(|s| s.is_string() && rows.iter().any(|r| r["s"] == *s))
     });
-    let complete = current && covered && passed == AREAS.len() && commands::managed::full_run(run, head, tree);
-    json!({"areas":states,"passed":passed,"complete":complete,"current":current,"total":AREAS.len()})
+    let complete = current && covered && passed == labels.len() && commands::managed::full_run(run, head, tree);
+    json!({"areas":states,"passed":passed,"complete":complete,"current":current,"total":labels.len()})
 }
 
 /// Resolve only the active project. Source files and check output never enter the web view.
@@ -114,7 +129,9 @@ fn inspect(dir: &Path, history: bool) -> Result<Value, String> {
         )
         .is_ok_and(|s| s.trim().is_empty())
         && git == rev();
-    let summary = summarize(&run, head, tree, clean);
+    let configured_vr = dir.join("harness.vr.json").is_file() || dir.join("vr-lab/checks.json").is_file();
+    let summary = summarize(&run, head, tree, clean, configured_vr);
+    let labels = report_labels(summary["areas"].get("vr").is_some());
     if !history {
         return Ok(summary);
     }
@@ -151,7 +168,7 @@ fn inspect(dir: &Path, history: bool) -> Result<Value, String> {
         records.push(json!({"sha":sha,"at":at,"checks":checks,"count":suites.len(),"seconds":item["seconds"].as_u64(),"full":item["scope"]["mode"]=="all","passed":item["result"]=="pass"}));
     }
     Ok(
-        json!({"summary":summary,"records":records,"head":head,"evidence":manifest::sha256_hex(data.as_bytes()),"labels":AREAS}),
+        json!({"summary":summary,"records":records,"head":head,"evidence":manifest::sha256_hex(data.as_bytes()),"labels":labels}),
     )
 }
 
@@ -186,7 +203,7 @@ fn public_text(summary: &Value, scope: &str) -> String {
         "Verification is incomplete. Review gaps before release."
     });
     text.push_str(" These results describe automated checks. They do not establish full Section 508 conformance or cover every environment.\n\n");
-    for &(key, label) in AREAS {
+    for (key, label) in report_labels(summary["areas"].get("vr").is_some()) {
         if scope == "all" || key == scope {
             text.push_str(&format!(
                 "{label}   {}\n",
@@ -308,7 +325,7 @@ pub(crate) async fn validation_report(
         if action == "read" {
             return Ok(json!({"data":data,"token":stamp,"mission":id}));
         }
-        if token != stamp || (scope != "all" && !AREAS.iter().any(|a| a.0 == scope)) {
+        if token != stamp || (scope != "all" && scope != "vr" && !AREAS.iter().any(|a| a.0 == scope)) {
             return Err("Evidence changed. Refresh first.".into());
         }
         let purpose = match action.as_str() {
@@ -347,14 +364,29 @@ mod tests {
     fn report_does_not_pass_missing_or_reused_evidence() {
         let names: Vec<_> = AREAS.iter().map(|a| a.0).collect();
         let mut run = json!({"kind":"precheck","git":{"commit":"abc","tree":"tree","dirty":false},"scope":{"mode":"all","picked":names},"result":"pass","suites":names.iter().map(|n|json!({"s":n,"r":"pass"})).collect::<Vec<_>>(),"secret":"hidden_value"});
-        let good = summarize(&run, "abc", "tree", true);
+        let missing = summarize(&run, "abc", "tree", true, true);
+        assert_eq!(missing["areas"]["vr"], "missing");
+        assert_eq!(missing["complete"], false);
+        let mut xr = run.clone();
+        xr["suites"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"s":"check:vr","r":"pass"}));
+        xr["scope"]["picked"].as_array_mut().unwrap().push(json!("check:vr"));
+        let simulated = summarize(&xr, "abc", "tree", true, true);
+        assert_eq!(simulated["areas"]["vr"], "passed");
+        assert_eq!(simulated["total"], 16);
+        assert!(public_text(&simulated, "vr").contains("VR simulation"));
+        xr["suites"][15]["r"] = json!("fail");
+        assert_eq!(summarize(&xr, "abc", "tree", true, false)["areas"]["vr"], "failed");
+        let good = summarize(&run, "abc", "tree", true, false);
         assert_eq!(good["complete"], true);
         assert!(!public_text(&good, "all").contains("hidden_value"));
-        assert_eq!(summarize(&run, "xyz", "tree", true)["complete"], false);
-        assert_eq!(summarize(&run, "abc", "tree", false)["complete"], false);
+        assert_eq!(summarize(&run, "xyz", "tree", true, false)["complete"], false);
+        assert_eq!(summarize(&run, "abc", "tree", false, false)["complete"], false);
         run["suites"][0]["r"] = json!("kept");
-        assert_eq!(summarize(&run, "abc", "tree", true)["complete"], false);
+        assert_eq!(summarize(&run, "abc", "tree", true, false)["complete"], false);
         run["suites"].as_array_mut().unwrap().clear();
-        assert_eq!(summarize(&run, "abc", "tree", true)["complete"], false);
+        assert_eq!(summarize(&run, "abc", "tree", true, false)["complete"], false);
     }
 }

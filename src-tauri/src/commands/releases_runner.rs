@@ -1052,11 +1052,12 @@ pub(crate) fn vr_choose(
     Ok(s.optional)
 }
 
-/// The Add VR wizard: puts Dream Street's VR view back into the boarded mission and wires it into check:vr.
+/// Restore Dream Street or add a separate WebXR lab to the explicitly selected Mission.
 #[tauri::command]
 pub(crate) async fn mission_vr_add(
     app: tauri::AppHandle,
     lk: tauri::State<'_, LockState>,
+    lab_mission: Option<String>,
 ) -> Result<Vec<String>, String> {
     unlocked(&lk)?;
     if !vr_on(&app) {
@@ -1076,16 +1077,15 @@ pub(crate) async fn mission_vr_add(
             .map(|m| m.card.clone())
             .ok_or("that mission is not in this workspace")?;
         let dir = missions::dir_of(&ws, &id)?;
-        let mut added = initiate::add_vr(&dir, |t| missions::fill_for(t, &card))?;
-        if let Ok(w) = engine::wire(&node, &kit, &dir, true) {
-            added.extend(
-                w["did"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|d| d.as_str().map(str::to_string)),
-            );
-        }
+        let mut added = if let Some(expected) = lab_mission {
+            if expected != id {
+                return Err("Mission changed. Select the intended Mission and try again.".into());
+            }
+            initiate::add_lab(&dir)?
+        } else {
+            initiate::add_vr(&dir, |t| missions::fill_for(t, &card))?
+        };
+        initiate::wire_vr(&node, &kit, &dir, &mut added);
         Ok(added)
     })
     .await

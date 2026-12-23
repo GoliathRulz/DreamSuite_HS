@@ -18,6 +18,14 @@ test('Validation summaries include missing reports without crediting them', () =
   const valid = normalize({ ...value, private: 'private example' }, now * 1000);
   assert.equal(valid.complete, true);
   assert(!JSON.stringify(valid).includes('private'));
+  const xr = (vr) => normalize({ ...value, areas: { ...value.areas, vr } }, now * 1000);
+  assert.equal(xr('failed').complete, false);
+  assert.equal(xr('private example').areas.vr, 'missing');
+  assert.equal(xr('passed').complete, true);
+  assert.deepEqual(aggregate([valid, xr('passed'), xr('failed'), null].map((validation) => ({ validation }))).vr, {
+    reported: 2,
+    passed: 1,
+  });
   const stale = normalize(value, (now + 1201) * 1000);
   assert.equal(stale.complete, false);
   assert.equal(stale.areas.security, 'stale');

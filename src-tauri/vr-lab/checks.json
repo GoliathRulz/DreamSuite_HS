@@ -1,0 +1,200 @@
+{
+  "root": ".",
+  "pages": [
+    {
+      "name": "orbit-lab",
+      "path": "/index.html",
+      "enter": "#enter-vr",
+      "enterAr": "#enter-ar",
+      "before": [],
+      "probe": "window.sample.selects",
+      "expect": {
+        "drawsControllers": true,
+        "drawsHands": true,
+        "snapTurn": null,
+        "sound": false,
+        "hiddenSound": "silent",
+        "exitSound": "any",
+        "minClear": 0.2
+      },
+      "moves": {
+        "scene": [
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "menus": [
+          {
+            "reach": [
+              0.25,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0.45,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "table": []
+      },
+      "budget": {
+        "frameMs": null,
+        "drawCalls": null,
+        "triangles": null,
+        "leaks": 0
+      },
+      "skip": {},
+      "ready": "window.sample && window.sample.ready"
+    },
+    {
+      "name": "relay",
+      "path": "/relay.html",
+      "enter": "#enter-vr",
+      "enterAr": "#enter-ar",
+      "before": [],
+      "probe": "window.sample.selects",
+      "expect": {
+        "drawsControllers": true,
+        "drawsHands": true,
+        "snapTurn": null,
+        "sound": false,
+        "hiddenSound": "silent",
+        "exitSound": "any",
+        "minClear": 0.2
+      },
+      "moves": {
+        "scene": [
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "menus": [
+          {
+            "reach": [
+              0.25,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0.45,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "table": []
+      },
+      "budget": {
+        "frameMs": null,
+        "drawCalls": null,
+        "triangles": null,
+        "leaks": 0
+      },
+      "skip": {},
+      "ready": "window.sample && window.sample.ready"
+    },
+    {
+      "name": "dock",
+      "path": "/dock.html",
+      "enter": "#enter-vr",
+      "enterAr": "#enter-ar",
+      "before": [],
+      "probe": "window.sample.selects",
+      "expect": {
+        "drawsControllers": true,
+        "drawsHands": true,
+        "snapTurn": null,
+        "sound": false,
+        "hiddenSound": "silent",
+        "exitSound": "any",
+        "minClear": 0.2
+      },
+      "moves": {
+        "scene": [
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0,
+              0.15,
+              0
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "menus": [
+          {
+            "reach": [
+              0.25,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "hold": "squeeze"
+          },
+          {
+            "reach": [
+              0.45,
+              -0.05,
+              -0.25
+            ]
+          },
+          {
+            "release": "squeeze"
+          }
+        ],
+        "table": []
+      },
+      "budget": {
+        "frameMs": null,
+        "drawCalls": null,
+        "triangles": null,
+        "leaks": 0
+      },
+      "skip": {},
+      "ready": "window.sample && window.sample.ready"
+    }
+  ]
+}

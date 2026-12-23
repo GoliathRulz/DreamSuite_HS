@@ -1082,6 +1082,19 @@
       </section>
       <section class="view cv" data-view="vr" aria-labelledby="h-vr" hidden>
         <h2 class="sr" id="h-vr">VR test yard</h2>
+        <div class="card">
+          <h3>Build a VR experience</h3>
+          <p>Orbit Lab adds a separate WebXR room with a selectable beacon, hand and controller input, a movable panel and a keyboard fallback. Your existing screens stay in place.</p>
+          <p class="hint">This creates vr-lab and runs the usual kit setup for missing checks. Existing VR configurations need a manual page review. Test on real headsets before sign-off.</p>
+          <details><summary>Orbit Lab guide and AI crew tasks</summary>
+            <p><strong>Build a new room in any Mission.</strong> Unlock the vault, board the Mission, turn VR on and open <strong>VR test yard</strong>. Press <strong>Choose this Mission</strong>, read its name, then <strong>Create Orbit Lab</strong>. This adds a separate <code>vr-lab</code> folder. It stops if the folder exists. It does not turn the existing app into a VR app or publish anything. Use a local server to open <code>/vr-lab/index.html</code>. Switch the beacon with the keyboard or enter VR on a compatible headset. Use HTTPS when connecting from another device.</p>
+            <p><strong>Try both sample projects.</strong> Open Signal Relay to match five signals or Docking School to centre and lock five ships. In VR aim at a pad and pinch or pull the trigger. On a screen use Tab and Enter. Select again after finishing to restart. Check initial reach by running <code>node vr-lab/layout.js</code>. In Contracts open New contract and choose <strong>Draft a VR task for the crew</strong>. Check existing fields, edit the proposed scope and assign the right crew through the normal approval process.</p>
+            <p><strong>Give the crew a starting task.</strong> Ask the Captain to read <code>vr-lab/RULES.md</code>, map one existing action to the beacon and keep its keyboard equivalent. Ask the Art director to check the room in four directions. With the kit installed, run <code>node harness/vr/run.mjs --config vr-lab/checks.json</code> from the Mission root. Review both simulated profiles, then check reach, legibility, comfort and speed on real hardware. If you have your own <code>harness.vr.json</code>, review its served root and page list before counting the lab in <code>check:vr</code>. The separate lab check works without changing an existing list.</p>
+          </details>
+          <button type="button" class="btn" id="lab-review">Choose this Mission</button>
+          <button type="button" class="btn" id="lab-create" hidden>Create Orbit Lab</button>
+          <p role="status" id="lab-result"></p>
+        </div>
         <div class="cv__root" id="cv-vr"></div>
       </section>
       <section class="view keys" data-view="keys" aria-labelledby="keys-h" hidden>
@@ -1654,6 +1667,10 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
             <button type="button" class="fchip" data-ct="dropped" aria-pressed="false">Dropped</button>
           </div>
           <form class="form ct-new" id="ct-new" hidden>
+            <div class="vr-only">
+              <button id="ct-orbit" type="button" class="btn">Draft a VR task for the crew</button>
+              <p class="hint">Fills empty fields only. Review the task before approval. This does not send, run or publish anything.</p>
+            </div>
             <span class="phase">01   The decision</span>
             <label>Give this decision a name<input id="ct-title" maxlength="140" required placeholder="Choose how a player restarts"></label>
             <label>What do you need someone to decide?<input id="ct-need" maxlength="600" required placeholder="Keep the score or start at zero?"></label>

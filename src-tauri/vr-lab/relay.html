@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Relay | Orbit Lab</title><link rel="stylesheet" href="lab.css">
+<script defer src="layout.js"></script><script defer src="games.js"></script><script defer src="lab.js"></script></head>
+<body data-game="relay"><main><a href="index.html">Orbit Lab / Flight deck</a>
+<h1>Signal Relay</h1><p>Match five signals. Choose the tower marked XP. In VR aim at the raised tower with a gold bar and pinch or press the trigger.</p>
+<progress id="progress" max="5" value="0" aria-label="Completed actions"></progress>
+<p role="status" id="readout"></p><div class="lanes"><button data-lane="0" type="button"><span aria-hidden="true"></span>Left</button><button data-lane="1" type="button"><span aria-hidden="true"></span>Centre</button><button data-lane="2" type="button"><span aria-hidden="true"></span>Right</button></div>
+<canvas hidden id="view" width="640" height="240" aria-label="Headset view"></canvas>
+<button type="button" id="enter-vr" hidden>Enter VR</button><button type="button" id="enter-ar" hidden>Enter passthrough</button>
+<p role="status" id="status">Checking headset support.</p>
+<p>In VR, fill all five lights. Select once more to restart. Use your headset menu to leave. On screen use Tab and Enter or tap a control.</p>
+</main></body></html>

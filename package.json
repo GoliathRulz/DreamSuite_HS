@@ -11,6 +11,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "test": "node tools/test-queue.mjs platform",
+    "test:vr-lab": "node tools/test-queue.mjs vr",
     "test:tower": "node tools/test-queue.mjs tower",
     "test:admin": "node tools/test-queue.mjs admin",
     "test:memory": "node tools/test-queue.mjs status",

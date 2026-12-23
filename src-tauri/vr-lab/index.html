@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Lab | Mission VR</title>
+<link rel="stylesheet" href="lab.css">
+<script defer src="layout.js"></script>
+<script defer src="lab.js"></script>
+</head>
+<body>
+<main>
+<p class="tag">DREAMSUITE / WEBXR</p>
+<h1>Orbit Lab</h1>
+<p>Try a selection here or enter the room on a headset. Pull the trigger or pinch to switch the beacon. Grip and move the panel or room. Flick the right stick for a snap turn. Use the headset menu to exit.</p>
+<canvas id="view" width="640" height="240" hidden aria-label="Immersive view"></canvas>
+<button id="flat" type="button">Switch beacon</button>
+<button id="enter-vr" type="button" hidden>Enter VR</button>
+<button id="enter-ar" type="button" hidden>Enter passthrough</button>
+<p aria-live="polite">Selections <output id="count">0</output></p>
+<p id="status" role="status">Checking for a headset. Use localhost or HTTPS.</p>
+<nav><a href="relay.html">Play Signal Relay</a> &middot; <a href="dock.html">Try Docking School</a></nav>
+</main>
+</body>
+</html>

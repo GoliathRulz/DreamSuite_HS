@@ -358,6 +358,17 @@
         item.append(meter);
         list.append(item);
       }
+      const vr = rows.filter((m) => m.validation?.areas?.vr);
+      if (vr.length) {
+        const passed = vr.filter((m) => m.validation.current && m.validation.areas.vr === 'passed').length;
+        const item = el('li', '', 'Orbit Lab · VR simulation · ' + passed + '/' + vr.length);
+        const meter = el('progress', '');
+        meter.max = vr.length;
+        meter.value = passed;
+        meter.setAttribute('aria-label', 'VR simulations passed');
+        item.append(meter);
+        list.append(item);
+      }
       d.append(list);
       for (const m of rows) {
         const r = m.validation;
@@ -372,7 +383,8 @@
         detail.append(el('summary', '', m.name + ' · ' + status));
         if (r) {
           detail.append(el('p', 'hint', 'Checked ' + new Date(r.checkedAt * 1000).toLocaleString()));
-          for (const [k, state] of Object.entries(r.areas)) detail.append(el('p', '', k + ' · ' + state));
+          for (const [k, state] of Object.entries(r.areas))
+            detail.append(el('p', '', (k === 'vr' ? 'VR simulation' : k) + ' · ' + state));
         }
         if (v.canGroup) {
           const product = el('input', ''),
@@ -418,6 +430,8 @@
         'Missions checked in full: ' + result.complete + ' / ' + result.total,
       ];
       for (const [key, count] of Object.entries(result.counts)) text.push(key + '   ' + count + ' / ' + result.total);
+      if (result.vr?.reported)
+        text.push('VR simulation   ' + result.vr.passed + ' / ' + result.vr.reported + ' reporting VR Missions');
       text.push('Device reports only. Missing or stale checks are excluded from pass counts.');
       document.documentElement.dataset.safePrint = text.join('\n');
       try {

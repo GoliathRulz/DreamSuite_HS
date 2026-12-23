@@ -25,7 +25,12 @@
       id: s.id,
       title: h ? h.textContent : s.id,
       text: body,
-      keywords: (s.dataset.words || '').split(' ').filter(Boolean),
+      keywords: (
+        (s.dataset.words || '') +
+        (s.id === 'u-vr-is-optional' ? ' orbit lab webxr signal relay docking school headset vr test yard' : '')
+      )
+        .split(' ')
+        .filter(Boolean),
       ref: s.id,
     };
   });
