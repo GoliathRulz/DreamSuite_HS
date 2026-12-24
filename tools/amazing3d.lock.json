@@ -1,5 +1,9 @@
 {
   "repo": "https://github.com/GoliathRulz/Amazing3D.git",
-  "version": "1.4.0",
-  "commit": "5def3cc5b4dc51b5a461c58971f4650529a73d2b"
+  "version": "1.10.0",
+  "commit": "78554df9b060cc854573a8c61bd70b420df2f33d",
+  "desktop": {
+    "version": "1.9.0",
+    "commit": "3efbdbf8263dbceea2f614e727f057fe48fdac13"
+  }
 }

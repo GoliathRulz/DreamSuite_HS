@@ -750,7 +750,7 @@ pub fn run() {
     pqtls::setup();
     tauri::Builder::default()
         // The Amazing3D Studio's pages and the boarded mission's models, read only, for the studio windows (a3d.rs).
-        .register_uri_scheme_protocol("a3d", |ctx, req| a3d_serve(ctx.app_handle(), &req))
+        .register_uri_scheme_protocol("a3d", |ctx, req| a3d_serve(ctx.app_handle(), ctx.webview_label(), &req))
         .plugin(tauri_plugin_opener::init())
         // Used only by workspace_pick on the Rust side; the window holds no dialog permission of its own.
         .plugin(tauri_plugin_dialog::init())

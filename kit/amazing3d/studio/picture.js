@@ -79,7 +79,7 @@
       const box = h('fieldset', 'a3d-sheet');
       box.appendChild(h('legend', null, s.title + (s.required ? '' : ' (optional)')));
       box.appendChild(h('p', 'a3d-note', 'Attach ' + s.attach + ', then paste this prompt. It shows ' + s.labels.join(', ') + ', left to right.'));
-      const pre = h('pre', 'a3d-prompt'); pre.id = 'kp-p-' + s.id;
+      const pre = h('pre', 'a3d-prompt'); pre.id = 'kp-p-' + s.id; pre.tabIndex = 0; // a scrolling prompt the keyboard can reach (WCAG 2.1.1)
       prompts.push([pre, s.id]);
       box.appendChild(pre);
       box.appendChild(copyButton('Copy prompt', () => VS.prompt(s.id, state.key), say));

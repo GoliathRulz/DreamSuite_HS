@@ -16,6 +16,36 @@
 
 use std::path::{Path, PathBuf};
 
+/// Separate, permissionless viewer for the local desktop library. Never use it as a Mission root.
+pub const DESKTOP: &str = "a3d-library";
+
+/// Resolve only the companion's standard local project. Reject links and redirected subfolders.
+pub fn desktop_project(data: &Path) -> Option<PathBuf> {
+    let mut dir = data.to_path_buf();
+    for name in [
+        "io.github.goliathrulz.amazing3d",
+        "project",
+        "assets",
+        "models",
+        "library.json",
+    ] {
+        dir.push(name);
+        let info = dir.symlink_metadata().ok()?;
+        if info.is_symlink() {
+            return None;
+        }
+        #[cfg(windows)]
+        if std::os::windows::fs::MetadataExt::file_attributes(&info) & 0x400 != 0 {
+            return None;
+        }
+    }
+    let info = dir.metadata().ok()?;
+    if !info.is_file() || info.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    Some(dir.ancestors().nth(3)?.to_path_buf())
+}
+
 /// How many studio windows may be open at once (one per screen is the usual).
 pub const MAX_WINDOWS: u8 = 4;
 
@@ -252,6 +282,29 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn desktop_models_remain_local_and_separate() {
+        let d = temp("desktop");
+        let root = d.join("io.github.goliathrulz.amazing3d/project");
+        let models = root.join("assets/models");
+        fs::create_dir_all(models.join("ship")).unwrap();
+        assert!(desktop_project(&d).is_none());
+        let file = models.join("library.json");
+        fs::write(&file, br#"{"items":[]}"#).unwrap();
+        assert_eq!(desktop_project(&d), Some(root.clone()));
+        for suffix in ["", ".pc", ".phone"] {
+            let name = format!("ship/ship{suffix}.glb");
+            fs::write(models.join(&name), b"fixture").unwrap();
+            let url = format!("/assets/models/{name}");
+            assert_eq!(route(&d, Some(&root), "GET", &url).body, b"fixture");
+            assert_eq!(route(&d, None, "GET", &url).status, 404);
+            assert_eq!(route(&d, Some(&root), "POST", &url).status, 405);
+        }
+        fs::File::create(file).unwrap().set_len(9 * 1024 * 1024).unwrap();
+        assert!(desktop_project(&d).is_none());
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

@@ -671,12 +671,20 @@
       }),
     );
     // Draft only. The existing contract workflow handles approval, permissions and assignment.
-    $('ct-orbit')?.addEventListener('click', () => {
+    $('ct-orbit')?.addEventListener('click', async () => {
+      $('ct-code').value = '';
+      const studio = await invoke('a3d_status').catch(() => null);
+      if ($('ct-new').hidden) return;
+      const art =
+        studio?.chosen && studio.version
+          ? ' Use Amazing3D for a read-only audit of approved models, rig, textures, PC and Phone budgets. Record missing tools. Request a separate art order for edits.'
+          : '';
       const fields = {
         title: 'Orbit Lab interaction review',
         need: 'Which Mission action should work in VR? Captain, confirm the task and record the existing non-VR baseline before editing.',
         scope:
-          'Read vr-lab/RULES.md. Adapt one action in vr-lab only. Builder handles input and session lifecycle. Art director checks scale, seams and reach. No uploads or new dependencies.',
+          'Read vr-lab/RULES.md. Adapt one action in vr-lab only. Builder handles input and session lifecycle. Art director checks scale, seams and reach. No uploads or new dependencies.' +
+          art,
         done: 'Keyboard, touch, controller and pinch reach the same outcome. Accessibility checks non-colour cues and focus. Security reviews permissions. A person confirms comfort on each real device.',
         checks:
           'Run node vr-lab/layout.js and node harness/vr/run.mjs --config vr-lab/checks.json. QA records per-device results, skips, fixes, retests and outstanding hardware work. Never publish from this contract.',

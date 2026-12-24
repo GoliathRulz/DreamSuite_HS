@@ -192,3 +192,10 @@ While Microsoft setup is pending, the named 2.0.8 release alone can use the expl
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
+
+### Amazing3D parity
+
+Run `node tools/check-amazing3d.mjs` before packaging and immediately before posting Mac downloads.
+Track the newest stable rules tag (v) and separate desktop tag (app-v) with their commits. Update the
+lock, use kit:sync with the pinned sources and retest the viewer and crew workflow. Desktop is a separate
+optional install. Its version is recorded for compatibility, never used to label the bundled rules.

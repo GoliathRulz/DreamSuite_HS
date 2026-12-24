@@ -110,7 +110,7 @@
   for (const k of S.KINDS) { const o = h('option', null, k.name); o.value = k.id; kindPick.appendChild(o); }
   kindPick.addEventListener('change', () => S.setKind(kindPick.value, true));
   kindLab.appendChild(kindPick);
-  const findBtn = h('button', 'a3m-find'); findBtn.type = 'button'; findBtn.title = 'Search everything (' + CTRL + ' K)'; findBtn.setAttribute('aria-label', 'Search everything (' + CTRL + ' K)');
+  const findBtn = h('button', 'a3m-find'); findBtn.type = 'button'; findBtn.title = 'Search everything (' + CTRL + ' K)'; // its name is its words, Search everything and the keys (WCAG 2.5.3)
   findBtn.append(icon('search'), h('span', null, 'Search everything'), h('kbd', null, CTRL + ' K')); findBtn.addEventListener('click', () => S.openPalette());
   const sheetBtn = h('button', 'a3m-sheet-btn'); sheetBtn.type = 'button'; sheetBtn.append(icon('menu'), h('span', null, 'Menu')); sheetBtn.setAttribute('aria-haspopup', 'dialog');
   right.append(kindLab, findBtn, sheetBtn);

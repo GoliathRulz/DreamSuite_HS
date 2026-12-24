@@ -125,7 +125,8 @@
   }
   for (const d of doc.querySelectorAll('[data-door]')) d.addEventListener('click', () => { if (state.kind !== d.dataset.door) setKind(d.dataset.door, false); });
 
-  const libLink = doc.querySelector('#a3d-files a[data-file="library"]');
+  const filesTpl = doc.getElementById('a3d-files');
+  const libLink = filesTpl && filesTpl.content ? filesTpl.content.querySelector('a[data-file="library"]') : null;
   if (libLink && typeof global.fetch === 'function') global.fetch(libLink.getAttribute('href'), { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((lib) => { state.lib = lib && Array.isArray(lib.items) ? lib : null; pieceChanged(); }).catch(() => { state.lib = null; });
   function pieceChanged() {
     const name = ($('insp-name') && !$('inspector').hidden) ? $('insp-name').textContent.trim() : '';

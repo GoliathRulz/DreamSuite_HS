@@ -301,9 +301,25 @@ pub(crate) async fn popout_open(
     Ok(())
 }
 
+/// Only an enabled local Studio can see the companion. The renderer never supplies a path.
+fn desktop_library(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    let selected = place::read(&settings_file(app).ok()?)
+        .optional
+        .iter()
+        .any(|o| o == "amazing3d");
+    if !selected {
+        return None;
+    }
+    a3d::desktop_project(&dirs::data_dir()?)
+}
+
 /// Answers one request from a studio window: refused while the app is locked, else a3d::route over the checked kit's
 /// Amazing3D folder and the boarded mission. Read only; the page's own policy and no-sniff on every answer.
-pub(crate) fn a3d_serve(app: &tauri::AppHandle, req: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+pub(crate) fn a3d_serve(
+    app: &tauri::AppHandle,
+    label: &str,
+    req: &tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
     let locked = app
         .try_state::<LockState>()
         .map(|l| unlocked(l.inner()).is_err())
@@ -317,11 +333,15 @@ pub(crate) fn a3d_serve(app: &tauri::AppHandle, req: &tauri::http::Request<Vec<u
         }
     } else {
         let studio = kit_dir(app).map(|k| k.join("amazing3d"));
-        let project = chosen_root(app)
-            .ok()
-            .and_then(|r| workspace::Workspace::open(&r).ok())
-            .filter(|_| workspace::mission().is_some())
-            .and_then(|w| w.project().ok());
+        let project = if label == a3d::DESKTOP {
+            desktop_library(app)
+        } else {
+            chosen_root(app)
+                .ok()
+                .and_then(|r| workspace::Workspace::open(&r).ok())
+                .filter(|_| workspace::mission().is_some())
+                .and_then(|w| w.project().ok())
+        };
         match studio {
             Ok(st) => a3d::route(&st, project.as_deref(), req.method().as_str(), req.uri().path()),
             Err(e) => a3d::Answer {
@@ -345,6 +365,7 @@ pub(crate) fn a3d_serve(app: &tauri::AppHandle, req: &tauri::http::Request<Vec<u
 
 #[derive(Serialize)]
 pub(crate) struct A3dStatus {
+    desktop_library: bool,
     chosen: bool,
     version: Option<String>,
     signed_release: bool,
@@ -362,6 +383,10 @@ pub(crate) fn a3d_status(app: tauri::AppHandle) -> Result<A3dStatus, String> {
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
     Ok(A3dStatus {
+        desktop_library: app
+            .try_state::<LockState>()
+            .is_some_and(|l| unlocked(l.inner()).is_ok())
+            && desktop_library(&app).is_some(),
         chosen: place::read(&settings_file(&app)?)
             .optional
             .iter()
@@ -380,9 +405,24 @@ pub(crate) fn a3d_status(app: tauri::AppHandle) -> Result<A3dStatus, String> {
 /// purpose: Tauri documents that making a window in a synchronous command deadlocks WebView2 on Windows (a blank
 /// window).
 #[tauri::command]
-pub(crate) async fn a3d_open(app: tauri::AppHandle, lk: tauri::State<'_, LockState>, n: u8) -> Result<(), String> {
+pub(crate) async fn a3d_open(
+    app: tauri::AppHandle,
+    lk: tauri::State<'_, LockState>,
+    n: u8,
+    desktop: Option<bool>,
+) -> Result<(), String> {
     unlocked(lk.inner())?;
-    let label = a3d::label(n)?;
+    let (label, title) = if desktop == Some(true) {
+        if desktop_library(&app).is_none() {
+            return Err("Enable Amazing3D and save a model in Amazing3D Desktop first.".into());
+        }
+        (
+            a3d::DESKTOP.to_owned(),
+            "Amazing3D Desktop library (local, read only)".to_owned(),
+        )
+    } else {
+        (a3d::label(n)?, format!("Amazing3D Studio ({n})"))
+    };
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -392,7 +432,7 @@ pub(crate) async fn a3d_open(app: tauri::AppHandle, lk: tauri::State<'_, LockSta
     }
     let url = tauri::Url::parse(a3d::start_url()).map_err(|e| e.to_string())?;
     let w = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::CustomProtocol(url))
-        .title(format!("Amazing3D Studio ({n})"))
+        .title(title)
         .inner_size(1280.0, 820.0)
         .min_inner_size(640.0, 420.0)
         .on_navigation(a3d::own_page)
