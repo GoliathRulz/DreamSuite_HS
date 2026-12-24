@@ -110,10 +110,15 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           cargo clippy --version
           if ($LASTEXITCODE) { exit 1 }
+          # rustup check returns 100 for available updates. All other errors still block packaging.
           rustup check
-          if ($LASTEXITCODE) { exit 1 }
+          if ($LASTEXITCODE -eq 100) {
+            Write-Output '::warning::Rust updates available. Validate them separately from the pinned build.'
+          } elseif ($LASTEXITCODE -ne 0) { exit 1 }
           $pin = rustc --version
+          if ($LASTEXITCODE) { exit 1 }
           $stable = rustc +stable --version
+          if ($LASTEXITCODE) { exit 1 }
           if ($pin -ne $stable) {
             Write-Output '::warning::Review stable Rust and Clippy together. Validate before changing the compiler pin.'
           }
