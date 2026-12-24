@@ -51,7 +51,7 @@ main.a3d[data-a3d-ws="queue"] .a3s-down[data-ws="queue"], main.a3d[data-a3d-ws="
 .a3s-tier b { color: var(--a3d-parch); font-size: 14px; }
 .a3s-tier span { font-size: 13px; color: var(--a3d-muted); }
 .a3s-tier i { font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 99px; }
-.a3s-tier i[data-state="yes"] { color: #062; background: #7fe0a8; }
+.a3s-tier i[data-state="yes"] { color: #004d1a; background: #7fe0a8; }
 .a3s-tier i[data-state="no"] { color: #4a0d0d; background: var(--a3d-red); }
 .a3s-tier i[data-state="wait"] { color: var(--a3d-ink); background: var(--a3d-muted); }
 .a3s-down { padding: 16px 18px; color: var(--a3d-muted); }

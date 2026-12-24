@@ -94,6 +94,7 @@
         ' windows. ' +
         st.windows.filter(Boolean).length +
         ' open now.';
+      $('a3dc-local').hidden = !(st.chosen && st.desktop_library);
       const rows = st.windows.map((open, i) => {
         const n = i + 1;
         const row = document.createElement('div');
@@ -139,6 +140,15 @@
     }
     document.addEventListener('linetab', (e) => {
       if (e.detail === 'a3d') draw();
+    });
+    $('a3dc-library').addEventListener('click', async () => {
+      $('a3dc-msg').textContent = '';
+      try {
+        await invoke('a3d_open', { n: 1, desktop: true });
+      } catch (err) {
+        $('a3dc-msg').textContent = String(err);
+        await draw();
+      }
     });
     const m = $('menu-a3d');
     if (m)

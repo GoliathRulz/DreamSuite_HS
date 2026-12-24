@@ -147,7 +147,19 @@ function standIn() {
         }
         if (c === 'console_view' && a.section === 'team') return { items: T.item ? [T.item] : [] };
 
-        if (c === 'a3d_status') return { chosen: !!T.studio, version: '1.4.0' };
+        if (c === 'screens_list') return [];
+        if (c === 'a3d_status')
+          return {
+            chosen: !!T.studio,
+            desktop_library: !!T.library,
+            version: '1.10.0',
+            windows: [false, false, false, false],
+            max: 4,
+          };
+        if (c === 'a3d_open') {
+          T.opened = a;
+          return;
+        }
         if (c === 'crew_view')
           return {
             default: T.defaultAI || '',
@@ -461,9 +473,39 @@ const CASES = [
       const vrHidden = await p.evaluate(() => document.body.classList.contains('novr'));
       if (vrHidden) want(!(await p.isVisible('#ct-orbit')), 'VR shortcut visible while off');
       await p.evaluate(() => document.body.classList.remove('novr'));
+      await p.evaluate(async () => {
+        const draw = async () => {
+          document.dispatchEvent(new CustomEvent('linetab', { detail: 'a3d' }));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        };
+        window.__T.library = true;
+        await draw();
+        if (!document.getElementById('a3dc-local').hidden) throw Error('disabled library exposed');
+        window.__T.studio = true;
+        await draw();
+        if (document.getElementById('a3dc-local').hidden) throw Error('desktop viewer missing');
+        document.getElementById('a3dc-library').click();
+        if (!window.__T.opened?.desktop) throw Error('library opened Mission models');
+        window.__T.library = false;
+        await draw();
+        if (!document.getElementById('a3dc-local').hidden) throw Error('stale library exposed');
+        window.__T.studio = false;
+      });
       await p.fill('#ct-title', 'Keep my draft');
       await p.fill('#ct-code', '123456');
       await p.click('#ct-orbit');
+      await p.waitForFunction(() => document.getElementById('ct-checks').value.includes('vr-lab/checks.json'));
+      want(!(await p.inputValue('#ct-scope')).includes('Amazing3D'), 'disabled Studio in VR draft');
+      await p.evaluate(() => {
+        window.__T.studio = true;
+        document.getElementById('ct-scope').value = '';
+      });
+      await p.click('#ct-orbit');
+      await p.waitForFunction(() => document.getElementById('ct-scope').value.includes('Amazing3D'));
+      want((await p.inputValue('#ct-scope')).includes('separate art order'), 'VR edit approval missing');
+      await p.evaluate(() => {
+        window.__T.studio = false;
+      });
       want((await p.inputValue('#ct-title')) === 'Keep my draft', 'VR overwrote the draft');
       want((await p.inputValue('#ct-checks')).includes('vr-lab/checks.json'), 'missing VR checks');
       want(!(await p.inputValue('#ct-code')), 'VR draft retained a verification code');

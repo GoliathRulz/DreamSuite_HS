@@ -44,6 +44,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/check-tower-status.mjs
+      - name: Check current Amazing3D releases and bundle
+        run: node tools/check-amazing3d.mjs
       - name: Verify native host and source
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
@@ -101,6 +103,8 @@ jobs:
         with:
           pattern: mac-input-*
           path: staging
+      - name: Recheck Amazing3D after approval
+        run: node tools/check-amazing3d.mjs
       - name: Sign, notarize and verify both disk images
         run: bash tools/sign-mac.sh
         env:

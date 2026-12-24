@@ -445,3 +445,10 @@ on a missing response. A ping is a liveness signal, never an authorization. Limi
 categories. Keep agent queries, credentials and folders out of recovery records.
 Component navigation is limited to local HTML on the configured preview port for the matching clean revision.
 Preview content is untrusted. Opening a link cannot approve a release. Output requires step-up and uses fixed fields.
+
+### Local Amazing3D Desktop library
+
+An unlocked user who enabled Amazing3D can open a separate read-only viewer. Only the Tauri-assigned
+a3d-library label reads the fixed companion project under the user data directory. Reject links in the
+library path. No UI-supplied paths, desktop execution, automatic import, upload or crew access. The lock
+hides the viewer and blocks requests. Mission windows keep their own root.

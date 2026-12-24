@@ -55,6 +55,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/check-tower-status.mjs
+      - name: Check current Amazing3D releases and bundle
+        run: node tools/check-amazing3d.mjs
       # A release needs its briefing first (docs/CODE-STANDARD.md section 4): docs/briefings/next.md must follow the
       # newest release's commit, so no release goes out undocumented and no briefing is used twice.
       - name: Release briefing
@@ -300,6 +302,10 @@ jobs:
             src-tauri/keys/release-mldsa65.pub.pem
             docs/briefings/next.md
             tools/pq-sign.mjs
+            tools/check-amazing3d.mjs
+            tools/amazing3d.lock.json
+            kit/KIT-SOURCE.json
+            kit/amazing3d/
           sparse-checkout-cone-mode: false
       # ML-DSA needs Node.js 24 or newer (OpenSSL 3.5).
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
@@ -313,6 +319,8 @@ jobs:
         with:
           name: runner-pack-windows
           path: runner
+      - name: Recheck Amazing3D after approval
+        run: node tools/check-amazing3d.mjs
       - name: Publish the release
         env:
           PENDING_208: ${{ inputs.pending_208 }}

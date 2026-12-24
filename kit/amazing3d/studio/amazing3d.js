@@ -1990,7 +1990,8 @@ function boot(THREE) {
   }));
 
   function loadShelf() {
-    const a = document.querySelector('#a3d-files a[data-file="shelf"]');
+    const tpl = document.getElementById('a3d-files');
+    const a = tpl && tpl.content ? tpl.content.querySelector('a[data-file="shelf"]') : null;
     const btn = document.querySelector('[data-shelf="free"]');
     fetch(a ? a.getAttribute('href') : '/amazing3d/polyhaven.json', { credentials: 'same-origin' })
       .then((res) => { if (!res.ok) throw new Error('answered ' + res.status); return res.json(); })
@@ -2002,7 +2003,8 @@ function boot(THREE) {
       .catch(() => { state.free = null; btn.disabled = true; $('n-free').textContent = 'not read'; });
   }
 
-  const link = document.querySelector('#a3d-files a[data-file="library"]');
+  const filesTpl = document.getElementById('a3d-files');
+  const link = filesTpl && filesTpl.content ? filesTpl.content.querySelector('a[data-file="library"]') : null;
   fetch(link ? link.getAttribute('href') : '/amazing3d/library.json', { credentials: 'same-origin' })
     .then((res) => {
       if (res.status === 401 || res.status === 403) { lock('You do not have access to this page', 'Amazing3D is for the Admin\'s staff. Sign in on the Console, then come back.'); return null; }

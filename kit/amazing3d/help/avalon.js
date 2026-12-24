@@ -6,7 +6,7 @@
  * interfaces to help the end users with support where they are at", then "Let's call it Avalon as the component that
  * serves as a project-centric SLM. Kit it is the goal after we have it built", and "I want it to scale up or down
  * depending on the device the player is on and the processing capabilities". The plan he approved:
- * https://claude.ai/artifact/LWnZKaGiYdkiLwcTiPLANh (docs/AVALON.md is the repository's copy of the rules).
+ * its rules are in docs/AVALON.md.
  *
  * THIS FILE IS THE GENERIC ENGINE. It never names a project, a game, a room or a character: a project hands it a
  * PACK (its entries, its words and its rooms) and it answers from that. `check:avalon` fails any project word here,
