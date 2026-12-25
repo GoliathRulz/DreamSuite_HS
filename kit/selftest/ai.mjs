@@ -91,6 +91,13 @@ export async function aiSelftest(check, temp) {
   check('  one Chat Completions request to that address, the token only in its header, no tools sent', lq.url === 'http://172.29.144.1:1234/v1/chat/completions' && lq.init.headers.Authorization === 'Bearer ' + LKEY && !lq.init.body.includes(LKEY) && !('tools' in lq.body) && !('integrations' in lq.body) && lq.body.max_tokens === 64 && a.ok && a.text === 'Timeout in check:x.');
   a = await ask(lc, 'qc', { prompt: 'x' }, { env: {}, fetch: fakeFetch([]), now });
   check('  and with no token set, nothing is sent', !a.ok && a.reason === 'no-key' && /LOCAL_AI_TOKEN/.test(a.detail));
+  // auth "none" (a server with no login, such as Ollama): loopback only, and no Authorization header at all
+  const on = cleanRoles({ roles: { qc: 'local' }, providers: { local: { model: 'qwen3:8b', url: 'http://127.0.0.1:11434', auth: 'none' } } });
+  const offNet = cleanRoles({ providers: { local: { model: 'qwen3:8b', url: 'http://172.29.144.1:11434', auth: 'none' } } });
+  check('local auth "none": kept on loopback, refused on a network address', on.problems.length === 0 && on.config.providers.local.auth === 'none' && offNet.problems.some((p) => /auth: "none" only/.test(p)) && !offNet.config.providers.local);
+  f = fakeFetch([{ status: 200, json: { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 1 } } }]);
+  a = await ask(on.config, 'qc', { prompt: 'x', maxTokens: 8 }, { env: {}, fetch: f, now });
+  check('  it asks with no key set and sends no Authorization header', a.ok && f.seen[0].url === 'http://127.0.0.1:11434/v1/chat/completions' && !('Authorization' in f.seen[0].init.headers));
   a = await ask(c.config, 'qc', { prompt: 'x' }, { env: {}, fetch: fakeFetch([]), now });
   check('a role whose key variable is not set says so before any request', !a.ok && a.reason === 'no-key' && /ANTHROPIC_API_KEY/.test(a.detail));
   a = await ask(cleanRoles({}).config, 'qc', { prompt: 'x' }, { env, fetch: fakeFetch([]), now });

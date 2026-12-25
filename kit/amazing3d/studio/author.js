@@ -2,6 +2,7 @@
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md).
 import * as THREE from '../engine/amazing3d.min.js';
 import { NativeProject, writeNativeGlb } from '../project.mjs';
+import { startBrushes } from './brushes.js';
 
 const $ = id => document.getElementById('au-' + id);
 const shown = () => { const main = document.getElementById('a3d'); return !!main && !main.hidden && main.dataset.a3dWs === 'author'; };
@@ -32,6 +33,8 @@ let importing = false;
 let activeAction = null;
 let skeletonView = null;
 let nodeObjects = new Map();
+let surfaces = []; // each drawn mesh with the node and primitive it came from, for the brushes
+let brushes = null;
 const loader = new THREE.GLTFLoader();
 if (globalThis.AMAZING3D_GLB_BITMAPS) loader.register(globalThis.AMAZING3D_GLB_BITMAPS.plugin(THREE));
 const draw = () => renderer.render(scene, camera);
@@ -173,9 +176,11 @@ async function renderProject(candidate, resetView = false) {
   scene.add(model); mixer = new THREE.AnimationMixer(model);
   mixer.addEventListener('finished', () => { pausePlayback(); updateTransport(); });
   nodeObjects = new Map();
+  surfaces = [];
   model.traverse(object => {
-    const index = loaded.parser.associations.get(object)?.nodes;
-    if (Number.isInteger(index)) nodeObjects.set(index, object);
+    const from = loaded.parser.associations.get(object);
+    if (Number.isInteger(from?.nodes)) nodeObjects.set(from.nodes, object);
+    if (object.isMesh) surfaces.push({ object, node: from?.nodes ?? loaded.parser.associations.get(object.parent)?.nodes, primitive: from?.primitives || 0 });
   });
   const joints = new Set((candidate.current().json.skins || []).flatMap(skin => skin.joints));
   skeletonView = new THREE.SkeletonHelper(model);
@@ -193,13 +198,18 @@ async function renderProject(candidate, resetView = false) {
   $('clip').disabled = false; $('play').disabled = !clips.length; $('fit').disabled = false;
   if (clips.length) $('clip').value = '0';
   selectClip();
-  $('editing').disabled = false; $('undo').disabled = !candidate.cursor; $('redo').disabled = candidate.cursor === candidate.operations.length;
+  $('editing').disabled = false;
+  brushes.reset();
   selectNode(!resetView); if (resetView) fit(); else draw();
-  $('scene').dataset.edits = String(candidate.cursor);
-  status(candidate.cursor + ' edits in working copy. ' + clips.length + ' actions available. Original unchanged.');
+  synced();
 }
-async function action(operation) {
-  try { await operation(); } catch (error) { status(error.message, true); $('editing').disabled = !project; }
+const synced = message => {
+  $('undo').disabled = !project.cursor && !brushes.pending(); $('redo').disabled = project.cursor === project.operations.length && !brushes.canRedo();
+  $('scene').dataset.edits = String(project.cursor);
+  status(message || project.cursor + ' edits in working copy. ' + clips.length + ' actions available. Original unchanged.');
+};
+async function action(operation, fromBrush = false) {
+  try { if (!fromBrush && brushes.pending()) await brushes.keep(); await operation(); } catch (error) { status(error.message, true); $('editing').disabled = !project; }
 }
 function download(name, bytes, type) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
@@ -210,7 +220,7 @@ async function importOriginal(file) {
   if (!file) return;
   if (importing) throw new Error('Wait for the current GLB import to finish.');
   if (!/\.glb$/i.test(file.name)) throw new Error('Choose a .glb file. Export a self-contained GLB from the source editor first.');
-  if (project && JSON.stringify(project.save()) !== savedJournal && project.cursor && !window.confirm('Open another Original? Save the editable project first if you want to keep these edits.')) return;
+  if (project && project.stamp !== savedJournal && project.cursor && !window.confirm('Open another Original? Save the editable project first if you want to keep these edits.')) return;
   if (file.size > 128 * 1024 * 1024) throw new Error('Choose an Original smaller than 128 MB.');
   importing = true;
   $('original').disabled = true;
@@ -220,7 +230,7 @@ async function importOriginal(file) {
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
     await renderProject(new NativeProject(bytes, digest), true);
     filename = file.name.replace(/\.glb$/i, '').replace(/[^a-z0-9_-]/gi, '-');
-    savedJournal = JSON.stringify(project.save()); $('empty').hidden = true;
+    savedJournal = project.stamp; $('empty').hidden = true;
     poseA = null; poseB = null; $('pose-status').textContent = 'Capture two poses on the same part.';
   } finally {
     importing = false;
@@ -287,16 +297,16 @@ $('motion').addEventListener('submit', event => { event.preventDefault(); action
     throw error;
   }
 }); });
-for (const name of ['undo', 'redo']) $(name).addEventListener('click', () => action(async () => { project[name](); await renderProject(project); }));
+for (const name of ['undo', 'redo']) $(name).addEventListener('click', () => { if (!brushes.step(name === 'undo')) action(async () => { project[name](); await renderProject(project); }); });
 $('save').addEventListener('click', () => action(() => {
-  download(filename + '.amazing3d.json', JSON.stringify(project.save(), null, 2), 'application/json');
-  savedJournal = JSON.stringify(project.save());
+  download(filename + '.amazing3d.json', JSON.stringify(project.save()), 'application/json');
+  savedJournal = project.stamp;
 }));
 $('export').addEventListener('click', () => action(() => download(filename + '-working.glb', project.exportGlb(), 'model/gltf-binary')));
 $('save-original').addEventListener('click', () => action(() => download(filename + '-original.glb', project.exportOriginal(), 'model/gltf-binary')));
 $('project').addEventListener('change', () => action(async () => {
   const file = $('project').files[0]; if (!file) return;
-  if (file.size > 262144) throw new Error('The project journal exceeds 256 KB.');
+  if (file.size > 256 * 1024 * 1024) throw new Error('The project file exceeds 256 MB.');
   project.load(JSON.parse(await file.text())); await renderProject(project);
 }));
 $('fit').addEventListener('click', fit);
@@ -340,12 +350,19 @@ $('play').addEventListener('click', () => {
   frame = requestAnimationFrame(tick);
 });
 window.addEventListener('beforeunload', event => {
-  if (project && JSON.stringify(project.save()) !== savedJournal) { event.preventDefault(); event.returnValue = ''; }
+  if (project && (project.stamp !== savedJournal || brushes.pending())) { event.preventDefault(); event.returnValue = ''; }
 });
 window.addEventListener('pagehide', event => { stop(); ticket++; if (!event.persisted) { dispose(skeletonView); if (model) dispose(model); controls.dispose(); renderer.dispose(); } });
 window.addEventListener('pageshow', event => { if (event.persisted) draw(); });
 $('scene').addEventListener('webglcontextlost', event => { event.preventDefault(); stop(); $('editing').disabled = true; status('The graphics context was paused. Your project is retained; restoring the preview...', true); });
 $('scene').addEventListener('webglcontextrestored', () => action(async () => { if (project) await renderProject(project); }));
+brushes = startBrushes({
+  THREE, scene, camera, controls, canvas: $('scene'), stop, draw, status, synced, action,
+  project: () => project, objects: () => surfaces, closed: () => $('editing').disabled, name: () => filename,
+  refresh: () => renderProject(project),
+  selectLast: () => { $('node').selectedIndex = $('node').options.length - 1; selectNode(); },
+  download: (name, bytes) => download(name, bytes, 'model/gltf-binary'),
+});
 window.A3DAuthor = {
   open: (name, bytes) => action(() => importOriginal(new File([bytes], String(name || 'working-copy').replace(/\.glb$/i, '') + '.glb', { type: 'model/gltf-binary' }))),
   has: () => !!project,

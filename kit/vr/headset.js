@@ -1063,6 +1063,36 @@
       }
       return out;
     },
+    // how much of one kept picture one eye shows and the other does not: each cell of the left eye is matched against
+    // the right eye's row slid up to SLIDE cells either way (near things sit apart between the eyes), and the cells
+    // no slide matches within a fifth of the screen's light count; EDGE cells at each side are left out, where each eye
+    // sees past the other's edge. map: x for such a cell, a dot for the rest
+    eyesAgree(name) {
+      const K = sampler.kept[name];
+      if (!K) return null;
+      const SLIDE = 6, EDGE = 2, L = K.left, R = K.right;
+      // an eye that drew nothing but its clear colour is both-eyes's fault, not this one's
+      const spread = (E) => { let lo = 1, hi = 0; for (const v of E.seen) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
+      if (spread(L) < 0.01 || spread(R) < 0.01) return { blank: true };
+      const off = (a, b) => Math.max(Math.abs(L.seen[a] - R.seen[b]), Math.abs(L.alpha[a] - R.alpha[b]));
+      let n = 0, apart = 0, map = '';
+      for (let y = 1; y < GRID - 1; y++) for (let x = 0; x < GRID; x++) {
+        if (x < EDGE || x >= GRID - EDGE) { map += '.'; continue; }
+        const i = y * GRID + x;
+        let best = 1, back = 1;
+        for (let d = -SLIDE; d <= SLIDE; d++) {
+          if (x + d < 0 || x + d >= GRID) continue;
+          best = Math.min(best, off(i, i + d));
+          // and the right eye against the left, so a thing in the right eye alone counts as well
+          back = Math.min(back, off(i + d, i));
+        }
+        n++;
+        const out = Math.max(best, back) > 0.2;
+        if (out) apart++;
+        map += out ? 'x' : '.';
+      }
+      return { share: n ? apart / n : 0, cells: apart, map };
+    },
     snapshot() { return active && active._layer && active._layer.framebuffer ? snapshotPng(active._layer) : null; },
     head(p) {
       const h = body.head;

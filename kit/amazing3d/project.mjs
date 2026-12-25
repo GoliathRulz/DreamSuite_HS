@@ -1,6 +1,11 @@
 // harness/amazing3d/project.mjs - GENERATED: the native GLB reader and writer the loop edits with (no Blender, no AI).
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/SELF-RUN.md).
+import { applySculpt } from './sculpt.mjs';
+import { applyPart, applyPicture, finish } from './parts.mjs';
+
 const LIMIT = 128 * 1024 * 1024; // Bound imported working copies before parsing or allocating their geometry.
+const maxEdits = 1000;
+const keptBytes = 192 * 1024 * 1024;
 const copy = value => JSON.parse(JSON.stringify(value));
 const vector = (value, size, max = 100000) => Array.isArray(value) && value.length === size && value.every(n => Number.isFinite(n) && Math.abs(n) <= max);
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n < max;
@@ -113,9 +118,29 @@ function roundPrimitive(shape) {
   return { positions, normals, uv, indices };
 }
 
-function applyOperation(state, operation) {
+const filesOf = operation => [operation, ...(Array.isArray(operation.pictures) ? operation.pictures : [])].map(one => one?.asset).filter(Boolean);
+
+const detach = state => ({ json: copy(state.json), bin: state.bin.slice(), ...(state.pictures ? { pictures: new Map(state.pictures) } : {}) });
+
+const toText = bytes => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+};
+
+const fromText = text => Uint8Array.from(atob(text), letter => letter.charCodeAt(0));
+
+function applyOperation(state, operation, assets) {
   const { json, bin } = state;
   if (!operation || typeof operation !== 'object') throw new Error('Invalid edit.');
+  if (operation.type === 'sculpt') { applySculpt(state, operation); return; }
+  if (operation.type === 'paint' || operation.type === 'part') {
+    const files = filesOf(operation);
+    if (!files.length || files.some(id => !assets.has(id))) throw new Error('This edit needs a picture or part that the project does not hold.');
+    if (operation.type === 'part') applyPart(state, readNativeGlb(assets.get(operation.asset)), operation.name);
+    else for (const one of operation.pictures) applyPicture(state, one, assets.get(one.asset));
+    return;
+  }
   if (operation.type === 'transform') {
     if (!integer(operation.node, json.nodes.length) || !vector(operation.position, 3) || !vector(operation.rotation, 4, 1) || Math.abs(Math.hypot(...operation.rotation) - 1) > 0.0001 || !vector(operation.scale, 3, 1000) || operation.scale.some(n => n < 0.0001)) throw new Error('Enter a valid transform with positive scale and a unit rotation.');
     const node = json.nodes[operation.node];
@@ -226,36 +251,74 @@ export class NativeProject {
   #operations = [];
   #cursor = 0;
   #sourceHash;
+  #assets = new Map();
+  #kept = [];
   get sourceHash() { return this.#sourceHash; }
   get operations() { return copy(this.#operations); }
   get cursor() { return this.#cursor; }
+  get stamp() { return this.#cursor + JSON.stringify(this.#operations); }
   constructor(bytes, sourceHash) {
     if (!/^[a-f0-9]{64}$/.test(sourceHash)) throw new Error('A source SHA-256 is required.');
     this.#sourceHash = sourceHash;
     this.#original = new Uint8Array(bytes).slice();
     readNativeGlb(this.#original);
-    this.#operations = [];
-    this.#cursor = 0;
   }
-  current(operations = this.#operations.slice(0, this.#cursor)) {
-    const state = readNativeGlb(this.#original);
-    for (const operation of operations) applyOperation(state, operation);
+  current() { return finish(this.#replay(this.#cursor)); }
+  #replay(count) {
+    const near = this.#kept.filter(kept => kept.count <= count).at(-1);
+    const state = near ? detach(near.state) : readNativeGlb(this.#original);
+    for (let i = near?.count || 0; i < count; i++) applyOperation(state, this.#operations[i], this.#assets);
+    if (count && near?.count !== count) this.#keep(count, detach(state));
     return state;
   }
-  edit(operation) {
-    const candidate = this.#operations.slice(0, this.#cursor).concat(copy(operation));
-    if (candidate.length > 200) throw new Error('Export this working copy before adding more than 200 edits.');
-    this.current(candidate); // Validate the whole candidate before changing history; a rejected edit changes nothing.
-    this.#operations = candidate; this.#cursor = candidate.length;
+  #keep(count, state) {
+    this.#kept = this.#kept.filter(kept => kept.count !== count).concat({ count, state }).sort((a, b) => a.count - b.count);
+    let bytes = this.#kept.reduce((sum, kept) => sum + kept.state.bin.length, 0);
+    while (this.#kept.length > 1 && bytes > keptBytes) {
+      const [gone] = this.#kept.splice(this.#kept[0].count === count ? 1 : 0, 1);
+      bytes -= gone.state.bin.length;
+    }
+  }
+  edit(operation, files = []) {
+    if (this.#cursor >= maxEdits) throw new Error('Export this working copy before adding more than ' + maxEdits + ' edits.');
+    const own = copy(operation);
+    const assets = new Map(this.#assets);
+    files.forEach((bytes, i) => {
+      let id = 1;
+      while (assets.has('a' + id)) id++;
+      (own.pictures ? own.pictures[i] : own).asset = 'a' + id;
+      assets.set('a' + id, new Uint8Array(bytes).slice());
+    });
+    const state = this.#replay(this.#cursor);
+    applyOperation(state, own, assets); // On a detached copy: a rejected edit changes nothing.
+    this.#operations = this.#operations.slice(0, this.#cursor).concat(own);
+    this.#cursor++;
+    const used = new Set(this.#operations.flatMap(filesOf));
+    this.#assets = new Map([...assets].filter(([id]) => used.has(id)));
+    this.#kept = this.#kept.filter(kept => kept.count < this.#cursor);
+    this.#keep(this.#cursor, state);
   }
   undo() { if (this.#cursor) this.#cursor--; }
   redo() { if (this.#cursor < this.#operations.length) this.#cursor++; }
   exportGlb() { const state = this.current(); return writeNativeGlb(state.json, state.bin); }
   exportOriginal() { return this.#original.slice(); }
-  save() { return { format: 'amazing3d-native-project', version: 1, sourceHash: this.#sourceHash, operations: copy(this.#operations), cursor: this.#cursor }; }
+  save() {
+    const project = { format: 'amazing3d-native-project', version: 1, sourceHash: this.#sourceHash, operations: copy(this.#operations), cursor: this.#cursor };
+    if (this.#assets.size) project.assets = Object.fromEntries([...this.#assets].map(([id, bytes]) => [id, toText(bytes)]));
+    return project;
+  }
   load(project) {
-    if (project?.format !== 'amazing3d-native-project' || project.version !== 1 || project.sourceHash !== this.#sourceHash || !Array.isArray(project.operations) || project.operations.length > 200 || !Number.isInteger(project.cursor) || project.cursor < 0 || project.cursor > project.operations.length) throw new Error('This project does not match this Original, or its history is invalid.');
-    this.current(project.operations);
-    this.#operations = copy(project.operations); this.#cursor = project.cursor;
+    if (project?.format !== 'amazing3d-native-project' || project.version !== 1 || project.sourceHash !== this.#sourceHash || !Array.isArray(project.operations) || project.operations.length > maxEdits || !Number.isInteger(project.cursor) || project.cursor < 0 || project.cursor > project.operations.length) throw new Error('This project does not match this Original, or its history is invalid.');
+    const before = [this.#operations, this.#assets, this.#kept, this.#cursor];
+    try {
+      this.#assets = new Map(Object.entries(project.assets || {}).map(([id, text]) => [id, fromText(text)]));
+      this.#operations = copy(project.operations);
+      this.#kept = [];
+      this.#replay(this.#operations.length);
+      this.#cursor = project.cursor;
+    } catch (error) {
+      [this.#operations, this.#assets, this.#kept, this.#cursor] = before;
+      throw error;
+    }
   }
 }

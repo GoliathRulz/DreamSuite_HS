@@ -1,6 +1,6 @@
 // harness/vr/selftest.mjs - `node harness/vr/selftest.mjs`: PROVES THE VR CHECKS ON THIS MACHINE. A check that cannot
 // fail proves nothing, so the sample page (harness/vr/sample/) is played as it is, where every check must pass, and
-// then broken on purpose in 51 ways over nineteen runs (four on the stand-in Vision Pro), where each check must fail
+// then broken on purpose in 52 ways over nineteen runs (four on the stand-in Vision Pro), where each check must fail
 // (or, for a should check, warn) exactly when its own fault is in, and only then. One of those runs is behind a Play button its before step presses, and one
 // more short run leaves the press out, so Enter VR never shows. Also the small parts: the flash count, the file server's
 // fence, the settings, and that README.md's table is the check list.
@@ -67,8 +67,8 @@ const RUNS = [
     fails: ['no-headset', 'press-only', 'first-frame', 'both-eyes', 'in-frame', 'frame-rate', 'leave', 'ar-gating'], warns: [] },
   // (and behind a Play press that its before step makes, and quiet, its sound only effects so nothing is heard on entering:
   // so sound-starts passes said to expect none, and the controls show only after the press)
-  { name: 'comfort', faults: ['heavy', 'frozen-view'], play: true, quiet: true, before: [{ press: '#play' }], expect: { sound: false },
-    fails: ['frame-time', 'head-tracking'], warns: ['head-locked', 'snap-turn'] },
+  { name: 'comfort', faults: ['heavy', 'frozen-view', 'one-eye-thing'], play: true, quiet: true, before: [{ press: '#play' }], expect: { sound: false },
+    fails: ['frame-time', 'head-tracking'], warns: ['head-locked', 'snap-turn', 'eyes-agree'] },
   // (said to make no sound in VR, so the context held since load fails sound-starts all the same; and two misses real
   // pages showed: only the hands left drawn with the system menu open, and something kept each time a hand comes)
   { name: 'hands and events', expect: { sound: false }, faults: ['hud', 'no-controllers', 'right-only', 'no-pinch', 'bad-haptics', 'reset-throws', 'hidden-throws', 'no-resume', 'hands-not-focus-aware', 'leak-per-hand'],

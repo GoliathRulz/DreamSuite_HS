@@ -44,6 +44,8 @@
     "build",
     "rig",
     "author",
+    "author-brushes",
+    "author-parts",
     "author-keep",
     "animate",
     "sound",
@@ -766,6 +768,96 @@
     "Make a part look like metal: metalness 1, roughness 0.3, Apply to this surface."
    ],
    "text": "Author edits a working copy. Your Original is never changed and the library does not change until something is published. Get a copy in one of three ways: File, Author a working copy of the open piece (or Model, Author a working copy): the open piece, copied. Import GLB (Ctrl Shift O), or drop a GLB on the Author view: a model from another editor or asset library. It must be one self-contained GLB under 128 MB; Draco and Meshopt compression, outside texture files, FBX, OBJ and loose glTF are refused, and the refusal says why. New scene: start empty and add Box, Sphere or Cylinder parts. Then pick a part or joint and change its Transform (position, rotation in degrees, scale) and press Apply transform; change its Part material (colour tint, metalness, roughness) and press Apply to this surface; or pick a mesh primitive and vertex index and Move vertex. Undo and Redo (Ctrl Z, Ctrl Y) replay the changes from the Original. Drag to turn the view, right-drag to pan, scroll to zoom; Fit view frames it again. Press New scene, Add part (Box), then set its scale to 2, 1, 1 and Apply transform. Open a character, File, Author a working copy, pick its head joint and turn it 20 degrees on Y. Make a part look like metal: metalness 1, roughness 0.3, Apply to this surface."
+  },
+  {
+   "id": "author-brushes",
+   "title": "Author: sculpt and paint with brushes",
+   "context": [
+    "author"
+   ],
+   "keywords": [
+    "brush",
+    "sculpt",
+    "grab",
+    "smooth",
+    "inflate",
+    "push in",
+    "mirror",
+    "paint",
+    "colour",
+    "color",
+    "touch up",
+    "touch-up",
+    "pick colour",
+    "clear eye",
+    "painted eyes",
+    "paint from art",
+    "art",
+    "projection"
+   ],
+   "blocks": [
+    {
+     "p": "Open a working copy, then pick a brush under Brushes. A drag on the model works the brush and is one step to undo; a drag beside the model still turns the view. On a phone one finger brushes, and Turn view gives you the finger back."
+    },
+    {
+     "ul": [
+      "Grab pulls a place where you drag it. Smooth rubs out lumps. Inflate puffs the surface out, and with Push in presses it down. Seams, hard edges and touching parts stay closed, and the rig and its actions stay.",
+      "Paint lays your colour on the surface, across texture seams. Pick from model takes a colour already there.",
+      "Clear eye removes a painted eye: set the size to just cover it and click its middle. The skin around it fills it.",
+      "Size and Strength set the brush. Mirror left and right does both sides at once. Work on picks one part and hides the rest, for example the head without its eyeballs; Show the rest too brings the others back."
+     ]
+    },
+    {
+     "p": "Paint from the art: choose the front, side or back picture the model was made from, on a plain or clear ground and in the same pose, and press Paint from the art. Each picture colours only what it can see. The outline match says how well each picture stands with the model: under 85% it warns you, because colours will land in the wrong place. An arm that hangs in front of the body in the side picture can print on the body: touch it up, or leave the side picture out. The model's own eyes keep their paint. No AI is used."
+    },
+    {
+     "p": "A part with no texture map cannot be painted, and the status line says so: make its PC version first, which unwraps it. Paint joins the project when you change brush, save or export."
+    }
+   ],
+   "tryThis": [
+    "Author a working copy of a character, pick Inflate, tick Mirror and rub one cheek.",
+    "Pick Paint, press Pick from model, click the shirt, then paint out a mark on it.",
+    "Pick the head under Work on, then Clear eye, and click a painted eye."
+   ],
+   "text": "Open a working copy, then pick a brush under Brushes. A drag on the model works the brush and is one step to undo; a drag beside the model still turns the view. On a phone one finger brushes, and Turn view gives you the finger back. Grab pulls a place where you drag it. Smooth rubs out lumps. Inflate puffs the surface out, and with Push in presses it down. Seams, hard edges and touching parts stay closed, and the rig and its actions stay. Paint lays your colour on the surface, across texture seams. Pick from model takes a colour already there. Clear eye removes a painted eye: set the size to just cover it and click its middle. The skin around it fills it. Size and Strength set the brush. Mirror left and right does both sides at once. Work on picks one part and hides the rest, for example the head without its eyeballs; Show the rest too brings the others back. Paint from the art: choose the front, side or back picture the model was made from, on a plain or clear ground and in the same pose, and press Paint from the art. Each picture colours only what it can see. The outline match says how well each picture stands with the model: under 85% it warns you, because colours will land in the wrong place. An arm that hangs in front of the body in the side picture can print on the body: touch it up, or leave the side picture out. The model's own eyes keep their paint. No AI is used. A part with no texture map cannot be painted, and the status line says so: make its PC version first, which unwraps it. Paint joins the project when you change brush, save or export. Author a working copy of a character, pick Inflate, tick Mirror and rub one cheek. Pick Paint, press Pick from model, click the shirt, then paint out a mark on it. Pick the head under Work on, then Clear eye, and click a painted eye."
+  },
+  {
+   "id": "author-parts",
+   "title": "Author: the parts library",
+   "context": [
+    "author"
+   ],
+   "keywords": [
+    "parts",
+    "parts library",
+    "my parts",
+    "piece",
+    "pick piece",
+    "hat",
+    "reuse",
+    "add part from library",
+    "keep part",
+    "download piece"
+   ],
+   "blocks": [
+    {
+     "p": "Take a hat, a buckle or a bag from one model and put it on another."
+    },
+    {
+     "ol": [
+      "Pick Pick piece and click the piece. It lights up. A piece is what is joined together: a hat modelled as one with the head comes with the head.",
+      "Under Parts library, name it and press Keep in my parts, or Download piece for a GLB of its own.",
+      "Open a working copy of the other model, choose the part under My parts and press Add to model. It lands where it stood on the first model; move, turn and size it with Transform."
+     ]
+    },
+    {
+     "p": "Add the open library piece adds the whole piece open in the Library, and Add a part from a GLB adds a file. A part keeps its texture and material, and its own skeleton if it has one; its actions stay behind. My parts live in this browser only, so download the ones you want to keep for good."
+    }
+   ],
+   "tryThis": [
+    "Open a prop in the Library, go to Author with a character open, and press Add the open library piece."
+   ],
+   "text": "Take a hat, a buckle or a bag from one model and put it on another. Pick Pick piece and click the piece. It lights up. A piece is what is joined together: a hat modelled as one with the head comes with the head. Under Parts library, name it and press Keep in my parts, or Download piece for a GLB of its own. Open a working copy of the other model, choose the part under My parts and press Add to model. It lands where it stood on the first model; move, turn and size it with Transform. Add the open library piece adds the whole piece open in the Library, and Add a part from a GLB adds a file. A part keeps its texture and material, and its own skeleton if it has one; its actions stay behind. My parts live in this browser only, so download the ones you want to keep for good. Open a prop in the Library, go to Author with a character open, and press Add the open library piece."
   },
   {
    "id": "author-keep",

@@ -62,6 +62,13 @@ npm run harness:selfrun -- --draft next-model --family my-family --front f.png -
 A draft names the files the new model must make of its own (a joints file, a parts script): they are never copied
 from the other model. A chain two models of a family passed with is tried before the rest.
 
+A book line may carry `approved` (`{ "by", "at" }`): its model shipped on its owner's word although no run passed it. It
+stays `passed: false` and keeps its real scores, and it goes after a chain two models passed with and before a recipe
+nobody approved. A family the book does not know borrows from its body plan (the family name's last word: `biped`,
+`quadruped`), and the draft says which family it came from. The draft's `measured` list names the flags that still hold
+the old model's own places, colours or height: measure them again or take them out. When a line knows how its start was
+made (`shape`, a recipe; `fit`, the scripts run after it), the draft also writes `<recipe>-shape.json`.
+
 ## What it keeps
 
 Everything lands under `--work`, else `AMAZING3D_WORK`, else `.harness/amazing3d-selfrun/` (the installer keeps

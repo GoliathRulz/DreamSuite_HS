@@ -304,6 +304,36 @@
       <p id="au-rig-status" class="author-note">Import a model to inspect its rig.</p>
       <p id="au-joint-status" class="author-note"></p>
       <div class="author-history"><button id="au-undo" type="button">Undo</button><button id="au-redo" type="button">Redo</button></div>
+      <section id="au-br-panel" class="author-brushes" aria-labelledby="au-br-title"><h3 id="au-br-title">Brushes</h3>
+        <div id="au-br-modes" class="brush-modes" role="group" aria-label="Brush">
+          <button type="button" data-brush="look" aria-pressed="true">Turn view</button><button type="button" data-brush="grab" aria-pressed="false">Grab</button><button type="button" data-brush="smooth" aria-pressed="false">Smooth</button><button type="button" data-brush="inflate" aria-pressed="false">Inflate</button><button type="button" data-brush="paint" aria-pressed="false">Paint</button><button type="button" data-brush="eye" aria-pressed="false">Clear eye</button><button type="button" data-brush="piece" aria-pressed="false">Pick piece</button>
+        </div>
+        <p id="au-br-hint" class="author-note" role="status"></p>
+        <label data-for="grab smooth inflate paint eye">Size <output id="au-br-size-now">8%</output><input id="au-br-size" type="range" min="1" max="40" step="0.5" value="8"></label>
+        <label data-for="grab smooth inflate paint">Strength <output id="au-br-strength-now">70%</output><input id="au-br-strength" type="range" min="5" max="100" step="5" value="70"></label>
+        <div class="brush-colour" data-for="paint"><label>Colour<input id="au-br-color" type="color" value="#d1a85b"></label><button id="au-br-pick" type="button" aria-pressed="false">Pick from model</button></div>
+        <label class="author-toggle" data-for="grab smooth inflate paint eye"><input id="au-br-mirror" type="checkbox" checked>Mirror left and right</label>
+        <label class="author-toggle" data-for="inflate"><input id="au-br-inward" type="checkbox">Push in</label>
+        <div data-for="grab smooth inflate paint eye piece"><label>Work on<select id="au-br-part"><option value="">Whole model</option></select></label>
+          <label class="author-toggle"><input id="au-br-rest" type="checkbox">Show the rest too</label></div>
+        <details><summary>Paint from the art</summary>
+          <p class="author-note">Choose the art this model was made from, on a plain or clear ground, standing the same way. The model's own eyes keep their paint; use Clear eye where the art printed eyes on the skin around them.</p>
+          <label>Front art<input id="au-br-art-front" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label>Side art<input id="au-br-art-side" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label>Back art<input id="au-br-art-back" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label class="author-toggle"><input id="au-br-art-fill" type="checkbox" checked>Fill what no picture shows</label>
+          <button id="au-br-art-go" type="button">Paint from the art</button><p id="au-br-art-status" class="author-note" role="status"></p>
+        </details>
+        <details><summary>Parts library</summary>
+          <p id="au-br-piece-status" class="author-note" role="status">No piece picked.</p>
+          <label>Piece name<input id="au-br-piece-name" maxlength="80"></label>
+          <div class="author-history"><button id="au-br-piece-keep" type="button" disabled>Keep in my parts</button><button id="au-br-piece-save" type="button" disabled>Download piece</button></div>
+          <label>My parts<select id="au-br-shelf"></select></label>
+          <div class="author-history"><button id="au-br-shelf-add" type="button" disabled>Add to model</button><button id="au-br-shelf-remove" type="button" disabled>Remove part</button></div>
+          <button id="au-br-library" type="button">Add the open library piece</button>
+          <label class="author-open">Add a part from a GLB<input id="au-br-file" type="file" accept=".glb,model/gltf-binary"></label>
+        </details>
+      </section>
       <label>Base geometry<select id="au-part-shape"><option value="box">Box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
       <button id="au-add-box" type="button">Add part</button>
       <form id="au-transform"><h3>Transform</h3>
@@ -345,7 +375,7 @@
 <script src="/amazing3d/studio/viewset.js"></script>
 <script type="module" src="/amazing3d/studio/amazing3d.js"></script>
 <script type="module" src="/amazing3d/studio/sound.js"></script>
-<template id="author-files"><a href="/amazing3d/project.mjs">Project engine</a></template>
+<template id="author-files"><a href="/amazing3d/project.mjs">Project engine</a><a href="/amazing3d/sculpt.mjs">Sculpt brushes</a><a href="/amazing3d/studio/paint.js">Paint brushes</a><a href="/amazing3d/parts.mjs">Parts library</a><a href="/amazing3d/studio/brushes.js">Brushes panel</a></template>
 <script type="module" src="/amazing3d/studio/author.js"></script>
 <script src="/amazing3d/studio/picture.js" defer></script>
 <script src="/amazing3d/studio/studio.js" defer></script>

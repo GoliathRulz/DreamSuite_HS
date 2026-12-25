@@ -2,6 +2,6 @@
 export const KIT_SOURCE = {
   "repo": "Character Rig Kit",
   "commit": "cbe236e",
-  "copied": "2026-12-24",
+  "copied": "2026-12-25",
   "rules": 1097
 };
