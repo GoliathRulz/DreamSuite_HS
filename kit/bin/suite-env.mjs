@@ -87,13 +87,17 @@ export async function stopProcess(proc, graceMs = 3000) {
   return waitExit(proc, 2000);
 }
 
+/** How long removeTree waits after a folder has gone, for a late writer to bring it back (rule T-32). */
+export const SETTLE_MS = 250;
 /** Remove a folder, retrying for up to `ms` while late writers finish. True when it is gone. Safe in an exit handler. */
 export function removeTree(dir, ms = 5000) {
   if (!dir) return true;
   const until = Date.now() + ms;
   for (;;) {
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch (err) { /* tried again below */ }
-    if (!fs.existsSync(dir)) return true;
+    // gone is gone only once a late writer has had its moment: Chrome's GPU cache and profile files can come back a
+    // fraction of a second after the folder went, on a loaded machine (rule T-32)
+    if (!fs.existsSync(dir)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SETTLE_MS); if (!fs.existsSync(dir)) return true; }
     if (Date.now() > until) return false;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
   }

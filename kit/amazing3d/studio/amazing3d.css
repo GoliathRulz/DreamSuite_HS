@@ -283,7 +283,7 @@ html.a3d-full-on, html.a3d-full-on body { overflow: hidden; }
 .ai-say:empty { display: none; }
 .ai-body { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 .ai-body[hidden] { display: none; }
-.ai-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ai-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .ai-tile, .ai-card { padding: 12px 14px; border-radius: 10px; background: rgba(7, 11, 30, .55); border: 1px solid rgba(255, 255, 255, .12); min-width: 0; }
 .ai-card { display: flex; flex-direction: column; gap: 8px; }
 .ai-tile-free { border-color: var(--ai-free); } .ai-tile-ai { border-color: var(--ai-ai); } .ai-tile-blender { border-color: var(--ai-blender); }
@@ -315,6 +315,7 @@ html.a3d-full-on, html.a3d-full-on body { overflow: hidden; }
 .ai-scroll { overflow: auto; max-height: 520px; }
 .ai-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ai-table th, .ai-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, .1); vertical-align: top; }
+.ai-table .ai-cost { min-width: 10em; }
 .ai-table th { position: sticky; top: 0; background: #121a45; color: var(--a3d-muted); font-weight: 600; }
 .ai-stages { display: flex; flex-wrap: wrap; gap: 4px; }
 .ai-chip { padding: 1px 7px; border-radius: 999px; font-size: 13px; border: 1px solid; }

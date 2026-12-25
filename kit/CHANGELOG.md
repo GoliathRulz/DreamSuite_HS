@@ -7,6 +7,169 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.38.0, 2026-12-24
+
+Files: sha256 7daf1d8b4e4d89a3a32935d29b5e03b981b8c59364e4fa9799f8ed32eea444d3
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit 79d68c8 (2.20.1 took them at 3eee044): 1090 rules kept, 61
+  left out because they name this project's own characters or places. New among them: gates on the very file that ships
+  for the eyes, the face, arm paint on clothes and a four-legged animal's back legs (S152 to S155, L1202 to L1206); the
+  art's painted eyes cleared before paint (L1190); tail paint kept on the built tail (L1191, L1192); nothing a shape run
+  leaves loose is built (L1193); a floating piece measured at the surface (L1200); a leg that is a mesh of its own is
+  joined into the body (L1210); a failed check meets its known fix before a person sees it (L1220); the skin check finds
+  the skin itself (L1221); every leg of a many-legged model is one skin with the body (L1222); a shape is made by one
+  guarded tool with pinned, licence-clean parts, and the layover chooses its seed (L1230 to L1232); the face is held
+  feature by feature (L1240); a rebuilt shape is measured against the real one in 3D, bent to all three views at once
+  and begun from the closest approved model, with its settings proven on models nobody chose them on (L1241 to L1245); a
+  picture paints only the skin it can see (L1246). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay where they were.
+- `ai/avalon.js` and `amazing3d/help/avalon.js` no longer link the owner's private plan page; its comment points to `docs/AVALON.md`.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.38.0).
+
+## 2.37.0, 2026-12-23
+
+Files: sha256 3b9cd14940580928bc79382f428e5a5c55ec62dea48aece3716d0e52ab21ef2b
+
+What changed:
+- `amazing3d/selfrun.mjs`: the recipe book takes recipes of models their owner approved (`approved`, never counted as a
+  pass), counts a step repeated in a row once when it compares two chains, lends a family it does not know the recipes
+  of its body plan, and names in a draft the flags that still hold the old model's own measurements. A draft also
+  writes the recipe that makes its start when the book has one. `amazing3d/SELF-RUN.md` says how.
+- `amazing3d/studio/amazing3d.css`: a style for the author's own cost column; nothing in the kit's studio uses it.
+- `amazing3d/studio/brushes.js`, `studio/paint.js`, `sculpt.mjs` and `parts.mjs` (new): the Author's Brushes panel.
+  Sculpt with grab, smooth and inflate, mirrored; paint and pick colours on the model; clear a painted eye; paint a
+  model from its front, side and back art; keep a piece in a parts shelf and add it to another model.
+- `amazing3d/project.mjs`: the edits `sculpt`, `paint` and `part`, up to 1,000 edits, and a project file that carries
+  the pictures and parts it added. Undo no longer replays the whole journal.
+- `admin/amazing3d-studio.mjs`: serves the two new modules. `amazing3d/STUDIO-GUIDE.md` and its help topics say how.
+
+By hand:
+- Nothing. A book or an Author project written by an earlier version reads as before.
+
+## 2.36.1, 2026-12-23
+
+Files: sha256 eed71653c456f799953536b6e9f49054ee9c4ce8ea633986268aeba2f36066f9
+
+What changed:
+- `bin/suite-env.mjs` `removeTree()`: a folder counts as removed only once it is still gone 250 ms later (`SETTLE_MS`);
+  if a late writer brought it back (a browser's GPU cache or profile files on a loaded machine), it is removed again,
+  within the same time limit. A suite that removed its profile at once could otherwise fail the clean-up rule (T-32)
+  with a few small files written after the removal.
+
+By hand:
+- Nothing. Each removal now takes 250 ms longer.
+
+## 2.36.0, 2026-12-23
+
+Files: sha256 7eec66da66b2e0fb3a2c82c60ed8a94de5a31e121b6e264e28c1e31801d6497f
+
+What changed:
+- `bin/clean-code.mjs` (new rule D-13): the clean code check. Each source file opens with what it is for, a `Flow:`
+  line and a `Works with:` line; each function and named constant has a comment of five words or more; no secrets, no
+  person's name or ask history in code; no file over 1,500 lines and no comment line over 120 characters. It reads
+  the project's `code-standard.json` (files left out, names to keep out, limits, an optional parser) and an optional
+  per-file baseline that only shrinks. It checks the folder it is run from, or `--root <dir>`. The selftest runs it
+  on a scratch repository.
+
+By hand:
+- Nothing for an upgrade. To adopt D-13: add a `code-standard.json` (it can be `{}`), run
+  `node harness/bin/clean-code.mjs --write-baseline --first` once on old code (with `"baseline"` set to a file name),
+  then add `node harness/bin/clean-code.mjs` to your precheck.
+
+## 2.35.0, 2026-12-22
+
+Files: sha256 6b37bb5c13727824892b663e63b4217e093ec03d2ee56dda5a6412ad2cc391de
+
+What changed:
+- `vr/`: a new should check, `eyes-agree`: both eyes see the same things as the head turns right, round and left, leans
+  in 35 cm and crouches 50 cm. Each pose keeps one picture and `headset.js`'s `eyesAgree()` matches each eye's 32 by
+  32 grid against the other's, slid up to 6 cells sideways; a cell no slide matches by more than a fifth of the
+  screen's light is in one eye alone, and more than 4% of the view warns, naming the pose (a near plane cutting what
+  the head came close to, culling made for one eye). The sample's new `one-eye-thing` fault proves it; the selftest
+  now breaks the sample in 52 ways.
+
+By hand:
+- Nothing. A page that warns can say why in its `skip` entry while the cause is fixed.
+
+## 2.33.0, 2026-12-22
+
+Files: sha256 cb10eb8a8b61ca171e68301668e7e6321c3b9544f0a7b7789890f8393085b34e
+
+What changed:
+- `bin/suite-cost.mjs`: new `otherRuns()` and `ppidOf()`. `otherRuns()` names the other top-level runs on the machine
+  (a `bin/precheck.mjs` process, or what a project's own runner matches), never this run, its parents, a run it started inside a
+  suite, or the node under another runner's shell. Two full runs on one machine starve each other's pages and both go
+  red: a run should wait while one is going. Rule P-47 says so; the selftest holds it.
+
+By hand:
+- Nothing for the kit's parts. A project's own runner should call `otherRuns()` before its first suite and wait while
+  it names any (pass the runner's own command pattern as the fourth argument); a wait limit of a few hours keeps
+  a stuck run from holding the next forever. The kit's `bin/precheck.mjs` does not call it yet.
+
+## 2.32.0, 2026-12-21
+
+Files: sha256 315bffd6746ae094e40fe8c3c723234146efa2741849aa1dca0ff3338dc9195e
+
+What changed:
+- `amazing3d/studio/studio.js` and `amazing3d/studio/amazing3d.js`: the page's file links (library, free shelf) sit in
+  an inert `<template id="a3d-files">`, and a plain `querySelector` never looks inside one, so the links were never
+  read. The core fell back to its default addresses, which hid it; the studio layer has no fallback, so the Versions
+  and Fit to Art workspaces never found the open piece in the library and said every piece "is not a single model
+  file". Both now read the template's content. Lesson PZ-192.
+- Accessibility (found by the same walk, with axe-core): the menu bar's Search everything button is named by its own
+  words (WCAG 2.5.3); the Author inspector and every scrolling 7-view prompt can be reached by keyboard (WCAG 2.1.1);
+  Versions' "Made" mark has 6.3:1 contrast (it had 4.49:1).
+
+By hand:
+- Nothing. A page that hosts the studio keeps its links in the `<template id="a3d-files">` it already has.
+
+## 2.31.0, 2026-12-17
+
+Files: sha256 9117fe248acaa0f30d3886ff12fe9123046caf57208eb13f8372e88f6442abfd
+
+What changed:
+- `ai/local.mjs` and `ai/roles.mjs`: the `local` provider may set `"auth": "none"` for a model server with no login
+  (Ollama's local server ignores any key). It is kept only at `127.x`, `localhost` or `::1`; on any other address it is
+  refused, because anyone on that network could use the server. With it, no key is needed and no Authorization header
+  is sent. W-21 and `ai/README.md` say so; the AI selftest holds it.
+
+By hand:
+- Nothing. To ask a local Ollama: `"local": { "model": "<its model>", "url": "http://127.0.0.1:11434", "auth": "none" }`.
+
+## 2.30.0, 2026-12-17
+
+Files: sha256 736aa424c9410fe71530816e5c16aad0d86d2aac956064e7cafe3f7e789863bf
+
+What changed:
+- New part `validation/`, the validation report: `validate.mjs` turns what a project's checks already wrote (the
+  newest precheck in `.harness/runs.jsonl`, `s508-report/results.json`, the encryption scan when `crypto.config.json`
+  exists, `validation-report/audit.json`) into `validation-report/report.json`, hashed with SHA-256: every test, what
+  it tested, its outcome, risk and fix. `scoring.mjs` scores Security, Bugs and functionality and Section 508 and an
+  overall score (the lowest); only passes count, an open Critical or High finding turns its area red, an approved
+  exception that has not run out stops the red but never counts as a pass, and a leaked key, a way round sign-in or a
+  failed installer signature can never be excepted. A selftest proves the rules and readers. New lesson P-51.
+
+By hand:
+- Nothing, until you want the report: add the suite and the `.gitignore` line in `UPGRADE.md`.
+
+## 2.29.0, 2026-12-17
+
+Files: sha256 7d6a2e2f4df1454de2009531a80d478cef2d8171c95afe3b63dff5f6e6afdb4b
+
+What changed:
+- `bin/proven-suites.mjs` keyValue reads package.json without its `engines` line as well as its scripts (P-4). The
+  identity already holds the exact Node binary, so a bump of `engines.node` no longer throws away every kept pass
+  and reruns the whole gate (one project's gate reran 371 of 371 suites, 109 minutes, for that one line).
+  Every other package.json field still counts.
+
+By hand:
+- Nothing. The first gate after the upgrade keeps nothing once, because the chooser is itself a key file.
+
+Rollback: put back 2.28.1's `bin/proven-suites.mjs` (the first gate after keeps nothing once, again).
+
 ## 2.28.1, 2026-12-16
 
 Files: sha256 c2557707ef22d00f3ad4d3ec47a4cda09881ad743c78b2b484bccaa735ae7ad4

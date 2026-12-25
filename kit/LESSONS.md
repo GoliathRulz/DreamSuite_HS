@@ -109,7 +109,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
 - **W-21. Rules before models, and a local model before a paid one.** A job a rule can decide never goes to a model.
   A routine job that needs words (a first read of a red log, a lesson's area) may go to a model on the owner's own
   machine (LM Studio, Ollama) through the `local` provider in `ai.roles.json`: its address must be this machine or a
-  private one, it needs a token, and it is sent no tools. Its answers are notes for a person or an agent, never a
+  private one, it needs a token (a server with no login, such as Ollama, may set `"auth": "none"` only on this
+  machine's loopback address), and it is sent no tools. Its answers are notes for a person or an agent, never a
   check result, a label or a merge; a job starts in shadow, scored, and moves up only with the owner's OK. *Holds it:*
   `ai/local.mjs`, `ai/roles.mjs` and the AI selftest.
 - **W-22. An outside service, library, font or art goes into a build only after the owner has seen its license.**
@@ -150,7 +151,8 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   comment, a trigger or a change to the steps after the suites keeps every pass. The same holds for the chooser: it
   is a key file, so it holds only what makes or reads a pass (the key files, the trace, the record's entries, the
   choice), and the gate's steps around it (fetching and trusting records, the estimate, the forecast, writing the
-  record out) live in `harness/bin/proven-gate.mjs`, where a change keeps every pass. A file the server reads when it starts is read
+  record out) live in `harness/bin/proven-gate.mjs`, where a change keeps every pass. package.json counts without its
+  scripts and its `engines` line: the identity already holds the exact Node binary. A file the server reads when it starts is read
   by every suite that starts it: read documents and catalogues when they are first needed. A suite writes its evidence
   outside the repository (the temp folder), since a write inside it is an input of every suite that lists a folder
   above it, and a suite the tracer cannot follow (a read through a tool the tracer does not see) is changed to a form
@@ -464,8 +466,10 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   (P-46). A stress run never starts beside a gate job, a heavy job (a 3D scene export, a model build, a rig run, named in the
   project's list) or with memory under a floor (4 GB by default): it says each reason and runs nothing. On a shared
   virtual machine another guest's processes are out of sight, so the memory floor is the guard that always holds: on a
-  16 GB shared machine a stress run and a heavy 3D job each take what the other needs. *Holds it:* `bin/suite-cost.mjs` (`watchGate`,
-  `stressBlocked`, `gateJobs`, `heavyJobs`, `memAvailableMB`) and the selftest. Public rule: RHE P-19.
+  16 GB shared machine a stress run and a heavy 3D job each take what the other needs. A run, stress or plain, also
+  waits while another top-level run is going on the machine (`otherRuns`), and never starts beside it: two full runs
+  starve each other's pages and both go red. *Holds it:* `bin/suite-cost.mjs` (`watchGate`,
+  `stressBlocked`, `gateJobs`, `heavyJobs`, `memAvailableMB`, `otherRuns`) and the selftest. Public rule: RHE P-19.
 - **P-48. A carrier stacked on another merges its base each time the base's lessons change.** A carrier built on a
   carrier that has not landed yet takes the base's newest head whenever the base adds or renumbers a lesson or a rule,
   not only at the end: two carriers that each take the next free id give the same id to two lessons, and the clash
@@ -483,6 +487,17 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   it checked anything. The engine is now run on its own when it comes back empty. A part the kit ships is tested in a
   project shaped like the ones people make, not only in the kit's home. *Holds it:* the ask selftest's
   `"type": "module"` project.
+- **P-51. Every build is tested before production, and what the tests find is fixed or excepted in writing.** A
+  release that went out with a red the owner never saw cannot be defended to a user or an auditor. Each build gets a
+  validation report from what its checks already wrote: every test, what it tested, how it came out, its risk and
+  what fixes it, with three scores (Security, Bugs and functionality, Section 508) and an overall score that is the
+  lowest of them. Only a pass counts as passed; a skipped test or one from an older build does not. Any open
+  Critical or High finding turns its area red, whatever the score. A finding stays open until a newer build passes
+  it; the alternative is an exception with a risk, an owner and an end date, approved by the project's leads, never
+  by its author or an AI, and never for a leaked key, a way round sign-in or a failed installer signature. *Holds it:*
+  `validation/validate.mjs` and `validation/scoring.mjs` (the scores, the reds, the findings that cannot be excepted),
+  proven by `validation/selftest/run.mjs`; approvals are held where exceptions are kept (DreamSuite's Validation
+  center).
 
 ## T. Writing checks that hold
 
@@ -795,6 +810,12 @@ hold; **S** security; **D** docs, handoff and words; **R** where work runs, and 
   once; a session reads a generated one-line-a-lesson index first. A lesson no check holds has a due date, and a
   weekly cleanup (a repeating scheduled task, never a reminder that reschedules itself) re-checks the ones due.
   Lessons from before the check wait on a backlog that only shrinks. *Held by:* `bin/lessons-check.mjs`.
+- **D-13. Code explains itself to the next reader, and a check holds it.** Every source file opens with what it is
+  for, a `Flow:` line and a `Works with:` line; every function and named constant has a comment of five words or more;
+  no person's name, date of an ask or other history in code (history lives in the lessons, the docs and the pull
+  requests); no file over 1,500 lines and no comment line over 120 characters. An old repository starts from a
+  baseline of the faults it has, per file, that only shrinks. *Held by:* `bin/clean-code.mjs` (settings in the
+  repository's `code-standard.json`).
 
 
 ## R. Where work runs, and what each place costs

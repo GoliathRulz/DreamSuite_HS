@@ -180,6 +180,7 @@ try {
   check('a git batch cut short is refused, never read in part', cutRefused);
   check('an npm script that runs a shell is a trace gap', P.scriptGap('node a.js && bash x.sh') !== null && P.scriptGap('node a.js && node b.js') === null);
   check('package.json is a key without its scripts', P.keyValue('package.json', '{"name":"x","scripts":{"a":"1"}}') === P.keyValue('package.json', '{"name":"x","scripts":{"a":"2"}}'));
+  check('package.json is a key without its engines line (the identity holds the exact Node), every other field still counts', P.keyValue('package.json', '{"name":"x","engines":{"node":">=24"}}') === P.keyValue('package.json', '{"name":"x","engines":{"node":">=24.8.0"}}') && P.keyValue('package.json', '{"name":"x","type":"module"}') !== P.keyValue('package.json', '{"name":"x"}'));
   {
     const W = '.github/workflows/harness.yml', t = fs.readFileSync(new URL('../templates/harness.yml', import.meta.url), 'utf8'), k = P.keyValue(W, t);
     const keep = [t.replace('      - name: Node 24\n', '      # why\n      - name: Node 24\n'), t.replace('      - name: Tell the console how this run ended\n', '      - name: Tell the console how this run ended, at last\n'), t.replace('  push:\n', '  push:\n    tags: [x]\n')];
@@ -521,6 +522,22 @@ try {
     check('CRLF lessons retain the same index and reject stale and missing holders (D-12)', windowsRun.status === 1 && /A-2 is held by check:gone/.test(windowsRun.stdout) && /A-3 does not say what holds it/.test(windowsRun.stdout) && fs.readFileSync(path.join(ld, 'lessons', 'INDEX.md'), 'utf8') === indexBefore, windowsRun.stdout.slice(-600));
     fs.rmSync(ld, { recursive: true, force: true });
   }
+  {
+    // The clean code check (D-13) on a scratch repository: a file that keeps the standard passes, and a file with no
+    // header, an uncommented function, a configured name and a dated note is red, every fault named by its line.
+    const cd = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-clean-'));
+    try {
+      spawnSync('git', ['init', '-q'], { cwd: cd });
+      fs.writeFileSync(path.join(cd, 'code-standard.json'), JSON.stringify({ names: ['\\bAlice\\b'] }));
+      fs.writeFileSync(path.join(cd, 'good.js'), '// good.js: a small file that says what it is for.\n// Flow: nothing calls it; it holds one constant.\n// Works with: nothing else.\n// The answer the test reads, a plain number.\nconst ANSWER = 42;\n');
+      const cc = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/clean-code.mjs', import.meta.url)), '--root', cd, ...a], { encoding: 'utf8' });
+      const clean = cc();
+      const day = ['2026', '01', '02'].join('-');
+      fs.writeFileSync(path.join(cd, 'bad.js'), 'function f() { return 1; }\n' + '/' + '/ asked by Alice on ' + day + '\n');
+      const red = cc('--all'), said = red.stdout + red.stderr;
+      check('the clean code check passes a file that keeps the standard and names each fault of one that does not (D-13)', clean.status === 0 && red.status === 1 && /bad\.js:1 the header must say/.test(said) && /f\(\) needs a comment/.test(said) && /bad\.js:2 a person's name/.test(said) && /bad\.js:2 a history note/.test(said) && !/good\.js/.test(said), said.slice(-600));
+    } finally { fs.rmSync(cd, { recursive: true, force: true }); }
+  }
   check('a config that would hand a suite a key is refused', checkConfig({ suites: [], suiteEnv: ['DEPLOY_TOKEN'] }).problems.length === 1 && checkConfig({ suites: [], suiteEnv: ['MY_SETTING'] }).problems.length === 0);
 
   // An upgrade says which version is there and which it brings, refuses a downgrade, and adds only missing settings.
@@ -652,6 +669,16 @@ try {
       const stopped = await C.waitIdle('check:x', { sample: async () => 0, maxMs: 3600e3, stopped: () => true });
       ok(seenJobs && seenJobs[0].pid === 5 && C.watchGate({ env: { HARNESS_GATE_WATCH: '0' } }).off && stopped.stopped && stopped.gaveUp,
         'the gate watch says the first gate job it sees, and a stopping run ends the idle wait at once (P-46, P-47)');
+      {
+        // P-47: a run waits for another top-level run; its own parents, its own nested runs
+        // and a runner's shell are not others
+        const runs = [{ pid: 10, cmd: 'sh -c node harness/bin/precheck.mjs --pr 1' }, { pid: 11, cmd: 'node harness/bin/precheck.mjs --pr 1' },
+          { pid: 20, cmd: 'node harness/bin/precheck.mjs --pr 2' }, { pid: 21, cmd: 'node harness/bin/precheck.mjs --pr 2' }, { pid: 30, cmd: 'node other.mjs' }];
+        const parent = { 10: 5, 11: 10, 20: 2, 21: 20, 30: 20, 5: 1, 2: 1 };
+        const seen = C.otherRuns(() => runs, 20, (p) => parent[p] || 0), all = C.otherRuns(() => runs, 99, (p) => parent[p] || 0);
+        ok(seen.length === 1 && seen[0].pid === 10 && all.map((x) => x.pid).join() === '10,20' && C.ppidOf(process.pid) === process.ppid,
+          'a run sees another top-level run as one, never itself, its parents or a run it started (P-47)');
+      }
       const PC = await import('../bin/precheck.mjs');
       const h = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-part-'));
       try {

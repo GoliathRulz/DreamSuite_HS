@@ -68,7 +68,11 @@ export function cleanRoles(raw) {
     if (name === 'local') {
       const url = String((p && p.url) || '').trim();
       if (!local.localUrlOk(url)) { problems.push('providers.local.url: the address of the model on this machine or a private one, like http://127.0.0.1:1234 (never a public host)'); continue; }
-      config.providers[name] = { model, keyEnv, url };
+      // auth "none": a server with no login (Ollama's local server ignores keys), only ever on this machine's loopback.
+      const auth = p && p.auth != null ? String(p.auth) : 'token';
+      if (auth !== 'token' && auth !== 'none') { problems.push('providers.local.auth: "token" (the default) or "none"'); continue; }
+      if (auth === 'none' && !local.loopbackUrlOk(url)) { problems.push('providers.local.auth: "none" only for a server on this machine (127.0.0.1, localhost or ::1): one with no login on a network address lets anyone there use it'); continue; }
+      config.providers[name] = auth === 'none' ? { model, keyEnv, url, auth } : { model, keyEnv, url };
       continue;
     }
     config.providers[name] = { model, keyEnv };
@@ -106,7 +110,7 @@ export function rolesView(config, env) {
   const e = env || process.env;
   return AI_ROLES.map((r) => {
     const p = providerFor(config, r.id);
-    return { id: r.id, name: r.name, line: r.line, provider: p ? p.name : null, model: p ? p.model : null, keyEnv: p ? p.keyEnv : null, keySet: !!(p && e[p.keyEnv]) };
+    return { id: r.id, name: r.name, line: r.line, provider: p ? p.name : null, model: p ? p.model : null, keyEnv: p ? p.keyEnv : null, keySet: !!(p && (p.auth === 'none' || e[p.keyEnv])) };
   });
 }
 
@@ -130,15 +134,15 @@ export async function ask(config, role, q, opts) {
   if (!ROLE_IDS.includes(role)) return { ok: false, reason: 'role' };
   const p = providerFor(config, role);
   if (!p) return { ok: false, reason: 'no-provider', detail: 'name a provider for ' + role + ' in ' + FILE };
-  const key = env[p.keyEnv];
-  if (!key) return { ok: false, reason: 'no-key', detail: p.keyEnv + ' is not set in this environment' };
+  const key = p.auth === 'none' ? '' : env[p.keyEnv];
+  if (!key && p.auth !== 'none') return { ok: false, reason: 'no-key', detail: p.keyEnv + ' is not set in this environment' };
   const prompt = String((q && q.prompt) || '');
   if (!prompt) return { ok: false, reason: 'empty' };
   if (prompt.length > MAX_PROMPT) return { ok: false, reason: 'too-long' };
   const maxTokens = Math.max(1, Math.min(MAX_OUT, Math.floor(Number(q.maxTokens) || 4096)));
   const adapter = ADAPTERS[p.name];
   let r;
-  try { r = adapter.request({ model: p.model, key, url: p.url }, { system: q.system ? String(q.system) : '', prompt, maxTokens }); }
+  try { r = adapter.request({ model: p.model, key, url: p.url, auth: p.auth }, { system: q.system ? String(q.system) : '', prompt, maxTokens }); }
   catch (err) { return { ok: false, reason: 'bad-config', detail: scrub(err && err.message, key), provider: p.name }; }
   let res, body;
   try {

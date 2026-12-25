@@ -44,6 +44,9 @@ export function keyValue(file, text) {
   if (file === 'package.json') {
     const pkg = JSON.parse(text);
     delete pkg.scripts;
+    // engines only asks npm for a Node version; the fingerprint already holds the exact Node binary, so a change
+    // to it alone keeps every pass (lesson CI-483).
+    delete pkg.engines;
     return 'pkg:' + hash(JSON.stringify(pkg));
   }
   if (file === CONFIG_FILE) {

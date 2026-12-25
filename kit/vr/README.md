@@ -26,7 +26,7 @@ Node 20 or later and a Chrome or Chromium (`chrome.mjs` looks in the usual place
 `CHROME_PATH` names another). Then, in this order:
 
 1. `node harness/vr/selftest.mjs` proves the checks on this machine: the sample page (`harness/vr/sample/`) passes
-   every check as it is on both headsets, then is broken on purpose in 51 ways, and each check must fail (or, for a should check, warn)
+   every check as it is on both headsets, then is broken on purpose in 52 ways, and each check must fail (or, for a should check, warn)
    exactly when its own fault is in, and only then. One run is behind a Play button its `before` step presses, and a
    short one leaves the press out. Browser concurrency budgets four available CPUs per browser, with at most four
    browsers, so the healthy sample can resume without competing with every fault case at once. All cases still run.
@@ -115,6 +115,7 @@ warns, and a skipped check says why.
 | `hidden` | must | the headset taken off and put back on breaks nothing, and the frames come back | VRC.Quest.Functional.2; WebXR: visibilityState hidden |
 | `gl-leaks` | must | a second visit leaves no more GL objects alive than the first | the kit's: nothing left behind |
 | `head-locked` | should | little of the picture stays fixed to the face as the head turns | VRC.Quest.Functional.10 |
+| `eyes-agree` | should | both eyes see the same things as the head turns, leans and crouches (nothing cut away or drawn in one eye alone) | WebXR: each view draws the one scene from its own eye |
 | `snap-turn` | should | the thumbstick turns the view, so nobody has to turn their body | VRC.Quest.Accessibility.7 |
 
 **Hands**
@@ -186,6 +187,7 @@ controllers, no stick, no system menu state its WebKit documents, and its Safari
 | `see-through` | a clear colour with alpha 1, or a sky drawn over everything, in an immersive-ar session |
 | `flashes` | a bright full view flash more than three times in a second (a hit, a lightning effect) |
 | `head-locked` | a menu or text drawn in the view's own space, not the room's. Cells are compared as the screen codes light (in linear light two dark greys a person sees apart can differ by less than 0.002), and a cell near black in both pictures is left out, as it cannot show whether it moved. A cell counts as fixed only if it stayed put when the head turned, moved and tipped: a repeating floor can land on itself for one or two of them |
+| `eyes-agree` | something one eye shows and the other does not: a near clip plane cutting a wall or a rail the head came close to, culling done once for one eye's view, a sky or fill drawn into one viewport alone. Each eye's 32 by 32 picture is compared with the other's slid up to 6 cells sideways (as near things sit apart between the eyes); a cell no slide can match, by more than a fifth of the screen's light, counts. Two cells at each side are left out, where each eye sees past the other's edge |
 | `look-pinch` | the page acts on presses read from `inputSource.gamepad` (a Vision Pro's inputs have none: listen for the session's `select` event), or reads `gamepad.` without checking it is there, so the pinch throws. Nothing exists until the pinch: a page that keeps the input sources from the start sees the pinch arrive as a new one (`inputsourceschange`) and go when it ends |
 
 ## The stand-in Quest 3

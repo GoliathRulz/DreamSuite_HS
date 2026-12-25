@@ -269,6 +269,9 @@
     gl.useProgram(program);
     gl.bindVertexArray(vao);
     const views = B('one-eye') ? pose.views.slice(0, 1) : pose.views;
+    // (as a fault: a slab half a metre ahead drawn into the left eye alone once the head has crouched, as a page whose
+    // culling is worked out for one eye shows a near thing to that eye only)
+    const low = B('one-eye-thing') && pose.transform.position.y < 1.2;
     for (const view of views) {
       const vp = layer.getViewport(view);
       gl.viewport(vp.x, vp.y, vp.width, vp.height);
@@ -276,6 +279,7 @@
       gl.uniformMatrix4fv(U.view, false, B('frozen-view') ? FROZEN : view.transform.inverse.matrix);
       if (!ar) drawCube(trs(0, -0.01, 0, 6, 0.02, 6), [0.5, 0.52, 0.55], true);
       const o = place.scene;
+      if (low && view === pose.views[0]) { const t = pose.transform.position; drawCube(trs(t.x, t.y, t.z - 0.5, 0.5, 0.5, 0.02), [1, 1, 1]); }
       for (const p of POSTS) drawCube(at(p.m, o), p.c);
       drawCube(at(TARGET, o), targetColour);
       for (const sg of SIGNS) { drawCube(at(sg.sign, o), [0.075, 0.075, 0.075]); drawCube(at(sg.mark, o), [1, 1, 1]); }

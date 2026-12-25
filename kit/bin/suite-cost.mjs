@@ -473,6 +473,20 @@ export function memAvailableMB(text) {
   const m = /^MemAvailable:\s+(\d+)\s+kB/m.exec(String(text));
   return m ? Math.round(Number(m[1]) / 1024) : null;
 }
+/** A process's parent pid from /proc/<pid>/stat (0 where it cannot be read). */
+export function ppidOf(pid, dir = '/proc') {
+  try { const t = fs.readFileSync(path.join(dir, String(pid), 'stat'), 'utf8'); return Number(t.slice(t.lastIndexOf(')') + 2).split(' ')[1]) || 0; } catch (err) { return 0; }
+}
+export const FULL_RUN = /(^|[\/\\ ])bin[\/\\]precheck\.mjs( |$)/;
+/** The other top-level runs on this machine now (rule P-47): a runner process that is not this one, not one of its
+ * parents, not one it started (a run inside a suite) and not started by another runner found (its shell or node). */
+export function otherRuns(read = procCmdlines, self = process.pid, parentOf = ppidOf, runner = FULL_RUN) {
+  const up = (pid) => { const out = []; for (let p = pid, n = 0; p > 1 && n < 64; p = parentOf(p), n += 1) out.push(p); return out; };
+  const mine = new Set(up(self));
+  const runs = read().filter((x) => runner.test(x.cmd) && !mine.has(x.pid) && !up(x.pid).includes(self));
+  const ids = new Set(runs.map((x) => x.pid));
+  return runs.filter((x) => !up(x.pid).slice(1).some((p) => ids.has(p))).map((x) => ({ ...x, cmd: x.cmd.slice(0, 160) }));
+}
 export const STRESS_MEM_FLOOR_MB = 4096;
 /** Why a stress run must not start now: [] when nothing stops it. */
 export function stressBlocked({ patterns = [], floorMB = Number(process.env.HARNESS_STRESS_MEM_FLOOR_MB) || STRESS_MEM_FLOOR_MB, read = procCmdlines, mem = memAvailableMB, self = process.pid } = {}) {

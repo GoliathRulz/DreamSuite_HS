@@ -28,6 +28,7 @@ export const CHECKS = [
   { id: 'hidden', area: 'frames', level: 'must', name: 'the headset taken off and put back on breaks nothing, and the frames come back', rule: 'VRC.Quest.Functional.2; WebXR: visibilityState hidden' },
   { id: 'gl-leaks', area: 'frames', level: 'must', name: 'a second visit leaves no more GL objects alive than the first', rule: 'the kit\'s: nothing left behind' },
   { id: 'head-locked', area: 'frames', level: 'should', name: 'little of the picture stays fixed to the face as the head turns', rule: 'VRC.Quest.Functional.10' },
+  { id: 'eyes-agree', area: 'frames', level: 'should', name: 'both eyes see the same things as the head turns, leans and crouches (nothing cut away or drawn in one eye alone)', rule: 'WebXR: each view draws the one scene from its own eye' },
   { id: 'snap-turn', area: 'frames', level: 'should', name: 'the thumbstick turns the view, so nobody has to turn their body', rule: 'VRC.Quest.Accessibility.7', headsets: ['quest3'] },
   // ---- hands -----------------------------------------------------------------------------------------------------
   { id: 'controllers', area: 'input', level: 'must', name: 'the Touch Plus controllers arrive and the page draws them', rule: 'the kit\'s: in VR nobody can see their real hands (VRC.Quest.Input.3, a should there, asks that drawn ones line up)', headsets: ['quest3'] },

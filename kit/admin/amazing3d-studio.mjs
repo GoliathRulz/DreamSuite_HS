@@ -23,7 +23,7 @@ const TYPES = {
   glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', ogg: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav',
 };
 const CODE = new Set(['html', 'js', 'mjs', 'css', 'json', 'txt', 'png', 'jpg', 'webp']);
-const TOP = new Set(['project.mjs', 'artaudit.mjs', 'glb-bitmaps.js', 'cues.js', 'cues-data.js']);
+const TOP = new Set(['project.mjs', 'sculpt.mjs', 'parts.mjs', 'artaudit.mjs', 'glb-bitmaps.js', 'cues.js', 'cues-data.js']);
 const NAME = /^[a-z0-9][a-z0-9._-]{0,80}$/i;
 // a model's files, as the studio's library check allows them: /assets/models/<folder>/(<folder>/)<file>
 const MODEL = /^\/assets\/models\/([a-z0-9-]+)\/(?:([a-z0-9-]+)\/)?([a-z0-9][a-z0-9._-]{0,80})$/i;

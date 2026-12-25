@@ -204,8 +204,10 @@ export function kitLod(kit) {
 export const stepName = (step) => (step.tool === 'kit' ? step.name || path.basename(String(step.script || ''), '.py') : step.tool);
 const isLayover = (step) => step.tool === 'layover' || (step.tool === 'kit' && /(^|\/)layover\.py$/.test(String(step.script || '')));
 
+export const sameChain = (chain) => chain.split(' > ').filter((step, i, all) => step !== all[i - 1]).join(' > ');
+
 export function recipeChain(recipe) {
-  return recipe.steps.map((step) => (step.tool === 'kit' ? 'kit:' + step.script : step.tool)).join(' > ');
+  return sameChain(recipe.steps.map((step) => (step.tool === 'kit' ? 'kit:' + step.script : step.tool)).join(' > '));
 }
 
 export function withSettings(recipe, settings = {}) {
@@ -234,22 +236,49 @@ export function recipeNeeds(recipe) {
   return [...needs].sort();
 }
 
-export function recipeEntry(recipe, { family, piece, source, scores = null, passed = false }) {
+const place = /(^|[^a-z.])n?[xyz]\s*[)<>*/+-]|=\s*-?[\d.]+,-?[\d.]+|^\d+,\d+,\d+,\d+(;|$)/i;
+const ownFlags = new Set(['--height', '--head-z', '--axis', '--color', '--into', '--shift']);
+
+export const recipeMeasured = (steps) => {
+  const out = new Set();
+  for (const step of steps) {
+    const args = (step.args || []).map(String);
+    args.forEach((value, i) => {
+      const flag = i && args[i - 1].startsWith('--') ? args[i - 1] : '';
+      if (!value.startsWith('--') && ((flag && ownFlags.has(flag)) || place.test(value))) out.add((stepName(step) + ' ' + flag).trim());
+    });
+  }
+  return [...out];
+};
+
+export function recipeEntry(recipe, { family, piece, source, scores = null, passed = false, approved = null, shape = null, fit = null }) {
   const { views, start, ...rest } = recipe;
-  return { kind: 'recipe', stage: 'build', family: family || recipe.family || 'any', piece: piece || recipe.piece, passed, scores, source, chain: recipeChain(recipe), needs: recipeNeeds(recipe), start: Object.keys(start || {}), recipe: rest };
+  return {
+    kind: 'recipe', stage: 'build', family: family || recipe.family || 'any', piece: piece || recipe.piece, passed, ...(approved ? { approved } : {}), scores, source,
+    chain: recipeChain(recipe), needs: recipeNeeds(recipe), start: Object.keys(start || {}), recipe: rest, ...(shape ? { shape } : {}), ...(fit ? { fit } : {}),
+  };
 }
 
+const surety = (r) => (r.passed ? 2 : r.approved ? 1 : 0);
+
 export function recipesFor(book, family) {
+  const recipes = book.filter((r) => r.kind === 'recipe');
+  const own = recipes.filter((r) => r.family === family);
+  const plan = String(family).split('-').pop();
   const chains = new Map();
-  for (const r of book) if (r.kind === 'recipe' && r.family === family) {
-    if (!chains.has(r.chain)) chains.set(r.chain, { chain: r.chain, passedBy: new Set(), latest: null, best: -Infinity });
-    const c = chains.get(r.chain);
+  for (const r of own.length ? own : recipes.filter((x) => String(x.family).split('-').pop() === plan)) {
+    const chain = sameChain(r.chain);
+    if (!chains.has(chain)) chains.set(chain, { chain, passedBy: new Set(), backedBy: new Set(), latest: null, best: -Infinity });
+    const c = chains.get(chain);
     if (r.passed) c.passedBy.add(r.piece);
+    if (surety(r)) c.backedBy.add(r.piece);
     const score = r.scores?.mean ?? (r.passed ? 1 : 0);
-    if (!c.latest || (r.passed && !c.latest.passed) || (r.passed === c.latest.passed && score >= c.best)) { c.latest = r; c.best = score; }
+    if (!c.latest || surety(r) > surety(c.latest) || (surety(r) === surety(c.latest) && score >= c.best)) { c.latest = r; c.best = score; }
   }
-  return [...chains.values()].sort((a, b) => b.passedBy.size - a.passedBy.size || b.best - a.best)
-    .map((c) => ({ ...c.latest, learned: c.passedBy.size >= 2 ? 'promoted' : c.passedBy.size ? 'passed once' : 'by hand, not passed' }));
+  const promoted = (c) => Number(c.passedBy.size >= 2);
+  const word = (c) => (promoted(c) ? 'promoted' : c.passedBy.size ? 'passed once' : c.backedBy.size ? 'approved, ' + c.backedBy.size + (c.backedBy.size === 1 ? ' model' : ' models') : 'by hand, not passed');
+  return [...chains.values()].sort((a, b) => promoted(b) - promoted(a) || b.backedBy.size - a.backedBy.size || b.passedBy.size - a.passedBy.size || b.best - a.best)
+    .map((c) => ({ ...c.latest, chain: c.chain, learned: word(c), ...(own.length ? {} : { borrowed: c.latest.family }) }));
 }
 
 export function draftRecipe(book, family, { piece, views, start = {}, turns, height }) {
@@ -257,11 +286,14 @@ export function draftRecipe(book, family, { piece, views, start = {}, turns, hei
   if (!best) throw new Error('the recipe book has no recipe for the family ' + family + ': build one by hand and teach it (--learn)');
   const swap = (x) => (typeof x === 'string' ? x.split(best.piece).join(piece) : x);
   const steps = best.recipe.steps.map((step) => ({ ...JSON.parse(JSON.stringify(step)), ...(step.args ? { args: step.args.map(swap) } : {}) }));
-  const recipe = { ...JSON.parse(JSON.stringify(best.recipe)), steps, piece, family, views, start, notes: 'Drafted by amazing3d-selfrun --draft from ' + best.piece + ' (' + best.learned + ', chain ' + best.chain + '). Give this model its own files under needs before the build stage runs it.' };
+  const measured = [...(height ? [] : ['height']), ...recipeMeasured(steps)];
+  const recipe = { ...JSON.parse(JSON.stringify(best.recipe)), steps, piece, family, views, start, notes: 'Drafted by amazing3d-selfrun --draft from ' + best.piece + ' (' + best.learned + ', chain ' + best.chain + '). Give this model its own files under needs before the build stage runs it.' + (measured.length ? ' These flags still hold ' + best.piece + '\'s own measurements, so measure them again or take them out: ' + measured.join(', ') + '.' : '') };
   if (turns) recipe.turns = turns; else delete recipe.turns;
+  delete recipe.turns_why;
   if (height) recipe.height = height;
   const missingStart = best.start.filter((k) => !start[k]);
-  return { recipe, from: { piece: best.piece, learned: best.learned, chain: best.chain }, needs: recipeNeeds(recipe), missingStart };
+  const shape = best.shape ? { piece, family, views, start: start.mesh ? { mesh: start.mesh } : {}, notes: 'Drafted with ' + piece + '\'s recipe from ' + best.piece + ': makes its start from a shape model. Measure again: ' + (recipeMeasured(best.shape).join(', ') || 'nothing') + '.', ...(turns ? { turns } : {}), steps: JSON.parse(JSON.stringify(best.shape)) } : null;
+  return { recipe, from: { piece: best.piece, learned: best.learned, chain: best.chain, ...(best.borrowed ? { borrowed: best.borrowed } : {}) }, needs: recipeNeeds(recipe), measured, missingStart, shape, fit: best.fit || [] };
 }
 
 export function readRecipe(file) {
@@ -530,10 +562,12 @@ export function recipeBookCommand(args) {
   for (const v of ['front', 'side', 'back']) if (!views[v]) throw new Error('--draft needs --' + v);
   const rel = (f) => path.relative(outDir, path.resolve(f)).split(path.sep).join('/');
   const d = draftRecipe([...readLines(SEED_BOOK), ...readLines(bookFile)], args.family, { piece: args.draft, views: Object.fromEntries(Object.entries(views).map(([k, f]) => [k, rel(f)])), start: Object.fromEntries(Object.entries(args.start || {}).map(([k, f]) => [k, rel(f)])) });
-  if (fs.existsSync(args.out)) throw new Error('not overwriting ' + args.out);
+  const shapeOut = d.shape ? args.out.replace(/\.json$/, '') + '-shape.json' : null;
+  for (const file of [args.out, shapeOut]) if (file && fs.existsSync(file)) throw new Error('not overwriting ' + file);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(args.out, JSON.stringify(d.recipe, null, 1) + '\n');
-  return { drafted: args.out, from: d.from, needs: d.needs.filter((f) => !fs.existsSync(path.join(outDir, f))), missingStart: d.missingStart };
+  if (shapeOut) fs.writeFileSync(shapeOut, JSON.stringify(d.shape, null, 1) + '\n');
+  return { drafted: args.out, ...(shapeOut ? { shape: shapeOut, fit: d.fit } : {}), from: d.from, measured: d.measured, needs: d.needs.filter((f) => !fs.existsSync(path.join(outDir, f))), missingStart: d.missingStart };
 }
 
 function parseArgs(argv) {

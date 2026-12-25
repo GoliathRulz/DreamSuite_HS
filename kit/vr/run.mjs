@@ -276,6 +276,27 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
       const worst = locked[0].share >= locked[1].share ? locked[0] : locked[1];
       judge('head-locked', !(worst.detail >= 12 && worst.share > 0.15), Math.round(worst.share * 100) + '% of the detail stayed put', Math.round(worst.share * 100) + '% of what is drawn stayed fixed to the face as the head turned, moved and tipped (a head-locked menu or text?)');
     }
+    // the eyes agree: the head turned round, leant in and crouched, each pose held, and one picture of each compared
+    // eye against eye; a near plane that cuts what the head came close to, or culling made for one eye, shows in one
+    // alone
+    if (want('eyes-agree')) {
+      const home = await kit(page, 'head({})');
+      const [hx, hy, hz] = home.p;
+      const poses = [['turned right', { yaw: -90 }], ['turned round', { yaw: 180 }], ['turned left', { yaw: 90 }],
+        ['leant in', { x: hx, y: hy - 0.1, z: hz - 0.35, pitch: -20 }], ['crouched', { x: hx, y: hy - 0.5, z: hz, pitch: -15 }]];
+      let worst = null;
+      for (const [say, p] of poses) {
+        await kit(page, 'head(' + JSON.stringify(p) + ')'); await frames(page, 8); await kit(page, 'keep("ea")');
+        const r = await kit(page, 'eyesAgree("ea")');
+        if (r && r.blank) { worst = { blank: true }; break; }
+        if (r && (!worst || r.share > worst.share)) worst = Object.assign({ say }, r);
+      }
+      await kit(page, 'head(' + JSON.stringify({ x: hx, y: hy, z: hz, yaw: 0, pitch: 0 }) + ')'); await frames(page, 6);
+      if (!worst) skip('eyes-agree', 'no picture could be read back');
+      else if (worst.blank) skip('eyes-agree', 'an eye drew nothing (both-eyes judges that)');
+      else judge('eyes-agree', !(worst.cells >= 12 && worst.share > 0.04), 'at worst (' + worst.say + ') ' + (worst.share * 100).toFixed(1) + '% of the view differs between the eyes',
+        (worst.share * 100).toFixed(1) + '% of the view ' + worst.say + ' is in one eye and not the other (a near plane cutting something close, or culling for one eye?)');
+    }
     const selectHeard = (l) => !!(l.listens.select || l.listens.selectstart || l.listens.selectend);
     if (!Q) {
       // the Vision Pro: nothing in hand until a pinch, which is a select from a transient pointer along the gaze. A look

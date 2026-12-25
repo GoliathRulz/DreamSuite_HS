@@ -103,8 +103,10 @@ pub fn kind(ext: &str) -> Option<&'static str> {
 
 /// The file kinds the studio may serve, and the studio files that must sit at its top level.
 const CODE: [&str; 9] = ["html", "js", "mjs", "css", "json", "txt", "png", "jpg", "webp"];
-const TOP: [&str; 5] = [
+const TOP: [&str; 7] = [
     "project.mjs",
+    "sculpt.mjs",
+    "parts.mjs",
     "artaudit.mjs",
     "glb-bitmaps.js",
     "cues.js",

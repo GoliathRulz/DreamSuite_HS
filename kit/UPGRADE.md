@@ -4,6 +4,33 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.35.0: the eyes agree as the head moves
+
+Replace `harness/` as usual. `harness/vr/` has one more should check, `eyes-agree`, played on every VR page; a warning
+fails nothing. Roll back by listing it in a page's `skip`.
+
+## Version 2.33.0: one full run at a time
+
+Replace `harness/` as usual. `bin/suite-cost.mjs` gains `otherRuns()`; nothing calls it until your own runner does.
+To use it, have the runner wait before its first suite while `otherRuns()` names any run (P-47). Roll back by
+removing that call.
+
+## Version 2.31.0: a local model server with no login, on this machine only
+
+Replace `harness/` as usual. Nothing changes unless `ai.roles.json` sets `"auth": "none"` on the `local` provider, which
+is accepted only for a loopback address.
+
+## Version 2.30.0: the validation report
+
+Replace `harness/` as usual. `harness/validation/` is new and nothing reads it until you add the suite
+`"validate": "node harness/validation/validate.mjs"` and put `validation-report/` in `.gitignore`
+(`harness/validation/README.md`). Roll back by removing the suite.
+
+## Version 2.29.0: package.json's engines line is not a gate key
+
+Replace `harness/` as usual. The first gate after it keeps no pass, once, since the chooser changed; after that a
+change to `engines` alone keeps every pass. Nothing to wire.
+
 ## Version 2.28.1: fewer false alarms in the encryption scan
 
 Replace `harness/` as usual. Run `check:crypto` again: findings for the word `export` are gone. A waiver you wrote for
