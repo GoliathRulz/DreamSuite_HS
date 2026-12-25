@@ -16,19 +16,24 @@ function record(name) {
   return JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
 }
 // Check lightweight and annotated tags. The desktop app and rules use separate version series.
-function latest(refs, prefix, pin) {
+function newest(refs, prefix) {
   const versions = [...refs.keys()]
     .filter((tag) => tag.startsWith(prefix))
     .map((tag) => tag.slice(prefix.length))
     .filter((version) => /^\d+\.\d+\.\d+$/.test(version))
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
-  const tag = prefix + versions[0];
-  if (!versions.length || versions[0] !== pin.version || (refs.get(tag + '^{}') ?? refs.get(tag)) !== pin.commit)
+  return versions[0];
+}
+// The embedded kit must always exactly match its release, including the source commit.
+function latest(refs, prefix, pin) {
+  const version = newest(refs, prefix);
+  const tag = prefix + version;
+  if (!version || version !== pin.version || (refs.get(tag + '^{}') ?? refs.get(tag)) !== pin.commit)
     throw Error(
       'Check Amazing3D ' +
         prefix +
         ' releases. Expected ' +
-        (versions[0] ?? 'a published version') +
+        (version ?? 'a published version') +
         ', pinned ' +
         pin.version +
         '. Refresh the pin, sync the kit and retest.',
@@ -48,8 +53,39 @@ function bundle(dir, expected) {
     expected.delete(name);
   }
 }
+// Desktop is downloaded separately. Check the tested baseline and resolve the current published build.
+async function desktopRelease(refs, baseline) {
+  const prefix = 'app-v';
+  const baselineTag = prefix + baseline.version;
+  if ((refs.get(baselineTag + '^{}') ?? refs.get(baselineTag)) !== baseline.commit)
+    throw Error('Amazing3D Desktop baseline tag changed.');
+  const version = newest(refs, prefix);
+  if (!version || version.split('.')[0] !== baseline.version.split('.')[0])
+    throw Error('Check Amazing3D Desktop compatibility before changing major versions.');
+  const tag = prefix + version;
+  const commit = refs.get(tag + '^{}') ?? refs.get(tag);
+  const response = await fetch('https://api.github.com/repos/GoliathRulz/Amazing3D/releases/tags/' + tag, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+    headers: { 'User-Agent': 'DreamSuite-release-check' },
+  });
+  if (!response.ok) throw Error('Cannot confirm Amazing3D Desktop publication: ' + response.status);
+  const release = await response.json();
+  if (release.tag_name !== tag || release.draft || release.prerelease || !release.published_at)
+    throw Error('Amazing3D Desktop release must be published and stable.');
+  const assets = new Set(release.assets.filter((a) => a.state === 'uploaded' && a.size > 0).map((a) => a.name));
+  const files = [
+    'Amazing3D_' + version + '_x64-setup.exe',
+    'Amazing3D_' + version + '_amd64.AppImage',
+    'Amazing3D_' + version + '_amd64.deb',
+    'amazing3d-web-' + version + '.tar.gz',
+  ];
+  if (!assets.has('SHA256SUMS-app.txt') || files.some((f) => !assets.has(f) || !assets.has(f + '.sig')))
+    throw Error('Missing Amazing3D Desktop release files or signatures.');
+  console.log('Companion release inventory verified: ' + tag + ' at ' + commit + ' (separate download).');
+}
 // Verify lock, generated inventory and release tags together on each run.
-function check() {
+async function check() {
   const lock = record('tools/amazing3d.lock.json');
   const kit = record('kit/KIT-SOURCE.json');
   if (lock.repo !== repo || ['repo', 'version', 'commit'].some((key) => lock[key] !== kit.amazing3d[key]))
@@ -57,12 +93,12 @@ function check() {
   const tags = execFileSync('git', ['ls-remote', '--tags', repo], { encoding: 'utf8', timeout: 45000 });
   const refs = new Map([...tags.matchAll(/^([a-f0-9]{40})\s+refs\/tags\/(\S+)$/gm)].map((m) => [m[2], m[1]]));
   latest(refs, 'v', lock);
-  latest(refs, 'app-v', lock.desktop);
+  await desktopRelease(refs, lock.desktop);
   const expected = new Map(Object.entries(kit.files).filter(([name]) => name.startsWith('amazing3d/')));
   bundle(path.join(root, 'kit/amazing3d'), expected);
   if (expected.size) throw Error('Missing Amazing3D files. Run kit:sync.');
   console.log(
-    'Verified bundled Amazing3D ' + lock.version + ' and standalone desktop release pin ' + lock.desktop.version + '.',
+    'Verified bundled Amazing3D ' + lock.version + ' and standalone desktop baseline ' + lock.desktop.version + '.',
   );
 }
-check();
+await check();
