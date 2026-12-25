@@ -49,7 +49,14 @@ function validate(a) {
 }
 // Compare catalog labels only. The model cannot publish or change rights.
 export async function screen(name, near, ask) {
-  if (near.some((x) => x.toLowerCase() === name.toLowerCase())) return 'Similar title';
+  const title = (value) =>
+    value
+      .normalize('NFKC')
+      .toLowerCase()
+      .trim()
+      .replace(/[\s_-]+/gu, ' ');
+  const candidate = title(name);
+  if (near.some((x) => title(x) === candidate)) return 'Similar title';
   if (!ask) return 'Local AI unavailable';
   try {
     const response = await ask({ candidate: name, catalog: near });

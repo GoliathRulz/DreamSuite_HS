@@ -437,7 +437,8 @@
       if (sec) read.addEventListener('click', () => open(sec));
       return [para(g.lead), para(g.meaning)].concat(sec ? [read] : []);
     }
-    const found = A.ask(pack, question, { limit: 3 });
+    const result = window.LocalAnswers.find(pack, question);
+    const { found } = result;
     if (!found.length) {
       const lost = pick(P.lost, LOST0);
       say([lost]);
@@ -483,7 +484,7 @@
     read.className = 'sam__read';
     read.textContent = 'Read the whole section';
     read.addEventListener('click', () => open(top.entry));
-    out.push(read);
+    out.push(read, window.LocalAnswers.controls(pack, result, question));
     if (found.length > 1) {
       out.push(para('You might also like:'));
       out.push(chips(found.slice(1).map((f) => chip(f.entry.title, f.entry))));

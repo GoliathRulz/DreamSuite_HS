@@ -251,7 +251,8 @@
   }
   // Answers one question from the Admin suite's help.
   function answer(question) {
-    const found = pack ? A.ask(pack, question, { limit: 3 }) : [];
+    const result = window.LocalAnswers.find(pack, question);
+    const { found } = result;
     if (!found.length) {
       const lost = pick(P.lost, 'I could not find that in the manual. Try other words, or pick one of these:');
       say([lost]);
@@ -268,7 +269,7 @@
     const read = el('button', 'sam__read', 'Read the whole section');
     read.type = 'button';
     read.addEventListener('click', () => openSection(top.entry));
-    out.push(read);
+    out.push(read, window.LocalAnswers.controls(pack, result, question));
     if (found.length > 1) {
       out.push(para('You might also like:'));
       out.push(chips(found.slice(1).map((f) => chip(f.entry.title, () => openSection(f.entry)))));

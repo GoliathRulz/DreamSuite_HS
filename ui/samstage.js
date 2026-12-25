@@ -322,7 +322,8 @@
 
   // Answers from the manual with the best matching help section.
   function manual(t) {
-    const found = pack ? A.ask(pack, t, { limit: 3 }) : [];
+    const result = window.LocalAnswers.find(pack, t);
+    const { found } = result;
     if (!found.length) {
       const lost = pick(P.lost, 'I could not find that in the manual. Try other words, or pick one of these:');
       say([lost]);
@@ -358,7 +359,7 @@
     read.addEventListener('click', () => {
       location.href = 'help.html#' + encodeURIComponent(top.entry.id);
     });
-    parts.push(read);
+    parts.push(read, window.LocalAnswers.controls(pack, result, t));
     if (found.length > 1)
       parts.push(para('You might also like:'), chips(found.slice(1).map((f) => chip(f.entry.title))));
     return parts;

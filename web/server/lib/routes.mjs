@@ -493,6 +493,7 @@ const SHARED_FILES = [
   'robot.js',
   'narrate.js',
   'persona.js',
+  'local-answers.js',
   'webtours.js',
   'samantha.css',
   'samantha.webp',
