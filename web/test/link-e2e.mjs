@@ -7,6 +7,7 @@
 // Flow: build device -> start() -> setup + confirm -> web_pair_make -> cargo test with the test pairing code ->
 // poll web_devices -> web_job_ask + web_job_approve -> check web_devices and the audit log.
 // Works with: web/server/server.mjs, web/server/lib/link.mjs, src-tauri/src/lib.rs (tests), src-tauri/src/link.rs.
+import { adminReady } from './admin-ready.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -84,6 +85,7 @@ const call = async (p, body, csrf) => {
 };
 let code;
 try {
+  await adminReady();
   const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' })).json;
   assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
   const csrf = (await (await fetch(origin + '/api/state', { headers: { Cookie: cookie } })).json()).csrf;
