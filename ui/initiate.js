@@ -187,6 +187,43 @@
       ],
     );
   }
+  // A local starter fills only visible design choices. The user still reviews every step.
+  function presets() {
+    const group = el('fieldset', 'ini__picks');
+    group.append(el('legend', '', 'Optional local starters. No AI needed.'));
+    const status = el('p', 'hint');
+    status.setAttribute('role', 'status');
+    // Never set a project path, permissions, VR, credentials or remote services from a preset.
+    function add(title, levels, difficulty, theme, mood, clutter) {
+      const b = el('button', 'ghost', title);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        for (const [key, value] of Object.entries({ levels, difficulty })) {
+          const input = $('ini-body').querySelector('input[name="' + key + '"][value="' + value + '"]');
+          input.checked = true;
+        }
+        Object.assign(answers, { theme, mood, clutter });
+        status.textContent =
+          'Draft ready. ' +
+          levels +
+          ' levels, ' +
+          difficulty +
+          ', ' +
+          THEMES.find((x) => x[0] === theme)[1] +
+          ', ' +
+          mood +
+          ' music, ' +
+          clutter +
+          ' scenery. Review or change each choice before creating.';
+      });
+      group.append(b);
+    }
+    add('Quick trial', 3, 'cadet', 'sea', 'chill', 'calm');
+    add('Festival', 5, 'pilot', 'street', 'upbeat', 'busy');
+    add('Deep space challenge', 8, 'commander', 'space', 'spooky', 'packed');
+    group.append(status);
+    return group;
+  }
   // Page 2: the name and the scope (how many levels, how hard).
   function scope() {
     const name = el('label', 'ini__field', 'Name your project');
@@ -199,6 +236,7 @@
       '1 of 4: Name and scope',
       [
         name,
+        presets(),
         picks(
           'levels',
           'How many levels to finish the mission?',

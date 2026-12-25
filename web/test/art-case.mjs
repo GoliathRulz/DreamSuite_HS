@@ -40,6 +40,15 @@ export async function artCase(db, dir, user) {
     await assert.rejects(call('policy_a', 'create', { ...input, production: false }));
     await assert.rejects(call('policy_a', 'create', { ...input, parts: { original: { size: 200, ext: 'glb' } } }));
     const { id } = await call('policy_a', 'create', input);
+    let calls = 0;
+    assert.equal(
+      await art.screen('Ｓtar_Map', ['star - map'], async () => {
+        calls++;
+        return 'distinct';
+      }),
+      'Similar title',
+    );
+    assert.equal(calls, 0);
     assert.equal(await art.screen('Star', ['star'], async () => 'distinct'), 'Similar title');
     assert.equal(await art.screen('Star', [], async () => 'distinct'), 'Distinct label');
     assert.equal(await art.screen('Star', [], async () => 'no'), 'Possible overlap or uncertain quality');

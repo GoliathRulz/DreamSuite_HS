@@ -980,6 +980,10 @@ from sample data, never your own work). There is no separate PDF. Each section h
   offers its walk (**Show me**, **Not now** or **Stop offering**).
 - **Play lesson** has Samantha teach the section step by step, in her voice, with Next, Back and Stop.
 
+Manual search works offline. In a reply, open Improve local answers to favor a matching section on this page. Reset preferences or reload to clear it. This changes ranking only. It never grants permissions or changes rules.
+
+To save AI calls, choose a local starter on Name and scope in Initiate Setup Project. Review the settings before creating. In Carriers, trial the selected pull requests first. The trial fetches repository data but uses no model. For five minutes a matching trial can supply a short review draft instead of asking the agent to repeat the plan. Check it before sending.
+
 Samantha's round picture takes turns between her four looks (the smirk, the wink, the glance and the visor slide)
 every 20 seconds, and holds still if your computer asks for reduced motion. While she speaks, her mouth moves with
 her voice: the app's sound meter picks one of five mouth pictures about 15 times a second from how loud and how bright

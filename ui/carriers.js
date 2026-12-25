@@ -51,6 +51,7 @@
           if (main.checked) order.add(p.number);
           else order.delete(p.number);
           $('cr-prs').value = [...order].join(' ');
+          invalidate();
           $('cr-found-pr').textContent = order.size + ' selected';
         };
         main.onchange = change;
@@ -81,6 +82,44 @@
       $('cr-refresh').disabled = $('cr-more').disabled = false;
     }
   }
+  let trial = null;
+  let generation = 0;
+  // Keep only numeric references and counts. Never send paths or titles from repository results.
+  function selection() {
+    const prs = nums($('cr-prs').value);
+    return JSON.stringify([mission(), prs, prs.filter((n) => separate.has(n))]);
+  }
+  // A changed mission or selection invalidates pending work as well as the visible result.
+  function invalidate() {
+    generation++;
+    trial = null;
+    $('cr-out').hidden = true;
+    $('cr-plan-state').textContent = 'No current trial';
+    $('cr-vprs').value = '';
+    $('cr-msg').textContent = '';
+  }
+  // A planning hint cannot establish readiness, authorize work or replace a fresh gate.
+  function localBrief(p) {
+    const list = (rows) =>
+      rows
+        .filter(Number.isSafeInteger)
+        .map((n) => '#' + n)
+        .join(', ') || 'none';
+    const focus = (pred) => list(p.prs.filter(pred).map((x) => x.n));
+    return (
+      'Local trial only. Groups: ' +
+      p.carriers.map((c) => list(c.prs)).join(' / ') +
+      '. Conflicts: ' +
+      focus((x) => !x.clean && !x.stackedIn) +
+      '. Gate changes: ' +
+      focus((x) => x.gate) +
+      '. Stacked: ' +
+      focus((x) => x.stackedIn) +
+      '. Shared paths: ' +
+      p.shared.length +
+      '. Recheck current heads and blockers. Review exceptions and dependencies only. Do not merge, approve, deploy or edit.'
+    );
+  }
   // The owner chooses an agent and reviews the request in the existing Team board editor.
   function askPlanner() {
     const title = $('ask-title'),
@@ -98,6 +137,10 @@
       '. Exclude drafts and blocked requests. Propose named Carriers in landing order. Explain conflicts, checks and dependencies. Isolate gate changes and these requests: ' +
       (ids.filter((n) => separate.has(n)).join(', ') || 'none selected') +
       '. Report on the Team board. Do not change files, merge, approve or deploy.';
+    if (trial && trial.key === selection() && performance.now() - trial.time < 300000) {
+      body.value = trial.summary;
+      title.value = 'Review Carrier trial for ' + $('mission-pick').selectedOptions[0].textContent;
+    }
     window.TeamAct.open(true);
   }
   // Asks the mission's kit for the next carrier name and shows it.
@@ -122,6 +165,9 @@
     const prs = nums($('cr-prs').value);
     const alone = prs.filter((n) => separate.has(n));
     if (!prs.length) return ($('cr-msg').textContent = 'Select at least one pull request first.');
+    invalidate();
+    const run = generation;
+    const key = selection();
     $('cr-list').replaceChildren();
     $('cr-out').hidden = true;
     $('cr-plan-state').textContent = 'Checking the selection...';
@@ -129,7 +175,9 @@
       'Trial merging ' + prs.length + ' pull requests. This fetches their heads; nothing is merged onto a branch.';
     try {
       const p = await invoke('carrier_run', { id: mission(), ask: { what: 'plan', prs, alone } });
-      $('cr-msg').textContent = '';
+      if (run !== generation || key !== selection()) return;
+      trial = { key, time: performance.now(), summary: localBrief(p) };
+      $('cr-msg').textContent = 'Local trial complete. No AI used. Verify the groups or ask for a focused review.';
       $('cr-out').hidden = false;
       $('cr-plan-state').textContent = p.carriers.length + ' groups · ' + prs.length + ' pull requests · Trial only';
       $('cr-list').replaceChildren(
@@ -190,6 +238,7 @@
           { kind: 'carrier', always: true },
         );
     } catch (err) {
+      if (run !== generation || key !== selection()) return;
       $('cr-plan-state').textContent = 'Trial failed';
       $('cr-msg').textContent = String(err);
     }
@@ -229,11 +278,19 @@
     $('cr-more').onclick = () => lookup(true);
     $('cr-search').oninput = drawPulls;
     $('cr-prs').oninput = () => {
+      invalidate();
       for (const n of separate) if (!nums($('cr-prs').value).includes(n)) separate.delete(n);
       drawPulls();
     };
     $('cr-plan').addEventListener('submit', plan);
     $('cr-verify').addEventListener('submit', verify);
+    $('mission-pick').addEventListener('change', () => {
+      invalidate();
+      separate.clear();
+      pulls = [];
+      $('cr-prs').value = '';
+      drawPulls();
+    });
     document.addEventListener('carriers-open', next);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);

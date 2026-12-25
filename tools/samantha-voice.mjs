@@ -297,6 +297,35 @@ if (old.read)
       }
     }
   }
+// Keep verified clip numbers stable. Fill holes from removed lines before appending new ones.
+function stableOrder(texts) {
+  const slots = Array(texts.length).fill(null);
+  const pending = [];
+  for (const text of texts) {
+    const slot = keep.has(text) ? Number(old.lines[text].slice(0, 4)) - 1 : -1;
+    if (slot >= 0 && slot < slots.length && slots[slot] === null) slots[slot] = text;
+    else pending.push(text);
+  }
+  let next = 0;
+  return slots.map((text) => text ?? pending[next++]);
+}
+// A new joke, missing hash or explicit recording request requires the timed dialogue to be rebuilt.
+function reuseJokes(lines) {
+  if (!old.hashes || !old.read || JOKES_ONLY) return false;
+  const saved = [];
+  for (const [i, text] of PERSONA.cats.entries()) {
+    const name = 'cat-' + String(i + 1).padStart(2, '0') + '.ogg';
+    if (old.lines[text] !== name || !old.hashes[text]) return false;
+    const bytes = old.read(name);
+    if (!bytes || crypto.createHash('sha256').update(bytes).digest('hex') !== old.hashes[text]) return false;
+    saved.push({ text, name, bytes });
+  }
+  for (const { text, name, bytes } of saved) {
+    fs.writeFileSync(path.join(outDir, name), bytes);
+    lines[text] = name;
+  }
+  return true;
+}
 // Allocate working space before replacing any existing recording.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'samvoice-'));
 try {
@@ -309,7 +338,11 @@ try {
   const res = kept ? { seconds: 0 } : speakAll();
   // Speaks every new sentence in one Kokoro run from a script file.
   function speakAll() {
-    // kept clips first, under their new numbers; only the new sentences go to Kokoro
+    const ordered = stableOrder(shown);
+    ordered.forEach((text, i) => {
+      shown[i] = text;
+    });
+    // Only new sentences go to Kokoro.
     shown.forEach((t, i) => {
       if (keep.has(t)) {
         const name = String(i + 1).padStart(4, '0') + '.ogg';
@@ -381,119 +414,121 @@ try {
     return res;
   }
   // the cat jokes: setups in one run, punchlines in another (each its own speed), then setup + pause + punchline
-  const cats = PERSONA.cats.map(jokeParts);
-  const run = (texts, speed, tag) => {
-    const f = path.join(tmp, tag + '.txt');
-    const w = path.join(tmp, tag + '.wav');
-    const l = path.join(tmp, tag + '-loud.wav');
-    fs.writeFileSync(f, texts.join('\n\n') + '\n');
-    const r = JSON.parse(
-      execFileSync(
-        PY,
-        ['-I', SAY, '--models', MODELS, '--in', f, '--out', w, '--voice', VOICE, '--speed', String(speed)],
-        { encoding: 'utf8', maxBuffer: 1 << 26 },
-      )
-        .trim()
-        .split('\n')
-        .pop(),
-    );
-    if (r.paragraphs.length !== texts.length)
-      throw new Error(`spoke ${r.paragraphs.length} ${tag} lines, expected ${texts.length}`);
-    execFileSync('ffmpeg', [
-      '-loglevel',
-      'error',
-      '-y',
-      '-i',
-      w,
-      '-af',
-      'loudnorm=I=-16:TP=-1.5:LRA=11',
-      '-ar',
-      '24000',
-      '-ac',
-      '1',
-      l,
-    ]);
-    return { l, marks: r.paragraphs };
-  };
-  const withSetup = cats.map((c, i) => [c, i]).filter(([c]) => c[0]);
-  const su = withSetup.length
-    ? run(
-        withSetup.map(([c]) => ear(c[0])),
-        SETUP_SPEED,
-        'setup',
-      )
-    : null;
-  const pu = run(
-    cats.map((c) => ear(punchEar(c[1]))),
-    PUNCH_SPEED,
-    'punch',
-  );
-  const cut = (src, [from, to], out) =>
-    execFileSync('ffmpeg', [
-      '-loglevel',
-      'error',
-      '-y',
-      '-ss',
-      Math.max(0, from - 0.05).toFixed(3),
-      '-to',
-      (to + 0.12).toFixed(3),
-      '-i',
-      src,
-      '-af',
-      TRIM + 'areverse',
-      '-ar',
-      '24000',
-      '-ac',
-      '1',
-      out,
-    ]);
-  cats.forEach((c, i) => {
-    const name = 'cat-' + String(i + 1).padStart(2, '0') + '.ogg';
-    const p = path.join(tmp, `p${i}.wav`);
-    cut(pu.l, pu.marks[i], p);
-    const k = withSetup.findIndex(([, j]) => j === i);
-    const args = ['-loglevel', 'error', '-y'];
-    if (k >= 0) {
-      const s = path.join(tmp, `s${i}.wav`);
-      cut(su.l, su.marks[k], s);
-      // joined first, faded and encoded after: in one filter graph, areverse after concat cut the joke to 0.2 s
-      const j = path.join(tmp, `j${i}.wav`);
+  if (!reuseJokes(lines)) {
+    const cats = PERSONA.cats.map(jokeParts);
+    const run = (texts, speed, tag) => {
+      const f = path.join(tmp, tag + '.txt');
+      const w = path.join(tmp, tag + '.wav');
+      const l = path.join(tmp, tag + '-loud.wav');
+      fs.writeFileSync(f, texts.join('\n\n') + '\n');
+      const r = JSON.parse(
+        execFileSync(
+          PY,
+          ['-I', SAY, '--models', MODELS, '--in', f, '--out', w, '--voice', VOICE, '--speed', String(speed)],
+          { encoding: 'utf8', maxBuffer: 1 << 26 },
+        )
+          .trim()
+          .split('\n')
+          .pop(),
+      );
+      if (r.paragraphs.length !== texts.length)
+        throw new Error(`spoke ${r.paragraphs.length} ${tag} lines, expected ${texts.length}`);
       execFileSync('ffmpeg', [
         '-loglevel',
         'error',
         '-y',
         '-i',
-        s,
-        '-i',
-        p,
-        '-filter_complex',
-        `[0]apad=pad_dur=${PAUSE_S}[a];[a][1]concat=n=2:v=0:a=1`,
-        j,
+        w,
+        '-af',
+        'loudnorm=I=-16:TP=-1.5:LRA=11',
+        '-ar',
+        '24000',
+        '-ac',
+        '1',
+        l,
       ]);
-      args.push('-i', j);
-    } else args.push('-i', p);
-    execFileSync('ffmpeg', [
-      ...args,
-      '-af',
-      'afade=t=in:d=0.03,areverse,afade=t=in:d=0.06,areverse',
-      '-c:a',
-      'libopus',
-      '-b:a',
-      '24k',
-      '-ac',
-      '1',
-      path.join(outDir, name),
-    ]);
-    const secs = Number(
-      execFileSync(
-        'ffprobe',
-        ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(outDir, name)],
-        { encoding: 'utf8' },
-      ),
+      return { l, marks: r.paragraphs };
+    };
+    const withSetup = cats.map((c, i) => [c, i]).filter(([c]) => c[0]);
+    const su = withSetup.length
+      ? run(
+          withSetup.map(([c]) => ear(c[0])),
+          SETUP_SPEED,
+          'setup',
+        )
+      : null;
+    const pu = run(
+      cats.map((c) => ear(punchEar(c[1]))),
+      PUNCH_SPEED,
+      'punch',
     );
-    if (!(secs > 1.2)) throw new Error(`${name} is only ${secs} s long`);
-    lines[PERSONA.cats[i]] = name;
-  });
+    const cut = (src, [from, to], out) =>
+      execFileSync('ffmpeg', [
+        '-loglevel',
+        'error',
+        '-y',
+        '-ss',
+        Math.max(0, from - 0.05).toFixed(3),
+        '-to',
+        (to + 0.12).toFixed(3),
+        '-i',
+        src,
+        '-af',
+        TRIM + 'areverse',
+        '-ar',
+        '24000',
+        '-ac',
+        '1',
+        out,
+      ]);
+    cats.forEach((c, i) => {
+      const name = 'cat-' + String(i + 1).padStart(2, '0') + '.ogg';
+      const p = path.join(tmp, `p${i}.wav`);
+      cut(pu.l, pu.marks[i], p);
+      const k = withSetup.findIndex(([, j]) => j === i);
+      const args = ['-loglevel', 'error', '-y'];
+      if (k >= 0) {
+        const s = path.join(tmp, `s${i}.wav`);
+        cut(su.l, su.marks[k], s);
+        // joined first, faded and encoded after: in one filter graph, areverse after concat cut the joke to 0.2 s
+        const j = path.join(tmp, `j${i}.wav`);
+        execFileSync('ffmpeg', [
+          '-loglevel',
+          'error',
+          '-y',
+          '-i',
+          s,
+          '-i',
+          p,
+          '-filter_complex',
+          `[0]apad=pad_dur=${PAUSE_S}[a];[a][1]concat=n=2:v=0:a=1`,
+          j,
+        ]);
+        args.push('-i', j);
+      } else args.push('-i', p);
+      execFileSync('ffmpeg', [
+        ...args,
+        '-af',
+        'afade=t=in:d=0.03,areverse,afade=t=in:d=0.06,areverse',
+        '-c:a',
+        'libopus',
+        '-b:a',
+        '24k',
+        '-ac',
+        '1',
+        path.join(outDir, name),
+      ]);
+      const secs = Number(
+        execFileSync(
+          'ffprobe',
+          ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(outDir, name)],
+          { encoding: 'utf8' },
+        ),
+      );
+      if (!(secs > 1.2)) throw new Error(`${name} is only ${secs} s long`);
+      lines[PERSONA.cats[i]] = name;
+    });
+  }
   // LF line ends, so a Windows checkout (CRLF) gives the same hash (src-tauri/src/manifest.rs does the same).
   const hashes = Object.fromEntries(
     Object.entries(lines).map(([text, name]) => [

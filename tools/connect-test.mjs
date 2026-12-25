@@ -570,6 +570,7 @@ const CASES = [
       await p.click('#cr-ai');
       want(
         /Carrier/i.test(await p.inputValue('#ask-title')) &&
+          (await p.inputValue('#ask-body')).includes('Local trial only') &&
           !(await p.evaluate(() => window.__T.calls.includes('team_post'))),
         'AI request must be reviewed first',
       );

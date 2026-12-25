@@ -25,6 +25,7 @@
   <script src="theme.js" defer></script>
   <script src="robot.js" defer></script>
   <script src="avalon/avalon.js" defer></script>
+  <script src="local-answers.js" defer></script>
   <script src="voice/lines.js" defer></script>
   <script src="persona.js" defer></script>
   <script src="help-pack.js" defer></script>
@@ -1750,7 +1751,7 @@ echo 'Certificate ready. Use "$identity" for signing in this Bash step.'
         </div>
         <div class="card comms" role="tabpanel" id="mi-p-carriers" aria-labelledby="mi-t-carriers" tabindex="0" hidden>
 <header class="cr-hero"><img src="mc/pad.webp" alt="" width="100"><div><span class="cr-caption">Release planning</span><h3>Carriers</h3><span id="cr-next"></span><p>A Carrier is a group of pull requests that travel through release checks together. Plan the group to find conflicts before merging. Changes to the release gate travel separately. Planning changes no branches and publishes nothing.</p></div><button type="button" class="ghost ct-train" data-train="m-ctrain">Train with Samantha</button></header>
-<div class="cr-pilot"><div><span class="cr-caption">Recommended</span><h4>Let your AI plan the groups</h4><p>Ask your agent to check readiness, group related changes and explain exceptions. Review its reply on the Team board.</p></div><button type="button" class="go" id="cr-ai">Ask AI to plan</button></div>
+<div class="cr-pilot"><div><span class="cr-caption">Recommended</span><h4>Build a trial plan first</h4><p>Select pull requests and run a trial without AI. It fetches the selected revisions and checks conflicts locally. For five minutes, the AI button prepares a focused review of this trial. Review the draft before sending.</p></div><button type="button" class="go" id="cr-ai">Draft an AI request</button></div>
 <div class="cr-row"><h4>Carrier plan</h4><span class="hint" id="cr-plan-state">No plan yet</span></div>
 <ol class="cr-groups" id="cr-list"></ol>
 <details id="cr-manual">
