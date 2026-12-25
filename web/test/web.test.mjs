@@ -6,6 +6,7 @@
 // Works with: web/server/server.mjs and lib/*, src-tauri/napi.
 import { briefHistory, concurrentWrites, separateSources } from './audit-regression.mjs';
 import { test } from 'node:test';
+import { adminReady, nextWindow } from './admin-ready.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -89,6 +90,7 @@ test('the web edition, end to end', { skip }, async () => {
     return { status: r.status, headers: r.headers, json: await r.json().catch(() => null) };
   };
   try {
+    await adminReady();
     assert.ok(setupCode, 'the setup code went to the console');
     let st = await call('/api/state');
     assert.equal(st.json.owner, false);
@@ -452,6 +454,7 @@ test('several devices, one Admin: pairing, signed sync, jobs and unlink', { skip
   };
   // A fresh 2FA Auth Code each time (each one works once): steps -1, 0, 1 in turn, then wait for the next window.
   try {
+    await adminReady();
     const en = (await call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
       .json;
     assert.equal((await call('/api/enrol/confirm', { pending: en.pending, code: totp(en.secret, -1) })).status, 200);
@@ -675,11 +678,11 @@ test('people, your account and a lost authenticator', { skip }, async () => {
     b.inv = (cmd, args) => b.call('/api/invoke/' + cmd, args);
     return b;
   };
-  // Waits for the start of the next 30-second code window, so each step gets codes it has not used yet.
-  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
+  // Keep the owner and member sessions independent during recovery.
   const own = browser();
   const sam = browser();
   try {
+    await adminReady();
     const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
       .json;
     assert.equal(
@@ -867,7 +870,6 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
     };
     return b;
   };
-  const nextWindow = () => new Promise((r) => setTimeout(r, (30 - ((Date.now() / 1000) % 30)) * 1000 + 200));
   // Joins one person from an invite link; returns their browser and authenticator secret.
   const join = async (link, name) => {
     const b = browser();
@@ -885,6 +887,7 @@ test('roles, switches, Missions and the inventory', { skip }, async () => {
   };
   const own = browser();
   try {
+    await adminReady();
     const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
       .json;
     assert.equal(
@@ -1098,6 +1101,7 @@ test("who's on what, handoffs and Mission briefs", { skip }, async () => {
   };
   const own = browser();
   try {
+    await adminReady();
     const en = (await own.call('/api/setup/start', { setupCode, name: 'owner', pass: 'correct horse battery staple' }))
       .json;
     assert.equal(
