@@ -451,4 +451,8 @@ Preview content is untrusted. Opening a link cannot approve a release. Output re
 An unlocked user who enabled Amazing3D can open a separate read-only viewer. Only the Tauri-assigned
 a3d-library label reads the fixed companion project under the user data directory. Reject links in the
 library path. No UI-supplied paths, desktop execution, automatic import, upload or crew access. The lock
-hides the viewer and blocks requests. Mission windows keep their own root.
+hides the viewer and blocks requests. For this viewer alone, Rust reads the fixed companion project bin.json, bounded to 8 MiB, rejecting links and reparse points. An unreadable or invalid index hides the library and models. A missing index means an empty Bin. The index is never sent to the page. Mission windows keep their own root.
+
+## Finite tool steps
+
+Engine, initiation, agent probes, crew and key actions own their child processes. Windows assigns the suspended child to a private kill-on-close job before execution. Unix uses a separate process group. Ending the step closes the group before draining reader threads. Diagnostic buffers have size limits. This is resource management, not a sandbox. Persistent services, user applications and files outside the step remain under their existing ownership rules.

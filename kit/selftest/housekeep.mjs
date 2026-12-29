@@ -1,6 +1,7 @@
 // harness/selftest/housekeep.mjs - R-16: a machine that runs checks cleans up on its own and says so before a disk
 // fills. Pure: fake listings and stats. Proves what it removes and, above all, what it never removes.
-import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue, guestMount, hostFloors, guestDiskDrives, uncoveredDrives, commitVerdict } from '../bin/housekeep.mjs';
+import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue, guestMount, hostFloors, guestDiskDrives, uncoveredDrives, commitVerdict, orphanConsoles } from '../bin/housekeep.mjs';
+import { treeOf, endTree, runBoundedSync, parseArgs as boundedArgs, TIMED_OUT } from '../bin/bounded-run.mjs';
 import { parseCap, capCommand } from '../bin/mem-cap.mjs';
 import { cloudRefusal, parseArgs } from '../bin/precheck.mjs';
 import path from 'node:path';
@@ -58,4 +59,40 @@ export function housekeepSelftest(check) {
   check('local: a cloud precheck that reports needs a reason (R-1)', !!cloudRefusal('cloud', parseArgs([])));
   check('local: with --cloud-why it runs, and the owner\'s machine needs none', cloudRefusal('cloud', parseArgs(['--cloud-why', 'owner machine overloaded'])) === null && cloudRefusal('local', parseArgs([])) === null);
   check('local: a dry or --no-send run is not a precheck', cloudRefusal('cloud', parseArgs(['--dry'])) === null && cloudRefusal('cloud', parseArgs(['--no-send'])) === null);
+  // R-16: a timed child leaves nothing behind (bin/bounded-run.mjs), and orphaned console hosts are counted
+  const M = 60000, T0 = 1000 * M;
+  const rows = [
+    { id: 10, parent: 1, name: 'node.exe', at: T0 - 60 * M },
+    { id: 20, parent: 10, name: 'wsl.exe', at: T0 },
+    { id: 21, parent: 20, name: 'conhost.exe', at: T0 + 5 },
+    { id: 22, parent: 20, name: 'wslhost.exe', at: T0 + 9 },
+    { id: 23, parent: 22, name: 'conhost.exe', at: T0 + 12 },
+    { id: 24, parent: 20, name: 'conhost.exe', at: T0 - 90 * M },
+  ];
+  const tree = treeOf(rows, 20, T0).map((r) => r.id).sort();
+  check('bounded-run: a timed-out child\'s tree is it and what it started since, at any depth; an older process that took a reused id is not', tree.join() === '20,21,22,23');
+  const freed = [...rows.filter((r) => r.id !== 20), { id: 20, parent: 3, name: 'other.exe', at: T0 + 2 * M }, { id: 25, parent: 20, name: 'conhost.exe', at: T0 + 2 * M + 5 }];
+  const reused = treeOf(freed, 20, T0, T0 + M).map((r) => r.id).sort();
+  check('bounded-run: once the child has gone, a process that took its id later, and what that process started, are left alone; the child\'s own are still found', reused.join() === '21,22,23');
+  const middle = [{ id: 20, parent: 10, name: 'wsl.exe', at: T0 }, { id: 31, parent: 30, name: 'conhost.exe', at: T0 + 100 }, { id: 32, parent: 30, name: 'helper.exe', at: T0 + 120 }];
+  const seen = treeOf(middle, 20, T0, T0 + M, new Map([[30, T0 + 50]])).map((r) => r.id).sort();
+  check('bounded-run: a helper whose parent (seen earlier in the tree) already exited is still the call\'s', seen.join() === '20,31,32' && treeOf(middle, 20, T0, T0 + M).length === 1);
+  const ended = [];
+  let reads = 0;
+  const flaky = endTree({ root: 20, startedAt: T0, killedAt: T0 + M, table: () => (++reads === 1 ? null : reads === 2 ? rows : rows.filter((r) => ![20, 21, 22, 23].includes(r.id))), end: (ids) => { ended.push(...ids); return ids; } });
+  check('bounded-run: at the limit the tree is ended and checked again; a failed table read is retried', flaky.error === null && ended.sort().join() === '20,21,22,23' && reads === 3);
+  const blind = endTree({ root: 20, startedAt: T0, killedAt: T0 + M, table: () => null, end: () => [] });
+  check('bounded-run: a table that cannot be read is reported, never taken for nothing to end', /could not be read/.test(blind.error) && blind.reaped.length === 0);
+  const fine = runBoundedSync('x', [], { timeoutMs: 5 }, { platform: 'linux', spawn: () => ({ status: 0 }) });
+  check('bounded-run: elsewhere a call that finishes in time is spawnSync\'s answer', !fine.timedOut && fine.status === 0 && fine.reaped.length === 0);
+  const viaGuard = runBoundedSync('wsl.exe', ['-d', 'X'], { timeoutMs: 5, input: 'R' }, { platform: 'win32', spawn: (c, a, o) => ({ pid: 9, status: 124, cmd: c, args: a, opts: o }), report: () => JSON.stringify({ timedOut: true, reaped: [20, 21], error: null }) });
+  check('bounded-run: on Windows the call runs under the guard (input passed on) and a timeout reads as spawnSync\'s, with what was ended', viaGuard.timedOut && viaGuard.error.code === 'ETIMEDOUT' && viaGuard.status === null && viaGuard.reaped.length === 2 && viaGuard.args.includes('--guard') && viaGuard.opts.input === 'R' && viaGuard.opts.windowsHide === true);
+  const noReport = runBoundedSync('wsl.exe', [], { timeoutMs: 5 }, { platform: 'win32', spawn: () => ({ status: 1 }), report: () => { throw new Error('none'); } });
+  check('bounded-run: a guard that wrote no report says so', /no report/.test(noReport.reapError));
+  const ca = boundedArgs(['--timeout-s', '30', '--', 'wsl.exe', '-d', 'X']);
+  check('bounded-run: the command line takes --timeout-s and the command after --, and a timeout exits 124', ca.timeoutMs === 30000 && ca.cmd.join(' ') === 'wsl.exe -d X' && TIMED_OUT === 124);
+  const pile = [{ id: 5, parent: 0, name: 'svchost.exe', at: 1 }, { id: 6, parent: 99, name: 'conhost.exe', at: T0 - 40 * M }, { id: 7, parent: 99, name: 'conhost.exe', at: T0 - 5 * M },
+    { id: 8, parent: 5, name: 'conhost.exe', at: T0 - 40 * M }, { id: 9, parent: 30, name: 'ConHost.exe', at: T0 - 40 * M }, { id: 30, parent: 5, name: 'cmd.exe', at: T0 - 2 * M }];
+  const orphans = orphanConsoles(pile, { now: T0, minAgeMs: 30 * M }).map((r) => r.id).sort();
+  check('housekeep: an orphaned conhost.exe is one whose parent is gone or newer than it, and old enough; a young one and one with its parent are not', orphans.join() === '6,9');
 }

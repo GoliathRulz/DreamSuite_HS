@@ -80,17 +80,19 @@ export const STAGES = {
     },
     async measure(files, ctx, prepared) {
       const scores = {}, fails = [], pictures = {};
+      const looked = new Map(); // two tiers with the very same bytes are looked at once
       for (const tier of ['pc', 'phone']) {
         const triangles = countTriangles(readNativeGlb(fs.readFileSync(files[tier])));
         scores[tier + ' triangles'] = triangles;
         if (triangles > prepared.budget[tier]) fails.push(tier + ' has ' + triangles + ' triangles, over the ' + prepared.kind + ' budget of ' + prepared.budget[tier]);
-        const raw = await measureWith(ctx.browser, ctx.server, files[tier], prepared.outlines);
+        const bytes = sha(fs.readFileSync(files[tier]));
+        if (!looked.has(bytes)) looked.set(bytes, { raw: await measureWith(ctx.browser, ctx.server, files[tier], prepared.outlines), face: await faceWith(ctx.browser, ctx.server, ctx.options.model, files[tier]) });
+        const { raw, face } = looked.get(bytes);
         for (const [view, m] of Object.entries(raw.views)) {
           scores[tier + ' ' + view] = m.iou;
           if (!(m.iou >= this.outlineBar)) fails.push(tier + ' ' + view + ' outline ' + m.iou.toFixed(3) + ' < ' + this.outlineBar + ' of the Original');
           pictures[tier + '-' + view] = m.overlay;
         }
-        const face = await faceWith(ctx.browser, ctx.server, ctx.options.model, files[tier]);
         for (const [angle, changed] of Object.entries(face.changed)) {
           scores[tier + ' face ' + angle] = changed;
           if (!(changed <= this.faceBar)) fails.push(tier + ' face ' + angle + ' changed ' + (changed * 100).toFixed(2) + '% > 0.5%');
@@ -374,38 +376,43 @@ export async function startServer() {
   };
 }
 
+const measurePage = {
+  open: new WeakMap(),
+  async ask(browser, server, work, args) {
+    let page = this.open.get(browser);
+    try {
+      if (!page) {
+        page = await browser.newPage({ width: 800, height: 800 });
+        this.open.set(browser, page);
+        await page.goto(server.url + '/measure.html');
+        await page.eval(`new Promise((ready, never) => {
+          const end = Date.now() + 20000;
+          const look = () => (window.selfrunReady === true ? ready(true) : Date.now() > end ? never(new Error('the measure page never became ready')) : setTimeout(look, 25));
+          look();
+        })`);
+      }
+      const result = await page.eval('window.' + work + '(' + JSON.stringify(args) + ')', 120000);
+      if (page.errors.length) throw new Error('the measure page failed: ' + page.errors.join('; '));
+      return result;
+    } catch (error) {
+      this.open.delete(browser);
+      if (page) await page.close().catch(() => {});
+      throw error;
+    }
+  },
+};
+
 export async function measureWith(browser, server, modelFile, art) {
-  const page = await browser.newPage({ width: 800, height: 800 });
-  try {
-    await page.goto(server.url + '/measure.html');
-    for (let i = 0; i < 100 && !(await page.eval('window.selfrunReady === true')); i++) await new Promise((r) => setTimeout(r, 100));
-    const args = { model: server.share(modelFile), art: Object.fromEntries(Object.entries(art).map(([v, f]) => [v, server.share(f)])) };
-    const result = await page.eval('window.selfrunMeasure(' + JSON.stringify(args) + ')', 120000);
-    if (page.errors.length) throw new Error('the measure page failed: ' + page.errors.join('; '));
-    return result;
-  } finally { await page.close(); }
+  return measurePage.ask(browser, server, 'selfrunMeasure', { model: server.share(modelFile), art: Object.fromEntries(Object.entries(art).map(([v, f]) => [v, server.share(f)])) });
 }
 
 export async function outlineOf(browser, server, modelFile, view, size = 512) {
-  const page = await browser.newPage({ width: 800, height: 800 });
-  try {
-    await page.goto(server.url + '/measure.html');
-    for (let i = 0; i < 100 && !(await page.eval('window.selfrunReady === true')); i++) await new Promise((r) => setTimeout(r, 100));
-    const url = await page.eval('window.selfrunOutline(' + JSON.stringify({ model: server.share(modelFile), view, size }) + ')', 120000);
-    if (page.errors.length) throw new Error('the outline page failed: ' + page.errors.join('; '));
-    return Buffer.from(url.split(',')[1], 'base64');
-  } finally { await page.close(); }
+  const url = await measurePage.ask(browser, server, 'selfrunOutline', { model: server.share(modelFile), view, size });
+  return Buffer.from(url.split(',')[1], 'base64');
 }
 
 export async function faceWith(browser, server, originalFile, versionFile) {
-  const page = await browser.newPage({ width: 800, height: 800 });
-  try {
-    await page.goto(server.url + '/measure.html');
-    for (let i = 0; i < 100 && !(await page.eval('window.selfrunReady === true')); i++) await new Promise((r) => setTimeout(r, 100));
-    const result = await page.eval('window.selfrunFace(' + JSON.stringify({ original: server.share(originalFile), version: server.share(versionFile) }) + ')', 120000);
-    if (page.errors.length) throw new Error('the face page failed: ' + page.errors.join('; '));
-    return result;
-  } finally { await page.close(); }
+  return measurePage.ask(browser, server, 'selfrunFace', { original: server.share(originalFile), version: server.share(versionFile) });
 }
 
 function savePictures(dir, label, pictures) {
@@ -447,7 +454,11 @@ export async function selfRun(options) {
   const bookFile = path.join(work, 'learned.jsonl');
   const earlier = readLines(ledgerFile);
 
-  const browser = await launch();
+  let started = null;
+  const browser = {
+    newPage: async (viewport) => (await (started ||= launch())).newPage(viewport),
+    close: async () => { if (started) await started.then((chrome) => chrome.close(), () => {}); },
+  };
   const server = await startServer();
   try {
     const ctx = { browser, server, options, dir, lod: options.lod || kitLod(options.kit || process.env.AMAZING3D_KIT), recipe: options.recipeRunner || kitRecipe(options.kit || process.env.AMAZING3D_KIT, options.python, dir) };

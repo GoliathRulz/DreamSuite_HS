@@ -113,47 +113,62 @@ fn run_live(
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start the engine: {e}"))?;
+    let mut child = crate::step::Step::spawn(&mut cmd).map_err(|e| format!("cannot start the engine: {e}"))?;
     // Both pipes are drained while the program runs: an answer over the pipe's buffer (64 KB on Linux) would
     // otherwise block the program and run it into the time limit.
-    let drain = |p: Option<Box<dyn Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut b = Vec::new();
-            if let Some(mut r) = p {
-                let _ = r.read_to_end(&mut b);
+    // Refuse oversized structured replies, but keep draining both pipes so the child can finish.
+    let mut stdout = child.stdout.take().ok_or("Missing engine output")?;
+    let out_t = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let mut block = [0u8; 8192];
+        loop {
+            let n = stdout.read(&mut block)?;
+            if n == 0 {
+                break;
             }
-            b
-        })
-    };
-    let out_t = drain(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
-    let err_pipe = child.stderr.take();
+            let room = (32 * 1024 * 1024 + 1usize).saturating_sub(bytes.len());
+            bytes.extend_from_slice(&block[..n.min(room)]);
+        }
+        Ok::<_, std::io::Error>(bytes)
+    });
+    let stderr = child.stderr.take().ok_or("Missing engine diagnostics")?;
     let err_t = std::thread::spawn(move || {
         let mut all = Vec::new();
-        if let Some(r) = err_pipe {
-            use std::io::BufRead;
-            let mut br = std::io::BufReader::new(r);
-            let mut line = Vec::new();
-            while br.read_until(b'\n', &mut line).map(|n| n > 0).unwrap_or(false) {
-                if let Some(f) = live.as_ref() {
-                    f(String::from_utf8_lossy(&line).trim_end());
-                }
-                all.extend_from_slice(&line);
-                line.clear();
+        crate::step::lines(stderr, |line| {
+            if let Some(f) = live.as_ref() {
+                f(String::from_utf8_lossy(line).trim_end());
             }
-        }
-        all
+            let room = (1024 * 1024usize).saturating_sub(all.len());
+            all.extend_from_slice(&line[..line.len().min(room)]);
+            true
+        })?;
+        Ok::<_, std::io::Error>(all)
     });
     let started = Instant::now();
     loop {
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(status) => {
-                let out = String::from_utf8(out_t.join().unwrap_or_default()).map_err(|e| e.to_string())?;
-                let err = String::from_utf8_lossy(&err_t.join().unwrap_or_default()).into_owned();
+                let output = out_t.join();
+                let errors = err_t.join();
+                let bytes = output
+                    .map_err(|_| "Output reader stopped")?
+                    .map_err(|e| e.to_string())?;
+                if bytes.len() > 32 * 1024 * 1024 {
+                    return Err("Engine reply exceeded 32 MiB".into());
+                }
+                let out = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                let err = String::from_utf8_lossy(
+                    &errors
+                        .map_err(|_| "Diagnostic reader stopped")?
+                        .map_err(|e| e.to_string())?,
+                )
+                .into_owned();
                 return Ok((status.success(), out, err, status.to_string()));
             }
             None if started.elapsed() > limit => {
-                let _ = child.kill();
-                let _ = child.wait();
+                child.finish();
+                let _ = out_t.join();
+                let _ = err_t.join();
                 return Err(format!(
                     "the engine took longer than {} seconds and was stopped",
                     limit.as_secs()

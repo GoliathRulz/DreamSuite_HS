@@ -139,3 +139,19 @@ export function commitVerdict(state, { ceiling = 0.85, now = Date.now(), maxAgeM
 export const compactDue = (fileGB, usedGB, slackGB = 20) => fileGB != null && usedGB != null && fileGB - usedGB > slackGB;
 
 export const gb = (bytes) => (bytes / 1e9).toFixed(2) + ' GB';
+
+/**
+ * Console hosts left with no parent (Windows): conhost.exe rows, from bin/bounded-run.mjs readProcessTable, whose
+ * parent is gone or is a newer process that took a reused id, and that are at least `minAgeMs` old. One or two are
+ * ordinary; a pile is a job that kept starting console programs and ending them by force. Counted by the host's
+ * watcher, which raises the alarm over its threshold and ends the old ones (bin/bounded-run.mjs keeps new ones from
+ * forming).
+ */
+export function orphanConsoles(rows, { now = Date.now(), minAgeMs = 10 * 60000, name = 'conhost.exe' } = {}) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return rows.filter((r) => {
+    if (String(r.name).toLowerCase() !== name || !(r.at > 0) || now - r.at < minAgeMs) return false;
+    const p = byId.get(r.parent);
+    return !p || p.at > r.at;
+  });
+}

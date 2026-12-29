@@ -343,6 +343,9 @@ pub(crate) fn a3d_serve(
                 .and_then(|w| w.project().ok())
         };
         match studio {
+            Ok(st) if label == a3d::DESKTOP => {
+                a3d::desktop_route(&st, project.as_deref(), req.method().as_str(), req.uri().path())
+            }
             Ok(st) => a3d::route(&st, project.as_deref(), req.method().as_str(), req.uri().path()),
             Err(e) => a3d::Answer {
                 status: 500,

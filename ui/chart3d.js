@@ -148,8 +148,9 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
   // Draws one walls frame and asks for the next.
   function frame() {
     if (!alive) return;
+    if (!canvas.isConnected) return chart.dispose();
     raf = requestAnimationFrame(frame);
-    if (!canvas.isConnected || canvas.offsetParent === null) return; // hidden: no drawing
+    if (canvas.offsetParent === null) return; // hidden: no drawing
     if (!touched) yaw += 0.0016;
     size();
     place();
@@ -179,12 +180,13 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false });
   build(series);
-  frame();
-  return {
+  // Keep hidden charts usable and release removed charts on their next frame.
+  const chart = {
     update(list) {
-      build(list);
+      if (alive) build(list);
     },
     dispose() {
+      if (!alive) return;
       alive = false;
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointerdown', down);
@@ -196,6 +198,8 @@ export async function walls(canvas, { series = [], reduced = false } = {}) {
       renderer.dispose();
     },
   };
+  frame();
+  return chart;
 }
 
 // THE COLUMNS (Studio 2 step 6): one column per bar of a flat chart (a day, a week, a reading), its parts stacked
@@ -284,8 +288,9 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
   // Draws one columns frame and asks for the next.
   function frame() {
     if (!alive) return;
+    if (!canvas.isConnected) return chart.dispose();
     raf = requestAnimationFrame(frame);
-    if (!canvas.isConnected || canvas.offsetParent === null) return;
+    if (canvas.offsetParent === null) return;
     t += 1;
     if (!touched) yaw = -0.35 + 0.28 * Math.sin(t / 420); // a slow sway, never a full turn: the order stays readable
     size();
@@ -322,12 +327,13 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false });
   build(bars);
-  frame();
-  return {
+  // Keep hidden charts usable and release removed charts on their next frame.
+  const chart = {
     update(list) {
-      build(list);
+      if (alive) build(list);
     },
     dispose() {
+      if (!alive) return;
       alive = false;
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointerdown', down);
@@ -339,4 +345,6 @@ export async function columns(canvas, { bars = [], reduced = false } = {}) {
       renderer.dispose();
     },
   };
+  frame();
+  return chart;
 }

@@ -689,7 +689,7 @@ pub fn run_child_as(
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
-    let mut child = c.spawn().map_err(|e| format!("cannot start it: {e}"))?;
+    let mut child = crate::step::Step::spawn(&mut c).map_err(|e| format!("cannot start it: {e}"))?;
     let guard = kind.map(|k| crate::memguard::enroll(child.id(), k));
     let out = Arc::new(Mutex::new(Vec::<u8>::new()));
     let pump = |r: Option<Box<dyn Read + Send>>, o: Arc<Mutex<Vec<u8>>>| {
@@ -702,7 +702,8 @@ pub fn run_child_as(
                 }
                 if let Ok(mut g) = o.lock() {
                     if g.len() < OUT_CAP {
-                        g.extend_from_slice(&buf[..n]);
+                        let keep = n.min(OUT_CAP - g.len());
+                        g.extend_from_slice(&buf[..keep]);
                     }
                 }
             }
@@ -721,7 +722,7 @@ pub fn run_child_as(
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(s) => break s.code().unwrap_or(-1),
             None if guard.as_ref().map(|g| g.ended()).unwrap_or(false) => {
-                crate::crew::stop_tree(&mut child);
+                child.finish();
                 break -3;
             }
             None if guard
@@ -730,8 +731,7 @@ pub fn run_child_as(
                 .unwrap_or_else(|| started.elapsed())
                 > limit =>
             {
-                let _ = child.kill();
-                let _ = child.wait();
+                child.finish();
                 break -2;
             }
             None => std::thread::sleep(Duration::from_millis(50)),

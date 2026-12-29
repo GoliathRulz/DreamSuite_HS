@@ -144,7 +144,9 @@ function start() {
     host.dataset.state = from.startsWith('new') ? 'new' : from === 'its cue file' ? 'file' : 'kept';
     badge.textContent = { new: 'New', file: 'Its cue file', kept: 'Kept here' }[host.dataset.state]; badge.dataset.state = host.dataset.state;
     note.hidden = true; body.hidden = false;
-    S.popts = { scene: stage.scene, object3d: model, height: heightOf(model), file: S.file, volume: () => (S.mute ? 0 : 1), effects: !S.fxOff };
+    if (!S.lamp) { S.lamp = new stage.THREE.PointLight(0xffffff, 0); S.lamp.name = 'fx-lamp'; }
+    if (!S.lamp.parent) stage.scene.add(S.lamp);
+    S.popts = { scene: stage.scene, object3d: model, height: heightOf(model), file: S.file, volume: () => (S.mute ? 0 : 1), effects: !S.fxOff, lamp: S.lamp };
     S.player = createCuePlayer(stage.THREE, S.popts);
     stage.onFrame = (dt) => tick(dt);
     draw();

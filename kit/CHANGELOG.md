@@ -7,6 +7,250 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.54.0, 2026-12-26
+
+Files: sha256 f331b7dd88075c340963d2880699035c1381502ef25f01e172192120335f6788
+
+What changed:
+- `amazing3d/studio/physics.js`: standing on a model. `STAND_ON`, `heightMap()` and `standSpot()` find the nearest
+  spot on a model's own floor or bench where a figure stands with flat feet and nothing (a wall, a bench edge, a rail)
+  rising through its legs, from the model's triangles. A passenger in a boat in VR uses it (PZ-213, PZ-246).
+
+By hand:
+- Nothing. A page that places figures on models can call `standSpot(triangles, want, { tries })`.
+
+## 2.53.0, 2026-12-26
+
+Files: sha256 6b8ece5aa4fedfe15e698e713e4919885de5a01db9abbaac855292076a239eec
+
+What changed:
+- The damage files take four more things (`amazing3d/studio/damage.js`, `damage-look.js`): a part that stands on
+  another goes with it (`on`), a machine rests on its low parts and not through them (`feet`), a part names the seats of
+  its crew (`crew`) and the ways it is knocked off (`blows`). `stuff` and `splinters` say what a machine is made of, so
+  iron dents and scrapes instead of splitting like wood.
+- A part keeps lying where it fell when the part it stood on falls after it.
+
+By hand:
+- Nothing. A damage file without them works as before; bake its falls again (`node harness/amazing3d/damage-bake.mjs bake
+  <file>`), since a rolling barrel now comes to rest.
+
+## 2.52.0, 2026-12-26
+
+Files: sha256 3f93d68e4337782b9d6e20b86fd94119b785fb6011b9d3d21a2b5f24debaafe0
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit 728e50d (2.50.0 took them at cbe236e): 1117 rules kept, 64
+  left out because they name this project's own characters or places. New among them: every model ships a Slow version
+  for slow devices that saves bytes, never the face (S46, L1226); every production step cleans up after itself (S47,
+  L1225); a face check fails on a blank shot (L1227); posing a model hundreds of times runs a slice a frame (L1223); a
+  check that needs a skeleton says it does not apply to a model without one (L1224); a realistic human may get a
+  working mouth and face (L1228); what hangs free in the side view is as wide as it is deep (L1270); faces fitted,
+  tuned, painted and measured from their art (L1280 to L1283, L1288, L1289, L1310 to L1314); art on a flat background
+  is cleared, never refused (L1284); a job queue's input check, proven waits and time limits (L1285 to L1287).
+  `amazing3d/rules.json`, `amazing3d/source.json`, `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js`
+  are rebuilt; the moves stay where they were.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`).
+
+## 2.51.0, 2026-12-26
+
+Files: sha256 1b1a55650458dc2015a8ca87b7593e5559afba2fa0030a71d790d2b31759c267
+
+What changed:
+- `bin/bounded-run.mjs` is new: a guard (`runGuarded`) starts the child, looks at its process tree 2.5 s in and then
+  at doubling gaps, and at the limit reads the table while the child still runs and ends the whole tree, its console
+  host included, then checks again, up to three rounds. The early looks find a helper whose parent already exited; a
+  process counts only if it began after the call started and before the limit, so one that took a freed id is left
+  alone; a table that cannot be read is retried and then reported, never taken for "nothing to end".
+  `runBoundedSync(cmd, args, { timeoutMs })` is the synchronous form: on Windows it runs the guard as a small Node
+  process and a timeout shows as spawnSync's (error code ETIMEDOUT), plus `reaped` and `reapError`. Node's own timeout
+  ends only the child, by force, and the console host a console program gets when its parent has none stays running.
+  From a script: `node bin/bounded-run.mjs --timeout-s 30 -- wsl.exe ...`, exit 124 on a timeout (R-16, CI-528).
+- `bin/housekeep.mjs` gains `orphanConsoles(rows, { now, minAgeMs })`: conhost.exe rows whose parent is gone or newer,
+  at least `minAgeMs` (10 minutes) old, for a host watcher to count, alarm on and end.
+- R-16 grows to say both.
+
+By hand:
+- Send every call that has a time limit and starts a console program (wsl.exe above all) through `runBoundedSync`, or
+  the command line from a script. In your host watcher, count `orphanConsoles(readProcessTable())` every few minutes
+  and, at your threshold, log, alarm once and `endProcesses` them, with a switch that only alarms (`UPGRADE.md`,
+  version 2.51.0).
+
+## 2.50.0, 2026-12-25
+
+Files: sha256 62d729d53fa715434fd93d827d084a874ac16b7934b5ba9d5d4cbc641a7770f6
+
+What changed:
+- `amazing3d/studio/realism.js` (1.0.2): `overlay()` takes `flat: [x, z]` for a ground that only faces up (its colour
+  and its relief along the sun in one picture, so half the reads) and `plain: true` for land seen only in glimpses. A
+  lamp that is out costs nothing on any overlay.
+
+By hand:
+- Nothing. A ground laid without them draws as before.
+
+## 2.49.0, 2026-12-25
+
+Files: sha256 94161e69ae6d2f35dd3ab51b87f557064a613a7735e50069eaf08e2ee5986c3e
+
+What changed:
+- `amazing3d/studio/realism.js` (1.0.1): a scan laid over a painted board is read only where it shows, and the
+  painting once instead of twice. A ground that fills the screen costs a third less to draw, and looks the same.
+
+By hand:
+- Nothing.
+
+## 2.48.0, 2026-12-25
+
+Files: sha256 2d3fb1c3ee007b36a4e7afc529e4f99f39573b4974a19355e4f3414d5ed3ddb3
+
+What changed:
+- `amazing3d/studio/appbar.js` and `appbar.css`: a right click on any toolbar opens the toolbar list at the pointer
+  and puts that toolbar along the top, along the bottom or floating (a grip to drag, the arrow keys move it), kept per
+  device and kept on screen when the window shrinks; a phone keeps every toolbar on top. A new My tools toolbar holds
+  any menu command a right click on it added, run through its menu each time. Window, Let panes open on my other
+  screens asks the browser's Window Management API for the screens.
+- `amazing3d/studio/studio.js`: each pane's pop-out window opens again where it was left, at its size (kept in the
+  browser under `a3d:pop-places:v1`). Inside the Amazing3D app (the page holding the studio posts `{ a3d: 'app' }`
+  from the same origin), Fit to Art offers Open Models in the app in place of the command, and the Queue says the
+  app's Models window makes models.
+- `amazing3d/studio/index.html`, `HOW-TO-ADD.md` and the Queue topic no longer send a kit user to a Team board the kit
+  does not have.
+- `amazing3d/studio/appbar.js` and `studio.js` keep their comments (their headers now say Flow and Works with).
+- `amazing3d/studio/amazing3d.css`: the page is dark (`color-scheme: dark`) and a drop-down's open list keeps light
+  words on a dark box, so on WebKitGTK a picked item no longer looks empty.
+- `amazing3d/STUDIO-GUIDE.md` and the help pack say how.
+
+By hand:
+- Nothing. A layout saved before keeps working; its toolbars start along the top.
+## 2.47.0, 2026-12-25
+
+Files: sha256 962c6b77f43bb7934aa38d0a610fa2337c374dce22e8841a6a0df4a0f2a43877
+
+What changed:
+- `amazing3d/studio/physics.js`: motion any model or game can use, plain numbers in and out. `plantedFoot()` is one
+  foot of a walk, run or gallop that stays on its spot of the ground while it bears weight; `keepApart()` eases
+  runners level with each other apart sideways, never along the track; `createPuffs()` is sand, dust or snow kicked
+  up, slowed by the air and settled. The studio's own physics is unchanged.
+
+By hand:
+- Nothing.
+
+## 2.46.0, 2026-12-25
+
+Files: sha256 fc6dea3ca52e86360f14a3019102eee111533653cf49bfcf9802d38b9d012959
+
+What changed:
+- `amazing3d/studio/land-core.js`: a landscape's water has fine ripples close round the eye (gone by 7 m, so nothing far
+  shimmers), which break the sun's light into glints where you walk instead of a smooth sheet (the Mirelight lake's,
+  PZ-224). Seen from above, as on a battle map, the water is as it was.
+
+By hand:
+- Nothing.
+
+## 2.45.0, 2026-12-25
+
+Files: sha256 5da597242f04f2b1dba6f375a4c4443b226d7471fa589be6f6df04e2fc8f16c7
+
+What changed:
+- `amazing3d/studio/surfaces-core.js`: the casino and lounge carpets are laid as a deep worn pile, not a bright print:
+  a 0.8 m pattern repeat (was 1.2 m), 0.62 to 0.7 of the woven colour (`tint`) and more pile relief (1.6). The
+  Surfaces shelf and every floor laid from them show the new carpet.
+
+By hand:
+- Nothing. A floor that wants the old bright print sets its own tint and repeat on its material.
+
+## 2.44.0, 2026-12-25
+
+Files: sha256 05f7edb71192f35adba260ec53d2624806e469f1ca2e3f5f2bbbe05519ea86cf
+
+What changed:
+- `amazing3d/studio/realism.js` (new): the realism kit. `dress()` lays real scans over a finished model by its
+  materials' names in its own painted colours and shades it by its own shape; `apron()` runs worn earth from its yard
+  into the land; `overlay()` gives a painted board a scan's grain; `skyLight()` lights a scene by its sky.
+- The studio's inspector has a **Real materials** button under Materials for a still model with materials it knows. A
+  look only: files and downloads stay as built.
+- `amazing3d/studio/surfaces-core.js` 1.3.0: eleven wall, roof, timber, metal and cloth surfaces.
+- `amazing3d/studio/land-core.js`: `grassMesh(..., { litBacks: true })` lights a blade seen from behind.
+
+By hand:
+- The surfaces' pictures are not in the kit: without them under `amazing3d/surfaces/` the button adds the shade only.
+
+## 2.43.0, 2026-12-25
+
+Files: sha256 dc621a04ea344578d6966faf8fc074dbbf94fa72cd6d3798b211a1436ad0c1f6
+
+What changed:
+- `amazing3d/studio/land-core.js`: a land's `look` may give its rock a colour (`look.rock`), as it could its grass and
+  its bare ground. The rock picture keeps its light and shade; a land that gives none looks as it did.
+
+By hand:
+- Nothing.
+
+## 2.42.0, 2026-12-25
+
+Files: sha256 ef65dadd18178e2b66598936f5832aecda06d3fa325a198feec24bc35eed8b23
+
+What changed:
+- Amazing3D's self-run loop (`amazing3d/selfrun.mjs`) keeps one measure page for a whole run, starts Chrome only when
+  something has to be measured, and looks once at two versions with the very same bytes (PZ-245). `measureWith`,
+  `outlineOf` and `faceWith` are called as before.
+- The studio's Author draws once a frame however many things changed, and frees the old model after the new one is
+  drawn, so an edit no longer builds every shader again; a run of painted pictures no longer copies the whole model for each one
+  (`amazing3d/studio/author.js`, `amazing3d/parts.mjs`).
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.42.0).
+
+## 2.41.0, 2026-12-25
+
+Files: sha256 12dfdd467fc65ce93e5a479a22b3c238567c7ea8cd2afb55b393a34ec903cfde
+
+What changed:
+- Amazing3D's cue book has a new effect, `firefly` (`amazing3d/cues-data.js`): one glow that swells, holds and dies
+  slowly away, with `GLOW` and `glowAt()` for a game that draws its own.
+- The cue player (`amazing3d/cues.js`) takes `lamp`, a dark point light the page already has, and lends it to an effect
+  that lights what is near, one at a time. Without it the effect only glows. A new light would make every shader in the
+  scene again, so the player never adds one. The studio's Sound and FX panel lends its own (`amazing3d/studio/sound.js`).
+- The cue book's copy keeps its comments, so what each preset and check is for is read where it stands.
+
+By hand:
+- Nothing. To see the light in a game of your own, pass `lamp` to `createCuePlayer`.
+
+## 2.40.0, 2026-12-25
+
+Files: sha256 79ea8b5828b891bec9a0383be9d2f542953644fa04b5ea55dcc719c5dfff02cd
+
+What changed:
+- Machine damage in the studio. A piece whose library entry names a damage file (`files` and `damage`) opens with a
+  Damage box: click a part to hit it, slide the whole machine or one part, drive it, replay the hit, mend it. New:
+  `amazing3d/studio/damage.js` (the rules), `studio/damage-look.js` (the look, on the model's own textures) and
+  `studio/damage-bench.js`. `amazing3d/STUDIO-GUIDE.md` and its help topics say how.
+- **Make it breakable** in the same box: a machine with no damage file gets a draft from the bones that name its wheels,
+  cogs, turrets and doors, works at once, and **Save damage file** keeps it for a person to correct.
+- `amazing3d/damage-bake.mjs` and `damage-world.mjs` (new): draft a damage file from a model, work out how each part falls,
+  and check it. They run in Node on your build machine with `amazing3d/engine/rapier3d.min.js.gz` (Rapier 0.21.0, Apache
+  2.0, its licence beside it). The studio's page rules still refuse WebAssembly and no page loads it.
+
+By hand:
+- Nothing. A machine breaks apart once it has a damage file; every other piece opens as before.
+
+## 2.39.0, 2026-12-25
+
+Files: sha256 244ddc6542f3bebc1ca2caed7d8a412c20d07a82a9789c18af95154d6b1fe343
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit cbe236e (2.38.0 took them at 79d68c8): 1097 rules kept, 61
+  left out because they name this project's own characters or places. New among them: a painted back is lit along its
+  outline (L1247); more views make more shapes, not better ones, so far (L1233); a generated shape is finished by tool,
+  a finish kept only when it earns its place and one that breaks off never costing the shape (L1234 to L1236); a fault
+  in the tools is never blamed on the art (L1235); what was learned is used only where it wins on models it never saw,
+  and the best of several rebuilds is kept (L1248, L1249). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt; the moves stay where they were.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.39.0).
+
 ## 2.38.0, 2026-12-24
 
 Files: sha256 7daf1d8b4e4d89a3a32935d29b5e03b981b8c59364e4fa9799f8ed32eea444d3

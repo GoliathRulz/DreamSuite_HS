@@ -1,9 +1,34 @@
 // harness/amazing3d/cues-data.js - GENERATED: the cue book: sound and effect presets, each kind's defaults, a cue file's faults.
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/SOUND-AND-FX.md).
+/**
+ * THE AMAZING3D CUE BOOK: what a model sounds like and what it throws off as it moves, kept with the model, played the
+ * same in the studio and in every game. Pure data and checks: no DOM, no audio, no three.js.
+ *
+ * Each model may have a cue file beside its GLB, <id>.cues.json (format amazing3d-cues/1):
+ *   { "format": "amazing3d-cues/1", "id": "fire-ogre", "attack": "smash", "power": "roar", "tone": "fire",
+ *     "clips": { "<clip>": [ { "at": 0.5, "sound": "stomp", "fx": "crack", "where": "front", "scale": 1 } ] },
+ *     "sounds": { "<own id>": { "recipe": [[...ZzFX numbers]], "gain": 1 } | { "wav": "<base64 WAV>" } } }
+ * `attack` and `power` name the model's signature and power kinds (docs/amazing3d/SIGNATURE-ATTACKS.md) and `tone` its
+ * element; any clip with no list of its own gets the DEFAULTS for its kind, so a file with no `clips` at all already
+ * sounds and looks right. `at` is a fraction of the clip (0 to 1), so a cue stays on its beat when a clip is rebaked
+ * longer or shorter. A cue's `sound` is a preset here (SOUNDS) or one of the file's own `sounds`; its `fx` an effect
+ * preset (FX); `where` one of WHERE.
+ *
+ * Flow: the player reads a model's cue file, checks it with faults(), and asks cuesForClip() what a clip plays; the
+ * studio edits the same file with the same checks.
+ * Works with: the cue player, the studio's Sound and FX panel, docs/amazing3d/SOUND-AND-FX.md.
+ */
+
 export const FORMAT = 'amazing3d-cues/1';
 
+// where a cue happens: on the mover's body, at its feet, at its mouth, a little in front of it, or on the foe it hits
+// (in the studio, with no foe, `foe` is one body length in front)
 export const WHERE = ['self', 'feet', 'mouth', 'front', 'foe'];
 
+// ---- THE SOUNDS: each a recipe of ZzFX layers (ZZFX.buildSamples' 21 numbers: volume, randomness, frequency, attack,
+// sustain, release, shape, shapeCurve, slide, deltaSlide, pitchJump, pitchJumpTime, repeatTime, noise, modulation,
+// bitCrush, delay, sustainVolume, decay, tremolo, filter), mixed and brought to one loudness (peak 0.9 times `gain`).
+// Shapes: 0 sine, 1 triangle, 2 saw, 3 tan, 4 noise. A negative filter is a high-pass.
 export const SOUNDS = {
   whoosh: { label: 'Whoosh', gain: 0.55, layers: [[1, 0.08, 260, 0.06, 0.05, 0.2, 4, 1, -1.5, 0, 0, 0, 0, 1.6, 0, 0, 0, 0.7, 0.04, 0, 1600]] },
   slash: { label: 'Slash', gain: 0.7, layers: [[1, 0.06, 520, 0.02, 0.03, 0.14, 4, 1, -3, 0, 0, 0, 0, 2.2, 0, 0, 0, 0.7, 0.02, 0, -900], [0.35, 0.03, 1900, 0, 0.01, 0.08, 1, 1, -12, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]] },
@@ -25,6 +50,20 @@ export const SOUNDS = {
   swell: { label: 'Power swell', gain: 0.75, layers: [[1, 0.05, 90, 0.5, 0.2, 0.4, 2, 1, 6, 0, 0, 0, 0, 0.3, 0, 0, 0, 0.8, 0, 0.2, 1000], [0.4, 0.05, 180, 0.5, 0.2, 0.4, 1, 1, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0.8, 0, 0, 0]] },
 };
 
+/** One glow of a firefly in seconds: it swells, holds and dies slowly away. */
+export const GLOW = Object.freeze({ swell: 0.35, hold: 0.8, fade: 1.6 });
+/** How bright a firefly is `age` seconds into its glow: 0 to 1, and 0 again once it is over (pure). */
+export function glowAt(age) {
+  if (age < 0 || age >= GLOW.swell + GLOW.hold + GLOW.fade) return 0;
+  if (age < GLOW.swell) return Math.sin(age / GLOW.swell * Math.PI / 2);
+  const f = (age - GLOW.swell - GLOW.hold) / GLOW.fade;
+  return f <= 0 ? 1 : (1 - f) * (1 - f);
+}
+
+// ---- THE EFFECTS: particle presets for three.quarks (js/amazing3d-cues.js builds each one). `kind` is the recipe,
+// `count` the particles, `life` and `speed` their ranges, `size` in body heights, `gravity` (body heights a second
+// squared) pulls them down, `ring` adds a flat shockwave ring on the ground, `lamp` lights what is near with the lamp a
+// page lends the player (candela at full glow, and its reach in body heights), falling off with the square of distance.
 export const FX = {
   impact: { label: 'Impact burst', kind: 'burst', count: 40, life: [0.25, 0.5], speed: [1.4, 3.2], size: [0.09, 0.2], color: 'hit' },
   crack: { label: 'Ground crack', kind: 'burst', count: 34, life: [0.4, 0.8], speed: [0.9, 2.2], size: [0.1, 0.22], color: 'dust', gravity: 3, ring: true, up: true },
@@ -35,18 +74,24 @@ export const FX = {
   wave: { label: 'Shockwave blast', kind: 'cone', count: 60, life: [0.45, 0.8], speed: [2, 3.6], size: [0.12, 0.26], color: 'tone', ring: true },
   sparkle: { label: 'Sparkle', kind: 'puff', count: 36, life: [0.45, 0.9], speed: [0.5, 1.4], size: [0.07, 0.15], color: 'tone' },
   aura: { label: 'Power aura', kind: 'aura', count: 90, life: [0.5, 0.9], speed: [0.3, 0.8], size: [0.1, 0.22], color: 'tone' },
+  firefly: { label: 'Firefly glow', kind: 'glow', count: 1, life: [GLOW.swell + GLOW.hold + GLOW.fade, GLOW.swell + GLOW.hold + GLOW.fade], speed: [0.04, 0.09], size: [0.16, 0.2], color: 'firefly', lamp: { power: 3, reach: 4 } },
 };
 
+// the colours an effect takes: `hit` and `dust` are fixed, `tone` follows the model's element, `slime` falls back to it
 export const COLORS = {
   hit: [[1, 0.96, 0.82], [1, 0.62, 0.28]], dust: [[0.82, 0.76, 0.66], [0.55, 0.5, 0.44]], slime: [[0.62, 1, 0.45], [0.25, 0.7, 0.2]],
   fire: [[1, 0.78, 0.3], [1, 0.22, 0.04]], frost: [[0.85, 0.96, 1], [0.45, 0.75, 1]], poison: [[0.72, 1, 0.3], [0.35, 0.6, 0.1]],
   song: [[1, 0.9, 1], [0.8, 0.6, 1]], toll: [[1, 0.93, 0.66], [0.85, 0.65, 0.25]], void: [[0.75, 0.5, 1], [0.3, 0.1, 0.6]],
   coin: [[1, 0.9, 0.45], [0.9, 0.65, 0.15]], rust: [[0.95, 0.6, 0.3], [0.6, 0.3, 0.12]], magic: [[0.6, 0.95, 1], [0.3, 0.6, 1]],
-  plain: [[1, 0.95, 0.85], [0.85, 0.85, 1]],
+  plain: [[1, 0.95, 0.85], [0.85, 0.85, 1]], firefly: [[0.84, 0.95, 0.36], [0.84, 0.95, 0.36]],
 };
+// a card power's name to the tone it shows in
 export const POWER_TONE = { fire: 'fire', poison: 'poison', disease: 'poison', chill: 'frost', mend: 'song', guard: 'magic', rally: 'song', rust: 'rust', split: 'magic', seed: 'slime', sweep: 'plain', arrows: 'plain', pierce: 'plain', draw: 'magic', call: 'song', double: 'plain', finish: 'plain', lunge: 'plain', strike: 'plain' };
-export const TONES = Object.keys(COLORS).filter((k) => !['hit', 'dust'].includes(k));
+export const TONES = Object.keys(COLORS).filter((k) => !['hit', 'dust', 'firefly'].includes(k));
 
+// ---- THE DEFAULTS: each move kind's cues, `at` as a fraction of its clip, read from the Rig Kit's own beats (rig
+// kit-moves.js SIGNATURE and creaturePose 'attack': the strike lands near 0.47 for the older kinds). A `toneSound`
+// replaces the sound when the model has a tone (a fire roar breathes fire).
 export const DEFAULTS = {
   pounce: [{ at: 0.28, sound: 'whoosh', where: 'self' }, { at: 0.57, sound: 'bite', fx: 'impact', where: 'foe' }, { at: 0.62, fx: 'dust', where: 'foe' }],
   charge: [{ at: 0.32, fx: 'dust', where: 'feet' }, { at: 0.58, sound: 'thud', fx: 'impact', where: 'foe' }],
@@ -72,10 +117,13 @@ export const DEFAULTS = {
   claw: [{ at: 0.35, sound: 'slash', fx: 'swipe', where: 'front' }],
   lunge: [{ at: 0.4, sound: 'whoosh', where: 'self' }, { at: 0.5, sound: 'thud', fx: 'impact', where: 'foe' }],
 };
+// a tone's own sound, for a cue marked toneSound (a fire roar is fire, a singer's roar a song, a bell's a toll)
 export const TONE_SOUND = { fire: 'fire', frost: 'frost', song: 'song', toll: 'toll', void: 'void', coin: 'coin', magic: 'magic' };
+// a POWER attack plays its kind's cues bigger, over a swell and an aura from the start
 export const POWER_SCALE = 1.6;
 export const POWER_LEAD = [{ at: 0, sound: 'swell', fx: 'aura', where: 'self' }];
 
+/** The cue list for one clip of a model's cue file (pure): its own list when it has one, else its kind's defaults. */
 export function cuesForClip(file, clip) {
   const f = file || {};
   const own = f.clips && Array.isArray(f.clips[clip]) ? f.clips[clip] : null;
@@ -94,17 +142,20 @@ export function cuesForClip(file, clip) {
   return power ? POWER_LEAD.map((c) => ({ ...c })).concat(list) : list;
 }
 
+/** The moment a clip first lands on its foe (fraction of the clip), for a game timing its foe's flinch (pure). */
 export function contactAt(file, clip) {
   const hit = cuesForClip(file, clip).filter((c) => c.where === 'foe' || c.where === 'front' || c.fx === 'wave');
   return hit.length ? Math.min(...hit.map((c) => c.at)) : 0.47;
 }
 
+/** The colours [start, end] for an effect preset on a model of this tone (pure). */
 export function colorsFor(fxName, tone) {
   const fx = FX[fxName];
   const want = !fx ? 'hit' : fx.color === 'tone' ? (tone && COLORS[tone] ? tone : 'magic') : fx.color === 'slime' && tone && COLORS[tone] ? tone : fx.color;
   return COLORS[want] || COLORS.hit;
 }
 
+/** Every fault in a cue file, as words (an empty list when it is sound). Pure; the studio checks before it saves. */
 export function faults(file) {
   const out = [];
   if (!file || typeof file !== 'object') return ['not a cue file'];
@@ -135,6 +186,7 @@ export function faults(file) {
   return out;
 }
 
+/** The path of a model's cue file from any of its GLB paths (Original, PC or Phone) (pure). */
 export function cuePathFor(glbUrl) {
   return String(glbUrl || '').replace(/[?#].*$/, '').replace(/(?:\.pc|\.phone)?\.glb$/i, '.cues.json');
 }

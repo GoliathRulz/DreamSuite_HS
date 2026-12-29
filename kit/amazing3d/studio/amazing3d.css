@@ -15,6 +15,8 @@
   --a3d-title: "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", "P052", Georgia, serif;
 }
 html { background: var(--a3d-ink); }
+html { color-scheme: dark; }
+select option, select optgroup { background: var(--a3d-night2); color: var(--a3d-parch); }
 body { margin: 0; min-height: 100vh; color: var(--a3d-parch); font: 15px/1.5 var(--a3d-font);
   background: radial-gradient(1200px 600px at 70% -10%, #18225a 0%, var(--a3d-ink) 60%) fixed, var(--a3d-ink); }
 * { box-sizing: border-box; }
@@ -108,6 +110,12 @@ button { font: inherit; }
 .a3d-rule summary { cursor: pointer; } .a3d-rule summary strong { color: var(--a3d-gold-hi); margin-right: 6px; }
 .a3d-rule p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
 #phys-mass, #phys-shape { width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(245, 194, 66, .45); background: var(--a3d-ink); color: var(--a3d-parch); font-size: 13px; }
+.a3d-dmg-words { margin: 0 0 10px; font-size: 14px; color: var(--a3d-parch); }
+.a3d-dmg-parts { margin-top: 12px; font-size: 14px; }
+.a3d-dmg-parts summary { cursor: pointer; padding: 6px 0; color: var(--a3d-gold-hi); }
+.a3d-dmg-parts .a3d-slider { grid-template-columns: 112px minmax(0, 1fr) 52px; }
+#dmg-box[data-has="none"] > :not(h3, #dmg-words, #dmg-make), #dmg-box:not([data-has="none"]) #dmg-make, #dmg-box:not([data-has="draft"]) #dmg-save { display: none; }
+#dmg-box button[aria-pressed="true"] { background: var(--a3d-gold); color: var(--a3d-ink); }
 #body-face { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(245, 194, 66, .45); background: var(--a3d-ink); color: var(--a3d-parch); font-size: 14px; }
 .a3d-tones { display: flex; flex-wrap: wrap; gap: 6px; }
 .a3d-tones button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); cursor: pointer; }
