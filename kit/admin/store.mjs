@@ -1,3 +1,5 @@
+// Flow: Load the saved state and serialize changes to persistent storage.
+// Works with: the administrative dashboard and project state.
 // harness/admin/store.mjs - one JSON book a tile keeps: read once at start, written whole and atomically (a temp file
 // renamed over it, 0600), one change at a time (LESSONS.md S-13). A book that cannot be read is left alone and nothing
 // is written to it until it is fixed or moved; a failed write puts the book back as it was.
@@ -6,6 +8,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+// Create the persistence layer for administrative data.
 export function createStore(file, empty, log) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   let book = JSON.parse(JSON.stringify(empty));
@@ -18,6 +21,7 @@ export function createStore(file, empty, log) {
     if (err && err.code !== 'ENOENT') { damaged = true; (log || console.log)('[admin] ' + file + ' could not be read (' + err.message + '); nothing is written to it until it is fixed or moved'); }
   }
   let queue = Promise.resolve();
+  // Serialize the supplied update to stored records.
   function change(fn) {
     const job = queue.then(async () => {
       if (damaged) throw Object.assign(new Error('the book is damaged'), { reason: 'book-damaged' });

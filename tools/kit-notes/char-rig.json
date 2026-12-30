@@ -1,0 +1,119 @@
+{
+  "char-rig/cc0.py": {
+    "source": "773456e4694a163ad6b99752658b1cfc00e6367f1e1dddbeaa69f6fc904f8d17",
+    "output": "9426c3ed5cb659f8b6b1bcc7733877ac7bb9cd398b7f11a1ada70c601efc0d93",
+    "before": {
+      "1": "# Flow: Fetch texture assets and save their source information beside the images.\n# Works with: the character specification and surface library.",
+      "15": "# Directory of this module for resolving adjacent files.",
+      "16": "# Texture directory and its attribution ledger.",
+      "18": "# Fetch the requested public domain asset.",
+      "22": "# Record attribution and source details for an asset.",
+      "25": "# Save the retrieved texture and its metadata.",
+      "28": "# Resolve the requested material from the texture catalog."
+    },
+    "replace": {}
+  },
+  "char-rig/char-model.js": {
+    "source": "193a0b8faa8c797b4275e4509b7c166c92d4db08f2ddd8a0e563f2e20a15ed10",
+    "output": "2ec67623041412e79569935feb7267ae6cf559fe80c93682083f8da74254b881",
+    "before": {
+      "1": "// Flow: Load a character asset into the scene and connect its rig.\n// Works with: the character specification and surface library.",
+      "20": "// Load a character model into the scene."
+    },
+    "replace": {
+      "11": " * It imports nothing: the page hands it its one THREE (one three.js per page). A game keeps a byte-identical copy\n * beside"
+    }
+  },
+  "char-rig/model-scale.mjs": {
+    "source": "675a231d28305f35016cad6bf2d383ddcf0d25372188c536626f9635ed5acb42",
+    "output": "8769392201e0ced6a81d037d3f02cd265428cdc88be8f83caa7423043ac9cb51",
+    "before": {
+      "1": "// Flow: Measure the imported character and normalize its size relative to the scene.\n// Works with: the character specification and surface library."
+    },
+    "replace": {}
+  },
+  "char-rig/preserve-glb-parts.py": {
+    "source": "04d0f25761956d694fd601f982a70f2d070a104c982acfa8e38437f457c58aa0",
+    "output": "6dc154de2d3f926d401c1040049e92bf9702b87dfb5a86c20d1c643b07d40ffe",
+    "before": {
+      "1": "# Flow: Copy retained model parts and remap references into the combined binary.\n# Works with: the character specification and surface library.",
+      "14": "# Separate the model document from its binary chunks.",
+      "28": "# Repack retained buffer ranges and update their offsets.",
+      "37": "    # Check extension compatibility before copying model parts.",
+      "122": "    # Copy an accessor and remap its buffer references."
+    },
+    "replace": {}
+  },
+  "char-rig/rig.py": {
+    "source": "f9fe5065b18fae1143ad797fe97b24934721e022bb7389f43e6a188fdcf28017",
+    "output": "d65feb4403f9597086977114f4bca38797efddb6adfd9252db1ae83dcdb877a3",
+    "before": {
+      "1": "# Flow: Build a character from a specification and export the finished mesh and rig.\n# Works with: the character specification and surface library.",
+      "16": "# Arguments forwarded to the model builder.",
+      "17": "# Read an optional argument with a fallback value.",
+      "24": "# Find the material shader for surface adjustments.",
+      "25": "# Provide texture coordinates to the shader graph.",
+      "27": "# Connect texture relief to the material normal.",
+      "31": "# Blend two surface colors using procedural variation.",
+      "90": "        # Add a math operation to the material graph.",
+      "133": "# Directory containing the rig surface textures.",
+      "134": "# Build the surface material from its texture description.",
+      "138": "    # Load a texture with the requested color interpretation.",
+      "204": "    # Initialize the model builder from its specification.",
+      "209": "    # Resolve a named material for a body part.",
+      "213": "    # Link a mesh object with its assigned material.",
+      "219": "    # Attach a configured modifier to the object.",
+      "245": "    # Place a scaled sphere at the supplied position.",
+      "252": "    # Sweep a rounded profile along the supplied path.",
+      "258": "    # Create a ring with the requested orientation.",
+      "262": "    # Place a cylindrical part with the requested dimensions.",
+      "266": "    # Build a box using the supplied size and orientation.",
+      "295": "    # Sample the body profile at a given height.",
+      "303": "    # Find the forward surface at the supplied coordinates.",
+      "308": "    # Build a described component on the selected side.",
+      "342": "            # Sample a cross section along the bill.",
+      "356": "            # Construct the upper or lower section of the bill.",
+      "435": "            # Calculate the profile width at a given height.",
+      "513": "            # Append a control point and its radius.",
+      "592": "                # Interpolate a position along the current path.",
+      "678": "    # Assemble the components of the specified character.",
+      "838": "# Arrange the scene for the given character height.",
+      "853": "# Render the requested views around the model.",
+      "863": "# Build and export the character within its triangle budget.",
+      "893": "    # Set the destination image for texture baking.",
+      "961": "# Collect the materials used by a mesh.",
+      "963": "# Rig format version for exported character data.",
+      "965": "# Build the requested model from command arguments."
+    },
+    "replace": {
+      "113": "        # a bird's leg or foot skin: small plates (scutes) in rows, darker and rougher in the creases between them, a\n        # soft",
+      "114": "        # sheen on each plate (references: a goose's lower leg and toes; no CC0 scan of this exists)",
+      "324": "            # a snout, beak or muzzle: rings (distance out, rx, ry, optional rise dz) lofted forward (-y) from `at`,\n            # tipped",
+      "334": "            # a real bird's bill, built from its anatomy (references: goose and swan bills): an upper mandible",
+      "383": "            # eyes on the face: a white, an iris, a pupil and a glint, an upper lid, a brow. `aim` turns the eye out\n            # to the",
+      "384": "            # side (radians; a bird's eye looks sideways), `squash` makes it almond (below 1), `liner` draws a line\n            # along",
+      "470": "            # an arm or leg: points [x, y, z, r] and segments [{to: point index, mat, cuff}] so a sleeve can end at\n            # an elbow",
+      "482": "            # a webbed foot, one piece: a fan from the heel to three toes, the web between them scalloped back, each\n            # toe a",
+      "483": "            # raised ridge ending in a small claw; `turn` points it, `scale` sizes it (1.0 is a goose's, about 17 cm\n            # long)",
+      "583": "            # little (`curl`), and each lying over the one before (`stack`), so a wing tip reads as feathers, never a\n            # fan",
+      "588": "                # just behind its surface (`off` x r, toward `back`), so the wing grows from the arm wherever it is\n                # posed",
+      "652": "            # a strap round the body at height z (an apron's ties, a belt, a sash), kept `out` off the skin, from\n            # angle a0 to",
+      "670": "            # parts that move together (a prop in a hand): built, then parented to one empty placed at `at`, turned\n            # by `rot`",
+      "807": "                    # a feather: a tapered vane along d2, cupped over its shaft, its root tucked in and its tip\n                    # lifted off the skin"
+    }
+  },
+  "char-rig/textures.py": {
+    "source": "7d0078030d634f7b4f8f5dfd5a2ca11120b533d39bb73e3445b1df13c9151724",
+    "output": "1223fe3d87722296e3d00e6d853784f78336dd9c2b8ba37f6b394c5888d1a414",
+    "before": {
+      "1": "# Flow: Prepare tileable surface maps for the character materials.\n# Works with: the character specification and surface library.",
+      "15": "# Directory of this module for resolving adjacent files.",
+      "16": "# Destination for the generated surface maps.",
+      "17": "# Source images supplied to the texture builder.",
+      "24": "# Blend opposite edges for continuous texture tiling.",
+      "31": "# Derive surface normals from the height samples.",
+      "37": "# Produce the requested texture maps from source data."
+    },
+    "replace": {}
+  }
+}

@@ -17,10 +17,9 @@
 //! Works with: lib.rs (admin_* commands), manifest.rs, health.rs, kit/ (the Admin).
 
 use crate::manifest;
-use std::io::{BufRead, BufReader};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -502,7 +501,8 @@ fn free_port() -> Result<u16, String> {
 }
 
 pub struct Running {
-    child: Child,
+    child: crate::step::Step,
+    readers: Vec<std::thread::JoinHandle<()>>,
     pub port: u16,
     setup: Arc<Mutex<Option<String>>>,
 }
@@ -526,8 +526,10 @@ impl Running {
     /// Stops the Admin process and waits for it.
     pub fn stop(&mut self) {
         forget_session();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.child.finish();
+        for reader in self.readers.drain(..) {
+            let _ = reader.join();
+        }
     }
 }
 
@@ -569,16 +571,19 @@ pub fn start(node: &Path, kit: &Path, project: &Path, want_port: Option<u16>) ->
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start the Admin: {e}"))?;
+    let mut readers = Vec::new();
+    let mut child = crate::step::Step::spawn(&mut cmd).map_err(|e| format!("cannot start the Admin: {e}"))?;
     // Both outputs are read to the end on their own threads, so the Admin never stalls on a full pipe. Only the setup
     // code line and the last few error lines are kept.
     let setup = Arc::new(Mutex::new(None));
     let errs: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     if let Some(out) = child.stdout.take() {
         let setup = setup.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(out).lines().map_while(Result::ok) {
-                if let Some(code) = setup_code_in(&line) {
+        readers.push(std::thread::spawn(move || {
+            let _ = crate::step::lines(out, |chunk| {
+                let text = String::from_utf8_lossy(chunk);
+                let line = text.trim_end_matches(['\r', '\n']);
+                if let Some(code) = setup_code_in(line) {
                     if let Ok(mut g) = setup.lock() {
                         *g = Some(code);
                     }
@@ -588,27 +593,33 @@ pub fn start(node: &Path, kit: &Path, project: &Path, want_port: Option<u16>) ->
                         *g = None;
                     }
                 }
-            }
-        });
+                true
+            });
+        }));
     }
     if let Some(err) = child.stderr.take() {
         let errs = errs.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(err).lines().map_while(Result::ok) {
+        readers.push(std::thread::spawn(move || {
+            let _ = crate::step::lines(err, |chunk| {
+                let text = String::from_utf8_lossy(chunk);
+                let line = text.trim_end_matches(['\r', '\n']);
                 if let Ok(mut g) = errs.lock() {
                     g.push(line.chars().take(300).collect());
                     if g.len() > 20 {
                         g.remove(0);
                     }
                 }
-            }
-        });
+                true
+            });
+        }));
     }
     let addr: SocketAddr = ([127, 0, 0, 1], port).into();
     let started = Instant::now();
     loop {
         if let Ok(Some(status)) = child.try_wait() {
-            std::thread::sleep(Duration::from_millis(100));
+            for reader in readers {
+                let _ = reader.join();
+            }
             let last = errs
                 .lock()
                 .ok()
@@ -617,11 +628,18 @@ pub fn start(node: &Path, kit: &Path, project: &Path, want_port: Option<u16>) ->
             return Err(format!("The Admin stopped ({status}). {last}"));
         }
         if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok() {
-            return Ok(Running { child, port, setup });
+            return Ok(Running {
+                child,
+                port,
+                setup,
+                readers,
+            });
         }
         if started.elapsed() > READY_WAIT {
-            let _ = child.kill();
-            let _ = child.wait();
+            child.finish();
+            for reader in readers {
+                let _ = reader.join();
+            }
             return Err(format!(
                 "The Admin did not answer within {} s and was stopped.",
                 READY_WAIT.as_secs()

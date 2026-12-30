@@ -1,21 +1,33 @@
+// Flow: Show the current setup state and submit the selected installation choices.
+// Works with: the local setup service in start.mjs.
 // SHAAG setup's page. Every value from the server is written with textContent, never as markup. Every POST carries
 // the page's own header and JSON.
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Display feedback for the current operation.
   function status(t) { $('status').textContent = t || ''; }
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Setup': '1' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
+  // Create a paragraph of setup instructions.
   function para(text, cls) { return h('p', cls, text); }
+  // Display a literal command or configuration value.
   function code(text) { return h('pre', null, text); }
+  // Build a list of setup choices.
   function list(items, ordered) { var l = h(ordered ? 'ol' : 'ul'); items.forEach(function (t) { l.appendChild(typeof t === 'string' ? h('li', null, t) : (function () { var li = h('li'); li.appendChild(t); return li; }())); }); return l; }
+  // Create a link to a setup resource.
   function link(text, href) { var a = h('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
+  // Create a button for the supplied action.
   function button(text, fn, ghost) { var b = h('button', ghost ? 'ghost' : null, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  // Readable explanations for rejected requests.
   var REASONS = { 'install-first': 'Install the kit first (step 2).', 'not-a-repository': 'The folder is not the top of a git repository: run git init there first.', downgrade: 'The installed kit is newer than this one. Use the newer kit.', 'run-from-the-kit': 'This setup runs from the installed kit, so it cannot reinstall itself: run the setup from the unzipped kit to upgrade.', name: 'Give the project a name.', branch: 'The branch name has characters a branch cannot have.', marker: 'The production marker is an environment variable name in capitals, like APP_PRODUCTION.', site: 'The site address is an http or https address, and the health address a path starting with /.', 'no-pages': 'No pages were found to review.', ai: 'The AI roles were not saved:' };
+  // Handle the next step after a response.
   function after(j) { if (!j.ok) { status((REASONS[j.reason] || 'That did not work: ' + (j.reason || j.status)) + (j.detail ? ' ' + j.detail : '')); return; } status(''); load(); }
 
   // What each step asks, in plain words. `s` is the step as the server read it from the repository.
@@ -108,6 +120,7 @@
         });
         f.appendChild(fs);
       });
+      // Apply the selected option to the setup.
       function pick(label, nameAttr, value, blank) {
         var l = h('label', null, label); var sel = h('select'); sel.name = nameAttr;
         [[ '', blank ]].concat(a.providers.map(function (n) { return [n, NAMES[n] || n]; })).forEach(function (o) { var op = h('option', null, o[1]); op.value = o[0]; op.selected = (value || '') === o[0]; sel.appendChild(op); });
@@ -155,6 +168,7 @@
     },
   };
 
+  // Render the current setup step and its controls.
   function draw(j) {
     $('target').textContent = j.target;
     var ol = $('steps'); ol.replaceChildren();
@@ -179,6 +193,7 @@
     }
   }
 
+  // Fetch initial settings for the setup page.
   function load() {
     return fetch('/api/steps', { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }).then(function (j) {
       if (j.status === 401) { $('locked').hidden = false; $('walk').hidden = true; return; }
@@ -187,6 +202,7 @@
     }).catch(function () { status('The setup stopped. Run it again in the terminal.'); });
   }
 
+  // Open the requested setup view or resource.
   function open(codeText) { return post('/api/open', { code: codeText }).then(function (j) { if (!j.ok) { status(j.reason === 'stopped' ? 'Too many wrong codes: the setup stopped. Run it again for a new code.' : 'That code is not the one the terminal printed.'); $('locked').hidden = false; return; } status(''); load(); }); }
 
   $('open-form').addEventListener('submit', function (ev) { ev.preventDefault(); open(ev.target.code.value.trim()); });

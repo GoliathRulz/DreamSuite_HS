@@ -1,3 +1,5 @@
+// Flow: Collect saved layout and headset results for the device review page.
+// Works with: the administrative dashboard and project state.
 // harness/admin/devices.mjs - DEVICE REVIEW: the pictures and findings of the last device size walk (harness/adaptive/,
 // the check:devices suite the setup page adds for a project with pages), and of the VR checks' headset stand-ins when
 // the project keeps their pictures, read by the Admin (/devices.html). The walk writes adaptive-report/results.json and
@@ -7,18 +9,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Location of the adaptive test report.
 export const REPORT = 'adaptive-report';
+// Location of the headset test results.
 export const VR = 'vr-report';
+// Size ceiling for results read into memory.
 const MAX_RESULTS = 8 * 1024 * 1024;
+// Byte limit for a single screenshot.
 const MAX_SHOT = 12 * 1024 * 1024;
+// Maximum rows returned to the device view.
 const MAX_ROWS = 400;
+// Maximum headset entries included in a review.
 const MAX_VR = 200;
+// Text length limit for displayed findings.
 const MAX_TEXT = 300;
+// Accepted adaptive screenshot filenames.
 const SHOT = /^shots\/[A-Za-z0-9._-]{1,160}\.png$/;
+// Accepted headset screenshot filenames.
 const VR_SHOT = /^[A-Za-z0-9._-]{1,160}\.png$/;
 
 const clip = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
 
+// Read the saved results for the selected devices.
 function readResults(root) {
   const f = path.join(root, REPORT, 'results.json');
   try {
@@ -54,6 +66,7 @@ export function devicesView(root) {
   return out;
 }
 
+// Collect available screenshots from headset checks.
 function vrShots(root) {
   try { return fs.readdirSync(path.join(root, VR)).filter((n) => VR_SHOT.test(n)).sort().slice(0, MAX_VR); } catch (err) { return []; }
 }

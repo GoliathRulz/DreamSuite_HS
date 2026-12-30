@@ -1,28 +1,42 @@
+// Flow: Load account and invitation data and submit authorized staff actions.
+// Works with: the administrative dashboard and project state.
 // The Accounts, Invite codes, Access requests, Contact, Help desk and Feedback pages: one script, the page's body names
 // its tile. Every value from the server is written with textContent, never as markup (LESSONS.md S-9); what people
 // send from your site is shown as text only. A change that needs a fresh code asks for one from your authenticator.
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Append the supplied elements to their parent.
   function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  // Display feedback for the current operation.
   function status(t) { $('status').textContent = t || ''; $('status').hidden = !t; }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : 'never'; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); }); }
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); });
   }
   var REASONS = { code: 'That authenticator code did not work: wait for the next one and try again.', name: 'Use lower case letters, digits, dots and dashes, starting with a letter (2 to 31).', 'name-taken': 'That name is taken.', role: 'Pick a role.', label: 'Give it a label.', uses: 'Uses: 1 to 1000.', days: 'Days: 1 to 365.', status: 'That state cannot be set here.', nothing: 'Nothing to save.', 'decided-already': 'Already approved.', throttled: 'Too many tries: wait 15 minutes.', 'not-allowed': 'Your role cannot do that.' };
+  // Translate a rejection into a readable explanation.
   function why(j) { return REASONS[j.reason] || 'Not saved: ' + (j.reason || j.http); }
+  // Read the confirmation code for this action.
   function code(what) { var c = window.prompt('A code from your authenticator, to ' + what); return c ? c.trim() : null; }
+  // Create an input for an account field.
   function input(label, name, attrs) { var l = h('label', null, label + ' '); var i = h('input'); i.name = name; Object.keys(attrs || {}).forEach(function (k) { i.setAttribute(k, attrs[k]); }); return add(l, i); }
+  // Create a choice of permitted account values.
   function select(label, name, options) { var l = h('label', null, label + ' '); var s = h('select'); s.name = name; options.forEach(function (o) { var x = h('option', null, o[1]); x.value = o[0]; s.appendChild(x); }); return add(l, s); }
+  // Display the issued secret above the current form.
   function shown(box, text) { var p = h('p', 'mono secret', text); box.insertBefore(p, box.firstChild); }
   var tile = document.body.getAttribute('data-tile');
   var body = $('body');
 
   // ---- Accounts -----------------------------------------------------------------------------------------------------
+  // Render accounts and their permitted management actions.
   function accounts(v) {
     $('light').textContent = v.accounts.filter(function (a) { return a.state === 'active'; }).length + ' active';
     var make = add(h('form', 'card'), h('h2', null, 'Add a member'), add(h('div', 'row'), input('Name', 'name', { required: '', maxlength: '31', pattern: '[a-z][a-z0-9._-]{1,30}', placeholder: 'for example sam' }), select('Role', 'role', v.roles.map(function (r) { return [r, r]; })), h('button', null, 'Make the account')));
@@ -39,6 +53,7 @@
     add(t, add(h('tr'), h('th', null, 'Name'), h('th', null, 'Role'), h('th', null, 'State'), h('th', null, 'Last sign-in'), h('th', null, '')));
     v.accounts.forEach(function (a) {
       var td = h('td');
+      // Build the button for an account management operation.
       function act(label, action, extra) {
         var b = h('button', 'ghost small', label); b.type = 'button';
         b.addEventListener('click', function () {
@@ -62,7 +77,9 @@
       h('p', 'small muted', 'Reset: a lost password or authenticator; it ends their sessions and gives a new join code. Five wrong sign-ins lock an account for 15 minutes.')));
   }
 
-  // ---- Invite codes ---------------------------------------------------------------------------------------------------
+  // ---- Invite codes
+  // ---------------------------------------------------------------------------------------------------
+  // Show invitation codes and their remaining uses.
   function codes(v) {
     $('light').textContent = v.codes.filter(function (c) { return c.state === 'live'; }).length + ' live';
     var make = add(h('form', 'card'), h('h2', null, 'Make a code'), add(h('div', 'row'), input('What it is for', 'label', { required: '', maxlength: '80', placeholder: 'for example the spring testers' }), input('Uses', 'uses', { type: 'number', min: '1', max: '1000', value: '1' }), input('Days', 'days', { type: 'number', min: '1', max: '365', value: '30' }), h('button', null, 'Make the code')));
@@ -97,9 +114,11 @@
     add(body, keys);
   }
 
-  // ---- The four inboxes -----------------------------------------------------------------------------------------------
+  // ---- The four inboxes
+  // -----------------------------------------------------------------------------------------------
   var LABEL = { name: 'Name', contact: 'How to reach them', about: 'About', subject: 'Subject', message: 'Message', page: 'Page', build: 'Build', rating: 'Rating (1 to 5)' };
   var filter = null;
+  // Render the outstanding requests for staff review.
   function inbox(v) {
     var open = Object.keys(v.counts).filter(function (s) { return s === v.statuses[0]; }).reduce(function (n, s) { return n + v.counts[s]; }, 0);
     $('light').textContent = open + ' ' + v.statuses[0];
@@ -119,6 +138,7 @@
     items.forEach(function (x) { add(body, item(v, x)); });
     add(body, h('p', 'small muted', 'An item closed ' + v.keepDays + ' days ago is deleted with anything it holds. Say so on your privacy page.'));
   }
+  // Build a row for an individual request.
   function item(v, x) {
     var c = h('article', 'item' + (x.status === v.statuses[0] ? ' t2' : ''));
     add(c, add(h('div', 'meta'), h('span', 'pill', x.status), h('span', null, when(x.at)), x.forgotten ? h('span', 'pill', 'forgotten') : null));
@@ -157,8 +177,11 @@
     return c;
   }
 
+  // Service routes for each staff management view.
   var API = { accounts: '/api/admin/accounts', codes: '/api/admin/codes', access: '/api/admin/inbox/access', contact: '/api/admin/inbox/contact', helpdesk: '/api/admin/inbox/helpdesk', feedback: '/api/admin/inbox/feedback' };
+  // Renderers for account and invitation records.
   var DRAW = { accounts: accounts, codes: codes };
+  // Refresh the account and invitation lists.
   function load(after) {
     get(API[tile]).then(function (v) {
       if (v.http === 401) { status(''); $('signin').hidden = false; return; }

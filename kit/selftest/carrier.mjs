@@ -1,3 +1,5 @@
+// Flow: Exercise carrier behavior with controlled cases and report each assertion.
+// Works with: ../bin/carrier.mjs, ../console/value.mjs, ../bin/config.mjs.
 // harness/selftest/carrier.mjs - carriers (LESSONS.md P-43) and the five measures (P-44): names in order, the batch
 // rules on made-up pull requests, a real plan and verify on a scratch git repository, and each measure's ok, watch and
 // act on a made-up book.

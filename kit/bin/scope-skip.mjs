@@ -1,7 +1,10 @@
+// Flow: Match changed files to feature boundaries and decide which checks apply.
+// Works with: the harness runner and its project configuration.
 // bin/scope-skip.mjs - A FEATURE'S SUITES RUN ONLY WHEN THE CHANGE TOUCHES WHAT LAUNCHES THAT FEATURE (rule P-37).
 //
 // Some suites test one feature through a heavy, slow or fragile path (a headset in a browser, a device lab, a GPU) and
-// read a lot of shared code on the way, so a change anywhere in that shared code picks them although the feature did not
+// read a lot of shared code on the way, so a change anywhere in that shared code picks them although the feature did
+// not
 // move. The owner may name such a feature's suites and what launches it (a scope); then a change that touches nothing
 // in the scope does not run them. Pure functions; the project wires them into its precheck and its gate.
 //
@@ -10,7 +13,7 @@
 //   pathWords, when it matches a files entry (a leading "*/" matches any folder), or when its text before or after the
 //   change holds a token (so adding or removing the code that launches the feature both count). The scope file itself
 //   and a changed script line of a scoped suite count too. "notes": ["docs/changes/", ...] names folders (or files) of
-//   notes, handoffs and lessons: a note launches nothing, so its NAME never counts (a handoff file named for a VR fix is
+// notes, handoffs and lessons: a note launches nothing, so its NAME never counts (a handoff file named for a VR fix is
 //   not the VR fix), though a listed launch file there still does (kit lesson P-38).
 //
 // What it never does: skip a suite that is not in the scope; skip when the change list is unknown; skip a suite whose
@@ -47,7 +50,8 @@ export function scopeTouched(changed, scope, { text = () => null, scopeFile = nu
     if (w) return f + ' (its path names "' + w + '")';
     if (files.some((p) => globOk(p, f))) return f + ' (a file that launches it)';
   }
-  // tokenIn: the file endings the tokens are read in (code that can launch it); none listed reads every file. A document
+  // tokenIn: the file endings the tokens are read in (code that can launch it); none listed reads every file. A
+  // document
   // that names the launch call launches nothing.
   const tokenIn = scope.tokenIn || null;
   if (tokens.length) {

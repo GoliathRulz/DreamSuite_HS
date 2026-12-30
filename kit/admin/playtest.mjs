@@ -1,3 +1,5 @@
+// Flow: Find saved game sessions and present their measurements and screenshots.
+// Works with: the administrative dashboard and project state.
 // harness/admin/playtest.mjs - PLAY TESTS: the play tester's runs (harness/playtest/, `npm run playtest`), read by the
 // Admin (/playtest.html) and by anything else that shows them. The play tester writes playtest-report/latest.json (the
 // run playing now, or the last one) and playtest-report/<game>/runs/<run id>/ (report.json once a run ends, live.json
@@ -6,14 +8,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Report directory searched for recorded games.
 export const HOME = 'playtest-report';
+// Pattern for valid game directory names.
 const GAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Pattern for identifying saved run folders.
 const RUN = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
+// Filename pattern for captured game screens.
 const SHOT = /^[0-9]{2}-[a-z0-9-]{1,40}\.jpg$/;
+// Size ceiling for reading playtest reports.
 const MAX_JSON = 4 * 1024 * 1024;
+// Maximum bytes served for one captured image.
 const MAX_SHOT = 8 * 1024 * 1024;
+// Limit on recent runs returned for review.
 const MAX_RUNS = 60;
+// Character budget for displayed report excerpts.
 const MAX_TEXT = 300;
+// Sample limit for charting playtest measurements.
 const MAX_POINTS = 1200;
 const clip = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -27,6 +38,7 @@ function inside(root, f) {
   } catch (err) { return false; }
 }
 
+// Read a saved playtest result as structured data.
 function readJson(root, f) {
   try {
     if (!inside(root, f)) return null;
@@ -36,6 +48,7 @@ function readJson(root, f) {
   } catch (err) { return null; }
 }
 
+// Collect the available runs for a game.
 function runsOf(root, game) {
   try { return fs.readdirSync(path.join(root, HOME, game, 'runs')).filter((n) => RUN.test(n)).sort().reverse(); } catch (err) { return []; }
 }
@@ -51,6 +64,7 @@ function seriesOf(s) {
   });
 }
 
+// Reduce a run to its report fields.
 function summary(root, game, runId) {
   const dir = path.join(root, HOME, game, 'runs', runId);
   const r = readJson(root, path.join(dir, 'report.json'));
@@ -80,7 +94,8 @@ export function playtestView(root) {
   return { found: runs.length > 0, runs, latest, installed: fs.existsSync(path.join(root, 'harness', 'playtest', 'play.mjs')) };
 }
 
-/** One run in full: its summary (moves is the count), its numbers over time, findings, moveList (each move's record) and
+/** One run in full: its summary (moves is the count), its numbers over time, findings, moveList (each move's record)
+ * and
  * how many pictures. */
 export function playtestRun(root, game, runId) {
   if (!GAME.test(String(game)) || !RUN.test(String(runId))) return null;
@@ -105,6 +120,7 @@ export function playtestRun(root, game, runId) {
   return out;
 }
 
+// List the screenshots attached to a run.
 function shotsOf(root, game, runId) {
   try { return fs.readdirSync(path.join(root, HOME, game, 'runs', runId, 'shots')).filter((n) => SHOT.test(n)).sort().slice(0, 40); } catch (err) { return []; }
 }

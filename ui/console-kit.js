@@ -9,6 +9,8 @@
 // ui/app.js (go, VIEWS), ui/app-comms.css (.cv).
 (function () {
   'use strict';
+  // Reuse one live query so redraws follow the system preference without allocating another query.
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   const SECTIONS = ['runs', 'line', 'suites', 'speed', 'team', 'chan', 'reactor', 'a3d', 'vr'];
   const PER = 20;
@@ -465,7 +467,7 @@
             label: b.short || b.label,
             parts: b.parts.map((p) => ({ v: p.v, color: p.color })),
           })),
-          reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          reduced: motionQuery.matches,
         });
       } catch (e) {
         b3.disabled = true;

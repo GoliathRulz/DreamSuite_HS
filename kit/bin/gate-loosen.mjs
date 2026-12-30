@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Inspect changes to required checks and identify reduced coverage.
+// Works with: the harness runner and its project configuration.
 // harness/bin/gate-loosen.mjs - A CHANGE THAT LOOSENS A GATE IS NAMED BEFORE ITS LABEL (rule P-29).
 //
 // The one who wants green is the one who wrote the change, so a raised time limit, a skipped test, a new exemption or a
@@ -11,7 +13,8 @@
 // It is a tripwire, not a lock: the author can type that line, so the owner's own label, given after reading it, stays
 // the control. What it buys is that no loosening reaches that moment unnamed. It reads git only and changes nothing.
 //
-//   node harness/bin/gate-loosen.mjs [--base <ref>] [--gate-paths <prefix>,<prefix>]   exit 0: nothing loosened, or each one is OK'd; 1: one is not
+// node harness/bin/gate-loosen.mjs [--base <ref>] [--gate-paths <prefix>,<prefix>]   exit 0: nothing loosened, or
+// each one is OK'd; 1: one is not
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

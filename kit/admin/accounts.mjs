@@ -1,3 +1,5 @@
+// Flow: Enroll staff with a code, validate sign-in attempts and manage active sessions.
+// Works with: ../console/auth.mjs, ../console/book.mjs, ./store.mjs.
 // harness/admin/accounts.mjs - THE ACCOUNTS TILE's book: the staff who sign in to the Admin beside the owner, each with
 // a role (admin, staff or viewer, harness/admin/roles.mjs), a password and an authenticator. App users are not here:
 // this kit's first Admin has staff accounts only.
@@ -9,7 +11,8 @@
 // account, which ends its sessions and gives a new join code.
 //
 // THE LOCKS: passwords are scrypt hashes, codes are good once, sessions are random cookies (hs_staff: HttpOnly,
-// SameSite=Strict, Secure on https) kept as their SHA-256 for SESSION_HOURS, at most MAX_SESSIONS an account. LOCK_AFTER
+// SameSite=Strict, Secure on https) kept as their SHA-256 for SESSION_HOURS, at most MAX_SESSIONS an account.
+// LOCK_AFTER
 // wrong sign-ins lock the account for LOCK_MINUTES (the Admin also throttles each address). A disabled account signs in
 // to nothing and its sessions end at once. Every change is the owner's, takes a fresh code and lands in the audit log.
 //
@@ -20,19 +23,30 @@ import * as A from '../console/auth.mjs';
 import { text } from '../console/book.mjs';
 import { createStore } from './store.mjs';
 
+// Roles allowed when provisioning staff accounts.
 export const STAFF_ROLES = ['admin', 'staff', 'viewer'];
+// Account name pattern checked before registration.
 export const NAME_SHAPE = /^[a-z][a-z0-9._-]{1,30}$/;
+// Account ceiling to bound the staff directory.
 export const MAX_ACCOUNTS = 50;
+// Lifetime in hours of a pending invitation.
 export const JOIN_HOURS = 24;
+// Hours before an authenticated session expires.
 export const SESSION_HOURS = 12;
+// Upper bound on retained login sessions.
 export const MAX_SESSIONS = 5;
+// Failed attempts that trigger a temporary lock.
 export const LOCK_AFTER = 5;
+// Minutes before a locked account can retry.
 export const LOCK_MINUTES = 15;
+// Time allowed to finish pending authentication.
 const PENDING_MS = 10 * 60 * 1000;
+// Names unavailable for ordinary staff accounts.
 const RESERVED = ['owner', 'line', 'admin', 'root', 'system'];
 /** A real hash to check a wrong name against, so a wrong name takes as long as a wrong password. */
 const DUMMY = A.hashPassword(crypto.randomBytes(16).toString('hex'));
 
+// Build the staff account and session service.
 export function createAccounts(opts) {
   const o = opts || {};
   if (!o.dir) throw new Error('the Accounts tile needs the Admin\'s folder (dir)');
@@ -49,6 +63,7 @@ export function createAccounts(opts) {
   const view = (a) => ({ id: a.id, name: a.name, role: a.role, at: a.at, joinedAt: a.joinedAt || null, lastAt: a.lastAt || null, disabledAt: a.disabledAt || null,
     state: a.disabledAt ? 'disabled' : !a.pw ? (a.join && a.join.exp > now() ? 'waiting to join' : 'join code expired') : a.lockedUntil && a.lockedUntil > now() ? 'locked' : 'active',
     lockedUntil: a.lockedUntil && a.lockedUntil > now() ? new Date(a.lockedUntil).toISOString() : null, sessions: (a.sessions || []).filter((s) => s.exp > now()).length });
+  // Issue a fresh enrollment code for the account.
   function joinCode(a) {
     const code = A.newSetupCode();
     a.join = { hash: A.sha256(code), exp: now() + JOIN_HOURS * 3600000 };
@@ -89,7 +104,8 @@ export function createAccounts(opts) {
     pending.delete(a.id);
     return { ok: true, account: view(find(a.id)) };
   }
-  /** A sign-in: { ok, token, account } or { ok: false, reason }. The password is always hashed, so a wrong name is as slow. */
+  /** A sign-in: { ok, token, account } or { ok: false, reason }. The password is always hashed, so a wrong name is
+   * as slow. */
   async function signin(name, password, code) {
     const a = all().find((x) => x.name === String(name || '').trim().toLowerCase()) || null;
     const pwOk = A.checkPassword(String(password || ''), a && a.pw ? a.pw : DUMMY);
@@ -114,6 +130,7 @@ export function createAccounts(opts) {
     const h = A.sha256(token);
     return all().find((a) => !a.disabledAt && a.pw && (a.sessions || []).some((s) => s.exp > now() && A.sameHash(s.h, h))) || null;
   }
+  // End the session associated with this token.
   async function signout(token) {
     const a = sessionOf(token);
     if (!a) return;

@@ -1,3 +1,5 @@
+// Flow: Exercise scope skip behavior with controlled cases and report each assertion.
+// Works with: ../bin/scope-skip.mjs.
 // harness/selftest/scope-skip.mjs - P-37: a feature's suites run only when the change touches what launches it. Pure:
 // no git, no files. Proves what it skips and, above all, what it never skips.
 import { pathWords, scopeTouched, splitByScope } from '../bin/scope-skip.mjs';
@@ -6,6 +8,7 @@ const scope = { suites: ['check:a-vr', 'check:b-vr'], pathWords: ['vr', 'xr'], f
 const texts = { 'head:js/main.js': 'if (navigator.xr) start();', 'base:js/old.js': 'navigator.xr.requestSession()', 'head:js/old.js': 'nothing' };
 const text = (rev, f) => texts[rev + ':' + f] ?? null;
 
+// Exercise scope skip behavior against controlled fixture data.
 export function scopeSkipSelftest(check) {
   check('scope: path words split at / _ . -', pathWords('js/village-vr.js').join(' ') === 'js village vr js');
   check('scope: a change to shared code only touches nothing', scopeTouched(['js/cards.js', 'index.html'], scope, { text }) === null);

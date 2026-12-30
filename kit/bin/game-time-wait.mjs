@@ -1,9 +1,12 @@
+// Flow: Accumulate game time between frames and stop at a completion or safety limit.
+// Works with: the harness runner and its project configuration.
 // harness/bin/game-time-wait.mjs - A CHECK OF A LIVE GAME WAITS IN THE GAME'S OWN TIME, NOT THE WALL'S (rule T-1).
 //
 // A game steps its world by the time between drawn frames, and an engine caps each step (Phaser at 200 ms a frame by
 // default), so a loaded machine that draws 1 frame a second runs the game at a fifth of its speed or less. A check that
 // waits a set number of wall seconds for "three waves" or "the dive is over" passes on a quiet machine and fails under
-// load: one project paid for it in three suites and four fixes (a wave budget that saw 1 of 4 waves, a battle report read before the
+// load: one project paid for it in three suites and four fixes (a wave budget that saw 1 of 4 waves, a battle report
+// read before the
 // battle ended, a fixed 900 ms wait for a 0.7 s animation). So the budget is the game's own time, the wall clock only
 // caps it (a run that cannot finish at all still ends), and a game whose time stands still is a failure that says so.
 //
@@ -19,6 +22,7 @@
 // name the last error. Ends: 'done' (until() said so), 'budget' (the game's time ran out), 'wall' (the cap ran out),
 // 'stall' (the game's time stood still for stallMs). Only 'done' is a pass when the check waits for a state.
 
+// Recognized endings of a game clock wait.
 export const ENDS = ['done', 'budget', 'wall', 'stall'];
 
 /** A page script that keeps a game clock from drawn frames, each step capped like an engine's (stepCapMs, default
@@ -28,6 +32,7 @@ export function pageClock(stepCapMs = 200) {
   return `(function () {
   if (window.__harnessGameClock) return 'already running';
   var c = window.__harnessGameClock = { gameMs: 0, frame: 0 }, last = null;
+  // Advance the wait by one game clock interval.
   function tick(t) { if (last !== null) c.gameMs += Math.min(${cap}, Math.max(0, t - last)); last = t; c.frame++; requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
   return 'running';

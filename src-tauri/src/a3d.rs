@@ -216,6 +216,74 @@ pub struct Answer {
     pub no_store: bool,
 }
 
+/// Read only the companion's fixed Bin index. Missing means no models have been binned.
+fn desktop_bin(root: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
+    use std::io::Read;
+    let file = root.join("bin.json");
+    let info = match file.symlink_metadata() {
+        Ok(info) => info,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Default::default()),
+        Err(_) => return None,
+    };
+    if !info.is_file() || info.is_symlink() || info.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    #[cfg(windows)]
+    if std::os::windows::fs::MetadataExt::file_attributes(&info) & 0x400 != 0 {
+        return None;
+    }
+    let real = file.canonicalize().ok()?;
+    if real.parent()? != root.canonicalize().ok()? {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(real)
+        .ok()?
+        .take(8 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Hide companion Bin entries and their model files. Mission windows use the ordinary route.
+pub fn desktop_route(studio: &Path, project: Option<&Path>, method: &str, p: &str) -> Answer {
+    let Some(root) = project else {
+        return route(studio, None, method, p);
+    };
+    let model = p.strip_prefix("/assets/models/");
+    if (method != "GET" && method != "HEAD") || (p != "/amazing3d/library.json" && model.is_none()) {
+        return route(studio, project, method, p);
+    }
+    let Some(bin) = desktop_bin(root) else {
+        return route(studio, None, method, p);
+    };
+    if let Some(path) = model {
+        let id = path.split('/').next().unwrap_or_default().to_ascii_lowercase();
+        if bin.contains_key(&id) {
+            return route(studio, None, method, p);
+        }
+    }
+    let mut answer = route(studio, project, method, p);
+    if model.is_none() && !bin.is_empty() {
+        let Ok(mut lib) = serde_json::from_slice::<serde_json::Value>(&answer.body) else {
+            return route(studio, None, method, p);
+        };
+        let Some(items) = lib["items"].as_array_mut() else {
+            return route(studio, None, method, p);
+        };
+        items.retain(|item| {
+            item["id"]
+                .as_str()
+                .is_some_and(|id| !bin.contains_key(&id.to_ascii_lowercase()))
+        });
+        answer.body = serde_json::to_vec(&lib).unwrap_or_else(|_| EMPTY_LIBRARY.as_bytes().to_vec());
+    }
+    answer
+}
+
 /// Answers one studio request (the kit's studioRoute, read only, no sign-in: the window is the user's own).
 pub fn route(studio: &Path, project: Option<&Path>, method: &str, p: &str) -> Answer {
     let nope = |status: u16, word: &str| Answer {
@@ -284,6 +352,37 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// Recheck companion state on every read without applying it to Mission data.
+    #[test]
+    fn companion_bin_hides_models_until_restored() {
+        let root = temp("bin");
+        let views = root.join("assets/models");
+        fs::create_dir_all(views.join("ship")).unwrap();
+        fs::write(views.join("ship/ship.glb"), b"fixture").unwrap();
+        fs::write(
+            views.join("library.json"),
+            br#"{"items":[{"id":"ship"},{"id":"boat"}]}"#,
+        )
+        .unwrap();
+        let index = root.join("bin.json");
+        let url = "/assets/models/ship/ship.glb";
+        let library = "/amazing3d/library.json";
+        let get = |p| desktop_route(&root, Some(&root), "GET", p);
+        assert_eq!(get(url).status, 200);
+        fs::write(&index, br#"{"ship":{"at":1}}"#).unwrap();
+        assert_eq!(get(url).status, 404);
+        assert_eq!(get("/assets/models/SHIP/ship.glb").status, 404);
+        assert_eq!(desktop_route(&root, Some(&root), "HEAD", url).status, 404);
+        assert_eq!(route(&root, Some(&root), "GET", url).status, 200);
+        assert_eq!(get(library).body, br#"{"items":[{"id":"boat"}]}"#);
+        fs::write(&index, b"{").unwrap();
+        assert_eq!(get(url).status, 404);
+        assert_eq!(get(library).body, EMPTY_LIBRARY.as_bytes());
+        fs::write(&index, b"{}").unwrap();
+        assert_eq!(get(url).status, 200);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

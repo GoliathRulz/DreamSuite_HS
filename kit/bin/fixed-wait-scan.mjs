@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Find unconditional sleeps following changes to page state or viewport size.
+// Works with: the harness runner and its project configuration.
 // harness/bin/fixed-wait-scan.mjs - NO FIXED SLEEP AFTER A RESIZE, A NAVIGATION OR AN ANIMATION (rule T-1).
 //
 // After a page is resized or sent somewhere new, the thing a check reads next (the layout as drawn, the new page's
@@ -17,11 +19,17 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+// Scanner path excluded from its own pattern search.
 export const SELF = /(^|\/)bin\/fixed-wait-scan\.mjs$/;
+// Source files eligible for timing checks.
 const CODE = /\.(m?[jt]sx?|cjs|py)$/i;
+// Operations that change navigation or viewport dimensions.
 export const MOVE = /setDeviceMetricsOverride|setViewportSize|\bsetViewport\s*\(|Page\.navigate|\.goto\s*\(|\.reload\s*\(|Emulation\.setVisibleSize/;
+// Patterns identifying fixed duration waits.
 export const SLEEP = /\bsleep\s*\(\s*\d|\bwaitForTimeout\s*\(|\bdelay\s*\(\s*\d|new Promise\s*\(\s*\(?\s*\w+\s*\)?\s*=>\s*setTimeout\s*\(\s*\w+\s*,\s*\d|time\.sleep\s*\(/;
+// Signals of an animation in progress.
 export const ANIM = /\.animate\s*\(|\btweens?\.add\s*\(|\bclipAction\s*\(|\bplayAnim\w*\s*\(|\banimat(e|es|ed|ing|ion|ions)\b|\btweens?\b|\btransitionend\b/i;
+// Nearby lines inspected for an unconditional wait.
 export const WINDOW = 3;
 
 /** The diff (unified, with context) as files, each a list of hunks, each its new-side lines as { text, added }. */
@@ -62,6 +70,7 @@ export function findWaits(files) {
   return found;
 }
 
+// Describe the timing issues identified by the scanner.
 export function words(found) {
   if (!found.length) return 'No fixed sleep is added after a resize, a navigation or an animation.';
   const out = [`${found.length} fixed sleep(s) added after a resize, a navigation or an animation (rule T-1): wait for the state the check reads next instead, with a deadline, and fail naming what never became true; for an animation or a game, wait in the game's own time (game-time-wait.mjs).`];

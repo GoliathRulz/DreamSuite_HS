@@ -1,3 +1,5 @@
+// Flow: Use recent failures to prioritize the order of suite execution.
+// Works with: the harness runner and its project configuration.
 // harness/bin/red-first.mjs - THE LIKELY REDS RUN FIRST (rule P-27).
 //
 // The suite loop runs every suite and fails the job only at the end, in the config's order, so a suite that went red
@@ -10,9 +12,11 @@
 //
 // Pure functions here; bin/proven-gate.mjs calls them in `select`, `record` and `order`.
 
+// Age limit for prioritizing earlier failures.
 export const RED_DAYS = 7;
 
-/** Every red of the last RED_DAYS days: { suite: [iso, ...] }, newest first, from records (newest first) and their suites. */
+/** Every red of the last RED_DAYS days: { suite: [iso, ...] }, newest first, from records (newest first) and their
+ * suites. */
 export function redHistory(proofs, now = Date.now(), days = RED_DAYS) {
   const since = now - days * 864e5;
   const out = new Map();

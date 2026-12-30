@@ -1,3 +1,5 @@
+// Flow: Index the project lessons and rank matches for a question.
+// Works with: the harness runner and its project configuration.
 // harness/bin/harness-ask.mjs - ASK THE HARNESS: which lesson or rule covers this? (rule W-20)
 //
 // Why: an agent is told to read its rules before it builds. A project's lessons file and its CI doc grow past what any
@@ -12,7 +14,7 @@
 //
 //   node harness/bin/harness-ask.mjs "what must happen before a label"     the best 5 answers
 //   node harness/bin/harness-ask.mjs --limit 8 --json "flaky suite"        more answers, as JSON
-//   node harness/bin/harness-ask.mjs --config docs/harness-ask.json ...    another source list (default harness.ask.json)
+// node harness/bin/harness-ask.mjs --config docs/harness-ask.json ...    another source list (default harness.ask.json)
 //
 // The source list (JSON): { "sources": [{ "path": "docs/LESSONS.md", "kind": "lessons" }, { "path": "docs/new/",
 // "kind": "lessons" }, { "path": "docs/CI.md", "kind": "sections" }], "synonyms": { "pr": ["pull request"] } }.
@@ -27,6 +29,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 /**
@@ -46,7 +49,9 @@ export function engine(file = process.env.AVALON_ENGINE || path.join(HERE, '..',
   throw new Error('the Avalon engine at ' + at + ' gave no build(): is it the Avalon kit\'s avalon.js?');
 }
 
+// Pattern identifying a lesson and its rule number.
 const LESSON = /^- \*\*([A-Z][A-Z0-9]*-\d+)\.\s*(.*?)\*\*\s*(.*)$/;
+// Section headings used to organize searchable content.
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const plain = (s) => String(s).replace(/`([^`]*)`/g, '$1').replace(/\*\*|__/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 
@@ -64,7 +69,8 @@ export function lessonsOf(text, file) {
   return out;
 }
 
-/** The sections of a Markdown text: [{ id, title, text, line }], the id being file#heading. Code blocks are kept out. */
+/** The sections of a Markdown text: [{ id, title, text, line }], the id being file#heading. Code blocks are kept
+ * out. */
 export function sectionsOf(text, file) {
   const out = [];
   let cur = null, fence = false;

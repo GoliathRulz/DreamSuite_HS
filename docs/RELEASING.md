@@ -58,7 +58,13 @@ npm run node:fetch
 The last line puts the pinned Node in `src-tauri/binaries/`; without it every Rust check stops at
 `resource path binaries... doesn't exist`. On Windows run it in PowerShell, not Git Bash, whose `tar` cannot unpack it.
 `kit/` is already in the repository, so `npm run kit:sync` is only for taking a newer kit. The second
-line is needed by `npm test` too: the license check reads the web Admin's packages.
+line is needed by `npm test` too. The license check reads the web Admin's packages.
+
+DreamSuite applies source comments from `tools/kit-notes/` during sync. File and line references identify the
+original upstream bytes. The source and output hashes bind each edit to its reviewed version. The sync stops
+before replacing the kit if those hashes or target paths change. For a new upstream version, compare the
+affected files with their documented copies, revise the notes and review both digests before syncing again.
+Keep the separately pinned Amazing3D tree unchanged. Run the first-install check and harness self-tests after sync.
 
 `npm test` holds every rule (versions, Prettier, ESLint, rustfmt, clippy, web Admin pages and walks, phone fit, the
 packs, code docs, every screen with axe, Samantha, lessons, Help shape, wizard, update, connect, setup, `cargo test`).
@@ -186,9 +192,9 @@ peaks only. Summed resident bytes count shared pages more than once. Use physica
 for scheduling. Record the before and after observations separately. Confirm an interrupted append,
 an unchanged read, retry after a lost response and an out-of-order screen refresh in the same run.
 
-## Windows 2.0.8 publisher notice
+## Windows 2.0.9 publisher notice
 
-While Microsoft setup is pending, the named 2.0.8 release alone can use the explicit pending_208 input on main.
+While Microsoft setup is pending, the named 2.0.9 release alone can use the explicit pending_209 input on main.
 The protected publisher review, Tower evidence, clean install, Ed25519 and ML-DSA-65 signatures still apply.
 Windows may show Unknown publisher. Keep SmartScreen enabled and follow local policy. Verify the file hash against
 the public validation page. A configured provider, a different version or a signing failure cannot select this path.
@@ -196,6 +202,8 @@ the public validation page. A configured provider, a different version or a sign
 ### Amazing3D parity
 
 Run `node tools/check-amazing3d.mjs` before packaging and immediately before posting Mac downloads.
-Track the newest stable rules tag (v) and separate desktop tag (app-v) with their commits. Update the
+For DreamSuite 2.0.9 the initial rules stay at Amazing3D 1.17.16. Check its exact tag, commit and file hashes.
+Later packs can be applied after installation. A later tag alone does not change this release.
+For other releases, track the newest stable rules tag (v) and separate desktop tag (app-v) with their commits. Update the
 lock, use kit:sync with the pinned sources and retest the viewer and crew workflow. Desktop is a separate
 optional install. Its version is recorded for compatibility, never used to label the bundled rules.

@@ -537,31 +537,6 @@ fn crew_env(c: &mut Command) {
     c.env("GIT_TERMINAL_PROMPT", "0");
 }
 
-/// Stops a program and everything it started (an npm .cmd shim starts node, which starts the agent).
-pub(crate) fn stop_tree(child: &mut std::process::Child) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let _ = Command::new("taskkill")
-            .args(["/PID", &child.id().to_string(), "/T", "/F"])
-            .creation_flags(0x0800_0000)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-    #[cfg(unix)]
-    {
-        let _ = Command::new("kill")
-            .args(["-TERM", "--", &format!("-{}", child.id())])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        std::thread::sleep(Duration::from_millis(500));
-    }
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
 /// How a program run ended.
 #[derive(Debug, PartialEq)]
 pub enum Ended {
@@ -601,9 +576,8 @@ pub fn run_job(
         use std::os::unix::process::CommandExt;
         c.process_group(0);
     }
-    let mut child = c
-        .spawn()
-        .map_err(|e| format!("{} could not start: {e}", program.display()))?;
+    let mut child =
+        crate::step::Step::spawn(&mut c).map_err(|e| format!("{} could not start: {e}", program.display()))?;
     let guard = crate::memguard::enroll(child.id(), kind);
     let out = Arc::new(Mutex::new(Vec::<u8>::new()));
     let pump = |r: Option<Box<dyn Read + Send>>, o: Arc<Mutex<Vec<u8>>>| {
@@ -616,7 +590,8 @@ pub fn run_job(
                 }
                 if let Ok(mut g) = o.lock() {
                     if g.len() < OUT_CAP {
-                        g.extend_from_slice(&buf[..n]);
+                        let keep = n.min(OUT_CAP - g.len());
+                        g.extend_from_slice(&buf[..keep]);
                     }
                 }
             }
@@ -632,18 +607,26 @@ pub fn run_job(
     );
     let started = Instant::now();
     let ended = loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                let _ = a.join();
+                let _ = b.join();
+                return Err(error.to_string());
+            }
+        };
+        match state {
             Some(s) => break Ended::Done(s.code().unwrap_or(-1)),
             None if stop.load(Ordering::SeqCst) => {
-                stop_tree(&mut child);
+                child.finish();
                 break Ended::Stopped;
             }
             None if guard.ended() => {
-                stop_tree(&mut child);
+                child.finish();
                 break Ended::Memory;
             }
             None if guard.ran(started) > limit => {
-                stop_tree(&mut child);
+                child.finish();
                 break Ended::TimedOut;
             }
             None => std::thread::sleep(Duration::from_millis(200)),

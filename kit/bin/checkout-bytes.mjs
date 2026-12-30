@@ -1,3 +1,5 @@
+// Flow: Compare checkout contents with repository bytes and flag unintended conversion.
+// Works with: the harness runner and its project configuration.
 // harness/bin/checkout-bytes.mjs - reject checkout line-ending conversion before byte-sensitive validation.
 // CI-357 / P-4: a clean Git status can still hide CRLF bytes differing from committed LF inputs.
 // inspectCheckout reads tracked Git metadata; repair restores only byte-equivalent, unchanged index content.

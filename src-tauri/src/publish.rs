@@ -141,7 +141,7 @@ fn read_blobs(repo: &Path, files: &[(String, String, u64)]) -> Result<Vec<(Strin
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
-    let mut child = c.spawn().map_err(|e| format!("git did not start: {e}"))?;
+    let mut child = crate::step::Step::spawn(&mut c).map_err(|e| format!("git did not start: {e}"))?;
     let ids: String = want.iter().map(|f| format!("{}\n", f.1)).collect();
     let mut stdin = child.stdin.take().ok_or("git cat-file has no input")?;
     let writer = std::thread::spawn(move || {

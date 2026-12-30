@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Compare completed checks with the current revision and required evidence.
+// Works with: ./hybrid-sig.mjs.
 // harness/bin/green-receipt.mjs - NO LABEL, NO PUSH ONTO A LABELLED PULL REQUEST, WITHOUT A GREEN RECEIPT (LESSONS.md
 // P-36). A release batch needed three gate runs: its label went on while the local pass was still running, a single
 // suite's red was read by eye as a pass, a known environment red was waved through, and pull requests were folded in
@@ -8,9 +10,10 @@
 //   node harness/bin/green-receipt.mjs                         the working tree's HEAD (it must be clean)
 //   node harness/bin/green-receipt.mjs --commit <rev>          a carrier's pushed head (no checkout needed)
 //   ... --runs .harness/runs.jsonl                             the precheck log to read (default: .harness/runs.jsonl)
-//   ... --base origin/main                                     the base a changed-files run must have been measured against
+// ... --base origin/main                                     the base a changed-files run must have been measured
+// against
 //   ... --accepted docs/environment-reds.json                  owner-accepted environment reds (see below)
-//   ... --flaky flaky.json                                     suites flaky on the gate: each needs a pass under --stress
+// ... --flaky flaky.json                                     suites flaky on the gate: each needs a pass under --stress
 //   ... --stress-how "<command>"                               the command a red line names for that stress pass
 //   ... --trusted harness/keys/trusted.json                    runner keys whose signed runs count (S-21; see below)
 //   ... --json                                                 the verdict as JSON (exit code unchanged)
@@ -77,7 +80,8 @@ export function acceptedFor(doc, place, today) {
 }
 
 /**
- * The verdict for one tree. opts: { runs, tree, mergeBase, place, accepted (doc), flaky ([suite]), stressHow, today, clean,
+ * The verdict for one tree. opts: { runs, tree, mergeBase, place, accepted (doc), flaky ([suite]), stressHow, today,
+ * clean,
  * trusted ([parsed runner key]) }.
  * Returns { green, run, reds: [line], notes: [line] }.
  */
@@ -156,6 +160,7 @@ export function sayReceipt(v, tree) {
   return lines.join('\n');
 }
 
+// Parse the requested receipt options from arguments.
 function args(argv) {
   const o = { commit: null, runs: null, base: null, accepted: null, flaky: null, stressHow: null, trusted: null, json: false, root: process.cwd() };
   for (let i = 0; i < argv.length; i++) {
@@ -174,6 +179,7 @@ function args(argv) {
   return o;
 }
 
+// Evaluate and report the evidence for this revision.
 export function main(argv) {
   const o = args(argv);
   const root = git(o.root, 'rev-parse', '--show-toplevel') || o.root;

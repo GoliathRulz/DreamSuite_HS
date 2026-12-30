@@ -85,7 +85,7 @@ Every command in the studio is in a menu, so nothing has to stay on screen to be
   Art, Versions.
 - **Animate:** Play or stop the move (Play the action in Author), Stop, Signature attack, Power attack, Moves and
   Sound and FX, Sound and FX cues, Author a new action.
-- **Queue:** Request queue (where to ask for a model), From a picture.
+- **Queue:** Request queue (where models to make are kept), From a picture.
 - **Window:** every workspace, Pop out to another screen (each pane), Put every pane back.
 - **Help:** How to Use, Walkthrough, Keyboard shortcuts, Search everything, Reference sheet prompts, What's new,
   About Amazing3D.
@@ -98,8 +98,9 @@ Try this:
 - Open a menu, then press the right arrow key to walk to the next one.
 
 ### Toolbars
-<!-- help id="toolbars" ws="all" keys="toolbar, toolbars, icons, buttons, hide toolbar, show toolbar, icon bar" -->
-Six toolbars, each switched on or off in **View, Toolbars** and remembered for this device:
+<!-- help id="toolbars" ws="all" keys="toolbar, toolbars, icons, buttons, hide toolbar, show toolbar, icon bar, right click, move toolbar, float, dock, bottom, my tools, custom" -->
+Seven toolbars, each switched on or off in **View, Toolbars** or by a right click on any toolbar, and remembered for
+this device:
 
 - **Standard:** new working copy, open from the library, import a GLB, save, export GLB, undo, redo (in Author),
   and pop out this workspace's pane.
@@ -108,6 +109,13 @@ Six toolbars, each switched on or off in **View, Toolbars** and remembered for t
 - **Moves (Library and Animate):** a Move list, play and stop.
 - **Brushes (a land):** look, raise, lower, smooth, flatten and paint, and Walk the land.
 - **Author (in Author):** fit the working copy, play and rewind the action.
+- **My tools:** your own buttons. Right-click any command in a menu to add it; right-click its button to take it off.
+  It shows once it has a button.
+
+**Right-click any toolbar** for the list of toolbars to tick, and to put that toolbar **along the top**, **along the
+bottom** or **floating**. A floating toolbar has a grip on its left: drag it anywhere, or focus the grip and use the
+arrow keys (Shift moves it further). Where each one goes is kept for this device, and it stays on screen when the window
+gets smaller. On a phone every toolbar stays along the top. View, Reset the layout puts them all back.
 
 A toolbar button presses the same control as its menu item, so they always agree: when Grid is on, its button looks
 pressed and its menu item is ticked.
@@ -115,6 +123,8 @@ pressed and its menu item is ticked.
 Try this:
 - Turn on View, Toolbars, Weather and light, then turn it off again.
 - Turn on Grid from the toolbar, then open View: Grid is ticked.
+- Right-click the View toolbar, pick Floating, and drag it beside the view.
+- Open View, right-click Fit: a Fit button appears on My tools.
 
 ### Panels and folding sections
 <!-- help id="panels" ws="library" keys="panel, panels, hide panel, inspector, fold, collapse, sections, less on screen, declutter" -->
@@ -126,6 +136,18 @@ start folded. **View, Fold every inspector section** and **Open every inspector 
 Try this:
 - Open a piece and fold its Library gate section, then reload the page: it stays folded.
 - Hide the Library panel from View, Panels, then show it again.
+
+### Real materials
+<!-- help id="real-materials" ws="library" keys="real materials, realism, scan, stone, wood, thatch, metal, texture, shade, dress" -->
+A still model whose materials have names the library knows (stone, plaster, thatch, slate, wood, bark, brick, iron,
+cloth, hide and more) shows a **Real materials** button under **Materials** in the inspector. It lays the real scanned
+picture of each one over the model in its own painted colours, and adds the shade its own shape makes in its corners.
+
+It is a look: the model's files and its downloads stay as they were built. Press the button again to see the model as
+built. A model with bones does not show the button.
+
+Try this:
+- Open a Battlefield building, unfold Materials and press Real materials, then press it again to compare.
 
 ### Keyboard shortcuts
 <!-- help id="keys" ws="all" keys="keyboard, shortcut, shortcuts, hotkey, keys, ctrl s, ctrl z, save key, control" -->
@@ -385,6 +407,31 @@ Try this:
 - Open a creature and play its signature attack, then its power attack.
 - Play the jumping jacks test move at half speed and watch the shoulders.
 
+### Damage: a machine that breaks
+<!-- help id="damage" ws="library" keys="damage, break, broken, wheel, hit, smash, crash, destroy, physics, parts, armour, armor, machine, wreck, mend, repair, bench, breakable, draft" -->
+A machine whose library entry names a damage file has a **Damage** box in the inspector. The box says how many hit
+points it has left and what still works.
+
+- **Click to hit** is on: click a part and it takes a hit of the size on **Hit strength**. It dents, cracks and
+  scorches where you clicked; at no hit points it breaks off, falls and lies there, and the machine leans on what is
+  left.
+- **Damage** hurts the whole machine at once, as a game with one pool of hit points shows it. **Parts** has a slider for
+  each part.
+- **Drive** turns the wheels: a bent one wobbles and is slower, and a machine that cannot move stands still.
+- **Replay hit** plays the last hit again. **Mend** gives the machine back whole.
+
+- **Make it breakable** shows on a machine with no damage file yet, when its bones name wheels, cogs, turrets, doors and
+  the like. It drafts a file from them, and you can hit, drive and break the machine at once. **Save damage file** keeps
+  the draft: correct its names, weights and hit points, then `bake` works out how each part really falls. Until then
+  parts drop by a simple rule.
+- Search the library for **breaks apart** to find every piece that has a damage file.
+
+Nothing you do here changes the library: downloads are always of the whole machine after Mend.
+
+Try this:
+- Open a machine that has a Damage box, click a front wheel until it breaks and watch that corner drop.
+- Pull **Damage** slowly to the end, then press **Mend**.
+
 ### Animate: Sound and FX
 <!-- help id="sound" ws="animate" keys="sound, fx, effects, cues, timeline, audio, record sound, upload sound, preset, impact, dust, roar, swipe, splash, cue file" -->
 **Sound and FX**, under the moves, gives each clip sounds and effects on a timeline. Click the line to add a cue;
@@ -424,13 +471,14 @@ Try this:
 - Open a landscape: it has no file versions, because it is made from its seed.
 
 ### Queue
-<!-- help id="queue" ws="queue" keys="queue, request, request queue, add a request, team board, where requests go" -->
-The kit has no request queue of its own. Ask for a new model, or for rework on one, on the Admin's **Team board**,
-and keep each model's sheets and build in your own folders. The **Queue** workspace says so, so a menu that leads
-there never leaves you on an empty screen.
+<!-- help id="queue" ws="queue" keys="queue, request, request queue, add a request, make a model, where requests go" -->
+The kit has no request queue of its own: keep your own list of models to make, with each model's sheets and build in
+your own folders. The **Queue** workspace says so, so a menu that leads there never leaves you on an empty screen. In
+the Amazing3D app, the Queue and **Fit to Art** point to the app's **Models** window instead: **Make it all** turns
+front, side and back art into a model with its PC and Phone versions, adds it to the library and runs its checks.
 
 Try this:
-- Open the Team board from the Admin home and add a request for a new model.
+- In the Amazing3D app, open Fit to Art and press Open Models in the app.
 
 ## From a picture: the image set
 
@@ -535,9 +583,14 @@ pane was, the page says it is in its own window, with **Show it** and **Put back
 too; **Window, Put every pane back** brings them all home. It needs a computer browser that allows pop-ups for this
 site; on a phone or tablet the button is not shown.
 
+Each pane's window remembers where you left it and its size, in this browser, and opens there the next time. To let
+it open straight on your other screen in Chrome or Edge, pick **Window, Let panes open on my other screens** once and
+allow it; without that the browser may keep the window on the studio's screen, and you drag it across.
+
 Try this:
 - Pop out From a picture and drag it to your second screen.
 - Close the popped window and see it come back.
+- Pop it out again: it opens where you left it.
 
 ### Full screen view
 <!-- help id="fullscreen" ws="all" keys="full screen, fullscreen, bigger view, maximise, maximize, whole screen" -->
@@ -577,7 +630,7 @@ Try this:
 <!-- help id="trouble" ws="all" keys="problem, broken, not working, error, white model, blank, nothing happens, greyed, disabled, refused, cannot, help me" -->
 - **A menu item is greyed:** it needs something first, usually an open piece, or the right workspace (Undo and Redo
   are for Author).
-- **The model is white or has no colour:** reload; if it stays white, ask for rework on the Admin's Team board, with a screenshot.
+- **The model is white or has no colour:** reload; if it stays white, note what is wrong, with a screenshot, beside the model in your own folders.
 - **Pop out does nothing:** the browser blocked the pop-up; allow pop-ups for this site.
 - **An import is refused:** the message says why (size, compression, outside textures); export a plain, embedded GLB
   from the other tool.

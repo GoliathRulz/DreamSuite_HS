@@ -1,24 +1,32 @@
+// Flow: Open a session and display queue progress, run details and timing trends.
+// Works with: the console dashboard and run ledger.
 // The Harness Console's page. Every value from the server is written with textContent, never as markup
 // (LESSONS.md S-9). Every POST carries the console's header and JSON (the server refuses anything else).
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Labels explaining the run status indicators.
   var LIGHT_WORDS = { green: 'passed', red: 'failed', yellow: 'running', grey: 'not run' };
+  // Namespace for drawing scalable chart elements.
   var SVGNS = 'http://www.w3.org/2000/svg';
 
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = String(text);
     return el;
   }
+  // Create a namespaced element for the chart.
   function s(tag, attrs) {
     var el = document.createElementNS(SVGNS, tag);
     Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
     return el;
   }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Describe how recently an event occurred.
   function ago(iso) {
     var t = Date.parse(iso);
     if (!t) return '';
@@ -28,6 +36,7 @@
     if (m < 48 * 60) return Math.round(m / 60) + ' h ago';
     return Math.round(m / 1440) + ' days ago';
   }
+  // Format elapsed time for the dashboard.
   function dur(sec) {
     if (sec == null) return '';
     if (sec < 60) return sec + ' s';
@@ -45,18 +54,22 @@
     svg.appendChild(s('circle', { cx: 8, cy: 8, r: 1.8, class: 'lamp-shine' }));
     return svg;
   }
+  // Place a text label on the chart.
   function svgText(attrs, words) { var t = s('text', attrs); t.textContent = words; return t; }
 
+  // Send a request to the console service.
   function api(method, url, body) {
     var o = { method: method, credentials: 'same-origin', headers: {} };
     if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.headers['X-Harness-Console'] = '1'; o.body = JSON.stringify(body); }
     return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
+  // Collect values from the current form.
   function formValues(form) {
     var out = {};
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) out[el.name] = el.value; });
     return out;
   }
+  // Readable explanations for rejected requests.
   var REASONS = {
     'bad-setup-code': 'That setup code is not the one in the console\'s log.',
     'setup-code-expired': 'The setup code ran out. Restart the console for a new one.',
@@ -69,13 +82,16 @@
     'code': 'That code is not current, or was already used. Wait for the next one.',
     'too-many-keys': 'Ten keys is the most. Cancel one first.',
   };
+  // Show feedback for the current operation.
   function say(j) { return (REASONS[j.reason] || 'It did not work (' + (j.reason || j.status) + ').') + (j.need ? j.need + '.' : ''); }
 
+  // Activate the requested panel in the console.
   function show(which) {
     ['setup', 'signin', 'board'].forEach(function (id) { $(id).hidden = id !== which; });
     $('signout').hidden = which !== 'board';
   }
 
+  // Begin setup or open the current session.
   function start() {
     api('GET', '/api/session').then(function (j) {
       if (j.project) $('project').textContent = '/ ' + j.project;
@@ -134,6 +150,7 @@
     });
   });
 
+  // Withdraw access for the selected key.
   function revoke(id, name) {
     var code = window.prompt('Cancel the runner key "' + name + '"? Type the current authenticator code.');
     if (!code) return;
@@ -142,6 +159,7 @@
 
   var keyTrash = false;
   ['keys-active', 'keys-trash'].forEach(function (id) { $(id).addEventListener('click', function () { keyTrash = id === 'keys-trash'; load(); }); });
+  // Refresh the console with current run records.
   function load() {
     api('GET', '/api/board').then(function (j) {
       if (j.status === 401) { show('signin'); return; }
@@ -160,6 +178,7 @@
     svg.appendChild(svgText({ x: 32, y: 36.5, class: 'ring-text' }, Math.round(v) + '%'));
     return svg;
   }
+  // Draw a usage indicator for the measured value.
   function meter(label, value, note, pct, tone) {
     var d = h('div', 'meter');
     var top = h('div', 'meter-top');
@@ -175,6 +194,7 @@
   // the last 20 changes are green at that station. The rail between two stations is lit once the change has passed
   // the first of them.
   var STAGES = [['ours', 'Our checks', 'Ours'], ['pr', 'Pull request gate', 'PR gate'], ['main', 'Default branch gate', 'Branch'], ['live', 'Live', 'Live']];
+  // Display the progress of the merge queue.
   function drawLine(list) {
     var box = $('line');
     box.textContent = '';
@@ -243,6 +263,7 @@
   // The speed chart (LESSONS.md P-40): each run a dot at its minutes, its allowance a tick above it; red when outside.
   var MISS = { 'main-red': 'red on the default branch', flake: 'failed and passed on the same code', escape: 'green here, red at the gate',
     'runner-red': 'red on the own runner', unchecked: 'gate after a red precheck', 'no-precheck': 'no precheck', runner: 'green on the own runner', double: 'double green' };
+  // Show timing trends for recorded suites.
   function drawSpeed(sp, lt) {
     var box = $('speed');
     box.textContent = '';
@@ -294,6 +315,7 @@
   // The Flow log (LESSONS.md P-42): each thing the harness found in its own flow, what it did and whether that held.
   var FLOW_KIND = { flaky: 'Flaky check', escape: 'Let through by the precheck', 'main-red': 'Default branch red', quiet: 'Run went quiet', machine: 'Machine fault' };
   var FLOW_STATE = { open: 'Open', tightened: 'Tightened', fixed: 'Fixed', reopened: 'Came back' };
+  // Present recent changes in check reliability.
   function drawFlow(f) {
     var c = f.counts;
     var m = $('flow-meters'); m.textContent = '';
@@ -346,6 +368,7 @@
     box.appendChild(h('p', 'small muted', timed.length + ' suites ran for ' + dur(total) + (kept ? '; ' + kept + ' kept a pass or did not run, so they took no time' : '') + '. Point at a block for its suite.'));
   }
 
+  // Refresh the overview from the supplied records.
   function draw(j) {
     var st = j.stats;
     var green = j.builds.filter(function (b) { return b.light === 'green'; }).length;
@@ -447,7 +470,9 @@
     j.deploys.forEach(function (d) { dl.appendChild(h('li', 'mono small', d.commit.slice(0, 7) + '  ' + d.at.slice(0, 16).replace('T', ' ') + 'Z  ' + (d.host || ''))); });
   }
 
+  // Display names of the execution locations.
   var PLACE_WORDS = { local: 'Our own machines', cloud: 'Cloud sessions', 'own-runner': 'Our own runner', hosted: 'Hosted CI (billed)' };
+  // Compare usage across execution environments.
   function drawPlaces(week, rate) {
     var box = $('places');
     var list = $('place-list');
@@ -481,6 +506,7 @@
     });
   }
 
+  // Group and display recorded work by day.
   function drawDays(days) {
     var box = $('days');
     box.textContent = '';
@@ -511,6 +537,7 @@
     box.appendChild(leg);
   }
 
+  // Show the details of the selected run.
   function openRun(id) {
     api('GET', '/api/run?id=' + encodeURIComponent(id)).then(function (j) {
       if (!j.ok) return;

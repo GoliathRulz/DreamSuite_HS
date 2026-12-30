@@ -26,13 +26,20 @@ function eachSource(texture, visit) {
   for (const extension of Object.values(texture.extensions || {})) if (Number.isInteger(extension?.source)) visit(extension);
 }
 
+// the larger buffer each state's bytes were last put in, so a run of pictures does not copy the whole model each time;
+// only the state that made it writes in its spare room, so a copy that shares the bytes is never touched
+const roomy = new WeakMap();
 /** Append bytes to a state's buffer as a view of their own and return the view's index. */
 export function addBytes(state, bytes, target) {
-  const offset = Math.ceil(state.bin.length / 4) * 4;
-  const joined = new Uint8Array(offset + bytes.length);
-  joined.set(state.bin);
-  joined.set(bytes, offset);
-  state.bin = joined;
+  const offset = Math.ceil(state.bin.length / 4) * 4, length = offset + bytes.length;
+  let room = roomy.get(state);
+  if (room?.buffer !== state.bin.buffer || room.length < length) {
+    room = new Uint8Array(length + (length >> 2));
+    room.set(state.bin);
+    roomy.set(state, room);
+  }
+  room.set(bytes, offset);
+  state.bin = room.subarray(0, length);
   state.json.bufferViews ||= [];
   state.json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.length, ...(target ? { target } : {}) });
   return state.json.bufferViews.length - 1;

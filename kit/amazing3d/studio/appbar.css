@@ -136,3 +136,17 @@ html.a3m[data-a3d-layout="phone"] .a3m-fold { width: 44px; height: 44px; }
 html.a3m[data-a3d-layout="phone"] .a3m-bar select { min-height: 40px; font-size: 16px; }
 html.a3m[data-a3d-layout="phone"] .a3m-top { position: static; }
 html.a3m[data-a3d-layout="phone"] main.a3d[data-a3d-ws] { padding-top: 0; }
+
+.a3m-bottom { position: sticky; bottom: 0; z-index: 29; display: grid; }
+.a3m-bottom .a3m-bar { border-bottom: 0; border-top: 1px solid #222B66; }
+.a3m-float { position: fixed; z-index: 40; display: flex; align-items: stretch; background: #0E1540; border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(245, 194, 66, .3), 0 10px 22px rgba(0, 0, 0, .45); max-width: calc(100vw - 12px); }
+.a3m-float[hidden] { display: none; }
+.a3m-float .a3m-bar { border: 0; background: none; padding: 3px 8px 3px 2px; }
+.a3m-grip { width: 16px; min-height: 42px; border: 0; border-radius: 9px 0 0 9px; cursor: grab; touch-action: none;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(245, 194, 66, .35) 3px 5px) center / 6px 60% no-repeat; }
+.a3m-grip:focus-visible { outline: 2px solid var(--a3d-gold); outline-offset: -2px; }
+.a3m-tb { min-height: 34px; padding: 4px 10px; background: none; border: 1px solid #3A4590; border-radius: 7px; color: var(--a3d-parch); font: 13px var(--a3d-font); cursor: pointer; }
+.a3m-tb:hover { background: rgba(245, 194, 66, .1); }
+.a3m-tb:focus-visible { outline: 2px solid var(--a3d-gold); outline-offset: 1px; }
+.a3m-ctx { position: fixed; }

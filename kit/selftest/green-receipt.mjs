@@ -1,4 +1,7 @@
-// harness/selftest/green-receipt.mjs - P-36: the green receipt, on the cases that let a release batch reach the gate red
+// Flow: Exercise green receipt behavior with controlled cases and report each assertion.
+// Works with: ../bin/green-receipt.mjs, ../bin/hybrid-sig.mjs.
+// harness/selftest/green-receipt.mjs - P-36: the green receipt, on the cases that let a release batch reach the gate
+// red
 // (a label on a running pass, a single red read as a pass, an environment red waved through, a fold after the pass, a
 // focused run passed off as a preflight, a flaky suite never tried under load). Pure: no git, no files.
 import { judgeReceipt, acceptedFor, sayReceipt } from '../bin/green-receipt.mjs';
@@ -12,6 +15,7 @@ const accepted = { entries: [
   { suite: 'check:pending', place: 'cloud', why: 'audio', owner: '', accepted: '', gateGreen: '', expires: '2026-12-14' },
 ] };
 
+// Exercise green receipt behavior against controlled fixture data.
 export function greenReceiptSelftest(check) {
   const base = { tree: T, mergeBase: MB, accepted, today: '2026-12-07', clean: true };
   check('receipt: a finished all-green changed-files run on this tree is GREEN', judgeReceipt({ ...base, runs: [run()] }).green);

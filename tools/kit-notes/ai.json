@@ -1,0 +1,107 @@
+{
+  "ai/ask.mjs": {
+    "source": "4da849fec7bec8adda914f518a4cb72147617d34193125e959b84b11860ebc22",
+    "output": "810ed98a609040c802868b5a34a540f5c37acc1fb0004ee78e433540c970651d",
+    "before": {
+      "1": "// Flow: Select a project role and send the supplied prompt through its configured provider.\n// Works with: ./roles.mjs.",
+      "16": "// Harness directory containing the model adapters.",
+      "17": "// Project directory used for role configuration.",
+      "18": "// Usage ledger location for recording provider requests.",
+      "19": "// Readable explanations for unsuccessful role requests.",
+      "21": "// Collect the prompt from standard input.",
+      "23": "// Run the selected role and report its answer."
+    },
+    "replace": {}
+  },
+  "ai/avalon.js": {
+    "source": "6836245d986bdd9690de01f767fc93c741fb9b044e91b71826896eedb8bb34e3",
+    "output": "08a05e9562022dd044af19a48c940c0680b8f2acfbb756363b360260e327f758",
+    "before": {
+      "1": "// Flow: Index project knowledge and rank relevant answers locally for each question.\n// Works with: the project role configuration and provider adapters.",
+      "80": "  // Split a question into searchable terms.",
+      "268": "    // Suggest additional search terms from feedback.",
+      "331": "  // Create a question handler for the supplied knowledge."
+    },
+    "replace": {
+      "5": " * Adapt local answers to the resources available on the current device.",
+      "6": " * Use the project knowledge supplied by the caller for support across interfaces.",
+      "7": " * Processing stays local to the device.",
+      "8": " * For the ranking and scaling rules, see docs/AVALON.md.",
+      "9": " *",
+      "24": " *   Avalon.facts(list) converts measured facts into searchable entries without network access.",
+      "25": " *       list [{ id, name, value, unit?, about?, context?,",
+      "27": " * title is its name and whose text says \"name: value unit.\" then `about`; the entry keeps `fact: { value, unit, note }`",
+      "28": " * so the box can show the value plainly, then the note. A fact with no value is left out, never shown blank or guessed.",
+      "38": " * DEVICE TIERS depend on measured capabilities rather than browser identity.",
+      "132": "  /** Entries for a project's facts (see the header): one a fact, in the order given; a fact with no value is left\n   * out. */",
+      "244": "   * THE LEARNER proposes changes for human approval based on search outcomes.",
+      "245": "   * For example, a question that found nothing followed by an"
+    }
+  },
+  "ai/claude.mjs": {
+    "source": "b0bf09b79253c04e2f24364c75049bfd46bdd5123bf44799e893ddc32da887c9",
+    "output": "329c3fce26067d8e8c91463cf3a1f14ddb24301df6005ce34cae7757472f24c3",
+    "before": {
+      "1": "// Flow: Translate prompts into claude requests and return the generated answer.\n// Works with: the project role configuration and provider adapters.",
+      "7": "// Build a provider request from the selected role and prompt.",
+      "13": "// Extract the assistant response from the provider payload."
+    },
+    "replace": {}
+  },
+  "ai/gemini.mjs": {
+    "source": "0c245fefae43e353c2148f010bfe944c3ffbe23bf5548bb915a5b3466f82a9bd",
+    "output": "325676675d3f4fc6a8b05990d6ad9363a0f3990ce96d0bcad38279d0e80e0ba6",
+    "before": {
+      "1": "// Flow: Translate prompts into gemini requests and return the generated answer.\n// Works with: the project role configuration and provider adapters.",
+      "6": "// Build a provider request from the selected role and prompt.",
+      "12": "// Extract the assistant response from the provider payload."
+    },
+    "replace": {}
+  },
+  "ai/local.mjs": {
+    "source": "c31035444a84111df4a5e6404e9f954d63ae87b4c36507c91288456b0dc5d746",
+    "output": "0aeecb074e1c59f4ad50a847e5e428cc06fb425e1402ab409dde6109efb5c548",
+    "before": {
+      "1": "// Flow: Validate local service settings before submitting a model request.\n// Works with: ./openai.mjs.",
+      "13": "// Private address ranges allowed for local model endpoints."
+    },
+    "replace": {
+      "7": "// required (LM Studio's Require Authentication; name its variable in keyEnv, LOCAL_AI_TOKEN by default) and goes\n// only in"
+    }
+  },
+  "ai/openai.mjs": {
+    "source": "f90359b4364c9bc92f213cc3b09d0d62289e9e0c5bb69825d226969c11438403",
+    "output": "4e7a949de68dd1b3a412af0f618fe52290ff89b0bec907473b81810f7744d4a7",
+    "before": {
+      "1": "// Flow: Translate prompts into openai requests and return the generated answer.\n// Works with: the project role configuration and provider adapters.",
+      "6": "// Build a provider request from the selected role and prompt.",
+      "13": "// Extract the assistant response from the provider payload."
+    },
+    "replace": {}
+  },
+  "ai/roles.mjs": {
+    "source": "3b60d0ee6a1fa233f79931b6e813879457f65ceb0f4493d7048f603922978386",
+    "output": "f4a1df3f4e4b5dde11bfa8e3656eb11b5909cb54c8e26cb12961cd6741def109",
+    "before": {
+      "1": "// Flow: Validate model assignments, resolve the requested provider and record usage.\n// Works with: ./claude.mjs, ./gemini.mjs, ./openai.mjs.",
+      "30": "// Role definitions exposed by the project.",
+      "35": "// Known role identifiers used during validation.",
+      "36": "// Provider implementations available for requests.",
+      "37": "// Accepted provider names in role settings.",
+      "38": "// Default credential variable for each provider.",
+      "39": "// Configuration file for project model assignments.",
+      "40": "// Required syntax for an environment variable name.",
+      "41": "// Accepted characters in a model identifier.",
+      "42": "// Fields that could accidentally persist credentials.",
+      "159": "// Locate the usage ledger for this project.",
+      "160": "// Append the recorded model usage to the ledger."
+    },
+    "replace": {
+      "3": "// The kit is AI agnostic: a tool, an agent or the runner asks for a ROLE (\"qc\"), never for a provider, so moving QC\n// from",
+      "19": "// THE PROVIDERS: claude, gemini, openai and local (harness/ai/claude.mjs, gemini.mjs, openai.mjs, local.mjs). An\n// adapter",
+      "49": "/** Checks the file as read: { config, problems }. A config with problems is still returned, with the bad parts left\n * out. */",
+      "108": "/** What a page may see: each role's provider, model, key variable and whether that variable is set here. Never a\n * key. */",
+      "164": "/** This month's tokens by role and provider, from the usage log: { month, rows: [{ role, provider, model, asks, in,\n * out }] }. */"
+    }
+  }
+}

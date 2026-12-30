@@ -1,0 +1,162 @@
+{
+  "vr/checks.mjs": {
+    "source": "534da75992cb5148a89fe36cc7e72c3c01fbcf5c7843d73bea14d2144f599461",
+    "output": "79bb62f186dd2efcc2ebfd5cb7b0cd851906f0919e38b38b2de32498923dbb21",
+    "before": {
+      "1": "// Flow: Describe the headset checks and index their requirements by identifier.\n// Works with: the headset simulator and configured scene checks.",
+      "55": "// Lookup table for headset checks by identifier."
+    },
+    "replace": {
+      "2": "// rule it comes from. harness/vr/run.mjs plays them; harness/vr/selftest.mjs proves each one catches the fault it is\n// for.",
+      "75": "  // a move: what a person does in the headset to carry a thing, played once with the controllers and once with the\n  // hands"
+    }
+  },
+  "vr/chrome.mjs": {
+    "source": "066c935b18b17bff2120c647f471952585b86c30c3d444f1359528e7f44c3f57",
+    "output": "bfdf7c87eee0adfeef5dc68cf6ce86fc734ca63696182bdcfd4bf4d174f9e360",
+    "before": {
+      "1": "// Flow: Find a supported browser and manage its lifetime during headset checks.\n// Works with: the headset simulator and configured scene checks.",
+      "16": "// Common locations searched for a browser installation.",
+      "23": "// Candidates supplied by the build environment.",
+      "27": "// Look for the automation library in a candidate directory.",
+      "146": "  // Close the browser and release temporary resources."
+    },
+    "replace": {
+      "7": "// WHERE IT LOOKS, in this order: CHROME_PATH when it is set (and nothing else, so a wrong one is said, not passed\n// over);",
+      "43": "// The switches: no window; WebGL drawn in software, so a machine with no graphics card draws the same frames; sound\n// held",
+      "44": "// until a press by Chrome's own default rule, named here because headless Chrome plays Web Audio with no press\n// otherwise",
+      "45": "// (the older gesture setting still allowed playback). Keep timers active even for a page",
+      "53": " * where Chrome cannot start with it (or VR_NO_SANDBOX=1 says so): the pages it opens are the project's own, on\n * 127.0.0.1. */"
+    }
+  },
+  "vr/headset.js": {
+    "source": "d124330da09914a92eec17389eb5ed601e46b3adaec9ca48eeb90711dc941ffb",
+    "output": "2a4d2e306bf9e530a1ebed7f31e6399baf41d356e4587bd72a2ea5229d1e2317",
+    "before": {
+      "1": "// Flow: Simulate headset poses and input while recording frame and audio activity.\n// Works with: the headset simulator and configured scene checks.",
+      "256": "  // Determine which objects intersect the current input ray.",
+      "293": "  // Build simulated controller buttons and axes.",
+      "395": "  // Track the use of an instrumented operation.",
+      "515": "  // Run the operation while preserving the drawing state.",
+      "542": "  // Collect measurements for the current headset frame.",
+      "579": "  // Encode the captured frame as a PNG image.",
+      "593": "  // Reset the presentation layer before drawing.",
+      "754": "  // End the simulated session and release its resources.",
+      "769": "  // Update the simulated input sources for this frame.",
+      "786": "  // Dispatch an input event to the simulated session.",
+      "803": "  // Wait for submitted drawing work to finish.",
+      "808": "  // Schedule the next simulated headset frame.",
+      "818": "  // Build the frame supplied to the application.",
+      "935": "  // Read the current level for the monitored signal.",
+      "947": "  // Locate the newest active spatial audio listener.",
+      "976": "  // Simulate a controller press for the selected input."
+    },
+    "replace": {
+      "11": "// Meta's compare page: 2064 x 2208 a side, 96 degrees tall, Touch Plus controllers, hand tracking, colour passthrough.",
+      "13": "// 72, 80, 90 and 120 with 90 the usual one, the blend mode of each mode, the controllers' and hands' profile names and",
+      "19": "// until a pinch, which adds a 'transient-pointer' input (its ray from between the eyes along the gaze, its grip at the",
+      "24": "// frame rates not exposed (frameRate 90), the features viewer, local, local-floor and hand-tracking, about 3660 x 3200",
+      "192": "  // ---- spaces: each knows where it is in the room (world = the floor where the session started, y up, -z ahead)\n  // ------",
+      "276": "  // hands sit where hands rest when you hold controllers out in front: 20 cm either side, 35 cm ahead, 40 cm below\n  // the eyes",
+      "350": "      // a transient pointer's ray starts between the eyes along the gaze at the pinch, and keeps that line while it\n      // lasts",
+      "378": "  // GL objects the page still holds, for each context. One the page deletes is gone; one it lets go of without\n  // deleting is",
+      "379": "  // freed by the browser once nothing refers to it (MDN, deleteBuffer: \"when the buffer object is dereferenced it\n  // will be",
+      "380": "  // marked as free\"), so each is watched through a WeakRef and the runner collects garbage before it counts. The\n  // ones on a",
+      "468": "      // the layer is drawn smaller than the panel (DEV.scale): the checks read it as a 32 by 32 grid an eye, and a\n      // software",
+      "469": "      // GPU time depends on the pixel count. Lower resolution keeps software rendering responsive",
+      "470": "      // while retaining the same measurement grid and reducing snapshot size.",
+      "1024": "    // where the page last drew the head from, in the space it drew with: { p: [x, y, z], yaw } (degrees, 0 ahead),\n    // or null",
+      "1116": "    // the hands move. On a Quest 'squeeze' and 'trigger' are a controller's, 'pinch' a hand's; a hand given\n    // 'squeeze' or",
+      "1141": "    // the table's top raised or lowered to y metres (it stands at 0.74, 0.7 m ahead): plane detection reports it\n    // changed,"
+    }
+  },
+  "vr/run.mjs": {
+    "source": "2980e3f29448e3075aa8e0edbd42f16f0a541358c395536a7b1476ac052f6bca",
+    "output": "68c045e980c13c785b7956a51d2f7432ced7f8ffe504eae64fe0c73c2d66c22e",
+    "before": {
+      "1": "// Flow: Open each configured scene and evaluate its behavior for the selected headset.\n// Works with: ./checks.mjs, ./chrome.mjs, ./serve.mjs.",
+      "21": "// Directory of this module for resolving adjacent files.",
+      "22": "// Project directory containing the headset configuration.",
+      "23": "// File specifying pages and checks for this run.",
+      "24": "// Headset simulation injected into the test page.",
+      "34": "// Wait until the supplied condition is satisfied.",
+      "111": "// Exercise a project page in the simulated headset.",
+      "121": "  // Checks performed during the main visit.",
+      "185": "  // Run the primary visit for the chosen headset.",
+      "652": "// Read the project settings for headset checks."
+    },
+    "replace": {
+      "2": "// Vision Pro (harness/vr/headset.js) in a headless Chrome, against every page harness.vr.json names (a page's\n// \"headsets\"",
+      "11": "// harness/vr/checks.mjs lists every check, how hard it is and the rule it comes from; harness/vr/README.md is the\n// guide.",
+      "29": "// The busy processes a stress run put beside this suite (rule T-37), 0 in a gate or plain run: frame time is then\n// measured,",
+      "30": "// not judged. A CI job (GITHUB_ACTIONS) never takes it, whatever its machine's environment holds: the gate always\n// judges.",
+      "32": "/** A frame time against its budget (rule T-37): null within it, 'over' over it, 'load' over it under a stress run's\n * load. */",
+      "42": " * at least a tenth of full brightness, the darker side below 0.8). Measured on the eye's whole picture, a\n * simplification. */",
+      "64": "/** Plays every check against every page. opts: { base | root, pages, only, shots, chrome, out }. Resolves the\n * results. */",
+      "82": "        // a page that stops (a call past its deadline, a step that never came) fails its unreached checks with the\n        // reason,",
+      "272": "      // fixed to the face: detail that sat still in the same place when the head turned, when it moved and when it\n      // tipped",
+      "302": "      // the Vision Pro: nothing in hand until a pinch, which is a select from a transient pointer along the gaze. A\n      // look",
+      "319": "      // with nothing in hand, then with the input, until two such pairs agree (three at most): in a lively scene\n      // (things",
+      "320": "      // coming and going) the count moves meanwhile, so one pair alone could say either. The middle counts are the\n      // ones said",
+      "333": "      // can hide what it draws from a count but still show a change between the input frames.",
+      "399": "      // things coming and going in a lively scene say nothing of the hands), until two such agree, five openings at\n      // most;",
+      "487": "    // ---- placement: the scene, a menu, the table (the kit's: the person decides where things stand). Each move the\n    // page"
+    }
+  },
+  "vr/sample/app.js": {
+    "source": "d196e7aeaf9469aeb512aa919e4810af069503cef748a8c2598deddccb0fbe15",
+    "output": "0e99361f9d767ad8332622a363137f3e54f0f0f178a0c45197e8a7fd8d2b014d",
+    "before": {
+      "1": "// Flow: Start a sample immersive scene and respond to controller and frame events.\n// Works with: the headset simulator and configured scene checks.",
+      "75": "  // Draw a cube using the current view transform.",
+      "80": "  // Prepare the audio source for the sample scene.",
+      "90": "  // Start the sound for the active session.",
+      "91": "  // Stop playback when the session becomes inactive.",
+      "92": "  // Update the audio listener from the headset pose.",
+      "108": "  // Initialize the scene and its rendering resources.",
+      "120": "  // Offer an entry point for the immersive session.",
+      "131": "  // Start the selected session and its frame loop.",
+      "192": "  // Release sample resources when the session ends.",
+      "198": "  // Handle selection by the current input source.",
+      "215": "  // Render the scene for each headset view."
+    },
+    "replace": {
+      "3": "// ?break=<fault>[,<fault>] makes it break the rules on purpose (the list is FAULTS below). ?play=1 puts Enter VR\n// behind a",
+      "7": "// Placement (the kit's: the person decides where things stand): the person can move the scene (grip on a controller,\n// or a pinch with a",
+      "62": "  // ?signs=1: small dark signs fixed in the room, each with one bright mark, as a wrist panel or a label is. A dark\n  // sign",
+      "154": "    // (as a fault: presses read from each input's gamepad in the frame loop instead of heard as select events, as a\n    // page",
+      "179": "      // (a page may instead stay paused once the headset is back on, its sound waiting for the person to carry on\n      // with a",
+      "293": "      // the hands and controllers, only while the session has focus (VRC.Quest.Input.4); a Vision Pro's pinch (a\n      // transient",
+      "319": "      // (as a fault that keeps the rule: a dock of four buttons shown only with nothing in hand, as a page made for\n      // a look"
+    }
+  },
+  "vr/selftest.mjs": {
+    "source": "f77b91cee83d2fa67238f5931e37385738605b795fc8c6b876a2988f634857a1",
+    "output": "c7be45b61e34947223b1b432e9b0a85ae299acb4e3901e8fdc014aa861475a49",
+    "before": {
+      "1": "// Flow: Exercise the headset checks against working and intentionally broken scenes.\n// Works with: ./run.mjs, ./checks.mjs, ./serve.mjs.",
+      "17": "// Directory of this module for resolving adjacent files.",
+      "18": "// Sample project used to exercise each headset check."
+    },
+    "replace": {
+      "4": "// (or, for a should check, warn) exactly when its own fault is in, and only then. One of those runs is behind a Play\n// button its before step presses, and one",
+      "5": "// more short run leaves the press out, so Enter VR never shows. Also the small parts: the flash count, the file\n// server's",
+      "57": "// The sample broken in nineteen runs: each fault names the checks it must make fail (and warn), and no check is the\n// target of",
+      "61": "  // (with dark signs fixed in the room, each with a bright mark: comparing light as the screen codes it, they move\n  // as the",
+      "68": "  // (and behind a Play press that its before step makes, and quiet, its sound only effects so nothing is heard on\n  // entering:",
+      "80": "  // behind a Play press with no before step to press it, Enter VR never shows (so the comfort run's press is what\n  // let it",
+      "138": "  // A FRAME WAITS FOR THE LAST ONE TO BE DRAWN (CI-380): after quiet seconds in the headset, keeping a picture\n  // answers at"
+    }
+  },
+  "vr/serve.mjs": {
+    "source": "12645d5513f13c6ec6287241c1efd1234f6a2e938d5e7d953cdd6217838f6897",
+    "output": "0bf6cc8614a0dc3a336b7a91dd3ac33dddd887ed9d1b4e2d59dd6b279bea8c8d",
+    "before": {
+      "1": "// Flow: Resolve sample page requests to local assets and set their content types.\n// Works with: the headset simulator and configured scene checks.",
+      "10": "// Response media types indexed by resource extension."
+    },
+    "replace": {
+      "29": "/** Serves `root` on a free port of 127.0.0.1; resolves { base, close, asked } (asked: every path requested, in\n * order). */"
+    }
+  }
+}

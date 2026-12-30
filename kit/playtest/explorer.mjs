@@ -1,10 +1,14 @@
+// Flow: Inspect available controls and offer safe actions for the next move.
+// Works with: ./contract.mjs, ./engine.mjs.
 // harness/playtest/explorer.mjs - THE EXPLORER: the harness every project gets with no code of its own. It opens every
 // screen it can reach and presses every control on it, the way a person play-testing by hand would, and keeps what
 // went wrong. A project's own harness (a module named with --harness) adds goals, claims and metrics.
 //
-// MOVES. Every control the page shows (game.look(): buttons, links inside the game, tabs, toggles) is a move named by its
+// MOVES. Every control the page shows (game.look(): buttons, links inside the game, tabs, toggles) is a move named
+// by its
 // label ("press_how_to_play"), so what the picker learns about it carries to the next run. A big canvas (a Phaser game)
-// adds nine taps on a 3 x 3 grid of it. Escape (first when a dialog is open), Enter and Space are moves too, ranked low.
+// adds nine taps on a 3 x 3 grid of it. Escape (first when a dialog is open), Enter and Space are moves too, ranked
+// low.
 // A move worked when the screen changed: its words (screenKey), its picture (6 or more of 64 bits), its address, or a
 // new problem. Skipped on purpose: anything that signs out, removes an account, deletes, resets progress, pays money,
 // connects a wallet or mints; links to other sites and new windows; links out of the game's own folder (a door out is
@@ -12,13 +16,17 @@
 //
 // WHAT IT KEEPS (for report.mjs): every screen it saw (its headings, when, and a picture of the first visit), every
 // press whose middle was under something else, and with kind "test" the size walk's rules on each new screen
-// (harness/adaptive/adaptive-scan.js: text too small, controls too small, off the screen, under the camera, overlaps). It ends "done" when 40 moves in a row found no
+// (harness/adaptive/adaptive-scan.js: text too small, controls too small, off the screen, under the camera,
+// overlaps). It ends "done" when 40 moves in a row found no
 // new screen, or at the run's time.
 import { Harness, Option, Status, Result } from './contract.mjs';
 import { pictureDistance } from './engine.mjs';
 
+// Actions avoided during automated exploration.
 const RISKY = /\b(sign ?out|log ?out|remove (my )?account|delete|erase|forget me|reset|start over|wipe|pay|payment|checkout|stripe|wallet|mint|unsubscribe)\b/i;
+// Retry budget before choosing another action.
 const PATIENCE = 40;
+// Visual change needed to count as progress.
 const VIS_CHANGE = 6;
 
 const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);

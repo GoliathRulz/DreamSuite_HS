@@ -217,10 +217,11 @@ function maskScene(root, face) {
     if (mesh.isSkinnedMesh) mesh.bind(new THREE.Skeleton(source.skeleton.bones.map((b) => bones.get(b.name)), source.skeleton.boneInverses), source.bindMatrix);
     const geometry = source.geometry;
     const index = geometry.index ? geometry.index.array : Array.from({ length: geometry.attributes.position.count }, (_, i) => i);
+    const known = Uint8Array.from({ length: geometry.attributes.position.count }, (_, v) => (isFace(source, v) ? 1 : 0));
     const faceTris = [], rest = [];
     for (let t = 0; t < index.length; t += 3) {
       const tri = [index[t], index[t + 1], index[t + 2]];
-      (tri.some((v) => isFace(source, v)) ? faceTris : rest).push(...tri);
+      (tri.some((v) => known[v]) ? faceTris : rest).push(...tri);
     }
     const restGeometry = geometry.clone(); restGeometry.setIndex(rest);
     mesh.geometry = restGeometry; mesh.material = black;

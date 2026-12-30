@@ -37,7 +37,9 @@ let surfaces = []; // each drawn mesh with the node and primitive it came from, 
 let brushes = null;
 const loader = new THREE.GLTFLoader();
 if (globalThis.AMAZING3D_GLB_BITMAPS) loader.register(globalThis.AMAZING3D_GLB_BITMAPS.plugin(THREE));
-const draw = () => renderer.render(scene, camera);
+let owed = 0; // the frame that will draw what has changed since the last picture
+const paint = () => { cancelAnimationFrame(owed); owed = 0; renderer.render(scene, camera); };
+const draw = () => { owed ||= requestAnimationFrame(paint); };
 controls.addEventListener('change', draw);
 
 function status(message, error = false) { $('status').textContent = message; $('status').dataset.error = String(error); }
@@ -102,7 +104,7 @@ function fit() {
 }
 new ResizeObserver(() => {
   const canvas = $('scene'); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1); camera.updateProjectionMatrix(); draw();
+  camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1); camera.updateProjectionMatrix(); paint();
 }).observe($('scene'));
 function option(select, value, label) { const element = document.createElement('option'); element.value = String(value); element.textContent = label; select.append(element); }
 function readVector(prefix) { return ['x', 'y', 'z'].map(axis => Number($(prefix + axis).value)); }
@@ -162,45 +164,51 @@ async function renderProject(candidate, resetView = false) {
   const loaded = await loader.parseAsync(bytes.buffer, '');
   if (ownTicket !== ticket) { dispose(loaded.scene); return; }
   stop();
-  if (skeletonView) { scene.remove(skeletonView); dispose(skeletonView); skeletonView = null; }
-  if (model) { scene.remove(model); mixer?.uncacheRoot(model); dispose(model); }
-  project = candidate; model = loaded.scene; clips = loaded.animations;
-  let triangles = 0;
-  let vertices = 0;
-  model.traverse(object => {
-    if (!object.isMesh) return;
-    vertices += object.geometry.attributes.position?.count || 0;
-    triangles += (object.geometry.index?.count || object.geometry.attributes.position?.count || 0) / 3;
-  });
-  $('mesh-status').textContent = Math.round(triangles).toLocaleString() + ' triangles / ' + vertices.toLocaleString() + ' vertices in this scene. Draft, not a device-tier approval.';
-  scene.add(model); mixer = new THREE.AnimationMixer(model);
-  mixer.addEventListener('finished', () => { pausePlayback(); updateTransport(); });
-  nodeObjects = new Map();
-  surfaces = [];
-  model.traverse(object => {
-    const from = loaded.parser.associations.get(object);
-    if (Number.isInteger(from?.nodes)) nodeObjects.set(from.nodes, object);
-    if (object.isMesh) surfaces.push({ object, node: from?.nodes ?? loaded.parser.associations.get(object.parent)?.nodes, primitive: from?.primitives || 0 });
-  });
-  const joints = new Set((candidate.current().json.skins || []).flatMap(skin => skin.joints));
-  skeletonView = new THREE.SkeletonHelper(model);
-  skeletonView.material.depthTest = false; // Inspection overlay remains visible through the skin.
-  skeletonView.renderOrder = 10;
-  skeletonView.visible = $('bones').checked && joints.size > 0;
-  scene.add(skeletonView);
-  $('bones').disabled = !joints.size;
-  $('rig-status').textContent = joints.size ? joints.size + ' skin joints. Show rig overlays the skeleton during playback.' : 'No skin joints in this GLB. Scene-part actions can still play.';
-  const previous = Number($('node').value || 0);
-  $('node').replaceChildren();
-  candidate.current().json.nodes.forEach((node, index) => option($('node'), index, (node.name || 'Part ' + (index + 1)) + (joints.has(index) ? ' (joint)' : node.mesh === undefined ? ' (group)' : '')));
-  $('node').value = String(Math.min(previous, $('node').options.length - 1));
-  $('clip').replaceChildren(); option($('clip'), '', 'Rest pose'); clips.forEach((clip, index) => option($('clip'), index, clip.name || 'Action ' + (index + 1)));
-  $('clip').disabled = false; $('play').disabled = !clips.length; $('fit').disabled = false;
-  if (clips.length) $('clip').value = '0';
-  selectClip();
-  $('editing').disabled = false;
-  brushes.reset();
-  selectNode(!resetView); if (resetView) fit(); else draw();
+  const before = [skeletonView, model].filter(Boolean);
+  scene.remove(...before);
+  if (model) mixer?.uncacheRoot(model);
+  skeletonView = null;
+  try {
+    project = candidate; model = loaded.scene; clips = loaded.animations;
+    let triangles = 0;
+    let vertices = 0;
+    model.traverse(object => {
+      if (!object.isMesh) return;
+      vertices += object.geometry.attributes.position?.count || 0;
+      triangles += (object.geometry.index?.count || object.geometry.attributes.position?.count || 0) / 3;
+    });
+    $('mesh-status').textContent = Math.round(triangles).toLocaleString() + ' triangles / ' + vertices.toLocaleString() + ' vertices in this scene. Draft, not a device-tier approval.';
+    scene.add(model); mixer = new THREE.AnimationMixer(model);
+    mixer.addEventListener('finished', () => { pausePlayback(); updateTransport(); });
+    nodeObjects = new Map();
+    surfaces = [];
+    model.traverse(object => {
+      const from = loaded.parser.associations.get(object);
+      if (Number.isInteger(from?.nodes)) nodeObjects.set(from.nodes, object);
+      if (object.isMesh) surfaces.push({ object, node: from?.nodes ?? loaded.parser.associations.get(object.parent)?.nodes, primitive: from?.primitives || 0 });
+    });
+    const joints = new Set((candidate.current().json.skins || []).flatMap(skin => skin.joints));
+    skeletonView = new THREE.SkeletonHelper(model);
+    skeletonView.material.depthTest = false; // Inspection overlay remains visible through the skin.
+    skeletonView.renderOrder = 10;
+    skeletonView.visible = $('bones').checked && joints.size > 0;
+    scene.add(skeletonView);
+    $('bones').disabled = !joints.size;
+    $('rig-status').textContent = joints.size ? joints.size + ' skin joints. Show rig overlays the skeleton during playback.' : 'No skin joints in this GLB. Scene-part actions can still play.';
+    const previous = Number($('node').value || 0);
+    $('node').replaceChildren();
+    candidate.current().json.nodes.forEach((node, index) => option($('node'), index, (node.name || 'Part ' + (index + 1)) + (joints.has(index) ? ' (joint)' : node.mesh === undefined ? ' (group)' : '')));
+    $('node').value = String(Math.min(previous, $('node').options.length - 1));
+    $('clip').replaceChildren(); option($('clip'), '', 'Rest pose'); clips.forEach((clip, index) => option($('clip'), index, clip.name || 'Action ' + (index + 1)));
+    $('clip').disabled = false; $('play').disabled = !clips.length; $('fit').disabled = false;
+    if (clips.length) $('clip').value = '0';
+    selectClip();
+    $('editing').disabled = false;
+    brushes.reset();
+    selectNode(!resetView);
+    if (resetView) fit();
+    paint();
+  } finally { before.forEach(dispose); }
   synced();
 }
 const synced = message => {
@@ -344,7 +352,7 @@ $('play').addEventListener('click', () => {
   const tick = time => {
     if (!playing) return;
     mixer.update(Math.min((time - previousTime) / 1000, 0.1) * Number($('speed').value));
-    previousTime = time; updateTransport(); draw();
+    previousTime = time; updateTransport(); paint();
     if (playing) frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);

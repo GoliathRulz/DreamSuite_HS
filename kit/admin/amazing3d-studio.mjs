@@ -1,3 +1,5 @@
+// Flow: check the route and read permissions before returning a Studio asset or a visible model.
+// Works with: Amazing3D Studio, the model library and the companion Bin index.
 // harness/admin/amazing3d-studio.mjs - serves the Amazing3D studio inside the Admin (Harness Kit 2.0.0).
 // The project's own files: its library at assets/models/library.json (an empty one when there is none), its models
 // under assets/models/, and walking surface pictures, if it has any, under assets/amazing3d/surfaces/.
@@ -5,13 +7,16 @@
 // The studio's own code (harness/amazing3d/studio/, help/, engine/ and the carried modules beside them) is served to
 // anyone, like every Admin page: it holds no data. The project's models are not: the library file and every file under
 // /assets/models/ need a signed-in owner or staff member whose role has amazing3d:read. Read only: the studio's bin,
-// the request queue and picture jobs are not in the kit, so nothing here writes. Pure path checks, no shell, no network.
+// the request queue and picture jobs are not in the kit, so nothing here writes. Pure path checks, no shell, no
+// network.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Resolve assets relative to the installed Admin module.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Keep Studio code separate from the project model directory.
 export const STUDIO_ROOT = path.join(HERE, '..', 'amazing3d');
 // the studio's CSP: same-origin code only, as the Admin's, plus what a 3D studio needs: pictures and sounds made in the
 // page (blob:) and decoded embedded pictures (data:)
@@ -67,6 +72,23 @@ export function modelFile(root, p) {
   return path.join(root, 'assets', 'models', m[1], m[2] || '', m[3]);
 }
 
+/** Read the companion Bin before serving a shared model library. Never follow an index link. */
+async function binned(root) {
+  const file = path.join(root, 'bin.json');
+  try {
+    const stat = await fsp.lstat(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024 * 1024) return null;
+    const index = JSON.parse(await fsp.readFile(file, 'utf8'));
+    if (!index || typeof index !== 'object' || Array.isArray(index)) return null;
+    const ids = new Set();
+    for (const [id, row] of Object.entries(index)) {
+      if (!/^[a-z0-9-]+$/i.test(id) || !Number.isFinite(row?.at)) return null;
+      ids.add(id.toLowerCase());
+    }
+    return ids;
+  } catch (err) { return err.code === 'ENOENT' ? new Set() : null; }
+}
+
 /**
  * Answers a studio request, or returns false when p is not the studio's. ctx: { root, headers(req, h), allowed(req)
  * => 'ok' | 'sign-in' | 'not-allowed' }.
@@ -85,6 +107,14 @@ export async function studioRoute(req, res, p, ctx) {
     if (!gate()) return true;
     let body;
     try { body = await fsp.readFile(path.join(ctx.root, LIBRARY_FILE)); } catch (err) { body = Buffer.from(JSON.stringify(EMPTY_LIBRARY)); }
+    const hidden = await binned(ctx.root);
+    if (!hidden || hidden.size) {
+      try {
+        const library = JSON.parse(body);
+        library.items = library.items.filter((item) => hidden && typeof item.id === 'string' && !hidden.has(item.id.toLowerCase()));
+        body = Buffer.from(JSON.stringify(library));
+      } catch (err) { body = Buffer.from(JSON.stringify(EMPTY_LIBRARY)); }
+    }
     send(200, TYPES.json, body, { 'Cache-Control': 'no-store' });
     return true;
   }
@@ -92,6 +122,10 @@ export async function studioRoute(req, res, p, ctx) {
     const f = p.startsWith('/assets/') ? modelFile(ctx.root, p) : surfaceFile(ctx.root, p);
     if (!f) { nope(404, 'Not found'); return true; }
     if (!gate()) return true;
+    if (p.startsWith('/assets/models/')) {
+      const hidden = await binned(ctx.root);
+      if (!hidden || hidden.has(MODEL.exec(p)[1].toLowerCase())) { nope(404, 'Not found'); return true; }
+    }
     let body;
     try { body = await fsp.readFile(f); } catch (err) { nope(404, 'Not found'); return true; }
     send(200, TYPES[String(ext(f)).toLowerCase()], body, { 'Cache-Control': 'no-store' });

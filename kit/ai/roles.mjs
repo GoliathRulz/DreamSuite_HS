@@ -1,6 +1,9 @@
+// Flow: Validate model assignments, resolve the requested provider and record usage.
+// Works with: ./claude.mjs, ./gemini.mjs, ./openai.mjs.
 // harness/ai/roles.mjs - WHICH AI DOES WHAT: one file, ai.roles.json at the top of the repository, names the provider
 // for each job (art, code, QC) or one provider for all, and which environment variable holds each provider's key.
-// The kit is AI agnostic: a tool, an agent or the runner asks for a ROLE ("qc"), never for a provider, so moving QC from
+// The kit is AI agnostic: a tool, an agent or the runner asks for a ROLE ("qc"), never for a provider, so moving QC
+// from
 // one provider to another is one edit in that file.
 //
 // THE FILE (harness/ai/README.md has it whole):
@@ -16,7 +19,8 @@
 // value shaped like one. The model is the owner's choice, typed from the provider's own docs: the kit names none, so it
 // never goes stale. Every ask is logged as its tokens (never its text) to the Admin's folder, ai-usage-YYYY-MM.jsonl.
 //
-// THE PROVIDERS: claude, gemini, openai and local (harness/ai/claude.mjs, gemini.mjs, openai.mjs, local.mjs). An adapter
+// THE PROVIDERS: claude, gemini, openai and local (harness/ai/claude.mjs, gemini.mjs, openai.mjs, local.mjs). An
+// adapter
 // is one file with request(config, ask) and answer(json); adding one is that file and one line in ADAPTERS. local is a
 // model on the owner's own machine (LM Studio, Ollama): it also takes "url", which must be this machine or a private
 // address (W-21), and its token's variable (LOCAL_AI_TOKEN by default).
@@ -27,18 +31,27 @@ import * as gemini from './gemini.mjs';
 import * as openai from './openai.mjs';
 import * as local from './local.mjs';
 
+// Role definitions exposed by the project.
 export const AI_ROLES = Object.freeze([
   { id: 'art', name: 'Art', line: 'Pictures, icons, reference sheets and the look of things.' },
   { id: 'code', name: 'Code', line: 'Writing and changing the code.' },
   { id: 'qc', name: 'QC', line: 'Checking the work: reviews, tests to add, what could break.' },
 ]);
+// Known role identifiers used during validation.
 const ROLE_IDS = AI_ROLES.map((r) => r.id);
+// Provider implementations available for requests.
 export const ADAPTERS = Object.freeze({ claude, gemini, openai, local });
+// Accepted provider names in role settings.
 export const PROVIDERS = Object.freeze(Object.keys(ADAPTERS));
+// Default credential variable for each provider.
 export const DEFAULT_KEY_ENV = Object.freeze({ claude: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', openai: 'OPENAI_API_KEY', local: 'LOCAL_AI_TOKEN' });
+// Configuration file for project model assignments.
 export const FILE = 'ai.roles.json';
+// Required syntax for an environment variable name.
 const ENV_NAME = /^[A-Z][A-Z0-9_]{2,63}$/;
+// Accepted characters in a model identifier.
 const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$/;
+// Fields that could accidentally persist credentials.
 const KEYISH_FIELD = /^(key|apikey|api_key|token|secret|password)$/i;
 /** Shapes of real keys, so one pasted into the file by mistake is refused rather than kept. */
 const KEYISH_VALUE = /^(sk-|sk_|AIza|ghp_|xox[abp]-)|^[A-Za-z0-9_-]{40,}$/;
@@ -46,7 +59,8 @@ export const MAX_PROMPT = 200000;
 export const MAX_OUT = 64000;
 const TIMEOUT_MS = 120000;
 
-/** Checks the file as read: { config, problems }. A config with problems is still returned, with the bad parts left out. */
+/** Checks the file as read: { config, problems }. A config with problems is still returned, with the bad parts left
+ * out. */
 export function cleanRoles(raw) {
   const problems = [];
   const config = { v: 1, all: null, roles: {}, providers: {} };
@@ -105,7 +119,8 @@ export function providerFor(config, role) {
   return name && config.providers[name] ? Object.assign({ name }, config.providers[name]) : null;
 }
 
-/** What a page may see: each role's provider, model, key variable and whether that variable is set here. Never a key. */
+/** What a page may see: each role's provider, model, key variable and whether that variable is set here. Never a
+ * key. */
 export function rolesView(config, env) {
   const e = env || process.env;
   return AI_ROLES.map((r) => {
@@ -156,12 +171,15 @@ export async function ask(config, role, q, opts) {
   return { ok: true, text: a.text, provider: p.name, model: p.model, usage: a.usage, stop: a.stop };
 }
 
+// Locate the usage ledger for this project.
 function usageFile(dir, when) { return path.join(dir, 'ai-usage-' + when.slice(0, 7) + '.jsonl'); }
+// Append the recorded model usage to the ledger.
 function logUsage(dir, row) {
   try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.appendFileSync(usageFile(dir, row.at), JSON.stringify(row) + '\n', { mode: 0o600 }); } catch (err) { /* a usage line that cannot be written never fails the ask */ }
 }
 
-/** This month's tokens by role and provider, from the usage log: { month, rows: [{ role, provider, model, asks, in, out }] }. */
+/** This month's tokens by role and provider, from the usage log: { month, rows: [{ role, provider, model, asks, in,
+ * out }] }. */
 export function usageView(dir, nowMs) {
   const month = new Date(nowMs || Date.now()).toISOString().slice(0, 7);
   const by = new Map();

@@ -712,6 +712,53 @@ async function codeControls(browser, full) {
     throw Error('Guided mode failed');
   await p.close();
 }
+// A hidden chart must resume, but a replaced canvas must release its animation loop.
+async function chartLifetime(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.route(ORIGIN + '/**', serve);
+    await page.route(ORIGIN + '/chart-test', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<body></body>' }),
+    );
+    await page.goto(ORIGIN + '/chart-test');
+    const result = await page.evaluate(async () => {
+      if (!document.createElement('canvas').getContext('webgl2')) return 'WebGL2 unavailable';
+      const { walls, columns } = await import('./chart3d.js');
+      const pending = new Map();
+      let id = 0;
+      window.requestAnimationFrame = (fn) => {
+        pending.set(++id, fn);
+        return id;
+      };
+      window.cancelAnimationFrame = (key) => pending.delete(key);
+      // Advance a single frame, preserving callbacks scheduled for the next one.
+      function tick() {
+        const callbacks = [...pending.values()];
+        pending.clear();
+        callbacks.forEach((fn) => fn(performance.now()));
+      }
+      for (const create of [walls, columns]) {
+        const canvas = document.body.appendChild(document.createElement('canvas'));
+        canvas.hidden = true;
+        const chart = await create(canvas);
+        tick();
+        if (!pending.size) throw Error('Hidden chart stopped');
+        canvas.hidden = false;
+        tick();
+        if (!pending.size) throw Error('Visible chart stopped');
+        canvas.remove();
+        tick();
+        if (pending.size) throw Error('Removed chart still schedules frames');
+        chart.dispose();
+      }
+      return 'passed';
+    });
+    console.log('Chart lifetime:', result);
+  } finally {
+    await page.close();
+  }
+}
+
 // Runs the full screen test suite.
 async function main() {
   const o = options(process.argv.slice(2));
@@ -726,6 +773,7 @@ async function main() {
   const started = Date.now();
   let faults = [];
   try {
+    await chartLifetime(browser);
     await codeControls(browser, full);
     await reportStates(browser, full);
     await placement(browser, full);

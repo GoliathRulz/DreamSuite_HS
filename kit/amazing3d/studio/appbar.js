@@ -1,11 +1,32 @@
 // harness/amazing3d/studio/appbar.js - GENERATED: the studio's menu bar, toolbars, status bar, keys and phone menu.
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/STUDIO-GUIDE.md).
+/*
+ * studio/appbar.js - THE APPLICATION LAYOUT: a menu bar and toolbars like a desktop application,
+ * in place of buttons all over the page; toolbars show and hide from the View menu; Ctrl S, help, about and the
+ * version are in the menus.
+ *
+ * On top of the studio shell (studio/studio.js, which runs first): a title and menu bar (File, Edit, View, Model,
+ * Animate, Queue, Window, Help), icon toolbars that View, Toolbars shows or hides (remembered in this browser, for each of
+ * phone, tablet and PC), panels that View, Panels shows or hides, inspector sections that fold, a status bar and the
+ * keyboard shortcuts. A phone gets one Menu button and a sheet instead of the bar.
+ * A right click on a toolbar shows or hides toolbars and puts one along the top, along the bottom or floating (its grip
+ * drags it, the arrow keys move it), kept per device; a right click on a menu command adds it to My tools, a toolbar
+ * of words that runs that command through its menu each time.
+ *
+ * Flow: every menu item and toolbar button presses the studio's own control, found by id at the moment it is used, so
+ * what a command does stays in one place (studio/amazing3d.js and its modules). It adds no 3D and moves no canvas
+ * (PZ-89/PZ-91). Only the Light picker and the weather controls move, into the View and Weather toolbars; they keep
+ * their ids. Nothing is saved but the layout, in this browser.
+ * Works with: studio/studio.js (A3DStudio), studio/amazing3d.js (the controls), docs/amazing3d/STUDIO-GUIDE.md,
+ * tools/verify-amazing3d.mjs (holds it).
+ */
 (function (global) {
   'use strict';
   const doc = global.document;
   const main = doc && doc.getElementById('a3d');
   const S = global.A3DStudio;
   if (!main || !S) return;
+  // the studio's own release (its date): the About box shows it beside the Rig Kit and three.js versions
   const RELEASE = '2026.12.09';
   const $ = (id) => doc.getElementById(id);
   const h = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -15,8 +36,10 @@
   const layout = () => doc.documentElement.dataset.a3dLayout || 'pc';
   doc.documentElement.classList.add('a3m');
 
+  // ---- what a control can do now: there, not switched off, not inside something hidden ----
   const usable = (el) => !!el && !el.disabled && !el.closest('[hidden]');
   const all = (sel) => (S.queryAll ? S.queryAll(sel) : [...doc.querySelectorAll(sel)]);   // panes popped into their own windows too
+  // set only on a change, so the page's own watcher (below) never wakes for the bars' own updates
   const setAttr = (el, n, v) => { if (el.getAttribute(n) !== v) el.setAttribute(n, v); };
   const setHidden = (el, v) => { if (el.hidden !== v) el.hidden = v; };
   const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -26,6 +49,7 @@
   const A = () => global.A3DAuthor || null;
   const M = () => global.A3DModel || null;
 
+  // ---- icons (24 by 24 strokes, the mockup's set) ----
   const ICON = {
     new: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6', open: 'M3 7h6l2 2h10v10H3z', import: 'M12 3v12M7 10l5 5 5-5M4 19h16',
     save: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7', export: 'M12 15V3M7 8l5-5 5 5M4 19h16', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
@@ -44,6 +68,7 @@
     const p = doc.createElementNS(SVG, 'path'); p.setAttribute('d', ICON[name] || ICON.fit); svg.appendChild(p); return svg;
   }
 
+  // ---- the commands: one place for each, used by the menus, the toolbars and the keys ----
   function status(text) { say.textContent = text || ''; if (text) { clearTimeout(status.t); status.t = setTimeout(() => { say.textContent = ''; }, 6000); } }
   const view = (id) => $(id);
   function saveTarget() {
@@ -84,12 +109,13 @@
   function scrollTo(id) { const el = $(id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
   function goSection(w, id) { S.setWorkspace(w); setTimeout(() => scrollTo(id), 0); }
 
-  const BARS = [['standard', 'Standard'], ['view', 'View'], ['weather', 'Weather and light'], ['moves', 'Moves (Library and Animate)'], ['brushes', 'Brushes (a land)'], ['author', 'Author (in Author)']];
+  // ---- the layout kept for this device: toolbars, panels and folded sections ----
+  const BARS = [['standard', 'Standard'], ['view', 'View'], ['weather', 'Weather and light'], ['moves', 'Moves (Library and Animate)'], ['brushes', 'Brushes (a land)'], ['author', 'Author (in Author)'], ['mine', 'My tools']];
   const PANELS = [['lib', 'Library', '.a3d-lib'], ['insp', 'Inspector', '.a3d-insp'], ['moves', 'Moves', '.a3d-moves'], ['sfx', 'Sound and FX', '.a3d-sfx'], ['aishare', 'AI and Blender use', '#aishare']];
   const DEFAULT = {
-    pc: { bars: { standard: true, view: true, weather: false, moves: true, brushes: true, author: true } },
-    tablet: { bars: { standard: true, view: true, weather: false, moves: true, brushes: true, author: true } },
-    phone: { bars: { standard: false, view: true, weather: false, moves: false, brushes: true, author: true } },
+    pc: { bars: { standard: true, view: true, weather: false, moves: true, brushes: true, author: true, mine: true } },
+    tablet: { bars: { standard: true, view: true, weather: false, moves: true, brushes: true, author: true, mine: true } },
+    phone: { bars: { standard: false, view: true, weather: false, moves: false, brushes: true, author: true, mine: true } },
   };
   const KEY = 'a3d:app:v1';
   let saved = store.get(KEY) || {};
@@ -98,6 +124,7 @@
   const folds = () => saved.folds || { 'inspector:tags': true, 'inspector:materials': true, 'inspector:files': true };
   function setFold(key, on) { const f = Object.assign({}, folds()); f[key] = on; saved.folds = f; store.set(KEY, saved); }
 
+  // ---- the top: title and menu bar, then the toolbars, then the studio's workspace tabs ----
   const top = h('div', 'a3m-top');
   const menubar = h('div', 'a3m-menubar');
   const brand = h('div', 'a3m-brand'); const logo = doc.createElementNS(SVG, 'svg'); logo.setAttribute('viewBox', '0 0 24 24'); logo.setAttribute('aria-hidden', 'true');
@@ -117,6 +144,7 @@
   menubar.append(brand, menus, right);
   top.appendChild(menubar);
 
+  // the toolbars: each a row of icon buttons; a button presses the studio's own control
   const bars = {};
   function toolbar(id, label) { const t = h('div', 'a3m-bar'); t.setAttribute('role', 'toolbar'); t.setAttribute('aria-label', label); t.dataset.bar = id; bars[id] = t; top.appendChild(t); return t; }
   const proxies = [];   // [button, () => target element or null, pressedToo]
@@ -180,16 +208,21 @@
   ib(authorBar, 'play', 'Play the action (Space)', () => press($('au-play')), () => $('au-play'));
   ib(authorBar, 'rewind', 'Rewind the action', () => press($('au-rewind')), () => $('au-rewind'));
 
+  toolbar('mine', 'My tools');
+
+  // the studio's own bar (kinds, workspace tabs, its tools) joins the top as the workspace strip
   const studioBar = main.querySelector('.a3s-bar');
   if (studioBar) { studioBar.classList.add('a3m-tabs'); top.appendChild(studioBar); }
   main.prepend(top);
 
+  // ---- the status bar ----
   const statusBar = h('footer', 'a3m-status'); statusBar.setAttribute('aria-label', 'Status');
   const sPiece = h('span', 'a3m-s-piece'), sWs = h('span'), sCount = h('span'), say = h('span', 'a3m-s-say'), sKit = h('span', 'a3m-s-kit'), sRel = h('span', null, 'Amazing3D ' + RELEASE);
   say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
   statusBar.append(sPiece, sWs, sCount, say, sKit, sRel);
   main.appendChild(statusBar);
 
+  // ---- the menus ----
   const item = (label, run, o) => Object.assign({ label, run }, o || {});
   const check = (label, on, run, o) => item(label, run, Object.assign({ check: true, on: !!on }, o || {}));
   const SEP = { sep: true };
@@ -242,10 +275,11 @@
       ].concat(['day', 'dusk', 'night'].map((v) => check(v[0].toUpperCase() + v.slice(1), $('light-pick') && $('light-pick').value === v, () => { const p = $('light-pick'); if (p) { p.value = v; p.dispatchEvent(new Event('change', { bubbles: true })); } }, { radio: true, off: a })))
         .concat([head('Toolbars')])
         .concat(BARS.map(([id, name]) => check(name, l.bars[id], () => keep((c) => { c.bars[id] = !c.bars[id]; }), { keep: true })))
+        .concat(layout() === 'phone' ? [] : [item('Move a toolbar or add your own tools: right-click a toolbar', () => {}, { off: true })])
         .concat([head('Panels')])
         .concat(PANELS.map(([id, name]) => check(name, !l.off[id], () => keep((c) => { c.off[id] = !c.off[id]; }), { keep: true })))
         .concat([SEP, item('Fold every inspector section', () => foldAll(true)), item('Open every inspector section', () => foldAll(false)),
-          item('Reset the layout', () => { delete saved[layout()]; delete saved.folds; store.set(KEY, saved); applyLayout(); applyFolds(); status('The layout is back to how it started on this device.'); })]);
+          item('Reset the layout', () => { delete saved[layout()]; delete saved.folds; delete saved.place; delete saved.at; store.set(KEY, saved); placeBars(); applyLayout(); applyFolds(); status('The layout is back to how it started on this device.'); })]);
     }],
     ['Model', () => [
       head('Kind of work')].concat(S.KINDS.map((k) => check(k.name, S.state().kind === k.id, () => S.setKind(k.id, true), { radio: true }))).concat([
@@ -285,6 +319,9 @@
       out.push(SEP, head('Pop out to another screen'));
       for (const [sel, name] of S.PANES) out.push(item(name, () => S.popOut(sel), { off: !S.canPop }));
       out.push(SEP, item('Put every pane back', () => S.putBackAll(), { off: !S.canPop }));
+      // the browser's own Window Management API (Chrome and Edge): asking for the screens is what asks the person to
+      // let this site place windows on every screen, so a popped pane reopens on the screen it was left on
+      if (S.canPop && typeof global.getScreenDetails === 'function') out.push(item('Let panes open on my other screens', allowScreens));
       return out;
     }],
     ['Help', () => [
@@ -299,6 +336,7 @@
     ]],
   ];
 
+  // the menu bar: the ARIA menubar pattern (arrows along the bar and down a menu, Esc closes, a click outside closes)
   const menuBtns = [];
   const pop = h('div', 'a3m-menu'); pop.setAttribute('role', 'menu'); pop.hidden = true; doc.body.appendChild(pop);
   let openAt = -1;
@@ -359,8 +397,146 @@
     else if (e.key === 'Tab') closeMenu(false);
   });
   doc.addEventListener('pointerdown', (e) => { if (openAt >= 0 && !pop.contains(e.target) && !menus.contains(e.target)) closeMenu(false); });
+  // a window that changes size keeps the open menu under its button
   global.addEventListener('resize', () => { if (openAt >= 0) placeMenu(); });
 
+  // ---- toolbars where the person wants them (along the top, along the bottom or floating), a right click on any of
+  // them to show, hide or move them, and My tools: any menu command, added by a right click on it in its menu ----
+  const PLACES = [['top', 'Along the top'], ['bottom', 'Along the bottom'], ['float', 'Floating, to drag anywhere']];
+  const bottomDock = h('div', 'a3m-bottom');
+  main.insertBefore(bottomDock, statusBar);
+  const floats = {};   // toolbar id -> its floating holder, made the first time it floats
+  // a phone has no room to float or split them: there every toolbar stays along the top
+  const placeOf = (id) => (layout() === 'phone' ? 'top' : (saved.place && saved.place[id]) || 'top');
+  /** Puts one toolbar at the top, bottom or floating, and keeps that. */
+  function setPlace(id, p) { saved.place = Object.assign({}, saved.place, { [id]: p }); store.set(KEY, saved); placeBars(); applyLayout(); }
+  // keeps a floating toolbar on the screen, however the window has changed size since it was put there
+  function clampFloat(f) {
+    const r = f.getBoundingClientRect(), x = Math.max(0, Math.min(global.innerWidth - Math.max(r.width, 60), r.left)), y = Math.max(0, Math.min(global.innerHeight - Math.max(r.height, 30), r.top));
+    f.style.left = x + 'px'; f.style.top = y + 'px';
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+  /** Makes (once) the floating holder with its grip for one toolbar. */
+  function floatHolder(id, label) {
+    if (floats[id]) return floats[id];
+    const f = h('div', 'a3m-float'); f.dataset.bar = id;
+    const grip = h('button', 'a3m-grip'); grip.type = 'button'; grip.setAttribute('aria-label', 'Move the ' + label + ' toolbar: drag it, or use the arrow keys');
+    grip.title = 'Drag to move. Arrow keys move it too.';
+    const at = (saved.at && saved.at[id]) || { x: 80, y: 160 };
+    f.style.left = at.x + 'px'; f.style.top = at.y + 'px';
+    const keepAt = () => { saved.at = Object.assign({}, saved.at, { [id]: clampFloat(f) }); store.set(KEY, saved); };
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const r = f.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      const move = (m) => { f.style.left = (m.clientX - dx) + 'px'; f.style.top = (m.clientY - dy) + 'px'; };
+      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); keepAt(); };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
+    });
+    grip.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 40 : 10, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return; e.preventDefault();
+      f.style.left = (parseFloat(f.style.left) + d[0]) + 'px'; f.style.top = (parseFloat(f.style.top) + d[1]) + 'px'; keepAt();
+    });
+    f.appendChild(grip); doc.body.appendChild(f); floats[id] = f;
+    return f;
+  }
+  // puts each toolbar where it was asked to go, keeping their order along the top and the bottom
+  function placeBars() {
+    const tabs = main.querySelector('.a3m-tabs');
+    for (const [id, label] of BARS) {
+      const b = bars[id]; if (!b) continue;
+      const p = placeOf(id);
+      if (p === 'float') { const f = floatHolder(id, label); if (b.parentElement !== f) f.appendChild(b); clampFloat(f); }
+      else if (p === 'bottom') bottomDock.appendChild(b);
+      else top.insertBefore(b, tabs && tabs.parentElement === top ? tabs : null);
+    }
+    for (const [id, f] of Object.entries(floats)) setHidden(f, placeOf(id) !== 'float');
+  }
+  global.addEventListener('resize', () => { for (const f of Object.values(floats)) if (!f.hidden) clampFloat(f); });
+
+  // My tools: menu commands the person picked, each run by its menu and words at the moment it is pressed, so it does
+  // what the menu does now (and says so when that cannot be done here)
+  const mine = () => (Array.isArray(saved.mine) ? saved.mine : []);
+  /** Runs a My tools command through its menu, as the menu would now. */
+  function runMine(menu, label) {
+    const m = MENUS.find(([n]) => n === menu); const it = m && m[1]().find((x) => x.label === label);
+    if (!it) { status(label + ' is not in the ' + menu + ' menu now.'); return; }
+    if (it.off) { status(label + ' cannot be done here now.'); return; }
+    it.run(); refreshSoon();
+  }
+  /** Redraws the My tools buttons when the kept list has changed. */
+  function drawMine() {
+    const bar = bars.mine; if (!bar) return;
+    const sig = JSON.stringify(mine()); if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
+    bar.textContent = '';
+    for (const [menu, label] of mine()) {
+      const b = h('button', 'a3m-tb', label); b.type = 'button'; b.title = menu + ', ' + label + '. Right-click to remove it.';
+      b.dataset.menu = menu; b.dataset.label = label;
+      b.addEventListener('click', () => runMine(menu, label));
+      bar.appendChild(b);
+    }
+  }
+  /** Adds a menu command to My tools and shows that toolbar. */
+  function addMine(menu, label) {
+    if (mine().some(([m, l]) => m === menu && l === label)) { status(label + ' is already in My tools.'); return; }
+    saved.mine = mine().concat([[menu, label]]); const l = layout(); saved[l] = Object.assign({}, saved[l]); saved[l].bars = Object.assign({}, lay().bars, { mine: true });
+    store.set(KEY, saved); drawMine(); applyLayout(); status('Added ' + label + ' to My tools. Right-click it there to remove it.');
+  }
+  /** Takes a command off My tools and redraws the toolbar. */
+  function dropMine(menu, label) { saved.mine = mine().filter(([m, l]) => !(m === menu && l === label)); store.set(KEY, saved); drawMine(); applyLayout(); status('Took ' + label + ' off My tools.'); }
+
+  // the right-click menu: a menu of its own at the pointer, with the same items and keys as the menu bar's
+  const ctx = h('div', 'a3m-menu a3m-ctx'); ctx.setAttribute('role', 'menu'); ctx.setAttribute('aria-label', 'Toolbars'); ctx.hidden = true; doc.body.appendChild(ctx);
+  let ctxList = null, ctxAt = null;
+  /** Opens the right-click menu at the pointer, kept on the screen. */
+  function openCtx(x, y, list) {
+    closeMenu(false); ctxList = list; ctxAt = [x, y];
+    drawItems(ctx, list(), (stay) => { if (stay) openCtx(x, y, list); else closeCtx(); });
+    ctx.hidden = false;
+    ctx.style.left = Math.max(6, Math.min(global.innerWidth - ctx.offsetWidth - 6, x)) + 'px';
+    ctx.style.top = Math.max(6, Math.min(global.innerHeight - ctx.offsetHeight - 6, y)) + 'px';
+    const first = ctx.querySelector('.a3m-mi:not([aria-disabled])'); if (first) first.focus();
+  }
+  /** Closes the right-click menu and empties its items. */
+  function closeCtx() { ctx.hidden = true; ctx.textContent = ''; ctxList = null; }
+  ctx.addEventListener('keydown', (e) => {
+    const items = [...ctx.querySelectorAll('.a3m-mi')], at = items.indexOf(doc.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = at < 0 ? 0 : (at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; items[n].focus(); e.preventDefault(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { closeCtx(); e.preventDefault(); }
+  });
+  doc.addEventListener('pointerdown', (e) => { if (!ctx.hidden && !ctx.contains(e.target)) closeCtx(); });
+  /** Builds the right-click menu's items for the toolbar that was clicked. */
+  function barMenu(barId, mineBtn) {
+    return () => {
+      const l = lay(); const out = [head('Toolbars')].concat(BARS.map(([id, name]) => check(name, l.bars[id], () => keep((c) => { c.bars[id] = !c.bars[id]; }), { keep: true })));
+      if (barId) {
+        const name = (BARS.find(([id]) => id === barId) || [])[1] || 'This toolbar';
+        out.push(head('Put ' + name + ' toolbar'));
+        for (const [p, words] of PLACES) out.push(check(words, placeOf(barId) === p, () => setPlace(barId, p), { radio: true, keep: true }));
+      }
+      if (mineBtn) out.push(SEP, item('Take ' + mineBtn.dataset.label + ' off My tools', () => dropMine(mineBtn.dataset.menu, mineBtn.dataset.label)));
+      out.push(SEP, item('Add a command to My tools: right-click it in any menu', () => {}, { off: true }));
+      return out;
+    };
+  }
+  /** Opens the toolbar menu for a right click on any toolbar. */
+  function onBarContext(e) {
+    const bar = e.target.closest && e.target.closest('.a3m-bar');
+    if (!bar && !top.contains(e.target) && !bottomDock.contains(e.target)) return;
+    if (e.target.closest('.a3m-menus, .a3m-right, input, select, textarea')) return;
+    e.preventDefault();
+    openCtx(e.clientX, e.clientY, barMenu(bar && bar.dataset.bar, e.target.closest('.a3m-tb')));
+  }
+  top.addEventListener('contextmenu', onBarContext); bottomDock.addEventListener('contextmenu', onBarContext);
+  doc.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.a3m-float')) onBarContext(e); });
+  // a right click on a command in a menu adds it to My tools
+  pop.addEventListener('contextmenu', (e) => {
+    const mi = e.target.closest('.a3m-mi'); if (!mi || !pop.dataset.menu) return;
+    e.preventDefault(); const label = mi.querySelector('.a3m-ml').textContent; const menu = pop.dataset.menu;
+    closeMenu(true); addMine(menu, label);
+  });
+
+  // the phone's sheet: every menu as a group, the same items
   const sheet = h('dialog', 'a3m-sheet'); sheet.setAttribute('aria-label', 'Menu');
   const sheetBody = h('div', 'a3m-sheet-body'); const sheetClose = h('button', 'a3m-sheet-close', 'Close'); sheetClose.type = 'button';
   sheetClose.addEventListener('click', () => sheet.close()); sheet.append(sheetClose, sheetBody); doc.body.appendChild(sheet);
@@ -375,6 +551,13 @@
   }
   sheetBtn.addEventListener('click', () => { drawSheet(); if (!sheet.open) sheet.showModal(); });
 
+  /** Asks the browser once for every screen; says how many it found, or how to allow it later. */
+  function allowScreens() {
+    global.getScreenDetails().then((d) => status(d.screens.length + (d.screens.length === 1 ? ' screen' : ' screens') + ' found. A popped pane now opens on the screen you left it on.'),
+      () => status('Not allowed. To allow it later: the site settings by the address bar, Window management.'));
+  }
+
+  // ---- the boxes Help opens: keys, what's new, about ----
   function box(cls, title, fill) {
     const d = h('dialog', 'a3m-box ' + cls); const t = h('h2', null, title); t.id = 'a3m-' + cls + '-title'; d.setAttribute('aria-labelledby', t.id); d.appendChild(t);
     const body = h('div', 'a3m-box-body'); d.appendChild(body);
@@ -398,6 +581,7 @@
     'View, Panels shows or hides the Library, the Inspector, the Moves, Sound and FX, and AI and Blender use. Inspector sections fold.',
     'Author is now a workspace here (it was its own page): File, Author a working copy brings the open piece in as a copy. The Original never changes.',
     'Keys: ' + CTRL + ' S saves, ' + CTRL + ' O opens, ' + CTRL + ' E exports, ' + CTRL + ' Z and ' + CTRL + ' Y undo and redo in Author, F G W T for the view. Help, Keyboard shortcuts lists them all.',
+    'Toolbars go where you want them: right-click any toolbar to show or hide toolbars, or to put one along the top, along the bottom or floating anywhere (drag its grip; the arrow keys move it too). Right-click any menu command to add it to My tools.',
     'A status bar: the open piece, the workspace, the library count and the versions.',
     'On a phone, one Menu button opens every menu as a sheet.',
     'From a picture asks for the image set up front: seven views on two sheets, made by your own AI from our prompts (Copy prompt), checked as you drop them. Top and bottom, and the clothes-off base body, are optional. A full set needs no paid AI.',
@@ -419,6 +603,7 @@
     b.appendChild(h('p', null, 'Models: the games’ own files and Poly Haven’s CC0 shelf. Sound and effects: howler, zzfx and three.quarks (MIT), built in.'));
   });
 
+  // ---- folding inspector sections: the heading or its arrow folds what follows it, remembered here ----
   const SECS = [];
   function secKey(h3) { const owner = h3.parentElement && h3.parentElement.closest('[id]'); return ((owner && owner.id) || 'page') + ':' + h3.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
   function makeSections() {
@@ -450,6 +635,7 @@
   function foldAll(on) { const f = {}; for (const s of SECS) f[s.key] = on; saved.folds = f; store.set(KEY, saved); applyFolds(); }
   function openSection(key) { setFold(key, false); applyFolds(); const s = SECS.find((x) => x.key === key); if (s) s.wrap.scrollIntoView({ block: 'nearest' }); }
 
+  // ---- applying the layout and keeping the bars true to the controls ----
   function applyLayout() {
     const l = lay(); const w = ws();
     const off = PANELS.filter(([id]) => l.off[id]).map(([id]) => id).join(' ');
@@ -461,12 +647,14 @@
       moves: l.bars.moves && hasMoves && (w === 'library' || w === 'animate'),
       brushes: l.bars.brushes && landOpen && (w === 'library' || w === 'build'),
       author: l.bars.author && w === 'author',
+      mine: l.bars.mine && mine().length > 0,
     };
     for (const [id, b] of Object.entries(bars)) setHidden(b, !show[id]);
+    for (const [id, f] of Object.entries(floats)) setHidden(f, main.hidden || placeOf(id) !== 'float' || !show[id]);
   }
   function refresh() {
     rafAt = 0;
-    applyLayout(); drawMoves();
+    drawMine(); applyLayout(); drawMoves();
     for (const [b, target, pr] of proxies) {
       const t = target();
       const ok = t === main ? true : usable(t);
@@ -485,11 +673,13 @@
   let rafAt = 0;
   function refreshSoon() { if (!rafAt) rafAt = (global.requestAnimationFrame || setTimeout)(refresh); }
   if (typeof global.MutationObserver === 'function') {
+    // the bars' and the status bar's own changes never wake it (they would wake it for ever)
     new global.MutationObserver((recs) => { if (recs.some((r) => !top.contains(r.target) && !statusBar.contains(r.target))) refreshSoon(); }).observe(main, { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-selected', 'disabled', 'hidden', 'data-a3d-ws', 'data-a3d-kind'], childList: true });
-    new global.MutationObserver(refreshSoon).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-a3d-layout'] });
+    new global.MutationObserver(() => { placeBars(); refreshSoon(); }).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-a3d-layout'] });
   }
   for (const id of ['light-pick']) { const e = $(id); if (e) e.addEventListener('change', refreshSoon); }
 
+  // ---- the keys ----
   const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   const textTyping = (el) => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset)$/.test(el.type)));
   doc.addEventListener('keydown', (e) => {
@@ -523,6 +713,7 @@
     if (fn) { e.preventDefault(); fn(); refreshSoon(); }
   });
 
+  // ---- the old address of the author (author.html sends people to #author): straight into the Author workspace ----
   function hashGo() {
     if (global.location.hash !== '#author') return;
     const go = () => { if (main.hidden) { const enter = $('entry-go'); if (enter && !$('entry').hidden) enter.click(); } S.setWorkspace('author'); };
@@ -532,6 +723,7 @@
   global.addEventListener('hashchange', hashGo);
   hashGo();
 
+  placeBars();
   refresh();
-  global.A3DApp = { RELEASE, MENUS: MENUS.map(([n]) => n), BARS: BARS.map(([id]) => id), PANELS: PANELS.map(([id]) => id), layout: lay, refresh, openMenu: (name) => openMenu(MENUS.findIndex(([n]) => n === name), true), closeMenu: () => closeMenu(false), save: doSave, status: () => say.textContent, openKeys, openAbout, openNews };
+  global.A3DApp = { RELEASE, MENUS: MENUS.map(([n]) => n), BARS: BARS.map(([id]) => id), PANELS: PANELS.map(([id]) => id), layout: lay, refresh, openMenu: (name) => openMenu(MENUS.findIndex(([n]) => n === name), true), closeMenu: () => closeMenu(false), save: doSave, status: () => say.textContent, openKeys, openAbout, openNews, place: setPlace, addMine, mine };
 })(typeof window !== 'undefined' ? window : globalThis);

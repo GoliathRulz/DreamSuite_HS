@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Normalize decisions and append the supporting evidence in column order.
+// Works with: the harness runner and its project configuration.
 // harness/bin/decision-log.mjs - A DECISION TRAIL FOR LONG AND UNATTENDED WORK (rule W-18, after pstack's
 // "show me your work"). One tab-separated row per decision: when, the phase, what was decided, why, a pointer to the
 // evidence (a run, a commit, a log line; never prose), and the result. A reviewer who did not do the work reads the
@@ -16,8 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Ordered fields recorded for each decision.
 export const COLUMNS = ['ts', 'phase', 'decision', 'why', 'evidence', 'result'];
+// Column labels written before the first record.
 export const HEADER = COLUMNS.join('\t');
+// Length limit for one decision field.
 export const MAX_CELL = 500;
 
 /** One cell made safe: one line, no tab, capped, and never read as a formula. */

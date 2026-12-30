@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
@@ -397,7 +397,8 @@ pub fn wav(pcm: &[u8]) -> Vec<u8> {
 
 /// The running engine: one Node process that keeps the model loaded.
 pub struct Engine {
-    child: Child,
+    child: crate::step::Step,
+    reader: Option<std::thread::JoinHandle<()>>,
     stdin: ChildStdin,
     lines: Receiver<String>,
     pub last: Instant,
@@ -406,8 +407,10 @@ pub struct Engine {
 impl Drop for Engine {
     /// Stops the speech engine process and waits for it when the handle is dropped.
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.child.finish();
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
     }
 }
 
@@ -455,22 +458,28 @@ impl Engine {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("cannot start the speech engine: {e}"))?;
+        let mut child =
+            crate::step::Step::spawn(&mut cmd).map_err(|e| format!("cannot start the speech engine: {e}"))?;
         let stdin = child.stdin.take().ok_or("the speech engine has no input")?;
         let out = child.stdout.take().ok_or("the speech engine has no output")?;
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            for line in BufReader::new(out).lines() {
-                let Ok(line) = line else { break };
-                if tx.send(line).is_err() {
+        let (tx, rx) = mpsc::sync_channel(2);
+        let reader = std::thread::spawn(move || {
+            let mut output = BufReader::new(out);
+            loop {
+                let mut line = String::new();
+                match output.by_ref().take(32 * 1024 * 1024 + 1).read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) if n > 32 * 1024 * 1024 => break,
+                    _ => {}
+                }
+                if tx.try_send(line).is_err() {
                     break;
                 }
             }
         });
         let e = Engine {
             child,
+            reader: Some(reader),
             stdin,
             lines: rx,
             last: Instant::now(),

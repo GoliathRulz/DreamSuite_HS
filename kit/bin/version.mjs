@@ -1,3 +1,5 @@
+// Flow: Parse release entries and calculate the digest of the kit contents.
+// Works with: the harness runner and its project configuration.
 // harness/bin/version.mjs - which version of the kit this is, and what changed since another.
 //
 // The kit's version lives in one place: the newest entry of CHANGELOG.md ("## 1.1.0, 2026-11-08"). Every entry says
@@ -8,6 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Release heading pattern for parsing version and date.
 const HEAD = /^## (\d+)\.(\d+)\.(\d+), (\d{4}-\d{2}-\d{2})\s*$/;
 
 /** The entries of a CHANGELOG.md, newest first: [{ version, date, files, changed: [], byHand: [] }]. */

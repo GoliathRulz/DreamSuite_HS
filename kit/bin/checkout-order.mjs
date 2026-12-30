@@ -1,3 +1,5 @@
+// Flow: Compare sparse checkout entries and report unintended changes in order.
+// Works with: the harness runner and its project configuration.
 // harness/bin/checkout-order.mjs - reject incidental sparse-list reordering before a paid gate (P-32).
 // Reads a workflow at a Git base and on disk; writes nothing and never changes proof or selection.
 // blocks extracts literal YAML sparse-checkout blocks; reordered compares retained entries, including duplicates.

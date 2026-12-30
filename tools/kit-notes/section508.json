@@ -1,0 +1,47 @@
+{
+  "section508/addons/a11y-addons.js": {
+    "source": "9ec096982b1dab69447afe11d972ff0ded95f4b344330f7482a0c7afc5915c28",
+    "output": "8305161ed34a7d366840026c1def4ecae79495c3d30afe7cf38f1c04101f0996",
+    "before": {
+      "1": "// Flow: Apply accessibility preferences and respond to pointer and keyboard focus.\n// Works with: the accessibility runner and configured pages.",
+      "40": "  // Read the saved narration level with a safe default.",
+      "85": "  // Handle pointer input for accessibility controls.",
+      "86": "  // Respond when keyboard focus moves between controls."
+    },
+    "replace": {
+      "132": "  // Builds the panel: a labelled region after the button that opens it (a disclosure, not a modal: nothing traps\n  // focus)."
+    }
+  },
+  "section508/browser-guard.mjs": {
+    "source": "9b19f729db066ede45d28e55256fff322a9bcf85ca1e1e8ab1104150411e8500",
+    "output": "c618d572853f56dd74c5a1f3e67f5f0902680558b6e363c60d5553b412130c6b",
+    "before": {
+      "1": "// Flow: Track the browser process tree and release owned processes when the check ends.\n// Works with: browser launches and process cleanup in the test runners.",
+      "19": "// Destination for reporting browser processes left behind.",
+      "20": "// Browser ownership checks injected into the worker."
+    },
+    "replace": {
+      "13": "// SIGKILL after 3 s), writes them to harness-orphans.log in the temp folder, and exits. It never stops a process the\n// launcher did not start, and it ends after 24 hours at most."
+    }
+  },
+  "section508/s508-run.mjs": {
+    "source": "1ddce588ab6d22dfa29052180d3d567cbd16dc9a97898165f44f297d355b090d",
+    "output": "4399d610e8dfcddd1701955b2bc3245fc6913a5bd023ac30a434b56a3bb3126f",
+    "before": {
+      "43": "// Directory of this module for resolving adjacent files."
+    },
+    "replace": {
+      "11": " * node s508-run.mjs selftest [--out s508-report/selftest]   (prove every planted fault is found and a clean page\n * passes)"
+    }
+  },
+  "section508/section508.config.example.mjs": {
+    "source": "b6726f28a41864fa7bf43144ed90f5b23815bafe43f3beb5d01e080aec2fdd58",
+    "output": "1aae9e908e2060fa36afaefb821519f2bb82d680bbbd1ca874059a18988d6025",
+    "before": {
+      "1": "// Flow: Supply the page targets and documented exceptions for accessibility checks.\n// Works with: the accessibility runner and configured pages."
+    },
+    "replace": {
+      "42": "      // { rule: 'S508-SCAN', screen: 'home', target: '#map', reason: 'the map has a text list right below it',\n      // until: 'YYYY-MM-DD' },"
+    }
+  }
+}

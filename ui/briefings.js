@@ -4,6 +4,21 @@ window.DS_BRIEFINGS = [
  {
   "file": "next.md",
   "version": "next",
+  "date": "2026-12-29",
+  "codename": "Step cleanup",
+  "base": "8e9425b053ca51aa9d8474563d4e82acc0136492",
+  "sections": {
+   "Summary": "Replacing a 3D chart now releases its drawing resources. Hidden charts still resume when you return.",
+   "What's new": "- Finite tool steps release their child processes on exit, failure, timeout and cancellation.\n- First setup offers refreshed Arduino CLI, Codex, Claude Code and Antigravity CLI versions.\n- Harness Kit 2.54.0 includes a helper that stops child processes when a timed job expires.\n- The embedded Amazing3D rules are updated to 1.17.16.",
+   "Changes to earlier features": "- The desktop companion viewer hides models in the Bin. Restore them in Amazing3D to see them again.\n- Console charts stop scheduling frames when their canvas leaves the page.\n- The flat view and the 3D controls remain available.",
+   "How it was validated": "- A browser test checks hidden, visible and removed charts for both walls and columns.\n- Repeated navigation through 29 screens checked retained elements and event listeners.",
+   "Quality check": "- Test a chart by switching views repeatedly, then return to the chart and rotate it.\n- Compare the generated kit with its source and verify the Amazing3D release inventory before packaging.",
+   "Known issues": "- Windows may show an unknown publisher warning while Microsoft publisher signing is pending.\n- Headset comfort and frame timing still require a physical device."
+  }
+ },
+ {
+  "file": "v2.0.8.md",
+  "version": "2.0.8",
   "date": "2026-12-23",
   "codename": "Orbit Lab",
   "base": "485145361f52197ca572cfbc7e92ea68e2d66b12",

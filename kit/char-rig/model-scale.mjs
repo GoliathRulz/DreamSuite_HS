@@ -1,3 +1,5 @@
+// Flow: Measure the imported character and normalize its size relative to the scene.
+// Works with: the character specification and surface library.
 // char-rig/model-scale.mjs - normalize an imported actor from its actual posed surface.
 // Game acceptance requires equal game-relative size across PC and Phone exports (R-13).
 // fitModelHeight changes only the detached model root, never geometry or proportions.

@@ -70,4 +70,5 @@ read only), with no inline script allowed.
 ## What is not in the kit
 
 The request queue, the bin (Delete and Restore), picture jobs on a server, the free shelf of outside models, any paid
-picture and any picture made from words. Ask for models on the Admin's Team board.
+picture and any picture made from words. Keep your own list of models to make; in the Amazing3D app, Models makes
+them from your art.

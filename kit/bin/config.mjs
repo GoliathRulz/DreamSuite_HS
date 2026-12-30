@@ -1,3 +1,5 @@
+// Flow: Read project settings and apply validated defaults for the suite runners.
+// Works with: ../console/speed.mjs, ../admin/releases.mjs, ./carrier-settings.mjs.
 // harness/bin/config.mjs - the one place the harness reads harness.config.json (the repository's root).
 //
 // Every tool in harness/bin reads the project's settings through this file, so a project changes one file to tune
@@ -12,11 +14,16 @@ import { settingsOf as releaseSettings } from '../admin/releases.mjs';
 import { settingsOf as carrierSettings } from './carrier-settings.mjs';
 import { settingsOf as valueSettings } from '../console/value-settings.mjs';
 
+// Directory containing the installed harness.
 export const HARNESS_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// Project root containing the harness directory.
 export const ROOT = path.dirname(HARNESS_DIR);
+// Path to the project configuration file.
 export const CONFIG_FILE = 'harness.config.json';
+// Syntax required for registered suite names.
 export const SUITE_NAME = /^check:[a-z0-9][a-z0-9-]{0,63}$/;
 
+// Configuration values used when the project omits options.
 const DEFAULTS = {
   project: '',
   defaultBranch: 'main',
@@ -39,7 +46,8 @@ const DEFAULTS = {
 // The settings that change no suite's answer: a pass recorded before a change to one of them still holds.
 export const NOT_AN_INPUT = ['project', 'defaultBranch', 'label', 'suites', 'offGate', 'alwaysRun', 'refuseOnEnv', 'console', 'needsIdle', 'speed', 'releases', 'carrier', 'value'];
 
-/** The settings, checked whole. A setting of the wrong shape stops the tool: a guess here would run the wrong suites. */
+/** The settings, checked whole. A setting of the wrong shape stops the tool: a guess here would run the wrong
+ * suites. */
 export function checkConfig(raw, pkgText) {
   const c = Object.assign({}, DEFAULTS, raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
   const problems = [];
@@ -70,7 +78,8 @@ export function checkConfig(raw, pkgText) {
   else if (c.suiteEnv.some((v) => /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE/.test(v.toUpperCase()))) problems.push('suiteEnv: a name that says it holds a secret is never given to a suite (LESSONS.md R-11)');
   // "speed" (LESSONS.md P-40): the console's speed allowance and double green target; left out, the starting values
   if (c.speed != null) for (const p of limitsOf(c.speed).problems) problems.push(p);
-  // "releases" (CHANNELS.md 2c): where the Admin's Releases tile reads the notes; left out, RELEASE_NOTES.md and docs/changes
+  // "releases" (CHANNELS.md 2c): where the Admin's Releases tile reads the notes; left out, RELEASE_NOTES.md and
+  // docs/changes
   if (c.releases != null) for (const p of releaseSettings(c.releases).problems) problems.push(p);
   // "carrier" (LESSONS.md P-43): how carriers are planned; "value" (P-44): the five measures' targets
   if (c.carrier != null) for (const p of carrierSettings(c.carrier).problems) problems.push(p);

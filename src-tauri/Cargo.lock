@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-core"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1134,6 +1134,7 @@ dependencies = [
  "getrandom 0.4.4",
  "hex",
  "hmac 0.13.0",
+ "libc",
  "minisign",
  "minisign-verify",
  "qrcode",
@@ -1155,7 +1156,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-hs"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1193,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "dreamsuite-napi"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "dreamsuite-core",
  "image",

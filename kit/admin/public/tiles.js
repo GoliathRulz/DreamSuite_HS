@@ -1,24 +1,36 @@
-// The Security, Server health, Page errors, Kit and AI roles pages: one script, the page's body names its tile. Every value from
+// Flow: Choose the appropriate dashboard view and render the latest service data.
+// Works with: the administrative dashboard and project state.
+// The Security, Server health, Page errors, Kit and AI roles pages: one script, the page's body names its tile.
+// Every value from
 // the server is written with textContent, never as markup (LESSONS.md S-9). The page policy allows only this origin.
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = String(text);
     return el;
   }
+  // Append the supplied elements to their parent.
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : 'never'; }
+  // Format a ratio for percentage display.
   function pct(x) { return x == null ? 'not measured' : (Math.floor(x * 10000) / 100) + '%'; }
+  // Format a byte count using readable units.
   function bytes(n) { if (n == null) return 'not read'; var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (Math.round(n * 10) / 10) + ' ' + u[i]; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); }); }
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); });
   }
+  // Show a status indicator with its label.
   function light(word, cls) { var l = $('light'); l.textContent = word; l.className = 'pill light-' + cls; }
   var tile = document.body.getAttribute('data-tile');
   var API = { security: '/api/admin/security', health: '/api/admin/health', errors: '/api/admin/errors', kit: '/api/admin/kit', ai: '/api/admin/ai', reactor: '/api/admin/reactor', amazing3d: '/api/admin/amazing3d' };
@@ -26,6 +38,7 @@
   // ---- Security -----------------------------------------------------------------------------------------------------
   var WORD = { green: 'Green', incomplete: 'Incomplete', yellow: 'Yellow', stop: 'Stop', red: 'Red', grey: 'No audit yet' };
   var CLS = { green: 'ok', incomplete: 'wait', yellow: 'wait', stop: 'bad', red: 'bad', grey: 'wait' };
+  // Summarize the latest security checks for staff.
   function security(v) {
     var b = $('body');
     light(WORD[v.status] || v.status, CLS[v.status] || 'wait');
@@ -82,6 +95,7 @@
   }
 
   // ---- Server health ------------------------------------------------------------------------------------------------
+  // Present service health and recent interruptions.
   function health(v) {
     var b = $('body');
     if (!v.url) { light('Not set up', 'wait'); add(b, add(h('div', 'card warn'), h('h2', null, 'No site to watch yet'), h('p', null, 'Put your live site\'s address in admin.tiles.json, "site": { "url": "https://...", "health": "/health" }, then restart the Admin (the setup page\'s Project step does it for you).'))); }
@@ -119,6 +133,7 @@
   }
 
   // ---- Page errors --------------------------------------------------------------------------------------------------
+  // Summarize groups of reported application errors.
   function errors(v) {
     var b = $('body');
     light(v.open ? v.open + ' open' : 'None open', v.open ? 'wait' : 'ok');
@@ -151,6 +166,7 @@
   }
 
   // ---- Kit ----------------------------------------------------------------------------------------------------------
+  // Display the installed harness version and status.
   function kit(v) {
     var b = $('body');
     light(v.version ? 'Version ' + v.version : 'Version not known', v.version ? 'ok' : 'wait');
@@ -168,6 +184,7 @@
   }
 
   // ---- AI roles -----------------------------------------------------------------------------------------------------
+  // Show the current model and role settings.
   function ai(v) {
     var b = $('body');
     var ready = v.found && !v.problems.length && v.roles.every(function (r) { return r.provider && r.keySet; });
@@ -217,12 +234,14 @@
 
   // ---- Amazing3D (harness/amazing3d/README.md) ------------------------------------------------------------------
   var a3dQuery = { q: '', kind: '', area: '' };
+  // Present the status of the design studio.
   function amazing3d(v) {
     light(v.count + ' rules', 'ok');
     var top = add($('body'), h('section', 'card'));
     add(top, h('p', 'small muted', 'Rules from the Character Rig Kit at ' + v.source.rigKit.commit + ' (' + v.source.rigKit.copied + '); engine ' + v.source.engine.name + ' on ' + v.source.engine.upstream + '. Read ' + v.guide + '.'));
     var f = h('form', 'row');
     var q = h('input'); q.type = 'search'; q.placeholder = 'Words: arm shoulder, eyes, walk'; q.value = a3dQuery.q; q.setAttribute('aria-label', 'Search words');
+    // Build a selector for the available choices.
     function sel(name, list) { var s = h('select'); s.setAttribute('aria-label', name); add(s, h('option', null, 'Any ' + name)).value = ''; list.forEach(function (x) { var o = add(s, h('option', null, x)); o.value = x; }); return s; }
     var kind = sel('kind', v.lists.kinds); kind.value = a3dQuery.kind;
     var area = sel('area', v.lists.areas); area.value = a3dQuery.area;
@@ -257,8 +276,11 @@
     var ol = h('ol'); v.checklist.steps.forEach(function (x) { add(ol, h('li', null, (x.title ? x.title + ': ' : '') + x.text)); }); add(ck, ol);
   }
 
+  // Dashboard renderers indexed by tile identifier.
   var DRAW = { security: security, health: health, errors: errors, kit: kit, ai: ai, reactor: reactor, amazing3d: amazing3d };
+  // Choose the renderer for this tile.
   function draw(v) { $('body').textContent = ''; DRAW[tile](v); }
+  // Fetch tile data and refresh the dashboard.
   function load() {
     get(API[tile]).then(function (v) {
       if (v.http === 401) { status(''); $('signin').hidden = false; return; }

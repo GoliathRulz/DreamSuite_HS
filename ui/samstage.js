@@ -18,7 +18,9 @@
   const A = window.Avalon;
   const H = window.HELP_PACK;
   const P = window.SAMANTHA_PERSONA || { hello: [], lost: [], cocky: [], treats: [], cats: [] };
-  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reuse one live query so redraws follow the system preference without allocating another query.
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = () => motionQuery.matches;
   const pick = (list, fallback) => (list && list.length ? list[Math.floor(Math.random() * list.length)] : fallback);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);

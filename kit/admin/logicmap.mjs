@@ -1,3 +1,5 @@
+// Flow: Connect suite results with shared inputs to show dependencies in a run.
+// Works with: the administrative dashboard and project state.
 // harness/admin/logicmap.mjs - THE LOGIC MAP: a run's suites as a map, live. Each suite is a node with its state (from
 // the precheck's live file, .harness/live.json, written as each suite starts and ends; else the last result this
 // machine recorded), and the links are how the suites tie together, read from this machine's read map
@@ -11,15 +13,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Size ceiling for graph input documents.
 const MAX_JSON = 16 * 1024 * 1024;
+// Maximum number of displayed graph nodes.
 const MAX_NODES = 200;
+// Link budget to keep the graph readable.
 const MAX_LINKS = 600;
+// Minimum input overlap for a shared dependency.
 const SHARE_MIN = 0.2;
+// Neighbor limit for displaying shared dependencies.
 const SHARE_EACH = 3;
+// Recognized execution states for graph nodes.
 const STATES = new Set(['waiting', 'running', 'pass', 'fail', 'kept', 'skip']);
+// Allowed format for a suite name.
 const SUITE = /^[A-Za-z0-9:._@/-]{1,80}$/;
 const clip = (t, n = 200) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n);
 
+// Read a project file within the allowed directory.
 function readInside(root, rel) {
   try {
     const f = path.join(root, rel);
@@ -37,6 +47,7 @@ function readsOf(e) {
   return out;
 }
 
+// Build the node and link view for the project.
 export function logicView(root, { home = '.harness' } = {}) {
   const liveF = readInside(root, path.join(home, 'live.json'));
   const bookF = readInside(root, path.join(home, 'local-map.json'));

@@ -1,10 +1,13 @@
+// Flow: Find a supported browser and manage its lifetime during headset checks.
+// Works with: the headset simulator and configured scene checks.
 // harness/vr/chrome.mjs - finds a Chrome, starts it with no window, and talks to it over its DevTools pipe.
 //
 // No package: Chrome's own --remote-debugging-pipe (messages end in a zero byte on file descriptors 3 and 4), so it
 // works on Node 20 and later, opens no port and needs no WebSocket. Each visit gets its own browser context, so no
 // cookie, storage or cache carries from one check to the next.
 //
-// WHERE IT LOOKS, in this order: CHROME_PATH when it is set (and nothing else, so a wrong one is said, not passed over);
+// WHERE IT LOOKS, in this order: CHROME_PATH when it is set (and nothing else, so a wrong one is said, not passed
+// over);
 // Chrome's usual places on Windows (then Edge), a Mac and Linux; then Playwright's Chromium (PLAYWRIGHT_BROWSERS_PATH,
 // /opt/pw-browsers, ~/.cache/ms-playwright), its newest build.
 import '../bin/browser-guard.mjs';
@@ -13,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+// Common locations searched for a browser installation.
 const USUAL = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
@@ -20,10 +24,12 @@ const USUAL = [
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ];
+// Candidates supplied by the build environment.
 const IN_BUILD = ['chrome-linux64/chrome', 'chrome-linux/chrome', 'chrome-win64/chrome.exe', 'chrome-win/chrome.exe',
   'chrome-mac/Chromium.app/Contents/MacOS/Chromium', 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'];
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (err) { return false; } };
 
+// Look for the automation library in a candidate directory.
 function playwrightIn(dir) {
   let builds = [];
   try { builds = fs.readdirSync(dir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => Number(b.slice(9)) - Number(a.slice(9))); } catch (err) { return null; }
@@ -40,9 +46,11 @@ export function findChrome(env = process.env) {
 }
 export const NO_CHROME = 'No Chrome found: set CHROME_PATH, or install Chrome (harness/vr/chrome.mjs looks in the usual places and at Playwright\'s Chromium).';
 
-// The switches: no window; WebGL drawn in software, so a machine with no graphics card draws the same frames; sound held
-// until a press by Chrome's own default rule, named here because headless Chrome plays Web Audio with no press otherwise
-// (and "user-gesture-required", the older name, still let it play: tried 2026-11-05); timers never slowed for a page
+// The switches: no window; WebGL drawn in software, so a machine with no graphics card draws the same frames; sound
+// held
+// until a press by Chrome's own default rule, named here because headless Chrome plays Web Audio with no press
+// otherwise
+// (the older gesture setting still allowed playback). Keep timers active even for a page
 // nobody is looking at. No component updates either (kit 2.19.2): Chrome otherwise calls Google's update servers from
 // every test page's browser, which a locked-down network refuses and logs, and a check never needs.
 export const SWITCHES = ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-update', '--mute-audio',
@@ -50,7 +58,8 @@ export const SWITCHES = ['--headless=new', '--no-first-run', '--no-default-brows
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800'];
 
 /** Starts Chrome and returns { send, on, newPage, close }. Chrome's sandbox stays on unless this runs as root on Linux,
- *  where Chrome cannot start with it (or VR_NO_SANDBOX=1 says so): the pages it opens are the project's own, on 127.0.0.1. */
+ * where Chrome cannot start with it (or VR_NO_SANDBOX=1 says so): the pages it opens are the project's own, on
+ * 127.0.0.1. */
 export async function launch(opts = {}) {
   const exe = opts.chrome || findChrome();
   if (!exe) throw new Error(NO_CHROME);
@@ -143,6 +152,7 @@ export async function launch(opts = {}) {
     return page;
   }
 
+  // Close the browser and release temporary resources.
   async function close() {
     try { await send('Browser.close', {}, undefined, 10000); } catch (err) { /* already gone, or hung: killed below */ }
     // Chrome is waited for until it has really exited, a SIGKILL included, before its profile goes: a profile removed

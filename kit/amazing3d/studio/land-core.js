@@ -412,8 +412,9 @@ export function grassMesh(THREE, spots, o = {}) {
       'transformed.xz += uWind * gW * gH * 0.6;',
       'transformed.y -= length(uWind) * gW * gH * 0.12;',
     ].join('\n'));
+    if (o.litBacks) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
   };
-  mat.customProgramCacheKey = () => 'amazing3d-land-grass-1';
+  mat.customProgramCacheKey = () => 'amazing3d-land-grass-1' + (o.litBacks ? 'b' : '');
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, o.capacity || spots.length / 4));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tc = new THREE.Color();
   mesh.userData.set = (list) => {
@@ -767,6 +768,12 @@ function makeWater(THREE, geometry, o) {
         vec2 uv2 = uv / vec2(8.907, 9.803) + vec2(time / 101.0, time / 97.0); vec2 uv3 = uv / vec2(10.91, 10.27) - vec2(time / 109.0, time / -113.0);
         vec4 noise = texture2D(normalSampler, uv0) + texture2D(normalSampler, uv1) + texture2D(normalSampler, uv2) + texture2D(normalSampler, uv3);
         return noise * 0.5 - 1.0; }
+      vec2 nearRipple(vec2 p) {
+        vec2 g = vec2(0.0);
+        for (int i = 0; i < 5; i++) {
+          float fi = float(i); float ang = fi * 3.236 + 0.3; vec2 dir = vec2(cos(ang), sin(ang)); float k = 9.0 * pow(1.45, fi);
+          float ph = dot(dir, p) * k - sqrt(9.8 * k) * time * 0.5 + fi * 2.1; g += dir * cos(ph) * (0.012 / pow(1.3, fi)) * k; }
+        return g; }
       void sunLight(const vec3 surfaceNormal, const vec3 eyeDirection, float shiny, float spec, float diffuse, inout vec3 diffuseColor, inout vec3 specularColor) {
         vec3 reflection = normalize(reflect(-sunDirection, surfaceNormal)); float direction = max(0.0, dot(eyeDirection, reflection));
         specularColor += pow(direction, shiny) * sunColor * spec; diffuseColor += max(dot(sunDirection, surfaceNormal), 0.0) * sunColor * diffuse; }
@@ -784,6 +791,8 @@ function makeWater(THREE, geometry, o) {
         vec3 surfaceNormal = normalize(noise.xzy * vec3(1.5, 1.0, 1.5));
         vec3 diffuseLight = vec3(0.0); vec3 specularLight = vec3(0.0);
         vec3 worldToEye = eye - worldPosition.xyz; vec3 eyeDirection = normalize(worldToEye);
+        vec2 rg = nearRipple(worldPosition.xz) * (1.0 - smoothstep(1.5, 7.0, length(worldToEye)));
+        surfaceNormal = normalize(surfaceNormal + vec3(-rg.x, 0.0, -rg.y));
         sunLight(surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight);
         float distance = length(worldToEye);
         vec2 distortion = surfaceNormal.xz * (0.001 + 1.0 / distance) * distortionScale;
@@ -849,7 +858,7 @@ function groundMaterial(THREE, textures, wTex, look) {
     const t = textures && textures[l] || {};
     u['uMap' + i] = { value: t.map || grey }; u['uNor' + i] = { value: t.normal || blank };
     u['uRep' + i] = { value: 1 / GROUND[l].metres }; u['uTint' + i] = { value: new THREE.Vector3().fromArray(GROUND[l].tint) };
-    const want = look && (l === 'grass' ? look.grass : (l === 'dirt' || l === 'sand' || l === 'mud') ? look.ground : null);
+    const want = look && (l === 'grass' ? look.grass : (l === 'dirt' || l === 'sand' || l === 'mud') ? look.ground : l === 'rock' ? look.rock : null);
     const wc = want ? new THREE.Color(want) : null;
     u['uRecol' + i] = { value: new THREE.Vector4(wc ? wc.r : 0, wc ? wc.g : 0, wc ? wc.b : 0, wc ? 0.85 : 0) };
   });

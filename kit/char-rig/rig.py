@@ -1,3 +1,5 @@
+# Flow: Build a character from a specification and export the finished mesh and rig.
+# Works with: the character specification and surface library.
 # char-rig/rig.py - the Harness Kit's character rig: a 3D character built in Blender from a spec (JSON), by script.
 #
 #   python rig.py -- <spec.json> <out folder> [--views 330,0,90] [--head] [--samples 48] [--export] [--size 1024]
@@ -13,7 +15,9 @@
 import bpy, bmesh, math, sys, os, json, struct, shutil
 from mathutils import Vector, Matrix
 
+# Arguments forwarded to the model builder.
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+# Read an optional argument with a fallback value.
 def flag(name, default=None):
     if name in ARGS:
         i = ARGS.index(name)
@@ -21,13 +25,17 @@ def flag(name, default=None):
     return default
 
 # ---------------------------------------------------------------------------------------------------- MATERIALS
+# Find the material shader for surface adjustments.
 def _bsdf(m): return m.node_tree.nodes['Principled BSDF']
+# Provide texture coordinates to the shader graph.
 def _coord(nt, out='Object'):
     tc = nt.nodes.new('ShaderNodeTexCoord'); return tc.outputs[out]
+# Connect texture relief to the material normal.
 def _bump(m, tex_out, strength, dist):
     nt = m.node_tree; bp = nt.nodes.new('ShaderNodeBump')
     bp.inputs['Strength'].default_value = strength; bp.inputs['Distance'].default_value = dist
     nt.links.new(tex_out, bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], _bsdf(m).inputs['Normal'])
+# Blend two surface colors using procedural variation.
 def _noise_color(m, c1, c2, scale, lo=0.3, hi=0.7):
     nt = m.node_tree; n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = 8
     nt.links.new(_coord(nt), n.inputs['Vector'])
@@ -87,6 +95,7 @@ def material(name, d):
         # a real feather's vane, read from the blade's own UVs (featherrow): fine barbs slanting off a darker shaft, an
         # edge in `edge` colour (`rim` wide; a black swan's grey fringe, a painted gold line), the tip a shade lighter
         uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'vane'; sp = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(uv.outputs[0], sp.inputs[0])
+        # Add a math operation to the material graph.
         def M(op, a, b=None, v=None):
             n = nt.nodes.new('ShaderNodeMath'); n.operation = op
             for i, x in enumerate((a, b)):
@@ -110,8 +119,9 @@ def material(name, d):
         cx = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(barb, cx.inputs['X']); nt.links.new(cx.outputs[0], w.inputs['Vector'])
         _bump(m, w.outputs['Fac'], d.get('bump', 0.25), 0.0015)
     elif p == 'scutes':
-        # a bird's leg or foot skin: small plates (scutes) in rows, darker and rougher in the creases between them, a soft
-        # sheen on each plate (references: a goose's lower leg and toes, 2026-11-10; no CC0 scan of this exists)
+        # a bird's leg or foot skin: small plates (scutes) in rows, darker and rougher in the creases between them, a
+        # soft
+        # sheen on each plate (references: a goose's lower leg and toes; no CC0 scan of this exists)
         mp = nt.nodes.new('ShaderNodeMapping'); k = 1.0 / d.get('plate', 0.005); mp.inputs['Scale'].default_value = (k, k, k * d.get('rows', 0.8))
         nt.links.new(_coord(nt), mp.inputs['Vector'])
         v = nt.nodes.new('ShaderNodeTexVoronoi'); v.feature = 'DISTANCE_TO_EDGE'; v.inputs['Randomness'].default_value = 0.6; nt.links.new(mp.outputs[0], v.inputs['Vector'])
@@ -130,11 +140,14 @@ def material(name, d):
     if p == 'leather' and d.get('wear', 0.5): scuff(m, d.get('wear', 0.5))
     return m
 
+# Directory containing the rig surface textures.
 TEXDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures')
+# Build the surface material from its texture description.
 def tex_mat(m, d):
     nt = m.node_tree; b = _bsdf(m)
     mp = nt.nodes.new('ShaderNodeMapping'); k = 1.0 / d.get('tile', 0.3); mp.inputs['Scale'].default_value = (k, k, k * d.get('stretch', 1.0))
     nt.links.new(_coord(nt), mp.inputs['Vector'])
+    # Load a texture with the requested color interpretation.
     def img(name, colour):
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEXDIR, name + '.webp'), check_existing=True)
         t.image.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; t.projection = 'BOX'; t.projection_blend = d.get('blend', 0.35)
@@ -201,21 +214,25 @@ def scuff(m, amount):
 
 # ---------------------------------------------------------------------------------------------------- SHAPES
 class Rig:
+    # Initialize the model builder from its specification.
     def __init__(self, spec):
         self.spec = spec; self.sc = bpy.context.scene; self.mats = {}
         for k, d in spec.get('materials', {}).items(): self.mats[k] = material(k, d)
         self.profile = None; self.fused = []; self.paths = {}
 
+    # Resolve a named material for a body part.
     def mat(self, name):
         if name not in self.mats: self.mats[name] = material(name, {'color': (0.6, 0.6, 0.6)})
         return self.mats[name]
 
+    # Link a mesh object with its assigned material.
     def _obj(self, name, me, mat):
         o = bpy.data.objects.new(name, me); self.sc.collection.objects.link(o)
         if mat: o.data.materials.append(self.mat(mat))
         for p in getattr(me, 'polygons', []): p.use_smooth = True
         return o
 
+    # Attach a configured modifier to the object.
     def _mod(self, o, kind, **kw):
         m = o.modifiers.new(kind.lower(), kind)
         for k, v in kw.items(): setattr(m, k, v)
@@ -242,6 +259,7 @@ class Rig:
         if sub: self._mod(o, 'SUBSURF', levels=sub, render_levels=sub)
         return o
 
+    # Place a scaled sphere at the supplied position.
     def ball(self, name, r, at, mat, scale=(1, 1, 1), rot=(0, 0, 0), seg=32, cut_below=None):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=at, segments=seg, ring_count=seg // 2, rotation=rot)
         o = bpy.context.object; o.name = name; o.scale = scale; bpy.ops.object.shade_smooth()
@@ -249,20 +267,24 @@ class Rig:
             bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < cut_below], context='VERTS'); bm.to_mesh(o.data); bm.free()
         o.data.materials.append(self.mat(mat)); return o
 
+    # Sweep a rounded profile along the supplied path.
     def tube(self, name, pts, r, mat, res=12):
         cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 4; cu.resolution_u = res; cu.use_fill_caps = True
         sp = cu.splines.new('BEZIER'); sp.bezier_points.add(len(pts) - 1)
         for bp, p in zip(sp.bezier_points, pts): bp.co = p; bp.handle_left_type = bp.handle_right_type = 'AUTO'
         o = bpy.data.objects.new(name, cu); self.sc.collection.objects.link(o); o.data.materials.append(self.mat(mat)); return o
 
+    # Create a ring with the requested orientation.
     def torus(self, name, R, r, at, mat, rot=(0, 0, 0), scale=(1, 1, 1)):
         bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=at, rotation=rot, major_segments=48, minor_segments=12)
         o = bpy.context.object; o.name = name; o.scale = scale; o.data.materials.append(self.mat(mat)); bpy.ops.object.shade_smooth(); return o
 
+    # Place a cylindrical part with the requested dimensions.
     def cylinder(self, name, r, h, at, mat, rot=(0, 0, 0), r2=None):
         bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=r if r2 is None else r2, depth=h, location=at, rotation=rot, vertices=20)
         o = bpy.context.object; o.name = name; o.data.materials.append(self.mat(mat)); bpy.ops.object.shade_smooth(); return o
 
+    # Build a box using the supplied size and orientation.
     def box(self, name, size, at, mat, rot=(0, 0, 0), bevel=0.003):
         bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=rot)
         o = bpy.context.object; o.name = name; o.scale = size; o.data.materials.append(self.mat(mat))
@@ -292,6 +314,7 @@ class Rig:
             self._mod(o, 'SUBSURF', levels=1, render_levels=1)
         return o
 
+    # Sample the body profile at a given height.
     def at_z(self, z):
         P = self.profile
         if z <= P[0][0]: return P[0][1:]
@@ -300,11 +323,13 @@ class Rig:
                 t = (z - z0) / (z1 - z0); return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
         return P[-1][1:]
 
+    # Find the forward surface at the supplied coordinates.
     def front(self, x, z):
         cy, rx, ry = self.at_z(z); q = min(abs(x) / rx, 0.985) if rx > 0 else 0
         return cy - ry * math.sqrt(1 - q * q) * 0.97
 
     # ------------------------------------------------------------------------------------------------ HELPERS
+    # Build a described component on the selected side.
     def part(self, d, s=1):
         k = d['kind']; X = lambda p: (p[0] * s, p[1], p[2])
         nm = d.get('name', k)
@@ -321,7 +346,8 @@ class Rig:
         if k == 'box':
             rot = d.get('rot', (0, 0, 0)); return self.box(nm, d['size'], X(d['at']), d['mat'], (rot[0], rot[1] * s, rot[2] * s), d.get('bevel', 0.003))
         if k == 'beak':
-            # a snout, beak or muzzle: rings (distance out, rx, ry, optional rise dz) lofted forward (-y) from `at`, tipped
+            # a snout, beak or muzzle: rings (distance out, rx, ry, optional rise dz) lofted forward (-y) from `at`,
+            # tipped
             # by `tilt`; a rise per ring arches it (a goose's bill humps a little and its nail hooks down)
             rg = [(r[0], r[1], r[2], r[3] if len(r) > 3 else 0.0) for r in d['rings']]
             o = self.loft(nm, [((0, -dd, dz), rx, ry) for dd, rx, ry, dz in rg], d['mat'], n=24)
@@ -331,7 +357,7 @@ class Rig:
                 lo.location = X(L['at']); lo.rotation_euler = (L.get('tilt', 0), 0, 0)
             return o
         if k == 'bill':
-            # a real bird's bill, built from its anatomy (references: goose and swan bills, 2026-11-10): an upper mandible
+            # a real bird's bill, built from its anatomy (references: goose and swan bills): an upper mandible
             # with a flat-topped ridge (`flat`, 2 round to 4 flat), deep at the base and tapering, its cutting edge
             # dipping into a hooked `nail` at the tip (its own material), a thinner lower mandible under it, a slit
             # `nostril` a third of the way along. `len`, `w` and `h` at the base, `tipw`, `lower` (its depth over the
@@ -339,6 +365,7 @@ class Rig:
             # pointing forward (-y), tipped down by `tilt`
             L = d['len']; W = d['w']; H = d['h']; Wt = d.get('tipw', W * 0.7); pw = 2.0 / d.get('flat', 2.6)
             hook = d.get('hook', 0.006); dip = d.get('dip', 0.0); inn = d.get('into', 0.02); N = 22
+            # Sample a cross section along the bill.
             def station(u, lower=False):
                 w = W + (Wt - W) * u
                 if u > 0.82: w *= math.sqrt(max(0.0, 1 - ((u - 0.82) / 0.18) ** 2)) * 0.9 + 0.1
@@ -353,6 +380,7 @@ class Rig:
                 for i in range(1, 6):   # the flat underside, where it meets the other mandible
                     x = w * (1 - 2 * i / 6); ring.append(Vector((-x, y, edge + (0.002 if lower else -0.002))))
                 return ring
+            # Construct the upper or lower section of the bill.
             def mandible(name, lower, umax):
                 bm = bmesh.new(); R = []
                 for j in range(25):
@@ -380,8 +408,10 @@ class Rig:
                     o.matrix_world = Mx @ Matrix.Translation((sx * w * 0.42, y, h * 0.82)) @ Matrix.Rotation(sx * 0.5, 4, 'Y') @ Matrix.Diagonal((0.0025, L * 0.07, 0.0016, 1))
             return up
         if k == 'eyes':
-            # eyes on the face: a white, an iris, a pupil and a glint, an upper lid, a brow. `aim` turns the eye out to the
-            # side (radians; a bird's eye looks sideways), `squash` makes it almond (below 1), `liner` draws a line along
+            # eyes on the face: a white, an iris, a pupil and a glint, an upper lid, a brow. `aim` turns the eye out
+            # to the
+            # side (radians; a bird's eye looks sideways), `squash` makes it almond (below 1), `liner` draws a line
+            # along
             # the lid's edge flicking up at the outer corner, `lashes` stand along that edge
             ex = d['x'] * s; ez = d['z']; ey = self.front(d['x'], ez) + d.get('sink', 0.022)
             r = d['r']; ir = d.get('iris', r * 0.58); look = d.get('look', -0.006); aim = d.get('aim', 0.0) * s
@@ -432,6 +462,7 @@ class Rig:
             # cloth hung on the body's front from z top to z bottom: width w(z) by points [[z, w]], following the body
             # down to `hang` and falling straight below it (an apron, a bib, a pocket stood a little proud)
             zs = d['z']; ws = d['w']; hang = d.get('hang', -1); out = d.get('out', 0.022); cx = d.get('x', 0.0) * s
+            # Calculate the profile width at a given height.
             def width(z):
                 for (za, wa), (zb, wb) in zip(ws, ws[1:]):
                     if min(za, zb) <= z <= max(za, zb): t = (z - za) / ((zb - za) or 1); return wa + (wb - wa) * t
@@ -467,7 +498,8 @@ class Rig:
             self.fused.append((o, P, R, d.get('glove')))
             return None
         if k == 'limb':
-            # an arm or leg: points [x, y, z, r] and segments [{to: point index, mat, cuff}] so a sleeve can end at an elbow
+            # an arm or leg: points [x, y, z, r] and segments [{to: point index, mat, cuff}] so a sleeve can end at
+            # an elbow
             P = [Vector(p[:3]) for p in d['pts']]; P = [Vector((p.x * s, p.y, p.z)) for p in P]; R = [p[3] for p in d['pts']]
             a = 0
             for seg in d['segs']:
@@ -479,8 +511,10 @@ class Rig:
                 a = b
             return None
         if k == 'webfoot':
-            # a webbed foot, one piece: a fan from the heel to three toes, the web between them scalloped back, each toe a
-            # raised ridge ending in a small claw; `turn` points it, `scale` sizes it (1.0 is a goose's, about 17 cm long)
+            # a webbed foot, one piece: a fan from the heel to three toes, the web between them scalloped back, each
+            # toe a
+            # raised ridge ending in a small claw; `turn` points it, `scale` sizes it (1.0 is a goose's, about 17 cm
+            # long)
             at = Vector(X(d['at'])); turn = d.get('turn', 0) * s; sc = d.get('scale', 1.0); M = Matrix.Rotation(turn, 3, 'Z')
             Lm, nu, nv = 0.17, 24, 16; bm = bmesh.new(); grid = []
             for j in range(nv + 1):
@@ -510,6 +544,7 @@ class Rig:
             if s < 0: side = -side
             sz = d.get('size', 1.0); curl = d.get('curl', 0.3); curls = curl if isinstance(curl, list) else [curl] * 5
             V, RR, E = [], [], []
+            # Append a control point and its radius.
             def node(p, r): V.append(p.copy()); RR.append(r); return len(V) - 1
             w = node(at - fw * 0.012 * sz, 0.016 * sz); fingers = []
             for i, (off, ln) in enumerate(((-0.024, 0.08), (-0.008, 0.088), (0.008, 0.082), (0.023, 0.066))):
@@ -580,15 +615,18 @@ class Rig:
         if k == 'featherrow':
             # real flight feathers laid as a bird lays them: `n` blades rooted along a line from `from` to `to`, each
             # pointing along `dir`, lengths from `len`[0] to `len`[1], each a tapered vane with a raised shaft, curved a
-            # little (`curl`), and each lying over the one before (`stack`), so a wing tip reads as feathers, never a fan
+            # little (`curl`), and each lying over the one before (`stack`), so a wing tip reads as feathers, never a
+            # fan
             P0, P1 = (Vector(X(d['from'])), Vector(X(d['to']))) if 'from' in d else (None, None); dv = Vector((d['dir'][0] * s, d['dir'][1], d['dir'][2])).normalized()
             along = None
             if d.get('on'):
                 # rooted along an arm's own line (`on` names it, `span` the stretch of it, 0 the shoulder, 1 the wrist),
-                # just behind its surface (`off` x r, toward `back`), so the wing grows from the arm wherever it is posed
+                # just behind its surface (`off` x r, toward `back`), so the wing grows from the arm wherever it is
+                # posed
                 AP, AR = self.paths[d['on'] + ('' if s == 1 else '@m')]
                 segl = [(AP[i + 1] - AP[i]).length for i in range(len(AP) - 1)]; tot = sum(segl)
                 bk = Vector(d.get('back', (0, 1, 0))); bk = Vector((bk.x * s, bk.y, bk.z)).normalized()
+                # Interpolate a position along the current path.
                 def along(u):
                     u = max(0.0, min(1.0, u)) * tot
                     for i, sl in enumerate(segl):
@@ -649,7 +687,8 @@ class Rig:
             self._mod(o, 'SOLIDIFY', thickness=d.get('thick', 0.005)); self._mod(o, 'SUBSURF', levels=1, render_levels=1)
             return o
         if k == 'band':
-            # a strap round the body at height z (an apron's ties, a belt, a sash), kept `out` off the skin, from angle a0 to
+            # a strap round the body at height z (an apron's ties, a belt, a sash), kept `out` off the skin, from
+            # angle a0 to
             # a1 (0 is the front, pi the back; mirrored with sym); `knot` ties a small knot where it ends
             z = d['z']; cy, rx, ry = self.at_z(z); out = d.get('out', 0.02); a0, a1 = d.get('a', (0.6, math.pi))
             pts = []
@@ -667,7 +706,8 @@ class Rig:
                 o.location = (0, y, z)
             self.ball('knot', 0.018 * w, (0, y - 0.015, z), d['mat'], (1.1, 0.7, 1.0)); return None
         if k == 'group':
-            # parts that move together (a prop in a hand): built, then parented to one empty placed at `at`, turned by `rot`
+            # parts that move together (a prop in a hand): built, then parented to one empty placed at `at`, turned
+            # by `rot`
             e = bpy.data.objects.new(nm, None); self.sc.collection.objects.link(e)
             for c in d['parts']:
                 o = self.part(c)
@@ -675,6 +715,7 @@ class Rig:
             e.location = X(d['at']); r = d.get('rot', (0, 0, 0)); e.rotation_euler = (r[0], r[1] * s, r[2] * s); return e
         raise ValueError('unknown part kind ' + k)
 
+    # Assemble the components of the specified character.
     def build(self):
         S = self.spec
         if 'body' in S: self.body(S['body'])
@@ -804,7 +845,8 @@ class Rig:
                     sc = 1 + rnd.uniform(-0.25, 0.25); l, w = L * sc, W * sc
                     tw = rnd.uniform(-1, 1) * c.get('twist', 0.12); d2 = (d * math.cos(tw) + side * math.sin(tw)); side2 = nrm.cross(d2)
                     lift = c.get('lift', 0.35)
-                    # a feather: a tapered vane along d2, cupped over its shaft, its root tucked in and its tip lifted off the skin
+                    # a feather: a tapered vane along d2, cupped over its shaft, its root tucked in and its tip
+                    # lifted off the skin
                     rows = 5; cols = 3; vs = []
                     for i in range(rows + 1):
                         t = i / rows; half = w * 0.5 * math.sin(math.pi * min(1, t * 1.15 + 0.08)) ** 0.8
@@ -835,6 +877,7 @@ class Rig:
             if c.z > above: o.matrix_world = HM @ o.matrix_world
 
 # ---------------------------------------------------------------------------------------------------- PICTURES
+# Arrange the scene for the given character height.
 def stage(height):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'; sc.cycles.samples = int(flag('--samples', 48)); sc.cycles.use_denoising = True
@@ -850,6 +893,7 @@ def stage(height):
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 55
     return cam
 
+# Render the requested views around the model.
 def turntable(out, height, views, head_z=None):
     sc = bpy.context.scene; cam = stage(height); k = height / 1.8
     for a in views:
@@ -860,6 +904,7 @@ def turntable(out, height, views, head_z=None):
         sc.render.filepath = os.path.join(out, f"{'head' if head_z else 'view'}-{int(float(a)):03d}.png"); bpy.ops.render.render(write_still=True)
 
 # ---------------------------------------------------------------------------------------------------- EXPORT
+# Build and export the character within its triangle budget.
 def export(spec, out, size=1024, tris=30000):
     """One mesh, one texture: every part joined, modifiers applied, thinned to `tris` triangles, unwrapped, and its
     colour (with ambient occlusion) and its bumps baked into <id>.webp and <id>-n.webp. <id>.bin holds positions
@@ -890,6 +935,7 @@ def export(spec, out, size=1024, tris=30000):
     img = {}
     for kind in ('color', 'ao', 'normal'):
         im = bpy.data.images.new(kind, size, size, float_buffer=False); im.colorspace_settings.name = 'sRGB' if kind == 'color' else 'Non-Color'; img[kind] = im
+    # Set the destination image for texture baking.
     def target(im):
         for m in ob.data.materials:
             nt = m.node_tree; n = nt.nodes.get('bake') or nt.nodes.new('ShaderNodeTexImage'); n.name = 'bake'; n.image = im
@@ -958,10 +1004,13 @@ def export(spec, out, size=1024, tris=30000):
     with open(os.path.join(out, f'{sid}.json'), 'w') as f: json.dump(meta, f, indent=1)
     print(f"exported {sid}: {nv} verts, {len(I) // 3} tris, {size}px, detail {', '.join(details) or 'none'}")
 
+# Collect the materials used by a mesh.
 def me_mats(ob): return list(ob.data.materials)
 
+# Rig format version for exported character data.
 RIG_VERSION = '1.2.0'
 
+# Build the requested model from command arguments.
 def main():
     spec_path, out = ARGS[0], ARGS[1]
     spec = json.load(open(spec_path)); os.makedirs(out, exist_ok=True)

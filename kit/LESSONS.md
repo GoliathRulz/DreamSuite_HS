@@ -894,8 +894,12 @@ console's "Where the work ran" meter counts the machine minutes, and the weekly 
   the guests' clean page cache, at the pause line it pauses the lowest-priority job that registered itself
   (`mem-cap --pause-ok`), at the stop line it ends one (a stress run last, gracefully), and under the resume line a
   paused job goes on; a run starts no new suite at or over the pause line. Only a registered job is ever touched,
-  never a gate job and never a program the owner runs on the host. *Measures:* space freed a week, the
-  lowest free space seen, runs refused for space or host memory, and guests lost mid-run.
+  never a gate job and never a program the owner runs on the host. Leftover helper processes are watched like
+  space: every call with a time limit goes through `bin/bounded-run.mjs`, which on a Windows timeout ends the child's
+  whole tree (its console host included, found by parent id and start time), and the host's watcher counts console
+  hosts with no parent older than a few minutes (`orphanConsoles`): over its threshold it writes the count down,
+  alarms once and ends them, unless its switch is off. *Measures:* space freed a week, the lowest free space seen,
+  runs refused for space or host memory, guests lost mid-run, and orphaned console hosts found.
 
 ---
 

@@ -11,7 +11,7 @@
 //! ui/initiate.js (the wizard), src-tauri/starters/dream-street (src/mission.js, vr.html, src/vr.js, harness.vr.json).
 
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -263,25 +263,20 @@ fn run_live(
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("cannot start {}: {e}", program.display()))?;
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    // Reads one pipe line by line into the channel, so stdout and stderr keep the order they were printed in.
-    let pump = |p: Option<Box<dyn Read + Send>>, tx: std::sync::mpsc::Sender<String>| {
+    let mut child =
+        crate::step::Step::spawn(&mut cmd).map_err(|e| format!("cannot start {}: {e}", program.display()))?;
+    let (tx, rx) = std::sync::mpsc::sync_channel::<String>(32);
+    // Bounded backpressure keeps a noisy package manager from flooding the setup window.
+    let pump = |p: Option<Box<dyn Read + Send>>, tx: std::sync::mpsc::SyncSender<String>| {
         std::thread::spawn(move || {
             if let Some(r) = p {
-                for l in std::io::BufReader::new(r).lines() {
-                    match l {
-                        Ok(l) => {
-                            if tx.send(l).is_err() {
-                                break;
-                            }
-                        }
-                        Err(_) => break,
-                    }
-                }
+                crate::step::lines(r, |line| {
+                    tx.send(String::from_utf8_lossy(line).trim_end_matches(['\r', '\n']).to_owned())
+                        .is_ok()
+                })
+                .map_err(|e| e.to_string())?;
             }
+            Ok::<_, String>(())
         })
     };
     let a = pump(
@@ -291,33 +286,54 @@ fn run_live(
     let b = pump(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>), tx);
     let start = Instant::now();
     let mut text = String::new();
-    let status = loop {
-        while let Ok(l) = rx.recv_timeout(Duration::from_millis(100)) {
-            live(&l);
+    let mut overflow = false;
+    let mut receive = |l: String| {
+        live(&l);
+        if text.len() + l.len() < 4 * 1024 * 1024 && !overflow {
             text.push_str(&l);
             text.push('\n');
-            if start.elapsed() > limit {
-                break;
-            }
+        } else {
+            overflow = true;
         }
-        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+    };
+    let status = loop {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                drop(rx);
+                let _ = a.join();
+                let _ = b.join();
+                return Err(error.to_string());
+            }
+        };
+        if let Some(s) = state {
             break s;
         }
         if start.elapsed() > limit {
-            let _ = child.kill();
-            let _ = child.wait();
+            child.finish();
+            drop(rx);
+            let _ = a.join();
+            let _ = b.join();
             return Err(format!(
                 "it took longer than {} minutes and was stopped",
                 limit.as_secs() / 60
             ));
         }
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(l) => receive(l),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) => {}
+        }
     };
-    let _ = a.join();
-    let _ = b.join();
-    while let Ok(l) = rx.try_recv() {
-        live(&l);
-        text.push_str(&l);
-        text.push('\n');
+    for l in rx {
+        receive(l);
+    }
+    let first = a.join();
+    let second = b.join();
+    first.map_err(|_| "Setup output reader stopped")??;
+    second.map_err(|_| "Setup error reader stopped")??;
+    if overflow {
+        return Err("Setup output exceeded 4 MiB. Review the step log before retrying.".into());
     }
     Ok((status.success(), text))
 }

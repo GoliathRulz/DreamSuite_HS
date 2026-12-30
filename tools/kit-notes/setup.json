@@ -1,0 +1,24 @@
+{
+  "setup/setup.js": {
+    "source": "16890ab3716c0f2055f759c3d73ebc2ac98d6b7ded929d61785aeafec7361a6c",
+    "output": "2815f95c3ddb48e97598712db7b46bb9913825a95852676f8d234fb8b952580f",
+    "before": {
+      "1": "// Flow: Show the current setup state and submit the selected installation choices.\n// Works with: the local setup service in start.mjs.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "8": "  // Display feedback for the current operation.",
+      "9": "  // Submit the request and read the server response.",
+      "13": "  // Create a paragraph of setup instructions.",
+      "14": "  // Display a literal command or configuration value.",
+      "15": "  // Build a list of setup choices.",
+      "16": "  // Create a link to a setup resource.",
+      "17": "  // Create a button for the supplied action.",
+      "18": "  // Readable explanations for rejected requests.",
+      "19": "  // Handle the next step after a response.",
+      "111": "      // Apply the selected option to the setup.",
+      "158": "  // Render the current setup step and its controls.",
+      "182": "  // Fetch initial settings for the setup page.",
+      "190": "  // Open the requested setup view or resource."
+    },
+    "replace": {}
+  }
+}

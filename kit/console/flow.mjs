@@ -1,7 +1,9 @@
+// Flow: Compare recurring failures with the effects of earlier corrections.
+// Works with: the console dashboard and run ledger.
 // harness/console/flow.mjs - THE FLOW LOG: the harness measures its own checks and corrects what it safely can, and
-// writes down each correction and whether it helped (LESSONS.md P-42; the owner, 2026-12-12: "The platform MUST be
-// able to self measure and self correct for bad checks; flaky checks and other issues in the flow ... track this on a
-// production log and dashboard").
+// writes down each correction and whether it helped (LESSONS.md P-42).
+// The dashboard uses this record to show repeated failures and unstable checks.
+//
 //
 // WHAT IT FINDS, from the book's runs and nothing else (a pure function of the runs and the clock, like book.mjs):
 //   flaky       a suite that passed and failed on the same code (git tree) with the same tools (T-12); a red whose tail
@@ -23,9 +25,9 @@
 //   quiet       counted as stopped, never as a pass; FIXED once a later run on the same commit finished.
 //   machine     kept off the flaky list; FIXED once that machine passes the suite.
 // NEVER ON ITS OWN: skipping, switching off, quarantining or loosening a check (a longer timeout, a lower bar, a suite
-// left out). That is the owner's call, asked for with what it would cost (the owner, 2026-12-12: "Loosen I agree
-// requires approval. Security is always important and a priority as well."). `ACTIONS` lists every action this file
-// can take; the selftest fails if one of them loosens.
+// left out). Relaxing a check requires separate approval. ACTIONS lists every operation
+// this file supports. The selftest rejects any operation that would loosen a check.
+//
 //
 // MEASURED: each record carries the suite's failure share in its last MEASURE_RUNS finished runs before it opened,
 // and in the runs since (since its last flip, for a flaky suite), so the log says whether the correction helped.
@@ -83,6 +85,7 @@ function outcomesBySuite(runs) {
   return by;
 }
 
+// Measure the effect of corrections on subsequent checks.
 function measure(rec, list) {
   const before = list.filter((o) => o.at < rec.opened && !o.fault).slice(-MEASURE_RUNS);
   // after: the runs since the last flip for a flaky suite (the runs that cleared it), else since it opened
@@ -93,7 +96,8 @@ function measure(rec, list) {
   rec.helped = rec.state === 'fixed' && a.runs ? (b.percent == null ? a.fails === 0 : a.percent < b.percent) : null;
 }
 
-/** THE FLAKY RECORDS: an episode opens at a flip, closes after CLEAN_RUNS passes on CLEAN_TREES trees, reopens on a flip. */
+/** THE FLAKY RECORDS: an episode opens at a flip, closes after CLEAN_RUNS passes on CLEAN_TREES trees, reopens on a
+ * flip. */
 function flakyRecords(bySuite, t) {
   const out = [];
   for (const [s, list] of bySuite) {

@@ -1,3 +1,5 @@
+// Flow: Validate form submission and display the inbox response on the page.
+// Works with: the administrative dashboard and project state.
 /*
  * send-form.js - sends a form on your site to your Admin's inboxes (Access requests, Contact, Help desk, Feedback).
  * Copy this file into your site, load it on the page with the form, and mark the form:
@@ -18,15 +20,18 @@
  */
 (function () {
   'use strict';
+  // Submit the request and read the server response.
   function post(to, path, body) {
     return fetch(new URL(path, to).href, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); });
   }
   var SAID = { 400: 'Please fill in every required field.', 403: 'This form is not set up yet.', 413: 'That is too long.', 429: 'Too many sends from here: please try again later.', 503: 'We cannot take more right now: please try again later.' };
+  // Connect the form controls to their submission handler.
   function wire(form) {
     var kind = form.getAttribute('data-harness-form');
     var to = form.getAttribute('data-to');
     var out = form.querySelector('[data-harness-result]');
+    // Display the result beside the submitted form.
     function say(t) { if (out) out.textContent = t; }
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();

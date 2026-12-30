@@ -580,7 +580,7 @@ pub fn connect(agent: Agent, exe: &str) -> Result<String, String> {
 /// own path, so a changed file can never make the app run something else), does the MCP handshake, lists the tools and
 /// calls list_key_actions, which asks the running app over its bridge. Each step names itself when it fails.
 pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     let (_, f) = agent
         .place()
         .ok_or("This computer's user folders could not be found.")?;
@@ -612,15 +612,22 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
-    let mut child = c
-        .spawn()
-        .map_err(|e| format!("Step 2 failed: the command did not start: {e}"))?;
+    let mut child =
+        crate::step::Step::spawn(&mut c).map_err(|e| format!("Step 2 failed: the command did not start: {e}"))?;
     let mut input = child.stdin.take().ok_or("Step 2 failed: no input")?;
     let out = child.stdout.take().ok_or("Step 2 failed: no output")?;
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    std::thread::spawn(move || {
-        for l in BufReader::new(out).lines().map_while(Result::ok) {
-            if tx.send(l).is_err() {
+    let (tx, rx) = std::sync::mpsc::sync_channel::<String>(4);
+    let reader = std::thread::spawn(move || {
+        let mut stream = BufReader::new(out);
+        // A probe needs only three replies. Cap both the queue and each complete JSON message.
+        loop {
+            let mut line = String::new();
+            match stream.by_ref().take(1024 * 1024 + 1).read_line(&mut line) {
+                Ok(0) | Err(_) => break,
+                Ok(n) if n > 1024 * 1024 => break,
+                _ => {}
+            }
+            if tx.send(line).is_err() {
                 break;
             }
         }
@@ -641,12 +648,17 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
         let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
         while got.len() < 3 {
             let left = until.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return Err("Step 3 failed: handshake timed out.".into());
+            }
             let l = rx
                 .recv_timeout(left)
                 .map_err(|_| format!("Step {} failed: no answer within 20 s.", 3 + got.len()))?;
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&l) {
                 if let Some(id) = v.get("id").and_then(|i| i.as_i64()) {
-                    got.insert(id, v);
+                    if (1..=3).contains(&id) {
+                        got.insert(id, v);
+                    }
                 }
             }
         }
@@ -678,8 +690,9 @@ pub fn test(agent: Agent, exe: &str) -> Result<String, String> {
     };
     let res = r();
     drop(input);
-    let _ = child.kill();
-    let _ = child.wait();
+    drop(rx);
+    child.finish();
+    let _ = reader.join();
     res
 }
 

@@ -1,3 +1,5 @@
+// Flow: Validate channel actions, update agreements and retain the latest activity.
+// Works with: the administrative dashboard and project state.
 // harness/admin/channels.mjs - REQUIREMENTS CHANNELS (CHANNELS.md, rule P-35): one place per goal, from the
 // owner's seed to the change that went live, kept by the Admin (/channels.html).
 //
@@ -9,35 +11,53 @@
 // WHO MAY DO WHAT (the identity comes from what signed the request, never from the body): the owner, signed in, with a
 // fresh authenticator code: opens a seed, approves or drops a contract, closes or reopens a channel, adds notes. An
 // agent with its key: opens a channel for work that started elsewhere (its seed QUOTES the owner, with where and when,
-// never the agent's own idea), drafts the contract, adds notes. Only the owner approves, drops or closes. A pull request
+// never the agent's own idea), drafts the contract, adds notes. Only the owner approves, drops or closes. A pull
+// request
 // noted before the contract is approved is kept and marked "before approval".
 //
 // WHERE THEY LIVE (CHANNELS.md 3b: storage by the record): one small file a channel (<dir>/channels/<id>.json), written
 // alone when that channel changes, atomically (a temp file renamed over it, 0600), and one totals file. BOUNDED by a
 // retention (DETAIL_DAYS): a note older than that, or past an open channel's newest LIVE_NOTES, folds into the
 // channel's counts by kind; a channel closed or dropped before the window folds into the totals and its file goes.
-// Ported from the proving ground's console, where the owner asked for channels on 2026-11-24.
+// Channel state persists across deployments so open agreements remain available.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+// Identity reserved for the project owner.
 export const OWNER = 'owner';
+// States accepted when validating a channel.
 export const STATUSES = ['seed', 'contract', 'approved', 'building', 'live', 'closed', 'dropped'];
+// States that count against the open channel limit.
 export const OPEN = ['seed', 'contract', 'approved', 'building', 'live'];
+// Note categories accepted by the board.
 export const NOTE_KINDS = ['note', 'decision', 'question', 'pr', 'run', 'merge', 'deploy', 'release'];
+// Actions permitted on an existing channel.
 export const ACTS = ['approve', 'drop', 'close', 'reopen'];
+// Supported levels for classifying channel work.
 export const TIERS = [1, 2, 3];
+// Retention period for completed channel details.
 export const DETAIL_DAYS = 5;
+// Recent notes kept available for display.
 export const LIVE_NOTES = 60;
+// Maximum pull request references per channel.
 export const MAX_PRS = 100;
+// Character budget for a single note.
 export const NOTE_CHARS = 1000;
+// Outstanding channel limit to bound storage.
 export const MAX_OPEN = 200;
+// File reference budget for each channel.
 export const MAX_FILES = 40;
+// Completed channels included in a listing.
 export const LIST_DONE = 40;
+// Format required for channel identifiers.
 export const ID_SHAPE = /^ch-[0-9a-f]{8}$/;
+// Milliseconds per day for comparing timestamps.
 const DAY_MS = 86400000;
+// Path pattern for files mentioned in an agreement.
 const PATH_SHAPE = /^[A-Za-z0-9._~/ @+*-]{1,200}$/;
+// Allowed syntax for a revision reference.
 const REF_SHAPE = /^[A-Za-z0-9._#:/-]{1,120}$/;
 
 /** A string cut to `max`, control and direction characters taken out, or ''. Pages write it with textContent. */
@@ -106,6 +126,7 @@ export function cleanAct(v) {
   return { ok: true, act: { act, words: text(v.words, 1000) || null } };
 }
 
+// Initialize the counters for closed channel activity.
 export function emptyTotals() { return { closed: 0, dropped: 0, prs: 0, notes: {}, since: null }; }
 
 /** One channel as pages and keys read it (a copy; nothing secret is on a channel). */
@@ -137,6 +158,7 @@ export function createChannels(rows, now, totals) {
   };
   const fold = (into, kind, by) => { into[kind] = (into[kind] || 0) + (by || 1); };
 
+  // Create a channel with its initial participants.
   function open(clean, who, name) {
     if (list.filter((c) => OPEN.includes(c.status)).length >= MAX_OPEN) return { ok: false, reason: 'full' };
     let id;
@@ -148,6 +170,7 @@ export function createChannels(rows, now, totals) {
     list.push(c);
     return { ok: true, row: c };
   }
+  // Record the working agreement for a channel.
   function contract(id, clean, who, name) {
     const c = find(id);
     if (!c) return { ok: false, reason: 'not-found' };
@@ -157,6 +180,7 @@ export function createChannels(rows, now, totals) {
     add(c, who, name, 'contract', 'drafted the contract; it waits for the owner\'s approval', null);
     return { ok: true, row: c };
   }
+  // Append a validated note to the channel.
   function note(id, clean, who, name) {
     const c = find(id);
     if (!c) return { ok: false, reason: 'not-found' };
@@ -172,6 +196,7 @@ export function createChannels(rows, now, totals) {
     add(c, who, name, clean.kind, clean.words, clean.ref, extra);
     return { ok: true, row: c };
   }
+  // Apply a permitted channel action and update its state.
   function act(id, clean, name) {
     const c = find(id);
     if (!c) return { ok: false, reason: 'not-found' };
@@ -192,7 +217,8 @@ export function createChannels(rows, now, totals) {
     }
     return out;
   }
-  /** A deployment of `commit` went live: each open channel whose merge note names it gets a deploy note and turns live. */
+  /** A deployment of `commit` went live: each open channel whose merge note names it gets a deploy note and turns
+   * live. */
   function deployed(commit, words) {
     const out = [];
     for (const c of list) {
@@ -241,6 +267,7 @@ export function createChannels(rows, now, totals) {
     }
     return { folded, gone: left };
   }
+  // Drain changed records and deletions for the next save.
   function take() {
     const out = { put: [...dirty].map(find).filter(Boolean), gone: [...gone], totals: totalsDirty ? tot : null };
     dirty.clear(); gone.clear(); totalsDirty = false;
@@ -271,6 +298,7 @@ export function createChannelStore(dir, now, log) {
   }
   const ch = createChannels(rows, now, totals);
   const held = new Set(damaged.map((n) => n.replace(/\.json$/, '')));
+  // Persist a channel record to the chosen file.
   async function put(file, value) {
     const tmp = file + '.' + process.pid + '.' + crypto.randomBytes(4).toString('hex') + '.tmp';
     try { await fsp.writeFile(tmp, JSON.stringify(value), { mode: 0o600 }); await fsp.rename(tmp, file); }

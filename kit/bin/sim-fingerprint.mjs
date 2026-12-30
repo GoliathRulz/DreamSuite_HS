@@ -1,3 +1,5 @@
+// Flow: Control simulation inputs and compare recorded behavior across runs.
+// Works with: the harness runner and its project configuration.
 // harness/bin/sim-fingerprint.mjs - A GAME'S RULES REPLAY FROM A SEED AND A TAPE, AND A CHANGE MEANT TO KEEP PLAY KEEPS
 // ITS FINGERPRINT (rule T-41).
 //
@@ -41,10 +43,12 @@ export function fnv1a(text, h = 0x811c9dc5) {
 }
 
 /** A page script, put before any game file: a seeded Math.random and a clock that moves only by advance(ms).
- *  window.__harnessSim = { reseed(n), advance(ms), now(), line(text), digest(), lines }. ?seed=N seeds it (default 1). */
+ * window.__harnessSim = { reseed(n), advance(ms), now(), line(text), digest(), lines }. ?seed=N seeds it (default
+ * 1). */
 export const PAGE_DETERMINISM = `(function () {
   if (window.__harnessSim) return;
   var a = 1, t = 0, h = 0x811c9dc5, n = 0, origin = 1700000000000;
+  // Reset the simulation generator to the supplied seed.
   function reseed(s) { a = (Number(s) >>> 0) || 1; }
   Math.random = function () {
     a = (a + 0x6D2B79F5) >>> 0;
@@ -75,7 +79,8 @@ export function fingerprint() {
   };
 }
 
-/** A tape: { seed, moves: [{ at, m }] }. add(at, move) records one; a tape over maxChars keeps its newest moves and says
+/** A tape: { seed, moves: [{ at, m }] }. add(at, move) records one; a tape over maxChars keeps its newest moves and
+ * says
  *  how many it dropped from the front (a replay then starts mid-game and can only say so). */
 export function tape(seed, { maxChars = 16000 } = {}) {
   const t = { seed, moves: [], dropped: 0 };
@@ -111,7 +116,8 @@ export function replay(t, rules, { until = Infinity, maxSteps = 1e6 } = {}) {
   return { ran: true, ended: false, at: rules.at(state), played: next, line: 'clean: replayed to step ' + rules.at(state) + ', ' + next + ' of ' + d.moves.length + ' moves (the rules did not break; look at the drawing)' };
 }
 
-/** Judge runs against saved goldens. runs: [{ seed, digests: [d1, d2] }] (each seed run twice); goldens: { seed: digest }.
+/** Judge runs against saved goldens. runs: [{ seed, digests: [d1, d2] }] (each seed run twice); goldens: { seed:
+ * digest }.
  *  Returns { pass, lines }. A seed whose two runs differ is not deterministic (the first fault); one with no golden
  *  is red until a golden is saved with a reason. */
 export function judgeGoldens(runs, goldens) {

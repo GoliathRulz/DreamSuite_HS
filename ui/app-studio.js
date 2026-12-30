@@ -5,6 +5,8 @@
 // Works with: ui/app.js (the shared helpers), ui/space.js (the logic map's sky), src-tauri/src/lib.rs.
 (function () {
   'use strict';
+  // Reuse one live query so redraws follow the system preference without allocating another query.
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   // What this part reads from the parts before it.
   const { $, botSum, invoke, shared, store } = window.DSApp;
   // THE ADMIN (Studio 2, step 1): the kit's own Admin for the workspace's project, in a window of its own.
@@ -427,7 +429,7 @@
         const m = await import('./chart3d.js');
         ptChart = await m.walls($('pt-canvas'), {
           series: sr,
-          reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          reduced: motionQuery.matches,
         });
       } else ptChart.update(sr);
     } catch (err) {
@@ -834,7 +836,7 @@
           nodes: g.nodes,
           links: g.links,
           colors,
-          reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          reduced: motionQuery.matches,
           onPick: (id) => {
             if (id !== lmPick) lmChoose(id);
           },

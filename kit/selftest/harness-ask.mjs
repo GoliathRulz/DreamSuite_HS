@@ -1,3 +1,5 @@
+// Flow: Exercise harness ask behavior with controlled cases and report each assertion.
+// Works with: ../bin/harness-ask.mjs.
 // harness/selftest/harness-ask.mjs - W-20: Ask the harness finds the lesson or section that answers, says where it is,
 // and makes nothing up. Builds its own small sources in a temp folder; no network, no model.
 import fs from 'node:fs';
@@ -6,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lessonsOf, sectionsOf, readSources, ask, engine } from '../bin/harness-ask.mjs';
 
+// Exercise harness ask behavior against controlled fixture data.
 export function harnessAskSelftest(check) {
   const Avalon = engine();
   check('ask: the Avalon engine loads in Node (harness/ai/avalon.js)', typeof Avalon.build === 'function' && typeof Avalon.ask === 'function');

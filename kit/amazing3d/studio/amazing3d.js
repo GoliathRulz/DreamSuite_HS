@@ -10,6 +10,7 @@ import { auditCheck, AUDIT_VIEWS, AUDIT_PARTS } from '../artaudit.mjs';
 import { KIT_SOURCE } from './kit-source.js';
 import { createLandStudio, PRESETS as LAND_PRESETS } from './land.js';
 import './surfaces-core.js'; // sets window.SotcSurfaces: the walking surfaces library (the owner 2026-11-16)
+import './realism.js'; // sets window.SotcRealism: real scanned materials and shade for a finished model
 import { createSurfaceStudio } from './surfaces.js';
 
 const REFRESH_LOCK = 'amazing3d-refresh';
@@ -755,6 +756,8 @@ function boot(THREE) {
     get model() { return state.model; },
     get url() { const it = state.open && state.open.it; return it && it.base && it.entry && /\.glb$/i.test(it.entry) ? new URL(it.base + it.entry, location.href).href : null; },
     get name() { return state.open && state.open.it ? state.open.it.name : ''; },
+    get piece() { const it = state.open && state.open.it; return it ? { id: it.id, name: it.name } : null; },
+    get damage() { const it = state.open && state.open.it; return it && it.damage && it.files.includes(it.damage) ? new URL(it.base + it.damage, location.href).href : null; },
     get move() { return state.move ? { id: state.move.id, speed: state.move.speed } : null; },
     clips() { return (state.model?.animations || []).map((c, i) => ({ id: 'clip:' + i, name: c.name || 'Action ' + (i + 1), duration: c.duration })); },
     play(id) { if (state.move && state.move.id === id) stopMove(true); startMove(id); },
@@ -1150,6 +1153,19 @@ function boot(THREE) {
     if (state.model) state.model.traverse((o) => { if (o.isMesh) o.material.wireframe = on; });
     draw();
   }
+
+  const realOnes = () => { const S = window.SotcRealism, m = state.model; let n = 0, moves = false; if (S && m) m.traverse((o) => { if (o.isSkinnedMesh) moves = true; else if (o.isMesh && [].concat(o.material).some((x) => S.skinFor(x.name))) n++; }); return moves ? 0 : n; };
+  const drawReal = () => { const b = $('btn-real'); b.hidden = !realOnes(); b.setAttribute('aria-pressed', String(!!(state.model && state.model.userData.realism))); };
+  const realMaterials = async () => {
+    const g = state.model, it = state.open && state.open.it; if (!g || !it) return;
+    if (g.userData.realism) { await openItem(it); return; }
+    status('Laying real materials on ' + it.name + '...', 'busy');
+    const real = await window.SotcRealism.dress(THREE, g, { base: '/', tier: 'pc', grime: 0.7, moss: 0.5, lights: true });
+    if (state.model !== g) { if (real) real.dispose(); return; }
+    if (real) state.owned.push(real);
+    status('', ''); wire(!!state.wire); drawReal(); loop(); report();
+  };
+  $('btn-real').addEventListener('click', () => { realMaterials().catch(() => status('The real materials did not load.', 'bad')); });
 
   function drawCats() {
     const box = $('cats'); box.textContent = '';
@@ -1826,7 +1842,7 @@ function boot(THREE) {
       b.addEventListener('click', () => { $('find').value = t; state.q = t; state.cat = 'all'; drawCats(); drawList(); });
       tags.appendChild(b);
     }
-    const mats = $('insp-mats'); mats.textContent = '';
+    const mats = $('insp-mats'); mats.textContent = ''; drawReal();
     if (m) for (const x of m.materials) { const li = h('li'); const sw = h('span', 'a3d-swatch'); sw.style.background = x.color; li.appendChild(sw); li.appendChild(h('span', null, x.name)); mats.appendChild(li); }
     else mats.appendChild(h('li', 'a3d-none', it.free ? 'Shown once kept' : failed ? 'Not read' : 'Opening'));
     $('insp-notes').textContent = it.notes || '';

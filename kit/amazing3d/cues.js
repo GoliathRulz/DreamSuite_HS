@@ -1,6 +1,6 @@
 // harness/amazing3d/cues.js - GENERATED: the cue player: plays a model's cue file as it moves, its sounds and its particle effects.
 // Never edit by hand: a new kit release brings a new copy (harness/amazing3d/SOUND-AND-FX.md).
-import { SOUNDS, FX, cuesForClip, colorsFor, cuePathFor, faults } from './cues-data.js';
+import { SOUNDS, FX, GLOW, glowAt, cuesForClip, colorsFor, cuePathFor, faults } from './cues-data.js';
 
 const ENGINE_URL = new URL('./engine/amazing3d-fx.min.js', import.meta.url).href;
 const MAX_VOICES = 6;
@@ -93,7 +93,7 @@ function batchFor(Q, scene) {
 }
 function rand(Q, r, k = 1) { return new Q.IntervalValue(r[0] * k, r[1] * k); }
 
-function spawn(T, Q, scene, name, at, dir, H, { scale = 1, tone = null, reduced = false } = {}) {
+function spawn(T, Q, scene, name, at, dir, H, { scale = 1, tone = null, reduced = false, lamp = null } = {}) {
   const spec = FX[name]; if (!spec) return null;
   const b = batchFor(Q, scene);
   if (b.systems.size >= MAX_SYSTEMS) return null;
@@ -120,8 +120,10 @@ function spawn(T, Q, scene, name, at, dir, H, { scale = 1, tone = null, reduced 
     emissionBursts: aura ? [] : [{ time: 0, count: new Q.ConstantValue(count), cycle: 1, interval: 0.01, probability: 1 }],
     shape, material, renderMode: Q.RenderMode.BillBoard,
   });
-  system.addBehavior(new Q.SizeOverLife(new Q.PiecewiseBezier([[new Q.Bezier(1, 0.9, 0.6, 0), 0]])));
-  system.addBehavior(new Q.ColorOverLife(new Q.Gradient([[new Q.Vector3(1, 1, 1), 0], [new Q.Vector3(1, 1, 1), 1]], [[1, 0], [0.9, 0.5], [0, 1]])));
+  const glow = spec.kind === 'glow', whole = GLOW.swell + GLOW.hold + GLOW.fade;
+  system.addBehavior(new Q.SizeOverLife(new Q.PiecewiseBezier([[glow ? new Q.Bezier(1, 1, 1, 1) : new Q.Bezier(1, 0.9, 0.6, 0), 0]])));
+  const alphas = glow ? [0, 0.06, GLOW.swell / whole, (GLOW.swell + GLOW.hold) / whole, 0.6, 0.8, 1].map((t) => [glowAt(t * whole), t]) : [[1, 0], [0.9, 0.5], [0, 1]];
+  system.addBehavior(new Q.ColorOverLife(new Q.Gradient([[new Q.Vector3(1, 1, 1), 0], [new Q.Vector3(1, 1, 1), 1]], alphas)));
   if (spec.gravity) system.addBehavior(new Q.ApplyForce(new Q.Vector3(0, -1, 0), new Q.ConstantValue(spec.gravity * k)));
   const em = system.emitter;
   em.position.copy(at);
@@ -143,13 +145,17 @@ function spawn(T, Q, scene, name, at, dir, H, { scale = 1, tone = null, reduced 
   }
   const lifeMax = (aura ? 1.4 : 0) + spec.life[1] + 0.1;
   let age = 0;
+  const light = spec.lamp && lamp && !lamp.userData.lent ? lamp : null;
+  if (light) { light.userData.lent = true; light.color.setRGB(c0[0], c0[1], c0[2]); light.distance = spec.lamp.reach * k; light.decay = 2; light.position.copy(at); light.position.y += 0.1 * k; }
   return {
     update(dt) {
       age += dt;
+      if (light) light.intensity = spec.lamp.power * k * k * glowAt(age);
       if (ring) { const f = Math.min(1, age / 0.55); ring.scale.setScalar((0.05 + 1.2 * f) * k); ring.material.opacity = 0.8 * (1 - f); }
       return age < lifeMax;
     },
     dispose() {
+      if (light) { light.intensity = 0; light.userData.lent = false; }   // the lamp goes back dark
       b.renderer.deleteSystem(system); b.systems.delete(system); em.removeFromParent();
       try { system.dispose(); } catch { /* already gone */ }
       material.dispose();
@@ -197,7 +203,7 @@ export function createCuePlayer(T, opts) {
     if (cue.sound && vol > 0) playSound(cue.sound, { file, volume: vol * Math.min(1.3, cue.scale || 1) });
     if (cue.fx && opts.effects !== false && Q) {
       const at = where(cue.where || 'foe');
-      const s = spawn(T, Q, scene, cue.fx, at, forward().clone(), H, { scale: cue.scale || 1, tone, reduced });
+      const s = spawn(T, Q, scene, cue.fx, at, forward().clone(), H, { scale: cue.scale || 1, tone, reduced, lamp: opts.lamp || null });
       if (s) live.add(s);
     }
   }

@@ -1,3 +1,5 @@
+// Flow: Install the kit in a disposable project and exercise the bundled checks.
+// Works with: ../bin/config.mjs, ../bin/suite-env.mjs, ../bin/proven-suites.mjs.
 // harness/selftest/run.mjs - proves the kit works on this machine (`npm run harness:selftest`). Nothing here touches
 // the repository it sits in: every case works in its own temp folder and its own git repository, and the console runs
 // on a free port of the loopback.
@@ -7,7 +9,8 @@
 // the key files read in one git batch); the authenticator codes against the
 // standard's own test values; the console's whole life (the owner made with the setup code, sign-in with a code, a
 // code good once, runner keys made and cancelled with a fresh code, runs and deploys sent, the four lights, the read
-// map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too many
+// map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too
+// many
 // tries, a run of the wrong shape); the installer (and that a second install changes nothing it should not); and the
 // precheck end to end in a real repository (a first run, a kept pass, a change that reruns it, a skipped part that is
 // not a pass, and the refusal on a production host); the Admin, the Team board and the setup page (selftest/admin.mjs);
@@ -52,6 +55,7 @@ import { housekeepSelftest } from './housekeep.mjs';
 import { blocks as checkoutBlocks, reordered, addedLiterals } from '../bin/checkout-order.mjs';
 import * as R from '../bin/reactor.mjs';
 
+// Root of the kit used in the installation fixture.
 const KIT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { if (ok) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + (detail ? ' - ' + detail : '')); } };
@@ -110,7 +114,8 @@ try {
   // ---- pass reuse ---------------------------------------------------------------------------------------------
   console.log('\nKeeping a pass only when nothing it read changed');
   {
-    // a brief fault from the CI host's API is tried again; any other answer, or a fault that stays, reaches the caller (P-4)
+    // a brief fault from the CI host's API is tried again; any other answer, or a fault that stays, reaches the
+    // caller (P-4)
     const fault = (st) => Object.assign(new Error('answered ' + st), { transient: G.TRANSIENT.has(st) });
     const quick = { sleep: async () => {} };
     let n = 0;
@@ -430,7 +435,8 @@ try {
     fs.rmSync(lr, { recursive: true, force: true });
   }
   {
-    // a pass lost to another identity is named once, by the part that differs (P-36); a match, an old pass or an always-run suite is not counted
+    // a pass lost to another identity is named once, by the part that differs (P-36); a match, an old pass or an
+    // always-run suite is not counted
     const fpA = { schema: 2, complete: true, node: 'v1', keys: 'k1' }, fpB = { schema: 2, complete: true, node: 'v2', keys: 'k1' };
     const at = new Date(Date.now() - 3600e3).toISOString(), old = new Date(Date.now() - 48 * 3600e3).toISOString();
     const bk = { 'check:a': { result: 'pass', at, fp: fpA }, 'check:b': { result: 'pass', at, fp: fpB }, 'check:c': { result: 'pass', at: old, fp: fpA }, 'check:s': { result: 'pass', at, fp: fpA } };
@@ -493,7 +499,8 @@ try {
     try {
       const lib = new URL('../bin/suite-env.mjs', import.meta.url).href;
       fs.writeFileSync(path.join(dir, 'launch.mjs'), "import { spawn } from 'node:child_process';\nconst { ORPHAN_LOG: at } = await import(" + JSON.stringify(lib) + ");\nconst k = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });\nconsole.log(k.pid + ' ' + at);\nsetInterval(() => {}, 1000);\n");
-      // the launcher's temp folder is this test's own, so the watchdog's log goes with it (a suite removes what it makes, CI-454)
+      // the launcher's temp folder is this test's own, so the watchdog's log goes with it (a suite removes what it
+      // makes, CI-454)
       const L = spawn(process.execPath, [path.join(dir, 'launch.mjs')], { stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, { TMPDIR: dir, TMP: dir, TEMP: dir }) });
       const [kid, logAt] = await new Promise((res) => L.stdout.once('data', (d) => { const [k, ...f] = String(d).trim().split(' '); res([Number(k), f.join(' ')]); }));
       await new Promise((r) => setTimeout(r, 1600));
@@ -566,7 +573,8 @@ try {
   console.log('\nWhat a run costs');
   {
     const ok = (cond, name) => check(name, !!cond);
-    // WHAT A SUITE COSTS (LESSONS.md P-26): the meter counts a tree from when it starts, a process born later in full, and
+    // WHAT A SUITE COSTS (LESSONS.md P-26): the meter counts a tree from when it starts, a process born later in
+    // full, and
     // never the watcher itself; budgets come from three runs; faults name the budget or the threads; slots are shared.
     const C = await import('../bin/suite-cost.mjs');
     ok(JSON.stringify(C.parseStat('42 (a b) c) S 7 1 1 0 -1 0 0 0 0 0 150 50 0 0 20 0 1 0 777')) === '{"pid":42,"ppid":7,"cpu":200,"kids":0,"start":777}', 'a stat line with a ") " in its name is read from its last ")", its start time too');
@@ -599,7 +607,8 @@ try {
       && C.faultsOf('check:y', { cpuSec: 300, avg: 6.5, peak: 9 }, undefined).length === 0 && /threads busy/.test(C.notesOf('check:y', { cpuSec: 300, avg: 6.5, peak: 9 })[0] || '') && C.notesOf('check:y', { cpuSec: 20, avg: 9, peak: 9 }).length === 0,
       'a suite over its budget is a fault; above four threads on average is a note, never a fault; a short one gets neither');
     ok(C.isHeavy(C.usualCosts(runs(3, 300, 2.9)).get('check:x')) && !C.isHeavy(three), 'a suite that averages two threads or more is heavy');
-    // THE IDLE WAIT (rule T-37): a needs-idle suite starts once enough cores are idle, waits while they are not, and past
+    // THE IDLE WAIT (rule T-37): a needs-idle suite starts once enough cores are idle, waits while they are not, and
+    // past
     // its most it starts anyway and says so; it is never skipped
     {
       let t = 0; const seq = [0.4, 0.8, 2.6], said = [];
@@ -615,7 +624,8 @@ try {
       const g = await C.waitIdle('check:vr', { need: 2, maxMs: 10000, now: () => t, sample: async () => { t += 3000; return 0.1; }, say: (m) => said2.push(m) });
       ok(g.gaveUp && g.waitedMs >= 10000 && /starts after/.test(said2[said2.length - 1]), 'past its most it starts anyway and says the machine stayed busy');
       {
-        // T-37: the wait names what holds the cores, outside its own tree, busiest first, at its start and when it gives up
+        // T-37: the wait names what holds the cores, outside its own tree, busiest first, at its start and when it
+        // gives up
         const t0 = new Map([[10, { pid: 10, ppid: 1, cpu: 0, start: 5 }], [11, { pid: 11, ppid: 1, cpu: 50, start: 6 }], [20, { pid: 20, ppid: 1, cpu: 0, start: 7 }], [21, { pid: 21, ppid: 20, cpu: 0, start: 8 }], [30, { pid: 30, ppid: 1, cpu: 0, start: 9 }]]);
         const t1 = new Map([[10, { pid: 10, ppid: 1, cpu: 300, start: 5 }], [11, { pid: 11, ppid: 1, cpu: 60, start: 6 }], [20, { pid: 20, ppid: 1, cpu: 0, start: 7 }], [21, { pid: 21, ppid: 20, cpu: 900, start: 8 }], [30, { pid: 30, ppid: 1, cpu: 900, start: 99 }]]);
         let k = 0;
@@ -636,7 +646,8 @@ try {
         ok(!sa.busy && sa.other === 0 && sb.busy && sb.other === 11, 'a mid-run watch counts only work outside the run\'s own tree (its suite and its stress) as other work: ' + JSON.stringify([sa, sb]));
       }
       {
-        // CI-419 / T-37: a process once in the run's tree stays its own while it lives (Chrome's GPU process left to init as
+        // CI-419 / T-37: a process once in the run's tree stays its own while it lives (Chrome's GPU process left to
+        // init as
         // its browser closes), a reaped child is counted once, a short child whose whole life fell between samples is
         // counted through its reaper, and a reused pid is never the run's
         const P = (pid, ppid, cpu, kids = 0, start = pid) => [pid, { pid, ppid, cpu, kids, start }];
@@ -657,7 +668,8 @@ try {
       ok(C.needsIdleOf('{"suites":["check:a"]}').join() === 'check:a' && C.needsIdleOf('["check:b"]').join() === 'check:b' && C.needsIdleOf('nonsense').length === 0 && C.needsIdleOf(null).length === 0, 'the needs-idle list reads as an object or a list, and nothing from nonsense');
     }
     {
-      // P-47: the stress guard and the gate watch read the process table and the free memory; P-46: a stopping run ends the idle wait
+      // P-47: the stress guard and the gate watch read the process table and the free memory; P-46: a stopping run
+      // ends the idle wait
       const procs = [{ pid: 5, cmd: '/home/runner/bin/Runner.Worker spawnclient 1 2' }, { pid: 6, cmd: '/opt/blender/blender -b a.blend' }];
       const why = C.stressBlocked({ patterns: ['(^|[\\\\/ ])blender( |$)'], floorMB: 4096, read: () => procs, mem: () => 1024, self: 1 });
       const none = C.stressBlocked({ patterns: [], floorMB: 4096, read: () => [], mem: () => 8192, self: 1 });
@@ -724,7 +736,8 @@ try {
       const old = C.trySlot('check:y', 10, opts);
       ok(first && same === null && taken && old, 'heavy slots across a restart: the same process holds, a reused pid or a slot from before this boot does not');
     } finally { fs.rmSync(sd2, { recursive: true, force: true }); }
-    // the frame cap (LESSONS.md P-26): in a page with a 60 a second clock it lets 15 through, the real time, and a cancel
+    // the frame cap (LESSONS.md P-26): in a page with a 60 a second clock it lets 15 through, the real time, and a
+    // cancel
     const R = await import('../bin/rendered-operation.mjs');
     {
       let frames = 0, finish;
@@ -815,7 +828,8 @@ try {
     const extra = find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;']), { gateFiles: L.gatePaths('ci/,scripts/check-') });
     ok(extra.found.length === 1 && !find(diff('ci/checks.js', ['const TIMEOUT_SEC = 60;'], ['const TIMEOUT_SEC = 90;'])).found.length,
       'a project adds its own gate folders by path prefix, and only then is a limit there read');
-    // T-1: an added fixed sleep after a resize or a navigation is named; one already there is left (the markers are built
+    // T-1: an added fixed sleep after a resize or a navigation is named; one already there is left (the markers are
+    // built
     // in pieces, so this file is never itself read as one)
     const FW = await import('../bin/fixed-wait-scan.mjs');
     const RS = 'await cdp.send("Emulation.setDevice' + 'MetricsOverride", m);', SL = 'await sle' + 'ep(500);', GO = 'await page.go' + 'to(url);';
@@ -1007,7 +1021,8 @@ try {
     let first, again;
     try { first = await R.main(['init', '--tables', seeded]); again = await R.main(['init', '--tables', seeded]); } finally { console.log = log0; process.chdir(cwd0); }
     check('the Reactor: init writes the seed once and never overwrites a reactor', first === 0 && again === 1 && R.lint(JSON.parse(fs.readFileSync(seeded, 'utf8'))).length === 0);
-    // the shadow (phase 2): one line appended a run, a day file past keepDays removed, a slow run skipped, never a throw
+    // the shadow (phase 2): one line appended a run, a day file past keepDays removed, a slow run skipped, never a
+    // throw
     const sd = path.join(temp, 'shadow');
     let clockT = Date.parse('2026-12-02T10:00:00Z');
     const nowF = () => clockT;

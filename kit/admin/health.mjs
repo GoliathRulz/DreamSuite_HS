@@ -1,3 +1,5 @@
+// Flow: Probe services on a schedule and save availability and outage history.
+// Works with: ../console/book.mjs, ./store.mjs.
 // harness/admin/health.mjs - THE SERVER HEALTH TILE: is the live site up, how fast, since when; did the last deploy
 // pass its smoke test; and the Admin's own machine (memory, CPU, disk).
 //
@@ -28,17 +30,29 @@ import path from 'node:path';
 import { text } from '../console/book.mjs';
 import { createStore } from './store.mjs';
 
+// Interval between service availability checks.
 export const PROBE_MS = 60 * 1000;
+// Deadline for a single availability request.
 export const TIMEOUT_MS = 10 * 1000;
+// Consecutive failures required to mark an outage.
 export const DOWN_AFTER = 2;
+// Hourly history window displayed by the tile.
 export const HOURS = 30 * 24;
+// Recent outages retained for investigation.
 export const KEEP_DOWNS = 200;
+// Recent smoke checks kept for comparison.
 export const KEEP_SMOKES = 50;
+// Delay before checking a deployment.
 export const SMOKE_WAIT_MS = 60 * 1000;
+// Pause between attempts to verify a deployment.
 export const SMOKE_GAP_MS = 20 * 1000;
+// Retry budget for a deployment check.
 export const SMOKE_TRIES = 3;
+// Interval for saving updated health records.
 const WRITE_MS = 10 * 60 * 1000;
+// Milliseconds per day for comparing timestamps.
 const DAY_MS = 86400000;
+// Milliseconds per hourly history bucket.
 const HOUR_MS = 3600000;
 
 const hourKey = (t) => new Date(Math.floor(t / HOUR_MS) * HOUR_MS).toISOString().slice(0, 13);
@@ -91,6 +105,7 @@ export function createHealth(opts) {
     } finally { clearTimeout(t); }
   }
 
+  // Persist the current service health history.
   async function save(force) {
     if (!dirty || store.damaged()) return;
     if (!force && now() - lastWrite < WRITE_MS) return;
@@ -161,6 +176,7 @@ export function createHealth(opts) {
     return row;
   }
 
+  // Collect local resource readings for the health view.
   async function machine() {
     const mem = process.memoryUsage();
     let disk = null;
@@ -173,6 +189,7 @@ export function createHealth(opts) {
     };
   }
 
+  // Prepare probe history for dashboard display.
   async function view() {
     const t = now();
     const bk = store.get();
@@ -195,12 +212,14 @@ export function createHealth(opts) {
     };
   }
 
+  // Schedule recurring availability probes for configured services.
   function start() {
     if (o.ticks === false || timer) return;
     timer = setInterval(() => { probe().catch(() => {}); }, PROBE_MS);
     timer.unref();
     setTimeout(() => { probe().catch(() => {}); }, 5000).unref();
   }
+  // Cancel scheduled work when monitoring ends.
   function stop() { if (timer) clearInterval(timer); timer = null; }
   return { probe, smoke, view, start, stop, flush: async () => { await save(true); await store.flush(); }, damaged: () => store.damaged() };
 }

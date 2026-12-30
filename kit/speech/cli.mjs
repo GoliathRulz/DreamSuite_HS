@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Dispatch the requested offline speech operation and report the result.
+// Works with: ./fetch.mjs.
 // harness/speech/cli.mjs - `npm run harness:speech -- <command>`: offline text to speech for the project's apps,
 // tests and walkthroughs (README.md).
 //

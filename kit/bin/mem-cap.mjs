@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Read the memory ceiling and apply the available platform limits to the child command.
+// Works with: ./mem-act.mjs.
 // bin/mem-cap.mjs - A JOB THAT SHARES A MACHINE WITH THE CHECKS RUNS UNDER A MEMORY CAP (rule R-16). Several Linux
 // guests of one virtual machine share its memory, and that machine shares its host's: one job that asks for far more
 // than it needs can starve every guest at once and take the runner down mid-run. Under a cap the job alone fails, at
@@ -6,7 +8,8 @@
 //
 //   node bin/mem-cap.mjs --gb 8 -- python3 build.py --all
 //
-// How it caps, best first: a systemd scope with MemoryMax and no swap (the kernel's cgroup counts everything the job and
+// How it caps, best first: a systemd scope with MemoryMax and no swap (the kernel's cgroup counts everything the job
+// and
 // its children use) when a user systemd answers; else an address-space limit (prlimit --as), which a single huge ask
 // trips at once but which also counts memory only reserved, so a browser or a JIT may need a higher number. It says
 // which it used. Exit code: the job's own; 2 when it could not start the job.
@@ -20,6 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { registerJob } from './mem-act.mjs';
 
+// Convert the configured memory ceiling into a numeric limit.
 export function parseCap(argv) {
   const i = argv.indexOf('--');
   const head = i < 0 ? argv : argv.slice(0, i), cmd = i < 0 ? [] : argv.slice(i + 1);
@@ -37,11 +41,13 @@ export function capCommand(gb, cmd, has = haveTool) {
   return null;
 }
 
+// Check whether the required system utility is available.
 function haveTool(name) {
   if (name === 'systemd-scope') return spawnSync('systemd-run', ['--user', '--scope', '--quiet', '-p', 'MemoryMax=1G', '--', 'true'], { stdio: 'ignore', timeout: 15000 }).status === 0;
   return spawnSync(name, ['--version'], { stdio: 'ignore', timeout: 15000 }).status === 0;
 }
 
+// Launch the command with the selected memory ceiling.
 async function main(argv) {
   const a = parseCap(argv);
   if (!a.ok) { console.error('usage: node bin/mem-cap.mjs --gb <GB> [--pause-ok] [--prio 0-8] [--name text] -- <command> [args...]'); return 2; }

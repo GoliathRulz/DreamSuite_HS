@@ -1,8 +1,10 @@
+// Flow: Compare performance with configured targets and identify deteriorating measures.
+// Works with: ./book.mjs, ./speed.mjs, ./value-settings.mjs.
 // harness/console/value.mjs - THE FIVE MEASURES (LESSONS.md P-44): efficiency, speed to release, accuracy, quality and
 // security, counted from the console's book and nothing else, each this week against the week before, so a measure
-// that is sliding is named BEFORE it falls under its target (the owner, 2026-12-13: "The Suite should always be shooting
-// for maximum value on efficiency; speed to release; accuracy; quality and security as required things to balance ...
-// The goal is always proactively trying to stop poor performance and output before it happens").
+// that is sliding is named before it falls under its target. Review performance alongside
+// delivery speed, accuracy, quality and security when deciding how to respond.
+//
 //
 //   efficiency  the share of suite results this week that were a kept pass (a pass whose files did not change, P-4):
 //               work the line did not have to repeat
@@ -24,11 +26,16 @@ import { speed } from './speed.mjs';
 import { MEASURES, TARGETS, settingsOf } from './value-settings.mjs';
 
 export { MEASURES, TARGETS, settingsOf };
+// Decline that triggers a performance warning.
 export const WATCH_DROP = 5;
+// Distance from a target that merits attention.
 export const WATCH_NEAR = 3;
+// Pattern identifying checks related to security.
 export const SECURITY = /secur|audit|secret|vuln|osv|cve/i;
+// Milliseconds per day for comparing timestamps.
 const DAY = 24 * 60 * 60 * 1000;
 
+// Labels for the tracked measures.
 const WORDS = {
   efficiency: 'Efficiency (kept passes)',
   speed: 'Speed to release (runs inside the allowance)',
@@ -36,6 +43,7 @@ const WORDS = {
   quality: 'Quality (default branch gate runs green)',
   security: 'Security (security suites green)',
 };
+// Suggested corrections for declining measures.
 const FIX = {
   efficiency: 'Look at why passes were not kept: a changed tool, a suite with no read map, or a file every suite reads (P-4).',
   speed: 'Open the speed chart: the slower suites are named on each run outside the allowance (P-40).',
@@ -107,7 +115,8 @@ export function value(runs, deploys, t, cfg, branch) {
     else if (m.state === 'watch') needs.push({ level: 'amber', measure: m.id,
       title: m.name + ' fell from ' + m.before + '% to ' + m.value + '% this week (target ' + m.target + '%): act before it slips under', act: FIX[m.id] });
   }
-  // A gain bought with another measure is not a gain (the balance): name a measure that rose while another fell by more.
+  // A gain bought with another measure is not a gain (the balance): name a measure that rose while another fell by
+  // more.
   const up = measures.filter((m) => m.change != null && m.change >= WATCH_DROP);
   const down = measures.filter((m) => m.change != null && m.change <= -WATCH_DROP);
   if (up.length && down.length) {

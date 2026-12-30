@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
 
   const SURFACES = {
     'leaf-litter': { name: 'Leaf litter', src: 'forest_leaves_02', metres: 3.0, rough: [0.78, 0.96], relief: 1.6, stand: 0.62, soft: 0.45, fade: 20, scatter: [['leaf', 9], ['twig', 0.8], ['acorn', 0.3]], kick: 'leaf', sound: 'leaves', outdoor: true },
@@ -23,8 +23,8 @@
     snow: { name: 'Snow', src: 'snow_01', metres: 2.0, rough: [0.6, 0.85], relief: 1.0, stand: 0.6, soft: 0.9, fade: 45, scatter: [], kick: 'spray', sound: 'snow', outdoor: true },
     planks: { name: 'Weathered planks', src: 'old_planks_02', laid: true, metres: 2.0, rough: [0.7, 0.9], relief: 1.0, stand: 0.75, soft: 0, fade: 5, scatter: [['straw', 0.3]], kick: null, sound: 'wood', outdoor: true },
     floorboards: { name: 'Floorboards', src: 'old_wooden_floor_01', laid: true, metres: 2.0, rough: [0.55, 0.85], relief: 0.9, stand: 0.75, soft: 0, fade: 5, scatter: [], kick: null, sound: 'wood', outdoor: false },
-    'casino-carpet': { name: 'Casino carpet', src: 'dirty_carpet', pattern: 'casino', laid: true, metres: 1.2, rough: [0.88, 0.99], relief: 1.1, stand: 0.4, soft: 0.2, fade: 6, scatter: [], kick: null, sound: 'carpet', outdoor: false },
-    'lounge-carpet': { name: 'Lounge carpet', src: 'dirty_carpet', pattern: 'lounge', laid: true, metres: 1.2, rough: [0.88, 0.99], relief: 1.0, stand: 0.4, soft: 0.2, fade: 6, scatter: [], kick: null, sound: 'carpet', outdoor: false },
+    'casino-carpet': { name: 'Casino carpet', src: 'dirty_carpet', pattern: 'casino', laid: true, metres: 0.8, tint: [0.7, 0.64, 0.62], rough: [0.88, 0.99], relief: 1.6, stand: 0.4, soft: 0.2, fade: 6, scatter: [], kick: null, sound: 'carpet', outdoor: false },
+    'lounge-carpet': { name: 'Lounge carpet', src: 'dirty_carpet', pattern: 'lounge', laid: true, metres: 0.8, tint: [0.7, 0.64, 0.62], rough: [0.88, 0.99], relief: 1.6, stand: 0.4, soft: 0.2, fade: 6, scatter: [], kick: null, sound: 'carpet', outdoor: false },
     marble: { name: 'Honed marble', src: 'marble_01', laid: true, metres: 1.5, rough: [0.4, 0.62], relief: 0.7, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
     'checker-tile': { name: 'Checker tile', src: 'checkered_pavement_tiles', laid: true, metres: 2.0, rough: [0.45, 0.75], relief: 0.8, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
     parquet: { name: 'Herringbone parquet', src: 'herringbone_parquet', laid: true, metres: 3.4, rough: [0.45, 0.75], relief: 0.8, stand: 0.75, soft: 0, fade: 5, scatter: [], kick: null, sound: 'wood', outdoor: false },
@@ -36,6 +36,17 @@
     'river-pebbles': { name: 'River pebbles', src: 'dry_river_pebbles', metres: 2.0, rough: [0.55, 0.9], relief: 1.5, stand: 0.6, soft: 0.1, fade: 8, scatter: [['pebble', 6], ['twig', 0.3]], kick: 'grit', sound: 'gravel', outdoor: true },
     'arena-sand': { name: 'Arena sand', src: 'gravelly_sand', metres: 2.48, rough: [0.85, 0.98], relief: 1.0, stand: 0.25, soft: 0.8, fade: 40, scatter: [['pebble', 0.8]], kick: 'dust', sound: 'sand', outdoor: true },
     'cracked-mud': { name: 'Cracked dry mud', src: 'mud_cracked_dry_03', metres: 1.5, rough: [0.82, 0.97], relief: 1.4, stand: 0.35, soft: 0.2, fade: 15, scatter: [['pebble', 0.6], ['twig', 0.3]], kick: 'dust', sound: 'dirt', outdoor: true },
+    ashlar: { name: 'Cut stone wall', src: 'medieval_blocks_03', wall: true, laid: true, metres: 2.0, rough: [0.78, 0.95], relief: 1.5, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
+    'wall-plaster': { name: 'Weathered plaster wall', src: 'grey_plaster_03', wall: true, laid: true, metres: 1.0, rough: [0.82, 0.97], relief: 1.0, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
+    thatch: { name: 'Thatched roof', src: 'thatch_roof_angled', wall: true, laid: true, metres: 0.54, rough: [0.86, 0.98], relief: 1.6, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'dirt', outdoor: false },
+    'roof-slate': { name: 'Slate roof', src: 'grey_roof_tiles_02', wall: true, laid: true, metres: 1.5, rough: [0.55, 0.85], relief: 1.5, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
+    'old-brick': { name: 'Old brick wall', src: 'castle_brick_02_red', wall: true, laid: true, metres: 1.5, rough: [0.8, 0.96], relief: 1.5, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
+    'board-wall': { name: 'Weathered board wall', src: 'weathered_planks', wall: true, laid: true, metres: 2.0, rough: [0.72, 0.93], relief: 1.3, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'wood', outdoor: false },
+    'hewn-timber': { name: 'Hewn timber', src: 'rough_wood', wall: true, laid: true, metres: 0.5, rough: [0.72, 0.93], relief: 1.4, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'wood', outdoor: false },
+    'tree-bark': { name: 'Tree bark', src: 'bark_brown_02', wall: true, laid: true, metres: 1.0, rough: [0.84, 0.98], relief: 1.7, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'wood', outdoor: false },
+    'forged-metal': { name: 'Forged metal', src: 'metal_plate_02', wall: true, laid: true, metres: 2.0, rough: [0.34, 0.72], relief: 0.9, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'stone', outdoor: false },
+    hessian: { name: 'Hessian cloth', src: 'hessian_230', wall: true, laid: true, metres: 0.27, rough: [0.86, 0.99], relief: 1.0, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'carpet', outdoor: false },
+    'hide-leather': { name: 'Worn hide', src: 'brown_leather', wall: true, laid: true, metres: 0.4, rough: [0.55, 0.85], relief: 1.2, stand: 0.8, soft: 0, fade: 5, scatter: [], kick: null, sound: 'carpet', outdoor: false },
   };
 
   const TRANSITIONS = {
@@ -270,7 +281,7 @@
       for (const k of ['name', 'src', 'metres', 'rough', 'relief', 'stand', 'soft', 'fade', 'scatter', 'sound']) if (S[k] === undefined) bad.push(`${id}: no ${k}`);
       if (!Array.isArray(S.rough) || S.rough[0] < 0.3 || S.rough[1] > 1 || S.rough[0] >= S.rough[1]) bad.push(`${id}: roughness ${S.rough} (a walking surface is never glassy: low end 0.3 or more)`);
       if (!(S.relief >= 0.6 && S.relief <= 2.2)) bad.push(`${id}: relief ${S.relief} (subtle, never flat and never crazy: 0.6..2.2)`);
-      if (!(S.metres > 0.3 && S.metres <= 20)) bad.push(`${id}: metres ${S.metres}`);
+      if (!(S.metres > (S.wall ? 0.2 : 0.3) && S.metres <= 20)) bad.push(`${id}: metres ${S.metres}`);
       for (const [p] of S.scatter || []) if (!PIECES[p]) bad.push(`${id}: scatter piece ${p} is not in PIECES`);
       if (S.outdoor && !(S.scatter || []).length && id !== 'snow') bad.push(`${id}: an outdoor surface with nothing lying on it`);
     }

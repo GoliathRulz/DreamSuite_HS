@@ -1,3 +1,5 @@
+// Flow: Validate configured targets for measuring the delivery process.
+// Works with: the console dashboard and run ledger.
 // harness/console/value-settings.mjs - the "value" settings of harness.config.json, checked (LESSONS.md P-44): the five
 // measures' targets and the security suites. Kept apart from value.mjs so config.mjs checks them without the book.
 export const MEASURES = ['efficiency', 'speed', 'accuracy', 'quality', 'security'];

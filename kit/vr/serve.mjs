@@ -1,3 +1,5 @@
+// Flow: Resolve sample page requests to local assets and set their content types.
+// Works with: the headset simulator and configured scene checks.
 // harness/vr/serve.mjs - a small static file server on 127.0.0.1 for the pages the VR checks open.
 //
 // It serves one folder and nothing outside it: no path that climbs out, no dot file or dot folder, GET and HEAD only,
@@ -7,6 +9,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Response media types indexed by resource extension.
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
@@ -26,7 +29,8 @@ export function fileFor(root, urlPath) {
   return file;
 }
 
-/** Serves `root` on a free port of 127.0.0.1; resolves { base, close, asked } (asked: every path requested, in order). */
+/** Serves `root` on a free port of 127.0.0.1; resolves { base, close, asked } (asked: every path requested, in
+ * order). */
 export function serve(root) {
   const asked = [];
   const server = http.createServer((req, res) => {

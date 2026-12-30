@@ -1,12 +1,14 @@
+// Flow: Index project knowledge and rank relevant answers locally for each question.
+// Works with: the project role configuration and provider adapters.
 /**
  * js/avalon/avalon.js - AVALON'S ENGINE: answers a player's question from a project's own written knowledge, in the
  * place the player is, scaled to what the player's device can really do. No model, no network, no storage.
  *
- * Why: the owner, 2026-12-09: "a mini AI engine on the platform ... a How to Play chatbot that can be available in all
- * interfaces to help the end users with support where they are at", then "Let's call it Avalon as the component that
- * serves as a project-centric SLM. Kit it is the goal after we have it built", and "I want it to scale up or down
- * depending on the device the player is on and the processing capabilities". The plan he approved:
- * its rules are in docs/AVALON.md.
+ * Adapt local answers to the resources available on the current device.
+ * Use the project knowledge supplied by the caller for support across interfaces.
+ * Processing stays local to the device.
+ * For the ranking and scaling rules, see docs/AVALON.md.
+ *
  *
  * THIS FILE IS THE GENERIC ENGINE. It never names a project, a game, a room or a character: a project hands it a
  * PACK (its entries, its words and its rooms) and it answers from that. `check:avalon` fails any project word here,
@@ -21,11 +23,11 @@
  *       The entries that answer the question, best first. Question words ("how do i") are dropped, a word matches the
  *       start of a pack word ("heal" finds "healing"), synonyms count as the word, and an entry for the place the
  *       player is in ranks above the same answer elsewhere. An entry must match at least half the question's words.
- *   Avalon.facts(list) -> entries: FACTS (2026-12-09, the owner: "load as much as far as like dimensions or facts or
- *       whatever we need" so it works "without assistance"). list [{ id, name, value, unit?, about?, context?,
+ *   Avalon.facts(list) converts measured facts into searchable entries without network access.
+ *       list [{ id, name, value, unit?, about?, context?,
  *       keywords?, tryThis?, ref? }]: one number or measure each (a price, a size, a time). Each becomes an entry whose
- *       title is its name and whose text says "name: value unit." then `about`; the entry keeps `fact: { value, unit, note }`
- *       so the box can show the value plainly, then the note. A fact with no value is left out, never shown blank or guessed.
+ * title is its name and whose text says "name: value unit." then `about`; the entry keeps `fact: { value, unit, note }`
+ * so the box can show the value plainly, then the note. A fact with no value is left out, never shown blank or guessed.
  *   Avalon.suggest(pack, context, n) -> entries: the first `n` entries for a place, for "Ask about" buttons.
  *   Avalon.snippet(text, question, max) -> string: the sentence or two of `text` that best fits the question.
  *   Avalon.tier({ nav, hints }) -> { tier, reasons }: 'lite' or 'standard' for this device (below).
@@ -35,7 +37,7 @@
  *       self-improving part (see Learner below): it proposes, a person approves, and only then does it count.
  *   Avalon.TIERS: what each tier does (the widget and the project read it).
  *
- * DEVICE TIERS (the owner, 2026-12-09 06:39Z). Judged from what the device reports, never from the browser's name:
+ * DEVICE TIERS depend on measured capabilities rather than browser identity.
  *   lite      a project hint says the device is slow (its own graphics pick), Save-Data or a 2G/3G connection, 2 cores
  *             or fewer, or 1 GB or less where the browser reports memory (Safari and Firefox do not: a missing value
  *             never counts either way). Answers come on Ask only, 3 at most, so an old tablet does no work per key.
@@ -77,6 +79,7 @@
 
   const fold = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  // Split a question into searchable terms.
   function words(s) { return (fold(s).match(WORD) || []).map((w) => w.replace(/'s$/, '')); }
   // A plural's last letter goes so "eggs" asks for "egg" (which, as a start, still finds "eggs").
   function root(w) { return w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w; }
@@ -129,7 +132,8 @@
     return { entries: list, synonyms };
   }
 
-  /** Entries for a project's facts (see the header): one a fact, in the order given; a fact with no value is left out. */
+  /** Entries for a project's facts (see the header): one a fact, in the order given; a fact with no value is left
+   * out. */
   function facts(list) {
     const out = [];
     for (const f of Array.isArray(list) ? list : []) {
@@ -241,8 +245,8 @@
    * steps the session down to 'lite' for good. `now` is a clock in ms (performance.now in the page).
    */
   /**
-   * THE LEARNER (the owner, 2026-12-09 13:32Z: self-improving "as a requirement"; 13:33Z he approved that a person OKs
-   * before anything new counts). It watches the box, never the person: a question that found nothing followed by an
+   * THE LEARNER proposes changes for human approval based on search outcomes.
+   * For example, a question that found nothing followed by an
    * answer opened (or marked helpful) proposes the question's new words as words for that entry; "Did this help?"
    * proposes a small nudge up or down. Proposals change nothing until approve(); only approved learning reaches
    * ask() (Asker's `learned`). Facts and answer text are never learned. Bounded: at most MAX_PROPOSALS kept (the
@@ -265,6 +269,7 @@
     };
     const has = (id) => pack.entries.some((e) => e.id === id && !e.fact);
     let lastMiss = null;
+    // Suggest additional search terms from feedback.
     function propose(kind, word, id) {
       if (!word || word.length > 24 || !has(id)) return;
       const key = `${kind}:${word}>${id}`;
@@ -328,6 +333,7 @@
     };
   }
 
+  // Create a question handler for the supplied knowledge.
   function Asker(pack, opts) {
     const o = opts || {};
     let current = TIERS[o.tier] ? o.tier : 'standard';

@@ -4,6 +4,29 @@ Written so an AI agent (or a person) can upgrade a repository's harness from any
 losing the project's own settings. Do each step in order and stop at the first that fails. Never paste a key in a
 chat, and never upgrade on a production host.
 
+## Version 2.51.0: a call with a time limit leaves nothing behind
+
+Replace `harness/` as usual. `bin/bounded-run.mjs` is new and nothing calls it until your own code does: send each
+timed call that starts a console program through `runBoundedSync`, and have the host watcher end piles found by
+`orphanConsoles` (`CHANGELOG.md` 2.51.0). Roll back by calling the program directly again; a watcher switch that only
+alarms undoes the cleaning alone.
+
+## Version 2.47.0: motion in the studio's physics
+
+Replace `harness/` as usual. `amazing3d/studio/physics.js` has three more functions (`plantedFoot`, `keepApart`,
+`createPuffs`) and nothing calls them until you do. Roll back with the older folder.
+
+## Version 2.44.0: real materials in the studio
+
+Replace `harness/` as usual. The studio has a Real materials button in its inspector (`amazing3d/studio/realism.js`); it
+changes no file and nothing runs until it is pressed. Roll back with the older folder.
+
+## Version 2.62.0: the software renderer's settings are part of a pass
+
+Replace `harness/` as usual. On a machine that sets any of the six renderer settings (`CHANGELOG.md` 2.62.0), the
+first run after the upgrade keeps no earlier pass, once; elsewhere nothing changes. Roll back by putting back 2.50.0's
+`bin/proven-suites.mjs`.
+
 ## Version 2.35.0: the eyes agree as the head moves
 
 Replace `harness/` as usual. `harness/vr/` has one more should check, `eyes-agree`, played on every VR page; a warning

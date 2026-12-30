@@ -1,3 +1,5 @@
+// Flow: Fingerprint suite inputs and determine which earlier results remain valid.
+// Works with: ./config.mjs.
 // harness/bin/proven-suites.mjs - RERUN ONLY THE SUITES WHOSE FILES CHANGED (HARNESS.md, "Keep a pass only when
 // nothing it read has changed"; LESSONS.md P-4).
 //
@@ -65,16 +67,19 @@ export function keyValue(file, text) {
 // markers, whatever the workflow file is called; null for any other file.
 export const WF_JOB = '\n  harness-gate:\n';
 export const WF_AFTER_SUITES = '\n      - name: Record what each suite read\n';
+// Extract the suite invocation from a workflow step.
 export function suiteRunPart(text) {
   const from = text.indexOf(WF_JOB), to = text.indexOf(WF_AFTER_SUITES);
   if (from < 0 || to < from) return null;
   return text.slice(from, to).split('\n').filter((l) => !/^\s*#(?!!)/.test(l)).join('\n');
 }
 // THE CHECKOUT LIST IS NOT THE WHOLE WORKFLOW (LESSONS.md P-32): the gate job's sparse-checkout list decides which
-// files are on disk, not how a suite runs, so it leaves the workflow's value; each record carries the list it ran under,
+// files are on disk, not how a suite runs, so it leaves the workflow's value; each record carries the list it ran
+// under,
 // and choose reruns only the suites whose reads touch a path whose plain line was added or removed. Any other change to
 // the list (a pattern, a negation, a new order) keeps no record, as before.
 const SPARSE_BLOCK = /^( *)sparse-checkout: \|\n((?:\1  .*\n)*)/m;
+// Strip sparse checkout details before comparison.
 export function withoutSparse(part) {
   return part.replace(SPARSE_BLOCK, (m, pad) => pad + 'sparse-checkout: |\n' + pad + '  SPARSE\n');
 }
@@ -195,7 +200,8 @@ export function chromeVersion(env = process.env) {
 
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 
-/** The browser a check would start: CHROME_PATH when it is set (and nothing else then), else the first usual name on PATH. */
+/** The browser a check would start: CHROME_PATH when it is set (and nothing else then), else the first usual name on
+ * PATH. */
 export function findBrowser(env = process.env) {
   if (env.CHROME_PATH) return isFile(env.CHROME_PATH) ? env.CHROME_PATH : null;
   for (const dir of String(env.PATH || '').split(path.delimiter).filter(Boolean)) {
@@ -212,6 +218,7 @@ export function findBrowser(env = process.env) {
 /** The kernel's major.minor ("6.18" from "6.18.44-fc-v470"), or the whole string when it has no such start. */
 export const kernelLine = (release) => (/^(\d+\.\d+)(?:[.\-+_]|$)/.exec(String(release)) || [null, String(release)])[1];
 
+// Combine runtime and dependency identities for reuse decisions.
 export function fingerprint(keys, files, env = process.env) {
   const fp = { schema: 2, complete: false, node: process.version, image: `${env.ImageOS || '?'} ${env.ImageVersion || '?'}` };
   try {
@@ -227,8 +234,12 @@ export function fingerprint(keys, files, env = process.env) {
       fp.browser = hash(JSON.stringify([path.resolve(browser), real, digestFile(real), isFile(executable) ? digestFile(executable) : null]));
     } else { fp.chrome = 'none'; fp.browser = 'none'; }
     fp.runtime = digestFile(process.execPath);
-    // Desktop bindings change headless rendering even with identical browser bytes (CI-359).
-    fp.graphics = hash(JSON.stringify(['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'].map(name => env[name] || '')));
+    // Desktop bindings change headless rendering even with identical browser bytes (CI-359), and so do the
+    // software renderer's settings the suites now see (CI-530); those join only when set, so a machine without
+    // them keeps its passes.
+    const renderer = ['SWIFTSHADER_THREADS', 'SWIFTSHADER_ANY_CHROMIUM', 'CHROMIUM_WEBGL_RENDERER', 'CHROMIUM_WEBGL_RENDERER_FIRST',
+      'ANGLE_FEATURE_OVERRIDES_ENABLED', 'ANGLE_FEATURE_OVERRIDES_DISABLED'].filter(name => env[name] != null).map(name => name + '=' + env[name]);
+    fp.graphics = hash(JSON.stringify(['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'].map(name => env[name] || '').concat(renderer)));
     // The kernel by its line (6.18), never its build tag: a cloud container's restart moved 6.18.44-fc-v445 to fc-v470
     // and every pass made before it was thrown away (LESSONS.md P-6). The userland suites run on is os-release, Node,
     // Chrome, the fonts and the runner image, all in the fingerprint whole.

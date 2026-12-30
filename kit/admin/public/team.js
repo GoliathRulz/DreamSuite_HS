@@ -1,36 +1,48 @@
+// Flow: List team requests and submit replies with their supporting evidence.
+// Works with: the administrative dashboard and project state.
 // The Team board's page. Every value from the server is written with textContent, never as markup (LESSONS.md S-9);
 // a link is an https link the server checked, opened with rel="noopener noreferrer".
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = String(text);
     return el;
   }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Labels for the states of a team request.
   var STATUS = { new: 'new', acknowledged: 'acknowledged', working: 'working', ready: 'ready for review', resolved: 'resolved' };
+  // Human-readable labels for board participants.
   var NAME = function (p) { return p === 'owner' ? 'you' : p === 'line' ? 'the line' : p; };
+  // Readable explanations for rejected requests.
   var REASONS = { code: 'That code did not work: type the next one from your authenticator.', 'not-waiting': 'That item is not waiting for a go-ahead.', 'decided-already': 'That decision is already made.' };
 
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
+  // Read the confirmation code for this action.
   function code() { return $('code').value.trim(); }
+  // Update the board after a completed operation.
   function done(j) {
     if (!j.ok) { status(REASONS[j.reason] || 'Not saved: ' + (j.reason || j.status) + (j.field ? ' (' + j.field + ')' : '')); return; }
     $('code').value = '';
     status('Saved.');
     load();
   }
+  // Submit a response to a board item.
   function reply(id, r) {
     if (!/^\d{6}$/.test(code())) { status('Type a code from your authenticator first, at the top.'); $('code').focus(); return; }
     post('/api/team/reply', { id: id, reply: r, code: code() }).then(done);
   }
 
+  // Format the supporting evidence for a request.
   function evidence(list) {
     var ul = h('ul');
     list.forEach(function (e) {
@@ -44,6 +56,7 @@
     return ul;
   }
 
+  // Build a card for a team decision.
   function card(x, open) {
     var c = h('article', 'item t' + x.tier);
     var meta = h('div', 'meta');
@@ -109,6 +122,7 @@
     return c;
   }
 
+  // Fetch the latest board items and refresh the page.
   function load() {
     return fetch('/api/team', { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }).then(function (j) {
       if (j.status === 401) { status(''); $('signin').hidden = false; $('board').hidden = true; return; }

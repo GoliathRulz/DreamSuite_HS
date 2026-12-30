@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+// Flow: Compare the checked revision with the latest candidate for integration.
+// Works with: the harness runner and its project configuration.
 // TEST WHAT WILL LAND (LESSONS.md P-34). A pull request's gate run checks out GitHub's test merge as it stood when the
 // event fired. When that test merge was built on an older main (the pull request was labelled seconds after another
 // merge), the run proves a tree that never lands, and main's own run then reruns every suite that reads both changes.
-// This step, run after the checkout in a pull request's gate, waits up to 3 minutes for GitHub to rebuild the test merge on main's head and checks that one out.
+// This step, run after the checkout in a pull request's gate, waits up to 3 minutes for GitHub to rebuild the test
+// merge on main's head and checks that one out.
 // It never takes a newer head of the pull request (that head has its own run, LESSONS.md P-24); a pull request that no
 // longer merges stops here at once (it cannot land, so hours of suites would prove nothing); with no answer it says so
 // and the run goes on as before. It reads with the run's read-only token and changes nothing on GitHub.
@@ -29,6 +32,7 @@ export function plan({ base, main, prHead, pr, parents }) {
   return { act: 'wait', why: `the test merge ${pr.merge_commit_sha.slice(0, 8)} is not yet on main's head` };
 }
 
+// Check the candidate against the latest merge base.
 async function main() {
   const { GH_TOKEN: token, PR: num, PR_HEAD: prHead, GITHUB_REPOSITORY: repo } = process.env;
   if (!num || !prHead || !repo) return console.log('[fresh-merge] not a pull request run: nothing to do');

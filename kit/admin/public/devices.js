@@ -1,14 +1,22 @@
+// Flow: Select a device profile and display its screenshots and measured issues.
+// Works with: the administrative dashboard and project state.
 // The Device review page: the last size walk's pictures and findings, and the headset stand-ins' pictures. Every value
 // from the server is written with textContent, never as markup (LESSONS.md S-9). Pictures are asked for by number.
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); }); }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
+  // Add a labelled choice to the selector.
   function option(sel, v) { var o = h('option', null, v); o.value = v; sel.appendChild(o); }
+  // Show the selected device screenshot and caption.
   function picture(kind, i, alt) {
     var img = h('img', 'shot');
     img.loading = 'lazy'; img.alt = alt; img.src = '/api/devices/shot?kind=' + kind + '&i=' + i;
@@ -17,6 +25,7 @@
   }
 
   var view = null;
+  // Render the measurements for the selected device.
   function draw() {
     var g = $('group').value, s = $('screen').value, only = $('only').checked;
     var box = $('shots'); box.replaceChildren();

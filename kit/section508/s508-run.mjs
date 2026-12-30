@@ -8,7 +8,8 @@
  *   node s508-run.mjs badge --design 1..10 [--out s508-report]   (a badge from the latest run, only when it passed and
  *                                                                the manual list is ticked for its build)
  * (s508-switch.mjs turns it on or off for a project and reads where it stands.)
- *   node s508-run.mjs selftest [--out s508-report/selftest]   (prove every planted fault is found and a clean page passes)
+ * node s508-run.mjs selftest [--out s508-report/selftest]   (prove every planted fault is found and a clean page
+ * passes)
  *
  * For every screen the config lists, at a desktop size and a phone size, it opens the page in Chromium, brings it to
  * the state the config describes, and checks it against RULES.md: axe-core's WCAG 2.0 A and AA rules (and 2.1 and 2.2
@@ -40,6 +41,7 @@ import { renderReport, renderMarkdown, renderAcr } from './s508-report.mjs';
 import { update, tick, ticks } from './s508-loop.mjs';
 import { canBadge, svg, DESIGNS } from './s508-badge.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The two sizes every screen is checked at: the keyboard walk runs at the desktop size only.
 const SIZES = [

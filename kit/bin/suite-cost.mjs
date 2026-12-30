@@ -1,52 +1,69 @@
 #!/usr/bin/env node
-// bin/suite-cost.mjs - WHAT A SUITE COSTS THE MACHINE, AND NO RUN HOGS IT (rule P-26). The wall limits (P-9) only stop a
+// Flow: sample a process tree, limit competing work and compare costs with earlier runs.
+// Works with: the suite runner and its shared slot directory.
+// bin/suite-cost.mjs - WHAT A SUITE COSTS THE MACHINE, AND NO RUN HOGS IT (rule P-26). The wall limits (P-9) only stop
+// a
 // suite that is stuck; one that is slow but working passes every guard, and one browser drawing a 3D board without a
 // GPU kept 6.5 of 28 threads busy. So:
 //
 //   1. measure   every suite's CPU seconds and its peak threads, from its process tree (/proc on Linux; on Windows one
 //                PowerShell for the whole run reads the process table);
-//   2. budget    each suite's budget is 1.5 times its usual CPU (the median of its last ten); a suite over it is a tier 1
+// 2. budget    each suite's budget is 1.5 times its usual CPU (the median of its last ten); a suite over it is a tier
+// 1
 //                speed fault named at the end of the run; one averaging more than AVG_THREADS_LIMIT threads gets a note
 //                (how wide a suite runs mostly says how many threads the machine had free, lesson CI-183);
 //   3. estimate  before a run, its minutes and CPU from the usual figures;
 //   4. alert     when a run passes its estimate by OVER_SHARE, it says so at once and names the suite running;
-//   5. cap       a heavy suite (one that averages HEAVY_THREADS or more) waits for one of the machine's few heavy slots,
+// 5. cap       a heavy suite (one that averages HEAVY_THREADS or more) waits for one of the machine's few heavy slots,
 //                shared by every run on the machine, so six never draw at once.
 //
 // It measures and reports; it never fails a suite or cuts a check (a check cut to save time is a check lost).
 //
-//   node harness/bin/suite-cost.mjs watch <rootPid> <markerFile> <outFile>   the gate: sample the suites loop's tree (and say
-//                                                                       at once when SUITE_ESTIMATE_SEC is passed by a quarter)
-//   node harness/bin/suite-cost.mjs report <outFile> [historyFile]           the gate: the costs, the faults (::warning::)
+// node harness/bin/suite-cost.mjs watch <rootPid> <markerFile> <outFile>   the gate: sample the suites loop's tree
+// (and say
+// at once when SUITE_ESTIMATE_SEC is passed by a quarter)
+// node harness/bin/suite-cost.mjs report <outFile> [historyFile]           the gate: the costs, the faults
+// (::warning::)
 //   node harness/bin/suite-cost.mjs take <suite> <ownerPid> | release <suite> the gate: a heavy slot around one suite
-//   node harness/bin/suite-cost.mjs idle <suite> <ownerPid>               a needs-idle suite: a heavy slot, then idle cores
+// node harness/bin/suite-cost.mjs idle <suite> <ownerPid>               a needs-idle suite: a heavy slot, then idle
+// cores
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
+// Milliseconds between process-tree samples.
 export const SAMPLE_MS = 2000;
 export const WATCH_MS = 200;     // how often the watcher reads which suite is running
+// Scale the median CPU cost to allow for ordinary run variation.
 export const BUDGET_FACTOR = 1.5;
 export const BUDGET_FLOOR_SEC = 30;      // under this a suite's cost is noise, never a fault
+// Report sustained use above this mean thread count.
 export const AVG_THREADS_LIMIT = 4;
+// Suites at this average need a shared heavy-work slot.
 export const HEAVY_THREADS = 2;
+// Allow this fraction of extra time before reporting a late run.
 export const OVER_SHARE = 0.25;
 export const MAX_UNKNOWN_SHARE = 0.2;   // an estimate with more suites than this unknown is not one
+// Retain this many recent measurements per suite.
 export const HISTORY = 10;
-// A suite whose whole process tree has used no CPU at all for this long is named as possibly stuck, once, long before its
-// wall limit (rule P-30, from pstack's "stuck by side effects, not by status"). It only says so; it never stops a suite.
+// A suite whose whole process tree has used no CPU at all for this long is named as possibly stuck, once, long before
+// its
+// wall limit (rule P-30, from pstack's "stuck by side effects, not by status"). It only says so; it never stops a
+// suite.
 export const STALL_SEC = 300;
 const TICK = 100;                        // USER_HZ: /proc's clock ticks a second on Linux
 
-/** One /proc/<pid>/stat line: { pid, ppid, cpu, kids, start } in ticks: its own user and system time, its reaped children's, and when it started. */
+/** One /proc/<pid>/stat line: { pid, ppid, cpu, kids, start } in ticks: its own user and system time, its reaped
+ * children's, and when it started. */
 export function parseStat(text) {
   const close = text.lastIndexOf(')');
   if (close < 0) return null;
   const f = text.slice(close + 2).split(' ');
   return { pid: Number(text.slice(0, text.indexOf(' '))), ppid: Number(f[1]), cpu: Number(f[11]) + Number(f[12]), kids: (Number(f[13]) + Number(f[14])) || 0, start: Number(f[19]) || 0 };
 }
+// Read a process snapshot for Linux tree accounting.
 function procTable(proc = '/proc') {
   const out = new Map();
   let names = [];
@@ -73,32 +90,49 @@ export function parseWinTable(text) {
   }
   return out;
 }
-export const WIN_SCRIPT = 'while ($true) { $t = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,UserModeTime,KernelModeTime | '
+export const WIN_SCRIPT = '$ErrorActionPreference = "Stop"; while ($true) { $t = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,UserModeTime,KernelModeTime | '
   + 'ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([uint64]$_.UserModeTime + [uint64]$_.KernelModeTime)" }; '
   + '[Console]::Out.WriteLine(($t -join "`n") + "`n--"); [Console]::Out.Flush(); Start-Sleep -Milliseconds ' + SAMPLE_MS + ' }';
-const win = { child: null, users: 0, table: null, buf: '' };
+const win = { child: null, shutdown: null, users: 0, table: null, buf: '' };
+// Share one Windows sampler among the active meters.
 function winStart(run = spawn) {
   win.users++;
   if (win.child) return;
   try {
     win.child = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_SCRIPT], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
   } catch (err) { win.child = null; return; }
-  win.child.on('error', () => { win.child = null; });
-  win.child.on('exit', () => { win.child = null; });
-  win.child.stdout.setEncoding('utf8');
-  win.child.stdout.on('data', winFeed);
+  const child = win.child;
+  // A delayed exit or chunk from the old meter must not touch the next one.
+  const shutdown = () => { try { child.kill(); } catch { /* already gone */ } };
+  win.shutdown = shutdown;
+  process.once('exit', shutdown);
+  const clear = () => {
+    process.off('exit', shutdown);
+    if (win.child !== child) return;
+    win.shutdown = null;
+    win.child = null; win.table = null; win.buf = '';
+  };
+  child.once('error', clear);
+  child.once('exit', clear);
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => { if (win.child === child) winFeed(chunk); });
   if (win.child.unref) win.child.unref();
   if (win.child.stdout.unref) win.child.stdout.unref();
 }
+// Release the Windows sampler when the last meter stops.
 function winStop() {
   win.users = Math.max(0, win.users - 1);
-  if (win.users || !win.child) return;
-  try { win.child.kill(); } catch (err) { /* gone */ }
+  if (win.users) return;
+  if (!win.child) { win.table = null; win.buf = ''; return; }
+  process.off('exit', win.shutdown);
+  win.shutdown();
+  win.shutdown = null;
   win.child = null; win.table = null; win.buf = '';
 }
 /** PowerShell's output as it comes, in pieces of any size: each table is taken when its "--" line is in. */
 export function winFeed(d) {
   win.buf += d;
+  if (win.buf.length > 4194304) { win.buf = ''; win.table = null; return; }
   let end;
   while ((end = win.buf.search(/(^|\n)--\r?\n/)) >= 0) {
     win.table = parseWinTable(win.buf.slice(0, end));
@@ -125,7 +159,7 @@ export function treeOf(table, root) {
  * reads that total at its start and again at each sample: the cost is the difference, the peak the steepest step.
  */
 export function meter(rootPid, { every = SAMPLE_MS, read, now = Date.now, self = process.pid, platform = process.platform } = {}) {
-  let onWin = !read && platform === 'win32';
+  const onWin = !read && platform === 'win32';
   if (onWin) { winStart(); read = winTable; }
   read = read || procTable;
   // null: no table yet (Windows' first one is about a second away), so this sample is not counted
@@ -136,7 +170,8 @@ export function meter(rootPid, { every = SAMPLE_MS, read, now = Date.now, self =
     for (const pid of treeOf(table, rootPid)) if (pid !== self) { const x = table.get(pid); n += x.cpu + (x.kids || 0); }
     return n;
   };
-  let t0 = now(), base = used();
+  let t0, base, stopped = false;
+  try { t0 = now(); base = used(); } catch (err) { if (onWin) winStop(); throw err; }
   let last = base, top = base, peak = 0, t = t0, timer = null, grew = t0;
   const sample = () => {
     const n = used(), at = now(), dt = (at - t) / 1000;
@@ -149,12 +184,19 @@ export function meter(rootPid, { every = SAMPLE_MS, read, now = Date.now, self =
     sample,
     /** Seconds since the tree last used any CPU (0 until the first table is in). */
     quietSec() { return base === null ? 0 : Math.max(0, (now() - grew) / 1000); },
-    start() { timer = setInterval(sample, every); if (timer.unref) timer.unref(); return this; },
+    start() {
+      if (timer || stopped) return this;
+      timer = setInterval(sample, every);
+      if (timer.unref) timer.unref();
+      return this;
+    },
     stop() {
-      if (timer) clearInterval(timer);
-      timer = null;
-      sample();
-      if (onWin) { winStop(); onWin = false; }
+      if (!stopped) {
+        stopped = true;
+        if (timer) clearInterval(timer);
+        timer = null;
+        try { sample(); } finally { if (onWin) winStop(); }
+      }
       if (base === null) return null;   // no table ever came (no PowerShell there): no cost, never a cost of 0
       const wallSec = Math.max(0.001, (t - t0) / 1000), cpuSec = Math.max(0, top - base) / TICK;
       return { cpuSec: Math.round(cpuSec), wallSec: Math.round(wallSec), avg: Math.round((cpuSec / wallSec) * 10) / 10, peak: Math.round(peak * 10) / 10 };
@@ -165,7 +207,8 @@ export function meter(rootPid, { every = SAMPLE_MS, read, now = Date.now, self =
 const median = (xs) => { const s = xs.slice(-HISTORY).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const lowest = (xs) => (xs.length ? Math.min(...xs.slice(-HISTORY)) : null);
 const highest = (xs) => (xs.length ? Math.max(...xs.slice(-HISTORY)) : null);
-/** Usual figures from the past costs of each suite: Map suite -> { n, cpuSec, wallSec, avg, lo, hi } (medians of its last
+/** Usual figures from the past costs of each suite: Map suite -> { n, cpuSec, wallSec, avg, lo, hi } (medians of its
+ * last
  * ten, and the lowest and highest CPU among them: the spread a new figure is read against, rule P-30). */
 export function usualCosts(rows) {
   const per = new Map();
@@ -187,7 +230,8 @@ export function faultsOf(suite, cost, usual) {
   const out = [];
   if (!cost) return out;
   const b = budgetOf(usual);
-  // The spread goes with the figure (rule P-30): a fault inside the suite's own last ten is still a fault, but the reader
+  // The spread goes with the figure (rule P-30): a fault inside the suite's own last ten is still a fault, but the
+// reader
   // is told it may be noise before chasing it; one above all ten is not noise.
   const range = usual && typeof usual.lo === 'number' && typeof usual.hi === 'number' ? `; its last ${Math.min(usual.n, HISTORY)} used ${usual.lo} to ${usual.hi}` : '';
   const inside = range && cost.cpuSec <= usual.hi ? ', inside that spread: check it is not noise before chasing it' : (range ? ', above all of them' : '');
@@ -222,7 +266,8 @@ export const slotsHere = (env = process.env, cpus = os.cpus().length) => {
   const n = Number(env.SUITE_HEAVY_SLOTS);
   return Number.isInteger(n) && n > 0 ? n : Math.max(1, Math.floor(cpus / 8));
 };
-// The machine's /tmp, never TMPDIR: each run (and each suite) gets its own TMPDIR, and the slots must be one set for all.
+// The machine's /tmp, never TMPDIR: each run (and each suite) gets its own TMPDIR, and the slots must be one set for
+// all.
 export const SLOT_DIR = process.env.SUITE_SLOT_DIR || (process.platform === 'win32' ? path.join(os.tmpdir(), 'suite-heavy-slots') : '/tmp/suite-heavy-slots');
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
 // WHO HOLDS A SLOT, ACROSS A RESTART (rule P-26): /tmp can outlive the machine's boot (a container restart,
@@ -268,15 +313,18 @@ export async function takeSlot(suite, owner, opts = {}) {
     await new Promise((r) => setTimeout(r, opts.pollMs || 2000));
   }
 }
+// Remove the reservation held by a finished suite.
 export function releaseSlot(p) { if (p) fs.rmSync(p, { recursive: true, force: true }); }
 // THE IDLE WAIT (rule T-37): a suite that times its own work (a VR suite's frame time, any frame-time check) measures
 // the machine when other work holds the cores, and fails for it. Such a suite is named in the needs-idle list; it
 // takes a heavy slot first (no other heavy suite on the machine starts beside it) and then waits until the machine has
-// idleNeed() cores idle (half the machine) over a short sample, at most IDLE_WAIT_MS, before it runs. Past that it runs anyway and says so,
+// idleNeed() cores idle (half the machine) over a short sample, at most IDLE_WAIT_MS, before it runs. Past that it
+// runs anyway and says so,
 // and the suite itself judges whether it could prove anything (a VR suite fails "machine busy, frame time not proven").
 // Nothing is skipped or cut: the suite only starts later.
 export const IDLE_CORES = 2;
-// A share of the machine, not a fixed count (CI-378): 2 idle cores is always true on a 28-thread machine even at load 19,
+// A share of the machine, not a fixed count (CI-378): 2 idle cores is always true on a 28-thread machine even at load
+// 19,
 // so a fixed 2 never held anything back. Half the cores must be idle, at least IDLE_CORES, at most all but one.
 export const IDLE_SHARE = 0.5;
 export const idleNeed = (cores = os.cpus().length) => Math.max(1, Math.min(cores - 1, Math.max(IDLE_CORES, Math.ceil(cores * IDLE_SHARE))));
@@ -291,11 +339,13 @@ export async function idleCores(ms = IDLE_SAMPLE_MS) {
   return all > 0 ? (b.idle - a.idle) / all * os.cpus().length : os.cpus().length;
 }
 /**
- * THE STRESS A NEEDS-IDLE SUITE GETS (rule T-37): a stress run proves a suite under the load the gate can give it. The gate
+ * THE STRESS A NEEDS-IDLE SUITE GETS (rule T-37): a stress run proves a suite under the load the gate can give it. The
+ * gate
  * starts a needs-idle suite only once idleNeed() cores are idle, so beside it there is at most cores - idleNeed() of
  * other work; a stress of every core but one measured a frame budget no gate run ever asks of it (casino-vr: 40 ms a
  * frame under 27 busy processes, 2.6 ms idle). Such a suite gets min(n, cores - idleNeed(cores)), at least 1; every
- * other suite gets n. Nothing is cut: every check still runs; a frame time over budget under this load is measured, not judged, and must pass
+ * other suite gets n. Nothing is cut: every check still runs; a frame time over budget under this load is measured,
+ * not judged, and must pass
  * on the quiet run of the same tree (the kit's vr/run.mjs reads HARNESS_STRESS_LOAD).
  */
 export function stressFor(suite, n, needsIdle = [], cores = os.cpus().length) {
@@ -333,6 +383,7 @@ export async function otherWork({ ms = IDLE_SAMPLE_MS, top = 5, root = process.p
 }
 /** One line for otherWork's answer. */
 export const otherWorkText = (list) => (list && list.length ? 'held by ' + list.map((x) => x.pid + ' ' + x.cores + ' cores (' + x.cmd + ')').join('; ') : 'no single process outside this run used a core');
+// Wait for spare cores before starting an idle-sensitive check.
 export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_CORES) || idleNeed(), maxMs = Number(process.env.SUITE_IDLE_WAIT_MS) || IDLE_WAIT_MS, sample = idleCores, say = () => {}, now = Date.now, strict = false, stopped = () => false, who = null } = {}) {
   const t0 = now();
   let told = false, idle = 0;
@@ -356,7 +407,8 @@ export async function waitIdle(suite, { need = Number(process.env.SUITE_IDLE_COR
 /**
  * THE STRICT IDLE WAIT (rule T-37): past maxMs a strict wait does not hand the suite to a busy machine; it gives up
  * and the caller records the suite as not run (red, never a pass). `need` counts the load the run adds itself: a stress
- * run that will start `load` busy processes waits for idleNeed() + load idle cores first, so the gate's share is what is
+ * run that will start `load` busy processes waits for idleNeed() + load idle cores first, so the gate's share is what
+ * is
  * left beside the suite, not the share less someone else's job.
  */
 export const strictNeed = (load = 0, cores = os.cpus().length) => Math.max(1, Math.min(cores - 1, idleNeed(cores) + (load || 0)));
@@ -372,7 +424,8 @@ export const strictNeed = (load = 0, cores = os.cpus().length) => Math.max(1, Ma
  * busy true proved nothing.
  */
 export const busyFloor = (load = 0, cores = os.cpus().length) => Math.max(1, Math.floor((cores - (load || 0)) / 2));
-/** The CPU ticks this run's own process tree (root among it) has used so far, reaped children included; null off Linux. */
+/** The CPU ticks this run's own process tree (root among it) has used so far, reaped children included; null off
+ * Linux. */
 export function ownTicks(root = process.pid, read = procTable) {
   const table = read();
   if (!table || !table.has(root)) return null;
@@ -382,13 +435,15 @@ export function ownTicks(root = process.pid, read = procTable) {
 }
 /**
  * THE RUN'S OWN TICKS, KEPT ACROSS SAMPLES (rule T-37): a meter that returns the CPU ticks this run's own work has used
- * so far, for watchIdle. ownTicks reads the tree afresh each time, so a process that leaves it took its whole time with it:
+ * so far, for watchIdle. ownTicks reads the tree afresh each time, so a process that leaves it took its whole time
+ * with it:
  * Chrome closing a page leaves its GPU and renderer processes to init for a moment, the run's own total fell by
  * minutes of CPU, the window read 0 of the run's own cores and every busy core as other work (a stress pass of a VR
  * suite read "up to 21.9 cores of other work" on a machine with nothing else on it). Here a process once in
  * the tree stays the run's own while it lives (and so do its children), known by its pid and start time so a reused pid
  * is never taken for it; each sample adds only what each process used since the last one, and what a reaped child used
- * is counted once (its reaper's reaped time less what the child was already counted for). Null while the root is unread.
+ * is counted once (its reaper's reaped time less what the child was already counted for). Null while the root is
+ * unread.
  */
 export function ownMeter(root = process.pid, read = procTable) {
   let ours = null, total = 0;
@@ -403,7 +458,8 @@ export function ownMeter(root = process.pid, read = procTable) {
     if (ours) {
       let add = 0;
       for (const [k, x] of next) { const p = ours.get(k); add += p ? Math.max(0, x.cpu - p.cpu) + Math.max(0, x.kids - p.kids) : x.cpu + x.kids; }
-      // a child that ended since the last sample: its reaper's reaped time now holds all of it, of which this much was counted
+      // a child that ended since the last sample: its reaper's reaped time now holds all of it, of which this much was
+// counted
       for (const [k, p] of ours) if (!next.has(k) && cur.has(p.ppid)) add -= p.cpu + p.kids;
       total += Math.max(0, add);
     }
@@ -411,6 +467,7 @@ export function ownMeter(root = process.pid, read = procTable) {
     return total;
   };
 }
+// Monitor competing work while an idle-sensitive check runs.
 export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCores, own = process.platform === 'linux' ? ownMeter() : null, cores = os.cpus().length, now = Date.now } = {}) {
   let on = true, low = 0, busy = false, worst = Infinity, most = 0, samples = 0;
   const loop = (async () => {
@@ -431,20 +488,41 @@ export function watchIdle({ floor = busyFloor(), everyMs = 5000, sample = idleCo
   const r1 = (x) => Math.round(x * 10) / 10;
   return { async stop() { on = false; await loop; return { busy, worst: Number.isFinite(worst) ? r1(worst) : null, other: r1(most), samples }; } };
 }
+/** Take one Windows ancestry snapshot. Only process names and recognized runner labels leave PowerShell. */
+function windowsJobs() {
+  const script = String.raw`$ErrorActionPreference='Stop'
+Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CommandLine | ForEach-Object {
+  $label = $_.Name
+  if ($label -match '^(node|nodejs)(\.exe)?$' -and $_.CommandLine -match '(?:^|[\\/ "])(bin[\\/]precheck)\.mjs(?:[ " ]|$)') {
+    $label = $Matches[1] + '.mjs'
+  }
+  [Console]::WriteLine(("{0} {1} {2}" -f $_.ProcessId,$_.ParentProcessId,$label))
+}`;
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+    { windowsHide: true, timeout: 5000, encoding: 'utf8', maxBuffer: 2097152, stdio: ['ignore','pipe','ignore'] });
+  if (r.status !== 0) return [];
+  const rows = [];
+  for (const line of r.stdout.split(/\r?\n/)) {
+    const match = /^(\d+) (\d+) (.+)$/.exec(line);
+    if (match) rows.push({ pid: Number(match[1]), ppid: Number(match[2]), cmd: match[3] });
+  }
+  return rows;
+}
 /**
  * THE STRESS GUARDS (rules P-46, P-47). A stress run loads every core it can, so two other kinds of work spoil it
  * and are spoiled by it:
  * - a gate job (the GitHub runner's Runner.Worker) that starts while it runs: the two fight for the same cores and the
- *   gate's needs-idle suites wait or go red. Scheduled gate jobs start late (one project, 2026-12-14: the 04:17Z job
- *   started 06:26Z), so a stress run that looks only at the cron slots misses them. watchGate() looks every 30 s for
- *   the whole run, and the run stops itself (each finished suite keeps its pass) when one starts.
+ *   gate's idle-sensitive suites can stall. Queue delays make scheduled start times unreliable.
+ *   watchGate checks for an active runner and stops the local run while keeping completed results.
  * - heavy jobs that share the same machine or VM (a 3D scene export, a model build, a rig run): on a shared 16 GB
- *   machine a stress run and a heavy job each take the memory and cores the other needs. stressBlocked() lists why a stress run must not start: a heavy job named in the
+ * machine a stress run and a heavy job each take the memory and cores the other needs. stressBlocked() lists why a
+ * stress run must not start: a heavy job named in the
  *   project's list, or less memory free than the floor. Memory is the one sign every distro on a shared VM sees;
  *   another distro's processes are not in this one's /proc, so the floor is the guard that always holds.
  * HARNESS_GATE_WATCH=0 turns the gate watch off (a test of the guard itself, never a real run).
  */
 export function procCmdlines(dir = '/proc') {
+  if (dir === '/proc' && process.platform === 'win32') return windowsJobs();
   let names = [];
   try { names = fs.readdirSync(dir); } catch (err) { return []; }
   const out = [];
@@ -461,7 +539,8 @@ export const GATE_JOB = /(^|[\/\\ ])Runner\.Worker(\.exe|\.dll)?( |$)/;
 export function gateJobs(read = procCmdlines, self = process.pid) {
   return read().filter((x) => x.pid !== self && GATE_JOB.test(x.cmd));
 }
-/** The heavy jobs running now: each process whose command line matches one of `patterns` (regular expression sources, case ignored). */
+/** The heavy jobs running now: each process whose command line matches one of `patterns` (regular expression sources,
+ * case ignored). */
 export function heavyJobs(patterns = [], read = procCmdlines, self = process.pid) {
   const res = patterns.map((p) => new RegExp(p, 'i'));
   if (!res.length) return [];
@@ -469,21 +548,28 @@ export function heavyJobs(patterns = [], read = procCmdlines, self = process.pid
 }
 /** Memory free now, in MB (MemAvailable of /proc/meminfo); null where it cannot be read. */
 export function memAvailableMB(text) {
+  if (text === undefined && process.platform === 'win32') return Math.floor(os.freemem() / 1048576);
   if (text === undefined) { try { text = fs.readFileSync('/proc/meminfo', 'utf8'); } catch (err) { return null; } }
   const m = /^MemAvailable:\s+(\d+)\s+kB/m.exec(String(text));
   return m ? Math.round(Number(m[1]) / 1024) : null;
 }
 /** A process's parent pid from /proc/<pid>/stat (0 where it cannot be read). */
 export function ppidOf(pid, dir = '/proc') {
+  if (dir === '/proc' && pid === process.pid) return process.ppid;
   try { const t = fs.readFileSync(path.join(dir, String(pid), 'stat'), 'utf8'); return Number(t.slice(t.lastIndexOf(')') + 2).split(' ')[1]) || 0; } catch (err) { return 0; }
 }
 export const FULL_RUN = /(^|[\/\\ ])bin[\/\\]precheck\.mjs( |$)/;
 /** The other top-level runs on this machine now (rule P-47): a runner process that is not this one, not one of its
  * parents, not one it started (a run inside a suite) and not started by another runner found (its shell or node). */
 export function otherRuns(read = procCmdlines, self = process.pid, parentOf = ppidOf, runner = FULL_RUN) {
+  const rows = read();
+  if (parentOf === ppidOf && process.platform === 'win32' && read === procCmdlines) {
+    const parents = new Map(rows.map((row) => [row.pid, row.ppid]));
+    parentOf = (pid) => parents.get(pid) || 0;
+  }
   const up = (pid) => { const out = []; for (let p = pid, n = 0; p > 1 && n < 64; p = parentOf(p), n += 1) out.push(p); return out; };
   const mine = new Set(up(self));
-  const runs = read().filter((x) => runner.test(x.cmd) && !mine.has(x.pid) && !up(x.pid).includes(self));
+  const runs = rows.filter((x) => runner.test(x.cmd) && !mine.has(x.pid) && !up(x.pid).includes(self));
   const ids = new Set(runs.map((x) => x.pid));
   return runs.filter((x) => !up(x.pid).slice(1).some((p) => ids.has(p))).map((x) => ({ ...x, cmd: x.cmd.slice(0, 160) }));
 }
@@ -509,6 +595,7 @@ export function watchGate({ everyMs = 30000, find = gateJobs, onFound = () => {}
   look();
   return { stop() { done = true; clearInterval(t); } };
 }
+// Release the named suite reservation after the run ends.
 export function releaseSuite(suite, dir = SLOT_DIR) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (err) { return; }
@@ -544,6 +631,7 @@ function watch(rootPid, marker, out, env = process.env) {
   tick();
 }
 const readRows = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (err) { return []; } };
+// Compare observed suite costs with the recent run history.
 function report(out, history) {
   const rows = readRows(out), usual = usualCosts(readRows(history));
   const faults = rows.flatMap((r) => faultsOf(r.s, r.cost, usual.get(r.s)));
@@ -582,7 +670,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   else if (cmd === 'take' && a && b) await takeSlot(a, Number(b), { say: (m) => console.log(m) });
   else if (cmd === 'release' && a) releaseSuite(a);
   else if (cmd === 'idle' && a && b) { const say = (m) => console.log(m); await takeSlot(a, Number(b), { say }); await waitIdle(a, { say }); }
-  // together: the order on stdin, the needs-idle suites in HARNESS_IDLE_SUITES (or a), printed with those gathered (T-39)
+  // together: the order on stdin, the needs-idle suites in HARNESS_IDLE_SUITES (or a), printed with those gathered
+// (T-39)
   else if (cmd === 'together') { const order = fs.readFileSync(0, 'utf8').split(/\s+/).filter(Boolean); console.log(idleTogether(order, String(a || process.env.HARNESS_IDLE_SUITES || '').split(/\s+/).filter(Boolean)).join(' ')); }
   else { console.error('usage: node harness/bin/suite-cost.mjs watch <rootPid> <marker> <out> | report <out> [history] | take <suite> <ownerPid> | idle <suite> <ownerPid> | release <suite> | together [idle suites] < order'); process.exit(2); }
 }

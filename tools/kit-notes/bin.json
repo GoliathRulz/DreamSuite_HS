@@ -1,0 +1,456 @@
+{
+  "bin/browser-guard.mjs": {
+    "source": "9b19f729db066ede45d28e55256fff322a9bcf85ca1e1e8ab1104150411e8500",
+    "output": "c618d572853f56dd74c5a1f3e67f5f0902680558b6e363c60d5553b412130c6b",
+    "before": {
+      "1": "// Flow: Track the browser process tree and release owned processes when the check ends.\n// Works with: browser launches and process cleanup in the test runners.",
+      "19": "// Destination for reporting browser processes left behind.",
+      "20": "// Browser ownership checks injected into the worker."
+    },
+    "replace": {
+      "13": "// SIGKILL after 3 s), writes them to harness-orphans.log in the temp folder, and exits. It never stops a process the\n// launcher did not start, and it ends after 24 hours at most."
+    }
+  },
+  "bin/carrier-settings.mjs": {
+    "source": "106013a0d643bce9d4eec2887f33bb5c027eaed86e09e10432f86ca8c3e86bef",
+    "output": "d03de884fb1bdb08e357677c673d3c93175fc70d966f38afa7c30e65f9407bc9",
+    "before": {
+      "1": "// Flow: Read pull request grouping options and validate the configured limits.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {}
+  },
+  "bin/carrier.mjs": {
+    "source": "654ee94f3fcc62fb3a7498a724b8f6404c42fa9328ee62528076e10b2b0ade18",
+    "output": "4c98a137de0d1657e2b6ae6cc286bb8feaf3acb028c1875e07e25a74e754fb27",
+    "before": {
+      "1": "// Flow: Evaluate proposed groups of changes for conflicts before merging.\n// Works with: ./config.mjs, ./carrier-settings.mjs.",
+      "36": "// Valid positive pull request numbers for grouping."
+    },
+    "replace": {
+      "1": "// harness/bin/carrier.mjs - CARRIERS (LESSONS.md P-43): pull requests that are ready land together as one carrier,\n// named",
+      "4": "// verify-batch tools, tools/harness-kit/SOURCES.md). Group related requests and resolve conflicts",
+      "5": "// before the combined change enters the merge queue.",
+      "38": "/** The n-th carrier's name, from 0: A ... Z, then AA, AB ... AZ, BA ... (as the proving ground's line went on after\n * Z). */",
+      "114": "/** True when package.json changed outside its \"scripts\" between two commits (a scripts-only change is not a gate\n * change). */"
+    }
+  },
+  "bin/checkout-bytes.mjs": {
+    "source": "a41028390abd525c16724d9da093ecb7e9e084ca0708078533d8ea43a1f2082a",
+    "output": "7e58932408d47bce3c4b504bc4813349b28819b87b82e518246dc7e93e33226a",
+    "before": {
+      "1": "// Flow: Compare checkout contents with repository bytes and flag unintended conversion.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {}
+  },
+  "bin/checkout-order.mjs": {
+    "source": "486b0887aa2170626b88d64c4bf894bdcc2e96395b94e660d066c26788e5e165",
+    "output": "f84ec7cb1b54f355cecd93959ed8287e2f5fca7bef5a267c71bf66a667518e08",
+    "before": {
+      "1": "// Flow: Compare sparse checkout entries and report unintended changes in order.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {}
+  },
+  "bin/config.mjs": {
+    "source": "263cc5b2b646e6a345202e5c8f9382e52f75c676a46d8fe82ae7f3008fe2b668",
+    "output": "ab935037ab2d64f693813ab7663686446780a533f7a8663fe4c2864335c161e4",
+    "before": {
+      "1": "// Flow: Read project settings and apply validated defaults for the suite runners.\n// Works with: ../console/speed.mjs, ../admin/releases.mjs, ./carrier-settings.mjs.",
+      "15": "// Directory containing the installed harness.",
+      "16": "// Project root containing the harness directory.",
+      "17": "// Path to the project configuration file.",
+      "18": "// Syntax required for registered suite names.",
+      "20": "// Configuration values used when the project omits options."
+    },
+    "replace": {
+      "42": "/** The settings, checked whole. A setting of the wrong shape stops the tool: a guess here would run the wrong\n * suites. */",
+      "73": "  // \"releases\" (CHANNELS.md 2c): where the Admin's Releases tile reads the notes; left out, RELEASE_NOTES.md and\n  // docs/changes"
+    }
+  },
+  "bin/decision-log.mjs": {
+    "source": "d804c94b9ac71d28386947bcf90b0ec027ccfd6806b52c2561629c4c74b8c0e8",
+    "output": "020857d1daae8421f2a6e89d86576675bb444eea954ebc10394a504a07afd240",
+    "before": {
+      "2": "// Flow: Normalize decisions and append the supporting evidence in column order.\n// Works with: the harness runner and its project configuration.",
+      "19": "// Ordered fields recorded for each decision.",
+      "20": "// Column labels written before the first record.",
+      "21": "// Length limit for one decision field."
+    },
+    "replace": {}
+  },
+  "bin/encoder.mjs": {
+    "source": "64fa595c7a56a515c567eca9f76e20fb94219be7fe8b2a16330cf9b368a4a708",
+    "output": "f85fe411633992ccc41455df470055f088b579a5b4f3ff85247cd6b6e2ccc24a",
+    "before": {
+      "1": "// Flow: Choose the platform package and verify the encoder before use.\n// Works with: the harness runner and its project configuration.",
+      "33": "// Pinned encoder distribution version for reproducible downloads.",
+      "34": "// Package index used to resolve encoder wheels.",
+      "105": "// Download the selected binary package for the encoder."
+    },
+    "replace": {
+      "16": " * Nothing is installed system-wide. The program is kept in HARNESS_ENCODER_DIR, or\n * ~/.cache/harness-encoder/<version>/, and a"
+    }
+  },
+  "bin/fixed-wait-scan.mjs": {
+    "source": "cf964682459af1439bb218e364a9451f76968c81688f02bf138bab77831c7223",
+    "output": "ca9daf45fafdb7cbda238aed672e3eadc7ae645cc347a4894c797ac3657c89ce",
+    "before": {
+      "2": "// Flow: Find unconditional sleeps following changes to page state or viewport size.\n// Works with: the harness runner and its project configuration.",
+      "20": "// Scanner path excluded from its own pattern search.",
+      "21": "// Source files eligible for timing checks.",
+      "22": "// Operations that change navigation or viewport dimensions.",
+      "23": "// Patterns identifying fixed duration waits.",
+      "24": "// Signals of an animation in progress.",
+      "25": "// Nearby lines inspected for an unconditional wait.",
+      "65": "// Describe the timing issues identified by the scanner."
+    },
+    "replace": {}
+  },
+  "bin/frame-cap.mjs": {
+    "source": "95c7a60bcd92187158ac5e1ad70c810825969c3c5f8f3cca6b0449602e7560bc",
+    "output": "b5bb54c89a621e34f3f48fcf9794ebee65208af68b4878902266aa02acd70db6",
+    "before": {
+      "1": "// Flow: Read the desired frame rate and limit the cadence of browser callbacks.\n// Works with: the harness runner and its project configuration.",
+      "13": "// Fallback frame rate for browser checks.",
+      "15": "// Resolve the requested frame rate or its fallback."
+    },
+    "replace": {}
+  },
+  "bin/fresh-merge.mjs": {
+    "source": "29a3544cb7bef6709bc634fbe309a02ce365af179f65ac973630e849887ea065",
+    "output": "0eced49457a9aa2770ad2615fe9d3c1fdeb9a7a8d7e48ce6dec6811714c36219",
+    "before": {
+      "2": "// Flow: Compare the checked revision with the latest candidate for integration.\n// Works with: the harness runner and its project configuration.",
+      "32": "// Check the candidate against the latest merge base."
+    },
+    "replace": {
+      "5": "// This step, run after the checkout in a pull request's gate, waits up to 3 minutes for GitHub to rebuild the test\n// merge on main's head and checks that one out."
+    }
+  },
+  "bin/game-time-wait.mjs": {
+    "source": "3ff7e26a1cba8077fe4041c1a871c63142b2cea6c9d1853fabe8f9b7d1d7959c",
+    "output": "2c1e9c9c6efcc88a8d98e08fa94ed762d3464a8e1747bbde765586e6a65ec5a1",
+    "before": {
+      "1": "// Flow: Accumulate game time between frames and stop at a completion or safety limit.\n// Works with: the harness runner and its project configuration.",
+      "22": "// Recognized endings of a game clock wait.",
+      "31": "  // Advance the wait by one game clock interval."
+    },
+    "replace": {
+      "6": "// load: one project paid for it in three suites and four fixes (a wave budget that saw 1 of 4 waves, a battle report\n// read before the"
+    }
+  },
+  "bin/gate-loosen.mjs": {
+    "source": "7e580c9d24e651510619dcb2903f5425ae607039e04bc766acdf4613cbf2f544",
+    "output": "db10f3193567d130f3c538318251ba25cccd0ebd4a0ba598da3f02f99d00b6a7",
+    "before": {
+      "2": "// Flow: Inspect changes to required checks and identify reduced coverage.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {
+      "14": "// node harness/bin/gate-loosen.mjs [--base <ref>] [--gate-paths <prefix>,<prefix>]   exit 0: nothing loosened, or\n// each one is OK'd; 1: one is not"
+    }
+  },
+  "bin/green-receipt.mjs": {
+    "source": "a7362c04f6fb664ba141f853ea471e7dc851757ef2e403e10c03358bb501ab7b",
+    "output": "4bf60fdd6c05a345cfd96a3ada79bc5f53badceea752882750a0d00387b6c126",
+    "before": {
+      "2": "// Flow: Compare completed checks with the current revision and required evidence.\n// Works with: ./hybrid-sig.mjs.",
+      "159": "// Parse the requested receipt options from arguments.",
+      "177": "// Evaluate and report the evidence for this revision."
+    },
+    "replace": {
+      "11": "// ... --base origin/main                                     the base a changed-files run must have been measured\n// against",
+      "13": "// ... --flaky flaky.json                                     suites flaky on the gate: each needs a pass under --stress",
+      "80": " * The verdict for one tree. opts: { runs, tree, mergeBase, place, accepted (doc), flaky ([suite]), stressHow, today,\n * clean,"
+    }
+  },
+  "bin/harness-ask.mjs": {
+    "source": "df6ef31978862dc50c060218a98032909916a3be264da8132ef8a304e463b1aa",
+    "output": "7d7d58f8550271ba653cbbedf7e6c7d1238a873f2b81c0435865f6c6abcc174e",
+    "before": {
+      "1": "// Flow: Index the project lessons and rank matches for a question.\n// Works with: the harness runner and its project configuration.",
+      "30": "// Directory of this module for resolving adjacent files.",
+      "49": "// Pattern identifying a lesson and its rule number.",
+      "50": "// Section headings used to organize searchable content."
+    },
+    "replace": {
+      "15": "// node harness/bin/harness-ask.mjs --config docs/harness-ask.json ...    another source list (default harness.ask.json)",
+      "67": "/** The sections of a Markdown text: [{ id, title, text, line }], the id being file#heading. Code blocks are kept\n * out. */"
+    }
+  },
+  "bin/headless-environment.mjs": {
+    "source": "a1c33f4aaf39fa5dcbe8d8102b290ffa47b8e3998119f42fad7596b61e509151",
+    "output": "aefbeb753fd22f3f1088ca951bc4b57180746c8d8b318328d6017ebb4ada0ae3",
+    "before": {
+      "1": "// Flow: Check for inherited desktop settings before headless browser work.\n// Works with: the harness runner and its project configuration.",
+      "8": "// Display settings checked before headless execution."
+    },
+    "replace": {}
+  },
+  "bin/housekeep.mjs": {
+    "source": "05024c2cdf435030567ed41e9d7599b42cf7c92722b30ecd866bfaf65093496f",
+    "output": "69b84eb91c16de1c83a1e343ba239688e514d0d84ebbe883d21a9bc363d38645",
+    "before": {
+      "1": "// Flow: Identify expired run artifacts and clean up eligible files.\n// Works with: the harness runner and its project configuration.",
+      "14": "// Milliseconds per day for comparing timestamps."
+    },
+    "replace": {
+      "73": "/** Free space under each floor: [{ path, freeGB, totalGB, below, why }]. statfs(p) returns { bavail, blocks, bsize\n * }. */",
+      "89": "/** A host path as a Linux guest sees it: \"E:\\\\\" is \"/mnt/e\" and \"D:\\\\tmp\\\\x.json\" is \"/mnt/d/tmp/x.json\" (WSL mounts\n * the",
+      "106": "/** The host drives that hold a guest's disks and its swap: from the text of `reg query\n * HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\",
+      "107": " * CurrentVersion\\\\Lxss /s` (each distribution's BasePath) and of %USERPROFILE%\\\\.wslconfig (swapFile; unset, the\n * swap is",
+      "122": "/** The host's memory as its watcher last wrote it ({ at, commitGB, limitGB, top: [{ name, pid, gb }] }), judged\n * before a"
+    }
+  },
+  "bin/hybrid-sig.mjs": {
+    "source": "0d65ddeaa5b4f837fe82daee10cf5335d033bf6d34e9deb0e4f5e6073f73f023",
+    "output": "1125f13c9b5be209c3a71badc794fda66043922772a110557d568413fc6232a9",
+    "before": {
+      "42": "// Algorithm identifier expected in signed records."
+    },
+    "replace": {}
+  },
+  "bin/lessons-check.mjs": {
+    "source": "24433360e93e495eeda1aa8a5c3b07589a4fd532d0c7a2d734fb7e129b2de2c7",
+    "output": "0c634e67f4a1335288d60cef07b21837e7e11d4c64136ff8c7b7b5b8a1b29d9a",
+    "before": {
+      "2": "// Flow: Inspect recorded lessons for missing information and overdue reviews.\n// Works with: the harness runner and its project configuration.",
+      "24": "// Review interval for recorded project lessons.",
+      "126": "  // Project root containing lesson sources.",
+      "127": "  // Location of the lesson text to check."
+    },
+    "replace": {
+      "6": "// 1. Size. A lessons file that only grows becomes more than a session can read (one reached 590 KB). A lesson holds\n// its rule, why",
+      "16": "// Usage: node tools/lessons-check.mjs [--write] [--due] [--file docs/LESSONS-LEARNED.md] [--dir docs/lessons]\n// [--root .]",
+      "17": "// --write  rewrite docs/lessons/INDEX.md (and add a REVIEWS.md line, due in 28 days, for any unchecked lesson\n// missing one)",
+      "54": "/** The checks and repository files a lesson names as what holds it. A name followed by \"once #N merges\" is not yet\n * due. */"
+    }
+  },
+  "bin/mem-act.mjs": {
+    "source": "04fc7fb284e0795ff8e9369ca69732a42c79ca10eac11febf2d65ccfcd45b0b7",
+    "output": "ae38151305ae985fe72fbb7054e00484dc8c3a11dc68905537f5486823241b8d",
+    "before": {
+      "1": "// Flow: Read memory pressure and select actions for active jobs.\n// Works with: the harness runner and its project configuration.",
+      "21": "// Pressure thresholds for managing active work.",
+      "22": "// Directory with the records of active jobs."
+    },
+    "replace": {
+      "2": "// start a run cannot protect a host that runs short of memory during an active job.",
+      "3": "// The watcher therefore evaluates pressure repeatedly and reports transitions",
+      "4": "// as it moves through these steps:"
+    }
+  },
+  "bin/mem-cap.mjs": {
+    "source": "31f60237af11edec71efb2238fa390785c5e083d5afdfffd8cca5d68f2b591ce",
+    "output": "1cd376c58635baca6471ce52bd39353ec078b176dd932ac25a2c5dae8d038f3b",
+    "before": {
+      "2": "// Flow: Read the memory ceiling and apply the available platform limits to the child command.\n// Works with: ./mem-act.mjs.",
+      "23": "// Convert the configured memory ceiling into a numeric limit.",
+      "40": "// Check whether the required system utility is available.",
+      "45": "// Launch the command with the selected memory ceiling."
+    },
+    "replace": {
+      "9": "// How it caps, best first: a systemd scope with MemoryMax and no swap (the kernel's cgroup counts everything the job\n// and"
+    }
+  },
+  "bin/precheck.mjs": {
+    "source": "c462a368b0295fcb919b543b0cee6110f031b0ea16ffc9e54f1290bdb6ada41c",
+    "output": "628adebe5efddc3d0b8d9b45fd69730d49d5d9d0b2f666c6919323e52efb1149",
+    "before": {
+      "1": "// Flow: Select required suites, schedule available lanes and preserve the run record.\n// Works with: ./checkout-bytes.mjs, ./hybrid-sig.mjs, ./headless-environment.mjs.",
+      "53": "// Days to retain detailed execution logs.",
+      "54": "// Recent results to keep in the run ledger.",
+      "56": "// Project location used for local checks.",
+      "57": "// Directory containing the local run history.",
+      "61": "// Move a working directory between suite runs.",
+      "156": "// Determine whether prior results remain usable here.",
+      "182": "// Load the record of recent local passes.",
+      "204": "// Publish progress for the active precheck.",
+      "213": "// Persist the local record of suite results.",
+      "242": "// Get the tree identity for a revision.",
+      "246": "// Identify the machine running the precheck.",
+      "253": "// Classify the environment for reporting this run.",
+      "266": "// Parse suite selection and execution options.",
+      "298": "// Release the working copies used by parallel lanes.",
+      "303": "// Prepare isolated working copies for suite execution.",
+      "337": "// Stop active suites when the precheck is cancelled.",
+      "339": "// Extract recoverable results from an interrupted run.",
+      "342": "// Reuse eligible results from an interrupted precheck.",
+      "358": "// Run an individual suite and record its outcome.",
+      "392": "// Select checks required by recent missed failures.",
+      "402": "// Load the gate record of suite inputs.",
+      "417": "// Select the required checks and coordinate execution.",
+      "558": "    // Distribute the selected checks across available lanes.",
+      "629": "    // Take the next suite until the lane is idle."
+    },
+    "replace": {
+      "1": "// harness/bin/precheck.mjs - OUR OWN CHECKS BEFORE THE HOSTED CI, logged in the Harness Console (`npm run\n// harness:check`).",
+      "9": "// npm run harness:check -- --pr 12              name the pull request (else the console matches it by commit and\n// branch)",
+      "13": "// npm run harness:check -- --cloud-why \"...\"     in a cloud session: why the owner's machine cannot take this run (R-1)",
+      "14": "// npm run harness:check -- --lanes=2            how many suites run side by side (default 4 on 16+ threads, else 1;\n// P-41)",
+      "132": " * The suites to run, each with why. opts: { all, only, changedScripts, maps, reach, always, force }. A suite with no\n * map,",
+      "332": " * A STOPPED RUN KEEPS WHAT IT FINISHED (LESSONS.md P-46). A stop halts the suites running now (each ends as a stop,\n * neither",
+      "333": " * a pass nor a fail, T-12) instead of waiting for them, and the run writes partial-<ref>.json after each suite ends,\n * so a",
+      "526": "    // a line at once when it passes that by a quarter, naming the suite running; a heavy suite waits for a machine\n    // slot.",
+      "585": "      // A suite a stop cut short is neither a pass nor a fail (LESSONS.md T-12). One that finished first keeps its\n      // pass."
+    }
+  },
+  "bin/proven-gate.mjs": {
+    "source": "34b9b44ab9e476ea38cfeb8a01ae76ff4ed3e3f1fb20b60a7c0da51e01e8406a",
+    "output": "8f425c4b4e451e919612734c3fb0cea42e120005a675400ef3b2c10fb6f677bb",
+    "before": {
+      "1": "// Flow: Compare saved inputs with the current revision and record the resulting gate evidence.\n// Works with: ./config.mjs, ./suite-cost.mjs, ./red-first.mjs.",
+      "15": "// Artifact name for evidence from earlier checks.",
+      "16": "// Number of previous runs considered for reuse.",
+      "103": "// Make the requested GitHub API call for gate evidence.",
+      "132": "// Estimate execution cost for the selected suites.",
+      "192": "// Choose suites whose earlier evidence cannot be reused.",
+      "261": "// Save the gate evidence for subsequent runs.",
+      "330": "// Dispatch the requested gate operation from command arguments."
+    },
+    "replace": {
+      "55": "/** The forecast in words: the counts, any key file that makes the gate run everything, and the inputs that void\n * most. */",
+      "183": "/** The order the loop runs: the one `select` chose when it is exactly the config's suites, security first (rule\n * P-27). */",
+      "207": "    // this run's own record only from an earlier attempt: a re-run of a red job keeps the first attempt's passes\n    // (CI-135)",
+      "316": "/** The gate's recent records from the CI host (a token in GH_TOKEN, the repository in GITHUB_REPOSITORY), newest\n * first. */"
+    }
+  },
+  "bin/proven-suites.mjs": {
+    "source": "92cb3e0f53b4786c974f17d11fe290d96c4abb07a438a81e1c81fbc6034eb01a",
+    "output": "37d9fb73f30ff0cdbe02273b774ab5831b8edf17ddc3ed53968e81157384f7bd",
+    "before": {
+      "1": "// Flow: Fingerprint suite inputs and determine which earlier results remain valid.\n// Works with: ./config.mjs.",
+      "68": "// Extract the suite invocation from a workflow step.",
+      "78": "// Strip sparse checkout details before comparison.",
+      "215": "// Combine runtime and dependency identities for reuse decisions."
+    },
+    "replace": {
+      "74": "// files are on disk, not how a suite runs, so it leaves the workflow's value; each record carries the list it ran\n// under,",
+      "198": "/** The browser a check would start: CHROME_PATH when it is set (and nothing else then), else the first usual name on\n * PATH. */"
+    }
+  },
+  "bin/reactor.mjs": {
+    "source": "4228826eba67bd4b018059bc13ee22c8951ccc735d43c016773bd3642d9246bc",
+    "output": "53a79fe4c9f76a389b34eb57e8a3151f50cc8d15e8875692c74602d694db1f6e",
+    "before": {
+      "1": "// Flow: Validate decision tables and evaluate their conditions against the supplied facts.\n// Works with: the harness runner and its project configuration.",
+      "42": "// Supported kinds of decision rules.",
+      "43": "// Allowed ways to handle matching rows.",
+      "44": "// Required syntax of a table rule identifier.",
+      "45": "// Condition fields that the evaluator understands.",
+      "113": "// Describe unsupported or malformed rule conditions.",
+      "165": "// Evaluate a named table against the current facts.",
+      "219": "// Run a repository query in the selected directory.",
+      "255": "// Destination for decisions recorded in observation mode.",
+      "256": "// Decisions that prevent work from proceeding.",
+      "326": "// Evaluate the configured rules and report their decisions."
+    },
+    "replace": {
+      "9": "// node harness/bin/reactor.mjs next --tables <tables.json> [--base origin/main] [--fact name=value ...] [--json]\n// [--why]",
+      "11": "// node harness/bin/reactor.mjs init --tables <tables.json>     writes the seed (templates/reactor-seed.json) to\n// start from",
+      "17": "// their words, each with who set it and what it measures ({ id, says, by, measure }). The Reactor prints them at the\n// top",
+      "221": "/** Changed paths and their added lines since the merge base with `base`, the working tree and untracked files\n * included. */",
+      "264": " * PHASE 3, THE HARD STOPS: `enforce` lists the REFUSE rows a person has made hard stops (each by name, after the\n * shadow).",
+      "265": " * When one fires, the record says `stopped` and the answer's `stops` holds it with its text, and the caller fails\n * the step.",
+      "266": " * Fail-open on the engine itself: a run that was skipped (slow, a git fault) stops nothing. Returns { line, record,\n * stops }.",
+      "304": "/** The shadow's tally over `dir`: runs, skipped, and per row how often it would have held a change, and on how many\n * branches. */",
+      "338": "    // records always; fails its caller only on a row named in --enforce (a hard stop a person chose), never on its\n    // own fault"
+    }
+  },
+  "bin/red-first.mjs": {
+    "source": "e23af9d6fe735338f3a32da0da777c8260e560dde65a9ffccf7b57decf17e745",
+    "output": "f808376074e78451a8f7b38f3b5fef82b975a1bc32bde0cd47f780ae22ff0dd1",
+    "before": {
+      "1": "// Flow: Use recent failures to prioritize the order of suite execution.\n// Works with: the harness runner and its project configuration.",
+      "13": "// Age limit for prioritizing earlier failures."
+    },
+    "replace": {
+      "15": "/** Every red of the last RED_DAYS days: { suite: [iso, ...] }, newest first, from records (newest first) and their\n * suites. */"
+    }
+  },
+  "bin/rendered-operation.mjs": {
+    "source": "1c064aee5ca9ae14a9f80e1cfd3ffb709df5bbc5366229ca3a9016b7a68d70df",
+    "output": "761cb9f72c4f7a2bc553564515fed7bd6e635ec8569eb61a04b30ce9e3888176",
+    "before": {
+      "1": "// Flow: Keep frames flowing during an assertion and stop requests when it settles.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {}
+  },
+  "bin/scope-skip.mjs": {
+    "source": "27160f155e0bf360b330719402e96b2a2dd2b11a8756545d5bbbb3bd44e45add",
+    "output": "20917b907e10cf752d5b434163c16b965df843f4523c5c3277a8cd897496fb6f",
+    "before": {
+      "1": "// Flow: Match changed files to feature boundaries and decide which checks apply.\n// Works with: the harness runner and its project configuration."
+    },
+    "replace": {
+      "4": "// read a lot of shared code on the way, so a change anywhere in that shared code picks them although the feature did\n// not",
+      "13": "// notes, handoffs and lessons: a note launches nothing, so its NAME never counts (a handoff file named for a VR fix is",
+      "50": "  // tokenIn: the file endings the tokens are read in (code that can launch it); none listed reads every file. A\n  // document"
+    }
+  },
+  "bin/send-run.mjs": {
+    "source": "445d727b730dc076727b6fe898c5cb22bb6a42174ed1a202cc390a2ac4fc0606",
+    "output": "266cc9bc88ae8cc79717f538a3683539ee0185220a478a546c8dc8eb97fae83e",
+    "before": {
+      "1": "// Flow: Build the run event and send its result to the configured console.\n// Works with: ./config.mjs.",
+      "28": "// Number of trailing log lines attached to a result.",
+      "137": "// Report the outcome of sending the run.",
+      "144": "// Build the event describing a suite result."
+    },
+    "replace": {
+      "5": "// last lines a failed suite printed (the same run replaces \"running\"),",
+      "129": "/** The Flow log's force list from the console (LESSONS.md P-42): { ok, force: [{ s, until, why }] } or { ok: false\n * }. */",
+      "187": "      // A red always says something (LESSONS.md T-12): with no log lines kept, it says so and where the whole output\n      // is."
+    }
+  },
+  "bin/sim-fingerprint.mjs": {
+    "source": "bd930583a07ca2585b6e614147be22ccaa3ad6df5b8f84cd6dde2a85504e5f65",
+    "output": "a9c889720293c66d6deef9894d99e264f30d452dcc1ca7fd6e8d80d5d98e321a",
+    "before": {
+      "1": "// Flow: Control simulation inputs and compare recorded behavior across runs.\n// Works with: the harness runner and its project configuration.",
+      "48": "  // Reset the simulation generator to the supplied seed."
+    },
+    "replace": {
+      "44": " * window.__harnessSim = { reseed(n), advance(ms), now(), line(text), digest(), lines }. ?seed=N seeds it (default\n * 1). */",
+      "78": "/** A tape: { seed, moves: [{ at, m }] }. add(at, move) records one; a tape over maxChars keeps its newest moves and\n * says",
+      "114": "/** Judge runs against saved goldens. runs: [{ seed, digests: [d1, d2] }] (each seed run twice); goldens: { seed:\n * digest }."
+    }
+  },
+  "bin/suite-env.mjs": {
+    "source": "6ef3a9ce4af2d22cde730245378050360a1d75961106cdfc2223b61bd733f7a8",
+    "output": "d3426ee31f54e2683ccec3077fa7692e650a616653faaba31ca9ec0d5a4d2773",
+    "before": {
+      "1": "// Flow: Select environment variables for a suite and manage its child process.\n// Works with: the harness runner and its project configuration.",
+      "15": "// Variables available in a suite process.",
+      "24": "// Related groups of environment settings.",
+      "25": "// Pattern recognizing potentially sensitive variable names.",
+      "26": "// Certificate settings passed to child processes.",
+      "72": "// Wait for the launched process to finish.",
+      "76": "    // Complete the wait and release pending listeners."
+    },
+    "replace": {
+      "46": "  // ((.)org.chromium.Chromium.* or, from Google Chrome, (.)com.google.Chrome.*: its shared memory and its\n  // single-instance lock). Chrome makes those, not the suite;",
+      "92": "/** Remove a folder, retrying for up to `ms` while late writers finish. True when it is gone. Safe in an exit\n * handler. */",
+      "106": "// NOTHING OUTLIVES ITS LAUNCHER (rule T-32): the first import of this file starts the launcher watchdog\n// (browser-guard.mjs)."
+    }
+  },
+  "bin/trace-reads.cjs": {
+    "source": "0686187e9516294e5b97ff189e07487b9c5dd7834206710b9814b32599d32812",
+    "output": "568f1158ff964dfb8a17f782c952523488306cf903c21ef71715ca6a34f52caa",
+    "before": {
+      "1": "// Flow: Record files accessed by a running suite for later dependency comparisons.\n// Works with: the harness runner and its project configuration.",
+      "17": "// Destination for recorded file dependencies.",
+      "18": "// Root against which traced paths are resolved.",
+      "23": "// Begin collecting file reads for the selected suite.",
+      "31": "  // Tracer filename excluded from its own record."
+    },
+    "replace": {}
+  },
+  "bin/version.mjs": {
+    "source": "1041776899babb4b36046002e8a38e3537ecfe7c8d16c0c8e9c13d14b6459952",
+    "output": "357e88f489337cd0981baa5d8d6efa25a5016949be12fe034a4240444abe4952",
+    "before": {
+      "1": "// Flow: Parse release entries and calculate the digest of the kit contents.\n// Works with: the harness runner and its project configuration.",
+      "11": "// Release heading pattern for parsing version and date."
+    },
+    "replace": {}
+  }
+}

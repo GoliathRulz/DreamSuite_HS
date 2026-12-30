@@ -1,3 +1,5 @@
+// Flow: Select environment variables for a suite and manage its child process.
+// Works with: the harness runner and its project configuration.
 // harness/bin/suite-env.mjs - what a suite may see of this machine, and what it leaves behind.
 //
 // WHAT A SUITE SEES IS A NAMED LIST (LESSONS.md R-11). A suite runs the branch's code, so it never gets the harness's
@@ -12,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
+// Variables available in a suite process.
 export const SUITE_ENV = Object.freeze([
   'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'TERM', 'TZ', 'TMPDIR', 'TEMP', 'TMP', 'PWD', 'DISPLAY',
   'CI', 'NODE_ENV', 'NODE_OPTIONS', 'NODE_EXTRA_CA_CERTS', 'NODE_COMPILE_CACHE', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
@@ -21,8 +24,11 @@ export const SUITE_ENV = Object.freeze([
   'PROGRAMFILES(X86)', 'COMMONPROGRAMFILES', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'NUMBER_OF_PROCESSORS',
   'PROCESSOR_ARCHITECTURE', 'OS', 'CI_TRACE_FILE', 'CI_TRACE_ROOT',
 ]);
+// Related groups of environment settings.
 const FAMILY = /^(LC_[A-Z_]+|HARNESS_[A-Z0-9_]+|NPM_CONFIG_[A-Z0-9_]+)$/;
+// Pattern recognizing potentially sensitive variable names.
 export const SECRET_WORD = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE/;
+// Certificate settings passed to child processes.
 const CERT_NAMES = /^(SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS)$/;
 
 /** May a suite see the variable `name`? `extra`: the names harness.config.json lists in "suiteEnv". */
@@ -43,7 +49,8 @@ export function suiteEnv(env, extra) {
 /** What a suite left in its temp folder: { files, bytes, names } (up to five top-level names). */
 export function leftIn(dir) {
   // Regular files only, as the gate's `find -type f` counts, and none of Chrome's own scratch at the top
-  // ((.)org.chromium.Chromium.* or, from Google Chrome, (.)com.google.Chrome.*: its shared memory and its single-instance lock). Chrome makes those, not the suite;
+  // ((.)org.chromium.Chromium.* or, from Google Chrome, (.)com.google.Chrome.*: its shared memory and its
+  // single-instance lock). Chrome makes those, not the suite;
   // they are removed with the folder all the same (lesson CI-155).
   let files = 0, bytes = 0;
   const holding = new Set();
@@ -69,10 +76,12 @@ export function removeAll(dir) {
 // For the suites themselves (LESSONS.md T-32): a suite that kills its browser and removes the profile at once leaves
 // it behind, because the kill only sends a signal and the browser writes for a moment more. Stop, wait, then remove.
 const gone = (proc) => !proc || proc.exitCode !== null || proc.signalCode !== null;
+// Wait for the launched process to finish.
 function waitExit(proc, ms) {
   if (gone(proc)) return Promise.resolve(true);
   return new Promise((resolve) => {
     const t = setTimeout(() => { proc.off('exit', done); resolve(gone(proc)); }, ms);
+    // Complete the wait and release pending listeners.
     function done() { clearTimeout(t); resolve(true); }
     proc.once('exit', done);
   });
@@ -89,7 +98,8 @@ export async function stopProcess(proc, graceMs = 3000) {
 
 /** How long removeTree waits after a folder has gone, for a late writer to bring it back (rule T-32). */
 export const SETTLE_MS = 250;
-/** Remove a folder, retrying for up to `ms` while late writers finish. True when it is gone. Safe in an exit handler. */
+/** Remove a folder, retrying for up to `ms` while late writers finish. True when it is gone. Safe in an exit
+ * handler. */
 export function removeTree(dir, ms = 5000) {
   if (!dir) return true;
   const until = Date.now() + ms;
@@ -103,7 +113,8 @@ export function removeTree(dir, ms = 5000) {
   }
 }
 
-// NOTHING OUTLIVES ITS LAUNCHER (rule T-32): the first import of this file starts the launcher watchdog (browser-guard.mjs).
+// NOTHING OUTLIVES ITS LAUNCHER (rule T-32): the first import of this file starts the launcher watchdog
+// (browser-guard.mjs).
 export { ORPHAN_LOG, GUARD_SOURCE, guardLauncher } from './browser-guard.mjs';
 
 const made = new Set();

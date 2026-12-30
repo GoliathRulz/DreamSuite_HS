@@ -1,3 +1,5 @@
+// Flow: Record files accessed by a running suite for later dependency comparisons.
+// Works with: the harness runner and its project configuration.
 // harness/bin/trace-reads.cjs - WHAT A CHECK READS. The harness's pass reuse rests on this file (HARNESS.md, "Keep a
 // pass only when nothing it read has changed").
 //
@@ -14,12 +16,15 @@
 // td, tD) and only show which suite reads what another suite wrote.
 'use strict';
 
+// Destination for recorded file dependencies.
 const OUT = process.env.CI_TRACE_FILE;
+// Root against which traced paths are resolved.
 const ROOT = process.env.CI_TRACE_ROOT;
 // npm itself only starts the suite's shell; the node processes that shell starts trace themselves.
 const isNpm = /(^|[\\/])(npm|npx)(-cli\.js)?$/.test(process.argv[1] || '');
 if (OUT && ROOT && !isNpm) start();
 
+// Begin collecting file reads for the selected suite.
 function start() {
   const fs = require('fs');
   const path = require('path');
@@ -28,6 +33,7 @@ function start() {
   const cp = require('child_process');
   const crypto = require('crypto');
   const Module = require('module');
+  // Tracer filename excluded from its own record.
   const SELF = __filename;
   const root = path.resolve(ROOT);
   const temps = [...new Set([process.env.TMPDIR, process.env.RUNNER_TEMP, os.tmpdir()].filter(Boolean)

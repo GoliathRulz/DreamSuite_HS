@@ -1,3 +1,5 @@
+// Flow: Exercise memory behavior with controlled cases and report each assertion.
+// Works with: the harness self-test runner and isolated fixtures.
 // harness/selftest/memory.mjs - statistics at the full retained-history limit in a 256 MB heap.
 // A caller starts this file as a separate process with --max-old-space-size=256. It uses synthetic
 // records only, writes no files and makes no requests. An optional module path tests the host's

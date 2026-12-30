@@ -1,3 +1,5 @@
+// Flow: Read pull request grouping options and validate the configured limits.
+// Works with: the harness runner and its project configuration.
 // harness/bin/carrier-settings.mjs - the "carrier" settings of harness.config.json, checked (LESSONS.md P-43). Kept
 // apart from carrier.mjs so config.mjs can check them without loading the carrier tool (which reads config.mjs).
 export const BATCH_MAX = 5;

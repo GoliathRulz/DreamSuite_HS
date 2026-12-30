@@ -1,8 +1,12 @@
+// Flow: Exercise the headset checks against working and intentionally broken scenes.
+// Works with: ./run.mjs, ./checks.mjs, ./serve.mjs.
 // harness/vr/selftest.mjs - `node harness/vr/selftest.mjs`: PROVES THE VR CHECKS ON THIS MACHINE. A check that cannot
 // fail proves nothing, so the sample page (harness/vr/sample/) is played as it is, where every check must pass, and
 // then broken on purpose in 52 ways over nineteen runs (four on the stand-in Vision Pro), where each check must fail
-// (or, for a should check, warn) exactly when its own fault is in, and only then. One of those runs is behind a Play button its before step presses, and one
-// more short run leaves the press out, so Enter VR never shows. Also the small parts: the flash count, the file server's
+// (or, for a should check, warn) exactly when its own fault is in, and only then. One of those runs is behind a Play
+// button its before step presses, and one
+// more short run leaves the press out, so Enter VR never shows. Also the small parts: the flash count, the file
+// server's
 // fence, the settings, and that README.md's table is the check list.
 // It opens only 127.0.0.1. Exit 1 on any difference. VR_SELFTEST_SHOTS=<folder> keeps the pictures of the good run.
 import os from 'node:os';
@@ -14,7 +18,9 @@ import { CHECKS, pageConfig } from './checks.mjs';
 import { fileFor, serve } from './serve.mjs';
 import { findChrome, NO_CHROME, launch } from './chrome.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Sample project used to exercise each headset check.
 const SAMPLE = path.join(HERE, 'sample');
 // Each software-rendered Chrome has renderer, GPU and raster workers. One browser per CPU starves frame resumption.
 // Budget four available CPUs per browser, at most four browsers; even a small machine still runs every case.
@@ -54,18 +60,21 @@ console.log('\nThe small parts');
   check('it never opens an address off this machine', /never open another address/.test(refused), refused);
 }
 
-// The sample broken in nineteen runs: each fault names the checks it must make fail (and warn), and no check is the target of
+// The sample broken in nineteen runs: each fault names the checks it must make fail (and warn), and no check is the
+// target of
 // two faults in one run, so each failure has one cause. The strobe runs apart from the heavy frames: a page slowed to a
 // few frames a second shows fewer flashes than it draws, as a headset dropping frames would.
 const RUNS = [
-  // (with dark signs fixed in the room, each with a bright mark: comparing light as the screen codes it, they move as the
+  // (with dark signs fixed in the room, each with a bright mark: comparing light as the screen codes it, they move
+  // as the
   // head turns; compared in linear light, their dark cells landing on the dark sky once read as fixed to the face)
   { name: 'kept', faults: [], signs: true, fails: [], warns: [] },
   { name: 'hidden button', faults: ['never-show'], fails: ['offers-vr', 'see-through'], warns: [] },
   { name: 'entry', faults: ['require-depth', 'show-without-xr', 'uncaught-decline'], fails: ['features', 'no-webxr', 'declined'], warns: [] },
   { name: 'getting in and out', faults: ['show-without-headset', 'auto-start', 'slow-start', 'one-eye', 'draw-outside', 'wrong-rate', 'leave-stuck', 'ar-anyway'],
     fails: ['no-headset', 'press-only', 'first-frame', 'both-eyes', 'in-frame', 'frame-rate', 'leave', 'ar-gating'], warns: [] },
-  // (and behind a Play press that its before step makes, and quiet, its sound only effects so nothing is heard on entering:
+  // (and behind a Play press that its before step makes, and quiet, its sound only effects so nothing is heard on
+  // entering:
   // so sound-starts passes said to expect none, and the controls show only after the press)
   { name: 'comfort', faults: ['heavy', 'frozen-view', 'one-eye-thing'], play: true, quiet: true, before: [{ press: '#play' }], expect: { sound: false },
     fails: ['frame-time', 'head-tracking'], warns: ['head-locked', 'snap-turn', 'eyes-agree'] },
@@ -77,7 +86,8 @@ const RUNS = [
   { name: 'no grip on a Quest 3', faults: ['no-grip'], fails: [], warns: ['grip'], only: ['grip'] },
   { name: 'focus leaks sound and passthrough', faults: ['no-hands', 'no-snap', 'not-focus-aware', 'leak', 'loud-hidden', 'loud-after', 'deaf-listener', 'opaque-ar', 'strobe'],
     fails: ['hands', 'focus', 'gl-leaks', 'hidden-quiet', 'exit-quiet', 'see-through', 'flashes'], warns: ['snap-turn', 'spatial'] },
-  // behind a Play press with no before step to press it, Enter VR never shows (so the comfort run's press is what let it
+  // behind a Play press with no before step to press it, Enter VR never shows (so the comfort run's press is what
+  // let it
   // show): one check is all this needs
   // on the stand-in Vision Pro: the sample as it is, then two pages made only for controllers (presses read from a
   // gamepad, or a gamepad taken for granted), which the Quest 3 run after them passes and the Vision Pro catches; and
@@ -135,7 +145,8 @@ if (!findChrome()) {
     await b.close();
     check('a Chrome call that never answers fails by its deadline, naming the call and what it ran (' + s + ' s)', /Runtime\.evaluate of "[^"]+": no answer from Chrome in 16 s/.test(said) && s < 40, said || 'it answered');
   }
-  // A FRAME WAITS FOR THE LAST ONE TO BE DRAWN (CI-380): after quiet seconds in the headset, keeping a picture answers at
+  // A FRAME WAITS FOR THE LAST ONE TO BE DRAWN (CI-380): after quiet seconds in the headset, keeping a picture
+  // answers at
   // once, because no queue of undrawn frames built up behind it (it took 14 s, and 37.6 s, before)
   {
     const srv = await serve(path.join(HERE, 'sample'));

@@ -1,0 +1,212 @@
+{
+  "admin/public/admin.js": {
+    "source": "7c947eb6a220e779fcb0841c84b2e19c72bf62eb9c29502f2d4cde98f3ce7248",
+    "output": "63570eb427263c041f0b15e6fb94fb7f76f9e98f8f11a295bce4de79567f0cf4",
+    "before": {
+      "1": "// Flow: Fetch the signed-in dashboard and display available tools and agents.\n// Works with: the administrative dashboard and project state.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "13": "  // Display feedback for the current operation.",
+      "14": "  // Format a timestamp for local display.",
+      "15": "  // Readable explanations for rejected requests.",
+      "17": "  // Submit the request and read the server response.",
+      "23": "  // Render the available administrative dashboard tiles.",
+      "38": "  // Show the registered agents and their current state.",
+      "63": "  // Fetch dashboard data and refresh the panels."
+    },
+    "replace": {}
+  },
+  "admin/public/channels.js": {
+    "source": "18755e59547b1d49773eb0ba644401baaf53c286c931b745a1ecf41922768f3e",
+    "output": "23c47545b6b6b3f50a36082b528631f30888a258ced99fbe25af75bca5aa5538",
+    "before": {
+      "1": "// Flow: Display channel agreements and submit confirmed updates to the board.\n// Works with: the administrative dashboard and project state.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "13": "  // Display feedback for the current operation.",
+      "14": "  // Fetch the requested data for this view.",
+      "15": "  // Format a timestamp for local display.",
+      "57": "  // Submit the request and read the server response.",
+      "61": "  // Read the confirmation code for this action.",
+      "62": "  // Determine whether this action requires confirmation.",
+      "63": "  // Refresh the channel after a completed request.",
+      "67": "  // Submit an action for the selected channel.",
+      "69": "  // Build a card for one conversation.",
+      "113": "  // Fetch the current channels and redraw the list."
+    },
+    "replace": {}
+  },
+  "admin/public/devices.js": {
+    "source": "12f7853e85b16836cce87ab46b5a7e23e9ec82fb0e1545ab65ff1bf4e965ccad",
+    "output": "6b68ca042eca45b891cbe36d3f290c52a1cb46e65c0e35e93abe29b7b37b93f4",
+    "before": {
+      "1": "// Flow: Select a device profile and display its screenshots and measured issues.\n// Works with: the administrative dashboard and project state.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "8": "  // Display feedback for the current operation.",
+      "9": "  // Fetch the requested data for this view.",
+      "10": "  // Format a timestamp for local display.",
+      "11": "  // Add a labelled choice to the selector.",
+      "12": "  // Show the selected device screenshot and caption.",
+      "20": "  // Render the measurements for the selected device."
+    },
+    "replace": {}
+  },
+  "admin/public/logicmap.js": {
+    "source": "4cea3dce7cddb442fca397c313c136d435dfcbc3798f76067f442e14a358bf0e",
+    "output": "2a892e3f4f6d69b36c999d5cfb760a063243aa76c627b42d60f640dfb600c0f8",
+    "before": {
+      "1": "// Flow: Map recorded suites to nodes and show details for the selected node.\n// Works with: the administrative dashboard and project state.",
+      "10": "  // Namespace for drawing scalable chart elements.",
+      "11": "  // Row count for paging through the map.",
+      "18": "  // Create an HTML element with the supplied content.",
+      "19": "  // Create a namespaced element for the chart.",
+      "20": "  // Display feedback for the current operation.",
+      "21": "  // Fetch the requested data for this view.",
+      "22": "  // Format a timestamp for local display.",
+      "23": "  // Choose the visual state of a map entry.",
+      "61": "  // Filter map entries using the current controls.",
+      "74": "  // Lay out the visible nodes and their connections.",
+      "100": "  // Select a node and refresh its details.",
+      "102": "  // Display the selected node and its relationships.",
+      "119": "  // Populate the paged list of map entries.",
+      "139": "  // Refresh the map summary above the graph.",
+      "154": "  // Attach map actions to the page controls.",
+      "162": "  // Load the latest graph and refresh the view."
+    },
+    "replace": {}
+  },
+  "admin/public/people.js": {
+    "source": "979f146d07505975e5a45d07c40149b37bd369067777e9560508bf75f15fc49d",
+    "output": "78d4d73ad396254d74ef93000a4ee09a3ebff88dd1b2f614f4bcca509d18aa47",
+    "before": {
+      "1": "// Flow: Load account and invitation data and submit authorized staff actions.\n// Works with: the administrative dashboard and project state.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "8": "  // Append the supplied elements to their parent.",
+      "9": "  // Display feedback for the current operation.",
+      "10": "  // Format a timestamp for local display.",
+      "11": "  // Fetch the requested data for this view.",
+      "12": "  // Submit the request and read the server response.",
+      "17": "  // Translate a rejection into a readable explanation.",
+      "18": "  // Read the confirmation code for this action.",
+      "19": "  // Create an input for an account field.",
+      "20": "  // Create a choice of permitted account values.",
+      "21": "  // Display the issued secret above the current form.",
+      "26": "  // Render accounts and their permitted management actions.",
+      "42": "      // Build the button for an account management operation.",
+      "66": "  // Show invitation codes and their remaining uses.",
+      "103": "  // Render the outstanding requests for staff review.",
+      "122": "  // Build a row for an individual request.",
+      "160": "  // Service routes for each staff management view.",
+      "161": "  // Renderers for account and invitation records.",
+      "162": "  // Refresh the account and invitation lists."
+    },
+    "replace": {
+      "65": "  // ---- Invite codes\n  // ---------------------------------------------------------------------------------------------------",
+      "100": "  // ---- The four inboxes\n  // -----------------------------------------------------------------------------------------------"
+    }
+  },
+  "admin/public/playtest.js": {
+    "source": "52d1cb48441d7ea31fe64f0a41003f53e74297fe571166d1db8a47fdddfb6a5b",
+    "output": "c53a4d63dd0da01f5a38c63f694e041b3f04d0b3e68c220f76e1fdfb7dafa941",
+    "before": {
+      "1": "// Flow: Select a recorded game session and chart its measurements.\n// Works with: the administrative dashboard and project state.",
+      "8": "  // Namespace for drawing scalable chart elements.",
+      "9": "  // Rows displayed per page of recorded runs.",
+      "10": "  // Create an HTML element with the supplied content.",
+      "11": "  // Create a namespaced element for the chart.",
+      "12": "  // Display feedback for the current operation.",
+      "13": "  // Fetch the requested data for this view.",
+      "14": "  // Format a timestamp for local display.",
+      "15": "  // Add a labelled choice to the selector.",
+      "19": "  // Prepare the rows shown for this selection.",
+      "23": "  // Render the list of recorded playtest sessions.",
+      "62": "  // Display the measurements from one recorded run.",
+      "88": "  // Select a recorded run for closer inspection.",
+      "97": "  // Load game and run data into the viewer."
+    },
+    "replace": {}
+  },
+  "admin/public/report-errors.js": {
+    "source": "796f0b4af9aeeb1008149a64579eda329203fb48fbc9f74340b5684908cccae5",
+    "output": "fbf10933e9819c53f4ff792657d86474bc0bd2ad14697446265d03c0c51ed0c4",
+    "before": {
+      "1": "// Flow: Collect browser exceptions and submit their details to the reporting endpoint.\n// Works with: the administrative dashboard and project state.",
+      "39": "  // Send a browser fault to the error collector."
+    },
+    "replace": {}
+  },
+  "admin/public/send-form.js": {
+    "source": "ff323c6125073d18275963aeb3cb548454506f3d35044d5a87614f32033307bb",
+    "output": "5423fc4793d5de622c35042d198a7f265b14c10841a31a162b5a9a6d101b329e",
+    "before": {
+      "1": "// Flow: Validate form submission and display the inbox response on the page.\n// Works with: the administrative dashboard and project state.",
+      "21": "  // Submit the request and read the server response.",
+      "26": "  // Connect the form controls to their submission handler.",
+      "30": "    // Display the result beside the submitted form."
+    },
+    "replace": {}
+  },
+  "admin/public/staff.js": {
+    "source": "34f25dbe1fdb8eb346fa500139908e69ff08bd6b5085e2c491ae99a8f840834a",
+    "output": "7cb554f5f4d38a0b000ef5f886675f675ecc6dd63584943d007db306df9f9cb0",
+    "before": {
+      "1": "// Flow: Collect enrollment or login details and display the next authentication step.\n// Works with: the administrative dashboard and project state.",
+      "6": "  // Create an HTML element with the supplied content.",
+      "7": "  // Append the supplied elements to their parent.",
+      "8": "  // Display feedback for the current operation.",
+      "9": "  // Submit the request and read the server response.",
+      "13": "  // Create a labelled field for staff credentials.",
+      "19": "  // Translate a rejection into a readable explanation.",
+      "23": "  // Register a staff account using an invitation.",
+      "52": "  // Submit credentials and handle the required sign-in steps."
+    },
+    "replace": {}
+  },
+  "admin/public/team.js": {
+    "source": "d245834dc75c8c7732e3e625351b62af69c906494e510a2f940f397c67691476",
+    "output": "403667d76b3d53ac175968ee33d51d3a4de0977dd150a8b0859997ab61c384dd",
+    "before": {
+      "1": "// Flow: List team requests and submit replies with their supporting evidence.\n// Works with: the administrative dashboard and project state.",
+      "7": "  // Create an HTML element with the supplied content.",
+      "13": "  // Display feedback for the current operation.",
+      "14": "  // Labels for the states of a team request.",
+      "15": "  // Human-readable labels for board participants.",
+      "16": "  // Readable explanations for rejected requests.",
+      "18": "  // Submit the request and read the server response.",
+      "22": "  // Read the confirmation code for this action.",
+      "23": "  // Update the board after a completed operation.",
+      "29": "  // Submit a response to a board item.",
+      "34": "  // Format the supporting evidence for a request.",
+      "47": "  // Build a card for a team decision.",
+      "112": "  // Fetch the latest board items and refresh the page."
+    },
+    "replace": {}
+  },
+  "admin/public/tiles.js": {
+    "source": "43c89e85dcdbc659aae248da4b8e3313204aa7383ea7c77fc4c7c3c70454f78e",
+    "output": "cd2c72b0b984c4135dec748e382c9bd32acb266f7b9a38c4aa6253b268307a16",
+    "before": {
+      "1": "// Flow: Choose the appropriate dashboard view and render the latest service data.\n// Works with: the administrative dashboard and project state.",
+      "6": "  // Create an HTML element with the supplied content.",
+      "12": "  // Append the supplied elements to their parent.",
+      "13": "  // Display feedback for the current operation.",
+      "14": "  // Format a timestamp for local display.",
+      "15": "  // Format a ratio for percentage display.",
+      "16": "  // Format a byte count using readable units.",
+      "17": "  // Fetch the requested data for this view.",
+      "18": "  // Submit the request and read the server response.",
+      "22": "  // Show a status indicator with its label.",
+      "29": "  // Summarize the latest security checks for staff.",
+      "85": "  // Present service health and recent interruptions.",
+      "122": "  // Summarize groups of reported application errors.",
+      "154": "  // Display the installed harness version and status.",
+      "171": "  // Show the current model and role settings.",
+      "220": "  // Present the status of the design studio.",
+      "226": "    // Build a selector for the available choices.",
+      "260": "  // Dashboard renderers indexed by tile identifier.",
+      "261": "  // Choose the renderer for this tile.",
+      "262": "  // Fetch tile data and refresh the dashboard."
+    },
+    "replace": {
+      "1": "// The Security, Server health, Page errors, Kit and AI roles pages: one script, the page's body names its tile.\n// Every value from"
+    }
+  }
+}

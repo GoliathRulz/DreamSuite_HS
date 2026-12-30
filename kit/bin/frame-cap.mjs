@@ -1,3 +1,5 @@
+// Flow: Read the desired frame rate and limit the cadence of browser callbacks.
+// Works with: the harness runner and its project configuration.
 // A frame-rate cap for a browser check (rule P-26). Chrome has no switch for it (--limit-fps and --max-fps were
 // tried: 60 frames a second either way), and a page drawing 3D in software at the screen's full rate keeps several
 // threads busy, so checks run beside each other starve the machine. This wraps the page's
@@ -10,8 +12,10 @@
 //
 // SUITE_FPS sets the rate for every check that uses it (0 turns the cap off); a check may pass its own.
 
+// Fallback frame rate for browser checks.
 export const DEFAULT_FPS = 15;
 
+// Resolve the requested frame rate or its fallback.
 export function fpsFrom(env = process.env, fallback = DEFAULT_FPS) {
   const v = env.SUITE_FPS;
   if (v === undefined || v === '') return fallback;

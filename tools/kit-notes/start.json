@@ -1,0 +1,29 @@
+{
+  "start.mjs": {
+    "source": "7febaaff3abc2170983f4ec79d0a472ca48c9056a10291916587add26545fb34",
+    "output": "9d9193a78c5e6d2a07ee6aab67a3ede49a49a836e3a6660988e1fb46a07effa1",
+    "before": {
+      "1": "// Flow: Start the local setup service and open the project configuration page.\n// Works with: ./install.mjs, ./bin/version.mjs, ./admin/tiles.mjs.",
+      "29": "// Directory containing the setup service and installer.",
+      "30": "// Location of setup page assets.",
+      "31": "// Time before an unused setup session expires.",
+      "32": "// Limit on failed attempts to access setup.",
+      "33": "// Runner choices offered during initial configuration.",
+      "34": "// Content policy for the local setup interface.",
+      "35": "// Resources the local setup server may return.",
+      "51": "// Choose the network interface for setup.",
+      "147": "// Create the local project setup service.",
+      "159": "  // Set response headers for the setup interface.",
+      "160": "  // Send the requested status and structured response.",
+      "161": "  // Read the submitted setup form payload.",
+      "171": "  // Verify that the request originated from the setup page.",
+      "178": "  // Route requests to the appropriate setup operation.",
+      "318": "// Launch the local setup page in a browser."
+    },
+    "replace": {
+      "10": "// 9 device review (a project with pages gets the device size walk as its check:devices suite), 10 the proof (the\n// kit's selftest), then a one-page report in harness/SETUP-REPORT.md. Stop at any step and run this",
+      "16": "// change is a POST of JSON with the page's own header from its own origin; it never asks for, shows or keeps a\n// password,",
+      "17": "// a key or a token (the owner is made on the Admin, keys go in your CI host's settings); it stops itself after two\n// hours."
+    }
+  }
+}

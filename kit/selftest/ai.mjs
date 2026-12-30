@@ -1,3 +1,5 @@
+// Flow: Exercise ai behavior with controlled cases and report each assertion.
+// Works with: ../console/auth.mjs, ../ai/roles.mjs, ../admin/server.mjs.
 // harness/selftest/ai.mjs - the AI roles: the file's locks, the Claude and Gemini adapters against stand-in answers (no
 // real provider is called, no key is needed), the usage log and the Admin's AI roles tile. Called by run.mjs.
 import fs from 'node:fs';
@@ -7,8 +9,11 @@ import * as A from '../console/auth.mjs';
 import { cleanRoles, readRoles, providerFor, rolesView, ask, usageView, scrub } from '../ai/roles.mjs';
 import { createAdmin } from '../admin/server.mjs';
 
+// Synthetic provider credential for redaction checks.
 const KEY = 'sk-test-' + 'k'.repeat(40);
+// Synthetic credential for the generation adapter.
 const GKEY = 'AIza' + 'g'.repeat(35);
+// Valid role mapping used by configuration checks.
 const GOOD = { v: 1, all: 'claude', roles: { art: 'gemini' }, providers: { claude: { model: 'model-c', keyEnv: 'ANTHROPIC_API_KEY' }, gemini: { model: 'model-g', keyEnv: 'GEMINI_API_KEY' } } };
 
 /** A stand-in fetch: records each request and answers with the next reply. */
@@ -24,6 +29,7 @@ function fakeFetch(replies) {
   return f;
 }
 
+// Exercise ai behavior against controlled fixture data.
 export async function aiSelftest(check, temp) {
   console.log('\nThe AI roles');
   let c = cleanRoles({ providers: { claude: { model: 'm', keyEnv: 'K_EY', apiKey: KEY } } });
@@ -68,6 +74,7 @@ export async function aiSelftest(check, temp) {
   const s2 = await ask(c.config, 'art', { prompt: 'x' }, { env, fetch: f, now });
   check('  a safety stop and a blocked prompt are both refusals', s1.reason === 'refused' && s2.reason === 'refused');
 
+  // Synthetic credential for the chat adapter.
   const OKEY = 'sk-proj-' + 'o'.repeat(40);
   const oc = cleanRoles({ all: 'openai', providers: { openai: { model: 'model-o' } } }).config;
   f = fakeFetch([{ status: 200, json: { choices: [{ message: { role: 'assistant', content: 'All good.', refusal: null }, finish_reason: 'stop' }], usage: { prompt_tokens: 9, completion_tokens: 2 } } }, { status: 200, json: { choices: [{ message: { content: null, refusal: 'I cannot help with that.' }, finish_reason: 'stop' }] } }]);

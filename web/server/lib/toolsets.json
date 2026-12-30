@@ -1,9 +1,9 @@
 [
   {
     "id": "ArduinoSA.CLI",
-    "version": "1.6.0",
-    "sha": "fe89bcfbbfe30a9f179cb6fd0fb4a9ebd2fb6d1f57348d8f7c37e8c16c6118b6",
-    "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.msi",
+    "version": "1.6.1",
+    "sha": "5da931de88c62b9bc2c37c47656534ea901c21feb9d1f84122472814006cfeb8",
+    "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.1/arduino-cli_1.6.1_Windows_64bit.msi",
     "name": "Arduino CLI (C/C++)",
     "license": "GPL-3.0",
     "client": false
@@ -46,27 +46,27 @@
   },
   {
     "id": "OpenAI.Codex",
-    "version": "0.177.4",
-    "sha": "f981b85130babc82ad8618d4c132639e082574ce2efbe4ce4b941f44e4628f3b",
-    "url": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-pc-windows-msvc.exe.zip",
+    "version": "0.180.0",
+    "sha": "d2255d6a79415c27b146af88255f6ea66844340f9d225bc1dda47be851fcf271",
+    "url": "https://github.com/openai/codex/releases/download/rust-v0.180.0/codex-x86_64-pc-windows-msvc.exe.zip",
     "name": "Codex CLI",
     "license": "Apache-2.0",
     "client": true
   },
   {
     "id": "Anthropic.ClaudeCode",
-    "version": "2.1.351",
-    "sha": "75202132ee12f652d018d711092243bbfce75c36b450b3d705ade897f6196f5a",
-    "url": "https://downloads.claude.ai/claude-code-releases/2.1.351/win32-x64/claude.exe",
+    "version": "2.1.356",
+    "sha": "3b0d13887fd48acda609da307745b241e334b613016ac55eb976f87202e48bd5",
+    "url": "https://downloads.claude.ai/claude-code-releases/2.1.356/win32-x64/claude.exe",
     "name": "Claude Code",
     "license": "Anthropic terms",
     "client": true
   },
   {
     "id": "Google.AntigravityCLI",
-    "version": "1.5.32",
-    "sha": "bf14c83056131bbb96e0c33ce2596483664cfe94cd3702744f1644f41280902a",
-    "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-x64/cli_windows_x64.exe",
+    "version": "1.6.4",
+    "sha": "a96005a611213c9136a0d54c3b842076c2ee93ee7fd40455e24bd84da1203018",
+    "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/windows-x64/cli_windows_x64.exe",
     "name": "Antigravity CLI",
     "license": "Google terms",
     "client": true

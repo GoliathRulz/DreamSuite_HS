@@ -1,3 +1,5 @@
+// Flow: Select compatible pinned assets and verify downloads before installation.
+// Works with: the offline speech engine and pinned package manifest.
 // harness/speech/fetch.mjs - installs and checks the speech engine that pins.json names. Only those addresses (GitHub
 // release files and the npm registry, HTTPS only, redirects only to the same hosts), each refused past its pinned size
 // or on a SHA-256 mismatch before it is opened; only the files pinned for this platform are kept (no package install
@@ -13,19 +15,25 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Manifest of approved speech engine packages.
 export const PINS = JSON.parse(fs.readFileSync(path.join(HERE, 'pins.json'), 'utf8'));
+// Download hosts permitted for pinned speech assets.
 export const HOSTS = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'registry.npmjs.org'];
 
+// Identify the host platform for binary selection.
 export function platform() {
   const p = `${process.platform}-${process.arch}`;
   return PINS.files[p] ? p : null;
 }
+// Select the required packages for this platform.
 export function wanted() {
   const p = platform();
   if (!p) throw new Error(`the speech engine is not pinned for ${process.platform}-${process.arch} yet (pinned: ${Object.keys(PINS.files).join(', ')})`);
   return PINS.files[p];
 }
+// Locate the installation directory for speech resources.
 export function root() {
   if (process.env.SPEECH_DIR) return path.resolve(process.env.SPEECH_DIR);
   const base = process.platform === 'win32' ? (process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')) : path.join(os.homedir(), '.cache');
@@ -36,6 +44,7 @@ export const downloadSize = () => PINS.sources.reduce((n, s) => n + s.size, 0);
 
 const sha256File = (f) => { const h = createHash('sha256'); const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(1 << 20); let n; while ((n = fs.readSync(fd, b, 0, b.length, null)) > 0) h.update(b.subarray(0, n)); fs.closeSync(fd); return h.digest('hex'); };
 
+// Validate relative paths before extracting package contents.
 function safeRel(rel) {
   if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).some((p) => p === '' || p === '.' || p === '..')) throw new Error(`unsafe place in the speech pins: ${rel}`);
   return rel;
@@ -112,6 +121,7 @@ export async function eachTarFile(file, want, take) {
   }
 }
 
+// Fetch the requested file from an approved host.
 async function download(src, to, tick) {
   const u = new URL(src.url);
   if (u.protocol !== 'https:' || !HOSTS.includes(u.hostname)) throw new Error(`not a pinned speech host: ${src.url}`);
@@ -141,6 +151,7 @@ async function download(src, to, tick) {
   if (got !== src.size || h.digest('hex') !== src.sha256) throw new Error(`${src.id} does not match its pinned hash`);
 }
 
+// Create an output file without overwriting existing data.
 function writeNew(file, bytes) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, bytes, { flag: 'wx' }); }
 
 /** Puts one checked source's pinned files into `dir`. */

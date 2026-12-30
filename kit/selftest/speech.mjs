@@ -1,3 +1,5 @@
+// Flow: Exercise speech behavior with controlled cases and report each assertion.
+// Works with: ../speech/fetch.mjs, ../speech/engine.mjs.
 // harness/selftest/speech.mjs - the optional speech part (harness/speech/): its pins are whole and safe, its readers
 // take only what they should, and its text steps match kokoro-onnx's. No download, no model: the words-to-sounds
 // step is a stand-in here (the real engine is checked by `npm run harness:speech -- install`, `check` and `say`).
@@ -9,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { PINS, HOSTS, npzEntry, eachTarFile, verify } from '../speech/fetch.mjs';
 import { phonemes, batches, trim, wav, npy } from '../speech/engine.mjs';
 
+// Build a temporary tar archive for extraction checks.
 function tarOf(files) {
   const parts = [];
   for (const [name, body] of Object.entries(files)) {
@@ -23,6 +26,7 @@ function tarOf(files) {
   return zlib.gzipSync(Buffer.concat(parts));
 }
 
+// Build a temporary zip archive for extraction checks.
 function zipOf(name, data) {
   const n = Buffer.from(name);
   const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
@@ -35,6 +39,7 @@ function zipOf(name, data) {
   return Buffer.concat([local, n, data, cd, n, end]);
 }
 
+// Exercise speech behavior against controlled fixture data.
 export async function speechSelftest(check) {
   const okSources = PINS.sources.every((s) => { const u = new URL(s.url); return u.protocol === 'https:' && HOSTS.includes(u.hostname) && /^[0-9a-f]{64}$/.test(s.sha256) && s.size > 0; });
   check('speech: every pinned download is HTTPS on a pinned host, with a size and a SHA-256', okSources);

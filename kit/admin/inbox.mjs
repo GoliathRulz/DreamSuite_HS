@@ -1,9 +1,11 @@
+// Flow: Validate public submissions and organize them for staff follow-up.
+// Works with: ../console/auth.mjs, ./store.mjs.
 // harness/admin/inbox.mjs - THE FOUR INBOX TILES: Access requests, Contact, Help desk and Feedback. Each takes what
 // people send from your site, and each is worked by your staff here.
 //
 //   POST /api/public/<kind>             anyone, from a site in admin.tiles.json "site.formsFrom" (or "site.url") only
 //                                       kind: access | contact | helpdesk | feedback; the fields are in KINDS below
-//                                       -> 201 { ok, id } (helpdesk also { token }) | 400 { field } | 403 | 413 | 429 | 503
+// -> 201 { ok, id } (helpdesk also { token }) | 400 { field } | 403 | 413 | 429 | 503
 //   POST /api/public/helpdesk/view      { id, token } -> the ticket's state and the replies, for the person who sent it
 //   POST /api/public/helpdesk/reply     { id, token, message } -> the person answers back
 //   GET  /api/admin/inbox/<kind>        (<kind>:read)   the items, newest first, and the count by state
@@ -225,7 +227,8 @@ export function createInbox(opts) {
     });
     return Object.assign({ ok: true, item: view('access', x) }, code ? { code } : {});
   }
-  /** Wipes what names the person (S-16): the fields, the replies, the screenshot. The item's id, state and dates stay. */
+  /** Wipes what names the person (S-16): the fields, the replies, the screenshot. The item's id, state and dates
+   * stay. */
   async function forget(kind, id, by) {
     const x = find(kind, id);
     if (!x) return { ok: false, reason: 'not-found' };

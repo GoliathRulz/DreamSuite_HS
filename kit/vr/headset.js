@@ -1,3 +1,5 @@
+// Flow: Simulate headset poses and input while recording frame and audio activity.
+// Works with: the headset simulator and configured scene checks.
 // harness/vr/headset.js - A STAND-IN META QUEST 3 OR APPLE VISION PRO, for a browser that has no headset.
 //
 // The runner (harness/vr/run.mjs) puts this file into every page before the page's own scripts, with its settings in
@@ -8,20 +10,20 @@
 // pieces are wired right, never how the lenses look, how fast the headset's own chip is, or what the cameras see.
 //
 // WHERE ITS FACTS COME FROM (harness/vr/README.md lists them with their sources):
-//   Meta's compare page: 2064 x 2208 a side, 96 degrees tall, Touch Plus controllers, hand tracking, colour passthrough.
+// Meta's compare page: 2064 x 2208 a side, 96 degrees tall, Touch Plus controllers, hand tracking, colour passthrough.
 //   Meta's own WebXR emulator (IWER, MIT licence; read, never copied): the modes, the features, the frame rates
-//   72, 80, 90 and 120 with 90 the usual one, the blend mode of each mode, the controllers' and hands' profile names and
+// 72, 80, 90 and 120 with 90 the usual one, the blend mode of each mode, the controllers' and hands' profile names and
 //   button layout, the user agent, and that hands report a pinch on button 0.
 //   The WebXR spec (and MDN's notes on it): an immersive session only from a person's press, one at a time, and
 //   required features the device lacks refuse the session.
 //   The Vision Pro: WebKit's posts "Introducing Natural Input for WebXR in Apple Vision Pro" (2024) and "News from
 //   WWDC24" (Safari on visionOS 2 supports immersive-vr sessions): no controllers by default; inputSources is empty
-//   until a pinch, which adds a 'transient-pointer' input (its ray from between the eyes along the gaze, its grip at the
+// until a pinch, which adds a 'transient-pointer' input (its ray from between the eyes along the gaze, its grip at the
 //   pinching fingers) for the length of the pinch: inputsourceschange, selectstart, then select, selectend and
 //   inputsourceschange again; with hand-tracking granted, two 'tracked-pointer' hands come first, for their pose only,
 //   firing no events. Apple's spec page: 23 million pixels, 90 to 120 Hz. WHAT THE STAND-IN CHOOSES where those say
 //   nothing (the kit's reading, said as such): no passthrough session (immersive-ar), no gamepad on any input, the
-//   frame rates not exposed (frameRate 90), the features viewer, local, local-floor and hand-tracking, about 3660 x 3200
+// frame rates not exposed (frameRate 90), the features viewer, local, local-floor and hand-tracking, about 3660 x 3200
 //   a side (23 million over two), 100 degrees tall, and Safari's desktop user agent.
 // WHAT IT DOES NOT GIVE: WebXR Layers (XRWebGLBinding is taken away, as Meta's emulator does, so three.js and the like
 // draw through XRWebGLLayer), depth sensing and mesh detection (a Quest 3 has both; a page that requires them is
@@ -189,7 +191,8 @@
     requestViewportScale() {}
   }
 
-  // ---- spaces: each knows where it is in the room (world = the floor where the session started, y up, -z ahead) ------
+  // ---- spaces: each knows where it is in the room (world = the floor where the session started, y up, -z ahead)
+  // ------
   class XRSpace extends EventTarget { constructor(t, world) { illegal(t); super(); this._world = world; } }
   class XRReferenceSpace extends XRSpace {
     constructor(t, type, world) { super(t, world); this._type = type; }
@@ -253,6 +256,7 @@
     getPose(base) { return new XRPose(TOKEN, M.mul(M.inv(base._world()), this._world)); }
     createAnchor() { return this._frame._anchor(this._world); }
   }
+  // Determine which objects intersect the current input ray.
   function hits(space, ray) {
     const m = space._world();
     const o = M.apply(m, [ray.origin.x, ray.origin.y, ray.origin.z, 1]);
@@ -273,7 +277,8 @@
   // ---- the person: head and hands -------------------------------------------------------------------------------
   const body = { head: { p: [0, DEV.height, 0], q: [0, 0, 0, 1] } };
   const headWorld = () => M.compose(body.head.p, body.head.q);
-  // hands sit where hands rest when you hold controllers out in front: 20 cm either side, 35 cm ahead, 40 cm below the eyes
+  // hands sit where hands rest when you hold controllers out in front: 20 cm either side, 35 cm ahead, 40 cm below
+  // the eyes
   const handRest = (hand) => ({ p: [hand === 'left' ? -0.2 : 0.2, DEV.height - 0.4, -0.35], q: M.euler(0, -10, 0) });
   const JOINTS = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'];
   for (const f of ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) for (const b of ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']) JOINTS.push(f + '-' + b);
@@ -290,6 +295,7 @@
   // ---- gamepads, with every part the page reads written down -------------------------------------------------------
   const CONTROLLER_BUTTONS = { left: ['trigger', 'squeeze', 'none', 'thumbstick', 'x', 'y', 'thumbrest'], right: ['trigger', 'squeeze', 'none', 'thumbstick', 'a', 'b', 'thumbrest'] };
   const HAND_BUTTONS = ['pinch', 'none', 'none', 'none', 'menu', 'swipe-left', 'swipe-right', 'swipe-forward', 'swipe-backward', 'tap'];
+  // Build simulated controller buttons and axes.
   function makeGamepad(names, axesCount, hand, haptic) {
     const state = names.map(() => ({ pressed: false, touched: false, value: 0 }));
     const axes = new Array(axesCount).fill(0);
@@ -347,7 +353,8 @@
       const where = () => M.compose(this._rest.p, this._rest.q);
       const side = hand === 'left' ? -1 : 1;
       this.gripSpace = new XRSpace(TOKEN, where);
-      // a transient pointer's ray starts between the eyes along the gaze at the pinch, and keeps that line while it lasts
+      // a transient pointer's ray starts between the eyes along the gaze at the pinch, and keeps that line while it
+      // lasts
       const gaze = kind === 'transient' ? headWorld() : null;
       this.targetRaySpace = new XRSpace(TOKEN, () => (kind === 'transient' ? gaze : kind === 'hand' ? M.mul(where(), M.translate(-0.04 * side, 0, -0.1)) : M.mul(where(), M.translate(0, 0.01, -0.05))));
       if (VISION) {
@@ -375,9 +382,12 @@
   }
 
   // ---- WebGL: the context the page draws with, and what it draws ------------------------------------------------
-  // GL objects the page still holds, for each context. One the page deletes is gone; one it lets go of without deleting is
-  // freed by the browser once nothing refers to it (MDN, deleteBuffer: "when the buffer object is dereferenced it will be
-  // marked as free"), so each is watched through a WeakRef and the runner collects garbage before it counts. The ones on a
+  // GL objects the page still holds, for each context. One the page deletes is gone; one it lets go of without
+  // deleting is
+  // freed by the browser once nothing refers to it (MDN, deleteBuffer: "when the buffer object is dereferenced it
+  // will be
+  // marked as free"), so each is watched through a WeakRef and the runner collects garbage before it counts. The
+  // ones on a
   // context that drew a headset layer are the VR's own, so a 3D view the page keeps on another canvas is not counted
   // against the VR (GL.layered).
   const KINDS = () => ({ texture: 0, buffer: 0, framebuffer: 0, renderbuffer: 0, program: 0, shader: 0, vertexArray: 0, query: 0, sampler: 0 });
@@ -392,6 +402,7 @@
   let outside = 0;
   const protos = [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean).map((c) => c.prototype);
   const tri = (mode, count) => (mode === 4 ? count / 3 : mode === 5 || mode === 6 ? Math.max(0, count - 2) : 0);
+  // Track the use of an instrumented operation.
   function counted(ctx, mode, count, instances) {
     const layer = active && active._layer;
     if (!layer || layer._ctx !== ctx || draw.fb.get(ctx) !== layer.framebuffer) return;
@@ -465,9 +476,10 @@
       if (session.mode === 'inline') { this.framebuffer = null; this._w = ctx.drawingBufferWidth; this._h = ctx.drawingBufferHeight; return; }
       if (!GL.compat.has(ctx)) throw new DOMException('the WebGL context is not XR compatible: call makeXRCompatible() or make it with xrCompatible: true', 'InvalidStateError');
       GL.layered.add(ctx);
-      // the layer is drawn smaller than the panel (DEV.scale): the checks read it as a 32 by 32 grid an eye, and a software
-      // GPU's frame time follows the pixels it fills. Halved 2026-12-09 (CI-379): 12 frames a second became 30 on a 4-core
-      // machine, every check the same; a snapshot is smaller
+      // the layer is drawn smaller than the panel (DEV.scale): the checks read it as a 32 by 32 grid an eye, and a
+      // software
+      // GPU time depends on the pixel count. Lower resolution keeps software rendering responsive
+      // while retaining the same measurement grid and reducing snapshot size.
       const s = Math.min(2, Math.max(0.2, Number(o.framebufferScaleFactor) || 1)) * DEV.scale;
       this._w = Math.round(DEV.panel[0] * s) * 2;
       this._h = Math.round(DEV.panel[1] * s);
@@ -512,6 +524,7 @@
   // outside the window no frame pays for a read-back nobody asked for (CI-250: on a software GPU a read-back stalls the
   // page for the whole frame)
   const sampler = { on: false, fb: null, rb: null, ctx: null, kept: {}, last: null, series: [], waiting: [] };
+  // Run the operation while preserving the drawing state.
   function withState(gl, fn) {
     const s = {
       read: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), drawFb: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), scissor: gl.isEnabled(gl.SCISSOR_TEST), discard: gl.isEnabled(gl.RASTERIZER_DISCARD),
@@ -539,6 +552,7 @@
   // back to the screen's own coding (sRGB): steps the eye tells apart are about even there, where in linear light the
   // dark ones are crowded together (two dark greys a person sees apart can differ by less than 0.002 linear)
   const enc = (L) => (L <= 0.0031308 ? 12.92 * L : 1.055 * Math.pow(L, 1 / 2.4) - 0.055);
+  // Collect measurements for the current headset frame.
   function sample(layer) {
     const gl = layer._ctx;
     if (typeof gl.blitFramebuffer !== 'function') return null;
@@ -576,6 +590,7 @@
     });
     return eyes;
   }
+  // Encode the captured frame as a PNG image.
   function snapshotPng(layer) {
     const gl = layer._ctx, w = layer._w, h = layer._h;
     const px = new Uint8Array(w * h * 4);
@@ -590,6 +605,7 @@
     g.putImageData(img, 0, 0);
     return c.toDataURL('image/png');
   }
+  // Reset the presentation layer before drawing.
   function clearLayer(layer) {
     const gl = layer._ctx;
     const s = { fb: gl.getParameter(gl.FRAMEBUFFER_BINDING), color: gl.getParameter(gl.COLOR_CLEAR_VALUE), depth: gl.getParameter(gl.DEPTH_CLEAR_VALUE), stencil: gl.getParameter(gl.STENCIL_CLEAR_VALUE),
@@ -751,6 +767,7 @@
   }
   defineHandlers(XRSession.prototype, SESSION_EVENTS);
 
+  // End the simulated session and release its resources.
   function shutdown(session) {
     session._ended = true;
     session._cbs = [];
@@ -766,6 +783,7 @@
   // queued work for the next frame: input changes, presses, the system menu
   const queue = [];
   const KINDS_ON = VISION ? ['gaze', 'gaze-hands', 'none'] : ['controllers', 'hands', 'none'];
+  // Update the simulated input sources for this frame.
   function setInputs(session, kind, frame) {
     if (!KINDS_ON.includes(kind)) throw new Error('a ' + DEV.name + ' has no input "' + kind + '" (it has ' + KINDS_ON.join(', ') + ')');
     session._kind = kind;
@@ -783,6 +801,7 @@
     if (!added.length && !removed.length) return;
     try { session.dispatchEvent(new XRInputSourcesChangeEvent('inputsourceschange', { session, added, removed })); } catch (err) { report('inputsourceschange', err); }
   }
+  // Dispatch an input event to the simulated session.
   function fire(session, frame, type, src) {
     try { session.dispatchEvent(new XRInputSourceEvent(type, { frame, inputSource: src })); } catch (err) { report(type, err); }
   }
@@ -800,11 +819,13 @@
     if (done) { try { raw(gl, 'deleteSync', f.sync); } catch (err) { /* lost context */ } s._fence = null; }
     return done;
   }
+  // Wait for submitted drawing work to finish.
   function fenceAfter(s) {
     const gl = s._layer && s._layer._ctx;
     if (!gl || typeof gl.fenceSync !== 'function' || s._fence) return;
     try { const sync = raw(gl, 'fenceSync', gl.SYNC_GPU_COMMANDS_COMPLETE, 0); raw(gl, 'flush'); if (sync) { s._fence = { gl, sync }; s._fenced = (s._fenced || 0) + 1; } } catch (err) { /* lost context: unpaced */ }
   }
+  // Schedule the next simulated headset frame.
   function loop(s) {
     const step = (time) => {
       if (s._ended) return;
@@ -815,6 +836,7 @@
     };
     origRAF(step);
   }
+  // Build the frame supplied to the application.
   function frameFor(s, time) {
     if (s._pending) {
       const p = s._pending; s._pending = null;
@@ -932,6 +954,7 @@
   }
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () { sound.media.add(this); return play.apply(this, arguments); };
+  // Read the current level for the monitored signal.
   function level() {
     const contexts = sound.contexts.map((c) => {
       const t = sound.taps.get(c.ctx);
@@ -944,6 +967,7 @@
     const loud = Math.max(0, ...contexts.map((c) => c.rms));
     return { contexts, media, loudest: loud, audible: loud > 1e-4 || media.some((m) => m.audible) };
   }
+  // Locate the newest active spatial audio listener.
   function listener() {
     // the newest open context that places sound: a page that leaves and comes back (the kit's own leave check) makes a
     // new one each visit, and the first, closed, never turns again
@@ -973,6 +997,7 @@
   const later = (s, n, run) => queue.push({ at: (s._count || 0) + n, run });
   const need = () => { if (!active) throw new Error('no immersive session is running'); return active; };
   const hands = (s, hand) => s._inputs.filter((x) => hand === 'both' || x.handedness === hand);
+  // Simulate a controller press for the selected input.
   function press(s, src, index, startType, endType, hold) {
     const st = src._g.state[index];
     later(s, 0, (sess, frame) => {
@@ -1021,7 +1046,8 @@
         layer: s._layer ? { width: s._layer._w, height: s._layer._h, framebuffer: !!s._layer.framebuffer } : null, waiting: s._cbs.length, spaces: s._spaces.map((x) => x._type) };
     },
     ended() { return log.sessions > 0 && !active; },
-    // where the page last drew the head from, in the space it drew with: { p: [x, y, z], yaw } (degrees, 0 ahead), or null
+    // where the page last drew the head from, in the space it drew with: { p: [x, y, z], yaw } (degrees, 0 ahead),
+    // or null
     view() { const v = active && active._view; return v ? { p: [v[12], v[13], v[14]], yaw: Math.atan2(v[8], v[10]) * 180 / Math.PI } : null; },
     frames() { return active ? active._count : 0; },
     stats(from) { const s = active || last; if (!s) return []; return s._stats.filter((x) => x.n > (from || 0)).map((x) => Object.assign({}, x)); },
@@ -1113,7 +1139,8 @@
       return true;
     },
     // hold a button down (on) or let it go (off), as press() does over a set number of frames: a grab that lasts while
-    // the hands move. On a Quest 'squeeze' and 'trigger' are a controller's, 'pinch' a hand's; a hand given 'squeeze' or
+    // the hands move. On a Quest 'squeeze' and 'trigger' are a controller's, 'pinch' a hand's; a hand given
+    // 'squeeze' or
     // 'trigger' pinches, as a hand has no other. Returns how many inputs took it
     hold(hand, button, on) {
       const s = need(); let n = 0;
@@ -1138,7 +1165,8 @@
       }
       return n;
     },
-    // the table's top raised or lowered to y metres (it stands at 0.74, 0.7 m ahead): plane detection reports it changed,
+    // the table's top raised or lowered to y metres (it stands at 0.74, 0.7 m ahead): plane detection reports it
+    // changed,
     // and hit tests strike it there. Returns the height
     table(y) {
       const t = ROOM.find((p) => p.label === 'table');

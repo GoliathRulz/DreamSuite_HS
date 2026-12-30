@@ -39,6 +39,21 @@ function latest(refs, prefix, pin) {
         '. Refresh the pin, sync the kit and retest.',
     );
 }
+// Keep the approved first-install catalog fixed for 2.0.9 even if a later rules pack arrives during packaging.
+function verifyRules(refs, pin, suite) {
+  if (suite !== '2.0.9') return latest(refs, 'v', pin);
+  const tag = 'v1.17.16';
+  const expected = 'e2b1a839707fadeb360a029379a6805a8cb41f01';
+  if (
+    pin.version !== tag.slice(1) ||
+    pin.commit !== expected ||
+    !refs.has(tag) ||
+    (refs.get(tag + '^{}') ?? refs.get(tag)) !== expected
+  )
+    throw Error('The 2.0.9 first-install rules must match the verified Amazing3D 1.17.16 tag and commit.');
+  const current = newest(refs, 'v');
+  if (current !== pin.version) console.log('Newer Amazing3D rules available separately: ' + current);
+}
 // Detect stale, changed and extra files in the embedded Studio.
 function bundle(dir, expected) {
   for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -92,7 +107,7 @@ async function check() {
     throw Error('Amazing3D kit did not sync with the lock.');
   const tags = execFileSync('git', ['ls-remote', '--tags', repo], { encoding: 'utf8', timeout: 45000 });
   const refs = new Map([...tags.matchAll(/^([a-f0-9]{40})\s+refs\/tags\/(\S+)$/gm)].map((m) => [m[2], m[1]]));
-  latest(refs, 'v', lock);
+  verifyRules(refs, lock, record('src-tauri/tauri.conf.json').version);
   await desktopRelease(refs, lock.desktop);
   const expected = new Map(Object.entries(kit.files).filter(([name]) => name.startsWith('amazing3d/')));
   bundle(path.join(root, 'kit/amazing3d'), expected);

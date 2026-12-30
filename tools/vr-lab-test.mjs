@@ -69,10 +69,13 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(pathToFileURL(path.resolve('src-tauri/vr-lab/index.html')).href);
+  // Let the device probes finish writing to the room before replacing it with the confirmation fixture.
+  await page.waitForFunction(() => window.sample?.ready === true);
   await page.press('#flat', 'Enter');
   assert.equal(await page.textContent('#count'), '1');
   await page.press('#flat', 'Space');
   assert.equal(await page.textContent('#count'), '2');
+  await page.goto('about:blank');
   await page.setContent(
     '<button id="lab-review">Choose</button><button hidden id="lab-create">Create</button><p id="lab-result"></p>',
   );

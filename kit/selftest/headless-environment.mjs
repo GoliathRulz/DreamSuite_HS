@@ -1,3 +1,5 @@
+// Flow: Exercise headless environment behavior with controlled cases and report each assertion.
+// Works with: ../bin/headless-environment.mjs.
 // harness/selftest/headless-environment.mjs - WSL preflight fixtures, without changing the running environment.
 // CI-359: check every inherited desktop binding, child cleanup, platform boundaries and fail-closed reporting.
 import { headlessEnvironmentProblems, requireHeadlessEnvironment, GRAPHICS_VARIABLES } from '../bin/headless-environment.mjs';

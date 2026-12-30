@@ -113,7 +113,7 @@ pub(crate) struct Request {
 struct Preview {
     project: PathBuf,
     port: u16,
-    child: std::process::Child,
+    child: dreamsuite_core::step::Step,
 }
 static PREVIEW: std::sync::Mutex<Option<Preview>> = std::sync::Mutex::new(None);
 
@@ -155,7 +155,7 @@ fn static_root(dir: &Path) -> Option<PathBuf> {
 
 /// Launch only our embedded module, with a bounded readiness wait and no inherited Node options.
 fn start_preview(dir: &Path, port: u16) -> Result<(), String> {
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Read};
     use std::process::{Command, Stdio};
     let root = static_root(dir).ok_or("Start your project on this local port first.")?;
     let mut state = preview_state()?;
@@ -178,20 +178,18 @@ fn start_preview(dir: &Path, port: u16) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd
-        .args([
-            "--input-type=module",
-            "-e",
-            include_str!("../../engine/preview.mjs"),
-            &port.to_string(),
-        ])
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    cmd.args([
+        "--input-type=module",
+        "-e",
+        include_str!("../../engine/preview.mjs"),
+        &port.to_string(),
+    ]);
+    let mut child = dreamsuite_core::step::Step::spawn(&mut cmd).map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel();
     if let Some(stdout) = child.stdout.take() {
         std::thread::spawn(move || {
             let mut line = String::new();
-            let _ = BufReader::new(stdout).read_line(&mut line);
+            let _ = BufReader::new(stdout).take(1024).read_line(&mut line);
             let _ = tx.send(line);
         });
     }
@@ -199,8 +197,7 @@ fn start_preview(dir: &Path, port: u16) -> Result<(), String> {
         .recv_timeout(std::time::Duration::from_secs(5))
         .is_ok_and(|s| s.trim() == "READY")
     {
-        let _ = child.kill();
-        let _ = child.wait();
+        child.finish();
         return Err(format!(
             "Could not start a static preview on port {port}. Check the port or use your development server."
         ));

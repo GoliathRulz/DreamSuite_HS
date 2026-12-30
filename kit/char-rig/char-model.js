@@ -1,3 +1,5 @@
+// Flow: Load a character asset into the scene and connect its rig.
+// Works with: the character specification and surface library.
 /**
  * CHARACTER MODEL LOADER (Harness Kit, char-rig). Loads what `rig.py --export` writes for one character:
  *   <id>.json   what the rig wrote: verts, tris, height, the .bin's layout, the colour and normal map names
@@ -8,7 +10,8 @@
  *               by the second UV set (uv1, laid in the surface's real size), so the grain holds at arm's length
  * Axes are three.js's own: y up, the character faces +z, feet at y 0.
  *
- * It imports nothing: the page hands it its one THREE (one three.js per page). A game keeps a byte-identical copy beside
+ * It imports nothing: the page hands it its one THREE (one three.js per page). A game keeps a byte-identical copy
+ * beside
  * its own code, held identical by the project's own check, so the kit stays the source.
  *
  *   const m = loadCharModel(THREE, 'models/goose');   // a Group, empty until the files arrive
@@ -17,6 +20,7 @@
  */
 export const CHAR_MODEL_VERSION = '1.1.0';
 
+// Load a character model into the scene.
 export function loadCharModel(THREE, base, opts = {}) {
   const g = new THREE.Group();
   const owned = [];
