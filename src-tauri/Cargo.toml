@@ -50,7 +50,7 @@ tauri-plugin-autostart = "2"
 # (post-quantum key exchange), the system's certificate store.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "system-proxy"] }
 minisign-verify = "0.3"
-base64 = "0.22"
+base64 = "0.23"
 # Signing keys for public releases (signkey.rs), made in the app the same way as tauri-cli 2.13's `signer generate`,
 # which locks minisign 0.10.0 (Ed25519 keys; 0.10.1 makes post-quantum keys by default, which the updater cannot read) ("Careful with updating minisign, often broke our updater signatures"). Also signs with a
 # throwaway key in the install tests.
