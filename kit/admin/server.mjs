@@ -1,8 +1,11 @@
+// Flow: Authenticate requests and route them to authorized administrative services.
+// Works with: ../console/server.mjs, ../console/auth.mjs, ../console/book.mjs.
 // harness/admin/server.mjs - THE ADMIN: the home with a tile for each part, the Console (the four lights, the runs and
 // the runner keys) as its first tile, the Team board between the owner and the AI agents, the audit log, and the
 // project's own tiles, and the kit's Security, Server health, Page errors and Kit tiles (harness/admin/security.mjs,
 // health.mjs, errors.mjs), the staff Accounts, Invite codes and the four inboxes (accounts.mjs, codes.mjs, inbox.mjs:
-// Access requests, Contact, Help desk, Feedback). One Node process, no packages. It replaces `harness:console`: same owner, same sign-in, same
+// Access requests, Contact, Help desk, Feedback). One Node process, no packages. It replaces `harness:console`: same
+// owner, same sign-in, same
 // book, same runner keys, so moving from one to the other loses nothing.
 //
 //   npm run harness:admin                           start it (HARNESS_ADMIN_PORT, default 8787, on 127.0.0.1)
@@ -54,18 +57,30 @@ import { playtestView, playtestRun, playtestShot } from './playtest.mjs';
 import { logicView } from './logicmap.mjs';
 import { lint as reactorLint } from '../bin/reactor.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Directory containing the administrative browser assets.
 const PUBLIC = path.join(HERE, 'public');
+// Harness location used to find installed resources.
 const KIT = path.dirname(HERE);
+// Storage filename for the administrative ledger.
 const BOOK_FILE = 'admin.json';
+// Size limit for an incoming request body.
 const MAX_BODY = 64 * 1024;
+// Maximum registered agents allowed in the ledger.
 const MAX_AGENTS = 10;
+// Hourly request budget for an individual agent.
 const RATE_PER_HOUR = 240;
+// Interval over which rejected credentials accumulate.
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
+// Failure threshold for temporarily blocking an address.
 const FAIL_LIMIT = 10;
+// Required syntax of an agent credential.
 export const AGENT_KEY_SHAPE = /^ha_[A-Za-z0-9_-]{43}$/;
+// Content policy sent with the administrative pages.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
   "frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+// Page routes and their access requirements.
 const PAGES = {
   '/': ['index.html', TYPES.html], '/index.html': ['index.html', TYPES.html], '/admin.js': ['admin.js', TYPES.js], '/admin.css': ['admin.css', TYPES.css],
   '/team.html': ['team.html', TYPES.html], '/team.js': ['team.js', TYPES.js],
@@ -77,10 +92,12 @@ const PAGES = {
   '/channels.html': ['channels.html', TYPES.html], '/channels.js': ['channels.js', TYPES.js], '/releases.html': ['releases.html', TYPES.html], '/devices.html': ['devices.html', TYPES.html], '/devices.js': ['devices.js', TYPES.js], '/playtest.html': ['playtest.html', TYPES.html], '/playtest.js': ['playtest.js', TYPES.js], '/logicmap.html': ['logicmap.html', TYPES.html], '/logicmap.js': ['logicmap.js', TYPES.js],
   '/people.js': ['people.js', TYPES.js], '/join.html': ['join.html', TYPES.html], '/signin.html': ['signin.html', TYPES.html], '/staff.js': ['staff.js', TYPES.js],
 };
+// Cookie name for identifying a staff session.
 const STAFF_COOKIE = 'hs_staff';
 // the page errors reporter, which your site copies: served to anyone, it holds nothing of the Admin's
 const PUBLIC_FILES = { '/report-errors.js': ['report-errors.js', TYPES.js], '/send-form.js': ['send-form.js', TYPES.js] };
 
+// Create the administrative server and its services.
 export function createAdmin(opts) {
   const o = opts || {};
   if (!o.dir || !o.root) throw new Error('the Admin needs its book folder (dir) and the repository (root)');
@@ -103,6 +120,7 @@ export function createAdmin(opts) {
     if (err && err.code !== 'ENOENT') { damaged = true; log('[admin] ' + file + ' could not be read (' + err.message + '); it is left alone and nothing is written until it is fixed or moved'); }
   }
   let queue = Promise.resolve();
+  // Serialize a change to the stored state.
   function change(fn) {
     const job = queue.then(async () => {
       if (damaged) throw Object.assign(new Error('the book is damaged'), { reason: 'book-damaged' });
@@ -123,6 +141,7 @@ export function createAdmin(opts) {
 
   // ---- the tiles and the capability table -------------------------------------------------------------------------
   let table, tiles, site = {};
+  // Restore saved records before handling requests.
   function loadAll() {
     const read = readSettings(o.root);
     site = read.settings.site || {};
@@ -148,9 +167,11 @@ export function createAdmin(opts) {
     await change(() => board().post(c.item, T.LINE));
     audit.add({ by: T.LINE, action, target }).catch(() => {});
   }
+  // Update administrative state from a completed run.
   async function onRun(run) {
     if (run.kind !== 'gate') return;
-    // a default-branch gate run of a squash merge "(#N)" notes the merge on pull request N's open channels (CHANNELS.md)
+    // a default-branch gate run of a squash merge "(#N)" notes the merge on pull request N's open channels
+    // (CHANNELS.md)
     const merged = /\(#(\d{1,7})\)\s*$/.exec(run.git.subject || '');
     if (merged && run.git.branch === (o.branch || 'main') && !(run.github && run.github.event === 'pull_request')) {
       await channels.change((ch) => ch.merged(Number(merged[1]), run.git.commit.slice(0, 12), 'merged; the default branch\'s gate ' + (run.result === 'pass' ? 'passed' : 'went ' + run.result))).catch((err) => log('[admin] a channel merge note was not saved (' + (err.reason || err.message) + ')'));
@@ -176,7 +197,8 @@ export function createAdmin(opts) {
     onFinding: (a) => fromLine({ tier: a.status === 'red' ? 1 : 2, title: 'The security audit says ' + a.status.toUpperCase() + ': ' + a.counts.critical + ' critical, ' + a.counts.serious + ' serious', body: 'Open the Security tile: each failing check says what to do. ' + a.results.filter((r) => r.ok === false && r.level !== 'warning').slice(0, 4).map((r) => r.id).join(', ') + '.', ref: 'security-' + a.id }, 'security.finding', a.id),
   });
   const errors = createErrors({ dir: o.dir, site: () => site, now, log });
-  // ---- the people tiles: staff accounts, invite codes, and the four inboxes ------------------------------------------
+  // ---- the people tiles: staff accounts, invite codes, and the four inboxes
+  // ------------------------------------------
   const accounts = createAccounts({ dir: o.dir, now, log, project });
   const codes = createCodes({ dir: o.dir, now, log });
   const inbox = createInbox({ dir: o.dir, site: () => site, now, log });
@@ -189,8 +211,11 @@ export function createAdmin(opts) {
   // ---- who is asking ----------------------------------------------------------------------------------------------
   const badKeys = new Map();
   const perAgent = new Map();
+  // Check whether this address reached its failure limit.
   function blockedIp(ip) { const l = (badKeys.get(ip) || []).filter((t) => now() - t < FAIL_WINDOW_MS); badKeys.set(ip, l); return l.length >= FAIL_LIMIT; }
+  // Count a rejected key against the originating address.
   function noteBad(ip) { const l = (badKeys.get(ip) || []).filter((t) => now() - t < FAIL_WINDOW_MS); l.push(now()); badKeys.set(ip, l); if (badKeys.size > 10000) badKeys.delete(badKeys.keys().next().value); }
+  // Resolve the requesting agent from its credentials.
   function agentOf(req) {
     const m = /^Bearer (\S+)$/.exec(String(req.headers.authorization || ''));
     if (!m) return { none: true };
@@ -199,6 +224,7 @@ export function createAdmin(opts) {
     const a = liveAgents().find((x) => A.sameHash(x.hash, h));
     return a ? { agent: a } : { bad: true };
   }
+  // Extract a named cookie from the request.
   function cookieOf(req, name) {
     for (const part of String(req.headers.cookie || '').split(';')) { const i = part.indexOf('='); if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim(); }
     return '';
@@ -218,6 +244,7 @@ export function createAdmin(opts) {
   }
   const allows = (v, cap) => !!v && !v.bad && (v.role ? can(table, v.role, cap) : ['team:read', 'team:write', 'channels:read', 'channels:write'].includes(cap));
 
+  // Send a structured response with the requested status.
   function json(req, res, status, payload, extra) {
     if (res.headersSent) return;
     const body = JSON.stringify(payload);
@@ -225,6 +252,7 @@ export function createAdmin(opts) {
     res.end(body);
   }
   const fail = (req, res, status, reason, extra) => json(req, res, status, Object.assign({ ok: false, reason }, extra || {}));
+  // Collect the request body within the byte limit.
   function readBody(req, max) {
     return new Promise((resolve) => {
       const chunks = []; let size = 0, done = false;
@@ -247,6 +275,7 @@ export function createAdmin(opts) {
       req.on('error', () => { if (!done) { done = true; resolve({ text: '' }); } });
     });
   }
+  // Check the submission quota for this agent.
   function overRate(agent) {
     const l = (perAgent.get(agent.id) || []).filter((t) => now() - t < 3600000);
     if (l.length >= RATE_PER_HOUR) { perAgent.set(agent.id, l); return true; }
@@ -276,7 +305,8 @@ export function createAdmin(opts) {
     return con.freshCode(body.code).catch(() => false);
   }
 
-  /** The signed-in staff viewer allowed `cap`, or answers the refusal and returns null; a POST must come from the page. */
+  /** The signed-in staff viewer allowed `cap`, or answers the refusal and returns null; a POST must come from the
+   * page. */
   function staff(req, res, cap) {
     const v = viewerOf(req);
     if (!v || v.bad || !v.role) { fail(req, res, 401, 'sign-in'); return null; }
@@ -284,6 +314,7 @@ export function createAdmin(opts) {
     if (req.method === 'POST' && !con.fromPage(req)) { fail(req, res, 403, 'not-from-the-page'); return null; }
     return v;
   }
+  // Dispatch requests to an installed tile service.
   async function tileApi(req, res, p, search) {
     const ip = con.ipOf(req);
     if (p === '/api/admin/security') {
@@ -343,7 +374,8 @@ export function createAdmin(opts) {
     if (p === '/api/admin/ai') {
       if (req.method !== 'GET') return fail(req, res, 405, 'method');
       if (!staff(req, res, 'ai:read')) return;
-      // read fresh each time: the file is edited by hand or by the setup page. Only variable NAMES and set/not set leave here.
+      // read fresh each time: the file is edited by hand or by the setup page. Only variable NAMES and set/not set
+      // leave here.
       const r = readRoles(o.root);
       return json(req, res, 200, { ok: true, file: AI_FILE, found: r.found, problems: r.problems, all: r.config.all, roles: rolesView(r.config, o.env || process.env), usage: usageView(o.dir, now()), guide: 'harness/ai/README.md' });
     }
@@ -385,6 +417,7 @@ export function createAdmin(opts) {
 
   /** Your app's server spends an invite code with its site key (harness/admin/codes.mjs). */
   const perSiteKey = new Map();
+  // Handle a request to redeem a code.
   async function redeem(req, res) {
     const ip = con.ipOf(req);
     if (req.method !== 'POST') return fail(req, res, 405, 'method');
@@ -444,7 +477,8 @@ export function createAdmin(opts) {
     return fail(req, res, 404, 'not-found');
   }
 
-  /** The code-checked writes: the viewer, its capability, the page, a fresh code. Answers a refusal and returns null. */
+  /** The code-checked writes: the viewer, its capability, the page, a fresh code. Answers a refusal and returns
+   * null. */
   async function codedWrite(req, res, cap, max) {
     const ip = con.ipOf(req);
     if (req.method !== 'POST') { fail(req, res, 405, 'method'); return null; }
@@ -456,6 +490,7 @@ export function createAdmin(opts) {
     if (!(await codeOk(v, body.value))) { noteBad(ip); fail(req, res, 403, 'code'); return null; }
     return { v, b: body.value, ip };
   }
+  // Route account and invitation management requests.
   async function peopleApi(req, res, p, search) {
     const ip = con.ipOf(req);
     const saved = (fn) => fn().catch((err) => ({ ok: false, reason: err.reason || 'not-saved', status: 503 }));
@@ -531,6 +566,7 @@ export function createAdmin(opts) {
     return null;
   }
 
+  // Dispatch requests for the main administrative interface.
   async function adminRoute(req, res, p, search) {
     const ip = con.ipOf(req);
     if (/^\/api\/admin\/(accounts|codes|inbox|feedback)(\/|$)/.test(p)) { const r = await peopleApi(req, res, p, search); if (r !== null || res.headersSent) return; return fail(req, res, 404, 'not-found'); }
@@ -582,6 +618,7 @@ export function createAdmin(opts) {
     return fail(req, res, 404, 'not-found');
   }
 
+  // Handle reads and changes to the team board.
   async function teamRoute(req, res, p) {
     const ip = con.ipOf(req);
     if (p === '/api/team' && req.method === 'GET') {
@@ -618,7 +655,8 @@ export function createAdmin(opts) {
     return json(req, res, 200, { ok: true, item: T.itemView(out.row) });
   }
 
-  // ---- requirements channels: the owner (with a fresh code) and the agents' keys; only the owner approves or closes ----
+  // ---- requirements channels: the owner (with a fresh code) and the agents' keys; only the owner approves or
+  // closes ----
   async function channelRoute(req, res, p) {
     const ip = con.ipOf(req);
     if (p === '/api/channels' && req.method === 'GET') {
@@ -682,6 +720,7 @@ export function createAdmin(opts) {
     res.writeHead(200, con.headers(req, { 'Content-Type': 'image/jpeg', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }));
     return res.end(b);
   }
+  // Serve the available release history to the client.
   function releaseRoute(req, res) {
     if (req.method !== 'GET') return fail(req, res, 405, 'method');
     if (!staff(req, res, 'releases:read')) return;
@@ -690,6 +729,7 @@ export function createAdmin(opts) {
 
   // ---- a project's own tiles ------------------------------------------------------------------------------------
   const modules = new Map();
+  // Resolve the requested tile resource and permissions.
   async function tileRoute(req, res, p) {
     const route = tiles.flatMap((t) => (t.routes || []).map((r) => ({ t, r }))).find((x) => x.r.path === p);
     if (!route) return fail(req, res, 404, 'not-found');
@@ -724,6 +764,7 @@ export function createAdmin(opts) {
     return can(table, v.role, 'amazing3d:read') ? 'ok' : 'not-allowed';
   }
 
+  // Serve a local file with its declared content type.
   async function sendFile(req, res, file, type) {
     let body;
     try { body = await fsp.readFile(file); } catch (err) { res.writeHead(404, con.headers(req, { 'Content-Type': 'text/plain; charset=utf-8' })); res.end('Not found'); return; }
@@ -731,6 +772,7 @@ export function createAdmin(opts) {
     res.end(req.method === 'HEAD' ? undefined : body);
   }
 
+  // Route incoming requests through the administrative services.
   async function handle(req, res) {
     let url;
     try { url = new URL(req.url, 'http://admin.local'); } catch (err) { res.writeHead(400); res.end(); return; }
@@ -777,6 +819,7 @@ export function createAdmin(opts) {
   };
 }
 
+// Load project settings from the selected workspace.
 function readProject(root) {
   try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main', speed: c.speed || null, releases: c.releases || null }; } catch (err) { return { project: '', branch: 'main', speed: null, releases: null }; }
 }

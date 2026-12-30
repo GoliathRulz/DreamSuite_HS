@@ -1,3 +1,5 @@
+// Flow: Compare saved inputs with the current revision and record the resulting gate evidence.
+// Works with: ./config.mjs, ./suite-cost.mjs, ./red-first.mjs.
 // harness/bin/proven-gate.mjs - THE GATE'S STEPS AROUND THE CHOOSER (LESSONS.md P-4). harness/bin/proven-suites.mjs
 // decides what a pass is and which passes a run keeps; it is a key file, so any change to it voids every pass on
 // record. What only fetches, trusts, estimates, forecasts or writes out lives here instead, so a change to it keeps
@@ -12,7 +14,9 @@ import { usualCosts, isHeavy, estimate } from './suite-cost.mjs';
 import { redHistory, changedReads, depsOf, redFirstOrder, checkedOrder } from './red-first.mjs';
 import { keyValue, sparseList, suiteRunPart, indexState, fingerprint, sameFingerprint, choose, parseTrace, scriptsGap, recordEntries } from './proven-suites.mjs';
 
+// Artifact name for evidence from earlier checks.
 const ARTIFACT = 'harness-proof';
+// Number of previous runs considered for reuse.
 const CANDIDATES = 8;
 // Each record is filed under its runner image (harness-proof-<image>-<version>). A hosted CI can run two images side by
 // side while it rolls a new one out, and a record only counts on the image that made it, so a run asks for its own
@@ -52,7 +56,8 @@ export function readRecord(file, name = 'harness-proof.json') {
   return JSON.parse((buf.length > 3 && buf.readUInt32LE(0) === 0x04034b50 ? unzipOne(buf, name) : buf).toString('utf8'));
 }
 
-/** The forecast in words: the counts, any key file that makes the gate run everything, and the inputs that void most. */
+/** The forecast in words: the counts, any key file that makes the gate run everything, and the inputs that void
+ * most. */
 export function forecastText(f, runs, limit = 10) {
   const out = [`Forecast against ${runs || 'no record'}: ${f.kept} of ${f.total} suites keep their pass, ${f.run} run.`];
   if (f.keyChanged.length) out.push(`  ${f.keyChanged.join(', ')} differ from the record's: the gate runs every suite once.`);
@@ -100,6 +105,7 @@ export async function withRetry(once, { tries = 4, wait = (k) => 1000 * 3 ** k, 
   }
 }
 
+// Make the requested GitHub API call for gate evidence.
 function github() {
   const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
   if (!repo || !token) return null;
@@ -129,6 +135,7 @@ export function costRows(proofs) {
   }
   return rows;
 }
+// Estimate execution cost for the selected suites.
 function costPlan(running, proofs, needsIdle = []) {
   const rows = costRows(proofs), usual = usualCosts(rows);
   const wall = new Map([...usual].map(([s, u]) => [s, u.wallSec]));
@@ -180,7 +187,8 @@ function redPlan(order, proofs, state, now, always) {
   console.log(early.length ? `Red in the last 7 days, so run first after the security suites (rule P-27): ${early.map((s) => s + ' (' + reds[s].length + ')').join(', ')}.` : 'No suite went red in the last 7 days on record: after the security suites, the suites that read the most of what changed run first (rule P-27).');
 }
 
-/** The order the loop runs: the one `select` chose when it is exactly the config's suites, security first (rule P-27). */
+/** The order the loop runs: the one `select` chose when it is exactly the config's suites, security first (rule
+ * P-27). */
 export function loopOrder(config, file = temp('harness-proven', 'order.txt')) {
   let wanted = null;
   try { wanted = fs.readFileSync(file, 'utf8').trim().split(/\s+/).filter(Boolean); } catch { /* none chosen */ }
@@ -189,6 +197,7 @@ export function loopOrder(config, file = temp('harness-proven', 'order.txt')) {
   return c.order;
 }
 
+// Choose suites whose earlier evidence cannot be reused.
 async function select(config) {
   const order = config.suites;
   const files = keyFiles(config);
@@ -204,7 +213,8 @@ async function select(config) {
   const list = await api(`actions/artifacts?name=${encodeURIComponent(artifactName())}&per_page=50`);
   const candidates = (list.artifacts || []).filter((a) => !a.expired && a.workflow_run && now - Date.parse(a.created_at) < config.freshHours * 3600e3
     && a.workflow_run.head_repository_id === a.workflow_run.repository_id
-    // this run's own record only from an earlier attempt: a re-run of a red job keeps the first attempt's passes (CI-135)
+    // this run's own record only from an earlier attempt: a re-run of a red job keeps the first attempt's passes
+    // (CI-135)
     && (String(a.workflow_run.id) !== String(process.env.GITHUB_RUN_ID) || (Number(process.env.GITHUB_RUN_ATTEMPT) || 1) > 1))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   // a fixed red run reruns only its fails: the pull request's own newest record is read even past the newest
@@ -258,6 +268,7 @@ async function select(config) {
   summary(`**Suites:** ${running.length} of ${order.length} run on this commit; ${reused.size} keep a pass from a run less than ${config.freshHours} hours old in which every file they read was the same.\n`);
 }
 
+// Save the gate evidence for subsequent runs.
 function record(config) {
   const order = config.suites;
   const files = keyFiles(config);
@@ -313,7 +324,8 @@ function record(config) {
   for (const [s, e] of Object.entries(entries)) if (e.deps.length) console.log(`  ${s} reads what ${e.deps.join(', ')} wrote`);
 }
 
-/** The gate's recent records from the CI host (a token in GH_TOKEN, the repository in GITHUB_REPOSITORY), newest first. */
+/** The gate's recent records from the CI host (a token in GH_TOKEN, the repository in GITHUB_REPOSITORY), newest
+ * first. */
 async function fetchRecords(api, freshHours, now = Date.now()) {
   const list = await api('actions/artifacts?per_page=100');
   const fresh = (list.artifacts || []).filter((a) => a && !a.expired && a.workflow_run && String(a.name).startsWith(ARTIFACT + '-')
@@ -327,6 +339,7 @@ async function fetchRecords(api, freshHours, now = Date.now()) {
   return out;
 }
 
+// Dispatch the requested gate operation from command arguments.
 export async function cli(argv) {
   const cmd = argv[2];
   let config;

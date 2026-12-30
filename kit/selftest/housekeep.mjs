@@ -1,3 +1,5 @@
+// Flow: Exercise housekeep behavior with controlled cases and report each assertion.
+// Works with: ../bin/housekeep.mjs, ../bin/bounded-run.mjs, ../bin/mem-cap.mjs.
 // harness/selftest/housekeep.mjs - R-16: a machine that runs checks cleans up on its own and says so before a disk
 // fills. Pure: fake listings and stats. Proves what it removes and, above all, what it never removes.
 import { isUnder, nameMatches, planSweeps, applyPlan, checkFloors, compactDue, guestMount, hostFloors, guestDiskDrives, uncoveredDrives, commitVerdict, orphanConsoles } from '../bin/housekeep.mjs';
@@ -6,9 +8,11 @@ import { parseCap, capCommand } from '../bin/mem-cap.mjs';
 import { cloudRefusal, parseArgs } from '../bin/precheck.mjs';
 import path from 'node:path';
 
+// Milliseconds per day for comparing timestamps.
 const DAY = 86400000, now = 100 * DAY;
-// planSweeps joins with path.join, which writes backslashes on Windows: the fake listings are keyed the same way, so the
-// test says the same thing on every system (DreamSuite's Windows setup proof failed here, 2026-12-14).
+// planSweeps joins with path.join, which writes backslashes on Windows: the fake listings are keyed the same way, so
+// the
+// test says the same thing on every system, including Windows.
 const J = (...a) => path.join(...a);
 const tree = { '/t': ['run-1', 'run-2', 'run-3', 'keepme', 'big'], '/w': ['repo', 'carrier-a'] };
 const ages = { [J('/t', 'run-1')]: 5, [J('/t', 'run-2')]: 0.2, [J('/t', 'run-3')]: 9, [J('/t', 'keepme')]: 30, [J('/t', 'big')]: 40, [J('/w', 'repo')]: 50, [J('/w', 'carrier-a')]: 10 };
@@ -16,6 +20,7 @@ const stat = (p) => ({ newest: now - ages[p] * DAY, bytes: 1e6, complete: p !== 
 const list = (d) => tree[d] || [];
 const exists = (p) => p === J('/t', 'run-3', '.running');
 
+// Exercise housekeep behavior against controlled fixture data.
 export function housekeepSelftest(check) {
   check('housekeep: a path is under itself and its parents only', isUnder('/a/b/c', '/a/b') && isUnder('/a/b', '/a/b') && !isUnder('/a/bc', '/a/b'));
   check('housekeep: Windows paths compare without case', isUnder('D:\\Games\\Shadows\\x', 'd:\\games\\shadows'));

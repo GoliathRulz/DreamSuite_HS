@@ -1,3 +1,5 @@
+// Flow: Group incoming browser faults and retain bounded examples for review.
+// Works with: ./store.mjs.
 // harness/admin/errors.mjs - THE PAGE ERRORS TILE: what broke in your users' browsers, grouped, before they tell you.
 //
 //   POST /api/errors              anyone, from a site listed in admin.tiles.json "site.errorsFrom" only
@@ -30,19 +32,33 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createStore } from './store.mjs';
 
+// Supported categories of browser failure.
 export const KINDS = Object.freeze(['error', 'rejection']);
+// Request size limit for incoming reports.
 export const MAX_BODY = 4 * 1024;
+// Number of reports allowed per address.
 export const IP_LIMIT = 30;
+// Time window for per-address report limits.
 export const IP_WINDOW_MS = 10 * 60 * 1000;
+// Daily storage budget for reported faults.
 export const DAY_KEPT = 5000;
+// Limit on distinct error groups retained.
 export const MAX_GROUPS = 500;
+// Example budget for each error group.
 export const PER_GROUP = 8;
+// Age limit for saved error reports.
 export const KEEP_DAYS = 30;
+// Character limit for displayed error messages.
 const MESSAGE_MAX = 300;
+// Maximum frames retained from a stack trace.
 const FRAMES_MAX = 5;
+// Path length limit for reported locations.
 const PATH_MAX = 200;
+// Delay for combining changes into one write.
 const WRITE_MS = 30 * 1000;
+// Milliseconds per day for comparing timestamps.
 const DAY_MS = 86400000;
+// Fallback group for unmatched error reports.
 const OTHER = '(other)';
 
 /** A message as it is kept: one line, no control characters, no address, token or query string. */
@@ -115,10 +131,12 @@ export function createErrors(opts) {
     return withPlace ? p + ':' + Number(m[3]) + ':' + Number(m[4]) : p;
   }
   const lineNo = (x) => { const n = Number(x); return Number.isInteger(n) && n >= 0 && n <= 1e7 ? n : 0; };
+  // Count occurrences in the matching error group.
   function tally(m, k) {
     if (Object.prototype.hasOwnProperty.call(m, k) || Object.keys(m).filter((x) => x !== OTHER).length < PER_GROUP) m[k] = (m[k] || 0) + 1;
     else m[OTHER] = (m[OTHER] || 0) + 1;
   }
+  // Remove expired groups and trim excess records.
   function prune(bk) {
     const t = now();
     const cut = new Date(t - KEEP_DAYS * DAY_MS).toISOString();
@@ -129,6 +147,7 @@ export function createErrors(opts) {
     }
     for (const d of Object.keys(bk.days)) if (d < firstDay) delete bk.days[d];
   }
+  // Mark the error collection for persistence.
   function changed() {
     if (timer || store.damaged()) return;
     timer = setTimeout(() => { timer = null; store.change(prune).catch((err) => log('[errors] the book could not be written: ' + (err && err.message))); }, WRITE_MS);
@@ -204,6 +223,7 @@ export function createErrors(opts) {
   const status = (g) => (!g.fixedAt ? 'open' : g.last > g.fixedAt ? 'back' : 'fixed');
   const sumDays = (days, from) => Object.entries(days || {}).reduce((s, [d, n]) => s + (d >= from ? n : 0), 0);
   const listOf = (m) => Object.entries(m || {}).sort((a, b) => b[1] - a[1] || (a[0] === OTHER) - (b[0] === OTHER)).map(([k, n]) => ({ name: k, n }));
+  // Prepare grouped errors for the dashboard.
   function view() {
     const bk = store.get();
     prune(bk);
@@ -218,11 +238,13 @@ export function createErrors(opts) {
     for (let i = 13; i >= 0; i--) { const d = dayOf(t - i * DAY_MS); const c = bk.days[d] || { kept: 0, dropped: 0 }; days.push({ day: d, kept: c.kept, dropped: c.dropped }); }
     return { ok: true, from: originsOf(siteOf()), groups, days, open: groups.filter((g) => g.status !== 'fixed').length, keepDays: KEEP_DAYS, damaged: store.damaged() };
   }
+  // Record that a reported issue was addressed.
   async function fixed(key) {
     if (!/^[0-9a-f]{16}$/.test(String(key || '')) || !store.get().groups[key]) return { ok: false, reason: 'not-found' };
     await store.change((bk) => { bk.groups[key].fixedAt = new Date(now()).toISOString(); });
     return { ok: true };
   }
+  // Write pending error changes to storage.
   async function flush() { if (timer) { clearTimeout(timer); timer = null; try { await store.change(prune); } catch (err) { /* logged by the next write */ } } await store.flush(); }
   return { report, take, view, fixed, flush, damaged: () => store.damaged() };
 }

@@ -21,6 +21,12 @@ Replace `harness/` as usual. `amazing3d/studio/physics.js` has three more functi
 Replace `harness/` as usual. The studio has a Real materials button in its inspector (`amazing3d/studio/realism.js`); it
 changes no file and nothing runs until it is pressed. Roll back with the older folder.
 
+## Version 2.62.0: the software renderer's settings are part of a pass
+
+Replace `harness/` as usual. On a machine that sets any of the six renderer settings (`CHANGELOG.md` 2.62.0), the
+first run after the upgrade keeps no earlier pass, once; elsewhere nothing changes. Roll back by putting back 2.50.0's
+`bin/proven-suites.mjs`.
+
 ## Version 2.35.0: the eyes agree as the head moves
 
 Replace `harness/` as usual. `harness/vr/` has one more should check, `eyes-agree`, played on every VR page; a warning

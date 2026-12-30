@@ -1,3 +1,5 @@
+// Flow: Start the local setup service and open the project configuration page.
+// Works with: ./install.mjs, ./bin/version.mjs, ./admin/tiles.mjs.
 // start.mjs - SHAAG SETUP: one command, then a page in your browser walks every step, checks each one, and says what
 // is next. Run it from the unzipped kit (or, once installed, from harness/ with `npm run harness:setup`):
 //
@@ -7,14 +9,17 @@
 //
 // THE STEPS: 1 this machine (Node, git), 2 install the kit, 3 the project (name, branch, production marker), 4 the
 // Admin's tiles, 5 the owner (made on the Admin itself), 6 where the checks run, 7 the AI roles, 8 GitHub's settings,
-// 9 device review (a project with pages gets the device size walk as its check:devices suite), 10 the proof (the kit's selftest), then a one-page report in harness/SETUP-REPORT.md. Stop at any step and run this
+// 9 device review (a project with pages gets the device size walk as its check:devices suite), 10 the proof (the
+// kit's selftest), then a one-page report in harness/SETUP-REPORT.md. Stop at any step and run this
 // again: the page starts where you are, because each step's state is read from the repository, not remembered.
 //
 // THE LOCKS: the page listens on 127.0.0.1 only and answers only a request addressed to 127.0.0.1 or localhost on its
 // own port (another site's page cannot reach it through a renamed address); it opens only with the one-time code this
 // terminal prints (in the address's #part, which no browser sends to a server); 10 wrong codes and it stops; every
-// change is a POST of JSON with the page's own header from its own origin; it never asks for, shows or keeps a password,
-// a key or a token (the owner is made on the Admin, keys go in your CI host's settings); it stops itself after two hours.
+// change is a POST of JSON with the page's own header from its own origin; it never asks for, shows or keeps a
+// password,
+// a key or a token (the owner is made on the Admin, keys go in your CI host's settings); it stops itself after two
+// hours.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -26,12 +31,19 @@ import { kitVersion, kitFiles } from './bin/version.mjs';
 import { KIT_TILES, cleanSite } from './admin/tiles.mjs';
 import { readRoles, cleanRoles, providerFor, AI_ROLES, PROVIDERS, DEFAULT_KEY_ENV, FILE as AI_FILE } from './ai/roles.mjs';
 
+// Directory containing the setup service and installer.
 const KIT = path.dirname(fileURLToPath(import.meta.url));
+// Location of setup page assets.
 const PUBLIC = path.join(KIT, 'setup');
+// Time before an unused setup session expires.
 const LIFE_MS = 2 * 60 * 60 * 1000;
+// Limit on failed attempts to access setup.
 const FAIL_LIMIT = 10;
+// Runner choices offered during initial configuration.
 const RUNNERS = ['hosted', 'local', 'cloud'];
+// Content policy for the local setup interface.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+// Resources the local setup server may return.
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/setup.js': ['setup.js', 'text/javascript; charset=utf-8'], '/setup.css': ['setup.css', 'text/css; charset=utf-8'] };
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (err) { return null; } };
@@ -48,6 +60,7 @@ export function githubOf(target) {
 
 /** The project's pages, if it has any: the first folder of the usual ones holding an index.html, or null. */
 export const PAGE_FOLDERS = ['public', 'static', 'www', 'dist', 'build', 'site', 'web', 'src', 'app', '.'];
+// Choose the network interface for setup.
 export function interfaceOf(target) {
   for (const f of PAGE_FOLDERS) if (fs.existsSync(path.join(target, f, 'index.html'))) return { folder: f, page: '/' };
   return null;
@@ -144,6 +157,7 @@ export function report(target, list, when) {
   fs.writeFileSync(path.join(target, 'harness', 'SETUP-REPORT.md'), lines.join('\n'));
 }
 
+// Create the local project setup service.
 export function createSetup(opts) {
   const target = path.resolve(opts.target);
   const port = opts.port;
@@ -156,8 +170,11 @@ export function createSetup(opts) {
   const stop = typeof opts.stop === 'function' ? opts.stop : () => {};
 
   const allowedHost = (h) => h === '127.0.0.1:' + port || h === 'localhost:' + port;
+  // Set response headers for the setup interface.
   function headers(extra) { return Object.assign({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin' }, extra || {}); }
+  // Send the requested status and structured response.
   function json(res, status, v, extra) { const b = JSON.stringify(v); res.writeHead(status, headers(Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(b) }, extra || {}))); res.end(b); }
+  // Read the submitted setup form payload.
   function body(req) {
     return new Promise((resolve) => {
       const chunks = []; let size = 0;
@@ -168,6 +185,7 @@ export function createSetup(opts) {
   }
   const cookieOf = (req) => { const m = /(?:^|;\s*)hs=([A-Za-z0-9_-]{43})/.exec(String(req.headers.cookie || '')); return m ? m[1] : ''; };
   const signedIn = (req) => sessions.has(cookieOf(req));
+  // Verify that the request originated from the setup page.
   function fromPage(req) {
     if (req.headers['x-harness-setup'] !== '1' || !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return false;
     const origin = req.headers.origin;
@@ -175,6 +193,7 @@ export function createSetup(opts) {
     return true;
   }
 
+  // Route requests to the appropriate setup operation.
   async function handle(req, res) {
     if (!allowedHost(String(req.headers.host || ''))) { res.writeHead(421, headers({ 'Content-Type': 'text/plain' })); res.end('This setup page answers only at 127.0.0.1:' + port); return; }
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -315,6 +334,7 @@ export function createSetup(opts) {
   return { handle, code };
 }
 
+// Launch the local setup page in a browser.
 function openBrowser(url) {
   const cmd = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
   try { const c = spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }); c.on('error', () => {}); c.unref(); } catch (err) { /* the address is printed anyway */ }

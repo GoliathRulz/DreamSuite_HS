@@ -1,0 +1,223 @@
+{
+  "console/auth.mjs": {
+    "source": "f8c10a52d0b22497f1c8c543ecc34616043cd27b9c0d7b41ebcecc52a5d78a3f",
+    "output": "8a25645e32ee15401eee6a348a69710d06bbb2acf00d508e372fbb2af109de72",
+    "before": {
+      "1": "// Flow: Check login credentials and prepare authenticator enrollment data.\n// Works with: the console dashboard and run ledger.",
+      "10": "// Password derivation parameters shared by enrollment and login.",
+      "11": "// Minimum length accepted for a new password.",
+      "13": "// Derive a stored password verifier with a fresh salt.",
+      "19": "// Compare the supplied password with the stored verifier.",
+      "36": "// Alphabet for encoding authenticator enrollment secrets.",
+      "37": "// Encode the authenticator secret for manual entry.",
+      "46": "// Decode the enrollment text into secret bytes.",
+      "59": "// Generate a secret for a new authenticator.",
+      "87": "// Build the enrollment URI for an authenticator.",
+      "93": "// Compare two stored digest values safely.",
+      "98": "// Required format of a console access key."
+    },
+    "replace": {}
+  },
+  "console/book.mjs": {
+    "source": "0e4b6ef086fc4e7f00e137cb9fcb34540d8c3b177a19bd36177cb560177d0490",
+    "output": "31edf085409ef15f0424656262e881251f41c6b062f92e4ad587356836b319ee",
+    "before": {
+      "1": "// Flow: Validate incoming run records and summarize recent activity.\n// Works with: the console dashboard and run ledger.",
+      "20": "// Recent run history retained in the ledger.",
+      "42": "// Execution locations recognized in incoming records.",
+      "43": "// Types of work recorded in the ledger.",
+      "44": "// Valid overall outcomes for a run.",
+      "45": "// Recognized outcomes of individual suite checks.",
+      "46": "// Permitted characters in a suite name.",
+      "47": "// Pattern for a complete revision identifier.",
+      "48": "// Expected owner and repository name format.",
+      "49": "// Allowed syntax for a source control reference.",
+      "58": "// Validate a nonnegative integer from a run record.",
+      "62": "// Normalize a recorded timestamp for the ledger.",
+      "182": "// Count outcomes in the supplied run results.",
+      "187": "// Find the central value of the recorded samples.",
+      "280": "// Reduce the recorded runs to console totals.",
+      "293": "// Determine the end time of a run.",
+      "295": "// Choose the indicator for the recorded outcome.",
+      "326": "  // Build the lookup identity for a run."
+    },
+    "replace": {
+      "2": "// lights, the meters and \"what needs you\". Pure functions of the book and the clock, so the selftest can prove each\n// one.",
+      "51": "/** A string from outside: control and direction characters out, cut to `max`, '' for anything not a string or\n * number. */",
+      "148": "/** A read map as sent (gzip, base64), opened and checked whole: { ok, suites, keys, run, sha } or { ok: false, field\n * }. */",
+      "196": " * a guess). week: runs, passes, fails, pass rate, our minutes and the hosted CI's, our share, and what our minutes\n * would",
+      "200": " * the gate kept in 30 days, and the minutes they would have taken at each suite's median. week.byPlace: the week's\n * runs and",
+      "201": " * minutes in each place (HARNESS.md \"Where work runs\", rule R-14), and hostedCost what the hosted minutes cost (an\n * estimate)."
+    }
+  },
+  "console/flow.mjs": {
+    "source": "27924ed4a29ce7f720ae9a334a4501884d9a42d48d694c456389b3d9b5b489ee",
+    "output": "b2b409060333f9518358f88db710f2268b486311203b747c17b78720378855de",
+    "before": {
+      "1": "// Flow: Compare recurring failures with the effects of earlier corrections.\n// Works with: the console dashboard and run ledger.",
+      "86": "// Measure the effect of corrections on subsequent checks."
+    },
+    "replace": {
+      "2": "// writes down each correction and whether it helped (LESSONS.md P-42).",
+      "3": "// The dashboard uses this record to show repeated failures and unstable checks.",
+      "4": "//",
+      "26": "// left out). Relaxing a check requires separate approval. ACTIONS lists every operation",
+      "27": "// this file supports. The selftest rejects any operation that would loosen a check.",
+      "28": "//",
+      "96": "/** THE FLAKY RECORDS: an episode opens at a flip, closes after CLEAN_RUNS passes on CLEAN_TREES trees, reopens on a\n * flip. */"
+    }
+  },
+  "console/merge-line.cjs": {
+    "source": "d53033d34da5725deda2874c604936cc3cfe805b1b7bee079bcefa10f758bc64",
+    "output": "79558b88dac8d01996039f13184f1a81610ad459affb1a5ddf9227e46c160b1a",
+    "before": {
+      "1": "// Flow: Record queue decisions and keep bounded histories of runs and merges.\n// Works with: the console dashboard and run ledger.",
+      "18": "// Limit on retained merge notes.",
+      "19": "// Bound on recorded gate runs.",
+      "20": "// Maximum merge events kept for review.",
+      "21": "// Limit on stored queue notifications.",
+      "22": "// Maximum data accepted during import.",
+      "23": "// Text budget for recorded decisions.",
+      "25": "// Number of notes retained per entry.",
+      "26": "// Recent records shown in the queue.",
+      "27": "// Accepted short or full revision identifiers.",
+      "28": "// Pattern for a complete commit identifier.",
+      "29": "// Date format for grouping queue activity.",
+      "34": "// Bound the text stored with a merge decision.",
+      "42": "// Initialize an empty record for the merge queue."
+    },
+    "replace": {
+      "10": "// full runs   an ask for a full run (the pull request, why, the minutes), then the line's OK or refusal with its reason",
+      "11": "// merges      the merge log: the pull request, its merge SHA, what it carried, the gate run and its minutes, live time",
+      "30": "// What a thread's own key may write: a note on a pull request and an ask for a full run. Holds, labels, OKs, merges\n// and pings stay with the line's key."
+    }
+  },
+  "console/public/console.js": {
+    "source": "c51eb5617cb970a4d268bb06555d06aa55fc26640bbea6016cc420f706a7f29a",
+    "output": "dab420c23adcabd42d71f72e3bc8a8c054c5846df384217445746e1f51698f62",
+    "before": {
+      "1": "// Flow: Open a session and display queue progress, run details and timing trends.\n// Works with: the console dashboard and run ledger.",
+      "7": "  // Labels explaining the run status indicators.",
+      "8": "  // Namespace for drawing scalable chart elements.",
+      "10": "  // Create an HTML element with the supplied content.",
+      "16": "  // Create a namespaced element for the chart.",
+      "21": "  // Display feedback for the current operation.",
+      "22": "  // Describe how recently an event occurred.",
+      "31": "  // Format elapsed time for the dashboard.",
+      "48": "  // Place a text label on the chart.",
+      "50": "  // Send a request to the console service.",
+      "55": "  // Collect values from the current form.",
+      "60": "  // Readable explanations for rejected requests.",
+      "72": "  // Show feedback for the current operation.",
+      "74": "  // Activate the requested panel in the console.",
+      "79": "  // Begin setup or open the current session.",
+      "137": "  // Withdraw access for the selected key.",
+      "145": "  // Refresh the console with current run records.",
+      "163": "  // Draw a usage indicator for the measured value.",
+      "178": "  // Display the progress of the merge queue.",
+      "246": "  // Show timing trends for recorded suites.",
+      "297": "  // Present recent changes in check reliability.",
+      "349": "  // Refresh the overview from the supplied records.",
+      "450": "  // Display names of the execution locations.",
+      "451": "  // Compare usage across execution environments.",
+      "484": "  // Group and display recorded work by day.",
+      "514": "  // Show the details of the selected run."
+    },
+    "replace": {}
+  },
+  "console/server.mjs": {
+    "source": "09be5b85f7c36676df8add46d5ab9b0468ed59ccbdeaeb38e42b248d6cfbb00f",
+    "output": "b77f362038afba4fec675be90fb652e8bcd8d8421b00cb552e411f0cbe5c2dbf",
+    "before": {
+      "1": "// Flow: Authenticate submissions and route console requests to the stored run data.\n// Works with: ./auth.mjs, ./book.mjs, ./speed.mjs.",
+      "39": "// Directory of this module for resolving adjacent files.",
+      "40": "// Directory containing console assets for the browser.",
+      "41": "// Location of the installed reference manual.",
+      "42": "// Storage filename for run history.",
+      "43": "// Storage filename for the suite dependency map.",
+      "44": "// Request size ceiling for incoming run reports.",
+      "45": "// Byte limit for uploaded dependency maps.",
+      "46": "// Maximum size of an interactive form submission.",
+      "47": "// Access key limit for this console.",
+      "48": "// Hourly request quota for a client.",
+      "49": "// Lifetime of a signed-in session.",
+      "50": "// Bound on concurrently stored sessions.",
+      "51": "// Time allowed to complete console setup.",
+      "52": "// Time allowed to finish sign-in.",
+      "53": "// Window for counting authentication failures.",
+      "54": "// Threshold for rejecting repeated failed attempts.",
+      "55": "// Storage ceiling for the run ledger.",
+      "56": "// Name pattern used when registering access.",
+      "58": "// Allowlist of static resources served by the console.",
+      "73": "// Content policy applied to console responses.",
+      "87": "// Create the local console and its request handlers.",
+      "116": "  // Serialize updates to the console state.",
+      "139": "  // Prepare a fresh enrollment for console access.",
+      "151": "  // Resolve the originating address for a request.",
+      "160": "  // Set the response policy for console resources.",
+      "169": "  // Send structured data with the requested status.",
+      "175": "  // Collect a request within its byte limit.",
+      "189": "  // Read the requested cookie from the incoming headers.",
+      "196": "  // Find the active session for the request.",
+      "203": "  // Format the cookie for the current session.",
+      "216": "  // Register a session after successful authentication.",
+      "233": "  // Resolve the key supplied with a request.",
+      "239": "  // Check the quota for the requesting client.",
+      "444": "  // Serve an allowed console file from disk.",
+      "453": "  // Dispatch the request to the matching console route.",
+      "475": "// Read console settings for the project."
+    },
+    "replace": {
+      "23": "// same owner, sessions and runner keys; `onRun` lets it put a red run on the Team board, `onDeploy` lets it\n// smoke-test a deploy."
+    }
+  },
+  "console/speed.mjs": {
+    "source": "3fd985bd7aa6737c4965e0f84c9de65df6910d6bd1322351277f18eb5f3585d3",
+    "output": "42410837c034090ea9c9a6c6456f34574cced98f5b154073ca57e38841625291",
+    "before": {
+      "1": "// Flow: Group checks by revision and compare the time needed to reach a passing result.\n// Works with: the console dashboard and run ledger.",
+      "9": "// Milliseconds per day for comparing timestamps.",
+      "14": "// Thresholds used to classify timing results.",
+      "28": "// Calculate the midpoint of the timing samples.",
+      "33": "// Identify the pull request associated with a merge.",
+      "37": "// Collect the gate runs used for timing comparisons.",
+      "173": "  // Readable labels for the timing view.",
+      "187": "  // Names of the environments used for comparison."
+    },
+    "replace": {
+      "4": "// Ported from the proving ground's own console (its Scheduling and Suites tabs), where the owner asked for them: \"We\n// should",
+      "46": " * passed that suite or kept its pass; with no suite, passed whole. With no pull request, a later default-branch run\n * did.",
+      "82": " * points    every finished run of the last SPEED_DAYS days that ran a suite, oldest first: its minutes and the minutes",
+      "85": " * outside   the last 7 days' runs outside the allowance, newest first, each with up to three suites slower than usual,",
+      "88": " * and that gate run was green. Otherwise, worst first: main-red (the default branch's run for it failed), flake",
+      "89": " * (its first gate run failed and passed again on the same commit), escape (precheck green, gate red: a gap in"
+    }
+  },
+  "console/value-settings.mjs": {
+    "source": "9476f27e44ab32f17206cb9cf8d60377ad4618aac18b724ece3c93c93921ebc3",
+    "output": "e06958776697b02e8aebe8f4183720d508efd654bf606cf02b58d07abd5b81ef",
+    "before": {
+      "1": "// Flow: Validate configured targets for measuring the delivery process.\n// Works with: the console dashboard and run ledger."
+    },
+    "replace": {}
+  },
+  "console/value.mjs": {
+    "source": "83e652a712e4fd5070e24ff6f31b2d82eb42ec2b48b465fcd0e8b124c719d6b7",
+    "output": "56f23588905c65baa010a3a42c431210223507c37bdd2780d5bb0f7741285551",
+    "before": {
+      "1": "// Flow: Compare performance with configured targets and identify deteriorating measures.\n// Works with: ./book.mjs, ./speed.mjs, ./value-settings.mjs.",
+      "27": "// Decline that triggers a performance warning.",
+      "28": "// Distance from a target that merits attention.",
+      "29": "// Pattern identifying checks related to security.",
+      "30": "// Milliseconds per day for comparing timestamps.",
+      "32": "// Labels for the tracked measures.",
+      "39": "// Suggested corrections for declining measures."
+    },
+    "replace": {
+      "3": "// that is sliding is named before it falls under its target. Review performance alongside",
+      "4": "// delivery speed, accuracy, quality and security when deciding how to respond.",
+      "5": "//",
+      "110": "  // A gain bought with another measure is not a gain (the balance): name a measure that rose while another fell by\n  // more."
+    }
+  }
+}

@@ -1,14 +1,18 @@
+// Flow: Translate prompts into gemini requests and return the generated answer.
+// Works with: the project role configuration and provider adapters.
 // harness/ai/gemini.mjs - the Gemini adapter: one generateContent request over plain https. The key goes in the
 // x-goog-api-key header, never in the address (an address can end up in a log). A blocked prompt or a SAFETY stop comes
 // back as { ok: false, reason: 'refused' }.
 export const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
+// Build a provider request from the selected role and prompt.
 export function request(cfg, q) {
   const body = { contents: [{ role: 'user', parts: [{ text: q.prompt }] }], generationConfig: { maxOutputTokens: q.maxTokens } };
   if (q.system) body.systemInstruction = { parts: [{ text: q.system }] };
   return { url: BASE + encodeURIComponent(cfg.model) + ':generateContent', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key }, body };
 }
 
+// Extract the assistant response from the provider payload.
 export function answer(j) {
   if (!j || typeof j !== 'object') return { ok: false, reason: 'bad-answer' };
   const u = j.usageMetadata;

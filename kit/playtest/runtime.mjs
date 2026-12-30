@@ -1,3 +1,5 @@
+// Flow: Choose actions, observe the game response and record outcomes until the run ends.
+// Works with: ./contract.mjs.
 // harness/playtest/runtime.mjs - PLAYS A HARNESS: the tick loop, the picker's choices, the moves' steps and the trace.
 // One runtime plays every game; what differs per game is the harness (contract.mjs). The loop's shape follows
 // Autopilot's runtime (autopilot/runtime.py, Apache License 2.0, NOTICE.md here); this code is ours and asks no model.
@@ -6,10 +8,12 @@
 //
 // Every tick: observe, move the plan along (a step whose done(obs) is true stays done), read the status (the run ends
 // when it is not running), and at a decision point ask the picker. Decision points: nothing is running, the
-// running move finished, the moves on offer changed, and every 1/tempo seconds while one runs (tempo 0: never mid-move).
+// running move finished, the moves on offer changed, and every 1/tempo seconds while one runs (tempo 0: never
+// mid-move).
 // The running move's executor then takes one step. When a move ends, what it did is told to the picker, which learns.
 //
-// HOW A MOVE'S OUTCOME IS READ: its effect(before, after) when it has one (true, false, or null: cannot tell); else what
+// HOW A MOVE'S OUTCOME IS READ: its effect(before, after) when it has one (true, false, or null: cannot tell); else
+// what
 // its executor returned (a Result's ok, or false); else null. A move stopped for a better one counts as "cannot tell".
 // A move that throws or runs past its maxSeconds did not work.
 //
@@ -23,14 +27,20 @@
 // live(snapshot), when given, is called with each sample: the command line writes it to the run's live.json.
 import { Result, Status } from './contract.mjs';
 
+// Error streak that stops a run.
 const ERROR_RUN = 10;
+// Observation period following a game action.
 const OBSERVE_MS = 10000;
+// History window for recently attempted actions.
 const RECENT = 12;
+// Limit on distinct measurements per run.
 const MAX_METRICS = 12;
+// Sample limit for each recorded metric.
 const MAX_POINTS = 1200;
 
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Bound the time spent waiting for a game action.
 function within(promise, ms, what) {
   let timer;
   return Promise.race([
@@ -89,6 +99,7 @@ export async function play({ game, harness, picker, seconds = 120, trace = () =>
 
   const tally = (name) => moves[name] || (moves[name] = { tried: 0, worked: 0, failed: 0, unknown: 0, ms: 0, why: [] });
 
+  // Finalize the current observation and release pending work.
   async function finish(r, after, result, why) {
     // stopped for a better move: cannot tell; threw or ran too long (result false with a why): did not work
     const ok = why === 'replaced' ? null : result === false && why ? false : outcomeOf(r.option, result, r.before, after);

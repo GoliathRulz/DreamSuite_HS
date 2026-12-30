@@ -1,5 +1,8 @@
+// Flow: Open each configured scene and evaluate its behavior for the selected headset.
+// Works with: ./checks.mjs, ./chrome.mjs, ./serve.mjs.
 // harness/vr/run.mjs - `node harness/vr/run.mjs`: THE VR CHECKS, played in a stand-in Meta Quest 3 and a stand-in Apple
-// Vision Pro (harness/vr/headset.js) in a headless Chrome, against every page harness.vr.json names (a page's "headsets"
+// Vision Pro (harness/vr/headset.js) in a headless Chrome, against every page harness.vr.json names (a page's
+// "headsets"
 // can name one). Make it one of your suites: add
 // "check:vr": "node harness/vr/run.mjs" to package.json and "check:vr" to harness.config.json's suites.
 //
@@ -8,7 +11,8 @@
 //   node harness/vr/run.mjs --shots out/vr      also keep a picture of each eye pair (passthrough as a checkerboard)
 //   node harness/vr/run.mjs --init              write a starting harness.vr.json (never over one that is there)
 //
-// harness/vr/checks.mjs lists every check, how hard it is and the rule it comes from; harness/vr/README.md is the guide.
+// harness/vr/checks.mjs lists every check, how hard it is and the rule it comes from; harness/vr/README.md is the
+// guide.
 // It only ever opens 127.0.0.1: a folder it serves itself ("root") or your own server on the loopback ("base").
 // Exit 1 when a must check fails; a should check only warns. A page from a module can call runVr() directly.
 import fs from 'node:fs';
@@ -18,19 +22,27 @@ import { CHECKS, BY_ID, HEADSETS, playedOn, pageConfig } from './checks.mjs';
 import { launch } from './chrome.mjs';
 import { serve } from './serve.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Project directory containing the headset configuration.
 export const ROOT = path.dirname(path.dirname(HERE));
+// File specifying pages and checks for this run.
 export const CONFIG_FILE = 'harness.vr.json';
+// Headset simulation injected into the test page.
 const HEADSET = fs.readFileSync(path.join(HERE, 'headset.js'), 'utf8');
 // each stand-in's user agent, as headset.js gives it
 const UA = { quest3: /QUEST3 = \{[\s\S]*?userAgent: '([^']+)'/.exec(HEADSET)[1], visionpro: /VISIONPRO = \{[\s\S]*?userAgent: '([^']+)'/.exec(HEADSET)[1] };
 const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// The busy processes a stress run put beside this suite (rule T-37), 0 in a gate or plain run: frame time is then measured,
-// not judged. A CI job (GITHUB_ACTIONS) never takes it, whatever its machine's environment holds: the gate always judges.
+// The busy processes a stress run put beside this suite (rule T-37), 0 in a gate or plain run: frame time is then
+// measured,
+// not judged. A CI job (GITHUB_ACTIONS) never takes it, whatever its machine's environment holds: the gate always
+// judges.
 const LOAD = process.env.GITHUB_ACTIONS === 'true' ? 0 : Number(process.env.HARNESS_STRESS_LOAD) || 0;
-/** A frame time against its budget (rule T-37): null within it, 'over' over it, 'load' over it under a stress run's load. */
+/** A frame time against its budget (rule T-37): null within it, 'over' over it, 'load' over it under a stress run's
+ * load. */
 export const frameTimeUnderLoad = (p95, budget, load = LOAD) => (p95 <= budget ? null : load > 0 ? 'load' : 'over');
+// Wait until the supplied condition is satisfied.
 async function until(fn, ms) { const t0 = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t0 > ms) return null; await sleep(40); } }
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
@@ -39,7 +51,8 @@ const f1 = (n) => (Math.round(n * 10) / 10).toString();
 const middle = (a) => { if (!a.length) return 0; const o = a.slice().sort((x, y) => x - y), h = o.length >> 1; return o.length % 2 ? o[h] : (o[h - 1] + o[h]) / 2; };
 
 /** Flashes in the worst second of one eye's series of { t, lum } (WCAG 2.3.1: a flash is a pair of opposing changes of
- *  at least a tenth of full brightness, the darker side below 0.8). Measured on the eye's whole picture, a simplification. */
+ * at least a tenth of full brightness, the darker side below 0.8). Measured on the eye's whole picture, a
+ * simplification. */
 export function worstFlashes(series) {
   const turns = [];
   let lo = null, hi = null, dir = 0;
@@ -61,7 +74,8 @@ const shownJs = (sel) => `(() => { const el = document.querySelector(${JSON.stri
   const by = covered ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') + (typeof hit.className === 'string' && hit.className.trim() ? '.' + hit.className.trim().split(/\s+/).join('.') : '') : '';
   return { found: true, shown, covered, by, x, y }; })()`;
 
-/** Plays every check against every page. opts: { base | root, pages, only, shots, chrome, out }. Resolves the results. */
+/** Plays every check against every page. opts: { base | root, pages, only, shots, chrome, out }. Resolves the
+ * results. */
 export async function runVr(opts) {
   const out = opts.out || ((l) => console.log(l));
   const only = opts.only && opts.only.length ? new Set(opts.only) : null;
@@ -79,7 +93,8 @@ export async function runVr(opts) {
       // each page on each headset it names; the checks that need no headset once, with the first
       for (const [k, h] of pg.headsets.entries()) {
         out('\nVR checks: ' + pg.name + ' (' + pg.path + ') on ' + HEADSETS[h] + '\n');
-        // a page that stops (a call past its deadline, a step that never came) fails its unreached checks with the reason,
+        // a page that stops (a call past its deadline, a step that never came) fails its unreached checks with the
+        // reason,
         // and the run goes on to the next page, instead of the whole suite stopping with no word of where (CI-379)
         let res;
         try { res = await checkPage(browser, base, pg, only, opts.shots, h, k === 0); }
@@ -108,6 +123,7 @@ export async function runVr(opts) {
   return { results, summary };
 }
 
+// Exercise a project page in the simulated headset.
 async function checkPage(browser, base, pg, only, shots, H, first) {
   const Q = H === 'quest3';
   const res = new Map();
@@ -118,6 +134,7 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
   const skip = (id, d) => put(id, 'skip', d);
   for (const [id, why] of Object.entries(pg.skip)) skip(id, 'skipped in ' + CONFIG_FILE + ': ' + why);
   const want = (...ids) => ids.some((id) => (!only || only.has(id)) && !res.has(id) && playedOn(BY_ID.get(id), H) && (first || !BY_ID.get(id).once));
+  // Checks performed during the main visit.
   const MAIN = CHECKS.filter((c) => playedOn(c, H)).map((c) => c.id).filter((id) => !['no-webxr', 'no-headset', 'declined', 'ar-gating'].includes(id));
 
   const visit = async (headset) => {
@@ -182,6 +199,7 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
     const page = await visit({});
     try { await mainVisit(page); } finally { await page.close(); }
   }
+  // Run the primary visit for the chosen headset.
   async function mainVisit(page) {
     // what this visit could not reach; passthrough from its own control is tried on its own visit
     const rest = (why) => { for (const id of MAIN) if (!(id === 'see-through' && pg.enterAr)) skip(id, why); };
@@ -269,7 +287,8 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
       const turned = top(turn) > 3 * top(still) + 0.002, moved = top(move) > 2 * top(still) + 0.001;
       judge('head-tracking', drawn > 0.005 && turned && moved, 'turning 15 degrees changed ' + (top(turn) * 100).toFixed(1) + '% and moving 10 cm ' + (top(move) * 100).toFixed(1) + '% (still: ' + (top(still) * 100).toFixed(1) + '%)',
         drawn <= 0.005 ? 'almost nothing is drawn, so nothing can follow the head' : (!turned ? 'turning the head 15 degrees barely changed the picture (' + (top(turn) * 100).toFixed(2) + '%)' : 'moving the head 10 cm barely changed the picture (' + (top(move) * 100).toFixed(2) + '%)') + ': is the view taken from the headset\'s pose?');
-      // fixed to the face: detail that sat still in the same place when the head turned, when it moved and when it tipped
+      // fixed to the face: detail that sat still in the same place when the head turned, when it moved and when it
+      // tipped
       // (one or two alone can be fooled by a repeating pattern, such as a floor's squares, landing on itself: on the
       // Vision Pro's wider view the sample's own floor did, 17% for turn and move alone)
       const locked = ['left', 'right'].map((eye) => { let detail = 0, both = 0; for (let i = 0; i < turn[eye].map.length; i++) { if (turn[eye].map[i] === '.') continue; detail++; if (turn[eye].map[i] === 's' && move[eye].map[i] === 's' && tilt[eye].map[i] === 's') both++; } return { detail, share: detail ? both / detail : 0 }; });
@@ -299,7 +318,8 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
     }
     const selectHeard = (l) => !!(l.listens.select || l.listens.selectstart || l.listens.selectend);
     if (!Q) {
-      // the Vision Pro: nothing in hand until a pinch, which is a select from a transient pointer along the gaze. A look
+      // the Vision Pro: nothing in hand until a pinch, which is a select from a transient pointer along the gaze. A
+      // look
       // and a pinch from each hand, with the gaze alone and then with the two tracked hands too (given only when the
       // page asked for hand-tracking); no input has a gamepad, so a page that reads one gets nothing, or throws
       const e = page.errors.length, changed = [];
@@ -316,8 +336,10 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
     } else {
       // the controllers
       const arDraws = (k) => (mainMode === 'immersive-ar' ? '; in passthrough the person sees their own, so if the page draws none on purpose set expect.' + k + ' to false' : '');
-      // with nothing in hand, then with the input, until two such pairs agree (three at most): in a lively scene (things
-      // coming and going) the count moves meanwhile, so one pair alone could say either. The middle counts are the ones said
+      // with nothing in hand, then with the input, until two such pairs agree (three at most): in a lively scene
+      // (things
+      // coming and going) the count moves meanwhile, so one pair alone could say either. The middle counts are the
+      // ones said
       const pairs = async (inp) => {
         const n0 = [], w = [];
         const yes = () => w.filter((x, k) => x > n0[k]).length;
@@ -330,7 +352,7 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
       // and does the picture follow them: with the input in hand and the head still, the hands are moved up and aside
       // and back. A page that draws at the hands changes where they went more than the scene changes on its own in
       // the same frames; a page that swaps its own things as the input comes (a dock shown only with nothing in hand)
-      // can hide what it draws from a count, never from this (the kit's; Mirelight's look-and-pinch dock, 2026-11-09)
+      // can hide what it draws from a count but still show a change between the input frames.
       const follows = async (inp) => {
         await kit(page, 'input("' + inp + '")'); await frames(page, 12);
         const got = [];
@@ -396,7 +418,8 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
       // page drew at them must go. With the menu still open the input is put down, and the frames just before and just
       // after are set side by side: what the page left at the hands goes with them, while the scene and any pause panel
       // stay in both. An opening counts only when the scene held still through both (every frame alike on each side, as
-      // things coming and going in a lively scene say nothing of the hands), until two such agree, five openings at most;
+      // things coming and going in a lively scene say nothing of the hands), until two such agree, five openings at
+      // most;
       // when the scene never holds still twice alike, most openings decide, each read at the frames nearest the switch
       const eFocus = page.errors.length;
       const frameDraws = async (from) => (await kit(page, 'stats(' + from + ')')).filter((x) => x.called).map((x) => x.left + x.right);
@@ -484,7 +507,8 @@ async function checkPage(browser, base, pg, only, shots, H, first) {
     const rcBad = after < 10 ? 'the frames stopped after a recentre' : errs(page, eRe).length ? 'it threw: ' + errs(page, eRe)[0]
       : 'after a step aside, a quarter turn and a recentre the world stayed where it was, not in front of the person again (' + (v2 ? 'the head stood ' + f1(Math.hypot(v2.p[0] - (v0 ? v0.p[0] : 0), v2.p[2] - (v0 ? v0.p[2] : 0))) + ' m and ' + f1(Math.abs(((v2.yaw - (v0 ? v0.yaw : 0) + 540) % 360) - 180)) + ' degrees off where it began' : 'the page drew no view') + '): draw with the reference space the headset resets, or put the world back on its reset event';
     judge('recenter', after >= 10 && !errs(page, eRe).length && (poseBack || pictureBack), 'reset sent to ' + spaces + ' reference space' + (spaces === 1 ? '' : 's') + ', and after a step aside and a quarter turn the world came back in front of the person (' + (poseBack ? 'the view from the head as it began' : 'the picture as it began') + ')', rcBad);
-    // ---- placement: the scene, a menu, the table (the kit's: the person decides where things stand). Each move the page
+    // ---- placement: the scene, a menu, the table (the kit's: the person decides where things stand). Each move the
+    // page
     // names is played with the controllers and then with the hands, the head still, then played backwards to put things
     // back. Before it, the same holds and lets go with the hands kept still (a pinch is also a select, which may change
     // the picture on its own); the move must change the picture more than twice that, and the picture must stay so
@@ -649,6 +673,7 @@ const STARTER = {
     expect: { drawsControllers: true, drawsHands: true, snapTurn: null, sound: false, hiddenSound: 'silent', exitSound: 'any', minClear: 0.2 },
     budget: { frameMs: null, drawCalls: null, triangles: null, leaks: 0 }, skip: {} }],
 };
+// Read the project settings for headset checks.
 export function loadVrConfig(file = path.join(ROOT, CONFIG_FILE)) {
   let raw;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (err) { throw new Error(CONFIG_FILE + ' could not be read (' + (err.code === 'ENOENT' ? 'there is none: node harness/vr/run.mjs --init writes a start' : err.message) + ')'); }

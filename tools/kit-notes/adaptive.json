@@ -1,0 +1,84 @@
+{
+  "adaptive/adaptive-report.mjs": {
+    "source": "0e6ee1a36d4594d34a8c70e67ae4d0c6486c77c74cdccd72fa21f99622551eaa",
+    "output": "d58d45487789c20adef00dbe93c2004a024699c613e2f5fb770aa69335582f9b",
+    "before": {
+      "1": "// Flow: Group measured layout failures by device and render the comparison charts.\n// Works with: the device matrix and adaptive layout reports.",
+      "17": "// Rule descriptions for explaining layout failures.",
+      "32": "// Severity order for sorting the findings.",
+      "33": "// Chart colors keyed by severity.",
+      "58": "// Estimate the impact of the recorded layout issues.",
+      "74": "// Draw the severity distribution as a ring.",
+      "89": "// Compare grouped results using stacked bars.",
+      "102": "// Summarize results across the tested size ranges.",
+      "112": "// Plot changes across successive device scans.",
+      "135": "// Read a saved report as structured data.",
+      "198": "// Turn recurring failures into suggested lessons.",
+      "214": "// Styles embedded in the standalone report.",
+      "291": "// Assemble the device findings into the report page."
+    },
+    "replace": {
+      "7": " * \"look\":  [{ \"device\": \"iphone-14-up\", \"screen\": \"menu\", \"severity\": \"P2\", \"what\": \"...\", \"fix\": \"...\",\n * \"missedByScan\": true, \"rule\": \"AF-SAFE\" }],",
+      "8": " * \"ideas\": [{ \"title\": \"...\", \"why\": \"...\", \"area\": \"layout|readability|input|accessibility|performance|process\",\n * \"effort\": \"S|M|L\" }],",
+      "137": "/** Rank what to fix first: the same rule on the same element, everywhere it shows, weighted by how much it stops a\n * player. */",
+      "180": "/** What this run teaches: fixed, back again, flaky, missed by the scan, not covered. The procedure's\n * self-correction. */"
+    }
+  },
+  "adaptive/adaptive-run.mjs": {
+    "source": "7bb2b451c0049f4ed8bb4ee3cbdc72d8948c287edd23cc3021d6633b5568ebd2",
+    "output": "8ebeb7f7e6cdfd381aed5995a68dfa4d2d56f679668c7f245d4244f77b72c33b",
+    "before": {
+      "2": "// Flow: Open each configured viewport, run the scanner and save the evidence.\n// Works with: ./adaptive-report.mjs.",
+      "27": "// Directory of this module for resolving adjacent files.",
+      "28": "// In-page scanner injected into each test viewport.",
+      "29": "// Profiles used to size the browser.",
+      "37": "// Resolve the browser driver from the installed dependencies.",
+      "46": "// Pages already prepared for font measurement.",
+      "78": "// Wait for pending page layout work to finish.",
+      "92": "// Collect rule violations from the loaded page.",
+      "98": "// Save a screenshot of the current viewport.",
+      "121": "// Walk configured device profiles and collect results."
+    },
+    "replace": {
+      "7": " * node adaptive-run.mjs report --out adaptive-report      (rebuild report.html and report.pdf after notes.json changes)",
+      "8": " * node adaptive-run.mjs selftest                            (prove the scan finds planted faults and passes a clean\n * page)",
+      "64": "    // a font changes every line's length, and the test machine's fonts are not the player's: measure in a wide sans\n    // and serif too",
+      "134": "  // the lessons: what earlier runs taught, applied to this one (a device added, wide fonts, the turns, a stricter\n  // option)"
+    }
+  },
+  "adaptive/adaptive-scan.js": {
+    "source": "babcecb9e9821aba7005bab9fe0a43e397ef774958e61a26f99d226cc85e6c38",
+    "output": "390d081f33cbacd618200e743cafd6f84f9be2fdae31962fea63337a347d4cd6",
+    "before": {
+      "1": "// Flow: Measure interactive controls and report layout rule violations to the runner.\n// Works with: the device matrix and adaptive layout reports.",
+      "132": "  // Interactive elements included in touch target measurements."
+    },
+    "replace": {
+      "13": " * P2; on a computer, which is more flexible, P3. Players make text bigger with the game's own text choice",
+      "15": " * AF-INPUT     every box a player types in or picks from is 16 px or more (an iPhone zooms the page in on a smaller\n * one;"
+    }
+  },
+  "adaptive/adaptive.config.example.mjs": {
+    "source": "0f34431e7017eb9ea507f35a04c1fe395e9396c7a300d46d214e467f602358f7",
+    "output": "0edfb165cf25a0e92bd72aaa5915a908d3646df914fcf45925b1dd7ed7c793e6",
+    "before": {
+      "1": "// Flow: Supply test pages, readiness signals and allowed exceptions to the device walk.\n// Works with: the device matrix and adaptive layout reports."
+    },
+    "replace": {
+      "66": "  // canvas: () => window.game ? window.game.hitAreas() : null,   // { buttons: [{ name, l, t, r, b }], words: [{\n  // name, size, l, t, r, b }] }",
+      "80": "    // { rule: 'AF-TEXT', key: 'small.legal', reason: 'the store requires this line; it is also on the About screen\n    // at 18 px', until: 'YYYY-MM-DD' },"
+    }
+  },
+  "adaptive/browser-guard.mjs": {
+    "source": "9b19f729db066ede45d28e55256fff322a9bcf85ca1e1e8ab1104150411e8500",
+    "output": "c618d572853f56dd74c5a1f3e67f5f0902680558b6e363c60d5553b412130c6b",
+    "before": {
+      "1": "// Flow: Track the browser process tree and release owned processes when the check ends.\n// Works with: browser launches and process cleanup in the test runners.",
+      "19": "// Destination for reporting browser processes left behind.",
+      "20": "// Browser ownership checks injected into the worker."
+    },
+    "replace": {
+      "13": "// SIGKILL after 3 s), writes them to harness-orphans.log in the temp folder, and exits. It never stops a process the\n// launcher did not start, and it ends after 24 hours at most."
+    }
+  }
+}

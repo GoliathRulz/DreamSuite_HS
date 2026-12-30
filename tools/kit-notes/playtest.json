@@ -1,0 +1,150 @@
+{
+  "playtest/contract.mjs": {
+    "source": "bea94afcbe03440260b85a6766d40c68716fbd288f52e75dd396415e38721479",
+    "output": "2257ed44a9848a1425f61ee8158902693f35730cc6118ea2b67b1bb83100dfae",
+    "before": {
+      "1": "// Flow: Validate the actions and observations exposed by a game.\n// Works with: the playtest runtime and observation history.",
+      "40": "// Identifier format for fields exposed by a game."
+    },
+    "replace": {
+      "11": "// harness.status(obs)                   running, done or failed (the episode ends when not running)",
+      "116": "   * Optional: the numbers to chart while the run plays (balancing: score, coins, health, enemies left, a win).\n   * Return an"
+    }
+  },
+  "playtest/engine.mjs": {
+    "source": "4354b127e769ab7fa6f9389c663a53599fd9bd853a9a643fe08332a8c52f1b50",
+    "output": "c218c2d5f1c6df368acd7c36fe7e24545ab1b27e479bc3ee40de30d8ff5c29a5",
+    "before": {
+      "1": "// Flow: Launch a test page, interact with its controls and collect screen evidence.\n// Works with: ./contract.mjs.",
+      "39": "// Directory of this module for resolving adjacent files.",
+      "40": "// Directory containing device and layout checks.",
+      "41": "// Device profiles for browser emulation.",
+      "42": "// Layout scanner loaded into the game page.",
+      "43": "// Bound on reported browser issues.",
+      "44": "// Loopback names allowed for local playtests.",
+      "48": "// Find the installed browser automation library.",
+      "60": "// Start the local server for the game under test.",
+      "99": "// Decode the screenshot into pixel data.",
+      "201": "// Keyboard inputs available to the test driver.",
+      "249": "  // Run the requested evaluation in the game page.",
+      "250": "  // Wait for the game to finish updating.",
+      "261": "  // Send a tap at the chosen screen position."
+    },
+    "replace": {
+      "97": "// ---- a small PNG reader, for the picture hash (Chromium's screenshots: 8-bit RGB or RGBA, not interlaced)\n// ------------",
+      "159": "// ---- what the page is showing\n// ------------------------------------------------------------------------------------------"
+    }
+  },
+  "playtest/explorer.mjs": {
+    "source": "ddec7a1a4d25658e382a94485221295aeef1774e87db297ea0f3bdc917f5446b",
+    "output": "c4155f0477768802a1ad20aaa9d0cb732bf8ed957890967e6deecf3bcd0aaf62",
+    "before": {
+      "1": "// Flow: Inspect available controls and offer safe actions for the next move.\n// Works with: ./contract.mjs, ./engine.mjs.",
+      "20": "// Actions avoided during automated exploration.",
+      "21": "// Retry budget before choosing another action.",
+      "22": "// Visual change needed to count as progress."
+    },
+    "replace": {
+      "5": "// MOVES. Every control the page shows (game.look(): buttons, links inside the game, tabs, toggles) is a move named\n// by its",
+      "7": "// adds nine taps on a 3 x 3 grid of it. Escape (first when a dialog is open), Enter and Space are moves too, ranked\n// low.",
+      "15": "// (harness/adaptive/adaptive-scan.js: text too small, controls too small, off the screen, under the camera,\n// overlaps). It ends \"done\" when 40 moves in a row found no"
+    }
+  },
+  "playtest/memory.mjs": {
+    "source": "c4e829869c8e9e55d55f9e7205c379025438386e74a06659a7883ac67f6e7a04",
+    "output": "fdb0a6202ba55042b992ab9613d741c6e1c4d194d58a542af3145f81b02b848f",
+    "before": {
+      "1": "// Flow: Load previous observations and persist what the current session learned.\n// Works with: the playtest runtime and observation history.",
+      "20": "// Format for identifying the game being tested.",
+      "21": "// Valid run identifiers used for saved observations.",
+      "22": "// Files and folders containing learned observations.",
+      "23": "// Backup location used when resetting observations.",
+      "25": "// Locate the storage directory for learned playtest data.",
+      "37": "// Load saved observations from a structured file."
+    },
+    "replace": {
+      "29": "/** The folder of one game's memory (made 0700 when missing). game: a page folder's name, e.g. \"mirelight\", or\n * \"main\". */",
+      "73": "/** A summary of a game's memory: { runs, screens, moves, situations }. All 0 means the next run starts as on a new\n * game. */"
+    }
+  },
+  "playtest/picker.mjs": {
+    "source": "de98a6e8a54d2c54cc88cb736b4666cd15ccefdcd0f519caff739dc18270ce41",
+    "output": "30f6f4c4bab2297263dcd941ddfa091d173a55aa61a5d8f1faeb01bca1b6ad23",
+    "before": {
+      "1": "// Flow: Rank available actions using prior outcomes and exploration weights.\n// Works with: the playtest runtime and observation history.",
+      "22": "// Weight assigned to trying less familiar actions.",
+      "23": "// Score reduction for unsuccessful moves.",
+      "24": "// Failure streak used to discourage repeated attempts.",
+      "54": "  // Count the current sequence of unsuccessful actions.",
+      "64": "  // Rank a possible action against previous outcomes."
+    },
+    "replace": {}
+  },
+  "playtest/play.mjs": {
+    "source": "0cb30b4ef6e84e4f63d82623b0be0dd53756c10261b16f2e0ff7f23588445a83",
+    "output": "62c534d82c2ce138e51eee1d2b077260f64980d406da5defd6990dbab0253fd1",
+    "before": {
+      "1": "// Flow: Choose a game harness and device profiles and execute the playtest.\n// Works with: ./contract.mjs, ./picker.mjs, ./runtime.mjs.",
+      "31": "// Directory of this module for resolving adjacent files.",
+      "32": "// Ordering of exit outcomes across device runs.",
+      "33": "// Device selection when no profiles are requested.",
+      "35": "// Read project revision details for the report.",
+      "37": "// Parse playtest targets and execution options.",
+      "62": "// Select the game integration for a playtest.",
+      "169": "// Run the requested playtest and write its evidence."
+    },
+    "replace": {
+      "1": "// harness/playtest/play.mjs - THE PLAY TESTER: plays your game in a real Chromium at the size walk's devices, picks\n// every",
+      "4": "// node harness/playtest/play.mjs --config adaptive.config.mjs                    explore '/' on two devices, 60 s each",
+      "6": "// node harness/playtest/play.mjs --config adaptive.config.mjs --harness playtest/shop.mjs --kind goal --prompt \"buy\n// a hat\"",
+      "8": "// node harness/playtest/play.mjs forget <game>      start that game fresh (the old memory is moved aside, never\n// deleted)"
+    }
+  },
+  "playtest/report.mjs": {
+    "source": "f90c46fa38edb7f4b9f4cc1309ce5775156cc1e257a1c4278421a3a00a40a405",
+    "output": "098aa1ca0249432b0d1d0659cf8fd838af87ac80e862920044e65b5358dc8c4a",
+    "before": {
+      "1": "// Flow: Summarize recorded interactions and produce a verdict with supporting evidence.\n// Works with: ./memory.mjs.",
+      "25": "// Number of findings retained in the report.",
+      "26": "// Attempts required to classify an unresponsive action.",
+      "28": "// Choose the overall result from recorded findings.",
+      "105": "// Readable category labels for recorded problems."
+    },
+    "replace": {}
+  },
+  "playtest/runtime.mjs": {
+    "source": "8f96991e73ab4f1a512c018bb857ba51563409f6dbcc78c013731965d2fca777",
+    "output": "43230329be72c60ce0d8ec494dc0d31fbd7bf89304ce57c94e5124c1413f2751",
+    "before": {
+      "1": "// Flow: Choose actions, observe the game response and record outcomes until the run ends.\n// Works with: ./contract.mjs.",
+      "26": "// Error streak that stops a run.",
+      "27": "// Observation period following a game action.",
+      "28": "// History window for recently attempted actions.",
+      "29": "// Limit on distinct measurements per run.",
+      "30": "// Sample limit for each recorded metric.",
+      "34": "// Bound the time spent waiting for a game action.",
+      "92": "  // Finalize the current observation and release pending work."
+    },
+    "replace": {
+      "9": "// running move finished, the moves on offer changed, and every 1/tempo seconds while one runs (tempo 0: never\n// mid-move).",
+      "12": "// HOW A MOVE'S OUTCOME IS READ: its effect(before, after) when it has one (true, false, or null: cannot tell); else\n// what"
+    }
+  },
+  "playtest/selftest/game.js": {
+    "source": "76b6f7c26b11d3f813842fd253b25bf1e3c6f63996929a8d02b1243043160a63",
+    "output": "bae3ecb67b0c496d7acedbae9053ad776ef250b4eba555c23b8fca8857dce302",
+    "before": {
+      "1": "// Flow: Respond to test inputs with predictable state changes and sample failures.\n// Works with: the playtest runtime and observation history."
+    },
+    "replace": {}
+  },
+  "playtest/selftest/harness.mjs": {
+    "source": "7062b5daf929af704049e8dd4e1a1457122a7f33b1d4b2cf9b5e5ef0331ae169",
+    "output": "7461a9196277f212185d8ea6c03950df999961cebc38e70b0f0fa3a0a3534890",
+    "before": {
+      "1": "// Flow: Expose the sample game actions and measurements to the playtest runtime.\n// Works with: ../explorer.mjs.",
+      "13": "// Create the test adapter for the sample game."
+    },
+    "replace": {}
+  }
+}

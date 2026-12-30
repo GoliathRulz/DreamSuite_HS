@@ -1,3 +1,5 @@
+// Flow: Select a recorded game session and chart its measurements.
+// Works with: the administrative dashboard and project state.
 // The Play tests page: the play tester's runs, newest first, and one run's numbers over time, findings, moves and
 // pictures. A run that is playing is read again every 2 seconds. Every value from the server is written with
 // textContent or as SVG attributes, never as markup (LESSONS.md S-9). Pictures are asked for by number.
@@ -5,21 +7,31 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Namespace for drawing scalable chart elements.
   var SVG = 'http://www.w3.org/2000/svg';
+  // Rows displayed per page of recorded runs.
   var PAGE = 15;
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Create a namespaced element for the chart.
   function s(tag, attrs) { var el = document.createElementNS(SVG, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, String(attrs[k])); }); return el; }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); }); }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
+  // Add a labelled choice to the selector.
   function option(sel, v) { var o = h('option', null, v); o.value = v; sel.appendChild(o); }
 
   var view = null, at = 0, open = null, timer = null, wired = false;
 
+  // Prepare the rows shown for this selection.
   function rows() {
     var g = $('game').value, v = $('verdict').value;
     return view.runs.filter(function (r) { return (!g || r.game === g) && (!v || r.verdict === v); });
   }
+  // Render the list of recorded playtest sessions.
   function drawList() {
     var list = rows(), pages = Math.max(1, Math.ceil(list.length / PAGE));
     at = Math.min(at, pages - 1);
@@ -59,6 +71,7 @@
     return box;
   }
 
+  // Display the measurements from one recorded run.
   function drawRun(r) {
     $('run').hidden = false;
     $('run-title').replaceChildren();
@@ -85,6 +98,7 @@
     $('shots-h').hidden = !r.shots;
   }
 
+  // Select a recorded run for closer inspection.
   function show(game, runId) {
     clearTimeout(timer);
     get('/api/playtest/run?game=' + encodeURIComponent(game) + '&run=' + encodeURIComponent(runId)).then(function (j) {
@@ -94,6 +108,7 @@
     });
   }
 
+  // Load game and run data into the viewer.
   function load(then) {
     get('/api/playtest').then(function (j) {
       if (j.status === 401 || j.status === 403) { status(''); $('signin').hidden = false; return; }

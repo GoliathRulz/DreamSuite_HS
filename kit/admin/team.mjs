@@ -1,3 +1,5 @@
+// Flow: Validate requests and replies and present their decision history.
+// Works with: ../console/book.mjs.
 // harness/admin/team.mjs - THE TEAM BOARD: one message board between the project's owner and its AI agents (the
 // Console tile's Team tab). It holds the items' one shape and the rules for who may move them; harness/admin/server.mjs
 // keeps them in its book and answers the routes, behind the owner's sign-in and the agents' keys.
@@ -12,7 +14,8 @@
 // with (an agent key, made by the owner); `line` is the delivery line itself, which posts a red run to the owner and
 // nothing else.
 //
-// THE OWNER IS THE MIDDLE MAN. An item between two agents waits for the owner's go-ahead: the recipient can neither move
+// THE OWNER IS THE MIDDLE MAN. An item between two agents waits for the owner's go-ahead: the recipient can neither
+// move
 // it nor reply on it until the owner says go ahead (then it is theirs) or not now (then it is resolved, with the
 // owner's word). An item from the owner, or to the owner, needs no go-ahead. Nothing here wakes or pings anyone.
 //
@@ -25,17 +28,29 @@
 import crypto from 'node:crypto';
 import { text as clean } from '../console/book.mjs';
 
+// Participant reserved for the project owner.
 export const OWNER = 'owner';
+// Participant representing the merge queue.
 export const LINE = 'line';
+// Supported categories of board requests.
 export const TYPES = ['handoff', 'question', 'dependency', 'decision', 'review', 'work'];
+// Review tiers available when opening a request.
 export const TIERS = [1, 2, 3];
+// Allowed locations for team work.
 export const PLACES = ['top', 'up', 'down', 'bottom'];
+// Valid lifecycle states for board items.
 export const STATUSES = ['new', 'acknowledged', 'working', 'ready', 'resolved'];
+// Evidence formats accepted with a reply.
 export const EVIDENCE_KINDS = ['branch', 'commit', 'pr', 'doc', 'asset', 'validation', 'link', 'page'];
+// Maximum references stored with an item.
 export const MAX_EVIDENCE = 20;
+// History retained for an individual discussion.
 export const MAX_HISTORY = 300;
+// Outstanding request limit for the team board.
 export const MAX_OPEN_ITEMS = 200;
+// Number of resolved items included in a listing.
 export const LIST_RESOLVED = 60;
+// Syntax used when identifying an agent.
 export const AGENT_SHAPE = /^[a-z][a-z0-9-]{1,20}$/;
 // A link is https to a named host, with no user name or password in it. The page shows it with rel="noopener
 // noreferrer" and never as markup.
@@ -49,6 +64,7 @@ const PAGE_SHAPE = /^\/[A-Za-z0-9._~\/-]{0,200}$/;
 export function text(v, max) { return typeof v === 'string' ? clean(v.replace(/\s+/g, ' '), max) : ''; }
 const nameOf = (who) => (who === OWNER ? 'Owner' : who === LINE ? 'The line' : who);
 
+// Normalize one reference to supporting evidence.
 export function cleanEvidence(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return { ok: false };
   const kind = String(e.kind || '');
@@ -63,6 +79,7 @@ export function cleanEvidence(e) {
   else if (!PATH_SHAPE.test(ref) && !LINK_SHAPE.test(ref)) return { ok: false };
   return { ok: true, evidence: { kind, ref: ref || null, note: note || null } };
 }
+// Filter and bound evidence attached to an item.
 function cleanEvidenceList(v) {
   if (v == null) return { ok: true, list: [] };
   if (!Array.isArray(v) || v.length > MAX_EVIDENCE) return { ok: false };
@@ -169,6 +186,7 @@ export function createBoard(items, now, parties) {
   const queueOf = (to) => items.filter((x) => x.type === 'work' && x.to === to && x.status !== 'resolved').sort(byRank);
   const renumber = (q) => q.forEach((x, i) => { x.rank = i + 1; });
 
+  // Open a new item on the board.
   function post(clean, who) {
     if (clean.ref) {
       const same = items.find((x) => x.status !== 'resolved' && x.from === who && x.ref === clean.ref);
@@ -190,6 +208,7 @@ export function createBoard(items, now, parties) {
     return { ok: true, row, existing: false };
   }
 
+  // Record a response to an existing item.
   function reply(id, clean, who) {
     const it = items.find((x) => x.id === id);
     if (!it) return { ok: false, reason: 'not-found' };
@@ -246,6 +265,7 @@ export function createBoard(items, now, parties) {
       || (who === OWNER && x.status !== 'resolved' && waiting(x))));
   }
 
+  // Prepare board records for the requesting participant.
   function view() {
     const open = sorted(items.filter((x) => x.status !== 'resolved')).map(itemView);
     const resolved = items.filter((x) => x.status === 'resolved').sort((a, b) => (b.updatedAt < a.updatedAt ? -1 : 1)).slice(0, LIST_RESOLVED).map(itemView);

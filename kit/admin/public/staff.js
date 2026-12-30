@@ -1,25 +1,34 @@
+// Flow: Collect enrollment or login details and display the next authentication step.
+// Works with: the administrative dashboard and project state.
 // The staff's own pages: joining with the code the owner gave you, and signing in. Every value from the server is
 // written with textContent (LESSONS.md S-9); every POST carries the page's header and JSON.
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Append the supplied elements to their parent.
   function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  // Display feedback for the current operation.
   function status(t) { $('status').textContent = t || ''; }
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.http = r.status; return j; }); });
   }
+  // Create a labelled field for staff credentials.
   function field(label, name, type, extra) {
     var l = h('label', null, label + ' '); var i = h('input'); i.name = name; i.type = type || 'text'; i.required = true;
     Object.keys(extra || {}).forEach(function (k) { i.setAttribute(k, extra[k]); });
     return add(l, i);
   }
   var REASONS = { 'bad-join-code': 'That join code is wrong, used or past its day. Ask the owner for a new one.', password: 'The password needs ', 'bad-code': 'That authenticator code did not work: wait for the next one and try again.', 'start-again': 'That took too long: start again.', 'sign-in-refused': 'Name, password or code is wrong.', locked: 'Too many wrong tries: the account is locked for 15 minutes.', throttled: 'Too many tries from here: wait 15 minutes.' };
+  // Translate a rejection into a readable explanation.
   function why(j) { return j.reason === 'password' ? REASONS.password + j.detail + '.' : REASONS[j.reason] || 'Refused: ' + (j.reason || j.http); }
   var box = $('box');
   var page = document.body.getAttribute('data-page');
 
+  // Register a staff account using an invitation.
   function join() {
     add(box, h('h1', null, 'Set up your account'), h('p', null, 'Type the join code the owner gave you and a password of 12 characters or more. Next you add a key to your authenticator app.'));
     var f = add(h('form'), field('Join code', 'code', 'text', { autocomplete: 'off', placeholder: 'ABCD-EFGH-JKLM' }), field('New password', 'password', 'password', { autocomplete: 'new-password', minlength: '12' }), h('button', null, 'Next'));
@@ -49,6 +58,7 @@
     });
   }
 
+  // Submit credentials and handle the required sign-in steps.
   function signin(me) {
     if (me.signedIn) {
       var out = h('button', null, 'Sign out');

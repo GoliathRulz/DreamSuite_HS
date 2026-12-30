@@ -1,11 +1,16 @@
-// harness/playtest/play.mjs - THE PLAY TESTER: plays your game in a real Chromium at the size walk's devices, picks every
+// Flow: Choose a game harness and device profiles and execute the playtest.
+// Works with: ./contract.mjs, ./picker.mjs, ./runtime.mjs.
+// harness/playtest/play.mjs - THE PLAY TESTER: plays your game in a real Chromium at the size walk's devices, picks
+// every
 // move on this machine (no model, no tokens), and reports what went wrong plus the numbers it read while it played.
 //
-//   node harness/playtest/play.mjs --config adaptive.config.mjs                    explore '/' on two devices, 60 s each
+// node harness/playtest/play.mjs --config adaptive.config.mjs                    explore '/' on two devices, 60 s each
 //   node harness/playtest/play.mjs --config adaptive.config.mjs --kind test --device iphone-14-up --seconds 120
-//   node harness/playtest/play.mjs --config adaptive.config.mjs --harness playtest/shop.mjs --kind goal --prompt "buy a hat"
+// node harness/playtest/play.mjs --config adaptive.config.mjs --harness playtest/shop.mjs --kind goal --prompt "buy
+// a hat"
 //   node harness/playtest/play.mjs memory [game]      what it learned
-//   node harness/playtest/play.mjs forget <game>      start that game fresh (the old memory is moved aside, never deleted)
+// node harness/playtest/play.mjs forget <game>      start that game fresh (the old memory is moved aside, never
+// deleted)
 //   node harness/playtest/play.mjs selftest           proves itself on harness/playtest/selftest/ (needs Playwright)
 //
 // Options: --game <id> (letters, digits, dashes; default main), --page <path> (default /), --device <id> (again for
@@ -28,12 +33,17 @@ import { homeDir, gameDir, loadStats, saveStats, loadNotes, saveNotes, newRunId,
 import { buildReport, writeReport } from './report.mjs';
 import { Explorer } from './explorer.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Ordering of exit outcomes across device runs.
 const WORST = { 1: 4, 2: 3, 3: 2, 0: 0 };
+// Device selection when no profiles are requested.
 export const DEFAULT_DEVICES = ['iphone-14-up', 'laptop-1366x768'];
 
+// Read project revision details for the report.
 function git(args) { try { return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (err) { return ''; } }
 
+// Parse playtest targets and execution options.
 function args(argv) {
   const opt = (f) => { const i = argv.indexOf(f); return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null; };
   const opts = (f) => argv.flatMap((a, i) => (a === f && argv[i + 1] ? [argv[i + 1]] : []));
@@ -59,6 +69,7 @@ export function requestFrom(argv, devices) {
   return req;
 }
 
+// Select the game integration for a playtest.
 async function harnessFor(req, notes, log) {
   if (req.harness) {
     const mod = await import(pathToFileURL(path.resolve(req.harness)).href);
@@ -166,6 +177,7 @@ export async function selftest(log = console.log) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// Run the requested playtest and write its evidence.
 async function main(argv) {
   const cmd = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'play';
   const rest = cmd === 'play' && argv[0] !== 'play' ? argv : argv.slice(1);

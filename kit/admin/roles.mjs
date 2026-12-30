@@ -1,3 +1,5 @@
+// Flow: Map roles to permissions before allowing an administrative action.
+// Works with: the administrative dashboard and project state.
 // harness/admin/roles.mjs - WHAT EACH ROLE MAY DO: the one table every Admin route asks. A route names the capability
 // it needs (`security:read`), never the role it expects, so moving a capability between roles is one edit here. An
 // unknown capability answers no. Never write `role === 'owner'` anywhere else.
@@ -9,7 +11,9 @@
 // give a role a kit capability.
 export const ROLES = ['owner', 'admin', 'staff', 'viewer'];
 
+// Roles granted the full set of administrative capabilities.
 const ALL = ['owner', 'admin'];
+// Permissions granted to each administrative role.
 export const CAPABILITIES = Object.freeze({
   'home:read': ['owner', 'admin', 'staff', 'viewer'],
   'console:read': ['owner'],
@@ -43,6 +47,7 @@ export const CAPABILITIES = Object.freeze({
   'reactor:read': ALL,
 });
 
+// Syntax enforced for a capability identifier.
 export const CAPABILITY_SHAPE = /^[a-z][a-z0-9-]{1,30}:(read|write)$/;
 
 /**
@@ -61,6 +66,7 @@ export function withProjectCapabilities(extra) {
   return { table: Object.freeze(table), problems };
 }
 
+// Determine whether the role grants this capability.
 export function can(table, role, capability) {
   const allowed = table[capability];
   return Array.isArray(allowed) && allowed.includes(role);

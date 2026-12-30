@@ -1,3 +1,5 @@
+// Flow: Exercise admin behavior with controlled cases and report each assertion.
+// Works with: ../console/auth.mjs, ../admin/team.mjs, ../admin/roles.mjs.
 // harness/selftest/admin.mjs - the Admin, the Team board and the setup page, end to end, each on a free port of the
 // loopback and in its own temp folder. Called by run.mjs; never touches the repository it sits in.
 import fs from 'node:fs';
@@ -15,6 +17,7 @@ import { createHealth } from '../admin/health.mjs';
 import { cleanMessage } from '../admin/errors.mjs';
 import { cleanShot } from '../admin/inbox.mjs';
 
+// Create a client for the isolated administrative server.
 function client(base) {
   let cookie = '';
   const call = async (method, url, body, extra) => {
@@ -30,6 +33,7 @@ function client(base) {
 }
 const listen = async (handle) => { const s = http.createServer((q, r) => handle(q, r)); await new Promise((r) => s.listen(0, '127.0.0.1', r)); return s; };
 
+// Exercise admin behavior against controlled fixture data.
 export async function adminSelftest(check, temp) {
   // ---- the rules, without a server -----------------------------------------------------------------------------
   console.log('\nThe Admin: roles, tiles and the Team board\'s rules');
@@ -149,7 +153,8 @@ export async function adminSelftest(check, temp) {
     check('a red gate run goes on the board as tier 1, to the owner, naming the red suite', !!red && red.tier === 1 && red.to === 'owner' && /check:b/.test(red.title) && red.evidence.some((e) => e.ref === 'https://github.com/acme/app/actions/runs/42'));
     r = await anon.call('GET', '/api/team', undefined, as(runKey));
     check('a runner key is no agent key', r.status === 401);
-    // requirements channels (CHANNELS.md): the owner seeds and approves; an agent quotes, drafts and notes; one file each
+    // requirements channels (CHANNELS.md): the owner seeds and approves; an agent quotes, drafts and notes; one file
+    // each
     clock += 30000;
     r = await c.call('POST', '/api/channels/open', { code: codeNow(), channel: { title: 'Dark mode', seed: { words: 'Give the site a dark mode.' } } });
     const chId = r.json.channel && r.json.channel.id;

@@ -1,3 +1,5 @@
+// Flow: Issue limited invitations and site keys, then record use or revocation.
+// Works with: ../console/auth.mjs, ../console/book.mjs, ./store.mjs.
 // harness/admin/codes.mjs - THE INVITE CODES TILE: who may sign up to your app while its doors are mostly shut.
 //
 // A code is made here (a label, how many uses, how many days), shown ONCE, and kept only as its SHA-256. Your app's
@@ -19,13 +21,20 @@ import * as A from '../console/auth.mjs';
 import { text } from '../console/book.mjs';
 import { createStore } from './store.mjs';
 
+// Expected format of a site access key.
 export const SITE_KEY_SHAPE = /^hs_[A-Za-z0-9_-]{43}$/;
+// Upper bound on stored invitations.
 export const MAX_CODES = 2000;
+// Upper bound on issued site keys.
 export const MAX_SITE_KEYS = 5;
+// Largest permitted redemption count per code.
 export const MAX_USES = 1000;
+// Maximum validity period for issued codes.
 export const MAX_DAYS = 365;
+// Recent redemptions retained for review.
 const KEEP_USES = 50;
 
+// Create the invitation and site key registry.
 export function createCodes(opts) {
   const o = opts || {};
   if (!o.dir) throw new Error('the Invite codes tile needs the Admin\'s folder (dir)');
@@ -51,6 +60,7 @@ export function createCodes(opts) {
     await store.change((bk) => { bk.codes.push(row); });
     return { ok: true, code, row: view(row) };
   }
+  // Withdraw an invitation before its next use.
   async function revoke(id) {
     const c = store.get().codes.find((x) => x.id === id);
     if (!c) return { ok: false, reason: 'not-found' };
@@ -65,6 +75,7 @@ export function createCodes(opts) {
     await store.change(() => { c.used++; c.usedAt = (c.usedAt || []).concat(stamp()).slice(-KEEP_USES); });
     return { ok: true, label: c.label };
   }
+  // Create a site key for future requests.
   async function makeKey(name) {
     const n = text(name, 60);
     if (!n) return { ok: false, reason: 'name' };
@@ -74,6 +85,7 @@ export function createCodes(opts) {
     await store.change((bk) => { bk.keys.push(row); });
     return { ok: true, key, row: keyView(row) };
   }
+  // Prevent further use of a site key.
   async function revokeKey(id) {
     const k = store.get().keys.find((x) => x.id === id);
     if (!k) return { ok: false, reason: 'not-found' };
@@ -86,6 +98,7 @@ export function createCodes(opts) {
     const h = A.sha256(token);
     return store.get().keys.find((k) => !k.revokedAt && A.sameHash(k.hash, h)) || null;
   }
+  // Save the time of the latest key use.
   function used(k) { store.change(() => { k.lastAt = stamp(); }).catch(() => {}); }
   const viewAll = () => ({ ok: true, codes: store.get().codes.slice().reverse().slice(0, 500).map(view), keys: store.get().keys.map(keyView), damaged: store.damaged() });
   return { create, revoke, redeem, makeKey, revokeKey, keyOf, used, view: viewAll, flush: () => store.flush(), damaged: () => store.damaged() };

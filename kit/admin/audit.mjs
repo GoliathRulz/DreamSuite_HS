@@ -1,3 +1,5 @@
+// Flow: Record each administrative change in the appropriate audit file.
+// Works with: ../console/book.mjs.
 // harness/admin/audit.mjs - THE AUDIT LOG: one line for every change made through the Admin (who, when, what, from
 // which address), one file a month (audit-YYYY-MM.jsonl, 0600), appended, never trimmed or rewritten by the kit
 // (LESSONS.md W-14: an audit record is never deleted automatically). A secret, a key or a code is never written here:
@@ -7,8 +9,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { text } from '../console/book.mjs';
 
+// Filename pattern for identifying audit logs.
 const FILE_SHAPE = /^audit-(\d{4}-\d{2})\.jsonl$/;
 
+// Build the writer for administrative audit records.
 export function createAudit(dir, now) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   let queue = Promise.resolve();

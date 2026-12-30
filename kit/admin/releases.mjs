@@ -1,4 +1,7 @@
-// harness/admin/releases.mjs - MAJOR RELEASES (CHANNELS.md 2c, rule P-35): the release notes the project already writes,
+// Flow: Parse dated sections from project notes and extract changes for the release list.
+// Works with: the administrative dashboard and project state.
+// harness/admin/releases.mjs - MAJOR RELEASES (CHANNELS.md 2c, rule P-35): the release notes the project already
+// writes,
 // read by the Admin (/releases.html), never a second copy. Each major release: its title, its date, what changed for
 // users, what a returning user is shown, why it counts as major, the pull requests and channels it carries.
 //
@@ -7,7 +10,7 @@
 // under a line `<!-- release notes -->` (and its handoff under `<!-- handoff -->`), so each pull request writes a new
 // file and the shared log never conflicts (rule P-19); they read as if folded in, newest first.
 //
-// A SECTION is a `## ` heading with a date: `## 2026-12-11: Title` or `## Title (2026-12-11)`. It is MAJOR when it says
+// A section heading accepts YYYY-MM-DD before the title or in parentheses after it. It is MAJOR when it says
 // so (`- **Major:** yes`), when its `- **While You Were Out:**` (or `- **Returning users:**`) line is anything but
 // "none" or "no ...", when it names a new version of the kit (`Harness Kit 2.4.0`), or when it migrates data (a
 // `- **Migration:**` line, or "migrate" in its title); `- **Major:** no` keeps it minor. `- **For users:**` (or
@@ -15,21 +18,33 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Number of recent releases offered for review.
 export const MAX_RELEASES = 60;
+// Text budget for release summaries.
 const MAX_TEXT = 600;
+// Byte limit when reading release notes.
 const MAX_FILE = 4 * 1024 * 1024;
+// Maximum changes included per release.
 const MAX_CHANGES = 400;
+// Pattern for headings beginning with the release date.
 const HEAD_ISO_FIRST = /^## (\d{4}-\d{2}-\d{2}):?\s+(.*\S)\s*$/;
+// Pattern for headings ending with a parenthesized date.
 const HEAD_DATE_LAST = /^## (.*\S)\s+\((\d{4}-\d{2}-\d{2})\b[^()]*\)\s*$/;
+// Matcher for labelled entries in a release.
 const LINE = (name) => new RegExp('^- \\*\\*(?:' + name + '):\\*\\*\\s*(.*)$', 'i');
+// Allowed identifier for channel references.
 const CHANNEL_ID = /\bch-[0-9a-f]{8}\b/g;
+// Markers delimiting release sections in shared documents.
 const MARK = /^<!-- (release notes|handoff) -->[ \t]*$/;
+// Relative path syntax for locating release notes.
 export const SAFE_REL = /^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,200}$/;
 
+// Convert release markup to readable plain text.
 function plain(md) {
   return String(md || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`+([^`]*)`+/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 const clip = (t, max) => (t.length <= max ? t : t.slice(0, max - 3).replace(/\s+\S*$/, '') + '...');
+// Extract an individual change from a list item.
 function bullet(lines, i) {
   let out = lines[i];
   for (let j = i + 1; j < lines.length && /^\s{2,}\S/.test(lines[j]); j++) out += ' ' + lines[j].trim();
@@ -64,6 +79,7 @@ export function parseReleases(markdown) {
   return out;
 }
 
+// Commit the collected changes for one release.
 function finish(r) {
   const all = r.head + '\n' + r.body.join('\n');
   const kit = (/\bHarness Kit (\d+\.\d+\.\d+)\b/.exec(all) || [])[1] || null;

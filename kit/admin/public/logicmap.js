@@ -1,3 +1,5 @@
+// Flow: Map recorded suites to nodes and show details for the selected node.
+// Works with: the administrative dashboard and project state.
 // The Logic map page: a precheck run's suites as nodes, coloured and named by state, linked by how they tie together
 // ("feeds": one suite reads what another writes; "shares": they read many of the same files). While the run is going
 // the map is read again every 2 seconds. The layout is worked out here, the same way every time (no random start), so
@@ -7,7 +9,9 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Namespace for drawing scalable chart elements.
   var SVG = 'http://www.w3.org/2000/svg';
+  // Row count for paging through the map.
   var PAGE = 20, W = 960, H = 560;
   // State colours: each state also carries its name (legend, title, table), never colour alone.
   var STATE = {
@@ -15,11 +19,17 @@
     fail: { c: '#e24d4d', name: 'Failed' }, kept: { c: '#00a888', name: 'Kept (unchanged)' }, skip: { c: '#d28e05', name: 'Skipped' },
     idle: { c: '#4a4e63', name: 'Not in this run' },
   };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; }
+  // Create a namespaced element for the chart.
   function s(tag, attrs) { var el = document.createElementNS(SVG, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, String(attrs[k])); }); return el; }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); }); }
+  // Format a timestamp for local display.
   function when(v) { return v ? new Date(v).toLocaleString() : ''; }
+  // Choose the visual state of a map entry.
   function st(n) { return STATE[n.state] || STATE.idle; }
 
   var view = null, pos = {}, pick = null, at = 0, timer = null, wired = false;
@@ -58,6 +68,7 @@
     pos = p;
   }
 
+  // Filter map entries using the current controls.
   function shown() {
     var only = $('only').value, nodes = view.nodes, links = view.links.filter(function (l) { return l.kind === 'feeds' || $('shares').checked; });
     if (only === 'run') nodes = nodes.filter(function (n) { return n.inRun; });
@@ -71,6 +82,7 @@
     return { nodes: nodes, links: links.filter(function (l) { return have[l.from] && have[l.to]; }) };
   }
 
+  // Lay out the visible nodes and their connections.
   function drawGraph() {
     var g = shown(), svg = $('graph');
     layout(g.nodes, g.links);
@@ -97,8 +109,10 @@
     if (!g.nodes.length) { var e = s('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', class: 'lm-label' }); e.textContent = 'Nothing matches.'; svg.appendChild(e); }
   }
 
+  // Select a node and refresh its details.
   function choose(id) { pick = pick === id ? null : id; drawGraph(); drawDetail(); drawRows(); }
 
+  // Display the selected node and its relationships.
   function drawDetail() {
     var n = pick && view.nodes.filter(function (x) { return x.id === pick; })[0];
     $('detail').hidden = !n; if (!n) return;
@@ -116,6 +130,7 @@
     if (!l.children.length) l.appendChild(h('li', 'muted', 'No links: it stands alone.'));
   }
 
+  // Populate the paged list of map entries.
   function drawRows() {
     var list = shown().nodes.slice().sort(function (a, b) { return (a.state === 'fail' ? 0 : a.state === 'running' ? 1 : 2) - (b.state === 'fail' ? 0 : b.state === 'running' ? 1 : 2) || (a.id < b.id ? -1 : 1); });
     var pages = Math.max(1, Math.ceil(list.length / PAGE)); at = Math.min(at, pages - 1);
@@ -136,6 +151,7 @@
     $('prev').disabled = at === 0; $('next').disabled = at >= pages - 1;
   }
 
+  // Refresh the map summary above the graph.
   function drawTop() {
     var r = view.run, c = view.counts;
     $('run-title').replaceChildren();
@@ -151,6 +167,7 @@
     var b = h('li'); b.appendChild(h('span', 'lm-key shares')); b.appendChild(document.createTextNode('Reads the same files')); lg.appendChild(b);
   }
 
+  // Attach map actions to the page controls.
   function wire() {
     if (wired) return; wired = true;
     $('only').addEventListener('change', function () { at = 0; drawGraph(); drawRows(); });
@@ -159,6 +176,7 @@
     $('next').addEventListener('click', function () { at++; drawRows(); });
   }
 
+  // Load the latest graph and refresh the view.
   function read() {
     clearTimeout(timer);
     return get('/api/logicmap').then(function (j) {

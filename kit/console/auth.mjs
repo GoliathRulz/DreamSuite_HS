@@ -1,3 +1,5 @@
+// Flow: Check login credentials and prepare authenticator enrollment data.
+// Works with: the console dashboard and run ledger.
 // harness/console/auth.mjs - the console's locks: passwords, two-factor codes, sessions and runner keys. Node's own
 // crypto only, no package (LESSONS.md S-5).
 //
@@ -7,15 +9,19 @@
 // keeps only their SHA-256, so a copied book opens nothing.
 import crypto from 'node:crypto';
 
+// Password derivation parameters shared by enrollment and login.
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+// Minimum length accepted for a new password.
 export const MIN_PASSWORD = 12;
 
+// Derive a stored password verifier with a fresh salt.
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(String(password), salt, 64, SCRYPT);
   return { salt: salt.toString('base64'), hash: hash.toString('base64') };
 }
 
+// Compare the supplied password with the stored verifier.
 export function checkPassword(password, rec) {
   if (!rec || typeof rec.salt !== 'string' || typeof rec.hash !== 'string') return false;
   const want = Buffer.from(rec.hash, 'base64');
@@ -33,7 +39,9 @@ export function passwordProblem(password, name) {
   return null;
 }
 
+// Alphabet for encoding authenticator enrollment secrets.
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+// Encode the authenticator secret for manual entry.
 export function base32(buf) {
   let bits = 0, value = 0, out = '';
   for (const byte of buf) {
@@ -43,6 +51,7 @@ export function base32(buf) {
   if (bits > 0) out += B32[(value << (5 - bits)) & 31];
   return out;
 }
+// Decode the enrollment text into secret bytes.
 export function unbase32(text) {
   const clean = String(text || '').toUpperCase().replace(/[\s=-]/g, '');
   let bits = 0, value = 0;
@@ -56,6 +65,7 @@ export function unbase32(text) {
   return Buffer.from(out);
 }
 
+// Generate a secret for a new authenticator.
 export function newTotpSecret() { return base32(crypto.randomBytes(20)); }
 
 /** The 6-digit code for `step` (RFC 4226 over the 30-second step). */
@@ -84,17 +94,20 @@ export function checkCode(secret, code, now, lastStep) {
   return null;
 }
 
+// Build the enrollment URI for an authenticator.
 export function otpauthUri(secret, account, issuer) {
   const label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
   return 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=' + encodeURIComponent(issuer) + '&algorithm=SHA1&digits=6&period=30';
 }
 
 export const sha256 = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
+// Compare two stored digest values safely.
 export function sameHash(a, b) {
   const x = Buffer.from(String(a), 'hex'), y = Buffer.from(String(b), 'hex');
   return x.length === 32 && y.length === 32 && crypto.timingSafeEqual(x, y);
 }
 export const newToken = () => crypto.randomBytes(32).toString('base64url');
+// Required format of a console access key.
 export const KEY_SHAPE = /^hk_[A-Za-z0-9_-]{43}$/;
 export const newRunnerKey = () => 'hk_' + crypto.randomBytes(32).toString('base64url');
 /** A one-time setup code for the first owner, shown in the console's own log: 12 letters and digits in three groups. */

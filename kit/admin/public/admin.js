@@ -1,25 +1,33 @@
+// Flow: Fetch the signed-in dashboard and display available tools and agents.
+// Works with: the administrative dashboard and project state.
 // The Admin home. Every value from the server is written with textContent, never as markup (LESSONS.md S-9). Every
 // POST carries the page's header and JSON (the server refuses anything else).
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = String(text);
     return el;
   }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : 'never'; }
+  // Readable explanations for rejected requests.
   var REASONS = { code: 'That code did not work. Wait for the next one and try again.', name: 'Use lower case letters, digits and dashes, starting with a letter.', 'name-taken': 'An agent of that name already has a live key.', 'too-many-agents': 'Ten agent keys is the most: cancel one first.', throttled: 'Too many tries. Wait 15 minutes.' };
 
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
 
   var inboxWaits = {};
+  // Render the available administrative dashboard tiles.
   function tiles(list, waits) {
     var box = $('tiles');
     box.replaceChildren();
@@ -35,6 +43,7 @@
     });
   }
 
+  // Show the registered agents and their current state.
   function agents(list) {
     var rows = $('agent-rows');
     rows.replaceChildren();
@@ -60,6 +69,7 @@
     });
   }
 
+  // Fetch dashboard data and refresh the panels.
   function load() {
     return fetch('/api/admin/home', { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); }).then(function (j) {
       if (j.status === 401) { status(''); $('signin').hidden = false; $('home').hidden = true; return; }

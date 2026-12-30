@@ -1,3 +1,5 @@
+// Flow: Check for inherited desktop settings before headless browser work.
+// Works with: the harness runner and its project configuration.
 // harness/bin/headless-environment.mjs - reject WSL desktop bindings before headless validation (CI-359).
 // The WSL bridge can attach headless Chrome to a stalled desktop graphics context. Inspect only;
 // never change the host, browser flags, clocks, limits or environment. Callers unset variables in their child.
@@ -5,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Display settings checked before headless execution.
 export const GRAPHICS_VARIABLES = ['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'];
 
 /** Return inherited desktop variable names on WSL; no values or credentials are reported. */

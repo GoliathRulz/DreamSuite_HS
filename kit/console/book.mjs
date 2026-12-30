@@ -1,5 +1,8 @@
+// Flow: Validate incoming run records and summarize recent activity.
+// Works with: the console dashboard and run ledger.
 // harness/console/book.mjs - what the console keeps and how it reads it: the shape of a run, the builds with their four
-// lights, the meters and "what needs you". Pure functions of the book and the clock, so the selftest can prove each one.
+// lights, the meters and "what needs you". Pure functions of the book and the clock, so the selftest can prove each
+// one.
 //
 // WHAT A RUN IS (cleanRun, the one shape the senders and the page share): where it ran (`place`: local, cloud,
 // own-runner, hosted), what kind (`kind`: precheck, our own checks before the hosted CI; gate, the workflow), the code
@@ -17,6 +20,7 @@
 // days; 400 deploys. A security or audit record is never deleted automatically: this book holds none.
 import zlib from 'node:zlib';
 
+// Recent run history retained in the ledger.
 export const KEEP = 3000;
 // A red whose tail names a tool missing on that machine ("[missing tool] ...") is the machine's, not the suite's: it
 // never counts toward flaky (LESSONS.md T-12). The suite still fails; only the flaky list leaves it out.
@@ -39,26 +43,37 @@ export const DEPLOY_WAIT_MS = 30 * 60 * 1000;
 export const HOSTED_PER_MIN = 0.006;
 const DAY_MS = 86400000;
 
+// Execution locations recognized in incoming records.
 export const PLACES = ['local', 'cloud', 'own-runner', 'hosted'];
+// Types of work recorded in the ledger.
 export const KINDS = ['precheck', 'gate'];
+// Valid overall outcomes for a run.
 export const RESULTS = ['pass', 'fail', 'cancelled', 'skipped', 'running'];
+// Recognized outcomes of individual suite checks.
 export const SUITE_RESULTS = ['pass', 'fail', 'kept', 'skip'];
+// Permitted characters in a suite name.
 const SUITE_NAME = /^check:[a-z0-9][a-z0-9-]{0,63}$/;
+// Pattern for a complete revision identifier.
 const HEX40 = /^[0-9a-f]{40}$/;
+// Expected owner and repository name format.
 const REPO_SHAPE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+// Allowed syntax for a source control reference.
 const REF_SHAPE = /^[0-9a-f]{16,40}$/;
 
-/** A string from outside: control and direction characters out, cut to `max`, '' for anything not a string or number. */
+/** A string from outside: control and direction characters out, cut to `max`, '' for anything not a string or
+ * number. */
 export function text(v, max) {
   if (typeof v === 'number' && Number.isFinite(v)) v = String(v);
   if (typeof v !== 'string') return '';
   // eslint-disable-next-line no-control-regex
   return v.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\r?\n/g, ' ').trim().slice(0, max);
 }
+// Validate a nonnegative integer from a run record.
 function wholeNumber(v, lo, hi) {
   const n = Number(v);
   return Number.isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi ? n : null;
 }
+// Normalize a recorded timestamp for the ledger.
 function isoTime(v) {
   if (typeof v !== 'string' || v.length > 40) return null;
   const t = Date.parse(v);
@@ -145,7 +160,8 @@ export function cleanRun(input) {
   };
 }
 
-/** A read map as sent (gzip, base64), opened and checked whole: { ok, suites, keys, run, sha } or { ok: false, field }. */
+/** A read map as sent (gzip, base64), opened and checked whole: { ok, suites, keys, run, sha } or { ok: false, field
+ * }. */
 export function cleanMap(gz) {
   if (typeof gz !== 'string' || !gz || gz.length > MAX_MAP_BYTES || !/^[A-Za-z0-9+/]+={0,2}$/.test(gz)) return { ok: false, field: 'gz' };
   let map = null;
@@ -179,11 +195,13 @@ export function prune(book, now) {
   return { runs: before.runs - book.runs.length, deploys: before.deploys - book.deploys.length };
 }
 
+// Count outcomes in the supplied run results.
 export function countsOf(run) {
   const c = { pass: 0, fail: 0, kept: 0, skip: 0, total: 0 };
   for (const s of run.suites || []) { c[s.r] = (c[s.r] || 0) + 1; c.total++; }
   return c;
 }
+// Find the central value of the recorded samples.
 function median(xs) {
   if (!xs.length) return null;
   const a = xs.slice().sort((x, y) => x - y);
@@ -193,12 +211,15 @@ function median(xs) {
 
 /**
  * THE METERS, counted from the book's runs at `t` and nothing else (LESSONS.md W-1: a day with no run is a zero, never
- * a guess). week: runs, passes, fails, pass rate, our minutes and the hosted CI's, our share, and what our minutes would
+ * a guess). week: runs, passes, fails, pass rate, our minutes and the hosted CI's, our share, and what our minutes
+ * would
  * have cost on the hosted CI (an estimate). days: the last 14 UTC days. caught: our own failed prechecks in 30 days,
  * each a red found before the hosted CI saw it. slowest: the ten suites with the longest median seconds in 30 days.
  * flaky: suites that failed and passed on the same code (git tree) with the same tools (LESSONS.md T-12). kept: passes
- * the gate kept in 30 days, and the minutes they would have taken at each suite's median. week.byPlace: the week's runs and
- * minutes in each place (HARNESS.md "Where work runs", rule R-14), and hostedCost what the hosted minutes cost (an estimate).
+ * the gate kept in 30 days, and the minutes they would have taken at each suite's median. week.byPlace: the week's
+ * runs and
+ * minutes in each place (HARNESS.md "Where work runs", rule R-14), and hostedCost what the hosted minutes cost (an
+ * estimate).
  */
 export function stats(runs, t) {
   const since = (days) => t - days * DAY_MS;
@@ -277,6 +298,7 @@ export function stats(runs, t) {
   };
 }
 
+// Reduce the recorded runs to console totals.
 export function summary(run) {
   return {
     id: run.id, at: run.at, ref: run.ref || null, place: run.place, kind: run.kind, result: run.result, started: run.started,
@@ -290,8 +312,10 @@ function mergedPr(run) {
   const m = /\(#(\d{1,7})\)\s*$/.exec((run.git && run.git.subject) || '');
   return m ? Number(m[1]) : null;
 }
+// Determine the end time of a run.
 function endOf(r) { return Date.parse(r.started) + (r.seconds || 0) * 1000; }
 
+// Choose the indicator for the recorded outcome.
 export function lightOf(run, t) {
   if (!run) return { light: 'grey', word: 'none' };
   if (run.result === 'pass') return { light: 'green', word: 'pass' };
@@ -323,6 +347,7 @@ export function builds(runs, deploys, t, branch, limit) {
     if (isMainGate(r) && !sp.mergedAt) sp.mergedAt = r.started;
     prSpans.set(pr, sp);
   }
+  // Build the lookup identity for a run.
   function keyOf(r) {
     if (r.git.pr) return 'pr:' + r.git.pr;
     if (isMainGate(r)) { const m = mergedPr(r); return m ? 'pr:' + m : 'commit:' + r.git.commit; }

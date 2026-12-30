@@ -1,3 +1,5 @@
+// Flow: Authenticate submissions and route console requests to the stored run data.
+// Works with: ./auth.mjs, ./book.mjs, ./speed.mjs.
 // harness/console/server.mjs - THE HARNESS CONSOLE: the log of every check run, ours and the hosted CI's, each change's
 // four lights, the meters, "what needs you", the runner keys, and the manual. One Node process, no packages.
 //
@@ -20,7 +22,8 @@
 //   - every page answer has a strict Content-Security-Policy (no inline script, nothing from another origin).
 //
 // THE ADMIN PACKAGE (harness/admin/server.mjs) runs this console inside it as its Console tile, at /console/, with the
-// same owner, sessions and runner keys; `onRun` lets it put a red run on the Team board, `onDeploy` lets it smoke-test a deploy.
+// same owner, sessions and runner keys; `onRun` lets it put a red run on the Team board, `onDeploy` lets it
+// smoke-test a deploy.
 //
 // SETTINGS (environment): HARNESS_CONSOLE_PORT (8787), HARNESS_CONSOLE_HOST (127.0.0.1; put the console behind your
 // https proxy and keep this), HARNESS_CONSOLE_DATA (the book's folder, default .harness-console beside harness/),
@@ -36,25 +39,44 @@ import * as B from './book.mjs';
 import * as SP from './speed.mjs';
 import * as FL from './flow.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Directory containing console assets for the browser.
 const PUBLIC = path.join(HERE, 'public');
+// Location of the installed reference manual.
 const MANUAL = path.join(path.dirname(HERE), 'manual');
+// Storage filename for run history.
 const BOOK_FILE = 'console.json';
+// Storage filename for the suite dependency map.
 const MAP_FILE = 'map.json';
+// Request size ceiling for incoming run reports.
 const MAX_RUN_BODY = 512 * 1024;
+// Byte limit for uploaded dependency maps.
 const MAX_MAP_BODY = B.MAX_MAP_BYTES + 1024;
+// Maximum size of an interactive form submission.
 const MAX_FORM_BODY = 4096;
+// Access key limit for this console.
 const MAX_KEYS = 10;
+// Hourly request quota for a client.
 const RATE_PER_HOUR = 240;
+// Lifetime of a signed-in session.
 const SESSION_MS = 12 * 60 * 60 * 1000;
+// Bound on concurrently stored sessions.
 const MAX_SESSIONS = 20;
+// Time allowed to complete console setup.
 const SETUP_MS = 60 * 60 * 1000;
+// Time allowed to finish sign-in.
 const PENDING_MS = 10 * 60 * 1000;
+// Window for counting authentication failures.
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
+// Threshold for rejecting repeated failed attempts.
 const FAIL_LIMIT = 10;
+// Storage ceiling for the run ledger.
 const MAX_BOOK_BYTES = 96 * 1024 * 1024;
+// Name pattern used when registering access.
 const NAME_SHAPE = /^[A-Za-z0-9._-]{3,40}$/;
 
+// Allowlist of static resources served by the console.
 const STATIC = {
   '/': [PUBLIC, 'index.html', 'text/html; charset=utf-8'],
   '/index.html': [PUBLIC, 'index.html', 'text/html; charset=utf-8'],
@@ -70,6 +92,7 @@ const STATIC = {
   '/manual/art/yardmaster-pass.webp': [MANUAL, 'art/yardmaster-pass.webp', 'image/webp'],
   '/manual/art/yardmaster-stop.webp': [MANUAL, 'art/yardmaster-stop.webp', 'image/webp'],
 };
+// Content policy applied to console responses.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
   "frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -84,6 +107,7 @@ function failures(now) {
   };
 }
 
+// Create the local console and its request handlers.
 export function createConsole(opts) {
   const o = opts || {};
   if (!o.dir) throw new Error('no folder for the console\'s book');
@@ -113,6 +137,7 @@ export function createConsole(opts) {
   // ONE CHANGE AT A TIME (LESSONS.md S-13): each change and its write run in one queue, so nothing lands between a
   // change and its write, and a failed write undoes only that change (the change returns its own undo).
   let queue = Promise.resolve();
+  // Serialize updates to the console state.
   function change(fn) {
     const job = queue.then(async () => {
       if (damaged) throw Object.assign(new Error('the book is damaged'), { reason: 'book-damaged' });
@@ -136,6 +161,7 @@ export function createConsole(opts) {
   // The first owner's one-time setup code: in memory and in this process's log only.
   let setup = null;
   let pending = null;
+  // Prepare a fresh enrollment for console access.
   function newSetup() {
     const code = A.newSetupCode();
     setup = { hash: A.sha256(code), exp: now() + SETUP_MS };
@@ -148,6 +174,7 @@ export function createConsole(opts) {
   const byAccount = failures(now);
   const perKey = new Map();
 
+  // Resolve the originating address for a request.
   function ipOf(req) {
     if (trustProxy) {
       const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -157,6 +184,7 @@ export function createConsole(opts) {
   }
   const isSecure = (req) => !!(req.socket && req.socket.encrypted) || (trustProxy && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https');
 
+  // Set the response policy for console resources.
   function headers(req, extra) {
     const h = {
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
@@ -166,12 +194,14 @@ export function createConsole(opts) {
     if (isSecure(req)) h['Strict-Transport-Security'] = 'max-age=31536000';
     return Object.assign(h, extra || {});
   }
+  // Send structured data with the requested status.
   function json(req, res, status, payload, extra) {
     if (res.headersSent) return;
     const body = JSON.stringify(payload);
     res.writeHead(status, headers(req, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' }, extra || {})));
     res.end(body);
   }
+  // Collect a request within its byte limit.
   function readBody(req, max) {
     return new Promise((resolve) => {
       const chunks = [];
@@ -186,6 +216,7 @@ export function createConsole(opts) {
       req.on('error', () => { if (!done) { done = true; resolve({ value: null }); } });
     });
   }
+  // Read the requested cookie from the incoming headers.
   function cookieOf(req, name) {
     for (const part of String(req.headers.cookie || '').split(';')) {
       const i = part.indexOf('=');
@@ -193,6 +224,7 @@ export function createConsole(opts) {
     }
     return '';
   }
+  // Find the active session for the request.
   function sessionOf(req) {
     const tok = cookieOf(req, 'hc_session');
     if (!tok || tok.length > 100 || !book.owner) return null;
@@ -200,6 +232,7 @@ export function createConsole(opts) {
     const s = book.sessions.find((x) => A.sameHash(x.h, h));
     return s && s.exp > now() ? s : null;
   }
+  // Format the cookie for the current session.
   function sessionCookie(req, token, maxAge) {
     return 'hc_session=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + maxAge + (isSecure(req) ? '; Secure' : '');
   }
@@ -213,6 +246,7 @@ export function createConsole(opts) {
     }
     return true;
   }
+  // Register a session after successful authentication.
   async function newSession(req) {
     const token = A.newToken();
     await change((bk) => {
@@ -230,12 +264,14 @@ export function createConsole(opts) {
     return true;
   }
   const keyView = (k) => ({ id: k.id, name: k.name, at: k.at, lastAt: k.lastAt || null, runs: k.runs || 0, revokedAt: k.revokedAt || null });
+  // Resolve the key supplied with a request.
   function keyOf(req) {
     const m = /^Bearer (\S+)$/.exec(String(req.headers.authorization || ''));
     if (!m || !A.KEY_SHAPE.test(m[1])) return null;
     const h = A.sha256(m[1]);
     return book.keys.find((k) => !k.revokedAt && A.sameHash(k.hash, h)) || null;
   }
+  // Check the quota for the requesting client.
   function overRate(key) {
     const list = (perKey.get(key.id) || []).filter((t) => now() - t < 3600000);
     if (list.length >= RATE_PER_HOUR) { perKey.set(key.id, list); return true; }
@@ -441,6 +477,7 @@ export function createConsole(opts) {
     return fail(req, res, 404, 'not-found');
   }
 
+  // Serve an allowed console file from disk.
   async function staticRoute(req, res, pathname) {
     const entry = STATIC[pathname];
     if (!entry || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404, headers(req, { 'Content-Type': 'text/plain; charset=utf-8' })); res.end('Not found'); return; }
@@ -450,6 +487,7 @@ export function createConsole(opts) {
     res.end(req.method === 'HEAD' ? undefined : body);
   }
 
+  // Dispatch the request to the matching console route.
   async function handle(req, res) {
     let url;
     try { url = new URL(req.url, 'http://console.local'); } catch (err) { res.writeHead(400); res.end(); return; }
@@ -472,6 +510,7 @@ export function createConsole(opts) {
   };
 }
 
+// Read console settings for the project.
 function readProject(root) {
   try { const c = JSON.parse(fs.readFileSync(path.join(root, 'harness.config.json'), 'utf8')); return { project: c.project || '', branch: c.defaultBranch || 'main', speed: c.speed || null }; } catch (err) { return { project: '', branch: 'main', speed: null }; }
 }

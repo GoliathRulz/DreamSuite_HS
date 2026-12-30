@@ -4,7 +4,7 @@
 //
 //   node tools/sync-kit.mjs --from ../Shadows_of_the_Corn --amazing3d ../Amazing3D
 //
-// The kit is copied as shipped and never edited here. Its Amazing3D part comes from the public Amazing3D repository,
+// DreamSuite adds hash-checked source comments to the shared kit. Amazing3D comes from its public repository,
 //   pinned in tools/amazing3d.lock.json: the checkout must sit at the pinned commit, say the pinned version in its
 //   SOURCE.json, pass every line of its
 // SHA256SUMS and hold no file those sums leave out. Its amazing3d/ then replaces kit/amazing3d/ whole, and its LICENSE
@@ -12,6 +12,7 @@
 // Flow: copy the kit from a SOTC checkout (or Amazing3D from its pinned tag), hash every file and write
 // KIT-SOURCE.json, which the app checks before every run.
 // Works with: kit/, src-tauri/src/manifest.rs, tools/amazing3d.lock.json.
+import { documentedFiles } from './kit-documentation.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -119,10 +120,13 @@ if (sums.size) {
   process.exit(2);
 }
 
+// Validate the documentation before changing any installed files.
+const sources = new Set(walk(src).sort());
+const documented = documentedFiles(src, sources);
 fs.rmSync(DEST, { recursive: true, force: true });
 const files = {};
-for (const rel of walk(src).sort()) {
-  const bytes = fs.readFileSync(path.join(src, rel));
+for (const rel of sources) {
+  const bytes = documented.get(rel) ?? fs.readFileSync(path.join(src, rel));
   fs.mkdirSync(path.dirname(path.join(DEST, rel)), { recursive: true });
   fs.writeFileSync(path.join(DEST, rel), bytes);
   files[rel] = crypto.createHash('sha256').update(bytes).digest('hex');
@@ -149,6 +153,7 @@ const record = {
   sotcCommit: commit,
   amazing3d: { repo: LOCK.repo, version: LOCK.version, commit: LOCK.commit },
   copied: new Date().toISOString().slice(0, 10),
+  documentation: { count: documented.size, catalog: 'tools/kit-notes' },
   files: sorted,
 };
 fs.writeFileSync(path.join(DEST, 'KIT-SOURCE.json'), JSON.stringify(record, null, 2) + '\n');

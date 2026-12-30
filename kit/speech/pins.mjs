@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Flow: Inspect package contents and write the version and file integrity manifest.
+// Works with: the offline speech engine and pinned package manifest.
 // harness/speech/pins.mjs - writes harness/speech/pins.json, the one place the speech engine is pinned. fetch.mjs
 // downloads only these addresses, checks each download's hash before it opens it, keeps only the files named here
 // and checks every kept file's SHA-256 again before each start.
@@ -15,7 +17,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Destination of the generated speech package manifest.
 const OUT = path.join(HERE, 'pins.json');
 
 // Kokoro 82M v1.0 in full precision (Apache 2.0), as published by kokoro-onnx (MIT) on GitHub; the SHA-256 values
@@ -87,6 +91,7 @@ const args = process.argv.slice(2);
 const cache = args.includes('--cache') ? path.resolve(args[args.indexOf('--cache') + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), 'speech-pins-'));
 fs.mkdirSync(cache, { recursive: true });
 
+// Retrieve a package for the dependency manifest.
 async function fetchOnce(src) {
   const file = path.join(cache, path.basename(new URL(src.url).pathname));
   if (!fs.existsSync(file)) {
@@ -103,6 +108,7 @@ async function fetchOnce(src) {
   return { file, buf };
 }
 
+// List the files in a compressed tar package.
 function tgzFiles(file) {
   const dir = fs.mkdtempSync(path.join(cache, 'x-'));
   execFileSync('tar', ['xzf', file, '-C', dir]);

@@ -1,3 +1,5 @@
+# Flow: Prepare tileable surface maps for the character materials.
+# Works with: the character specification and surface library.
 # char-rig/textures.py - the rig's surface library: painted tileable surfaces (feathers, fur, leather, cloth, skin)
 # made seamless, with a bump (normal) map, for the `tex` material preset in rig.py.
 #
@@ -12,8 +14,11 @@ import os, sys
 import numpy as np
 from PIL import Image, ImageFilter
 
+# Directory of this module for resolving adjacent files.
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Destination for the generated surface maps.
 OUT = os.path.join(HERE, 'textures')
+# Source images supplied to the texture builder.
 SRC = sys.argv[sys.argv.index('--src') + 1] if '--src' in sys.argv else os.environ.get('CHAR_RIG_SRC', '')
 # surface -> bump strength for its normal map
 # surface -> local contrast boost (white-on-white feathers need their shading drawn out to read at a few metres)
@@ -21,6 +26,7 @@ CONTRAST = {'feather-white': 2.6, 'feather-wing-white': 2.2, 'feather-black-gold
 BUMP = {'feather-white': 2.5, 'feather-wing-white': 3.0, 'feather-black-gold': 2.5, 'leather-tan': 1.5, 'ticking': 0.8,
         'beak-orange': 1.0, 'velvet-plum': 1.0, 'satin-black': 0.6}
 
+# Blend opposite edges for continuous texture tiling.
 def seamless(a):
     h, w = a.shape[:2]
     sh = np.roll(np.roll(a, h // 2, 0), w // 2, 1)
@@ -28,12 +34,14 @@ def seamless(a):
     m = np.clip(np.maximum(x, y) * 1.6 - 0.6, 0, 1)[..., None]
     return a * (1 - m) + sh * m
 
+# Derive surface normals from the height samples.
 def normal(a, strength):
     g = a.mean(2) / 255.0
     gx = (np.roll(g, -1, 1) - np.roll(g, 1, 1)) * strength; gy = (np.roll(g, -1, 0) - np.roll(g, 1, 0)) * strength
     n = np.dstack([-gx, gy, np.ones_like(g)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     return ((n * 0.5 + 0.5) * 255).astype(np.uint8)
 
+# Produce the requested texture maps from source data.
 def make(name):
     im = Image.open(os.path.join(SRC, name + '.png')).convert('RGB').resize((1024, 1024), Image.LANCZOS)
     s = seamless(np.asarray(im).astype(np.float32))

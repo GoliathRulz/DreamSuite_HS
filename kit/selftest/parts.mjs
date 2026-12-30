@@ -1,3 +1,5 @@
+// Flow: Exercise parts behavior with controlled cases and report each assertion.
+// Works with: ../console/auth.mjs, ../amazing3d/desk.mjs, ../admin/server.mjs.
 // harness/selftest/parts.mjs - the parts the one package brings beside the line: Amazing3D's rules desk and art audit,
 // its self-run loop's pure parts (no Chrome here: the loop's whole run is proved where the kit is made), and the
 // Admin's Reactor and Amazing3D tiles (shut to a stranger, the owner's view, an audit's verdict, nothing kept).
@@ -32,6 +34,7 @@ function tube(rings = 24, sides = 12) {
   return writeNativeGlb(json, bin);
 }
 
+// Exercise parts behavior against controlled fixture data.
 export async function partsSelftest(check, temp) {
   console.log('\nAmazing3D and the Reactor');
   const n = desk.load().count;

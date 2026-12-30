@@ -1,3 +1,5 @@
+// Flow: Choose the platform package and verify the encoder before use.
+// Works with: the harness runner and its project configuration.
 /**
  * encoder.mjs - THE HARNESS'S STANDARD VIDEO AND AUDIO ENCODER: FFmpeg, pinned and checked.
  *
@@ -13,7 +15,8 @@
  * Windows and Mac are FFmpeg 7.1, Linux x86-64 and arm64 are 7.0.2. They are GPL builds: right for making the game's
  * films and clips, never a program shipped to players. There is no ffprobe; `ffmpeg -i <file>` reads a file back.
  *
- * Nothing is installed system-wide. The program is kept in HARNESS_ENCODER_DIR, or ~/.cache/harness-encoder/<version>/, and a
+ * Nothing is installed system-wide. The program is kept in HARNESS_ENCODER_DIR, or
+ * ~/.cache/harness-encoder/<version>/, and a
  * build asks for it with encoderPath() (it is fetched once, checked every time). HARNESS_FFMPEG names a program to use
  * instead (an encoder a machine already has); it is run only after its `-version` answers.
  *
@@ -30,7 +33,9 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
+// Pinned encoder distribution version for reproducible downloads.
 export const VERSION = 'imageio-ffmpeg-0.6.0';
+// Package index used to resolve encoder wheels.
 const PYPI = 'https://files.pythonhosted.org/packages/';
 
 /** One pinned build a machine kind: the wheel, its SHA-256 (PyPI's digest), the program inside it and that one's. */
@@ -102,6 +107,7 @@ export function unzipEntry(zip, want) {
 /** The kept program is the pinned one, byte for byte. */
 const good = (file, build) => existsSync(file) && statSync(file).size === build.size && sha256(readFileSync(file)) === build.sha;
 
+// Download the selected binary package for the encoder.
 async function fetchWheel(build, fetcher) {
   const r = await fetcher(build.url, { signal: AbortSignal.timeout(180000) });
   if (!r.ok) throw new Error(`${build.url}: ${r.status}`);

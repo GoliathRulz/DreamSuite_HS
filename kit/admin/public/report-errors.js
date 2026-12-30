@@ -1,3 +1,5 @@
+// Flow: Collect browser exceptions and submit their details to the reporting endpoint.
+// Works with: the administrative dashboard and project state.
 /*
  * report-errors.js - the Page errors tile's reporter. Copy this file into your site and load it first in each page's
  * head, with your Admin's address:
@@ -36,6 +38,7 @@
     while ((m = re.exec(stack)) && out.length < 5) { var p = own(m[1]); if (p) out.push(p + ':' + m[2] + ':' + m[3]); }
     return out;
   }
+  // Send a browser fault to the error collector.
   function send(kind, message, file, line, col, stack) {
     try {
       if (sent >= MAX) return;

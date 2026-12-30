@@ -1,3 +1,5 @@
+// Flow: Encode text in bounded batches and synthesize audio with the selected voice.
+// Works with: ./fetch.mjs.
 // harness/speech/engine.mjs - offline text to speech for any project: Kokoro 82M v1.0 (Apache 2.0) in full precision
 // on ONNX Runtime for Node (MIT), words to sounds by eSpeak NG (GPL-3.0-or-later, inside the phonemizer package,
 // Apache 2.0), voice af_heart at speed 0.94. Nothing here opens a connection: the files come from
@@ -18,9 +20,13 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installedDir, verify } from './fetch.mjs';
 
+// Token vocabulary used to encode utterances.
 const VOCAB = {";":1,":":2,",":3,".":4,"!":5,"?":6,"\u2014":9,"…":10,"\"":11,"(":12,")":13,"“":14,"”":15," ":16,"̃":17,"ʣ":18,"ʥ":19,"ʦ":20,"ʨ":21,"ᵝ":22,"ꭧ":23,"A":24,"I":25,"O":31,"Q":33,"S":35,"T":36,"W":39,"Y":41,"ᵊ":42,"a":43,"b":44,"c":45,"d":46,"e":47,"f":48,"h":50,"i":51,"j":52,"k":53,"l":54,"m":55,"n":56,"o":57,"p":58,"q":59,"r":60,"s":61,"t":62,"u":63,"v":64,"w":65,"x":66,"y":67,"z":68,"ɑ":69,"ɐ":70,"ɒ":71,"æ":72,"β":75,"ɔ":76,"ɕ":77,"ç":78,"ɖ":80,"ð":81,"ʤ":82,"ə":83,"ɚ":85,"ɛ":86,"ɜ":87,"ɟ":90,"ɡ":92,"ɥ":99,"ɨ":101,"ɪ":102,"ʝ":103,"ɯ":110,"ɰ":111,"ŋ":112,"ɳ":113,"ɲ":114,"ɴ":115,"ø":116,"ɸ":118,"θ":119,"œ":120,"ɹ":123,"ɾ":125,"ɻ":126,"ʁ":128,"ɽ":129,"ʂ":130,"ʃ":131,"ʈ":132,"ʧ":133,"ʊ":135,"ʋ":136,"ʌ":138,"ɣ":139,"ɤ":140,"χ":142,"ʎ":143,"ʒ":147,"ʔ":148,"ˈ":156,"ˌ":157,"ː":158,"ʰ":162,"ʲ":164,"↓":169,"→":171,"↗":172,"↘":173,"ᵻ":177};
+// Playback rate for synthesized speech.
 const SPEED = 0.94;
+// Audio sample rate for encoded output.
 const RATE = 24000;
+// Phoneme limit for one synthesis batch.
 const MAX_PHONEMES = 510;
 
 // af_heart.npy: one row of 256 style numbers per phoneme count (510 rows).
@@ -78,6 +84,7 @@ export async function phonemes(text, phonemize) {
 // --- batches of at most 510 phonemes, cut at a sentence, then a clause, then a word (kokoro-onnx chunker.py)
 const SENT = '.!?…'; const CLAUSE = ',;:';
 const BOUNDS = [/(?<=[.!?…])\s+/, /(?<=[,;:])\s+/, /\s+/];
+// Break text into units for speech synthesis.
 export function* atoms(s, max, level = 0) {
   if (s.length <= max) { if (s) yield s; return; }
   for (let i = level; i < BOUNDS.length; i++) {
@@ -86,6 +93,7 @@ export function* atoms(s, max, level = 0) {
   }
   for (let i = 0; i < s.length; i += max) yield s.slice(i, i + max);
 }
+// Group speech units within the phoneme budget.
 export function pack(lengths, limit) {
   const out = []; let start = 0; let size = 0;
   lengths.forEach((len, i) => {
@@ -95,6 +103,7 @@ export function pack(lengths, limit) {
   if (lengths.length) out.push([start, lengths.length]);
   return out;
 }
+// Prepare ordered batches for the speech engine.
 export function batches(s) {
   const a = [...atoms(s.trim(), MAX_PHONEMES)];
   if (!a.length) return [];
@@ -125,6 +134,7 @@ export function trim(a) {
   return a.subarray(first * H, Math.min(a.length, (last + 1) * H));
 }
 
+// Synthesize the supplied text with the selected voice.
 async function speakWith(m, text) {
   const { ort, session, voice, rows, tokensName, phonemize } = m;
   const all = await phonemes(text, phonemize);

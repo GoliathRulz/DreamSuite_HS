@@ -39,6 +39,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Algorithm identifier expected in signed records.
 export const ALG = 'ed25519+ml-dsa-65';
 // the text prefix of a public key, so a key pasted in the wrong place is caught by its first letters
 const PUBLIC_PREFIX = 'hsp1_';

@@ -1,5 +1,8 @@
+// Flow: Describe the headset checks and index their requirements by identifier.
+// Works with: the headset simulator and configured scene checks.
 // harness/vr/checks.mjs - THE VR CHECKS: what each one holds, how hard (must fails the run, should only warns), and the
-// rule it comes from. harness/vr/run.mjs plays them; harness/vr/selftest.mjs proves each one catches the fault it is for.
+// rule it comes from. harness/vr/run.mjs plays them; harness/vr/selftest.mjs proves each one catches the fault it is
+// for.
 //
 // The rules: the WebXR Device API (and MDN's notes on it); Meta's requirements for Quest apps ("VRC.Quest", published
 // for the Horizon Store; a web page is not bound by them, but they say what a Quest owner expects); WCAG 2.3.1 for
@@ -52,6 +55,7 @@ export const CHECKS = [
   { id: 'spatial', area: 'sound', level: 'should', name: 'sound placed in the room turns with the head', rule: 'VRC.Quest.Audio.1' },
 ];
 
+// Lookup table for headset checks by identifier.
 export const BY_ID = new Map(CHECKS.map((c) => [c.id, c]));
 /** The stand-in headsets, in the order a page is played on them. */
 export const HEADSETS = { quest3: 'Meta Quest 3', visionpro: 'Apple Vision Pro' };
@@ -72,7 +76,8 @@ export function pageConfig(raw, i) {
   if (p.enterAr !== null && typeof p.enterAr !== 'string') problems.push(where + '.enterAr: the CSS selector of a separate passthrough control, or leave it out');
   const step = (st) => st && typeof st === 'object' && Object.keys(st).length === 1 && ['press', 'until'].includes(Object.keys(st)[0]) && typeof Object.values(st)[0] === 'string' && Object.values(st)[0];
   if (!Array.isArray(p.before) || !p.before.every(step)) problems.push(where + '.before: a list of steps, each { "press": "<CSS selector>" } or { "until": "<expression>" }');
-  // a move: what a person does in the headset to carry a thing, played once with the controllers and once with the hands
+  // a move: what a person does in the headset to carry a thing, played once with the controllers and once with the
+  // hands
   // (a hand given 'squeeze' or 'trigger' pinches). reach puts both hands dx, dy, dz metres from where they rest
   const move = (st) => st && typeof st === 'object' && (
     (Array.isArray(st.reach) && st.reach.length === 3 && st.reach.every((v) => Number.isFinite(v) && Math.abs(v) <= 1) && Object.keys(st).length === 1)

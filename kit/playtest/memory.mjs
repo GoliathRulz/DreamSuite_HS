@@ -1,3 +1,5 @@
+// Flow: Load previous observations and persist what the current session learned.
+// Works with: the playtest runtime and observation history.
 // harness/playtest/memory.mjs - WHAT THE PLAY TESTER REMEMBERS ABOUT EACH GAME between runs, on the machine that plays.
 //
 // The idea is Autopilot's (autopilot/memory.py: a folder a game's runs learn into, reset by moving it aside, never
@@ -17,16 +19,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+// Format for identifying the game being tested.
 export const GAME_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Valid run identifiers used for saved observations.
 const RUN_ID = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
+// Files and folders containing learned observations.
 const LEARNED = ['stats.json', 'notes.json', 'runs'];
+// Backup location used when resetting observations.
 export const RESET_BACKUP = '.reset-backup';
 
+// Locate the storage directory for learned playtest data.
 export function homeDir(env = process.env) {
   return path.resolve(env.PLAYTEST_HOME || path.join(process.cwd(), 'playtest-report'));
 }
 
-/** The folder of one game's memory (made 0700 when missing). game: a page folder's name, e.g. "mirelight", or "main". */
+/** The folder of one game's memory (made 0700 when missing). game: a page folder's name, e.g. "mirelight", or
+ * "main". */
 export function gameDir(home, game) {
   if (!GAME_ID.test(String(game || ''))) throw new Error('a game is named by letters, digits and dashes: ' + JSON.stringify(game));
   const dir = path.join(home, game);
@@ -34,6 +42,7 @@ export function gameDir(home, game) {
   return dir;
 }
 
+// Load saved observations from a structured file.
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (err) {
     if (err && err.code === 'ENOENT') return fallback;
@@ -70,7 +79,8 @@ export function runDir(dir, runId) {
   return out;
 }
 
-/** A summary of a game's memory: { runs, screens, moves, situations }. All 0 means the next run starts as on a new game. */
+/** A summary of a game's memory: { runs, screens, moves, situations }. All 0 means the next run starts as on a new
+ * game. */
 export function state(dir) {
   const stats = loadStats(dir);
   const notes = loadNotes(dir);

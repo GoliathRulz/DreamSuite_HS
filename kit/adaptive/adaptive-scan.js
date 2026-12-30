@@ -1,3 +1,5 @@
+// Flow: Measure interactive controls and report layout rule violations to the runner.
+// Works with: the device matrix and adaptive layout reports.
 /**
  * adaptive-scan.js - the Adaptive Framework's in-page measure. Produced by the Harness Kit.
  *
@@ -10,9 +12,10 @@
  *   AF-OVERLAP   nothing sits on a button: no control crosses another control, words that are not its own, a picture
  *                or a drawn box, and nothing lies on top of one (more than 1.5 px both ways counts)
  *   AF-TEXT      no word under the floor (13 CSS px by default): on a touch screen (phones, tablets) a word under it is
- *                P2; on a computer, which is more flexible, P3. Players make text bigger with the game's own text choice
+ * P2; on a computer, which is more flexible, P3. Players make text bigger with the game's own text choice
  *   AF-TARGET    every control at least 44 x 44 CSS px; on a touch screen 48 is the design target (a warning under it)
- *   AF-INPUT     every box a player types in or picks from is 16 px or more (an iPhone zooms the page in on a smaller one;
+ * AF-INPUT     every box a player types in or picks from is 16 px or more (an iPhone zooms the page in on a smaller
+ * one;
  *                this is the phone's own behaviour, not the reading floor)
  *   AF-OFFSCREEN nothing past the screen's edge, the page never scrolls sideways, and a phone never shows the page
  *                zoomed out to fit
@@ -129,6 +132,7 @@ function adaptiveScan(options) {
   const rootList = o.roots ? [...document.querySelectorAll(o.roots)] : [document.body];
   const layer = (modals.length ? [modals[modals.length - 1]] : rootList).filter((r) => r && !hidden(r));
 
+  // Interactive elements included in touch target measurements.
   const CONTROL = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="link"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="slider"], [tabindex]:not([tabindex="-1"])';
   const controls = [];
   for (const root of layer) for (const el of root.querySelectorAll(CONTROL)) {

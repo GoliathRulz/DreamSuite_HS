@@ -1,0 +1,398 @@
+{
+  "admin/accounts.mjs": {
+    "source": "025349d54d7589e18f44e1b8944a713adf74b0537e88ca8c44c04cd985b68f51",
+    "output": "3e8a21886ff7fe1ea9113e9a64e06551509d78bcd725b8b88003568918fe2b28",
+    "before": {
+      "1": "// Flow: Enroll staff with a code, validate sign-in attempts and manage active sessions.\n// Works with: ../console/auth.mjs, ../console/book.mjs, ./store.mjs.",
+      "23": "// Roles allowed when provisioning staff accounts.",
+      "24": "// Account name pattern checked before registration.",
+      "25": "// Account ceiling to bound the staff directory.",
+      "26": "// Lifetime in hours of a pending invitation.",
+      "27": "// Hours before an authenticated session expires.",
+      "28": "// Upper bound on retained login sessions.",
+      "29": "// Failed attempts that trigger a temporary lock.",
+      "30": "// Minutes before a locked account can retry.",
+      "31": "// Time allowed to finish pending authentication.",
+      "32": "// Names unavailable for ordinary staff accounts.",
+      "36": "// Build the staff account and session service.",
+      "52": "  // Issue a fresh enrollment code for the account.",
+      "117": "  // End the session associated with this token."
+    },
+    "replace": {
+      "12": "// SameSite=Strict, Secure on https) kept as their SHA-256 for SESSION_HOURS, at most MAX_SESSIONS an account.\n// LOCK_AFTER",
+      "92": "  /** A sign-in: { ok, token, account } or { ok: false, reason }. The password is always hashed, so a wrong name is\n   * as slow. */"
+    }
+  },
+  "admin/audit.mjs": {
+    "source": "271906b6fbe0e976fa617a141ad8320444349fdd1f51c0650f4685f915c1009a",
+    "output": "354efd9df17683cc86246e3d690ad72bb2ffd602d2d4a462eb5eaab4b103c69b",
+    "before": {
+      "1": "// Flow: Record each administrative change in the appropriate audit file.\n// Works with: ../console/book.mjs.",
+      "10": "// Filename pattern for identifying audit logs.",
+      "12": "// Build the writer for administrative audit records."
+    },
+    "replace": {}
+  },
+  "admin/channels.mjs": {
+    "source": "6e144dda42e6b4bc1c577deea2b56e46f709b5246ebe3b225bafb8282c9ba6e3",
+    "output": "b5381af97ce32228005dbdd00001b664e58cf067ee7703d63b9011f8509b4dbf",
+    "before": {
+      "1": "// Flow: Validate channel actions, update agreements and retain the latest activity.\n// Works with: the administrative dashboard and project state.",
+      "25": "// Identity reserved for the project owner.",
+      "26": "// States accepted when validating a channel.",
+      "27": "// States that count against the open channel limit.",
+      "28": "// Note categories accepted by the board.",
+      "29": "// Actions permitted on an existing channel.",
+      "30": "// Supported levels for classifying channel work.",
+      "31": "// Retention period for completed channel details.",
+      "32": "// Recent notes kept available for display.",
+      "33": "// Maximum pull request references per channel.",
+      "34": "// Character budget for a single note.",
+      "35": "// Outstanding channel limit to bound storage.",
+      "36": "// File reference budget for each channel.",
+      "37": "// Completed channels included in a listing.",
+      "38": "// Format required for channel identifiers.",
+      "39": "// Milliseconds per day for comparing timestamps.",
+      "40": "// Path pattern for files mentioned in an agreement.",
+      "41": "// Allowed syntax for a revision reference.",
+      "109": "// Initialize the counters for closed channel activity.",
+      "140": "  // Create a channel with its initial participants.",
+      "151": "  // Record the working agreement for a channel.",
+      "160": "  // Append a validated note to the channel.",
+      "175": "  // Apply a permitted channel action and update its state.",
+      "244": "  // Drain changed records and deletions for the next save.",
+      "274": "  // Persist a channel record to the chosen file."
+    },
+    "replace": {
+      "12": "// never the agent's own idea), drafts the contract, adds notes. Only the owner approves, drops or closes. A pull\n// request",
+      "19": "// Channel state persists across deployments so open agreements remain available.",
+      "195": "  /** A deployment of `commit` went live: each open channel whose merge note names it gets a deploy note and turns\n   * live. */"
+    }
+  },
+  "admin/codes.mjs": {
+    "source": "0227dff737fd73bb8984270f624d45b702de0225cb10bb54aab6a66c08d77f2a",
+    "output": "496e1d8d51124715de7e9aa928c78822bf6e66605527dcfb628e8c66a9ca4267",
+    "before": {
+      "1": "// Flow: Issue limited invitations and site keys, then record use or revocation.\n// Works with: ../console/auth.mjs, ../console/book.mjs, ./store.mjs.",
+      "22": "// Expected format of a site access key.",
+      "23": "// Upper bound on stored invitations.",
+      "24": "// Upper bound on issued site keys.",
+      "25": "// Largest permitted redemption count per code.",
+      "26": "// Maximum validity period for issued codes.",
+      "27": "// Recent redemptions retained for review.",
+      "29": "// Create the invitation and site key registry.",
+      "54": "  // Withdraw an invitation before its next use.",
+      "68": "  // Create a site key for future requests.",
+      "77": "  // Prevent further use of a site key.",
+      "89": "  // Save the time of the latest key use."
+    },
+    "replace": {}
+  },
+  "admin/devices.mjs": {
+    "source": "f11161ddbfed73fef7d5d3f69f2ce6fb9805a9b5c81447f645c20db9915ef330",
+    "output": "ca0c028eb1c7525a6ed17d7b4da741253e112649515540a467be1c9d37c1ff4d",
+    "before": {
+      "1": "// Flow: Collect saved layout and headset results for the device review page.\n// Works with: the administrative dashboard and project state.",
+      "10": "// Location of the adaptive test report.",
+      "11": "// Location of the headset test results.",
+      "12": "// Size ceiling for results read into memory.",
+      "13": "// Byte limit for a single screenshot.",
+      "14": "// Maximum rows returned to the device view.",
+      "15": "// Maximum headset entries included in a review.",
+      "16": "// Text length limit for displayed findings.",
+      "17": "// Accepted adaptive screenshot filenames.",
+      "18": "// Accepted headset screenshot filenames.",
+      "22": "// Read the saved results for the selected devices.",
+      "57": "// Collect available screenshots from headset checks."
+    },
+    "replace": {}
+  },
+  "admin/errors.mjs": {
+    "source": "4d3e41fb20b5ccb37be4aa5282a48e01d9dd70e3624853d62d9e63f48d9134cb",
+    "output": "ba28517b2e6b97b985e5746d2b530c077c61070208b838c161ced060f91b5c5e",
+    "before": {
+      "1": "// Flow: Group incoming browser faults and retain bounded examples for review.\n// Works with: ./store.mjs.",
+      "33": "// Supported categories of browser failure.",
+      "34": "// Request size limit for incoming reports.",
+      "35": "// Number of reports allowed per address.",
+      "36": "// Time window for per-address report limits.",
+      "37": "// Daily storage budget for reported faults.",
+      "38": "// Limit on distinct error groups retained.",
+      "39": "// Example budget for each error group.",
+      "40": "// Age limit for saved error reports.",
+      "41": "// Character limit for displayed error messages.",
+      "42": "// Maximum frames retained from a stack trace.",
+      "43": "// Path length limit for reported locations.",
+      "44": "// Delay for combining changes into one write.",
+      "45": "// Milliseconds per day for comparing timestamps.",
+      "46": "// Fallback group for unmatched error reports.",
+      "118": "  // Count occurrences in the matching error group.",
+      "122": "  // Remove expired groups and trim excess records.",
+      "132": "  // Mark the error collection for persistence.",
+      "207": "  // Prepare grouped errors for the dashboard.",
+      "221": "  // Record that a reported issue was addressed.",
+      "226": "  // Write pending error changes to storage."
+    },
+    "replace": {}
+  },
+  "admin/health.mjs": {
+    "source": "9797738b8be370df572576d7d7722554762a56f391a9add7286d8e72d59ba80e",
+    "output": "e81a12467be95540ca5c8e569c04c8a3ef9b0bfead32b245a5e8fbf6253605e5",
+    "before": {
+      "1": "// Flow: Probe services on a schedule and save availability and outage history.\n// Works with: ../console/book.mjs, ./store.mjs.",
+      "31": "// Interval between service availability checks.",
+      "32": "// Deadline for a single availability request.",
+      "33": "// Consecutive failures required to mark an outage.",
+      "34": "// Hourly history window displayed by the tile.",
+      "35": "// Recent outages retained for investigation.",
+      "36": "// Recent smoke checks kept for comparison.",
+      "37": "// Delay before checking a deployment.",
+      "38": "// Pause between attempts to verify a deployment.",
+      "39": "// Retry budget for a deployment check.",
+      "40": "// Interval for saving updated health records.",
+      "41": "// Milliseconds per day for comparing timestamps.",
+      "42": "// Milliseconds per hourly history bucket.",
+      "94": "  // Persist the current service health history.",
+      "164": "  // Collect local resource readings for the health view.",
+      "176": "  // Prepare probe history for dashboard display.",
+      "198": "  // Schedule recurring availability probes for configured services.",
+      "204": "  // Cancel scheduled work when monitoring ends."
+    },
+    "replace": {}
+  },
+  "admin/inbox.mjs": {
+    "source": "e6ad1d93812cd9e20bbe27848238338b598c5a98bec67dabed24c3092ab2cf8e",
+    "output": "644b7c9c43789386d5ac95ce009fe2895addfd877031079e2011a006841a8045",
+    "before": {
+      "1": "// Flow: Validate public submissions and organize them for staff follow-up.\n// Works with: ../console/auth.mjs, ./store.mjs."
+    },
+    "replace": {
+      "6": "// -> 201 { ok, id } (helpdesk also { token }) | 400 { field } | 403 | 413 | 429 | 503",
+      "228": "  /** Wipes what names the person (S-16): the fields, the replies, the screenshot. The item's id, state and dates\n   * stay. */"
+    }
+  },
+  "admin/logicmap.mjs": {
+    "source": "c04038b8f5e2feaf1ab40351b3613eae9d67baa8f159fac6c2831f662aa81a81",
+    "output": "631e32d9e0d9d6a0dbd2f4e0ea3b20311bcc8eb64938582f3fd31d73904134f6",
+    "before": {
+      "1": "// Flow: Connect suite results with shared inputs to show dependencies in a run.\n// Works with: the administrative dashboard and project state.",
+      "14": "// Size ceiling for graph input documents.",
+      "15": "// Maximum number of displayed graph nodes.",
+      "16": "// Link budget to keep the graph readable.",
+      "17": "// Minimum input overlap for a shared dependency.",
+      "18": "// Neighbor limit for displaying shared dependencies.",
+      "19": "// Recognized execution states for graph nodes.",
+      "20": "// Allowed format for a suite name.",
+      "23": "// Read a project file within the allowed directory.",
+      "40": "// Build the node and link view for the project."
+    },
+    "replace": {}
+  },
+  "admin/playtest.mjs": {
+    "source": "ddeac7936193085efc4612f540470791d47badc3255e62690ff8f011557df225",
+    "output": "8d4134924209734c052581eb53bbbd0ac4f68360ba549c0b1cd84dec209813d8",
+    "before": {
+      "1": "// Flow: Find saved game sessions and present their measurements and screenshots.\n// Works with: the administrative dashboard and project state.",
+      "9": "// Report directory searched for recorded games.",
+      "10": "// Pattern for valid game directory names.",
+      "11": "// Pattern for identifying saved run folders.",
+      "12": "// Filename pattern for captured game screens.",
+      "13": "// Size ceiling for reading playtest reports.",
+      "14": "// Maximum bytes served for one captured image.",
+      "15": "// Limit on recent runs returned for review.",
+      "16": "// Character budget for displayed report excerpts.",
+      "17": "// Sample limit for charting playtest measurements.",
+      "30": "// Read a saved playtest result as structured data.",
+      "39": "// Collect the available runs for a game.",
+      "54": "// Reduce a run to its report fields.",
+      "108": "// List the screenshots attached to a run."
+    },
+    "replace": {
+      "83": "/** One run in full: its summary (moves is the count), its numbers over time, findings, moveList (each move's record)\n * and"
+    }
+  },
+  "admin/releases.mjs": {
+    "source": "f905b0fb311c88911d345151bef5d3403506f54c419987208c912b2e0f5155f5",
+    "output": "d24566d0977906f7cc5a1033c3422cb914bda3744e51aa360e3aa5f5feeee782",
+    "before": {
+      "1": "// Flow: Parse dated sections from project notes and extract changes for the release list.\n// Works with: the administrative dashboard and project state.",
+      "18": "// Number of recent releases offered for review.",
+      "19": "// Text budget for release summaries.",
+      "20": "// Byte limit when reading release notes.",
+      "21": "// Maximum changes included per release.",
+      "22": "// Pattern for headings beginning with the release date.",
+      "23": "// Pattern for headings ending with a parenthesized date.",
+      "24": "// Matcher for labelled entries in a release.",
+      "25": "// Allowed identifier for channel references.",
+      "26": "// Markers delimiting release sections in shared documents.",
+      "27": "// Relative path syntax for locating release notes.",
+      "29": "// Convert release markup to readable plain text.",
+      "33": "// Extract an individual change from a list item.",
+      "67": "// Commit the collected changes for one release."
+    },
+    "replace": {
+      "1": "// harness/admin/releases.mjs - MAJOR RELEASES (CHANNELS.md 2c, rule P-35): the release notes the project already\n// writes,",
+      "10": "// A section heading accepts YYYY-MM-DD before the title or in parentheses after it. It is MAJOR when it says"
+    }
+  },
+  "admin/roles.mjs": {
+    "source": "765ba1938a3a7ecfe5b6e879166e468ce38282d6bdd3f5d14ef495ac6f81b939",
+    "output": "f6976bd24a25759bc64b51f46caa402ec8d704be38647dd6e3eb8a5c0e015614",
+    "before": {
+      "1": "// Flow: Map roles to permissions before allowing an administrative action.\n// Works with: the administrative dashboard and project state.",
+      "12": "// Roles granted the full set of administrative capabilities.",
+      "13": "// Permissions granted to each administrative role.",
+      "46": "// Syntax enforced for a capability identifier.",
+      "64": "// Determine whether the role grants this capability."
+    },
+    "replace": {}
+  },
+  "admin/security.mjs": {
+    "source": "c39b22b0a526e97ee89fa1766873c3c4431d49d68a29ff09f48024ec301174a5",
+    "output": "a4f9ce481f77ff71f48e948261f9162e210af691cf27ff86024bb42bdf1999d4",
+    "before": {
+      "1": "// Flow: Gather service evidence, classify results and record review decisions.\n// Works with: ../console/book.mjs, ./store.mjs.",
+      "35": "// Number of assessments retained for comparison.",
+      "36": "// Minimum interval between requested assessments.",
+      "38": "// Cadence for recurring security assessments.",
+      "39": "// Delay before the first scheduled review.",
+      "40": "// Time limit for a single security probe.",
+      "41": "// Deadline for external network requests.",
+      "42": "// Certificate lifetime that triggers an early warning.",
+      "43": "// Remaining lifetime that makes renewal urgent.",
+      "44": "// Minimum transport policy lifetime in seconds.",
+      "45": "// Inactivity threshold for reporting unused keys.",
+      "46": "// Length limit for review notes.",
+      "47": "// Milliseconds per day for comparing timestamps.",
+      "58": "// Recognized assessment outcome values.",
+      "59": "// Severity levels used to prioritize findings.",
+      "60": "// Impact descriptions assigned to each severity.",
+      "61": "// Ordering used to compare impact levels.",
+      "62": "// Objectives addressed by the configured controls.",
+      "63": "// Standards references associated with the controls.",
+      "71": "// Application security categories for mapping findings.",
+      "77": "// Related controls grouped for presentation.",
+      "162": "// Derive an overall status from individual checks.",
+      "170": "// Determine whether every required check has finished.",
+      "171": "// Group the recorded checks by outcome.",
+      "191": "// Describe the available security checks and their scope.",
+      "207": "// Bound the wait for an individual check.",
+      "311": "  // Collect the requested DNS record type.",
+      "395": "  // Collect evidence for the configured security checks.",
+      "550": "  // Finalize the assessment from the collected evidence.",
+      "586": "  // Schedule the initial review and subsequent scans.",
+      "592": "  // Cancel both pending and recurring review timers.",
+      "594": "  // Reduce an assessment to dashboard totals.",
+      "598": "  // Prepare the current security assessment for display.",
+      "624": "  // Record a reviewer decision against a finding."
+    },
+    "replace": {
+      "17": "// An audit's STATUS is the high water mark (FIPS 200): red (a critical fails), stop (a serious fails), yellow (a\n// warning"
+    }
+  },
+  "admin/server.mjs": {
+    "source": "c32bbf49c78e3da53a782c7c8d9608e6c86f6b1a6541367ab344561c4019ba04",
+    "output": "df8e35d94f7fe2c97b83000ff0ebda9e0c2baf71817d77c4e42f8d1e438e1f0a",
+    "before": {
+      "1": "// Flow: Authenticate requests and route them to authorized administrative services.\n// Works with: ../console/server.mjs, ../console/auth.mjs, ../console/book.mjs.",
+      "57": "// Directory of this module for resolving adjacent files.",
+      "58": "// Directory containing the administrative browser assets.",
+      "59": "// Harness location used to find installed resources.",
+      "60": "// Storage filename for the administrative ledger.",
+      "61": "// Size limit for an incoming request body.",
+      "62": "// Maximum registered agents allowed in the ledger.",
+      "63": "// Hourly request budget for an individual agent.",
+      "64": "// Interval over which rejected credentials accumulate.",
+      "65": "// Failure threshold for temporarily blocking an address.",
+      "66": "// Required syntax of an agent credential.",
+      "67": "// Content policy sent with the administrative pages.",
+      "69": "// Page routes and their access requirements.",
+      "80": "// Cookie name for identifying a staff session.",
+      "84": "// Create the administrative server and its services.",
+      "106": "  // Serialize a change to the stored state.",
+      "126": "  // Restore saved records before handling requests.",
+      "151": "  // Update administrative state from a completed run.",
+      "192": "  // Check whether this address reached its failure limit.",
+      "193": "  // Count a rejected key against the originating address.",
+      "194": "  // Resolve the requesting agent from its credentials.",
+      "202": "  // Extract a named cookie from the request.",
+      "221": "  // Send a structured response with the requested status.",
+      "228": "  // Collect the request body within the byte limit.",
+      "250": "  // Check the submission quota for this agent.",
+      "287": "  // Dispatch requests to an installed tile service.",
+      "388": "  // Handle a request to redeem a code.",
+      "459": "  // Route account and invitation management requests.",
+      "534": "  // Dispatch requests for the main administrative interface.",
+      "585": "  // Handle reads and changes to the team board.",
+      "685": "  // Serve the available release history to the client.",
+      "693": "  // Resolve the requested tile resource and permissions.",
+      "727": "  // Serve a local file with its declared content type.",
+      "734": "  // Route incoming requests through the administrative services.",
+      "780": "// Load project settings from the selected workspace."
+    },
+    "replace": {
+      "5": "// Access requests, Contact, Help desk, Feedback). One Node process, no packages. It replaces `harness:console`: same\n// owner, same sign-in, same",
+      "153": "    // a default-branch gate run of a squash merge \"(#N)\" notes the merge on pull request N's open channels\n    // (CHANNELS.md)",
+      "179": "  // ---- the people tiles: staff accounts, invite codes, and the four inboxes\n  // ------------------------------------------",
+      "279": "  /** The signed-in staff viewer allowed `cap`, or answers the refusal and returns null; a POST must come from the\n   * page. */",
+      "346": "      // read fresh each time: the file is edited by hand or by the setup page. Only variable NAMES and set/not set\n      // leave here.",
+      "447": "  /** The code-checked writes: the viewer, its capability, the page, a fresh code. Answers a refusal and returns\n   * null. */",
+      "621": "  // ---- requirements channels: the owner (with a fresh code) and the agents' keys; only the owner approves or\n  // closes ----"
+    }
+  },
+  "admin/store.mjs": {
+    "source": "30aa3ca3ed97d110194181414fc9a3c8e873833a76a8801a730e6616ebac68f2",
+    "output": "8c09337031a389a8a7458e01a2e844b2170e9985d385ca3184e87a9e9689cfc8",
+    "before": {
+      "1": "// Flow: Load the saved state and serialize changes to persistent storage.\n// Works with: the administrative dashboard and project state.",
+      "9": "// Create the persistence layer for administrative data.",
+      "21": "  // Serialize the supplied update to stored records."
+    },
+    "replace": {}
+  },
+  "admin/team.mjs": {
+    "source": "5a67c58f3df9f9f4f68e04f76372965a210c20e9ab48bcced04aac64053ffc2a",
+    "output": "3b455ae5f72364d7424c297d3e7f256d99e7f6b7c1a65a6edab242006cb7473f",
+    "before": {
+      "1": "// Flow: Validate requests and replies and present their decision history.\n// Works with: ../console/book.mjs.",
+      "28": "// Participant reserved for the project owner.",
+      "29": "// Participant representing the merge queue.",
+      "30": "// Supported categories of board requests.",
+      "31": "// Review tiers available when opening a request.",
+      "32": "// Allowed locations for team work.",
+      "33": "// Valid lifecycle states for board items.",
+      "34": "// Evidence formats accepted with a reply.",
+      "35": "// Maximum references stored with an item.",
+      "36": "// History retained for an individual discussion.",
+      "37": "// Outstanding request limit for the team board.",
+      "38": "// Number of resolved items included in a listing.",
+      "39": "// Syntax used when identifying an agent.",
+      "52": "// Normalize one reference to supporting evidence.",
+      "66": "// Filter and bound evidence attached to an item.",
+      "172": "  // Open a new item on the board.",
+      "193": "  // Record a response to an existing item.",
+      "249": "  // Prepare board records for the requesting participant."
+    },
+    "replace": {
+      "15": "// THE OWNER IS THE MIDDLE MAN. An item between two agents waits for the owner's go-ahead: the recipient can neither\n// move"
+    }
+  },
+  "admin/tiles.mjs": {
+    "source": "64804b57627ee166244802dc7f4172c2d058aeb1c89238dd0f819a534b921f4a",
+    "output": "070ae145f1174550b0b74969ed9d34006b92503da3e61ad347203092333b3707",
+    "before": {
+      "1": "// Flow: Resolve built-in and project tiles and validate their routes and settings.\n// Works with: the administrative dashboard and project state.",
+      "73": "// Allowed identifier for a registered tile.",
+      "74": "// Allowed asset filenames within a tile.",
+      "75": "// Pattern for the server component of a tile.",
+      "76": "// Request methods available to tile handlers.",
+      "77": "// Media types for allowed tile assets.",
+      "79": "// Fallback when a tile exposes no settings."
+    },
+    "replace": {
+      "7": "// \"capabilities\": { \"orders:read\": [\"admin\", \"staff\"] }, capabilities your own tiles need (the owner always has them)",
+      "12": "// \"formsFrom\": [\"https://example.org\"],        the sites whose forms may send to the inboxes (the url if unset)",
+      "81": "/** admin.tiles.json \"site\", cleaned: { url, health, errorsFrom, mail, private }; a bad value is left out with a\n * problem. */"
+    }
+  }
+}

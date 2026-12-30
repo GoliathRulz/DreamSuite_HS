@@ -1,3 +1,5 @@
+// Flow: Gather service evidence, classify results and record review decisions.
+// Works with: ../console/book.mjs, ./store.mjs.
 // harness/admin/security.mjs - THE SECURITY TILE: the project's security posture, checked on the 1st of every month
 // and whenever the owner asks (Run now), with a running log that keeps every audit.
 //
@@ -14,7 +16,8 @@
 //
 // THE STANDARDS. Each check names its level (critical, serious, warning), the NIST FIPS 199 potential impact that
 // level stands for (high, moderate, low) and the objectives it protects (confidentiality, integrity, availability).
-// An audit's STATUS is the high water mark (FIPS 200): red (a critical fails), stop (a serious fails), yellow (a warning
+// An audit's STATUS is the high water mark (FIPS 200): red (a critical fails), stop (a serious fails), yellow (a
+// warning
 // fails), green only when every check was read and holds, else incomplete. Each check also names the ISO/IEC 27001:2022
 // Annex A controls it checks a part of. The words are "follows", never a certificate.
 //
@@ -32,18 +35,30 @@ import { execFile } from 'node:child_process';
 import { text } from '../console/book.mjs';
 import { createStore } from './store.mjs';
 
+// Number of assessments retained for comparison.
 export const KEEP = 240;
+// Minimum interval between requested assessments.
 export const RUN_GAP_MS = 10 * 60 * 1000;
 export const STALE_DAYS = 35;              // the monthly run plus a few days' grace: older evidence is not a pass
+// Cadence for recurring security assessments.
 const TICK_MS = 60 * 60 * 1000;
+// Delay before the first scheduled review.
 const FIRST_TICK_MS = 10 * 60 * 1000;
+// Time limit for a single security probe.
 const PROBE_TIMEOUT_MS = 5000;
+// Deadline for external network requests.
 const NET_TIMEOUT_MS = 8000;
+// Certificate lifetime that triggers an early warning.
 const CERT_WARN_DAYS = 21;
+// Remaining lifetime that makes renewal urgent.
 const CERT_SERIOUS_DAYS = 7;
+// Minimum transport policy lifetime in seconds.
 const HSTS_MIN_S = 180 * 86400;
+// Inactivity threshold for reporting unused keys.
 const KEY_IDLE_DAYS = 90;
+// Length limit for review notes.
 const MAX_NOTE = 300;
+// Milliseconds per day for comparing timestamps.
 const DAY_MS = 86400000;
 const SCAN_FILES = 20000;                  // tracked files the secret scan looks at, at most
 const SCAN_BYTES = 512 * 1024;             // and the biggest it reads
@@ -55,11 +70,17 @@ export const NODE_EOL = Object.freeze({
 });
 const NODE_WARN_DAYS = 90;
 
+// Recognized assessment outcome values.
 export const STATUSES = ['green', 'incomplete', 'yellow', 'stop', 'red'];
+// Severity levels used to prioritize findings.
 export const LEVELS = ['critical', 'serious', 'warning'];
+// Impact descriptions assigned to each severity.
 const IMPACT = Object.freeze({ warning: 'low', serious: 'moderate', critical: 'high' });
+// Ordering used to compare impact levels.
 const IMPACT_RANK = Object.freeze({ low: 1, moderate: 2, high: 3 });
+// Objectives addressed by the configured controls.
 const OBJECTIVES = Object.freeze({ c: 'confidentiality', i: 'integrity', a: 'availability' });
+// Standards references associated with the controls.
 export const ISO = Object.freeze({
   '5.14': 'Information transfer', '5.15': 'Access control', '5.17': 'Authentication information', '5.18': 'Access rights',
   '5.21': 'Managing information security in the ICT supply chain', '8.2': 'Privileged access rights',
@@ -68,12 +89,14 @@ export const ISO = Object.freeze({
   '8.21': 'Security of network services', '8.24': 'Use of cryptography', '8.26': 'Application security requirements',
   '8.28': 'Secure coding',
 });
+// Application security categories for mapping findings.
 export const OWASP = Object.freeze({
   A01: 'Broken Access Control', A02: 'Cryptographic Failures', A05: 'Security Misconfiguration',
   A06: 'Vulnerable and Outdated Components', A07: 'Identification and Authentication Failures',
   A08: 'Software and Data Integrity Failures',
 });
 
+// Related controls grouped for presentation.
 export const GROUPS = Object.freeze([
   { id: 'access', name: 'Who gets in', about: 'The Admin\'s own doors: its owner, where it listens, and the keys that open it.' },
   { id: 'secrets', name: 'Keys and stored data', about: 'The Admin\'s books on disk, and secrets in the repository.' },
@@ -159,6 +182,7 @@ const nextMonthStart = (t) => { const d = new Date(t); return Date.UTC(d.getUTCF
 
 /** Failing: it failed now, or it could not be read now and failed when it was last read. */
 const failing = (r) => r.ok === false || (r.ok !== true && !!r.last && r.last.ok === false);
+// Derive an overall status from individual checks.
 export function statusOf(results) {
   const rs = Array.isArray(results) ? results : [];
   const failed = (lv) => rs.some((r) => failing(r) && r.level === lv);
@@ -167,7 +191,9 @@ export function statusOf(results) {
   if (failed('warning')) return 'yellow';
   return rs.length && rs.every((r) => r.ok === true) ? 'green' : 'incomplete';
 }
+// Determine whether every required check has finished.
 export function completeOf(results) { const rs = Array.isArray(results) ? results : []; return rs.length > 0 && rs.every((r) => r.ok === true || r.ok === false); }
+// Group the recorded checks by outcome.
 export function countsOf(results) {
   const out = { critical: 0, serious: 0, warning: 0, passed: 0, unread: 0, carried: 0 };
   for (const r of results) {
@@ -188,6 +214,7 @@ export function categoryOf(results) {
   }
   return out;
 }
+// Describe the available security checks and their scope.
 export function catalog() {
   return {
     groups: GROUPS.map((g) => Object.assign({}, g)),
@@ -204,6 +231,7 @@ export function hostOf(raw) {
 }
 export const isLoopback = (h) => ['127.0.0.1', '::1', 'localhost', '[::1]'].includes(String(h || '').toLowerCase());
 
+// Bound the wait for an individual check.
 function withTimeout(promise, ms) {
   let t;
   return Promise.race([promise, new Promise((resolve, reject) => { t = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), ms); })])
@@ -308,6 +336,7 @@ export function createSecurity(opts) {
       return null;
     } finally { clearTimeout(t); }
   }
+  // Collect the requested DNS record type.
   async function records(kind, name) {
     const fn = dns && dns['resolve' + kind];
     if (typeof fn !== 'function') return null;
@@ -392,6 +421,7 @@ export function createSecurity(opts) {
   }
 
   // ---- the checks ------------------------------------------------------------------------------------------------
+  // Collect evidence for the configured security checks.
   async function gather() {
     const t = now();
     const out = {};
@@ -547,6 +577,7 @@ export function createSecurity(opts) {
       return last ? Object.assign({}, r, { last }) : r;
     });
   }
+  // Finalize the assessment from the collected evidence.
   function settle(a) {
     if (!a || !Array.isArray(a.results)) return a;
     a.status = statusOf(a.results); a.complete = completeOf(a.results); a.counts = countsOf(a.results); a.category = categoryOf(a.results);
@@ -583,18 +614,22 @@ export function createSecurity(opts) {
     if (store.get().lastMonthly === monthKey(now())) return null;
     try { return await run('monthly'); } catch (err) { log('[security] the monthly audit failed: ' + (err && err.message)); return null; }
   }
+  // Schedule the initial review and subsequent scans.
   function start() {
     if (o.ticks === false || timer) return;
     first = setTimeout(() => { tick(); }, FIRST_TICK_MS);
     timer = setInterval(() => { tick(); }, TICK_MS);
     first.unref(); timer.unref();
   }
+  // Cancel both pending and recurring review timers.
   function stop() { if (first) clearTimeout(first); if (timer) clearInterval(timer); first = null; timer = null; }
 
+  // Reduce an assessment to dashboard totals.
   function summary(a) {
     return { id: a.id, at: a.at, why: a.why, by: a.by, status: a.status, complete: a.complete, counts: a.counts, category: a.category, reviewed: a.reviewed,
       failing: (a.results || []).filter(failing).map((r) => ({ id: r.id, level: r.level, carried: r.ok !== false || undefined })) };
   }
+  // Prepare the current security assessment for display.
   function view() {
     const t = now();
     const bk = store.get();
@@ -621,6 +656,7 @@ export function createSecurity(opts) {
     lastManualAt = t;
     return { ok: true, audit: await run('manual', by) };
   }
+  // Record a reviewer decision against a finding.
   async function review(id, by, note) {
     if (!audit(id)) return { ok: false, reason: 'not-found' };
     const reviewed = { by: text(by, 60) || 'the owner', at: new Date(now()).toISOString(), note: text(note, MAX_NOTE) };

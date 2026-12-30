@@ -1,16 +1,21 @@
+// Flow: Group checks by revision and compare the time needed to reach a passing result.
+// Works with: the console dashboard and run ledger.
 // harness/console/speed.mjs - THE SPEED CHART, DOUBLE GREEN AND WHAT OUR CHECKS LET THROUGH (LESSONS.md P-40), counted
 // from the console's book and nothing else (W-1: no usual time is guessed).
 //
-// Ported from the proving ground's own console (its Scheduling and Suites tabs), where the owner asked for them: "We should
+// Ported from the proving ground's own console (its Scheduling and Suites tabs), where the owner asked for them: "We
+// should
 // be doing a speed chart ... If something is going outside the speed allowance parameters for normal it needs to be
 // looked at and a root cause analysis done" and "target 100% double green as a goal with 2% allowance for new reds".
 // The limits are the project's own (harness.config.json "speed"); with none set, the starting values below.
 
+// Milliseconds per day for comparing timestamps.
 const DAY_MS = 86400000;
 export const SPEED_DAYS = 14;        // the chart's days
 export const USUAL_SAMPLES = 3;      // a suite's usual time on a machine needs this many timed runs there in 30 days
 export const USUAL_COVER = 0.8;      // a run is judged only when its suites with a usual time hold this share of them
 export const SLOW_SECONDS = 60;      // a suite this much over its usual time is named as slower (a normal spread is less)
+// Thresholds used to classify timing results.
 export const LIMITS = { allowancePercent: 150, slackMinutes: 10, doubleGreenPercent: 98 };
 
 /** The project's limits, checked: a number out of range keeps the starting value and says so. */
@@ -25,15 +30,18 @@ export function limitsOf(raw) {
   return { limits: out, problems };
 }
 
+// Calculate the midpoint of the timing samples.
 function median(xs) {
   if (!xs.length) return null;
   const a = xs.slice().sort((x, y) => x - y); const m = Math.floor(a.length / 2);
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
+// Identify the pull request associated with a merge.
 function mergedPr(run) { const m = /\(#(\d{1,7})\)\s*$/.exec((run.git && run.git.subject) || ''); return m ? Number(m[1]) : null; }
 const asc = (a, b) => (a.started < b.started ? -1 : a.started > b.started ? 1 : 0);
 const done = (r) => r.result === 'pass' || r.result === 'fail';
 
+// Collect the gate runs used for timing comparisons.
 function gates(branch) {
   const main = branch || 'main';
   const isMainGate = (r) => r.kind === 'gate' && r.git && r.git.branch === main && !(r.github && r.github.event === 'pull_request');
@@ -43,7 +51,8 @@ function gates(branch) {
 
 /**
  * A red is answered once a later gate run of the same pull request (its own, or the default branch's run for it)
- * passed that suite or kept its pass; with no suite, passed whole. With no pull request, a later default-branch run did.
+ * passed that suite or kept its pass; with no suite, passed whole. With no pull request, a later default-branch run
+ * did.
  */
 function answeredBy(runs, g) {
   return (pr, at, suite) => runs.some((r) => r.kind === 'gate' && r.started > at
@@ -79,14 +88,14 @@ export function letThrough(runs, buildList, t, branch) {
 
 /**
  * THE SPEED CHART AND DOUBLE GREEN:
- *   points    every finished run of the last SPEED_DAYS days that ran a suite, oldest first: its minutes and the minutes
+ * points    every finished run of the last SPEED_DAYS days that ran a suite, oldest first: its minutes and the minutes
  *             its suites usually take in that place (each suite's median of the last 30 days there; null when too few
  *             of its suites have one); `outside` when it took more than allowancePercent of that plus slackMinutes
- *   outside   the last 7 days' runs outside the allowance, newest first, each with up to three suites slower than usual,
+ * outside   the last 7 days' runs outside the allowance, newest first, each with up to three suites slower than usual,
  *             the most over first: where the root cause analysis starts
  *   double    the last 7 days' pull requests, each once. Double green: our precheck before its first gate run was green
- *             and that gate run was green. Otherwise, worst first: main-red (the default branch's run for it failed), flake
- *             (its first gate run failed and passed again on the same commit), escape (precheck green, gate red: a gap in
+ * and that gate run was green. Otherwise, worst first: main-red (the default branch's run for it failed), flake
+ * (its first gate run failed and passed again on the same commit), escape (precheck green, gate red: a gap in
  *             our checks), runner-red (no precheck, its first gate run on the project's own runner, its newest gate run
  *             red), unchecked (a red precheck before the gate), no-precheck (a gate run off the own runner with none).
  *             With no precheck, a first gate run on the project's own runner is the check: green once its newest gate
@@ -170,6 +179,7 @@ export function speed(runs, buildList, t, limits, branch) {
   const needs = [];
   const name = (x) => (x.pr ? '#' + x.pr : 'a push to the default branch');
   const fl = (x) => (x.failed.length ? ' (' + x.failed.join(', ') + ')' : '');
+  // Readable labels for the timing view.
   const WORDS = {
     'main-red': (x) => name(x) + ' went red on the default branch' + fl(x),
     flake: (x) => name(x) + ' failed and passed on the same code' + fl(x),
@@ -184,6 +194,7 @@ export function speed(runs, buildList, t, limits, branch) {
       title: 'Double green is ' + percent + '% this week (' + green + ' of ' + items.length + '; the target is ' + lim.doubleGreenPercent + '%), with ' + (miss.length === 1 ? 'one miss' : miss.length + ' misses') + ' still open',
       act: miss.slice(0, 3).map((x) => WORDS[x.kind](x)).join('; ') + (miss.length > 3 ? '; and ' + (miss.length - 3) + ' more' : '') + '. Find each cause and fix the checks or the code (LESSONS.md P-40).' });
   }
+  // Names of the environments used for comparison.
   const PLACE = { 'own-runner': 'the project\'s own runner', hosted: 'the hosted CI', cloud: 'a cloud session', local: 'a local machine' };
   for (const p of outside.filter((x) => Date.parse(x.at) >= t - 3 * DAY_MS).slice(0, 2)) {
     needs.push({ level: 'amber',

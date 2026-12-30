@@ -1,3 +1,5 @@
+// Flow: Summarize recorded interactions and produce a verdict with supporting evidence.
+// Works with: ./memory.mjs.
 // harness/playtest/report.mjs - WHAT A RUN FOUND, in words: the verdict, its exit code, the findings, the coverage and
 // the numbers, as report.json (what the Admin's Play tests page and the desktop studio read) and report.md (what a
 // person reads), in the run's folder.
@@ -22,9 +24,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeJson } from './memory.mjs';
 
+// Number of findings retained in the report.
 const MAX_FINDINGS = 80;
+// Attempts required to classify an unresponsive action.
 const DEAD_TRIES = 3;
 
+// Choose the overall result from recorded findings.
 export function verdictOf(kind, end, noScript = false) {
   if (end === 'error') return { verdict: 'could not run', exit: 1 };
   // a verify or goal request for a game with no script of its own: the explorer played, so the claim stays open
@@ -102,6 +107,7 @@ export function buildReport(o) {
   };
 }
 
+// Readable category labels for recorded problems.
 const KIND_WORDS = { problem: 'Problems', layout: 'Layout leads (the size walk\'s rules)', covered: 'Presses that landed on something else', dead: 'Controls that did nothing', stuck: 'Stuck' };
 
 /** report.md: the same report in words. */

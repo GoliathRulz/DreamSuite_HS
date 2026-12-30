@@ -1,3 +1,5 @@
+// Flow: Record queue decisions and keep bounded histories of runs and merges.
+// Works with: the console dashboard and run ledger.
 'use strict';
 // console/merge-line.cjs - THE MERGE LINE'S RECORD: a project's merge order kept as a record instead of in a chat
 // thread, run by whichever AI is assigned to the line. Ported from the line's own console, where it ran first
@@ -7,30 +9,43 @@
 //   notes       a note on a pull request (or on the line as a whole): note, hold, or a dated hold
 //   labels      the last label event of each pull request: on or off, the head, why. RECORDED ONLY: nothing here
 //               labels, merges or reads the code host; the assigned AI does that and writes down what it did
-//   full runs   an ask for a full run (the pull request, why, the minutes), then the line's OK or refusal with its reason
-//   merges      the merge log: the pull request, its merge SHA, what it carried, the gate run and its minutes, live time
+// full runs   an ask for a full run (the pull request, why, the minutes), then the line's OK or refusal with its reason
+// merges      the merge log: the pull request, its merge SHA, what it carried, the gate run and its minutes, live time
 //   pings       "tell <thread> when #N lands": owed once #N (or the pull request carrying it) merges, until marked done
 //
 // Pure: no files, no keys, no network. The caller passes its record and its line ({ order, ready, slots, carries,
 // tiers, batches }) in, writes the answer's lines to its record and the record to its book, one change at a time.
 // Scopes: 'line' (the line's key: everything) and 'asks' (a thread's key: a note on a pull request, a full-run ask).
 
+// Limit on retained merge notes.
 const MAX_NOTES = 20000;
+// Bound on recorded gate runs.
 const MAX_RUNS = 5000;
+// Maximum merge events kept for review.
 const MAX_MERGES = 20000;
+// Limit on stored queue notifications.
 const MAX_PINGS = 5000;
+// Maximum data accepted during import.
 const MAX_IMPORT = 600;
+// Text budget for recorded decisions.
 const MAX_WORDS = 1200;
 const MAX_IMPORT_WORDS = 4000;   // line.txt's longest note on 11-18 was past 1,200
+// Number of notes retained per entry.
 const NOTES_EACH = 5;
+// Recent records shown in the queue.
 const LIST_RECENT = 20;
+// Accepted short or full revision identifiers.
 const HEAD = /^[0-9a-f]{7,40}$/;
+// Pattern for a complete commit identifier.
 const SHA = /^[0-9a-f]{40}$/;
+// Date format for grouping queue activity.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-// What a thread's own key may write: a note on a pull request and an ask for a full run. Holds, labels, OKs, merges and pings stay with the line's key.
+// What a thread's own key may write: a note on a pull request and an ask for a full run. Holds, labels, OKs, merges
+// and pings stay with the line's key.
 const THREAD_KINDS = Object.freeze(['note', 'full-run-ask']);
 const LINE_KINDS = Object.freeze(['note', 'import', 'label', 'full-run-ask', 'full-run-ok', 'full-run-refuse', 'merged', 'ping', 'ping-done']);
 
+// Bound the text stored with a merge decision.
 function words(v, max) {
   if (typeof v !== 'string') return '';
   return v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max || MAX_WORDS);
@@ -39,6 +54,7 @@ const pr = (v) => Number.isInteger(v) && v > 0 && v < 10000000 ? v : null;
 const plain = (o) => o && typeof o === 'object' && !Array.isArray(o) ? o : null;
 const when = (v) => { if (typeof v !== 'string' || v.length > 40) return null; const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
 
+// Initialize an empty record for the merge queue.
 function freshRecord() {
   return { seq: 0, notes: [], labels: {}, runs: [], merges: [], pings: [] };
 }

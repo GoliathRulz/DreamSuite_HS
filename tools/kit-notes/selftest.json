@@ -1,0 +1,173 @@
+{
+  "selftest/admin.mjs": {
+    "source": "c51894b55ed6d8ee5c66fd34456210e361c28c2b06557575a025633ecfe1d963",
+    "output": "68f19bfb87784557aa46031a0f0f71806d13b07d042bc89ebc42acedc22b8331",
+    "before": {
+      "1": "// Flow: Exercise admin behavior with controlled cases and report each assertion.\n// Works with: ../console/auth.mjs, ../admin/team.mjs, ../admin/roles.mjs.",
+      "18": "// Create a client for the isolated administrative server.",
+      "33": "// Exercise admin behavior against controlled fixture data."
+    },
+    "replace": {
+      "152": "    // requirements channels (CHANNELS.md): the owner seeds and approves; an agent quotes, drafts and notes; one file\n    // each"
+    }
+  },
+  "selftest/ai.mjs": {
+    "source": "5b18d9abe9c354017e2152a22433681191981db6cf8b4cd538ee94a5f0712e1b",
+    "output": "518912c1d52b34a54973e94b22d0630ddcafeda017d7c9604610bb8a2ed3dc37",
+    "before": {
+      "1": "// Flow: Exercise ai behavior with controlled cases and report each assertion.\n// Works with: ../console/auth.mjs, ../ai/roles.mjs, ../admin/server.mjs.",
+      "10": "// Synthetic provider credential for redaction checks.",
+      "11": "// Synthetic credential for the generation adapter.",
+      "12": "// Valid role mapping used by configuration checks.",
+      "27": "// Exercise ai behavior against controlled fixture data.",
+      "71": "  // Synthetic credential for the chat adapter."
+    },
+    "replace": {}
+  },
+  "selftest/carrier.mjs": {
+    "source": "7379de3f40202f8a2770cd3c579ed83c58e3bfa219598a5ae4dc1e6cca5ed75e",
+    "output": "44718fd0444b649f99a940ce124bf58f5b529c4925ddd15b7fb94603265b6815",
+    "before": {
+      "1": "// Flow: Exercise carrier behavior with controlled cases and report each assertion.\n// Works with: ../bin/carrier.mjs, ../console/value.mjs, ../bin/config.mjs."
+    },
+    "replace": {}
+  },
+  "selftest/checkout-bytes.mjs": {
+    "source": "8ebea4a7802a70f3c24a1eb5f26c180c5d3dd777cfaeb2947d0ec7a69429562d",
+    "output": "16aa93559edd83f0b7c788c6bd83eb5e2a9e0df1c4023d7e1f0cd92d043d1b6c",
+    "before": {
+      "1": "// Flow: Exercise checkout bytes behavior with controlled cases and report each assertion.\n// Works with: ../bin/checkout-bytes.mjs."
+    },
+    "replace": {}
+  },
+  "selftest/flow.mjs": {
+    "source": "455b0c314b1b8f7188be61448334831290bee1a9cddfb96a635e877193b29d69",
+    "output": "3e107aa28d10bfb1818ea6bc3f611730103aaecd940517ed6f20708142bd35a7",
+    "before": {
+      "1": "// Flow: Exercise flow behavior with controlled cases and report each assertion.\n// Works with: ../console/flow.mjs, ../bin/precheck.mjs.",
+      "7": "// Milliseconds per hour for timing fixtures.",
+      "8": "// Milliseconds per day for comparing timestamps.",
+      "9": "// Exercise flow behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/green-receipt.mjs": {
+    "source": "f14b30024040b76af2a525cce36aed6a1699c3bc725f7d40822045fa37087c4a",
+    "output": "ca3ca6b8517c56da158600a945fb87d97e0d472f3237f026e382068c10a38885",
+    "before": {
+      "1": "// Flow: Exercise green receipt behavior with controlled cases and report each assertion.\n// Works with: ../bin/green-receipt.mjs, ../bin/hybrid-sig.mjs.",
+      "15": "// Exercise green receipt behavior against controlled fixture data."
+    },
+    "replace": {
+      "1": "// harness/selftest/green-receipt.mjs - P-36: the green receipt, on the cases that let a release batch reach the gate\n// red"
+    }
+  },
+  "selftest/harness-ask.mjs": {
+    "source": "8b0d8317c442a15d8620318bbe9e83ac8899fd860adef3b6b4a9cff69dd9cd14",
+    "output": "d867aaf29c1c0951a635cc8419b09267e16c882a9c8bfb1d9baec3e5b5e8f083",
+    "before": {
+      "1": "// Flow: Exercise harness ask behavior with controlled cases and report each assertion.\n// Works with: ../bin/harness-ask.mjs.",
+      "9": "// Exercise harness ask behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/headless-environment.mjs": {
+    "source": "5ec9b25aae771ffa3cca93007e5ff81dbb3dfe33ff79d9dc872aeeb4cd451f07",
+    "output": "e3ae6ac8fdcc730278d37bf60884b851a0e56d26d962564151a8b98569d01262",
+    "before": {
+      "1": "// Flow: Exercise headless environment behavior with controlled cases and report each assertion.\n// Works with: ../bin/headless-environment.mjs."
+    },
+    "replace": {}
+  },
+  "selftest/housekeep.mjs": {
+    "source": "ded609ef22f081a8af672b5e32315808951926a35667b19384ba0b7f54f2cc1e",
+    "output": "aec8a7937c439f008337f258c62dd82f7979c5f09b7b0d5fd369fc9f448e505a",
+    "before": {
+      "1": "// Flow: Exercise housekeep behavior with controlled cases and report each assertion.\n// Works with: ../bin/housekeep.mjs, ../bin/bounded-run.mjs, ../bin/mem-cap.mjs.",
+      "9": "// Milliseconds per day for comparing timestamps.",
+      "19": "// Exercise housekeep behavior against controlled fixture data."
+    },
+    "replace": {
+      "10": "// planSweeps joins with path.join, which writes backslashes on Windows: the fake listings are keyed the same way, so\n// the",
+      "11": "// test says the same thing on every system, including Windows."
+    }
+  },
+  "selftest/memory.mjs": {
+    "source": "7c4b049bd03c948e8684f566ab486be86f391e33d96612162fb89a0606adf3b1",
+    "output": "ab846e28a79aed373dd5c8de633ec4d376e6c830a0a9c5b75ceddd1abd0528a9",
+    "before": {
+      "1": "// Flow: Exercise memory behavior with controlled cases and report each assertion.\n// Works with: the harness self-test runner and isolated fixtures."
+    },
+    "replace": {}
+  },
+  "selftest/parts.mjs": {
+    "source": "2b39ba0105fbc6e09cc1f04a3deb35a65d79c85021b431729e4a0b575a81ae6a",
+    "output": "bf30b400bacdf46a0b8de6b069c0cdd44fd458a761d665296e4913cec3a94dd1",
+    "before": {
+      "1": "// Flow: Exercise parts behavior with controlled cases and report each assertion.\n// Works with: ../console/auth.mjs, ../amazing3d/desk.mjs, ../admin/server.mjs.",
+      "35": "// Exercise parts behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/playtest.mjs": {
+    "source": "bdba4490271e534866bf9da7e55b3c4962bb3761ffdbc9046a750397d52476a3",
+    "output": "3dc55b9c4d0c0b5e58afae4740eac417c4fe4bb7cfe7d5c2591d34a0acba4eb5",
+    "before": {
+      "1": "// Flow: Exercise playtest behavior with controlled cases and report each assertion.\n// Works with: ../playtest/contract.mjs, ../playtest/picker.mjs, ../playtest/runtime.mjs.",
+      "26": "// Exercise playtest behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/run.mjs": {
+    "source": "4570c8d484da859d7ae28432eafbf06330bc469ade768fdff9dfce3b41b7a792",
+    "output": "a064880203eb1067d935959c28ac3300ba0573c5d19f8a046b8b398d0966f24c",
+    "before": {
+      "1": "// Flow: Install the kit in a disposable project and exercise the bundled checks.\n// Works with: ../bin/config.mjs, ../bin/suite-env.mjs, ../bin/proven-suites.mjs.",
+      "55": "// Root of the kit used in the installation fixture."
+    },
+    "replace": {
+      "10": "// map, and every refusal: no key, a cancelled key, a page POST without the console's header, a stranger's read, too\n// many",
+      "113": "    // a brief fault from the CI host's API is tried again; any other answer, or a fault that stays, reaches the\n    // caller (P-4)",
+      "433": "    // a pass lost to another identity is named once, by the part that differs (P-36); a match, an old pass or an\n    // always-run suite is not counted",
+      "496": "      // the launcher's temp folder is this test's own, so the watchdog's log goes with it (a suite removes what it\n      // makes, CI-454)",
+      "569": "    // WHAT A SUITE COSTS (LESSONS.md P-26): the meter counts a tree from when it starts, a process born later in\n    // full, and",
+      "602": "    // THE IDLE WAIT (rule T-37): a needs-idle suite starts once enough cores are idle, waits while they are not, and\n    // past",
+      "618": "        // T-37: the wait names what holds the cores, outside its own tree, busiest first, at its start and when it\n        // gives up",
+      "639": "        // CI-419 / T-37: a process once in the run's tree stays its own while it lives (Chrome's GPU process left to\n        // init as",
+      "660": "      // P-47: the stress guard and the gate watch read the process table and the free memory; P-46: a stopping run\n      // ends the idle wait",
+      "727": "    // the frame cap (LESSONS.md P-26): in a page with a 60 a second clock it lets 15 through, the real time, and a\n    // cancel",
+      "818": "    // T-1: an added fixed sleep after a resize or a navigation is named; one already there is left (the markers are\n    // built",
+      "1010": "    // the shadow (phase 2): one line appended a run, a day file past keepDays removed, a slow run skipped, never a\n    // throw"
+    }
+  },
+  "selftest/scope-skip.mjs": {
+    "source": "c6d9b23799ac8eed0847fecf777a278005769bfae24fc2296fc25ab9c21649b3",
+    "output": "16b3430d5674d08537ba8fbe44802ddfa4b9a2cc5c96a345c1f8d09d30eeada2",
+    "before": {
+      "1": "// Flow: Exercise scope skip behavior with controlled cases and report each assertion.\n// Works with: ../bin/scope-skip.mjs.",
+      "9": "// Exercise scope skip behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/speech.mjs": {
+    "source": "942cf69a1d0eba4308e4f3272c5b0412bcc2ac8914e932a827a4d06d84d36320",
+    "output": "f36a66452ade2037b8faadc371bc231ea05dda0a9514a858204d745084bf608a",
+    "before": {
+      "1": "// Flow: Exercise speech behavior with controlled cases and report each assertion.\n// Works with: ../speech/fetch.mjs, ../speech/engine.mjs.",
+      "12": "// Build a temporary tar archive for extraction checks.",
+      "26": "// Build a temporary zip archive for extraction checks.",
+      "38": "// Exercise speech behavior against controlled fixture data."
+    },
+    "replace": {}
+  },
+  "selftest/speed.mjs": {
+    "source": "435c16514d9bc30c41ee3a833f944e61006c74f285e51fe878e23899c8777355",
+    "output": "2ea5707bfa6a8fe40227731795e7f80602126b5b4029d56d0b1771d2ba8383d9",
+    "before": {
+      "1": "// Flow: Exercise speed behavior with controlled cases and report each assertion.\n// Works with: ../console/book.mjs, ../console/speed.mjs.",
+      "6": "// Milliseconds per hour for timing fixtures.",
+      "7": "// Exercise speed behavior against controlled fixture data."
+    },
+    "replace": {}
+  }
+}

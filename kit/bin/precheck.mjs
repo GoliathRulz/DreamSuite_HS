@@ -1,4 +1,7 @@
-// harness/bin/precheck.mjs - OUR OWN CHECKS BEFORE THE HOSTED CI, logged in the Harness Console (`npm run harness:check`).
+// Flow: Select required suites, schedule available lanes and preserve the run record.
+// Works with: ./checkout-bytes.mjs, ./hybrid-sig.mjs, ./headless-environment.mjs.
+// harness/bin/precheck.mjs - OUR OWN CHECKS BEFORE THE HOSTED CI, logged in the Harness Console (`npm run
+// harness:check`).
 // This is step 1 of the spending procedure (HARNESS.md) as one command, on whatever machine runs it: an AI agent's
 // session, a build box, a laptop.
 //
@@ -6,12 +9,14 @@
 //   npm run harness:check -- --all                every suite in harness.config.json
 //   npm run harness:check -- check:a check:b      these suites only
 //   npm run harness:check -- --dry --why          which suites, and why each, without running them
-//   npm run harness:check -- --pr 12              name the pull request (else the console matches it by commit and branch)
+// npm run harness:check -- --pr 12              name the pull request (else the console matches it by commit and
+// branch)
 //   npm run harness:check -- --base origin/main   what "changed" is measured against (default: origin/<defaultBranch>)
 //   npm run harness:check -- --no-keep            run every picked suite, even one whose pass here still holds
 //   npm run harness:check -- --no-send            run and keep the local log, send nothing
-//   npm run harness:check -- --cloud-why "..."     in a cloud session: why the owner's machine cannot take this run (R-1)
-//   npm run harness:check -- --lanes=2            how many suites run side by side (default 4 on 16+ threads, else 1; P-41)
+// npm run harness:check -- --cloud-why "..."     in a cloud session: why the owner's machine cannot take this run (R-1)
+// npm run harness:check -- --lanes=2            how many suites run side by side (default 4 on 16+ threads, else 1;
+// P-41)
 //
 // WHICH SUITES (the default): the alwaysRun suites, which run every time, then each suite that READ something this
 // change touched, by its read map: the files, folders and npm script the suite read on its last traced run (this
@@ -50,14 +55,19 @@ import { send, sayResult, tailOf, getMap, getFlow, expandMap } from './send-run.
 import { suiteEnv, leftIn, removeAll, chromeKillsWithoutStop } from './suite-env.mjs';
 import { meter, meterHere, usualCosts, faultsOf, notesOf, isHeavy, estimate, overEstimate, takeSlot, releaseSlot, waitIdle, otherWork } from './suite-cost.mjs';
 
+// Days to retain detailed execution logs.
 export const LOG_DAYS = 14;
+// Recent results to keep in the run ledger.
 export const KEEP_RUNS = 500;
 
+// Project location used for local checks.
 const ROOT = process.env.HARNESS_ROOT ? path.resolve(process.env.HARNESS_ROOT) : HARNESS_ROOT;
+// Directory containing the local run history.
 const HOME = process.env.HARNESS_HOME ? path.resolve(process.env.HARNESS_HOME) : path.join(ROOT, '.harness');
 const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (err) { return ''; } };
 const gitRaw = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }); } catch (err) { return ''; } };
 
+// Move a working directory between suite runs.
 function moveDir(from, to) {
   try { fs.renameSync(from, to); } catch (err) {
     if (err.code !== 'EXDEV') throw err;
@@ -129,7 +139,8 @@ export function mapsFor(names, book, gate) {
 }
 
 /**
- * The suites to run, each with why. opts: { all, only, changedScripts, maps, reach, always, force }. A suite with no map,
+ * The suites to run, each with why. opts: { all, only, changedScripts, maps, reach, always, force }. A suite with no
+ * map,
  * or a map whose trace was incomplete, runs: the harness never guesses a suite out. `force` (suite -> why) holds the
  * suites the Flow log tightened after the precheck let them through (console/flow.mjs, LESSONS.md P-42): they run
  * every time until their date, and never keep an older pass.
@@ -153,6 +164,7 @@ export function pick(order, changed, opts) {
   return out;
 }
 
+// Determine whether prior results remain usable here.
 export function keepHere(picked, book, state, fp, now, freshHours, always) {
   const usable = {};
   for (const [s, e] of Object.entries(book || {})) if (sameFingerprint(e.fp, fp)) usable[s] = e;
@@ -179,6 +191,7 @@ export function keepLost(picked, book, fp, now, freshHours = 24, always = new Se
   return suites ? { suites, parts: [...parts].sort((a, b) => b[1] - a[1]) } : null;
 }
 
+// Load the record of recent local passes.
 export function readBook(home) {
   try { const b = JSON.parse(fs.readFileSync(path.join(home, 'local-map.json'), 'utf8')); return b && b.v === 1 && b.suites ? b.suites : {}; } catch (err) { return {}; }
 }
@@ -201,6 +214,7 @@ export function liveOf(run, picked, running, state) {
     }),
   };
 }
+// Publish progress for the active precheck.
 export function writeLive(home, live) {
   try {
     const file = path.join(home, 'live.json');
@@ -210,6 +224,7 @@ export function writeLive(home, live) {
     fs.renameSync(tmp, file);
   } catch (err) { /* the run never fails for its live file */ }
 }
+// Persist the local record of suite results.
 function writeBook(home, suites) {
   const file = path.join(home, 'local-map.json');
   const tmp = file + '.' + process.pid + '.tmp';
@@ -239,10 +254,12 @@ function tempIndex(rev) {
     return { env, done };
   } catch (err) { done(); return null; }
 }
+// Get the tree identity for a revision.
 function treeOf(idx) {
   try { return idx ? execFileSync('git', ['write-tree'], { cwd: ROOT, env: idx.env, encoding: 'utf8' }).trim() : null; } catch (err) { return null; }
 }
 
+// Identify the machine running the precheck.
 function machine() {
   let osName = os.type() + ' ' + os.release();
   try { const m = /PRETTY_NAME="([^"]+)"/.exec(fs.readFileSync('/etc/os-release', 'utf8')); if (m) osName = m[1]; } catch (err) { /* not Linux */ }
@@ -250,6 +267,7 @@ function machine() {
   return { machine: os.hostname().slice(0, 60), os: osName, node: process.versions.node, chrome: chrome === 'none' ? '' : chrome, cores: os.cpus().length };
 }
 
+// Classify the environment for reporting this run.
 function placeHere(env) {
   const p = String(env.HARNESS_PLACE || '').toLowerCase();
   if (['cloud', 'own-runner', 'local'].includes(p)) return p;
@@ -263,6 +281,7 @@ export function cloudRefusal(place, o) {
   return 'This is a cloud session, and "local" means the owner\'s machine (LESSONS.md R-1): run the precheck there. Only when it is overloaded or cannot be reached, run it here with --cloud-why "<why>"; the reason goes in the run\'s record.';
 }
 
+// Parse suite selection and execution options.
 export function parseArgs(argv) {
   const o = { all: false, dry: false, why: false, send: true, keep: true, pr: null, base: null, only: [], cloudWhy: null, lanes: 0 };
   for (let i = 0; i < argv.length; i++) {
@@ -295,11 +314,13 @@ export function laneCount(o, cpus, env = process.env, platform = process.platfor
 /** Beside the checkout, never inside it (a suite that walks the repository would find them) nor in the temp folder (a
  * trace counts what is under its root as the repository's). */
 export function laneHome(root) { return path.join(path.dirname(root), '.' + path.basename(root) + '-lanes'); }
+// Release the working copies used by parallel lanes.
 function dropLanes(roots, dir) {
   for (const d of roots) { try { execFileSync('git', ['worktree', 'remove', '--force', d], { cwd: ROOT, stdio: 'ignore' }); } catch (err) { /* removed below */ } }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (err) { /* gone */ }
   try { execFileSync('git', ['worktree', 'prune'], { cwd: ROOT, stdio: 'ignore' }); } catch (err) { /* nothing to prune */ }
 }
+// Prepare isolated working copies for suite execution.
 function makeLanes(n, dir, say) {
   const roots = [];
   dropLanes([], dir); // what a run killed hard left behind
@@ -329,16 +350,21 @@ export function costsHere(home) {
 }
 
 /**
- * A STOPPED RUN KEEPS WHAT IT FINISHED (LESSONS.md P-46). A stop halts the suites running now (each ends as a stop, neither
- * a pass nor a fail, T-12) instead of waiting for them, and the run writes partial-<ref>.json after each suite ends, so a
+ * A STOPPED RUN KEEPS WHAT IT FINISHED (LESSONS.md P-46). A stop halts the suites running now (each ends as a stop,
+ * neither
+ * a pass nor a fail, T-12) instead of waiting for them, and the run writes partial-<ref>.json after each suite ends,
+ * so a
  * run killed hard before its end still keeps every suite it finished: the next run logs a leftover once and sends it.
  */
 const LIVE = new Set();
+// Stop active suites when the precheck is cancelled.
 export function haltSuites() { let n = 0; for (const c of LIVE) { try { c.kill('SIGTERM'); n++; } catch (err) { /* gone */ } } return n; }
 export const partialFile = (home, ref) => path.join(home, 'partial-' + ref + '.json');
+// Extract recoverable results from an interrupted run.
 export function partialOf(run, rows, now = Date.now()) {
   return { ...run, suites: rows.filter(Boolean), result: 'cancelled', seconds: Math.round((now - Date.parse(run.started)) / 1000), why: run.why + '; stopped before its end, so it holds the suites that finished (P-46)' };
 }
+// Reuse eligible results from an interrupted precheck.
 export function adoptPartials(home) {
   let names = [];
   try { names = fs.readdirSync(home).filter((n) => /^partial-[0-9a-f]+\.json$/.test(n)); } catch (err) { return []; }
@@ -355,6 +381,7 @@ export function adoptPartials(home) {
   }
   return out;
 }
+// Run an individual suite and record its outcome.
 function runSuite(s, logFile, env, { root = ROOT, quiet = false } = {}) {
   return new Promise((resolve) => {
     const t0 = Date.now();
@@ -389,6 +416,7 @@ export function forceOf(list, entries, now) {
   }
   return out;
 }
+// Select checks required by recent missed failures.
 async function flowForce(list) {
   const cache = path.join(HOME, 'flow-force.json');
   const r = await getFlow();
@@ -399,6 +427,7 @@ async function flowForce(list) {
   try { return forceOf(list, JSON.parse(fs.readFileSync(cache, 'utf8')).force, Date.now()); } catch (err) { return new Map(); }
 }
 
+// Load the gate record of suite inputs.
 async function gateMap() {
   const cache = path.join(HOME, 'gate-map.json');
   const r = await getMap();
@@ -414,6 +443,7 @@ async function gateMap() {
   return { map: null, how: 'no gate read map yet (' + (r.reason || r.status) + ')' };
 }
 
+// Select the required checks and coordinate execution.
 async function main() {
   requireHeadlessEnvironment();
   requireCheckoutBytes(ROOT);
@@ -523,7 +553,8 @@ async function main() {
     const t0 = Date.now();
     let failed = 0, notRun = 0, mapSaid = false;
     // THE ESTIMATE, THE ALERT AND THE HEAVY SLOTS (LESSONS.md P-26): what this run should take, said before it starts;
-    // a line at once when it passes that by a quarter, naming the suite running; a heavy suite waits for a machine slot.
+    // a line at once when it passes that by a quarter, naming the suite running; a heavy suite waits for a machine
+    // slot.
     const costs = costsHere(HOME);
     const toRun = picked.filter((x) => !kept.has(x.s)).map((x) => x.s);
     const est = estimate(toRun, new Map([...costs].map(([s, u]) => [s, u.wallSec])), costs);
@@ -555,6 +586,7 @@ async function main() {
     const slots = new Array(picked.length).fill(null), order = new Map(picked.map((p, i) => [p, i]));
     const part = o.send ? partialFile(HOME, run.ref) : null;
     const put = (p, row) => { slots[order.get(p)] = row; if (part) { try { fs.writeFileSync(part, JSON.stringify(partialOf(run, slots)) + '\n'); } catch (err) { /* the end writes it whole */ } } };
+    // Distribute the selected checks across available lanes.
     async function runPicked(p, ln) {
       if (kept.has(p.s)) { put(p, { s: p.s, r: 'kept' }); console.log('\n[harness] ' + p.s + ' kept: every file it read is unchanged since it passed here'); return; }
       if (stopped) { put(p, { s: p.s, r: 'skip' }); return; }
@@ -582,7 +614,8 @@ async function main() {
       const r = await runSuite(p.s, logFile, env, { root: ln.root, quiet: ln.quiet }).finally(() => { releaseSlot(slot); runningNow.delete(p.s); setRunning(); });
       const left = leftIn(own);
       removeAll(own);
-      // A suite a stop cut short is neither a pass nor a fail (LESSONS.md T-12). One that finished first keeps its pass.
+      // A suite a stop cut short is neither a pass nor a fail (LESSONS.md T-12). One that finished first keeps its
+      // pass.
       const cut = stopped && !r.ok;
       // A suite that leaves files in its temp folder fails, whatever its own verdict (LESSONS.md T-32).
       if (left.files && !cut) r.ok = false;
@@ -626,6 +659,7 @@ async function main() {
     // A needs-idle suite runs alone: it waits for the other lanes to finish theirs, and no lane starts one meanwhile.
     const queue = picked.slice(), until = (ok) => new Promise((resolve) => { const t = () => (ok() ? resolve() : setTimeout(t, 250)); t(); });
     let active = 0, alone = false;
+    // Take the next suite until the lane is idle.
     async function laneLoop(ln) {
       while (queue.length) {
         const p = queue.shift();

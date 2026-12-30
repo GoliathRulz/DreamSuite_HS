@@ -1,3 +1,5 @@
+// Flow: Exercise playtest behavior with controlled cases and report each assertion.
+// Works with: ../playtest/contract.mjs, ../playtest/picker.mjs, ../playtest/runtime.mjs.
 // harness/selftest/playtest.mjs - the play tester's parts with no browser (harness/playtest/): the picker repeats a run
 // exactly from its seed and stops repeating a move that keeps failing, the runtime walks a plan on a made-up game,
 // samples the game's numbers once a second (only names and finite numbers) and ends when the plan is done, and the
@@ -23,6 +25,7 @@ class Shop extends Harness {
   metrics(obs) { return { coins: obs.coins, hat: obs.hat, '<b>': 1, words: 'x', nan: NaN }; }
 }
 
+// Exercise playtest behavior against controlled fixture data.
 export async function playtestSelftest(check) {
   console.log('\nThe play tester (no browser)');
   const offered = ['a', 'b', 'c'].map((n) => new Option({ name: n, run: async function* () {} }));

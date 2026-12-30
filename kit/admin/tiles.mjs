@@ -1,15 +1,17 @@
+// Flow: Resolve built-in and project tiles and validate their routes and settings.
+// Works with: the administrative dashboard and project state.
 // harness/admin/tiles.mjs - THE TILES: the kit's own and the project's. The Admin home shows a tile for each one that
 // is switched on, built and allowed to the viewer's role.
 //
 // YOUR SETTINGS are admin.tiles.json at the top of the repository (made by the setup page, never overwritten by an
 // upgrade):
 //   { "off": ["feedback"],                                   kit tiles you switched off
-//     "capabilities": { "orders:read": ["admin", "staff"] }, capabilities your own tiles need (the owner always has them)
+// "capabilities": { "orders:read": ["admin", "staff"] }, capabilities your own tiles need (the owner always has them)
 //     "tiles": ["orders"],                                   your own tiles, each a folder admin/tiles/<id>/
 //     "site": { "url": "https://example.org",                your live site, for Security, Server health, Page errors
 //               "health": "/health",                         the path Server health asks every minute ("/" if unset)
 //               "errorsFrom": ["https://example.org"],       the sites that may send page errors (the url if unset)
-//               "formsFrom": ["https://example.org"],        the sites whose forms may send to the inboxes (the url if unset)
+// "formsFrom": ["https://example.org"],        the sites whose forms may send to the inboxes (the url if unset)
 //               "mail": false,                               the domain takes no mail (Security skips its MX check)
 //               "private": ["/backup.zip"] } }               more paths the Security audit makes sure are never served
 //
@@ -70,15 +72,22 @@ export const KIT_TILES = Object.freeze([
     line: 'The 3D studio: your library in 3D, Author, moves, sound, the image set check and How to Use. Its rules desk is at /amazing3d.html.' },
 ]);
 
+// Allowed identifier for a registered tile.
 export const TILE_ID = /^[a-z][a-z0-9-]{1,30}$/;
+// Allowed asset filenames within a tile.
 const FILE_NAME = /^[a-z0-9][a-z0-9._-]{0,60}\.(html|js|css|png|jpe?g|webp|svg|json)$/;
+// Pattern for the server component of a tile.
 const SERVER_NAME = /^[a-z0-9][a-z0-9._-]{0,60}\.mjs$/;
+// Request methods available to tile handlers.
 const METHODS = ['GET', 'POST'];
+// Media types for allowed tile assets.
 export const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', json: 'application/json; charset=utf-8' };
 
+// Fallback when a tile exposes no settings.
 const NO_SETTINGS = () => ({ off: [], capabilities: {}, tiles: [], site: {} });
 
-/** admin.tiles.json "site", cleaned: { url, health, errorsFrom, mail, private }; a bad value is left out with a problem. */
+/** admin.tiles.json "site", cleaned: { url, health, errorsFrom, mail, private }; a bad value is left out with a
+ * problem. */
 export function cleanSite(v, problems) {
   const out = {};
   if (v == null) return out;

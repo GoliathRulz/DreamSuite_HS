@@ -1,11 +1,16 @@
+// Flow: Exercise flow behavior with controlled cases and report each assertion.
+// Works with: ../console/flow.mjs, ../bin/precheck.mjs.
 // harness/selftest/flow.mjs - the Flow log (LESSONS.md P-42) on a made-up book: a flaky suite that clears and comes
 // back, an escape that tightens the precheck, a red default branch, a quiet run, a machine fault, and the rule that no
 // action of the log loosens a check.
 import { flowLog, flowNeeds, ACTIONS, CLEAN_RUNS, FORCE_DAYS } from '../console/flow.mjs';
 import { pick } from '../bin/precheck.mjs';
 
+// Milliseconds per hour for timing fixtures.
 const HOUR = 3600000;
+// Milliseconds per day for comparing timestamps.
 const DAY = 24 * HOUR;
+// Exercise flow behavior against controlled fixture data.
 export function flowSelftest(check) {
   console.log('\nThe Flow log: the harness measures and corrects its own checks (P-42)');
   const t = Date.parse('2026-12-12T12:00:00Z');

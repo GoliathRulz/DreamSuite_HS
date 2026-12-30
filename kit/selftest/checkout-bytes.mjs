@@ -1,3 +1,5 @@
+// Flow: Exercise checkout bytes behavior with controlled cases and report each assertion.
+// Works with: ../bin/checkout-bytes.mjs.
 // harness/selftest/checkout-bytes.mjs - real Git checkout fixtures for P-4 byte fidelity.
 // Uses only the caller's disposable directory. Proves repair preserves source edits and staged content.
 import fs from 'node:fs';

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
+// Flow: Inspect recorded lessons for missing information and overdue reviews.
+// Works with: the harness runner and its project configuration.
 // lessons-check.mjs - keeps a lessons file usable: short, current and checked (this project's lesson DC-11, the
 // kit's rule D-12).
 //
 // The three weak spots it closes:
-//   1. Size. A lessons file that only grows becomes more than a session can read (one reached 590 KB). A lesson holds its rule, why
+// 1. Size. A lessons file that only grows becomes more than a session can read (one reached 590 KB). A lesson holds
+// its rule, why
 //      and what holds it, at most CAP characters; its history goes to a linked file. A session reads the short index
 //      (docs/lessons/INDEX.md, made by this tool) and then only its own area.
 //   2. Staleness. A lesson that names a check or a file that no longer exists is red, here, in every run.
@@ -13,14 +16,17 @@
 // Lessons that broke the size or "what holds it" rule before this tool are listed in docs/lessons/BACKLOG.json, and
 // the weekly cleanup works the list down; a listed lesson that now complies must leave the list.
 //
-// Usage: node tools/lessons-check.mjs [--write] [--due] [--file docs/LESSONS-LEARNED.md] [--dir docs/lessons] [--root .]
-//   --write  rewrite docs/lessons/INDEX.md (and add a REVIEWS.md line, due in 28 days, for any unchecked lesson missing one)
+// Usage: node tools/lessons-check.mjs [--write] [--due] [--file docs/LESSONS-LEARNED.md] [--dir docs/lessons]
+// [--root .]
+// --write  rewrite docs/lessons/INDEX.md (and add a REVIEWS.md line, due in 28 days, for any unchecked lesson
+// missing one)
 //   --due    exit 1 when a review is due (the weekly cleanup)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CAP = 1600;              // characters in one lesson, from its "- **ID." to its end
+// Review interval for recorded project lessons.
 export const REVIEW_DAYS = 28;
 
 /** The lessons of a lessons file: [{ id, title, body, line }] in file order. Both forms: "- **CI-7. Title.** ..." and
@@ -51,7 +57,8 @@ export function parseLessons(text) {
 const merged = (l) => /^- \*\*[A-Z]{1,6}-\d+[a-z]?\. Merged into /.test(l.body);
 /** What holds a lesson: the text after its *Held by:*, or null. */
 export const heldBy = (l) => { const m = /\*Held\s+by:?\*:?\s*([\s\S]*?)(?:\*Merged in|\*Seen again|$)/.exec(l.body); return m ? m[1].trim() : null; };
-/** The checks and repository files a lesson names as what holds it. A name followed by "once #N merges" is not yet due. */
+/** The checks and repository files a lesson names as what holds it. A name followed by "once #N merges" is not yet
+ * due. */
 export function namedHolders(held) {
   const text = String(held || '').replace(/`[^`]*`\s*(?:\(|,)?\s*once #\d+ merges/g, '');
   const checks = [...new Set([...text.matchAll(/(?<![\w-])(check:[a-z0-9]+(?:[:-][a-z0-9]+)*)/g)].map((m) => m[1]))];
@@ -123,7 +130,9 @@ const addDays = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5)
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+  // Project root containing lesson sources.
   const ROOT = path.resolve(arg('--root', path.join(path.dirname(fileURLToPath(import.meta.url)), '..')));
+  // Location of the lesson text to check.
   const SRC = arg('--file', 'docs/LESSONS-LEARNED.md'), REL = arg('--dir', 'docs/lessons'), DIR = path.join(ROOT, REL);
   const read = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (err) { return null; } };
   const text = read(SRC);

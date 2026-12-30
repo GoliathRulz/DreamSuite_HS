@@ -58,7 +58,13 @@ npm run node:fetch
 The last line puts the pinned Node in `src-tauri/binaries/`; without it every Rust check stops at
 `resource path binaries... doesn't exist`. On Windows run it in PowerShell, not Git Bash, whose `tar` cannot unpack it.
 `kit/` is already in the repository, so `npm run kit:sync` is only for taking a newer kit. The second
-line is needed by `npm test` too: the license check reads the web Admin's packages.
+line is needed by `npm test` too. The license check reads the web Admin's packages.
+
+DreamSuite applies source comments from `tools/kit-notes/` during sync. File and line references identify the
+original upstream bytes. The source and output hashes bind each edit to its reviewed version. The sync stops
+before replacing the kit if those hashes or target paths change. For a new upstream version, compare the
+affected files with their documented copies, revise the notes and review both digests before syncing again.
+Keep the separately pinned Amazing3D tree unchanged. Run the first-install check and harness self-tests after sync.
 
 `npm test` holds every rule (versions, Prettier, ESLint, rustfmt, clippy, web Admin pages and walks, phone fit, the
 packs, code docs, every screen with axe, Samantha, lessons, Help shape, wizard, update, connect, setup, `cargo test`).

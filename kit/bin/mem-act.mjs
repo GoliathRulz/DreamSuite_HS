@@ -1,7 +1,9 @@
+// Flow: Read memory pressure and select actions for active jobs.
+// Works with: the harness runner and its project configuration.
 // bin/mem-act.mjs - THE HOST'S MEMORY IS ACTED ON BEFORE ANYTHING CRASHES (rule R-16). A guard that only refuses to
-// start a run leaves the machine to run out while jobs run: on 2026-12-16 a host reached 94.6% of its commit limit, with
-// 0.6 GB of memory free, in the middle of a run, and its owner had to restart it by hand. So the host's watcher acts
-// on every reading, in steps, each said once:
+// start a run cannot protect a host that runs short of memory during an active job.
+// The watcher therefore evaluates pressure repeatedly and reports transitions
+// as it moves through these steps:
 //
 //   at `alert` (85%)  the Linux guests' page cache is dropped (clean cache only: nothing is lost), so the virtual
 //                     machine gives that memory back to the host; at most once every 5 minutes
@@ -18,7 +20,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Pressure thresholds for managing active work.
 export const MEMORY_LINES = Object.freeze({ alert: 0.85, pause: 0.90, stop: 0.95, resume: 0.80 });
+// Directory with the records of active jobs.
 export const JOBS_DIR = '/tmp/harness-jobs';
 /** A stress run's priority: the last to be ended, never paused (a paused stress times nothing true). */
 export const STRESS_PRIO = 9;

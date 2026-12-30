@@ -1,11 +1,14 @@
 #!/usr/bin/env node
+// Flow: Open each configured viewport, run the scanner and save the evidence.
+// Works with: ./adaptive-report.mjs.
 /**
  * adaptive-run.mjs - the Adaptive Framework's test run. Produced by the Harness Kit.
  *
  *   node adaptive-run.mjs --config adaptive.config.mjs [--tier core|full] [--devices id,id] [--screens name,name]
  *                         [--out adaptive-report] [--transitions] [--cycles 3] [--fonts wide] [--reduce-motion]
- *   node adaptive-run.mjs report --out adaptive-report      (rebuild report.html and report.pdf after notes.json changes)
- *   node adaptive-run.mjs selftest                            (prove the scan finds planted faults and passes a clean page)
+ * node adaptive-run.mjs report --out adaptive-report      (rebuild report.html and report.pdf after notes.json changes)
+ * node adaptive-run.mjs selftest                            (prove the scan finds planted faults and passes a clean
+ * page)
  *
  * For every device in the matrix and every screen in your config, it opens the game in Chromium dressed as that device
  * (its size, its touch screen, its user agent, its safe-area insets and, for an iPhone held sideways, which side the
@@ -24,8 +27,11 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { renderReport } from './adaptive-report.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = dirname(fileURLToPath(import.meta.url));
+// In-page scanner injected into each test viewport.
 const SCAN = readFileSync(join(HERE, 'adaptive-scan.js'), 'utf8');
+// Profiles used to size the browser.
 const MATRIX = JSON.parse(readFileSync(join(HERE, 'devices.json'), 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,6 +40,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv.shift() : 'run';
 const arg = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 
+// Resolve the browser driver from the installed dependencies.
 async function loadPlaywright() {
   const tries = [process.env.PLAYWRIGHT_MODULE, 'playwright', 'playwright-core'].filter(Boolean);
   for (const t of tries) {
@@ -43,6 +50,7 @@ async function loadPlaywright() {
   throw new Error('Playwright was not found: npm i -D playwright && npx playwright install chromium (or set PLAYWRIGHT_MODULE)');
 }
 
+// Pages already prepared for font measurement.
 const FONTS_SET = new WeakSet();
 // ---- one device's dress ------------------------------------------------------------------------------------------
 async function dress(cdp, d, opts, notRun) {
@@ -61,7 +69,8 @@ async function dress(cdp, d, opts, notRun) {
   await cdp.send('Emulation.setEmulatedMedia', { media: '', features }).catch(() => {});
   if (opts.fonts === 'wide' && !FONTS_SET.has(cdp)) {   // Chromium takes the font families once per page
     FONTS_SET.add(cdp);
-    // a font changes every line's length, and the test machine's fonts are not the player's: measure in a wide sans and serif too
+    // a font changes every line's length, and the test machine's fonts are not the player's: measure in a wide sans
+    // and serif too
     await cdp.send('Page.setFontFamilies', { fontFamilies: { standard: 'DejaVu Sans', sansSerif: 'DejaVu Sans', serif: 'DejaVu Serif' } }).catch(() => notRun.add('wide fonts: Page.setFontFamilies is not available'));
   }
 }
@@ -75,6 +84,7 @@ const STILL = `(() => {
     .map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height); }).join(';');
   return JSON.stringify({ busy, sig, w: document.documentElement.clientWidth, h: innerHeight });
 })()`;
+// Wait for pending page layout work to finish.
 async function settle(page, ready, limit = 20000) {
   const t0 = Date.now();
   let last = null, same = 0;
@@ -89,12 +99,14 @@ async function settle(page, ready, limit = 20000) {
   return false;   // it never held still: recorded, and the scan still runs
 }
 
+// Collect rule violations from the loaded page.
 async function scan(page, d, opts, config) {
   const so = Object.assign({}, config.scan || {}, opts.scan || {}, { touch: !!d.touch, cameraSide: d.camera || null });
   if (config.canvas) so.canvas = await page.evaluate(config.canvas).catch(() => null);
   return page.evaluate(`${SCAN}\n;adaptiveScan(${JSON.stringify(so)})`);
 }
 
+// Save a screenshot of the current viewport.
 async function shoot(cdp, file) {
   const r = await cdp.send('Page.captureScreenshot', { format: 'png' });   // CDP keeps the emulated turn; a page.screenshot may reset it
   writeFileSync(file, Buffer.from(r.data, 'base64'));
@@ -118,6 +130,7 @@ function serve(folder) {
 }
 
 // ---- the run -----------------------------------------------------------------------------------------------------
+// Walk configured device profiles and collect results.
 async function run(config, opts) {
   const out = resolve(opts.out || 'adaptive-report');
   if (existsSync(join(out, 'shots'))) rmSync(join(out, 'shots'), { recursive: true, force: true });
@@ -131,7 +144,8 @@ async function run(config, opts) {
   const tier = opts.tier || 'core';
   const want = opts.devices ? String(opts.devices).split(',') : null;
   const devices = MATRIX.devices.filter((d) => (want ? want.includes(d.id) : d.tiers.includes(tier)));
-  // the lessons: what earlier runs taught, applied to this one (a device added, wide fonts, the turns, a stricter option)
+  // the lessons: what earlier runs taught, applied to this one (a device added, wide fonts, the turns, a stricter
+  // option)
   const lessonsApplied = [];
   // accepted findings: a decision someone wrote down (a reason, and a date it runs out), never a silent pass
   const accepts = [...(config.accept || [])];

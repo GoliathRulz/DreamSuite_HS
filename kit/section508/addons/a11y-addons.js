@@ -1,3 +1,5 @@
+// Flow: Apply accessibility preferences and respond to pointer and keyboard focus.
+// Works with: the accessibility runner and configured pages.
 /**
  * a11y-addons.js - the Helpful tier's add-ons for any web page: text size, high contrast, pause all motion, a reading
  * ruler and narration levels, in one small panel. Produced by the Harness Kit (section508/addons).
@@ -37,6 +39,7 @@
     try { localStorage.setItem(opt.key + '.' + name, String(v)); } catch (e) { /* this visit only */ }
   }
   // The narration level now.
+  // Read the saved narration level with a safe default.
   function level() { var l = get('narrate', 'off'); return LEVELS.indexOf(l) < 0 ? 'off' : l; }
 
   // Makes an element with a class and optional text.
@@ -82,7 +85,9 @@
   }
   // Moves the reading ruler to a pointer or focus position.
   function moveRuler(y) { if (ruler) ruler.style.top = Math.max(0, y - 18) + 'px'; }
+  // Handle pointer input for accessibility controls.
   function onPointer(e) { moveRuler(e.clientY); }
+  // Respond when keyboard focus moves between controls.
   function onFocus(e) { if (e.target && e.target.getBoundingClientRect) { var b = e.target.getBoundingClientRect(); moveRuler(b.top + b.height / 2); } }
   // Shows or hides the reading ruler (decoration only: hidden from screen readers, never takes a click).
   function rulerOn(on) {
@@ -129,7 +134,8 @@
     });
     return fs;
   }
-  // Builds the panel: a labelled region after the button that opens it (a disclosure, not a modal: nothing traps focus).
+  // Builds the panel: a labelled region after the button that opens it (a disclosure, not a modal: nothing traps
+  // focus).
   function build(button) {
     panel = el('section', 'a11y-panel');
     panel.id = 'a11y-panel';

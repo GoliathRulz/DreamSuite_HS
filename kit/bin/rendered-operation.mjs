@@ -1,3 +1,5 @@
+// Flow: Keep frames flowing during an assertion and stop requests when it settles.
+// Works with: the harness runner and its project configuration.
 // bin/rendered-operation.mjs - keep real compositor frames flowing during a
 // bounded browser assertion (T-36). The caller owns the browser and assertion
 // deadline. This changes no page clock, animation, geometry or acceptance rule.

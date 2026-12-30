@@ -1,17 +1,23 @@
+// Flow: Display channel agreements and submit confirmed updates to the board.
+// Works with: the administrative dashboard and project state.
 // The requirements channels page and the releases page. Every value from the server is written with textContent, never
 // as markup (LESSONS.md S-9). Each change posts with the console's header and a fresh authenticator code.
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  // Create an HTML element with the supplied content.
   function h(tag, cls, text) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = String(text);
     return el;
   }
+  // Display feedback for the current operation.
   function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+  // Fetch the requested data for this view.
   function get(url) { return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); }); }
+  // Format a timestamp for local display.
   function when(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
 
   // ---- the releases page ----------------------------------------------------------------------------------------
@@ -54,18 +60,24 @@
   // ---- the channels page ----------------------------------------------------------------------------------------
   var STATUS = { seed: 'seed', contract: 'contract to approve', approved: 'approved', building: 'building', live: 'live', closed: 'closed', dropped: 'dropped' };
   var REASONS = { code: 'That code did not work: type the next one from your authenticator.', 'not-now': 'That is not possible in this status.', closed: 'That channel is closed.', full: 'Too many open channels: close some first.' };
+  // Submit the request and read the server response.
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Harness-Console': '1' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
   }
+  // Read the confirmation code for this action.
   function code() { return $('code').value.trim(); }
+  // Determine whether this action requires confirmation.
   function needCode() { if (/^\d{6}$/.test(code())) return false; status('Type a code from your authenticator first, at the top.'); $('code').focus(); return true; }
+  // Refresh the channel after a completed request.
   function done(j) {
     if (!j.ok) { status(REASONS[j.reason] || 'Not saved: ' + (j.reason || j.status) + (j.field ? ' (' + j.field + ')' : '') + (j.words ? ': ' + j.words : '')); return; }
     $('code').value = ''; status('Saved.'); load();
   }
+  // Submit an action for the selected channel.
   function act(id, a, words) { if (needCode()) return; post('/api/channels/act', { id: id, act: { act: a, words: words || null }, code: code() }).then(done); }
 
+  // Build a card for one conversation.
   function card(c, open) {
     var el = h('article', 'item t' + c.tier);
     var meta = h('div', 'meta');
@@ -110,6 +122,7 @@
     return el;
   }
 
+  // Fetch the current channels and redraw the list.
   function load() {
     return get('/api/channels').then(function (j) {
       if (j.status === 401 || j.status === 403) { status(''); $('signin').hidden = false; $('board').hidden = true; return; }

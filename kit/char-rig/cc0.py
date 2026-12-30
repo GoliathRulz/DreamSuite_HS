@@ -1,3 +1,5 @@
+# Flow: Fetch texture assets and save their source information beside the images.
+# Works with: the character specification and surface library.
 # char-rig/cc0.py - brings a scanned surface from a CC0 library into the rig's surface library, with its record.
 #
 #   python3 cc0.py polyhaven <asset id> <name> [--res 2k]   e.g. python3 cc0.py polyhaven brown_leather leather-brown
@@ -12,19 +14,25 @@
 import json, os, sys, datetime, urllib.request, io
 from PIL import Image
 
+# Directory of this module for resolving adjacent files.
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Texture directory and its attribution ledger.
 OUT = os.path.join(HERE, 'textures'); REC = os.path.join(OUT, 'SOURCES.json')
 
+# Fetch the requested public domain asset.
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'char-rig/1.0'})
     with urllib.request.urlopen(req, timeout=60) as r: return r.read()
 
+# Record attribution and source details for an asset.
 def record():
     return json.load(open(REC)) if os.path.exists(REC) else {}
 
+# Save the retrieved texture and its metadata.
 def save(rec):
     with open(REC, 'w') as f: json.dump(dict(sorted(rec.items())), f, indent=1); f.write('\n')
 
+# Resolve the requested material from the texture catalog.
 def polyhaven(asset, name, res='2k'):
     files = json.loads(get(f'https://api.polyhaven.com/files/{asset}'))
     info = json.loads(get(f'https://api.polyhaven.com/info/{asset}'))

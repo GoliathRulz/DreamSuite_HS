@@ -1,3 +1,5 @@
+// Flow: Track the browser process tree and release owned processes when the check ends.
+// Works with: browser launches and process cleanup in the test runners.
 // browser-guard.mjs - NOTHING A RUN STARTS OUTLIVES IT. One file, copied byte for byte wherever a tool that starts a
 // browser ships; importing it is the whole of using it (import './browser-guard.mjs';).
 //
@@ -10,13 +12,16 @@
 // (process id and start time; zombies skipped), and when the launcher is gone it waits 2 s, so a helper that ends
 // as its browser closes is not taken for an orphan (Chrome's own wrapper script keeps two `cat` lines on its output
 // until then: lesson CI-466), then stops the ones it noted that still live with the same start time (SIGTERM, then
-// SIGKILL after 3 s), writes them to harness-orphans.log in the temp folder, and exits. It never stops a process the launcher did not start, and it ends after 24 hours at most.
+// SIGKILL after 3 s), writes them to harness-orphans.log in the temp folder, and exits. It never stops a process the
+// launcher did not start, and it ends after 24 hours at most.
 // HARNESS_ORPHAN_GUARD=0 turns it off (the rollback).
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+// Destination for reporting browser processes left behind.
 export const ORPHAN_LOG = path.join(os.tmpdir(), 'harness-orphans.log');
+// Browser ownership checks injected into the worker.
 export const GUARD_SOURCE = String.raw`
 const fs = require('fs');
 const [launcher, every, logFile, grace] = [Number(process.argv[1]), Number(process.argv[2]) || 1000, process.argv[3], Number(process.argv[4]) || 2000];

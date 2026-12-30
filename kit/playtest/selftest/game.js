@@ -1,3 +1,5 @@
+// Flow: Respond to test inputs with predictable state changes and sample failures.
+// Works with: the playtest runtime and observation history.
 // The selftest game: a counter, a second screen, and planted faults (see index.html).
 window.coins = 0;
 const $ = (id) => document.getElementById(id);

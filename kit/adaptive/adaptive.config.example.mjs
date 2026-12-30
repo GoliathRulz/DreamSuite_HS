@@ -1,3 +1,5 @@
+// Flow: Supply test pages, readiness signals and allowed exceptions to the device walk.
+// Works with: the device matrix and adaptive layout reports.
 /**
  * adaptive.config.example.mjs - describe your game to the Adaptive Framework. Copy it to adaptive.config.mjs beside the
  * kit and fill it in; ADAPTIVE-FRAMEWORK.md section 6 explains every field. Produced by the Harness Kit.
@@ -63,7 +65,8 @@ export default {
   fingerprint: () => window.game ? { score: window.game.score, turn: window.game.turn, hand: window.game.hand.length } : null,
 
   // A game drawn on a canvas: tell the scan where its buttons and words are (page CSS px), so they are measured too.
-  // canvas: () => window.game ? window.game.hitAreas() : null,   // { buttons: [{ name, l, t, r, b }], words: [{ name, size, l, t, r, b }] }
+  // canvas: () => window.game ? window.game.hitAreas() : null,   // { buttons: [{ name, l, t, r, b }], words: [{
+  // name, size, l, t, r, b }] }
 
   // The scan's numbers. These are the framework's defaults: lower one only as a decision you write down.
   scan: {
@@ -77,7 +80,8 @@ export default {
   // Findings you have decided to keep, each with its reason and the date the decision runs out. They leave the count
   // and the verdict, appear on the report with the reason, and count again after the date.
   accept: [
-    // { rule: 'AF-TEXT', key: 'small.legal', reason: 'the store requires this line; it is also on the About screen at 18 px', until: '2027-03-01' },
+    // { rule: 'AF-TEXT', key: 'small.legal', reason: 'the store requires this line; it is also on the About screen
+    // at 18 px', until: 'YYYY-MM-DD' },
   ],
 
   // The report's work estimate (ESTIMATE ONLY: a planning rule of thumb). Leave out for the framework's defaults; once

@@ -1,8 +1,10 @@
+// Flow: Build the run event and send its result to the configured console.
+// Works with: ./config.mjs.
 // harness/bin/send-run.mjs - tells the Harness Console about a run, a read map or a deploy.
 //
 //   node harness/bin/send-run.mjs --github start     the workflow's first step: this run is "running"
 //   node harness/bin/send-run.mjs --github finish    its last step: the outcome, every suite and its seconds, and the
-//                                                    last lines a failed suite printed (the same run replaces "running"),
+// last lines a failed suite printed (the same run replaces "running"),
 //                                                    then the read map of the run's record
 //   node harness/bin/send-run.mjs --deploy <commit>  the host's deploy step: this commit is live now (the fourth light)
 //   node harness/bin/send-run.mjs --stdin            one { run } from stdin (the precheck, behind a proxy)
@@ -25,6 +27,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, SUITE_NAME } from './config.mjs';
 
+// Number of trailing log lines attached to a result.
 const TAIL_LINES = 40;
 
 /** The last lines a suite printed, from its log, as the console keeps them (60 at most, 400 characters each). */
@@ -126,7 +129,8 @@ export async function getMap(opts) {
   } catch (err) { return { ok: false, status: r.status, reason: 'bad-map' }; }
 }
 
-/** The Flow log's force list from the console (LESSONS.md P-42): { ok, force: [{ s, until, why }] } or { ok: false }. */
+/** The Flow log's force list from the console (LESSONS.md P-42): { ok, force: [{ s, until, why }] } or { ok: false
+ * }. */
 export async function getFlow(opts) {
   const r = await call('GET', '/api/harness/flow', undefined, opts);
   if (!r.ok) return { ok: false, status: r.status, reason: r.reason || r.json.reason || 'no-flow' };
@@ -134,6 +138,7 @@ export async function getFlow(opts) {
   return force ? { ok: true, force } : { ok: false, status: r.status, reason: 'bad-flow' };
 }
 
+// Report the outcome of sending the run.
 export function sayResult(r, what) {
   if (r.ok) return `[harness] ${what} sent${r.id ? ' (' + r.id + ')' : ''}`;
   if (r.reason === 'no-key') return `[harness] no HARNESS_KEY here, so ${what} was not sent (the console's Runner keys makes one)`;
@@ -141,6 +146,7 @@ export function sayResult(r, what) {
   return `[harness] ${what} was not sent: ${r.status || ''} ${r.reason || ''}${r.field ? ' (' + r.field + ')' : ''}`.replace(/\s+/g, ' ');
 }
 
+// Build the event describing a suite result.
 function eventOf(env) {
   try { return JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')); } catch (err) { return {}; }
 }
@@ -184,7 +190,8 @@ export function githubRun(phase, env, suites) {
       const x = { s, r: r === 'pass' ? 'pass' : r === 'kept' ? 'kept' : 'fail' };
       if (sec && /^\d+$/.test(sec)) x.sec = Number(sec);
       if (/^[1-9]\d*$/.test(files || '') && /^\d+$/.test(kb || '')) x.left = { files: Number(files), kb: Number(kb) };
-      // A red always says something (LESSONS.md T-12): with no log lines kept, it says so and where the whole output is.
+      // A red always says something (LESSONS.md T-12): with no log lines kept, it says so and where the whole output
+      // is.
       if (x.r === 'fail') { const t = tailOf(path.join(temp, 'harness-trace', s + '.log')); x.tail = t && t.length ? t : ['no output kept for ' + s + '; the whole output is in the job log of run ' + String(process.env.GITHUB_RUN_ID || '?')]; }
       seen.set(s, x);
     }

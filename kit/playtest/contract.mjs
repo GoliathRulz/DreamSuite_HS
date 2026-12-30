@@ -1,3 +1,5 @@
+// Flow: Validate the actions and observations exposed by a game.
+// Works with: the playtest runtime and observation history.
 // harness/playtest/contract.mjs - THE GAME CONTRACT: what a game's play script (a harness) gives the play tester, and
 // what the runtime (runtime.mjs) does with it. The play tester is the kit's own (README.md here).
 //
@@ -8,7 +10,7 @@
 //
 // THE LOOP (runtime.mjs):
 //   over and over          obs = await harness.observe(game)     the facts that matter, read from the page
-//                          harness.status(obs)                   running, done or failed (the episode ends when not running)
+// harness.status(obs)                   running, done or failed (the episode ends when not running)
 //   at a decision point    harness.options(obs)                  the moves legal now, each with its facts
 //                          the picker (picker.mjs) chooses one   from what worked before in this game, on this screen
 //   every tick             the chosen move's run() steps once    an async generator: it presses, taps, waits
@@ -37,6 +39,7 @@ export class Result {
   static fail(why, data) { return new Result(false, why, data); }
 }
 
+// Identifier format for fields exposed by a game.
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
 
 /**
@@ -113,7 +116,8 @@ export class Harness {
   options(obs) { return []; }
   status(obs) { return new Status(); }
   /**
-   * Optional: the numbers to chart while the run plays (balancing: score, coins, health, enemies left, a win). Return an
+   * Optional: the numbers to chart while the run plays (balancing: score, coins, health, enemies left, a win).
+   * Return an
    * object of up to 12 finite numbers, read from obs (never from the page directly). The runtime samples it once a
    * second into the report's series and the live file; leave it out and only the run's own counts are charted.
    */

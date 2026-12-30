@@ -1,3 +1,5 @@
+// Flow: Select a project role and send the supplied prompt through its configured provider.
+// Works with: ./roles.mjs.
 // harness/ai/ask.mjs - ask the AI for a role from a terminal, a script or the runner (npm run harness:ai -- ...):
 //
 //   npm run harness:ai -- check              each role's provider and model, and whether its key variable is set
@@ -13,13 +15,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRoles, rolesView, ask, AI_ROLES, FILE } from './roles.mjs';
 
+// Harness directory containing the model adapters.
 const KIT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// Project directory used for role configuration.
 const ROOT = process.env.HARNESS_ROOT ? path.resolve(process.env.HARNESS_ROOT) : path.dirname(KIT);
+// Usage ledger location for recording provider requests.
 const USAGE = process.env.HARNESS_CONSOLE_DATA ? path.resolve(process.env.HARNESS_CONSOLE_DATA) : path.join(ROOT, '.harness-console');
+// Readable explanations for unsuccessful role requests.
 const SAID = { 'no-provider': 'No provider is named for this role.', 'no-key': 'The key variable is not set.', refused: 'The provider declined to answer.', 'no-answer': 'The provider did not answer.', empty: 'The prompt is empty.', 'too-long': 'The prompt is too long.', 'bad-answer': 'The provider\'s answer could not be read.' };
 
+// Collect the prompt from standard input.
 function readStdin() { try { return fs.readFileSync(0, 'utf8'); } catch (err) { return ''; } }
 
+// Run the selected role and report its answer.
 async function main(argv) {
   const r = readRoles(ROOT);
   const cmd = argv[0];

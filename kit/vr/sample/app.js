@@ -1,10 +1,14 @@
+// Flow: Start a sample immersive scene and respond to controller and frame events.
+// Works with: the headset simulator and configured scene checks.
 // harness/vr/sample/app.js - THE SAMPLE: a small WebXR page in plain WebGL2 that keeps every rule harness/vr/checks.mjs
 // holds, so a new project can see each one done, and the kit's selftest can prove each check catches its fault.
-// ?break=<fault>[,<fault>] makes it break the rules on purpose (the list is FAULTS below). ?play=1 puts Enter VR behind a
+// ?break=<fault>[,<fault>] makes it break the rules on purpose (the list is FAULTS below). ?play=1 puts Enter VR
+// behind a
 // Play press, as a game whose menu comes first does (a page's `before` steps press it). ?quiet=1 keeps its hum silent,
 // as a page whose only sounds are effects on events is on entering VR. ?signs=1 adds dark signs fixed in the room (the
 // selftest's kept run has them). No library, no network.
-// Placement (the kit's: the person decides where things stand): the person can move the scene (grip on a controller, or a pinch with a
+// Placement (the kit's: the person decides where things stand): the person can move the scene (grip on a controller,
+// or a pinch with a
 // hand, held and carried), move the menu panel out of the way (the same grab, started at the panel's handle), and the
 // game board sits on the table the headset finds, following it when it moves.
 (function () {
@@ -59,7 +63,8 @@
   // the room: a floor, a ring of posts, and the target in front that a press recolours
   const POSTS = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return { m: trs(Math.sin(a) * 1.6, 0.7, -Math.cos(a) * 1.6, 0.3, 1.4, 0.3), c: [0.3 + 0.08 * i, 0.5, 0.9 - 0.08 * i] }; });
   const TARGET = trs(0, 1.3, -1.1, 0.25, 0.25, 0.25);
-  // ?signs=1: small dark signs fixed in the room, each with one bright mark, as a wrist panel or a label is. A dark sign
+  // ?signs=1: small dark signs fixed in the room, each with one bright mark, as a wrist panel or a label is. A dark
+  // sign
   // against the dark sky differs from it by less than 0.002 in linear light, yet a person sees them apart: it must not
   // read as fixed to the face (the head-locked check compares light as the screen codes it)
   const SIGNS = new URLSearchParams(location.search).get('signs') === '1'
@@ -72,11 +77,13 @@
   const grabs = new Map();
   let seenPlanes = new WeakMap();
   const at = (m, o) => trs(m[12] + o[0], m[13] + o[1], m[14] + o[2], Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+  // Draw a cube using the current view transform.
   function drawCube(m, c, check) { gl.uniformMatrix4fv(U.model, false, m); gl.uniform3fv(U.color, c); gl.uniform1f(U.checker, check ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 36); }
 
   // ---- sound: a soft hum placed on the target, started by the press -------------------------------------------
   let audio = null;
   const QUIET = new URLSearchParams(location.search).get('quiet') === '1';
+  // Prepare the audio source for the sample scene.
   function makeSound() {
     const ctx = new AudioContext();
     const osc = ctx.createOscillator(), gain = ctx.createGain(), pan = ctx.createPanner();
@@ -87,8 +94,11 @@
   }
   if (B('no-resume')) audio = makeSound(); // made at load, before any press: the browser holds it, and nothing resumes it
   let heldByHide = false;
+  // Start the sound for the active session.
   function soundOn() { if (B('no-resume')) return; if (!audio) audio = makeSound(); audio.resume(); }
+  // Stop playback when the session becomes inactive.
   function soundOff() { if (audio && audio.state === 'running') audio.suspend(); }
+  // Update the audio listener from the headset pose.
   function listenerFrom(m) {
     if (!audio || B('deaf-listener')) return;
     const L = audio.listener;
@@ -105,6 +115,7 @@
   const leaked = [];
   const PLAY = new URLSearchParams(location.search).get('play') === '1';
   let played = !PLAY;
+  // Initialize the scene and its rendering resources.
   async function setup() {
     if (!played) {
       // ?play=1: Enter VR is offered only once Play is pressed, and the sound is made inside that press (held quiet)
@@ -117,6 +128,7 @@
     await offer();
     sample.ready = true;
   }
+  // Offer an entry point for the immersive session.
   async function offer() {
     if (!navigator.xr) { if (B('show-without-xr')) show(vrBtn, true); say('No WebXR here: the page works as a flat page.'); return; }
     if (B('show-without-headset')) show(vrBtn, true);
@@ -128,6 +140,7 @@
     if (!vr && !ar) say('No headset found.');
     if (B('auto-start')) navigator.xr.requestSession('immersive-vr').catch(() => say('Asked without a press, and was refused.'));
   }
+  // Start the selected session and its frame loop.
   async function start(mode) {
     if (session) return;
     soundOn();
@@ -151,7 +164,8 @@
     // back where it was before the reset, so the world stays beside the person instead of coming back in front)
     baseRef.addEventListener('reset', () => { if (B('recenter-ignored')) undoNext = lastView; });
     s.addEventListener('end', onEnd);
-    // (as a fault: presses read from each input's gamepad in the frame loop instead of heard as select events, as a page
+    // (as a fault: presses read from each input's gamepad in the frame loop instead of heard as select events, as a
+    // page
     // made only for controllers does; on a Vision Pro no input has a gamepad, so a pinch does nothing)
     if (!B('gamepad-only')) s.addEventListener('select', onSelect);
     if (!B('no-grip')) s.addEventListener('squeeze', () => { sample.squeezes++; });
@@ -176,7 +190,8 @@
     s.addEventListener('selectstart', (e) => { if (e.inputSource.hand) grab(e); });
     s.addEventListener('selectend', (e) => { if (e.inputSource.hand) letGo(e); });
     s.addEventListener('visibilitychange', () => {
-      // (a page may instead stay paused once the headset is back on, its sound waiting for the person to carry on with a
+      // (a page may instead stay paused once the headset is back on, its sound waiting for the person to carry on
+      // with a
       // press, as a game with a pause screen does: the 'pause-on-hide' fault, which keeps the rule; 'quiet-after-hide'
       // never brings the sound back at all)
       if (s.visibilityState === 'hidden') { if (!B('loud-hidden')) soundOff(); }
@@ -189,12 +204,14 @@
     s.requestAnimationFrame(onFrame);
     say('In ' + (mode === 'immersive-ar' ? 'passthrough' : 'VR') + '.');
   }
+  // Release sample resources when the session ends.
   function onEnd() {
     session = null; lastPose.clear();
     if (!B('loud-after')) soundOff();
     if (!B('leave-stuck')) setup();
     say('Back on the page.');
   }
+  // Handle selection by the current input source.
   function onSelect(e) {
     const src = e.inputSource;
     if (B('right-only') && !src.hand && src.handedness !== 'right') return;
@@ -212,6 +229,7 @@
   // ---- each frame -----------------------------------------------------------------------------------------------
   const FROZEN = trs(0, -1.6, 0, 1, 1, 1);
   const wasDown = new WeakMap();
+  // Render the scene for each headset view.
   function onFrame(time, frame) {
     const s = frame.session;
     s.requestAnimationFrame(onFrame);
@@ -290,7 +308,8 @@
       const mp = place.menu;
       drawCube(trs(mp[0], mp[1], mp[2], 0.28, 0.18, 0.01), [0.15, 0.3, 0.45]);
       for (let i = 0; i < 3; i++) drawCube(trs(mp[0], mp[1] + 0.05 - i * 0.05, mp[2] + 0.008, 0.2, 0.03, 0.005), [0.95, 0.95, 0.95]);
-      // the hands and controllers, only while the session has focus (VRC.Quest.Input.4); a Vision Pro's pinch (a transient
+      // the hands and controllers, only while the session has focus (VRC.Quest.Input.4); a Vision Pro's pinch (a
+      // transient
       // pointer) is drawn as a pointer at the pinching fingers while it lasts
       for (const src of s.inputSources) {
         // (as faults: everything drawn on at its last pose, or only the hands, as a page that hid its controllers and
@@ -316,7 +335,8 @@
           drawCube(mul(m, trs(0, 0, -0.5, 0.004, 0.004, 1)), [0.24, 0.86, 0.52]);
         }
       }
-      // (as a fault that keeps the rule: a dock of four buttons shown only with nothing in hand, as a page made for a look
+      // (as a fault that keeps the rule: a dock of four buttons shown only with nothing in hand, as a page made for
+      // a look
       // and a pinch does; with the controllers it goes as they come, so the frame's draws stay the same)
       if (B('swap-dock') && ![...s.inputSources].some((x) => !x.hand && x.targetRayMode === 'tracked-pointer')) for (let i = 0; i < 4; i++) drawCube(trs(-0.3 + i * 0.2, 0.9, -1.2, 0.08, 0.08, 0.02), [0.9, 0.75, 0.3]);
       // a menu stuck to the face: what the head-locked check looks for

@@ -1,3 +1,5 @@
+// Flow: Identify expired run artifacts and clean up eligible files.
+// Works with: the harness runner and its project configuration.
 // bin/housekeep.mjs - A MACHINE THAT RUNS CHECKS CLEANS UP AFTER ITSELF, ON ITS OWN, AND SAYS SO BEFORE A DISK FILLS
 // (rule R-16). Suites clean what they make (T-3), but a runner machine still fills: temp folders a killed run left,
 // caches, crash dumps, old checkouts of finished batches, and a virtual disk that never gives back what it freed. A
@@ -11,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Milliseconds per day for comparing timestamps.
 const DAY = 86400000;
 
 /** Case-insensitive on Windows paths, exact elsewhere. */
@@ -70,7 +73,8 @@ export function applyPlan(plan, { protect = [], rm = (p) => fs.rmSync(p, { recur
   return { removed, bytes, failed };
 }
 
-/** Free space under each floor: [{ path, freeGB, totalGB, below, why }]. statfs(p) returns { bavail, blocks, bsize }. */
+/** Free space under each floor: [{ path, freeGB, totalGB, below, why }]. statfs(p) returns { bavail, blocks, bsize
+ * }. */
 export function checkFloors(floors, statfs = (p) => fs.statfsSync(p)) {
   const out = [];
   for (const f of floors) {
@@ -86,7 +90,8 @@ export function checkFloors(floors, statfs = (p) => fs.statfsSync(p)) {
   return out;
 }
 
-/** A host path as a Linux guest sees it: "E:\\" is "/mnt/e" and "D:\\tmp\\x.json" is "/mnt/d/tmp/x.json" (WSL mounts the
+/** A host path as a Linux guest sees it: "E:\\" is "/mnt/e" and "D:\\tmp\\x.json" is "/mnt/d/tmp/x.json" (WSL mounts
+ * the
  * host's drives there). Not a drive path: null. */
 export const guestMount = (p, mnt = '/mnt') => {
   const m = /^([A-Za-z]):[\\/]*(.*)$/.exec(String(p));
@@ -103,8 +108,10 @@ export function hostFloors(floors, { mnt = '/mnt', exists = (p) => fs.existsSync
   return checkFloors(seen, statfs).map((r, i) => ({ ...r, path: seen[i].host }));
 }
 
-/** The host drives that hold a guest's disks and its swap: from the text of `reg query HKCU\\Software\\Microsoft\\Windows\\
- * CurrentVersion\\Lxss /s` (each distribution's BasePath) and of %USERPROFILE%\\.wslconfig (swapFile; unset, the swap is
+/** The host drives that hold a guest's disks and its swap: from the text of `reg query
+ * HKCU\\Software\\Microsoft\\Windows\\
+ * CurrentVersion\\Lxss /s` (each distribution's BasePath) and of %USERPROFILE%\\.wslconfig (swapFile; unset, the
+ * swap is
  * %Temp%\\swap.vhdx, per Microsoft's wsl-config page). Upper-case letters, sorted. */
 export function guestDiskDrives(regText = '', wslconfig = '', temp = '') {
   const out = new Set();
@@ -119,7 +126,8 @@ export function guestDiskDrives(regText = '', wslconfig = '', temp = '') {
 /** The drives in `drives` that no floor covers: a guest disk there could fill its drive unseen. */
 export const uncoveredDrives = (drives, floors) => drives.filter((d) => !(floors || []).some((f) => String(f.path).toUpperCase().startsWith(d + ':')));
 
-/** The host's memory as its watcher last wrote it ({ at, commitGB, limitGB, top: [{ name, pid, gb }] }), judged before a
+/** The host's memory as its watcher last wrote it ({ at, commitGB, limitGB, top: [{ name, pid, gb }] }), judged
+ * before a
  * run starts. A guest that grows into a host near its commit limit can take every guest down at once, so a run never
  * starts with the host's commit charge at or above `ceiling` of its limit. No reading, or one older than `maxAgeMs`,
  * is not a refusal (the host may not watch), but it is said. */

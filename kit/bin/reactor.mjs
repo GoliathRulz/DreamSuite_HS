@@ -1,3 +1,5 @@
+// Flow: Validate decision tables and evaluate their conditions against the supplied facts.
+// Works with: the harness runner and its project configuration.
 // harness/bin/reactor.mjs - THE REACTOR (rule P-35): Reactive Harness Engineering's rules engine (see REACTOR.md and
 // the manual's last page for who conceived it).
 //
@@ -6,15 +8,18 @@
 // and the reason each row fired, and changes nothing. A row can only add a requirement (a step, an ask, a doc to read,
 // or a refusal); no row can skip a suite, a check or a review.
 //
-//   node harness/bin/reactor.mjs next --tables <tables.json> [--base origin/main] [--fact name=value ...] [--json] [--why]
+// node harness/bin/reactor.mjs next --tables <tables.json> [--base origin/main] [--fact name=value ...] [--json]
+// [--why]
 //   node harness/bin/reactor.mjs lint --tables <tables.json>
-//   node harness/bin/reactor.mjs init --tables <tables.json>     writes the seed (templates/reactor-seed.json) to start from
+// node harness/bin/reactor.mjs init --tables <tables.json>     writes the seed (templates/reactor-seed.json) to
+// start from
 //
 // A REACTOR STARTS AS A SEED AND GROWS. A new project copies the seed: a few rows any line needs and one driving
 // statement. Each lesson the project pays for later can add a row; the tables grow with the project, never all at once.
 //
 // DRIVING STATEMENTS ("drive" in the tables): what the people steering the line want the Reactor to push toward, in
-// their words, each with who set it and what it measures ({ id, says, by, measure }). The Reactor prints them at the top
+// their words, each with who set it and what it measures ({ id, says, by, measure }). The Reactor prints them at the
+// top
 // of every report so the rows are read in their light; later phases rank proposed rows by them. A driving statement
 // never acts on its own and never loosens a row.
 //
@@ -39,9 +44,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
+// Supported kinds of decision rules.
 export const KINDS = Object.freeze(['STEP', 'ASK', 'READ', 'REFUSE']);
+// Allowed ways to handle matching rows.
 export const HITS = Object.freeze(['collect', 'first', 'unique']);
+// Required syntax of a table rule identifier.
 const RULE_ID = /^[A-Z]{1,12}(?:-[A-Z]{2,12})?-\d{1,4}$/;
+// Condition fields that the evaluator understands.
 const COND_KEYS = ['always', 'fact', 'eq', 'gte', 'changed', 'changedIn', 'missing', 'added', 'all', 'any', 'not'];
 
 /** A glob ("tools/ci-*", "docs/**", "*.md") as a regular expression over a slash path. */
@@ -110,6 +119,7 @@ export function test(c, facts) {
   return { ok: false, why: 'unknown condition' };
 }
 
+// Describe unsupported or malformed rule conditions.
 function condProblems(c, where) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return [where + ': a condition must be an object'];
   const keys = Object.keys(c).filter((k) => k !== 'in');
@@ -162,6 +172,7 @@ export function lint(spec) {
   return out;
 }
 
+// Evaluate a named table against the current facts.
 function runTable(name, tables, facts, depth, outputs, trace) {
   const t = tables[name];
   const matched = [];
@@ -216,9 +227,11 @@ export function report(result, opts = {}) {
 // ---- facts from git (read only) ----
 
 let gitTimeout = 0;   // ms a git call may take (0: no limit); set by the shadow so its whole run stays under its cap
+// Run a repository query in the selected directory.
 function git(args, cwd) { return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], ...(gitTimeout ? { timeout: gitTimeout } : {}) }); }
 
-/** Changed paths and their added lines since the merge base with `base`, the working tree and untracked files included. */
+/** Changed paths and their added lines since the merge base with `base`, the working tree and untracked files
+ * included. */
 export function gitFacts(cwd, base = 'origin/main') {
   const mb = git(['merge-base', base, 'HEAD'], cwd).trim();
   const changed = new Set(git(['diff', '--name-only', mb], cwd).split('\n').filter(Boolean));
@@ -252,7 +265,9 @@ export function parseFacts(list) {
 
 // ---- the shadow (phase 2): what the tables would have blocked, recorded, never enforced ----
 
+// Destination for decisions recorded in observation mode.
 const SHADOW_FILE = /^reactor-shadow-(\d{4}-\d{2}-\d{2})\.jsonl$/;
+// Decisions that prevent work from proceeding.
 const BLOCKS = ['REFUSE', 'ASK', 'STEP', 'ERROR'];
 
 /**
@@ -261,9 +276,12 @@ const BLOCKS = ['REFUSE', 'ASK', 'STEP', 'ERROR'];
  * (reactor-shadow-YYYY-MM-DD.jsonl: appended, never rewritten), and day files older than `keepDays` are removed in the
  * same call. NEVER THROWS and never blocks: any fault, or a run past its cap, is recorded and said in one line.
  * extraFacts(gitFacts) may add the project's own facts; it runs inside the cap.
- * PHASE 3, THE HARD STOPS: `enforce` lists the REFUSE rows a person has made hard stops (each by name, after the shadow).
- * When one fires, the record says `stopped` and the answer's `stops` holds it with its text, and the caller fails the step.
- * Fail-open on the engine itself: a run that was skipped (slow, a git fault) stops nothing. Returns { line, record, stops }.
+ * PHASE 3, THE HARD STOPS: `enforce` lists the REFUSE rows a person has made hard stops (each by name, after the
+ * shadow).
+ * When one fires, the record says `stopped` and the answer's `stops` holds it with its text, and the caller fails
+ * the step.
+ * Fail-open on the engine itself: a run that was skipped (slow, a git fault) stops nothing. Returns { line, record,
+ * stops }.
  */
 export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/main', dir, keepDays = 30, capMs = 2000, extraFacts = null, now = Date.now, enforce = [] } = {}) {
   const t0 = now();
@@ -301,7 +319,8 @@ export function shadow({ spec, specPath, cwd = process.cwd(), base = 'origin/mai
   return { line: '[reactor] ' + what + ' (' + record.ms + ' ms; recorded' + held + ')' + wrote, record, stops };
 }
 
-/** The shadow's tally over `dir`: runs, skipped, and per row how often it would have held a change, and on how many branches. */
+/** The shadow's tally over `dir`: runs, skipped, and per row how often it would have held a change, and on how many
+ * branches. */
 export function shadowTally(dir) {
   const rows = new Map();
   let runs = 0, skipped = 0, first = null, last = null;
@@ -323,6 +342,7 @@ export function shadowTally(dir) {
   return { runs, skipped, first, last, rows: [...rows.entries()].map(([k, e]) => ({ row: k, fired: e.fired, branches: e.branches.size })).sort((a, b) => b.fired - a.fired) };
 }
 
+// Evaluate the configured rules and report their decisions.
 export async function main(argv = process.argv.slice(2), extraFacts = {}) {
   const cmd = argv[0];
   const arg = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
@@ -335,7 +355,8 @@ export async function main(argv = process.argv.slice(2), extraFacts = {}) {
     return 0;
   }
   if (cmd === 'shadow') {
-    // records always; fails its caller only on a row named in --enforce (a hard stop a person chose), never on its own fault
+    // records always; fails its caller only on a row named in --enforce (a hard stop a person chose), never on its
+    // own fault
     try {
       const enforce = (arg('--enforce') || '').split(',').map((x) => x.trim()).filter(Boolean);
       const out = shadow({ specPath: tablesPath, base: arg('--base') || 'origin/main', dir: arg('--dir') || '.reactor-shadow', keepDays: Number(arg('--keep-days')) || 30, capMs: Number(arg('--cap-ms')) || 2000, enforce });

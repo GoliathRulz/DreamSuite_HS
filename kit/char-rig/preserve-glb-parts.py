@@ -1,3 +1,5 @@
+# Flow: Copy retained model parts and remap references into the combined binary.
+# Works with: the character specification and surface library.
 # char-rig/preserve-glb-parts.py - retain original rig/untouched parts during LOD assembly.
 # Character acceptance requires unchanged facial identity and reuse of existing fixes (R-13).
 # A Blender roundtrip changed a flying actor's wing rest shape. Transfer only explicitly
@@ -11,6 +13,7 @@ import struct
 from pathlib import Path
 
 
+# Separate the model document from its binary chunks.
 def read_glb(path):
     data = Path(path).read_bytes()
     magic, version, total = struct.unpack_from('<III', data)
@@ -25,6 +28,7 @@ def read_glb(path):
     return json.loads(data[20:20 + length]), data[28 + length:]
 
 
+# Repack retained buffer ranges and update their offsets.
 def compact_buffers(model, binary):
     # Only standard embedded GLB accessors are supported. Unknown extension-owned
     # buffer references must be reviewed rather than silently discarded.
@@ -34,6 +38,7 @@ def compact_buffers(model, binary):
                        for key, item in value.items())
         return isinstance(value, list) and any(extension_references(item) for item in value)
 
+    # Check extension compatibility before copying model parts.
     def check_extensions(value):
         if isinstance(value, dict):
             if extension_references(value.get('extensions', {})):
@@ -119,6 +124,7 @@ def preserve_parts(source_path, reduced_path, output_path, mesh_names):
     views = {}
     accessors = {}
 
+    # Copy an accessor and remap its buffer references.
     def import_accessor(index):
         if index in accessors:
             return accessors[index]

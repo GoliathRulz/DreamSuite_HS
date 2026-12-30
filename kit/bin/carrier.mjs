@@ -1,8 +1,11 @@
-// harness/bin/carrier.mjs - CARRIERS (LESSONS.md P-43): pull requests that are ready land together as one carrier, named
+// Flow: Evaluate proposed groups of changes for conflicts before merging.
+// Works with: ./config.mjs, ./carrier-settings.mjs.
+// harness/bin/carrier.mjs - CARRIERS (LESSONS.md P-43): pull requests that are ready land together as one carrier,
+// named
 // in order (Carrier A, B ... Z, AA, AB ...), with every conflict settled when the carrier is made, not when its turn
 // comes, and checked tight before its label. Ported from the proving ground's merge line (its merge-plan and
-// verify-batch tools, tools/harness-kit/SOURCES.md), where it took 61 merges to 51 in one day and became the owner's
-// standard (the owner, 2026-12-13: "proper grouping of PRs and conflict management/resolution ... as a standard").
+// verify-batch tools, tools/harness-kit/SOURCES.md). Group related requests and resolve conflicts
+// before the combined change enters the merge queue.
 //
 //   node harness/bin/carrier.mjs plan 12 14 15 [--alone 14] [--json] [--no-fetch]
 //        the pull requests in the line's order: each one's trial merge with the default branch (clean, or the files
@@ -33,9 +36,11 @@ import { ROOT, loadConfig, keyFiles } from './config.mjs';
 import { BATCH_MAX, settingsOf } from './carrier-settings.mjs';
 
 export { BATCH_MAX, settingsOf };
+// Valid positive pull request numbers for grouping.
 const PR = /^[1-9][0-9]{0,6}$/;
 
-/** The n-th carrier's name, from 0: A ... Z, then AA, AB ... AZ, BA ... (as the proving ground's line went on after Z). */
+/** The n-th carrier's name, from 0: A ... Z, then AA, AB ... AZ, BA ... (as the proving ground's line went on after
+ * Z). */
 export function carrierName(n) {
   let s = ''; let x = n + 1;
   while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); }
@@ -111,7 +116,8 @@ function trial(base, head, root) {
 /** The settled-once files left out of a conflict list. */
 function hard(conflicts, settled) { return conflicts.filter((f) => !settled.some((g) => matches(f, g))); }
 
-/** True when package.json changed outside its "scripts" between two commits (a scripts-only change is not a gate change). */
+/** True when package.json changed outside its "scripts" between two commits (a scripts-only change is not a gate
+ * change). */
 function packageOutsideScripts(base, head, root) {
   const read = (c) => { const r = git(['show', c + ':package.json'], root); if (!r.ok) return null; try { const j = JSON.parse(r.out); delete j.scripts; return JSON.stringify(j); } catch { return 'unreadable'; } };
   return read(base) !== read(head);

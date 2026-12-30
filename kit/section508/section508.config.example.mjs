@@ -1,3 +1,5 @@
+// Flow: Supply the page targets and documented exceptions for accessibility checks.
+// Works with: the accessibility runner and configured pages.
 /**
  * section508.config.example.mjs - describe your pages to the Section 508 gate. Copy it to section508.config.mjs beside
  * the kit and fill it in, or add a `section508` block to your adaptive.config.mjs and use that file instead (the gate
@@ -39,7 +41,8 @@ export default {
     helpful: [],
     // Findings you decided to keep, each with its reason and the date the decision runs out.
     accept: [
-      // { rule: 'S508-SCAN', screen: 'home', target: '#map', reason: 'the map has a text list right below it', until: '2027-03-01' },
+      // { rule: 'S508-SCAN', screen: 'home', target: '#map', reason: 'the map has a text list right below it',
+      // until: 'YYYY-MM-DD' },
     ],
   },
 };

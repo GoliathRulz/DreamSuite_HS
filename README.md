@@ -67,7 +67,7 @@ package and GitHub action; nothing merges by itself.
 |---|---|
 | `src-tauri/` | The app: Rust core, the window's only two commands, the capability file, the config |
 | `ui/` | The window's page (no framework, no remote code, strict content security policy) |
-| `kit/` | The Harness Kit as shipped, with `KIT-SOURCE.json` (version, SOTC commit, every file's SHA-256). Never edit it here: run `npm run kit:sync` |
+| `kit/` | The Harness Kit with reviewed source comments and `KIT-SOURCE.json` (version, SOTC commit, every file's SHA-256). Never edit it here: run `npm run kit:sync` |
 | `tools/` | `sync-kit.mjs`, `fetch-node.mjs` |
 | `docs/` | The plan, Phase 0 and 1, the threat model, the [User's Manual](docs/USER-MANUAL.md), the [Training Course](docs/TRAINING.md) both in the app's Help word for word with pictures of the real screens (`node tools/manual-pack.mjs`, pictures from `node tools/help-shots.mjs`) |
 | `samples/` | Two training projects, `hello-harness` and `notes-api` (docs/TRAINING.md) |

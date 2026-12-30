@@ -1,3 +1,5 @@
+// Flow: read installation options, plan owned changes and install them in the target project.
+// Works with: bin/version.mjs, the project manifest and the setup wizard.
 // install.mjs - puts the Harness Kit into a repository. Run it from the unzipped kit folder:
 //
 //   node harness-kit/install.mjs --target ../my-app                 install (or upgrade) into ../my-app
@@ -12,10 +14,13 @@
 // settings this version has that harness.config.json does not.
 //
 // WHAT IT WRITES (README-FIRST.md has the list, the install guide the why):
-//   harness/                      the kit's own files: adaptive/ (the device size walk), section508/ (the Section 508 gate), crypto/ (the encryption levels), admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/ (Amazing3D's
-//                                 rules desk, art audit and engine), bin/ (the Reactor among them), char-rig/ (the character rig), console/, manual/,
-//                                 playtest/ (the play tester), runner/ (a self-hosted runner's setup), selftest/, setup/ and start.mjs (the setup
-//                                 page), vr/ (the VR checks), speech/ (offline text to speech, optional), packs/ (the optional packs, such as dashboard-qc/), INSTALL.md,
+// harness/                      the kit's own files: adaptive/ (the device size walk), section508/ (the Section 508
+// gate), crypto/ (the encryption levels), admin/ (the Admin and its tiles), ai/ (the AI roles), amazing3d/
+// (Amazing3D's
+// rules desk, art audit and engine), bin/ (the Reactor among them), char-rig/ (the character rig), console/, manual/,
+// playtest/ (the play tester), runner/ (a self-hosted runner's setup), selftest/, setup/ and start.mjs (the setup
+// page), vr/ (the VR checks), speech/ (offline text to speech, optional), packs/ (the optional packs, such as
+// dashboard-qc/), INSTALL.md,
 //                                 HARNESS.md, AGENT-ROLES.md, LESSONS.md.
 //                                 The kit owns this folder: an upgrade replaces it, so your changes go elsewhere.
 //   harness.config.json           your settings: the suites, the always-run ones, the folders to empty. Made once,
@@ -39,8 +44,11 @@ import { fileURLToPath } from 'node:url';
 import { readChangelog, compareVersions, kitVersion, changesBetween } from './bin/version.mjs';
 import { checkConfig } from './bin/config.mjs';
 
+// Locate the distribution independently of the caller directory.
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-export const OWNED = ['adaptive', 'section508', 'crypto', 'validation', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
+// Only these distribution paths can be replaced during an upgrade.
+export const OWNED = ['AMAZING3D-LICENSE.txt', 'AMAZING3D-NOTICE.txt', 'adaptive', 'section508', 'crypto', 'validation', 'admin', 'ai', 'amazing3d', 'bin', 'char-rig', 'console', 'manual', 'playtest', 'runner', 'setup', 'start.mjs', 'selftest', 'templates', 'vr', 'speech', 'packs', 'install.mjs', 'INSTALL.md', 'HARNESS.md', 'AGENT-ROLES.md', 'LESSONS.md', 'REACTOR.md', 'CHANNELS.md', 'README-FIRST.md', 'CHANGELOG.md', 'UPGRADE.md', 'VERSION.json'];
+// Map project commands to their installed entry points.
 const SCRIPTS = {
   'harness:check': 'node harness/bin/precheck.mjs',
   'harness:console': 'node harness/console/server.mjs',
@@ -67,6 +75,7 @@ export const ASK_SOURCES = {
 };
 const SECURITY_WORDS = /(security|auth|login|signin|sign-in|password|account|admin|payment|billing|money|permission|role|secret|csrf|xss)/;
 
+// Read the project location and explicit upgrade options.
 function parseArgs(argv) {
   const o = { target: null, dry: false, project: null, branch: null, addConfigKeys: false, allowDowngrade: false };
   for (let i = 0; i < argv.length; i++) {
@@ -221,6 +230,7 @@ export function plan(target, opts) {
   return { rows, project };
 }
 
+// Show the next setup steps after installation.
 const NEXT = `
 The easy way: npm run harness:setup opens a page that walks every step below, checking each one.
 Or by hand, in this order (the install guide, harness/manual/install.html, has each step with its screens):

@@ -1,9 +1,13 @@
+// Flow: Exercise speed behavior with controlled cases and report each assertion.
+// Works with: ../console/book.mjs, ../console/speed.mjs.
 // harness/selftest/speed.mjs - the console's speed chart, double green and let-through lists (LESSONS.md P-40), on a
 // made-up book: each kind of miss once, a run outside its allowance, and the limits' own checks.
 import * as B from '../console/book.mjs';
 import { speed, letThrough, limitsOf, LIMITS } from '../console/speed.mjs';
 
+// Milliseconds per hour for timing fixtures.
 const HOUR = 3600000;
+// Exercise speed behavior against controlled fixture data.
 export async function speedSelftest(check) {
   console.log('\nThe speed chart, double green and what our checks let through (P-40)');
   const t = Date.parse('2026-12-11T12:00:00Z');

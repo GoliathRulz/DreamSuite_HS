@@ -1,0 +1,55 @@
+{
+  "speech/cli.mjs": {
+    "source": "fcabdd200b6c165f5081eea32aba6bfb14d444e2ba100f6be3dc15fff26b874c",
+    "output": "f89efb80bcdbf0956abe3b2be0cec88b25af0a70f40cb8d42eb59150e2646fd7",
+    "before": {
+      "2": "// Flow: Dispatch the requested offline speech operation and report the result.\n// Works with: ./fetch.mjs."
+    },
+    "replace": {}
+  },
+  "speech/engine.mjs": {
+    "source": "3faf8ac9a365385eb5f230a4cdf3151f95d58b1f951fe173e504bca7d6db4e02",
+    "output": "eefbef3d54e13a4be9f120a1adc9623a5dd7414a62073c96f67e5a0900469d0a",
+    "before": {
+      "1": "// Flow: Encode text in bounded batches and synthesize audio with the selected voice.\n// Works with: ./fetch.mjs.",
+      "21": "// Token vocabulary used to encode utterances.",
+      "22": "// Playback rate for synthesized speech.",
+      "23": "// Audio sample rate for encoded output.",
+      "24": "// Phoneme limit for one synthesis batch.",
+      "81": "// Break text into units for speech synthesis.",
+      "89": "// Group speech units within the phoneme budget.",
+      "98": "// Prepare ordered batches for the speech engine.",
+      "128": "// Synthesize the supplied text with the selected voice."
+    },
+    "replace": {}
+  },
+  "speech/fetch.mjs": {
+    "source": "eee10387c0cfbb996f1df9690c456e9fe37b064675da19b497df0c1d0b353e85",
+    "output": "bc073dd1b9f8e73b49cb5e352682f8fa9f9a7bada8ad23f11eebd947b102afe7",
+    "before": {
+      "1": "// Flow: Select compatible pinned assets and verify downloads before installation.\n// Works with: the offline speech engine and pinned package manifest.",
+      "16": "// Directory of this module for resolving adjacent files.",
+      "17": "// Manifest of approved speech engine packages.",
+      "18": "// Download hosts permitted for pinned speech assets.",
+      "20": "// Identify the host platform for binary selection.",
+      "24": "// Select the required packages for this platform.",
+      "29": "// Locate the installation directory for speech resources.",
+      "39": "// Validate relative paths before extracting package contents.",
+      "115": "// Fetch the requested file from an approved host.",
+      "144": "// Create an output file without overwriting existing data."
+    },
+    "replace": {}
+  },
+  "speech/pins.mjs": {
+    "source": "d03ee1aa8946dfafc024ebe9caf0b6026f92a45bef273b2051cb55a0f1506bb2",
+    "output": "6d88235afe826cbad47c2220882bf3e4b7e78f5b00e532df3af1a9b87959614e",
+    "before": {
+      "2": "// Flow: Inspect package contents and write the version and file integrity manifest.\n// Works with: the offline speech engine and pinned package manifest.",
+      "18": "// Directory of this module for resolving adjacent files.",
+      "19": "// Destination of the generated speech package manifest.",
+      "90": "// Retrieve a package for the dependency manifest.",
+      "106": "// List the files in a compressed tar package."
+    },
+    "replace": {}
+  }
+}

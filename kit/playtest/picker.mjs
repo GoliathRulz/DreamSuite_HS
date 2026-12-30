@@ -1,3 +1,5 @@
+// Flow: Rank available actions using prior outcomes and exploration weights.
+// Works with: the playtest runtime and observation history.
 // harness/playtest/picker.mjs - THE MOVE PICKER: chooses which move to make next, on this machine, with no model.
 //
 // Autopilot asks a paid decision model (TypeSafe's Jev) several times a second. The play tester asks this instead:
@@ -19,8 +21,11 @@
 // game that changes is relearned within a few runs instead of being outvoted by its past.
 
 const CAP = 50;          // tries kept per move and situation: past it, both counts are scaled down together
+// Weight assigned to trying less familiar actions.
 const CURIOSITY = 0.6;
+// Score reduction for unsuccessful moves.
 const FAIL_PENALTY = 0.3;
+// Failure streak used to discourage repeated attempts.
 const FAIL_RUN = 3;
 
 /** A small seeded random number source (mulberry32 over a string's hash): the same seed gives the same draws. */
@@ -51,6 +56,7 @@ export function createPicker({ stats = {}, seed = 'playtest', explore = 0.1 } = 
 
   const row = (situation, name) => (book[situation] && book[situation][name]) || { tried: 0, worked: 0, failed: 0 };
 
+  // Count the current sequence of unsuccessful actions.
   function failingRun(situation, name, recent) {
     let n = 0;
     for (let i = recent.length - 1; i >= 0 && n < FAIL_RUN; i--) {
@@ -61,6 +67,7 @@ export function createPicker({ stats = {}, seed = 'playtest', explore = 0.1 } = 
     return n;
   }
 
+  // Rank a possible action against previous outcomes.
   function score(situation, option, recent = []) {
     if (option.urgent) return Infinity;
     const s = row(situation, option.name);

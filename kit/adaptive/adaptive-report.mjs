@@ -1,11 +1,15 @@
+// Flow: Group measured layout failures by device and render the comparison charts.
+// Works with: the device matrix and adaptive layout reports.
 /**
  * adaptive-report.mjs - the Adaptive Framework's report: report.html, report.pdf and lesson-drafts.md, from
  * results.json, the reviewer's notes.json and the runs before it (history/). Produced by the Harness Kit.
  *
  * notes.json (written by the reviewer, Claude or a person, after looking at every screenshot):
  *   { "summary": "one paragraph",
- *     "look":  [{ "device": "iphone-14-up", "screen": "menu", "severity": "P2", "what": "...", "fix": "...", "missedByScan": true, "rule": "AF-SAFE" }],
- *     "ideas": [{ "title": "...", "why": "...", "area": "layout|readability|input|accessibility|performance|process", "effort": "S|M|L" }],
+ * "look":  [{ "device": "iphone-14-up", "screen": "menu", "severity": "P2", "what": "...", "fix": "...",
+ * "missedByScan": true, "rule": "AF-SAFE" }],
+ * "ideas": [{ "title": "...", "why": "...", "area": "layout|readability|input|accessibility|performance|process",
+ * "effort": "S|M|L" }],
  *     "testFixes": [{ "title": "...", "why": "..." }],
  *     "actual": { "hours": 6.5, "with": "person|ai" } }   (optional: what the fixes from the last report really took)
  */
@@ -14,6 +18,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Rule descriptions for explaining layout failures.
 export const RULES = {
   'AF-OVERLAP': { title: 'Nothing sits on a button', fix: 'Give each part its own space: lay the screen out as grid or flex areas, never a fixed position over space another part may grow into. A fixed corner of buttons reserves its measured size beside it; a sticky bar never sits over a list that scrolls under it.' },
   'AF-TEXT': { title: 'No word under the floor', fix: 'Make 13 px the smallest step of the type scale on phones and tablets (a computer is more flexible), with reading text and numbers that matter a step or two above it. 13 px is the least, never the aim: headings and titles keep their sizes. Give players a bigger-text choice that every screen holds at its largest. Out of room, wrap, scroll or move a section; never shrink words. Words drawn on a scaled canvas shrink with it, so reading text becomes page text over the canvas.' },
@@ -29,7 +34,9 @@ export const RULES = {
   'AF-STATE': { title: 'One living session through a turn or a fold', fix: 'Lay out again on resize; never reload, remount or start a new match for a new shape. Cancel a drag safely when the shape changes.' },
   'AF-STILL': { title: 'The screen holds still', fix: 'Give the screen a ready signal the test can wait on, and let entrances finish before anything is measured.' },
 };
+// Severity order for sorting the findings.
 const SEV = { P1: { label: 'Blocks play', weight: 100 }, P2: { label: 'Hard to read or use', weight: 10 }, P3: { label: 'Polish', weight: 1 } };
+// Chart colors keyed by severity.
 const SEV_COLOR = { P1: '#c62828', P2: '#b26a00', P3: '#5f6b7a' };
 
 /** The kinds of adaptability fault, each a fixed colour (a colour follows its category, never its rank). */
@@ -55,6 +62,7 @@ export const ESTIMATE = {
   perScreen: 0.25, perShape: 0.1, retest: 0.25, look: { P1: 1, P2: 0.5, P3: 0.25 },
   aiShare: 0.15, aiReview: 0.15, low: 0.6, high: 1.6, scale: 1,
 };
+// Estimate the impact of the recorded layout issues.
 export function estimate(ranked, notes, custom) {
   const e = Object.assign({}, ESTIMATE, custom || {}, { hours: Object.assign({}, ESTIMATE.hours, (custom && custom.hours) || {}), look: Object.assign({}, ESTIMATE.look, (custom && custom.look) || {}) });
   const byCat = {};
@@ -71,6 +79,7 @@ export function estimate(ranked, notes, custom) {
 
 // ---- charts: plain SVG, drawn here so the HTML and the PDF carry the same picture -----------------------------------
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
+// Draw the severity distribution as a ring.
 function donut(slices, total, label) {
   const R = 62, r = 40, cx = 80, cy = 80;
   let a0 = -Math.PI / 2;
@@ -86,6 +95,7 @@ function donut(slices, total, label) {
   const legend = slices.filter((s) => s.n).map((s, i) => `<g transform="translate(172,${16 + i * 21})"><rect width="11" height="11" rx="3" fill="${s.color}"/><text x="18" y="10" class="t2"><tspan class="t1" font-weight="700">${s.n}</tspan>  ${esc(s.name)} <tspan class="t3">${Math.round((s.n / total) * 100)} %</tspan></text></g>`).join('');
   return `<svg viewBox="0 0 400 ${Math.max(164, 30 + slices.filter((s) => s.n).length * 21)}" width="100%" role="img" aria-label="${esc(label)}">${arcs || `<circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="#2e7d32" stroke-width="${R - r}"/>`}<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="big">${total}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="t3">findings</text>${legend || '<text x="176" y="30" class="t2">Nothing found</text>'}</svg>`;
 }
+// Compare grouped results using stacked bars.
 function stacks(rows, label, max) {
   // rows: [{ name, parts: [{ key, n, color }] }]: one horizontal bar each, its parts stacked with a 2 px gap
   const W = 400, L = 132, barH = 15, gap = 11, m = max || Math.max(1, ...rows.map((r) => r.parts.reduce((a, p) => a + p.n, 0)));
@@ -99,6 +109,7 @@ function stacks(rows, label, max) {
   }).join('');
   return `<svg viewBox="0 0 ${W} ${12 + rows.length * (barH + gap)}" width="100%" role="img" aria-label="${esc(label)}"><line x1="${L}" y1="2" x2="${L}" y2="${8 + rows.length * (barH + gap) - gap}" class="axis"/>${body}</svg>`;
 }
+// Summarize results across the tested size ranges.
 function ranges(rows, label) {
   // rows: [{ name, low, mid, high, color }]: an estimate as a range on one hours axis
   const W = 400, L = 64, m = Math.max(1, ...rows.map((r) => r.high)), s = (W - L - 112) / m;   // room on the right for "18.7 to 49.9 h"
@@ -109,6 +120,7 @@ function ranges(rows, label) {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => { const v = m * f, x = L + v * s; return `<line x1="${x.toFixed(1)}" y1="4" x2="${x.toFixed(1)}" y2="${8 + rows.length * 34}" class="grid"/><text x="${x.toFixed(1)}" y="${18 + rows.length * 34}" text-anchor="middle" class="t3">${fmt(v)}</text>`; }).join('');
   return `<svg viewBox="0 0 ${W} ${24 + rows.length * 34}" width="100%" role="img" aria-label="${esc(label)}">${ticks}${body}</svg>`;
 }
+// Plot changes across successive device scans.
 function trend(runs, label) {
   // runs: [{ when, P1, P2, P3 }] oldest first: one line a level
   const W = 400, H = 150, L = 34, B = 24, T = 10, m = Math.max(1, ...runs.flatMap((r) => [r.P1, r.P2, r.P3]));
@@ -132,9 +144,11 @@ function shotWithMarks(shot, w, h, marks, alt) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const sig = (r, f) => [f.rule, r.device, r.screen, r.variant, f.key, String(f.what).replace(/-?\d+(\.\d+)?/g, '#')].join('|');
 
+// Read a saved report as structured data.
 function readJson(p, d) { try { return JSON.parse(readFileSync(p, 'utf8')); } catch (e) { return d; } }
 
-/** Rank what to fix first: the same rule on the same element, everywhere it shows, weighted by how much it stops a player. */
+/** Rank what to fix first: the same rule on the same element, everywhere it shows, weighted by how much it stops a
+ * player. */
 export function rank(results) {
   const groups = new Map();
   for (const r of results) for (const f of r.findings) {
@@ -177,7 +191,8 @@ export function ideas(results, ranked) {
   return out;
 }
 
-/** What this run teaches: fixed, back again, flaky, missed by the scan, not covered. The procedure's self-correction. */
+/** What this run teaches: fixed, back again, flaky, missed by the scan, not covered. The procedure's
+ * self-correction. */
 export function learning(data, previous, notes) {
   const now = new Map(), was = new Map();
   for (const r of data.results) for (const f of r.findings) now.set(sig(r, f), { r, f });
@@ -195,6 +210,7 @@ export function learning(data, previous, notes) {
   return { previous: previous ? { started: previous.started, build: previous.build } : null, sameBuild: !!sameBuild, fixed, back, flaky, missed, still, notRun: data.notRun || [], applied: data.lessonsApplied || [], testFixes: notes.testFixes || [] };
 }
 
+// Turn recurring failures into suggested lessons.
 function draftLessons(L, data) {
   const lines = [`# Lesson drafts from the run of ${data.started}`, '', 'Each draft becomes a lesson in your lessons file once you have checked it: what happened, the cause, the fix, and what holds it now. A draft whose fix is a change to the test (a device, a screen state, a wait, a stricter option) also goes into adaptive-lessons.json with an "apply" block, so the next run carries it automatically.', ''];
   let n = 0;
@@ -211,6 +227,7 @@ function draftLessons(L, data) {
   return lines.join('\n');
 }
 
+// Styles embedded in the standalone report.
 const CSS = `
 :root{--ink:#1d1b26;--muted:#5d5a6b;--line:#e4e1ec;--soft:#f6f4fa;--brand:#4a2a7a;--gold:#b8860b;--p1:#c62828;--p2:#b26a00;--p3:#5f6b7a;--ok:#2e7d32}
 *{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -288,6 +305,7 @@ function executive({ data, results, all, ranked, notes, hist, devs, screens, ver
 ${E.fixes ? `<div class="estimate"><b class="flag">ESTIMATE ONLY</b> These hours are a planning rule of thumb, not a measurement and not a quote. Each fix (the same rule on the same element, wherever it shows) is given a base time by its rule, grown by the screens and device shapes it spans, plus a retest; the range runs from ${E.model.low} to ${E.model.high} times the middle. "With AI" assumes Claude makes each edit and reruns the matrix (${Math.round(E.model.aiShare * 100)} % of the hand time) while a person reviews every change (${Math.round(E.model.aiReview * 60)} minutes a fix). Real time depends on the code, the team and what else changes. Record the hours a round of fixes really took in notes.json (<code>actual</code>) and the next report tells you how far off this was; set <code>estimate</code> in the config to match.</div>` : ''}</section>`;
 }
 
+// Assemble the device findings into the report page.
 export async function renderReport(out, { chromium, executablePath } = {}) {
   const data = readJson(join(out, 'results.json'), null);
   if (!data) throw new Error('no results.json in ' + out);

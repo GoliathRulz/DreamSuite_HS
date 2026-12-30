@@ -7,6 +7,159 @@ and the new one.
 The version is the newest heading below; `VERSION.json` repeats it. The line `Files:` holds a hash of every other kit
 file, so a kit whose files changed without a new version here is caught before it ships.
 
+## 2.66.1, 2026-12-29
+
+Files: sha256 3dbad02f17b04fdd5281ddb1eff50c2da31a4c0fffddaba0072766fa5b45072e
+
+What changed:
+- Windows checks runner ancestry and available memory. A stopped meter cannot overwrite a new one.
+- Repeated starts use one timer. The last stop releases the sampler even if the final read fails.
+- The installer carries bundled Amazing3D distribution notices into each project when present.
+- The read-only Studio hides binned entries and model files in a shared companion project.
+
+By hand:
+- Nothing.
+
+## 2.66.0, 2026-12-29
+
+Files: sha256 1439e862fad0cf8771f0dd9b8387e1b8c42ecfc62b9552b15d0e2a0f879dde94
+
+What changed:
+- `amazing3d/glb-bitmaps.js`: a picture that several models on a page carry (the same plank or fur inside each file) is
+  decoded once and shown by all of them from one source, so the graphics card holds it once. A page that lets its own
+  copy of a picture go can have it again with `again(source)`; `known(source)` says whether it can (PH-23).
+
+By hand:
+- A page that changes a loaded texture's picture in place now changes it for every model that shows it: give that
+  model a texture of its own first. Nothing else.
+
+## 2.65.0, 2026-12-28
+
+Files: sha256 ddfbf4223dd006973fdfbad77b230d616e884c6fa53b322837ceeeb72d290cf6
+
+What changed:
+- Amazing3D's rules now come from Character-Rig-Kit commit d45014d (2.52.0 took them at 728e50d): 1169 rules kept, 66
+  left out because they name this project's own characters or places. New among them: three fit levels, each a floor
+  (lite 0.80, normal 0.90, realistic 0.95), and a face judged part by part from the eye corners, its gaze, skin
+  colour, lashes and its own front light, tuned on the toned face, its gate holding only the scores and never the lash readings (L1324 to L1328); no second brow tail from the profile (L1329), the chin's foot marked under the chin, a warm skin toned rather than refused, the profile's nose and chin scored as parts, an ear's fold not taken for stray hair, and a profile that runs to its picture's edge refused (L1340 to L1342, L1344, L1345); legs at rest judged by winding and loose tail hair not counted as rump, a tail that a leg drags caught, winged models carrying fly moves, and a hoofed front leg bending at the knee (L1339, L1343, L1350 to L1352); a person's head grown to the art, the body fitted to it,
+  and the Original, PC and Phone versions with the head kept whole (L1320 to L1323); a drawing in another pose is
+  scored in that pose, and a four-legged stance, mane and tail are fitted to the drawings, and horns with their own bones are not head width (L1330 to L1332); the whole body held to its fit level front, side and
+  back, art sheets cut by the figures, and a body modelled no longer than drawn, a fit that leaves no crease in the skin, and a running rump that goes with its thigh, and one shared eye of a drawn pair judged once (L1333 to L1338); the body is not a limb, and a
+  cut keeps the size it was cut at (L1271); a part on a thin stem stays on the body (L1272); a leg the outlines place
+  far from the body is still a leg, and finished models say how deep a body is, and several
+  rebuilds are read together (L1273 to L1275); one command takes a
+  person from pictures to a gated face (L1315, L1316); an animal's legs stand still while it breathes (S156, L1263,
+  L1300); leg joints and worn pieces are checked in motion (L1301, L1302); ears, bone markers, side-facing eyes,
+  cloaks and straps are read right (L1260 to L1262, L1290, L1303). `amazing3d/rules.json`, `amazing3d/source.json`,
+  `amazing3d/studio/rules.js` and `amazing3d/studio/kit-source.js` are rebuilt.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`).
+
+## 2.64.0, 2026-12-28
+
+Files: sha256 1b8ec5699f4985fcff68ac23af3abbe68e63c120f5fa80a486ef8b2baf5c489c
+
+What changed:
+- Amazing3D's studio gains `amazing3d/studio/effects.js` and a Realism toolbar: twelve effects (ACES tone, soft
+  shadows, normal and roughness detail, procedural noise, ambient occlusion, Fresnel rim, subsurface glow, reflections,
+  water caustics, volumetric fog, bloom), each its own switch. Realism turns on the ones that fit what is open, and the
+  For box keeps them inside a budget for a PC, a phone or a slow device. `STUDIO-GUIDE.md` has the topic and
+  `studio/help-pack.js` is rebuilt; `studio/amazing3d.js`, `studio/index.html`, `studio/amazing3d.css` and
+  `studio/appbar.js` carry the toolbar.
+
+By hand:
+- Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.64.0).
+
+## 2.63.0, 2026-12-28
+
+Files: sha256 4702053039390c454142a1ee93086ab0054446c2079bcd0652198b3a714c977f
+
+What changed:
+- `amazing3d/studio/moves.js` is the Character Rig Kit's moves 1.62.2 (was 1.53.0), with its rules: Ledge climb and
+  Rope and wall work out their push and hands tables a slice at a time (`movePrep`), the stretch and limb checks
+  say they do not apply to a model with no skeleton, and live fire and moves no longer stop with an error on a model
+  with built eyes (kit lesson L1305).
+- `amazing3d/studio/amazing3d.js`: the Moves panel spends 12 ms a frame getting a climb ready, hides the model and
+  says "Getting the move ready..." meanwhile, so the page keeps answering on a detailed model.
+- `amazing3d/STUDIO-GUIDE.md` and the help pack say how.
+
+By hand:
+- Nothing. A page of your own that plays kit moves may call `movePrep` each frame and pose only once it answers true.
+
+## 2.62.0, 2026-12-28
+
+Files: sha256 c3ae1c0b21a10b83f820ba0305debc4f3310e427c94e1fd634251867cdb57a25
+
+What changed:
+- `bin/proven-suites.mjs`: a pass's graphics mark also holds the software renderer's settings (SWIFTSHADER_THREADS,
+  SWIFTSHADER_ANY_CHROMIUM, CHROMIUM_WEBGL_RENDERER, CHROMIUM_WEBGL_RENDERER_FIRST, ANGLE_FEATURE_OVERRIDES_ENABLED and
+  _DISABLED) when any is set, since they change how fast and how a headless browser draws. A machine with none of them
+  set keeps the mark it had, so its kept passes stay kept.
+
+By hand:
+- If your runner gives suites a named list of environment settings, add these six, so a suite draws as the same
+  browser does outside the runner (`UPGRADE.md`, version 2.62.0).
+
+## 2.61.0, 2026-12-28
+
+Files: sha256 0ea1eca5661124311e97d7d5eeadefbb4e7ee2791a7dae0149ccb89dfcb6db8d
+
+What changed:
+- `amazing3d/studio/amazing3d.js`: the fit levels, `FIT_LEVELS` (lite 0.80, normal 0.90, realistic 0.95) and
+  `fitCheck(row, sha)`: a library row carries `fit: {level, sha256, scores}`, every score at or over its level's floor
+  on the build being entered (a character always, another piece when it has an art audit; a prop with no drawing has
+  no likeness to score), a realistic human held to realistic, and a piece under its floor enters only with
+  `fitException`, the owner's signed exception in the art exception's shape. The level is a floor, never a reason to
+  loosen a bar already above it.
+
+By hand:
+- A library's entry step calls `fitCheck` for each new row and refuses one that fails it; rows already in are not
+  judged again.
+
+## 2.60.0, 2026-12-27
+
+Files: sha256 d4e8239976785c66fe3735c41be8f7bb11813ab445bc4d0b534445655e489f03
+
+What changed:
+- `amazing3d/studio/realism.js` (1.1.0): `flow()` sets a still pool of ooze or goo creeping, thickening and bubbling in
+  its own painted colour. It moves meshes named `fluid-<kind>_coat` or `goo`, and holds them still for a person who asked
+  for less motion.
+- The studio's Real materials button also sets a model's `fire_*` parts burning and its ooze creeping.
+
+By hand:
+- Name each flame's mesh on its own (`fire_candle_0`, `fire_candle_1`): the live fire sizes its sway by the whole mesh, so
+  a row of candles in one mesh sways as one wide fire.
+
+## 2.59.0, 2026-12-27
+
+Files: sha256 7ef1f32cf72827716f6b5b85eb30b8b5faed3db5c1810d746fec5aaa8bef0c4d
+
+What changed:
+- The damage rules know a track (`amazing3d/studio/damage.js`, `amazing3d/damage-world.mjs`): one loop round the wheels it
+  runs on. The two never meet in the falls; without it the machine cannot move and settles on its wheels.
+- A small wheel that comes off tips over and stops: its tread is no longer rounded into a ball, and the grass slows it
+  sooner.
+
+By hand:
+- Nothing. Damage files made before give the same falls.
+
+## 2.58.0, 2026-12-27
+
+Files: sha256 53f96203a837fe380b95ecdbb5c9a2b245477a7679d72cb7e4e1eb943165cabb
+
+What changed:
+- Buildings, and any still model with no skeleton, break apart from the same damage file as a machine
+  (`amazing3d/studio/damage.js`, `damage-look.js`): `stands`: true, its `size`, and `open` on a part for what lies bare
+  under it. Two more stuffs, stone (cracks and chips) and plant (singes).
+- `amazing3d/damage-building.mjs`, new: makes a building's damage file from a short plan of its parts. It measures them,
+  gives what would hang in the air to the nearest part, builds the walls left standing and works out the falls.
+- The studio's Damage box opens on such a model, with Drive it off.
+- A door that has come off is no longer also called jammed.
+
+By hand:
+- Nothing. Damage files for machines work as before, and their falls are the same.
+
 ## 2.54.0, 2026-12-26
 
 Files: sha256 f331b7dd88075c340963d2880699035c1381502ef25f01e172192120335f6788
@@ -939,7 +1092,6 @@ What changed:
 
 By hand:
 - Nothing. Replace `harness/` as usual (`UPGRADE.md`, version 2.12.0).
-
 
 ## 2.11.0, 2026-12-13
 

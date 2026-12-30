@@ -1,3 +1,5 @@
+// Flow: Launch a test page, interact with its controls and collect screen evidence.
+// Works with: ./contract.mjs.
 // harness/playtest/engine.mjs - THE WEB ENGINE: plays a page in a real Chromium (Playwright), the way a player's
 // hands would, dressed as one device of the size walk (harness/adaptive/devices.json).
 //
@@ -36,15 +38,22 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Result } from './contract.mjs';
 
+// Directory of this module for resolving adjacent files.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Directory containing device and layout checks.
 const ADAPTIVE = path.join(HERE, '..', 'adaptive');
+// Device profiles for browser emulation.
 export const MATRIX = JSON.parse(fs.readFileSync(path.join(ADAPTIVE, 'devices.json'), 'utf8'));
+// Layout scanner loaded into the game page.
 const SCAN = fs.readFileSync(path.join(ADAPTIVE, 'adaptive-scan.js'), 'utf8');
+// Bound on reported browser issues.
 const MAX_PROBLEMS = 60;
+// Loopback names allowed for local playtests.
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
+// Find the installed browser automation library.
 export async function loadPlaywright() {
   const tries = [process.env.PLAYWRIGHT_MODULE, 'playwright', 'playwright-core'].filter(Boolean);
   for (const t of tries) {
@@ -57,6 +66,7 @@ export async function loadPlaywright() {
 /** A device of the walk by id (devices.json), or null. */
 export const deviceOf = (id) => MATRIX.devices.find((d) => d.id === id) || null;
 
+// Start the local server for the game under test.
 function serve(folder) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
   const root = path.resolve(folder);
@@ -94,8 +104,10 @@ export async function openSite({ config, configPath = '.' }) {
   };
 }
 
-// ---- a small PNG reader, for the picture hash (Chromium's screenshots: 8-bit RGB or RGBA, not interlaced) ------------
+// ---- a small PNG reader, for the picture hash (Chromium's screenshots: 8-bit RGB or RGBA, not interlaced)
+// ------------
 
+// Decode the screenshot into pixel data.
 export function decodePng(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 33 || buf.readUInt32BE(0) !== 0x89504e47) return null;
   let off = 8, w = 0, h = 0, depth = 0, type = 0, laced = 0;
@@ -156,7 +168,8 @@ export function pictureDistance(a, b) {
   return n;
 }
 
-// ---- what the page is showing ------------------------------------------------------------------------------------------
+// ---- what the page is showing
+// ------------------------------------------------------------------------------------------
 
 /** Read in the page: the controls a player could press now, the headings, the big canvas, the open dialogs. */
 const LOOK = `(() => {
@@ -198,6 +211,7 @@ export function screenKey(look) {
   return crypto.createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 12);
 }
 
+// Keyboard inputs available to the test driver.
 const KEYS = new Set(['Enter', 'Escape', 'Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /**
@@ -246,7 +260,9 @@ export async function openGame(site, { path: pagePath = '/', device, variant = {
   for (const k of ['top', 'left', 'bottom', 'right']) if (d.insets && d.insets[k]) { z[k] = d.insets[k]; z[k + 'Max'] = d.insets[k]; }
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: z }).catch(() => {});
 
+  // Run the requested evaluation in the game page.
   async function evaluate(expression) { return page.evaluate(expression); }
+  // Wait for the game to finish updating.
   async function settle(maxMs = 4000, quiet = 400) {
     let still = 0;
     for (const end = Date.now() + maxMs; Date.now() < end; await sleep(50)) {
@@ -258,6 +274,7 @@ export async function openGame(site, { path: pagePath = '/', device, variant = {
     }
     return false;
   }
+  // Send a tap at the chosen screen position.
   async function tap(x, y) {
     x = Math.max(0, Math.min(d.w - 1, x)); y = Math.max(0, Math.min(d.h - 1, y));
     if (d.touch) await page.touchscreen.tap(x, y);
