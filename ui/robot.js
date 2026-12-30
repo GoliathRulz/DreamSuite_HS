@@ -18,7 +18,9 @@
     Floating: 'idle',
   };
   const altOf = (pose) => Object.keys(ALT).find((k) => ALT[k] === pose) || 'Floating';
-  const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reuse one live query so redraws follow the system preference without allocating another query.
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduced = () => motionQuery?.matches;
   // His pictures sit beside the page in the app; the web Admin's pages name their folder in <html data-assets="/">.
   const base = (document.documentElement && document.documentElement.dataset.assets) || '';
   const src = (f) => base + 'bot/' + f + '.webp';

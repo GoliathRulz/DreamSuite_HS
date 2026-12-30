@@ -297,7 +297,16 @@ fn run_live(
         }
     };
     let status = loop {
-        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                drop(rx);
+                let _ = a.join();
+                let _ = b.join();
+                return Err(error.to_string());
+            }
+        };
+        if let Some(s) = state {
             break s;
         }
         if start.elapsed() > limit {

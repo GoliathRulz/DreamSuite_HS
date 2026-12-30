@@ -719,7 +719,15 @@ pub fn run_child_as(
     );
     let started = Instant::now();
     let code = loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                let _ = a.join();
+                let _ = b.join();
+                return Err(error.to_string());
+            }
+        };
+        match state {
             Some(s) => break s.code().unwrap_or(-1),
             None if guard.as_ref().map(|g| g.ended()).unwrap_or(false) => {
                 child.finish();

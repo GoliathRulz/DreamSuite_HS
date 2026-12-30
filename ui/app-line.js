@@ -23,7 +23,9 @@
   // With no WebGL the chart stays flat and says why.
   const c3 = {};
   const c3On = () => store.get('set.3d') !== '0';
-  const c3Reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reuse one live query so redraws follow the system preference without allocating another query.
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const c3Reduced = () => motionQuery.matches;
   // True when a chart should show in 3D, by its own switch or the global one.
   function c3Mode(id) {
     const m = store.get('c3.' + id);

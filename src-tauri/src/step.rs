@@ -52,11 +52,12 @@ impl Step {
 
     /// A descendant may still hold an inherited pipe after its parent exits.
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        let status = self.child.try_wait()?;
-        if status.is_some() {
+        // Release inherited pipes on wait errors too, before callers join their readers.
+        let status = self.child.try_wait();
+        if !matches!(status, Ok(None)) {
             self.finish();
         }
-        Ok(status)
+        status
     }
 
     /// Reap a blocking invocation before releasing any helpers it left behind.

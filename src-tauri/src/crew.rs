@@ -607,7 +607,15 @@ pub fn run_job(
     );
     let started = Instant::now();
     let ended = loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                let _ = a.join();
+                let _ = b.join();
+                return Err(error.to_string());
+            }
+        };
+        match state {
             Some(s) => break Ended::Done(s.code().unwrap_or(-1)),
             None if stop.load(Ordering::SeqCst) => {
                 child.finish();

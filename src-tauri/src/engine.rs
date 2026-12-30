@@ -146,7 +146,15 @@ fn run_live(
     });
     let started = Instant::now();
     loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        let state = match child.try_wait() {
+            Ok(state) => state,
+            Err(error) => {
+                let _ = out_t.join();
+                let _ = err_t.join();
+                return Err(error.to_string());
+            }
+        };
+        match state {
             Some(status) => {
                 let output = out_t.join();
                 let errors = err_t.join();

@@ -1368,3 +1368,12 @@ button.linkish {
   margin: 0;
   color: var(--warn);
 }
+
+/* Repeated table layouts in Chromium retain pagination queries for each header.
+   Keep the default print rules and skip pagination on screen. */
+@media screen {
+  thead,
+  tfoot {
+    break-inside: auto;
+  }
+}

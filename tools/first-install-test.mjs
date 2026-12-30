@@ -23,9 +23,10 @@ try {
   for (let i = 0; i < 2; i++) {
     execFileSync(runtime, ['kit/install.mjs', '--target', dir], { timeout: 120000 });
     for (const [file, sha] of Object.entries(manifest.files)) {
-      // Distribution notices live at the root of the bundled kit.
-      const notice = ['AMAZING3D-LICENSE.txt', 'AMAZING3D-NOTICE.txt'].includes(file);
-      const data = fs.readFileSync(notice ? path.join('kit', file) : path.join(dir, 'harness', file));
+      // Only kit 2.54.0 kept distribution notices solely at the root of the bundled kit.
+      const bundleOnly =
+        manifest.version === '2.54.0' && ['AMAZING3D-LICENSE.txt', 'AMAZING3D-NOTICE.txt'].includes(file);
+      const data = fs.readFileSync(bundleOnly ? path.join('kit', file) : path.join(dir, 'harness', file));
       assert.equal(createHash('sha256').update(data).digest('hex'), sha, file);
     }
     assert.equal(fs.readFileSync(path.join(dir, 'client.txt'), 'utf8'), 'preserve');
