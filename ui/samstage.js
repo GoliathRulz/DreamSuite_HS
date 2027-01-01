@@ -63,6 +63,14 @@
   let src = null;
   let ctx = null;
   let gen = 0;
+  let finished = null;
+  // Tells whoever asked for the line that it is over, once: played out, interrupted or muted. Always the last step,
+  // so the one told may ask for another line at once.
+  function finishLine() {
+    const done = finished;
+    finished = null;
+    done?.();
+  }
   let mouth = false;
   const cut = (t) => (String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)]).map((s) => s.trim()).filter(Boolean);
   const clipFor = (t) => {
@@ -104,6 +112,7 @@
       }
       src = null;
     }
+    finishLine();
   }
   // Asks the speech engine for one sentence's audio, once.
   function made(item) {
@@ -123,6 +132,7 @@
     if (!item) {
       player = null;
       mouthOff();
+      finishLine();
       return;
     }
     if (item.text) made(item);
@@ -138,9 +148,11 @@
       player.onended = next;
       mouthOn();
       player.play().catch(() => {
+        if (my !== gen) return;
         player = null;
         queue = [];
         mouthOff();
+        finishLine();
       });
       return;
     }
@@ -161,10 +173,19 @@
         if (my === gen) next();
       });
   }
-  // Says some lines, using recorded clips and the engine for the rest.
-  function say(texts) {
+  // Says some lines, using recorded clips and the engine for the rest. The line it replaces is told it is over only
+  // after the new one is under way.
+  function say(texts, done) {
+    const replaced = finished;
+    finished = null;
     hush();
-    if (!speak) return;
+    finished = done;
+    if (speak) start(texts);
+    else finishLine();
+    replaced?.();
+  }
+  // Queues the clips and sentences for some lines and plays the first.
+  function start(texts) {
     queue = texts.flatMap((t) => {
       const whole = clipFor(t);
       if (whole) return [{ clip: whole }];
@@ -1217,7 +1238,7 @@
     brief,
     hush,
     // Says lines she was given (narrate.js): recorded clips, the speech engine, or nothing; her mute holds.
-    speak: (texts) => say(texts),
+    speak: (texts, done) => say(texts, done),
     // One short recorded line, for when someone points at her in the headset.
     quip: () => say([pick(P.cocky.concat(P.treats), '')]),
   };

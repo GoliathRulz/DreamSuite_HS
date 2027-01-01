@@ -1,13 +1,16 @@
 // sam3d-test.mjs - Samantha in the headset, played in the kit's stand-in Meta Quest 3 (kit/vr/headset.js): opens the
 //   app's own window page under the app's own content policy, draws the Logic map, presses Enter VR and checks that she
 //   comes, speaks, moves her lips, answers when pointed at, goes when the session ends and leaves no GPU memory
-//   behind. It proves the parts are wired right, never how a real headset shows her or how fast it runs.
+//   behind. Then a second character on the same parts, the names of the face shapes, the shared voice and the clean-up
+//   are checked in the same page. It proves the parts are wired right, never how a real headset shows her or how fast
+//   it runs.
 //
 //   node tools/sam3d-test.mjs [--browser msedge] [--shots <folder>]
 //
 // Flow: serve ui/ from a made-up address with the policy from tauri.conf.json, mock the Tauri bridge with a small run,
 //   enter VR, read the page, print every fault and exit 1 on any, 0 when clean.
-// Works with: package.json (npm test), ui/space.js, ui/sam3d.js, ui/samstage.js, ui/avatar.js, kit/vr/headset.js.
+// Works with: package.json (npm test), ui/space.js, ui/sam3d.js, ui/character.js, ui/samstage.js, ui/avatar.js,
+//   kit/vr/headset.js.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -103,6 +106,213 @@ function bridge(run) {
   };
 }
 
+// Runs in the page: a second character on the shipped shape, with its own voice, size and wardrobe.
+async function secondProfile() {
+  const { character } = await import('./character.js');
+  const { META, BIN } = await import('./sam3d/model.js');
+  const THREE = await import('./vendor/three/three.module.js');
+  const renderer = new THREE.WebGLRenderer();
+  const lines = [];
+  const ends = [];
+  let stopped = 0;
+  let cue = 'PP';
+  const outfits = { plain: [], coat: ['part_coat_body'] };
+  const pack = { META, BIN, name: 'guide', folder: 'sam3d', sourceHeight: 1.91, height: 1.55, outfits };
+  const voice = { speak: (_, done) => ends.push(done), stop: () => stopped++, cue: () => cue };
+  const guide = await character({ renderer, reduced: true, pack, voice, caption: (text) => lines.push(text) });
+  const body = guide.group.getObjectByName('body');
+  const shapes = JSON.parse(META)
+    .meshes.find((m) => m.name === 'body')
+    .shapes.map((s) => s.name);
+  const shown = (key) => body.morphTargetInfluences[shapes.indexOf(key)];
+  const caption = () => lines.at(-1);
+  const coat = guide.group.getObjectByName('part_coat_body');
+  const tests = {};
+  tests['its own name and height'] = guide.group.name === 'guide' && guide.hit.position.y === 1.55 / 2;
+  tests['starts in its first outfit'] = !coat.visible;
+  tests['changes outfit, and refuses one it lacks'] = guide.wear('coat') && coat.visible && !guide.wear('missing');
+
+  guide.say('Please bring me five warm things.');
+  guide.update(0.1);
+  tests['lips close on P'] = shown('viseme_PP') > 0.5;
+  cue = 'FF';
+  guide.update(0.1);
+  tests['teeth meet the lip on F'] = shown('viseme_FF') > 0.5;
+  cue = 'oh';
+  guide.update(0.1);
+  tests['lips round on O with the shape made for it'] = shown('viseme_O') > 0.5;
+  cue = null;
+  guide.update(0.1);
+  tests['a smile reaches the skin, eased in'] = guide.feel('smile', 1) && shown('smile') === 0;
+  guide.update(0.1);
+  tests['a smile reaches the skin, eased in'] &&= shown('smile') > 0.5 && shown('smile') < 1;
+  tests['expressions cannot drive speech shapes'] = !guide.feel('viseme_PP', 1);
+
+  guide.say('Another line.');
+  ends[0]();
+  tests['a late end of the old line leaves the new caption'] = caption() === 'Another line.' && stopped === 1;
+  ends[1]();
+  guide.update(0.1);
+  tests['a line that ends early can still be read'] = caption() === 'Another line.';
+  guide.update(5);
+  tests['then the caption goes'] = caption() === '';
+  guide.say('A long voice.');
+  guide.update(60);
+  tests['the caption stays as long as the voice'] = caption() === 'A long voice.';
+  guide.stop();
+  tests['stop ends voice and caption at once'] = stopped === 2 && caption() === '';
+  guide.lookAt({ x: 4, z: 2 });
+  tests['reduced motion keeps it still'] = guide.group.rotation.y === 0;
+  guide.dispose();
+  guide.dispose();
+  const count = lines.length;
+  guide.say('Too late.');
+  tests['says nothing once disposed'] = lines.length === count;
+
+  // the same character with motion allowed
+  const mover = await character({ renderer, pack: { ...pack, talking: ['present'] }, voice });
+  mover.play('wave');
+  mover.say('Hello.');
+  mover.lookAt({ x: 4, z: 0 });
+  const front = new THREE.Vector3(0, 0, 1).applyQuaternion(mover.group.quaternion);
+  tests['faces the point it looks at'] = front.x > 0.99;
+  mover.dispose();
+  renderer.dispose();
+  return tests;
+}
+
+// Runs in the page: every speech sound finds its shape on her model and on a model made to the full face standard.
+async function faceNames() {
+  const { mouthWeights } = await import('./character.js');
+  const { META } = await import('./sam3d/model.js');
+  const body = JSON.parse(META).meshes.find((m) => m.name === 'body');
+  const now = body.shapes.map((s) => s.name);
+  const sounds = ['PP', 'FF', 'TH', 'DD', 'kk', 'CH', 'SS', 'nn', 'RR', 'aa', 'E', 'I', 'O', 'U'];
+  const full = ['viseme_sil', 'mouthPucker', 'mouthSmileLeft', ...sounds.map((s) => 'viseme_' + s)];
+  const meta = { ih: 'I', oh: 'O', ou: 'U' };
+  const only = (names, heard, name) => {
+    const found = mouthWeights(names, heard);
+    return Object.keys(found).length === 1 && found[name] === 1;
+  };
+  return {
+    'every sound has its own shape on a full face': sounds.every((s) => only(full, s, 'viseme_' + s)),
+    'ih, oh and ou are read as I, O and U': Object.entries(meta).every(([k, s]) => only(full, k, 'viseme_' + s)),
+    'every sound moves the mouth of her model': sounds.every((s) => Object.keys(mouthWeights(now, s)).length > 0),
+    'her own O, F and P shapes are used': ['O', 'FF', 'PP'].every((s) => only(now, s, 'viseme_' + s)),
+    'silence rests the mouth': [null, 'sil', 'rest', 'toString'].every(
+      (s) => Object.keys(mouthWeights(full, s)).length === 0,
+    ),
+    'the round loudness mouth puckers on both':
+      !!mouthWeights(now, 'oo').kiss && !!mouthWeights(full, 'oo').mouthPucker,
+  };
+}
+
+// Runs in the page: Samantha on the app's real voice, with lines that end, are cut off, follow on and are muted.
+async function sharedVoice() {
+  const THREE = await import('./vendor/three/three.module.js');
+  const { samantha } = await import('./sam3d.js');
+  const stage = window.SamStage;
+  const [short] = Object.keys(window.SAMANTHA_VOICE.lines).sort((a, b) => a.length - b.length);
+  const long = Object.keys(window.SAMANTHA_VOICE.lines).find((t) => t.length > 120);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ended = (text) => Promise.race([new Promise((r) => stage.speak([text], () => r(true))), sleep(15000)]);
+  const talking = () => window.SamAvatar.mouth() !== null;
+  const tests = {};
+  tests['a line that plays out says so'] = (await ended(short)) === true && !talking();
+
+  let cut = 0;
+  stage.speak([long], () => cut++);
+  stage.speak([long]);
+  await sleep(300);
+  tests['a line cut off is told once and the new one plays on'] = cut === 1 && talking();
+
+  let after = false;
+  stage.speak([short], () => stage.speak([long], () => (after = true)));
+  for (let i = 0; i < 100 && !window.heard.at(-1).endsWith(window.SAMANTHA_VOICE.lines[long]); i++) await sleep(100);
+  await sleep(300);
+  const followed = talking();
+  stage.hush();
+  tests['a line asked for when one ends plays, and can be stopped'] = followed && after && !talking();
+
+  stage.speak([long], () => stage.speak([long]));
+  await sleep(200);
+  stage.hush();
+  await sleep(200);
+  tests['a line asked for when one is stopped plays'] = talking();
+  stage.hush();
+
+  const renderer = new THREE.WebGLRenderer();
+  const lines = [];
+  const her = await samantha({ renderer, caption: (t) => lines.push(t) });
+  const mute = document.getElementById('stage-voice');
+  her.say(long);
+  await sleep(300);
+  tests['she speaks with her caption up'] = talking() && lines.at(-1) === long;
+  her.stop();
+  tests['she stops at once'] = !talking() && lines.at(-1) === '';
+  mute.click();
+  her.say(short);
+  her.update(0.1);
+  tests['muted, her words can still be read'] = !talking() && lines.at(-1) === short;
+  mute.click();
+  stage.speak([long]);
+  await sleep(200);
+  her.dispose();
+  tests['taking her away leaves other narration alone'] = talking() && lines.at(-1) === '';
+  stage.hush();
+  renderer.dispose();
+  return tests;
+}
+
+// Runs in the page: what a character held is given back, and a pack that cannot be drawn is refused whole.
+async function cleanUp() {
+  const { character } = await import('./character.js');
+  const { META, BIN } = await import('./sam3d/model.js');
+  const THREE = await import('./vendor/three/three.module.js');
+  const renderer = new THREE.WebGLRenderer();
+  const held = () => renderer.info.memory.geometries + renderer.info.memory.textures;
+  const pack = { META, BIN, name: 'guide', folder: 'sam3d', sourceHeight: 1.91, height: 1.55 };
+  const make = (change) => character({ renderer, pack: { ...pack, ...change } });
+  const refuses = (change) =>
+    make(change).then(
+      () => false,
+      () => true,
+    );
+  const edit = (change) => {
+    const meta = JSON.parse(META);
+    change(meta);
+    return { META: JSON.stringify(meta) };
+  };
+  const tests = {};
+  const visit = async () => {
+    const guide = await make({});
+    const scene = new THREE.Scene();
+    scene.add(guide.group);
+    renderer.render(scene, new THREE.PerspectiveCamera());
+    const most = held();
+    scene.remove(guide.group);
+    guide.dispose();
+    return most;
+  };
+  await visit();
+  const before = held();
+  tests['a drawn character gives everything back'] = (await visit()) > before + 20 && held() === before;
+  const folders = [undefined, '', '../sam3d', 'sam3d/..', 'http://example.com', '/sam3d', 'C:'];
+  tests['refuses a folder that is not its own'] = (
+    await Promise.all(folders.map((folder) => refuses({ folder })))
+  ).every(Boolean);
+  tests['refuses a picture from anywhere else'] = await refuses(
+    edit((m) => (m.mats[0].map = 'https://example.com/a.png')),
+  );
+  tests['refuses a model with no face'] = await refuses(edit((m) => m.meshes.forEach((x) => (x.shapes = []))));
+  tests['refuses a model with no idle move'] = await refuses(edit((m) => (m.clips = [])));
+  tests['refuses a height of nothing'] = await refuses({ height: 0 });
+  tests['a missing picture is refused and frees the rest'] =
+    (await refuses({ folder: 'missing' })) && held() === before;
+  renderer.dispose();
+  return tests;
+}
+
 // Runs the whole visit in one browser and reports.
 async function main() {
   const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -191,6 +401,8 @@ async function main() {
           'a second visit leaves nothing more on the GPU than the first',
         );
     }
+    for (const part of [secondProfile, faceNames, sharedVoice, cleanUp])
+      for (const [what, passed] of Object.entries(await page.evaluate(part))) must(passed, part.name + ': ' + what);
     must(errors.length === 0, 'no script, policy or drawing error' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } finally {
     await browser.close();

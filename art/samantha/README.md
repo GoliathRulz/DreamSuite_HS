@@ -42,4 +42,4 @@ known when the owner accepted her:
 - **Face first** holds by the numbers only from the front. `facelike.py` wants 0.8 in each view: front 0.869 passes; the
   side (0.62) and the two three-quarters (0.765 and 0.733) do not. The owner looked at her from every side and accepted
   her face on 2026-12-16. The term itself is unchanged for any later model.
-- **Frame:** the file is 1.91 m tall; `ui/sam3d.js` draws her at 1.68 m.
+- **Frame:** the file is 1.91 m tall; `ui/sam3d.js` draws her at 1.68 m, through `ui/character.js`.

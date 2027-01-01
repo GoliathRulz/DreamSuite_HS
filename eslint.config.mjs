@@ -30,7 +30,7 @@ export default [
   },
   {
     // The app's 3D scenes load three.js as modules.
-    files: ['ui/space.js', 'ui/chart3d.js', 'ui/sam3d.js'],
+    files: ['ui/space.js', 'ui/chart3d.js', 'ui/sam3d.js', 'ui/character.js'],
     languageOptions: { sourceType: 'module' },
   },
   {
