@@ -1,0 +1,12 @@
+{
+ "name": "talking people (character rig kit)",
+ "version": "33dc15f",
+ "licence": "MIT",
+ "note": "rig/talk-moves.js, rig/talk-people.js, rig/talk-poses.js and LICENSE copied unchanged from the character rig kit at this commit. Change them there, never here. npm test checks these sha256 values.",
+ "sha256": {
+  "talk-moves.js": "5559ad820ce68480945cd61803aed4279b9360429455c8353623af8d65aa8f15",
+  "talk-people.js": "abc71f53f55abcaa2f0a7ea36d5cbbd89d2bb7ec75a546f4e83b4072edb73b8b",
+  "talk-poses.js": "875fe611a6ddc2dc65b8c20944d81d114aa9b97685222aeac9dfe4125b8d5f61",
+  "LICENSE": "382eff378daf1b2caeea6e5bce8d13e8a36dd264a55d27317aca476b16d7c5c0"
+ }
+}

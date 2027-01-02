@@ -170,15 +170,23 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
-    /// The 3D charts' three.js (ui/vendor/three/) is the npm release byte for byte: every file's sha256 as VENDOR.json
-    /// records it, and nothing else in the folder. A changed or added file fails until it is checked and recorded.
+    /// The 3D charts' three.js (ui/vendor/three/) is the npm release byte for byte, and the talking people's movement
+    /// (ui/vendor/talk/) is the character rig kit's.
     #[test]
-    fn vendored_three_is_the_recorded_release() {
+    fn vendored_scripts_are_the_recorded_releases() {
+        for part in ["three", "talk"] {
+            matches_its_record(part);
+        }
+    }
+
+    /// Checks every file's sha256 in one ui/vendor folder against its VENDOR.json, and that nothing else is in the
+    /// folder. A changed or added file fails until it is checked and recorded.
+    fn matches_its_record(part: &str) {
         let dir = Path::new(crate::SRC_TAURI)
             .join("..")
             .join("ui")
             .join("vendor")
-            .join("three");
+            .join(part);
         let rec: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(dir.join("VENDOR.json")).unwrap()).unwrap();
         let want = rec["sha256"].as_object().unwrap();
@@ -186,14 +194,14 @@ mod tests {
             assert_eq!(
                 sha256_file(&dir.join(name)).unwrap(),
                 sha.as_str().unwrap(),
-                "{name} is not the recorded three.js file"
+                "{name} is not the recorded {part} file"
             );
         }
         for e in std::fs::read_dir(&dir).unwrap() {
             let n = e.unwrap().file_name().to_string_lossy().to_string();
             assert!(
                 n == "VENDOR.json" || want.contains_key(&n),
-                "{n} is in ui/vendor/three but not recorded"
+                "{n} is in ui/vendor/{part} but not recorded"
             );
         }
     }

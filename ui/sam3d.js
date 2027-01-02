@@ -30,10 +30,11 @@ export function samantha({ renderer, reduced = false, caption }) {
       name: 'samantha',
       height: 1.68,
       sourceHeight: 1.91,
-      talking: ['present', 'confident', 'book', 'tip'],
+      personality: 'storyteller',
     },
     voice: {
       mouth: () => window.SamAvatar?.mouth?.(),
+      level: () => window.SamAvatar?.level?.() || 0,
       speak: (text, done) => (window.SamStage ? window.SamStage.speak([text], done) : done()),
       stop: () => window.SamStage?.hush(),
     },

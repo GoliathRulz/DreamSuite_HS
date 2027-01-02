@@ -181,6 +181,94 @@ async function secondProfile() {
   return tests;
 }
 
+// Runs in the page: Samantha's whole body lives while she stands and talks, and her named moves still play as made.
+async function livingBody() {
+  const { character } = await import('./character.js');
+  const { META, BIN } = await import('./sam3d/model.js');
+  const THREE = await import('./vendor/three/three.module.js');
+  const renderer = new THREE.WebGLRenderer();
+  const pack = {
+    META,
+    BIN,
+    name: 'guide',
+    folder: 'sam3d',
+    sourceHeight: 1.91,
+    height: 1.68,
+    personality: 'storyteller',
+  };
+  const PARTS = ['pelvis', 'head', 'hand.L', 'hand.R', 'foot.L', 'foot.R'];
+  // A character with a voice the check controls, and a way to see how far each part travels over some seconds.
+  const stand = async (change, reduced = false) => {
+    const sound = { on: false };
+    const voice = { mouth: () => (sound.on ? 'ah' : null), level: () => (sound.on ? 0.5 : 0) };
+    const one = await character({ renderer, pack: { ...pack, ...change }, voice, reduced });
+    const find = (n) => one.group.getObjectByName(n) || one.group.getObjectByName(n.replace('.', ''));
+    const parts = PARTS.map(find);
+    const where = () => {
+      one.group.updateMatrixWorld(true);
+      return parts.map((b) => b.getWorldPosition(new THREE.Vector3()));
+    };
+    const travel = (seconds) => {
+      const boxes = parts.map(() => new THREE.Box3());
+      for (let i = 0; i < seconds * 30; i++) {
+        one.update(1 / 30);
+        where().forEach((p, k) => boxes[k].expandByPoint(p));
+      }
+      return Object.fromEntries(PARTS.map((n, k) => [n, boxes[k].getSize(new THREE.Vector3()).length()]));
+    };
+    return { one, sound, where, travel };
+  };
+  const tests = {};
+  const her = await stand();
+  her.travel(3);
+  const quiet = her.travel(20);
+  her.sound.on = true;
+  her.travel(1);
+  const talking = her.travel(20);
+  const cm = (o) => Object.values(o).map((v) => Math.round(v * 100));
+  const seen = ' (cm, hips head hands feet: quiet ' + cm(quiet) + ', talking ' + cm(talking) + ')';
+  tests['her weight shifts while she stands'] = quiet.pelvis > 0.02;
+  tests['her hands and head move when she talks' + seen] =
+    Math.max(talking['hand.L'], talking['hand.R']) > 0.25 && talking.head > 0.03;
+  tests['her feet stay where they are'] = [quiet, talking].every((o) => o['foot.L'] < 0.02 && o['foot.R'] < 0.02);
+
+  // the named move, beside one played with no personality at all
+  const plain = await stand({ personality: undefined });
+  plain.one.play('wave');
+  her.sound.on = false;
+  her.one.play('wave');
+  plain.travel(1);
+  her.travel(1);
+  const apart = Math.max(...her.where().map((p, i) => p.distanceTo(plain.where()[i])));
+  tests['a named move plays exactly as made'] = apart < 0.001;
+  const before = her.where();
+  her.one.update(0.016);
+  const jump = Math.max(...her.where().map((p, i) => p.distanceTo(before[i])));
+  her.travel(8);
+  tests['and her own movement takes over again without a jump'] = jump < 0.1 && her.travel(15).pelvis > 0.02;
+
+  const start = performance.now();
+  for (let i = 0; i < 200; i++) her.one.update(1 / 72);
+  const each = (performance.now() - start) / 200;
+  tests['a frame of her takes under 3 ms (' + each.toFixed(2) + ')'] = each < 3;
+
+  const calm = await stand({}, true);
+  calm.sound.on = true;
+  calm.travel(2);
+  const still = calm.travel(10);
+  tests['reduced motion leaves only breathing and a small lean (cm ' + cm(still) + ')'] = Object.values(still).every(
+    (v) => v < 0.06,
+  );
+  const wrong = await stand({ personality: 'nobody' }).then(
+    () => false,
+    () => true,
+  );
+  tests['an unknown personality is refused'] = wrong;
+  for (const s of [her, plain, calm]) s.one.dispose();
+  renderer.dispose();
+  return tests;
+}
+
 // Runs in the page: every speech sound finds its shape on her model and on a model made to the full face standard.
 async function faceNames() {
   const { mouthWeights } = await import('./character.js');
@@ -401,7 +489,7 @@ async function main() {
           'a second visit leaves nothing more on the GPU than the first',
         );
     }
-    for (const part of [secondProfile, faceNames, sharedVoice, cleanUp])
+    for (const part of [secondProfile, livingBody, faceNames, sharedVoice, cleanUp])
       for (const [what, passed] of Object.entries(await page.evaluate(part))) must(passed, part.name + ': ' + what);
     must(errors.length === 0, 'no script, policy or drawing error' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } finally {

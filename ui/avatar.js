@@ -71,6 +71,7 @@
   let td = null;
   let timer = null;
   let peak = 0.02;
+  let level = 0;
   // Connects the sound level meter to an audio context.
   function analyser(c) {
     if (an && ctx === c) return an;
@@ -101,7 +102,8 @@
     for (let i = 0; i < td.length; i++) e += td[i] * td[i];
     const rms = Math.sqrt(e / td.length);
     peak = Math.max(peak * 0.995, rms, 0.02);
-    frame = mouthFor(rms / peak, band(150, 500), band(500, 1500), band(2000, 4000));
+    level = rms / peak;
+    frame = mouthFor(level, band(150, 500), band(500, 1500), band(2000, 4000));
     paint();
   }
   // Starts the mouth moving while her voice plays.
@@ -115,6 +117,7 @@
     if (!talking) {
       clearInterval(timer);
       timer = null;
+      level = 0;
       frame = 'rest';
       paint();
     }
@@ -132,5 +135,7 @@
     stop,
     // The mouth she is making now while she talks, or null: her 3D self in the headset follows it (sam3d.js).
     mouth: () => (talking ? frame : null),
+    // How loud her voice is now against its recent loudest, 0 to 1: her 3D hands and head follow it.
+    level: () => level,
   };
 })();

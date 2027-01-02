@@ -1,8 +1,12 @@
 // character.js - Builds an animated presenter from a bundled model and local voice.
-//   A pack needs a mesh named body that holds the face shapes, and a move named idle.
+//   A pack needs a mesh named body that holds the face shapes, and a move named idle. One that names a personality
+//   also shifts its weight, turns its head and uses its hands by itself while it stands and talks.
 // Flow: create a character, attach its group, update it each frame and dispose it on exit.
-// Works with: ui/sam3d.js (Samantha), tools/sam3d-pack.mjs (writes the pack), ui/vendor/three/.
+// Works with: ui/sam3d.js (Samantha), tools/sam3d-pack.mjs (writes the pack), ui/vendor/three/,
+//   ui/vendor/talk/ (the personalities and how a body moves).
 import * as THREE from './vendor/three/three.module.js';
+import { talkOn } from './vendor/talk/talk-moves.js';
+import { PERSONALITIES } from './vendor/talk/talk-people.js';
 
 const FADE = 0.35; // seconds to ease from one move to the next
 const NO_POINTS = THREE.ShaderChunk.lights_fragment_begin.replaceAll('NUM_POINT_LIGHTS', '0'); // the sun left out
@@ -102,18 +106,29 @@ function studio(renderer) {
 }
 
 // Stops on a pack this file cannot draw. Packs are the app's own files; no address or path comes from the user.
-function checkPack({ folder, height, sourceHeight }, meta) {
+function checkPack({ folder, height, sourceHeight, personality }, meta) {
   const picture = (m) => !m.map || /^[a-zA-Z0-9_-]+\.png$/.test(m.map);
   if (typeof folder !== 'string' || !/^[a-z][a-z0-9-]*$/.test(folder) || !meta.mats.every(picture))
     throw new Error('Invalid bundled texture');
   if (![height, sourceHeight].every((v) => Number.isFinite(v) && v > 0)) throw new Error('Invalid model height');
   if (!meta.meshes.some((m) => m.name === 'body' && m.shapes.length)) throw new Error('The model has no face shapes');
   if (!meta.clips.some((c) => c.name === 'idle')) throw new Error('The model has no idle move');
+  if (personality && !Object.hasOwn(PERSONALITIES, personality)) throw new Error('No such personality');
 }
 
 // Builds a character from a bundled pack: bones, skin, face, moves, voice and captions, with its pictures loaded.
 export async function character({ renderer, pack, voice, caption = () => {}, reduced = false }) {
-  const { META, BIN, name: characterName, folder, height, sourceHeight, talking = [], outfits = {} } = pack;
+  const {
+    META,
+    BIN,
+    name: characterName,
+    folder,
+    height,
+    sourceHeight,
+    talking = [],
+    outfits = {},
+    personality,
+  } = pack;
   const meta = JSON.parse(META);
   checkPack(pack, meta);
   const raw = bytes(BIN);
@@ -342,6 +357,29 @@ export async function character({ renderer, pack, voice, caption = () => {}, red
     for (const n of found) expression.set(n, Math.max(0, Math.min(1, amount)));
     return true;
   }
+  // her living body, over the move underneath; a model without a person's bones keeps to its moves
+  group.updateMatrixWorld(true);
+  const living = personality ? talkOn(THREE, body, { personality, reduced }) : null;
+  const posed = bones.filter(Boolean).map((b) => ({ b, p: b.position.clone(), q: b.quaternion.clone() }));
+  let share = 1; // how much of the body is hers to move, the rest being the named move's
+  // Advances the named move, then lays the living movement over it. The mixer writes a bone only when its move changes
+  // it, so each bone first goes back to where the mixer left it.
+  function moveBody(dt, heard) {
+    for (const { b, p, q } of living ? posed : []) {
+      b.position.copy(p);
+      b.quaternion.copy(q);
+    }
+    if (!reduced) mixer.update(dt);
+    if (!living) return;
+    for (const { b, p, q } of posed) {
+      p.copy(b.position);
+      q.copy(b.quaternion);
+    }
+    const free = now === actions.get('idle') ? 1 : 0;
+    share += Math.max(-dt / FADE, Math.min(dt / FADE, free - share));
+    living.weight(share);
+    living.update(dt, { speaking: !!heard, level: voice?.level?.() ?? (heard ? 0.5 : 0) });
+  }
   // Turn the presenter on the floor towards a point in world coordinates.
   function lookAt(point) {
     if (disposed || reduced || !point) return;
@@ -353,15 +391,15 @@ export async function character({ renderer, pack, voice, caption = () => {}, red
   function update(sec) {
     if (disposed) return;
     const dt = Math.min(0.1, Math.max(0, sec));
-    if (!reduced) mixer.update(dt);
     const heard = voice?.cue?.() ?? voice?.mouth?.() ?? null;
+    moveBody(dt, heard);
     const want = mouthWeights(names, heard);
     const step = 1 - Math.exp(-QUICK * dt);
     for (const s of spoken) lips[s] = (lips[s] || 0) + ((want[s] || 0) - (lips[s] || 0)) * step;
     for (const [s, amount] of expression) felt[s] = (felt[s] || 0) + (amount - (felt[s] || 0)) * step;
     if (reading > 0) reading -= Math.max(0, sec);
     if (reading <= 0 && !speaking) clearCaption();
-    if (heard && gestures.length && now === actions.get('idle')) play(gestures[turn++ % gestures.length]);
+    if (heard && !living && gestures.length && now === actions.get('idle')) play(gestures[turn++ % gestures.length]);
     for (const { mesh, names: held } of shaped)
       held.forEach((n, i) => {
         const k = face.names.indexOf(n);
@@ -393,13 +431,13 @@ export async function character({ renderer, pack, voice, caption = () => {}, red
       mixer.stopAllAction();
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
       });
+      living?.stop();
       for (const m of mats) {
         if (m.map) m.map.dispose();
         m.dispose();
       }
-      disc.material.dispose();
-      hit.material.dispose();
       skeleton.dispose();
       env.dispose();
     },
