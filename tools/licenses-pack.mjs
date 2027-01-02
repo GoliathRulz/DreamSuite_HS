@@ -41,6 +41,7 @@ const LICENSE_NAME = /^(licen[cs]e|copying|notice|copyright|unlicense|unicode)([
 const BUNDLED = [
   ['DreamSuite Harness Studio', 'Apache-2.0', ['LICENSE', 'NOTICE']],
   ['three.js r187 (ui/vendor/three)', 'MIT', ['ui/vendor/three/LICENSE']],
+  ['Character rig kit: talking people (ui/vendor/talk)', 'MIT', ['ui/vendor/talk/LICENSE']],
   ['Orbitron font', 'OFL-1.1', ['ui/fonts/OFL.txt']],
   ['Avalon', 'Apache-2.0', ['ui/avalon/LICENSE-avalon.txt']],
   ['Amazing3D', 'Apache-2.0', ['kit/AMAZING3D-LICENSE.txt', 'kit/AMAZING3D-NOTICE.txt']],

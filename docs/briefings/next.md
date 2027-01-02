@@ -1,31 +1,34 @@
 ---
 version: next
-date: 2026-12-29
-codename: Step cleanup
-base: 8e9425b053ca51aa9d8474563d4e82acc0136492
+date: 2027-01-01
+codename: Talking Samantha
+base: 99fc48c15e313dd5644ad8f877b5c4c639c075f9
 ---
 ## Summary
-Replacing a 3D chart now releases its drawing resources. Hidden charts still resume when you return.
+Samantha in the headset now runs on a part that any realistic character can use. Later characters bring their own model, voice, height and outfits.
 
 ## What's new
-- Finite tool steps release their child processes on exit, failure, timeout and cancellation.
-- First setup offers refreshed Arduino CLI, Codex, Claude Code and Antigravity CLI versions.
-- Harness Kit 2.54.0 includes a helper that stops child processes when a timed job expires.
-- The embedded Amazing3D rules are updated to 1.17.16.
+- One talking character part handles moves, speech, captions, expressions and outfits. Samantha is the first to use it.
+- It knows the 15 standard speech sounds and picks the nearest mouth when a model lacks one.
+- Samantha moves like a person in the headset: weight shifts, head turns and hands that follow the voice. Each character can have its own movement personality, and Samantha is a storyteller.
+- Captions stay up long enough to read, even when the voice is muted or a line has no recording.
 
 ## Changes to earlier features
-- The desktop companion viewer hides models in the Bin. Restore them in Amazing3D to see them again.
-- Console charts stop scheduling frames when their canvas leaves the page.
-- The flat view and the 3D controls remain available.
+- Stopping Samantha and starting another line at the same moment no longer cuts off the new line.
+- Samantha no longer plays a set pose in turn while talking. The wave and the kiss still play as made.
+- With reduced motion on, only breathing and a small lean remain.
 
 ## How it was validated
-- A browser test checks hidden, visible and removed charts for both walls and columns.
-- Repeated navigation through 29 screens checked retained elements and event listeners.
+- A browser test made two simulated headset visits, then ran a second character, the face shape names, the real voice and the clean-up.
+- The same test measured Samantha standing and talking: the hips shift, the hands and head move, and the feet stay planted.
+- The same test ran on the earlier draft of this part and found the faults that were fixed.
 
 ## Quality check
-- Test a chart by switching views repeatedly, then return to the chart and rotate it.
-- Compare the generated kit with its source and verify the Amazing3D release inventory before packaging.
+- Enter VR from the Logic map, listen to the greeting, point at Samantha and leave.
+- Mute Samantha, unmute and ask two questions quickly. The second answer should play to its end.
 
 ## Known issues
-- Windows may show an unknown publisher warning while Microsoft publisher signing is pending.
-- Headset comfort and frame timing still require a physical device.
+- Samantha's mouth still follows the loudness of the voice. Exact speech sounds need timing from the voice engine.
+- The headset does not show captions yet. The part provides the words, and no screen draws them.
+- The new realistic model is not in this release.
+- Headset comfort, frame timing and the look on a real device still need a person.
